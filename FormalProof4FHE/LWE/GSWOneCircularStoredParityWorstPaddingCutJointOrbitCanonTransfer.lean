@@ -87,6 +87,8 @@ def Reliable (P : Polynomial ℕ) :=
   (Fintype.card H : ℝ) < (Fintype.card (H ⊔ K : AddSubgroup (Offset)) : ℝ) *
     ((lossFactor.eval k : ℕ):ℝ) * avg H (shifted k G) 0
 
+attribute [local irreducible] avg shifted win
+
 theorem transfer (hk : 1 ≤ k) (P : Polynomial ℕ)
     (hg : ∀ i, Builds Src {fun X ↦ G X i} (P.eval k))
     (hs : 1 < ((lossFactor.eval k : ℕ):ℝ) * avg H (shifted k G) 0) :

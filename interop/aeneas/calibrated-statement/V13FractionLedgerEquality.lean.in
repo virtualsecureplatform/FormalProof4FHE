@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+def ledgerEq (u x : K) := u*x + (1-u)*(1-x)
+
+theorem ledgerWord {n : ℕ} (f : Fin n → K) (v : Vec Four)
+    (rep : v.val = List.ofFn fun i => bankCell (f i))
+    (u : Usize) (i : Fin n) (pos : u.val = i.val) :
+    Vec.index (core.slice.index.SliceIndexUsizeSlice Four) v u = ok (bankCell (f i)) := by
+  apply (fracVecIndex v u _).1
+  rw [rep,pos,List.getElem?_ofFn,dite_eq_left i.isLt]
+
+def ledgerEqBody (j : Usize) (rho old : Vec Four) := fun (v : Four × Usize) =>
+  lanes.ledger.equality_loop.body j rho old v.1 v.2
+
+theorem ledgerEqLoop {n : ℕ} (j : Usize) (len : j.val = n) (small : n ≤ 20)
+    (rho old : Vec Four) (r : Fin (n+1) → K) (v : Fin n → K)
+    (hr : rho.val = List.ofFn fun i => bankCell (r i))
+    (hv : old.val = List.ofFn fun i => bankCell (v i)) (w : K) :
+    let last := bankCell (w * ∏ i, ledgerEq (v i) (r i.succ))
+    lanes.ledger.equality_loop j rho old (bankCell w) 0#usize = ok last ∧
+    WriterLoop (ledgerEqBody j rho old) (bankCell w,0#usize) last n := by
+  intro last
+  let term := fun i : ℕ => if h : i < n then ledgerEq (v ⟨i,h⟩) (r (Fin.succ ⟨i,h⟩)) else 1
+  let acc := fun i => w * ∏ u ∈ Finset.range i, term u
+  have run (k : ℕ) (i : Usize) (eq : i.val + k = n) :
+      WriterLoop (ledgerEqBody j rho old) (bankCell (acc i.val),i) last k := by
+    induction k generalizing i with
+    | zero =>
+      have pos : i.val = n := by omega
+      have no : ¬ i < j := by change ¬ i.val < j.val; omega
+      apply WriterLoop.stop
+      simp only [ledgerEqBody,lanes.ledger.equality_loop.body,no,ite_false]
+      rw [pos]
+      simp only [acc,← Fin.prod_univ_eq_prod_range,term,dite_eq_left (Fin.isLt _)]
+      rfl
+    | succ k ih =>
+      have lt : i.val < n := by omega
+      have yes : i < j := by change i.val < j.val; omega
+      obtain ⟨q,eqn,vq⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+      change q.val = i.val+1 at vq
+      let u : Fin n := ⟨i.val,lt⟩
+      have e := ledgerWord v old hv i u rfl
+      have f := ledgerWord r rho hr q u.succ vq
+      have val : acc q.val = acc i.val * ledgerEq (v u) (r u.succ) := by
+        rw [vq]
+        simp only [acc,Finset.prod_range_succ,term,dite_eq_left lt,mul_assoc,u]
+      refine .more ?_ (ih q (by omega))
+      simp only [ledgerEqBody,lanes.ledger.equality_loop.body,yes,ite_true,eqn,bind_tc_ok,val]
+      rw [e,bind_tc_ok,f,
+        bind_tc_ok,ledgerFactor,bind_tc_ok]
+      rfl
+  have path := run n 0#usize (Nat.zero_add _)
+  have init : acc (0#usize).val = w := by simp [acc]
+  rw [init] at path
+  exact ⟨path.run,path⟩
+
+end
+end v13_kernel

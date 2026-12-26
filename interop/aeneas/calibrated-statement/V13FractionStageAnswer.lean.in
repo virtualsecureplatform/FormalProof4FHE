@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+open WhirHonestNativeBook (Allocation shape cfg)
+open WhirHonestStageSampler (generate)
+open WhirHonestNativeBlinding (Blinding)
+open WhirJointSource (Values)
+open WhirOtp (Memory)
+open WhirStageReader (Message)
+open WhirStageWire (rowFrame crossFrame)
+variable {T : Type} (source : VeilSource T) (s : T)
+    {r : ℕ} (a : Allocation r) (q : WhirStageRows.Query 0) (src : Values r)
+    (mem : Memory) (blind : Blinding r) (preBytes : Vec U8)
+local notation "Head" => octets preBytes.val
+local notation "Cfg" => veilCfg a q Head
+local notation "Sampler" => generate Cfg pr 9 mem (veilInput a q src blind Head)
+local notation "Fun" => installedVeil a q src mem blind Head
+local notation "Frm" => rowFrame (shape a) (nativeValues a q src mem)
+local notation "Cross" => WhirStageWire.crossFrame (shape a) (nativeCross a)
+local notation "Tree" => veilTree Fun Frm Cross [] r
+local notation "Machine" => VeilPlan.Insts.V13_kernelDrawPlan source
+
+open WhirStageExecution (Trace)
+abbrev SampledStage := Vec U8 × StageWords
+
+def stageUsed (r : ℕ) (ys : StageWords) : Slice (Vec U64) :=
+  ⟨ys.val.take (r+2), by rw [List.length_take]; exact (min_le_right _ _).trans ys.property⟩
+
+structure StageAnswer {r : ℕ} (stage : SampledStage) (tr : Trace r) : Prop where
+  transcript : octets stage.1.val = tr.second.1
+  draws : foldWords stage.2 = tr.gamma.2 :: tr.beta.2 :: (List.ofFn tr.fold.xs ++ [tr.first.2,tr.second.2])
+  valid : ∀ row ∈ (stageUsed r stage.2).val, rowValid row
+  prefixWords : (stageUsed r stage.2).val.map coordinates =
+    tr.gamma.2 :: tr.beta.2 :: List.ofFn tr.fold.xs
+
+theorem stageAnswerExact {stage : StagePlan} {len : ℕ} {out : FoldRaw}
+    {l log : SeedLog} {msg : Message Cfg}
+    (live : StageLive pr source s a q src mem blind preBytes ops d desc stage len w out l)
+    (run : Run w Sampler msg log) :
+    ∃ pair, out = some pair ∧ l = log ∧ StageAnswer pair msg.out := by
+  have h := live.history
+  unfold SeedRun at h
+  unfold Run at run
+  rw [OracleProgram.run_bind,ObservationReplay.run_bind,run] at h
+  simp only [veilAnswer,stageAnswer,OracleProgram.run,CanonicalTranscriptSampler.run_pure,
+    List.append_nil] at h
+  have h := Prod.mk.inj h
+  rcases out with _|⟨post,ys⟩
+  · cases h.1
+  have eq := (Option.some.inj h.1).symm
+  obtain ⟨postEq,words⟩ := Prod.mk.inj eq
+  refine ⟨(post,ys),rfl,h.2.symm,postEq,words,?_,?_⟩
+  · intro row hr
+    exact live.format.2.2 row (List.mem_of_mem_take hr)
+  · change (ys.val.take (r+2)).map coordinates = _
+    rw [List.map_take]
+    change (foldWords ys).take (r+2) = _
+    rw [words,List.take_succ_cons,List.take_succ_cons]
+    exact congrArg (msg.out.gamma.2 :: msg.out.beta.2 :: ·) (List.take_left' (by simp))
+
+end
+end v13_kernel

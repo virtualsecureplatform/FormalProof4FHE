@@ -52,7 +52,11 @@ theorem failure_bound (k : ℕ) :
     push Not at h
     obtain ⟨i,j,_,hh⟩ := h
     rw [rotate] at hh
-    exact ⟨(i,j),Finset.mem_univ _,hh⟩
+    refine ⟨(i,j),Finset.mem_univ _,?_⟩
+    change F (E (i,j) a)
+    have he : E (i,j) a = a ∘ Pair.move (first k) (second k) i j := rfl
+    rw [he]
+    exact hh
   · simp only [hb, Finset.sum_const, Finset.card_univ, Fintype.card_prod, Fintype.card_fin,
       nsmul_eq_mul, Nat.cast_mul, pow_two, F, le_refl]
 

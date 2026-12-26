@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Slot" => ServiceConfig.id c (LocalTry.index job)
+local notation "Salt" => LocalTry.salt job
+local notation "Key" => WhirHonestNativePublic.Trusted.key Trusted
+local notation "PairAt" => LocalTry.pair job
+local notation "Registered" => LocalTry.packet job
+local notation "World" => miningTape c job
+local notation "Driver" => reuseDriver Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Oracles" => packetEvents Trusted PairAt v World Registered
+local notation "Run" => reusePacket Trusted PairAt v Built Cpu World tmp dst Slot Salt Registered
+local notation "Begin" => recordSource Trusted PairAt
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst Registered))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst Registered)))) v Built Cpu World (Prod.snd Registered) tmp
+local notation "Emit" => publishStored World tmp Slot Salt
+
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+local notation "BeginAt" => tickets (ServiceConfig.small c) (fun _ => false) retry
+local notation "Memory" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant)
+local notation "Open" => control.Account.mk balance false emptyMeter
+
+/-- All work comparisons below use one and the same sequence of
+calls and private chunks, including a possible final failed draw
+in each call. -/
+def ExecutedDraws (initial : K → R) (jobs : List (LocalTry n)) (final : K → R) (w : ServiceWork) :=
+  ∃ log report, AttemptPath c tmp dst m which initial jobs log final ∧
+    log.map Prod.fst = jobs.map (fun a => which a.index) ∧
+    PrivateReport w retry report ∧ DrawAllowance jobs.length (readTape log).length report ∧
+    2334052 * jobs.countP LocalTry.done ≤ (readTape log).length ∧
+    (readTape log).length ≤ 14004312 * jobs.length ∧
+    ∀ i, PrivateDraws m (initial i) (singleTape log i) (final i)
+
+theorem AttemptPath.charged {w : ServiceWork}
+    (h : AttemptPath c tmp dst m which start jobs chunks finish)
+    (estimates : AttemptReports w retry jobs.length) :
+    ExecutedDraws c tmp dst m which retry start jobs finish w := by
+  have read := h.draws c tmp dst m which
+  obtain ⟨p,price,allow⟩ := estimates.sampler
+  obtain ⟨order,lo,hi⟩ := read.sequence m which
+  exact ⟨chunks,p,h,order,price,allow _ hi,lo,hi,fun i => read.stream m which i⟩
+
+include total in
+theorem ServiceConfig.serialOrdered {mem : HostMemory (Capped R)}
+    (run : c.beginHost balance (limited Serial) host (BeginAt a) entropy fuel state = ok (last,mem)) :
+    ∃! events, OrderedRun c Serial host fuel state (Memory (BeginAt a) entropy Open) last mem events ∧
+      OrderedReport c Serial retry balance a mem events (rawControl Key) (rawSwitch Key) ∧
+      ExecutedDraws c tmp dst m (fun _ => ()) retry (fun _ => a) (attemptList events)
+        (fun _ => mem.prover.inner) mem.client.account.work := by
+  obtain ⟨events,⟨path,report⟩,unique⟩ := c.orderedReport Serial host retry entropy run
+  have calls := report.localCalls
+  obtain ⟨_,steps⟩ := calls.invocations.serialPath c tmp dst m total
+  exact ⟨_,⟨path,report,steps.charged c tmp dst m _ retry calls.estimates⟩,
+    fun _ h => unique _ ⟨h.1,h.2.1⟩⟩
+
+include total in
+theorem ServiceConfig.indexedOrdered {mem : HostMemory (Capped (Slice R))}
+    (run : c.beginHost balance (limited Indexed) host (BeginAt Streams) entropy fuel state =
+      ok (last,mem)) :
+    ∃! events, OrderedRun c Indexed host fuel state (Memory (BeginAt Streams) entropy Open)
+      last mem events ∧
+      OrderedReport c Indexed retry balance Streams mem events (rawControl Key) (rawSwitch Key) ∧
+      ∃ final, mem.prover.inner = rngBank c.small final ∧
+        ExecutedDraws c tmp dst m (fun i => i) retry seed (attemptList events) final mem.client.account.work := by
+  obtain ⟨events,⟨path,report⟩,unique⟩ := c.orderedReport Indexed host retry entropy run
+  have calls := report.localCalls
+  obtain ⟨_,endBank,eq,steps⟩ := calls.invocations.indexedPath c tmp dst m total
+  exact ⟨_,⟨path,report,endBank,eq,steps.charged c tmp dst m _ retry calls.estimates⟩,
+    fun _ h => unique _ ⟨h.1,h.2.1⟩⟩
+
+end
+end v13_kernel

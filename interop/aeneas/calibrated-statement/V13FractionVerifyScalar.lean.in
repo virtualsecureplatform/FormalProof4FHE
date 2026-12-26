@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionBounds (scalarStride)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirOodBinding (pointTag)
+open WhirSharedSumcheck (gammaTag)
+open WhirProofRounds (afterPoint Reply Message exchange Queries)
+open WhirProofRounds renaming key → roundKey
+open NativeTranscript (Transcript)
+open WhirJointQueries (Nonce)
+open NativeRootMessage (Digest)
+
+abbrev LiveTriple := Vec U8 × Four × Usize
+
+def scalarCap (n : ℕ) : VerifyCap := ⟨12,n+1305,136,n+1661⟩
+
+structure ScalarRead (n : ℕ) (read : LiveTriple) (a : Input × K) : Prop where
+  post : octets read.1.val = a.1
+  word : read.2.1 = bankCell a.2
+  used : read.2.2.val ≤ 9
+  len : read.1.val.length = n
+
+variable {w : World}
+
+theorem alignedScalar {call : Result LiveResult} {out : LiveResult} {log : SeedLog}
+    {tag : Input} {v : Vec U8} {pr : Digest} (run : call = ok out)
+    (path : SeedDraw v 9#usize tag pr w out log) :
+    Aligned w (scalar pr 9 tag (octets v.val)) call
+      (ScalarRead (v.val.length + (1296+2*tag.length))) (scalarCap (v.val.length+tag.length)) := by
+  have cost {z} (hit : SeedRun w (scalar pr 9 tag (octets v.val)) z log) :
+      (scalarCap (v.val.length+tag.length)).Within log := by
+    have h := scalarFee hit
+    rw [octets,List.length_map] at h
+    exact h
+  cases path with
+  | stop fail cap => exact ⟨_,_,_,run,fail,.none,cost fail⟩
+  | ok hit len cap calls output =>
+    rw [scalarStride] at len
+    exact ⟨_,_,_,run,hit,.some ⟨rfl,rfl,cap,len⟩,cost hit⟩
+
+theorem Aligned.weaken {A X : Type} {c : Result (Option X)} {p : Check A}
+    {rel rel' : X → A → Prop} {s : VerifyCap}
+    (run : Aligned w p c rel s) (h : ∀ x a, rel x a → rel' x a) :
+    Aligned w p c rel' s := by
+  obtain ⟨x,a,ls,r,v,eq,b⟩ := run
+  refine ⟨x,a,ls,r,v,?_,b⟩
+  cases eq with
+  | none => exact .none
+  | some ok => exact .some (h _ _ ok)
+
+theorem Aligned.ofCall {A X : Type} {c : Result (Option X)} {p : Check A}
+    {rel : X → A → Prop} {s : VerifyCap} (run : Aligned w p c rel s)
+    {d : Result (Option X)} (eq : d = c) :
+    Aligned w p d rel s := by rw [eq];exact run
+
+end
+end v13_kernel

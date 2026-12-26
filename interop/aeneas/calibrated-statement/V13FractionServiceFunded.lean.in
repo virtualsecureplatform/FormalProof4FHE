@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Exec" => dispatch Driver TrustedAt b Image j (ServiceConfig.usedSalt c z i s cmd) cmd
+local notation "After" => remoteUpdate z i cmd
+local notation "NextImage" => image (ServiceConfig.small c) (ServiceConfig.slots c After)
+
+include hj in
+/-- The extracted dispatcher takes exactly one prepaid reservation. Only a
+new registration uses entropy, and only that cell can change. -/
+theorem ServiceConfig.funded (known : c.consistent z)
+    (paid : U128.checked_sub b (reserve cmd) = some r) :
+    ∃ rep, Exec = ok (some rep,r,NextImage) ∧ c.observation z i cmd rep := by
+  have idOk := index64 c.fit i j hj
+  cases cmd with
+  | Register p =>
+    cases h : z i with
+    | vacant =>
+      refine ⟨.Install,?_,by simp only [ServiceConfig.observation,h]⟩
+      simp only [remoteUpdate,h,ServiceConfig.usedSalt,(c.registerAt z i h p).1]
+      apply dispatchPaid c.small Slots i j hj
+      rw [show Slots i = none by simp only [ServiceConfig.slots,h]]
+      exact preparedRegister c.fit c.small c.x c.trusted (c.pads i) c.ha c.hg Db i IndexAt idOk p b r paid
+    | bound prior | ready prior _ _ _ =>
+      refine ⟨.Invalid,?_,by simp only [ServiceConfig.observation,h]⟩
+      simp only [remoteUpdate,h,ServiceConfig.usedSalt]
+      apply dispatchSame c.small Slots i j hj
+      rw [show Slots i = c.cell i prior by simp only [ServiceConfig.slots,h]]
+      exact preparedDuplicate c.small c.x c.trusted c.ha c.hg Db IndexAt s prior b r p
+        (c.packetAt i prior) (c.slot i).1 paid
+  | Submit req =>
+    cases h : z i with
+    | vacant =>
+      refine ⟨.Invalid,?_,by simp only [ServiceConfig.observation,h]⟩
+      simp only [remoteUpdate,h,ServiceConfig.usedSalt]
+      apply dispatchSame c.small Slots i j hj
+      rw [show Slots i = none by simp only [ServiceConfig.slots,h]]
+      exact preparedAbsent c.small c.x c.trusted c.ha c.hg Db IndexAt s req b r paid
+    | bound p =>
+      refine ⟨.Decision false,?_,by simp only [ServiceConfig.observation,h]⟩
+      simp only [remoteUpdate,h,ServiceConfig.usedSalt]
+      apply dispatchSame c.small Slots i j hj
+      rw [show Slots i = c.cell i p by simp only [ServiceConfig.slots,h]]
+      exact preparedMissing c.fit c.small c.x c.trusted (c.pads i) c.ha c.hg Db i IndexAt idOk s p
+        req b r (by simp only [ServiceConfig.verifiers,h]) paid
+    | ready p f plan code =>
+      have okAt := known i
+      rw [h] at okAt
+      have chosen : Db i = some ⟨IndexAt,SaltAt,f⟩ := by
+        simp only [ServiceConfig.verifiers,h,c.idCast i j hj]
+      obtain ⟨d,call,run⟩ := preparedSubmit c.fit c.small c.x c.trusted (c.pads i)
+        c.built c.cpu c.ha c.hg Db i IndexAt idOk s p req b r f plan code okAt chosen paid
+      refine ⟨.Decision d,?_,?_⟩
+      · simp only [remoteUpdate,h,ServiceConfig.usedSalt]
+        apply dispatchSame c.small Slots i j hj
+        rw [show Slots i = c.cell i p by simp only [ServiceConfig.slots,h]]
+        exact call
+      · simp only [ServiceConfig.observation,h]
+        exact ⟨d,rfl,run⟩
+
+end
+end v13_kernel

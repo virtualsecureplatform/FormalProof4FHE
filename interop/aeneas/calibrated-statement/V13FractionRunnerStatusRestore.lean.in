@@ -1,0 +1,47 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+def restoreBatch (pack : T → Streams P)
+    (value : (RunStatus × OwnerPort T) × Journal BatchState) :
+    Result (RunStatus × OwnedBatch P) := do
+  let ((status,port),next) := value
+  let some (owner,seed) ← port.finish | ok (.Interrupted,⟨next,none⟩)
+  ok (status,mountedBatch next owner (pack seed))
+
+variable (pack : T → Streams P) (storage : device.Storage RegistryOwner PacketWords
+    (List Bytes32) Trusted RegistryTables StoredRecord) (source : device.Source T RegistryOwner)
+    (oracle : control.Oracle Unit) (inspect : device.Inspect Q Trusted BatchState)
+    (j : Journal BatchState) (store : RegistryOwner) (seed : T) (ask : U128)
+    {code : RunStatus} {next : OwnedBatch P}
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+local notation "Step" => Journal.advance storage source oracle (MachineFn Q)
+  inspect (ResumeFn PacketWords) j store seed () ask
+
+theorem restoredStatus (run : ((Step) >>= restoreBatch pack) = ok (code,next)) :
+    next.status = ok code := by
+  cases paid : (Step) with
+  | fail | div => rw [paid] at run; contradiction
+  | ok value =>
+    obtain ⟨⟨s,⟨owner,privateNext,reader⟩⟩,returned⟩ := value
+    have ready := journalReturnsStatus _ _ _ _ _ _ _ _ _ _ _ _ _ paid
+    cases privateNext with
+    | none =>
+      rw [paid,bind_tc_ok] at run
+      cases run
+      rfl
+    | some stream =>
+      rw [paid,bind_tc_ok] at run
+      cases run
+      exact ready
+end
+end v13_kernel

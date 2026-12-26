@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open NativeFields (Goldilocks)
+open lift_budget
+noncomputable section
+
+theorem gateScaleExact (x : Four) (s : U64) :
+    lanes.gate_scale x s = ok (bankCell ((s.val : K) * fromColumn x)) := by
+  obtain ⟨a,ea,va⟩ := laneMacExact 0#u64 (item4 x 0) s
+  obtain ⟨b,eb,vb⟩ := laneMacExact 0#u64 (item4 x 1) s
+  obtain ⟨c,ec,vc⟩ := laneMacExact 0#u64 (item4 x 2) s
+  obtain ⟨d,ed,vd⟩ := laneMacExact 0#u64 (item4 x 3) s
+  simp only [lanes.gate_scale,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,ea,eb,ec,ed,bind_tc_ok,canonicalCellExact]
+  apply congrArg Result.ok
+  apply canonicalDot
+  have cast : (s.val : K) * fromColumn x = laneField s • fromColumn x := by
+    rw [Algebra.smul_def,laneField,map_natCast]
+  rw [cast,map_smul,fromColumn,LinearEquiv.apply_symm_apply]
+  have zero : laneField 0#u64 = 0 := by change ((0 : ℕ) : Goldilocks) = 0; simp
+  simp only [zero,zero_add,mul_comm _ (laneField s)] at va vb vc vd
+  funext j
+  fin_cases j
+  · exact va
+  · exact vb
+  · exact vc
+  · exact vd
+
+theorem gateAddExact (x y : Four) :
+    lanes.gate_add x y = ok (bankCell (fromColumn x + fromColumn y)) := by
+  obtain ⟨a,ea,va⟩ := laneMacExact (item4 x 0) (item4 y 0) 1#u64
+  obtain ⟨b,eb,vb⟩ := laneMacExact (item4 x 1) (item4 y 1) 1#u64
+  obtain ⟨c,ec,vc⟩ := laneMacExact (item4 x 2) (item4 y 2) 1#u64
+  obtain ⟨d,ed,vd⟩ := laneMacExact (item4 x 3) (item4 y 3) 1#u64
+  simp only [lanes.gate_add,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,ea,eb,ec,ed,bind_tc_ok,canonicalCellExact]
+  apply congrArg Result.ok
+  apply canonicalDot
+  simp only [map_add,fromColumn,LinearEquiv.apply_symm_apply]
+  have one : laneField 1#u64 = 1 := by change ((1 : ℕ) : Goldilocks) = 1; simp
+  simp only [one,mul_one] at va vb vc vd
+  funext j
+  fin_cases j
+  · exact va
+  · exact vb
+  · exact vc
+  · exact vd
+
+private theorem gateHalf : ((9223372034707292161#u64).val : K) * 2 = 1 := by
+  change ((9223372034707292161 : ℕ) : K) * 2 = 1
+  have h : (18446744069414584321 : K) = 0 := by
+    exact_mod_cast (CharP.cast_eq_zero K NativeFields.goldilocksModulus)
+  linear_combination h
+
+end
+end v13_kernel

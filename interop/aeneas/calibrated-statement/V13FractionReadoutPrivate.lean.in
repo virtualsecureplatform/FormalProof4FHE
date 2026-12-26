@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+open WhirHonestNativeKeys (coefficients borrows)
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pads)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (Bound)
+variable {row col h r : Usize}
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+local notation "Model" => ServiceConfig.trusted c
+local notation "Run" => PbsEvaluation p (ServiceConfig.built c) (ServiceConfig.cpu c) e Key out bs sw true actual
+local notation "Input" => PbsTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key true (ResultAt,trace) actual
+
+open WhirHonestNativeRegistry (witnessRows flags)
+
+theorem PbsEvaluation.witnessRows (h : Run)
+    (k : Fin 84) (address : row.val = k.val) (valid : col.val < 262144) :
+    rowResult (row_access.witness accWord actual row col) =
+      ok (witnessRows Model p.1 p.2 k col.val) := by
+  obtain ⟨_,size,order⟩ := c.nativeStates p
+  exact h.states.recorded.physical p Model size order ⟨k.val,by omega⟩
+    address (.inl k.isLt) valid
+
+theorem PbsEvaluation.flags (h : Run)
+    (k : Fin 6) (address : row.val = k.val) (valid : col.val < 262144) :
+    rowResult (row_access.flags accWord actual row col) =
+      ok (flags Model p.1 p.2 k col.val) := by
+  obtain ⟨_,size,order⟩ := c.nativeStates p
+  obtain ⟨q,go,pos⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 180#usize) (y := row) (by scalar_tac))
+  simp only [row_access.flags,go,bind_tc_ok]
+  exact h.states.recorded.physical p Model size order ⟨180+k.val,by omega⟩
+    (show q.val = 180+k.val by rw [pos,address]; rfl) (.inr (Nat.le_add_right _ _)) valid
+
+end
+end v13_kernel

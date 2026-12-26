@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit)
+open WhirConcreteV13Profile (aux profile)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (Wire)
+open WhirHonestLayout (standalone)
+open WhirHonestAdaptivePlan (value)
+open WhirHonestParentReplay (respond)
+open WhirHonestParentPrice (bound)
+open WhirHonestNativeMaskMint (verified)
+open WhirHonestCompleteResponse (config rows)
+open WhirSharedMachine (shared)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestChain (Nonces)
+open WhirLogSelection (Case)
+
+variable (c : Case) (ref : Public c.n c.m c.k) (w : World) (h : WhirHonestHeader.Header)
+  (a b d : Memory) (m : ℕ → K) (ff : Wire c.k)
+local notation "A" => config c ref
+local notation "Par" => WhirHonestHeader.finish A standalone w c h a b d
+local notation "P" => WhirHonestNativeMaskMint.proof c ref standalone h a b d m w
+
+theorem generatedAccept (ready : WhirHonestCompleteMine.Ready A standalone c h a b d w)
+    (made : P = some ff) :
+    let _ := c.nz
+    ff.mult = (WhirHonestCompiled.spec c Par).claims ∧
+    ∃ o, value (respond c.pow18 c.d (rows c) bound c.fuel Par ff) w = some (Par,ff,o) := by
+  let _ := c.nz
+  have yes := verified c ref standalone h a b d m w WhirHonestParent.early ready ff made
+  obtain ⟨o,result,_⟩ := yes
+  exact ⟨WhirHonestNativeMaskMint.mult c ref standalone h a b d m w ff made, o, result⟩
+
+variable {Z T : Type} {prog : WhirForkExecution.Check Z} {raw : Result (Option T)}
+    {rel : T → Z → Prop} {cap : VerifyCap}
+
+theorem Aligned.inv (run : Aligned w prog raw rel cap) :
+    (∃ x, raw = ok x ∧ Option.Rel rel x (value prog w)) ∧
+      cap.Within ((OracleProgram.run prog (shared w)).run.2) := by
+  obtain ⟨x,u,l,call,hit,same,fee⟩ := run
+  unfold value
+  rw [hit]
+  exact ⟨⟨x,call,same⟩,fee⟩
+
+theorem Aligned.yes {z : Z} (run : Aligned w prog raw rel cap) (hit : value prog w = some z) :
+    ∃ x, raw = ok (some x) ∧ rel x z := by
+  obtain ⟨x,call,hx⟩ := (Aligned.inv w run).1
+  rw [hit] at hx
+  cases hx with
+  | some same => exact ⟨_,call,same⟩
+
+end
+end v13_kernel

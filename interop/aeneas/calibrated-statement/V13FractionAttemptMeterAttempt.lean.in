@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+def attemptLimit := gatesLimit + (combineLimit + (roundsLimit + 0))
+
+def chargedAttempt : Charged attemptLimit (Option Published) :=
+  (chargedGates law t p v built cpu tmp dst history packet).next fun (proof,out) =>
+    (chargedCombine tmp e proof out w).next fun (folded,mode) =>
+      (chargedRounds e folded w).next fun completed =>
+        .liftRun (publishStored w tmp idx salt completed mode)
+
+theorem gatesNoSearch : gatesLimit .search = 0 := by
+  rw [gatesLimit,sourceLimit,comparisonsLimitExact,proveGateExact]
+  rfl
+
+theorem combineNoSearch : combineLimit .search = 0 := rfl
+end
+end v13_kernel

@@ -1,0 +1,25 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+variable {P : A → Prop} {Q : B → Prop} {limit : ℕ}
+theorem InputSpec.afterSome (val : Result (Option A))
+    (more : ∀ x, val = ok (some x) → Charged a (Option B))
+    (good : ∀ x h, InputSpec (more x h) limit (OnValue Q)) :
+    InputSpec (Charged.afterSome val more) limit (OnValue Q) := by
+  cases val with
+  | div => exact .free _ (fun _ h => by cases h)
+  | fail _ => exact .free _ (fun _ h => by cases h)
+  | ok z =>
+    cases z with
+    | none => exact .exit _
+    | some x => exact good x rfl
+end
+end v13_kernel

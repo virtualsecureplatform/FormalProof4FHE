@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+variable (eta : K)
+
+def whirMix : WhirMix Unit where
+  scaled_sum _ := lanes.opening.scaled_sum
+
+def mixPowers : WhirPowers := ⟨bankCell eta,bankCell (eta*eta),bankCell (eta*eta*eta),
+  bankCell (eta^4)⟩
+
+theorem computePowers : whir_powers whirField () (bankCell eta) = ok (mixPowers eta) := by
+  have zero : fromColumn (Array.repeat 4#usize 0#u64) = 0 := gateZero
+  simp only [whir_powers,whirField,gateProductExact,decodeGateWord,zero,bind_tc_ok,add_zero,
+    mixPowers,show (eta*eta)*(eta*eta) = eta^4 by ring]
+
+def laneValue (w : U64) := algebraMap Goldilocks K (laneField w)
+
+theorem mixColumnRaw (a b c d : U64) (m : Four) :
+    whir_column whirField whirMix () (mixPowers eta) a b c d m =
+      ok (bankCell (1*laneValue a + eta*laneValue b + (eta*eta)*laneValue c +
+        (eta*eta*eta)*laneValue d + eta^4*fromColumn m)) := by
+  obtain ⟨u,ua,ub⟩ := mixScaled (Array.make 4#usize [a,0#u64,0#u64,0#u64]) (bankCell eta) b
+  obtain ⟨v,va,vb⟩ := mixScaled u (bankCell (eta*eta)) c
+  obtain ⟨z,za,zb⟩ := mixScaled v (bankCell (eta*eta*eta)) d
+  simp only [whir_column,whirField,whirMix,mixPowers,ua,va,za,bind_tc_ok,gateProductExact,zb,
+    vb,ub,decodeGateWord,tableBase,one_mul,laneValue]
+  rw [add_comm (eta^4 * _)]
+
+end
+end v13_kernel

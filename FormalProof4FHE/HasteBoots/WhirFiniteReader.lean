@@ -122,13 +122,13 @@ theorem expansion : total z pr pub q fuel init = ∑' x, least z pr pub q fuel i
 theorem improves :
     total z pr pub q fuel init ≤ ∑' x, pair z pr pub q fuel init x := by
   rw [expansion]
-  exact ENNReal.tsum_le_tsum (comparison z pr pub q fuel init)
+  exact tsum_le_tsum (comparison z pr pub q fuel init)
 
 theorem bound :
     risk z pr pub q fuel init ≤ law (late z pr pub q fuel init) + total z pr pub q fuel init := by
   rw [expansion]
   exact (WhirPrefixRisk.sum_bound z pr pub q fuel init).trans
-    (add_le_add le_rfl (ENNReal.tsum_le_tsum (lower z pr pub q fuel init)))
+    (add_le_add le_rfl (tsum_le_tsum (lower z pr pub q fuel init)))
 
 theorem timing (hq : q ≤ 2^46) :
     risk z pr pub q fuel init ≤ 1 / 2^163 + total z pr pub q fuel init :=

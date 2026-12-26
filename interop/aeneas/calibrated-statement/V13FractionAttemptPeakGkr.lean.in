@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+variable {v buf z : Vec U8} {xs : Slice U8} {n : Usize}
+    {arr : Array U8 n}
+variable {data : Input} {f : Vec U8 → Result (Vec U8)} {bytes : ℕ}
+open WhirGateWire (ordinal four)
+variable {top : LookupTop} {rot : Bool} {depth round : Usize} {poly : Square}
+theorem gkrMaskWidth (h : gkr_masks n = ok z) : z.val.length ≤ 62 := by
+  simp only [gkr_masks,lift,bind_tc_ok] at h
+  obtain ⟨x,f,h⟩ := (returnedBind ..).mp h
+  have le : x.val.length ≤ 9 := returnedStageLength f
+  rw [returnedStageSize h]
+  change 17 + 36 + x.val.length ≤ 62
+  omega
+
+theorem gkrPolyWidth (h : gkr_poly depth round poly = ok z) : z.val.length ≤ 193 := by
+  simp only [gkr_poly,lift,bind_tc_ok] at h
+  obtain ⟨x,left,h⟩ := (returnedBind ..).mp h
+  obtain ⟨y,right,h⟩ := (returnedBind ..).mp h
+  obtain ⟨s,body,h⟩ := (returnedBind ..).mp h
+  have le : x.val.length ≤ 9 := returnedStageLength left
+  have extra := returnedStageLength right
+  have room : 150 ≤ Usize.max := by scalar_tac
+  rw [returnedStageSize h,(gateFourBytes poly).lengthAt (v := y) (by omega) body]
+  change 17 + 26 + (y.val.length + 132) ≤ _
+  omega
+
+theorem gkrChildrenWidth {children : Vec Square} (count : children.val.length ≤ 18)
+    (h : gkr_children depth children = ok z) : z.val.length ≤ 2440 := by
+  simp only [gkr_children,lift,bind_tc_ok] at h
+  obtain ⟨x,f,h⟩ := (returnedBind ..).mp h
+  obtain ⟨y,body,h⟩ := (returnedBind ..).mp h
+  have le : x.val.length ≤ 9 := returnedStageLength f
+  have run := topVectorWriter (arrayRep 4#usize scalarRep).read four
+    ArrayArrayU6444.Insts.V13_kernelStageWrite children rfl (fun w => (gateFourBytes w).emits)
+  unfold Emits at run
+  have header : (ordinal children.val.length).length ≤ 9 := NativeUsizeMessage.encode_length _
+  have room : 2440 ≤ Usize.max := by scalar_tac
+  have size : (WhirMultiProof.array four
+        (topVector (arrayRep 4#usize scalarRep).read children rfl)).length =
+      children.val.length * 132 :=
+    WhirMultiProof.array_len four WhirGateWire.four_size _
+  erw [List.length_append,size] at run
+  rw [returnedStageSize h,run.lengthAt (v := x) (by omega) body]
+  change 17 + 29 + (x.val.length + ((ordinal children.val.length).length +
+    children.val.length * 132)) ≤ 2440
+  omega
+end
+end v13_kernel

@@ -108,11 +108,11 @@ theorem cover (hp : 0 < p) :
   obtain ⟨v,hv⟩ := shrink k f p hp (p*(N+1))
   refine ⟨v,fun t ↦ ?_⟩
   have ht : ∃ i, wins k f ≤ score k f (GSWBinaryRandomization.flip (v i) t) + (p:ℝ)⁻¹ := by
-    by_contra! h
+    by_contra h
     have hu := Finset.single_le_sum (f := fun u ↦ ∏ i, miss k f u (v i) p)
       (fun _ _ ↦ Finset.prod_nonneg fun _ _ ↦ by unfold miss; split <;> norm_num)
       (Finset.mem_univ t)
-    have he (i) : miss k f t (v i) p = 1 := ite_eq_right (not_le.mpr (h i))
+    have he (i) : miss k f t (v i) p = 1 := ite_eq_right (fun hm ↦ h ⟨i,hm⟩)
     simp only [he,Finset.prod_const_one] at hu
     exact (decay k p hp).not_ge (hu.trans hv)
   obtain ⟨i,hi⟩ := ht

@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Installer Capped)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V : Type} (small : n ≤ Usize.max) (used : Fin n → Bool)
+    (i : Fin n) (idx : U64) (hi : idx.val = i.val)
+    (maker : Installer T P D Q V) (pair : P) (salt : Bytes32) (packet : D)
+    (left : U64) (state after : T) (result : Option (Q × V))
+local notation "Flags" => fracVector used small
+local notation "Pos" => UScalar.cast UScalarTy.Usize idx
+
+local notation "At" => tickets small used left state
+local notation "Apply" => Installer.make (limited maker) At idx pair salt packet
+local notation "Exec" => Installer.make maker state idx pair salt packet
+
+theorem ticketOutside (outside : n ≤ idx.val) : Apply = ok (none,At) := by
+  by_cases same : UScalar.cast UScalarTy.U64 Pos = idx
+  · have high : Pos ≥ (Flags).len := by
+      have eq := congrArg UScalar.val same
+      rw [UScalar.cast_val_eq] at eq
+      change (Flags).val.length ≤ (Pos).val
+      rw [fracVectorLength]
+      exact outside.trans (eq.ge.trans (Nat.mod_le _ _))
+    simp only [limited,Capped.Insts.V13_kernelControlInstaller,
+      Capped.Insts.V13_kernelControlInstaller.make,tickets,lift,bind_tc_ok,same,
+      bne_self_eq_false,Bool.false_eq_true,ite_false,ite_eq_left high]
+  · have diff : (UScalar.cast UScalarTy.U64 Pos != idx) = true := bne_iff_ne.mpr same
+    simp only [limited,Capped.Insts.V13_kernelControlInstaller,
+      Capped.Insts.V13_kernelControlInstaller.make,tickets,lift,bind_tc_ok,diff,ite_true]
+
+end
+end v13_kernel

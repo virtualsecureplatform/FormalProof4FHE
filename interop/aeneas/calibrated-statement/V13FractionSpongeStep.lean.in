@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed)
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+/-- The receipt tag never influences the choice of saved prefix. -/
+structure SpongeSpec.Step (state : H) (pre : Input) (c : PrefixCache H)
+    (msg : Slice U8) (enabled : Bool) (d : PrefixCache H) : Prop where
+  ready : spec.ready ops pre d
+  delta : cacheChoice c msg enabled d
+  openWith : ∀ tag, ∃ s, xof.cached ops state c msg tag enabled = ok (s,d) ∧
+    spec.tracking ops pre s (octets msg.val) 0 (octets tag.val)
+
+theorem SpongeSpec.step (h : spec.holds state pre)
+    (initial : spec.ready ops pre c) (enabled : Bool) (msg : Slice U8)
+    (room : enabled → CacheRoom c msg.val.length) :
+    ∃ d, spec.Step ops state pre c msg enabled d := by
+  cases enabled with
+  | false =>
+    refine ⟨c,initial,rfl,fun tag => ?_⟩
+    obtain ⟨s,d,run,hs,_,choice⟩ := spec.cached ops h initial false msg tag room
+    change d = c at choice
+    subst d
+    exact ⟨s,run,hs⟩
+  | true =>
+    obtain ⟨d,update,input,hd,cost⟩ := spec.update ops h initial msg (room rfl)
+    refine ⟨d,hd,⟨input,cost⟩,fun tag => ?_⟩
+    unfold SpongeSpec.ready at hd
+    rw [input] at hd
+    obtain ⟨b,snap,hb⟩ := spec.copy hd
+    obtain ⟨s,run,hs⟩ := spec.fromRequest ops h hb tag
+    exact ⟨s,by simp only [xof.cached,ite_true,update,snap,run,bind_tc_ok],hs⟩
+
+theorem SpongeSpec.Step.budget {x y : PrefixCache H} {enabled : Bool}
+    (h : spec.Step ops state pre x msg enabled y) :
+    y.reused.val + x.compared.val ≤ x.reused.val + y.compared.val ∧
+    y.compared.val ≤ x.compared.val + msg.val.length ∧
+    y.blocks.val ≤ x.blocks.val + (42+msg.val.length)/136 := by
+  have choice := h.delta
+  cases enabled with
+  | false =>
+    change y = x at choice
+    subst y
+    exact ⟨le_rfl,by omega,by omega⟩
+  | true =>
+    obtain ⟨_,u,v,p⟩ := choice
+    obtain ⟨a,b⟩ := cacheSavings x.input.val msg.val
+    exact ⟨by omega,by omega,by omega⟩
+
+end
+end v13_kernel

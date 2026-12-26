@@ -1,0 +1,114 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirGoldFour (K basis)
+open PaddedExtension (multiplication encode)
+open scoped Matrix
+noncomputable section
+
+private abbrev ProjectPair := Bool → WhirLiftSource.Mat 0
+private abbrev ProjectCell := Fin 4 → Goldilocks
+
+private abbrev zeroPairs (n : ℕ) :=
+  (ExtensionQuery.coefficients (padding := 0) basis n (fun _ => 0)).toList
+
+private theorem zeroStep (x y : ProjectCell) :
+    multiplication (padding := 0) basis (1-0) *ᵥ x +
+    multiplication (padding := 0) basis 0 *ᵥ y = x := by
+  rw [sub_zero,PaddedExtension.projection_mulVec,PaddedExtension.multiplication_mulVec,
+    zero_mul,map_zero]
+  simp only [add_zero]
+  funext i
+  exact PaddedExtension.encode_decode_left (padding := 0) basis x i
+
+private theorem zeroTail (n k : ℕ) :
+    ∀ v : Fin (2^((zeroPairs n).take k).length) → ProjectCell,
+      FlatMatrixFold.foldAll ((zeroPairs n).take k) v = v 0 := by
+  induction n generalizing k with
+  | zero => cases k <;> intro v <;> rfl
+  | succ n ih =>
+    cases k with
+    | zero => intro v; rfl
+    | succ k =>
+      simp only [zeroPairs,ExtensionQuery.coefficients,PackedSumcheckSubclaim.Query.toList,
+        List.take_succ_cons]
+      intro v
+      erw [FlatMatrixFold.foldAll,ih k]
+      exact zeroStep _ _
+
+private def zeroWeights := ExtensionQuery.laneWeights
+    (ExtensionQuery.nativeLanes (d := 4) (padding := 0) (c := 2) rfl) (fun _ => (0 : K))
+
+private theorem weightsExact (i : Fin 4) : zeroWeights i = if i = 0 then 1 else 0 := by
+  have addr : ExtensionQuery.nativeLanes (d := 4) (padding := 0) (c := 2) rfl i =
+      (decide (i.val%2 = 1),decide (2 ≤ i.val),()) := by
+    fin_cases i <;> rfl
+  unfold zeroWeights ExtensionQuery.laneWeights
+  erw [addr,PackedEqualityCube.weight_succ (n := 1),PackedEqualityCube.weight_succ (n := 0),
+    PackedEqualityCube.weight_zero]
+  fin_cases i <;> simp
+
+private theorem laneZero (v : ProjectCell) (i : Fin 4) :
+    (ExtensionQuery.laneMatrix basis zeroWeights *ᵥ v) i = if i = 0 then v 0 else 0 := by
+  rw [ExtensionQuery.laneMatrix_mulVec]
+  have e : ExtensionQuery.laneValue zeroWeights v = v 0 • basis 0 := by
+    simp [ExtensionQuery.laneValue,weightsExact,WhirGoldFour.basis_power]
+  rw [e,map_smul,Pi.smul_apply,smul_eq_mul]
+  have coord := PaddedExtension.encode_left (padding := 0) basis (basis 0) i
+  rw [Module.Basis.equivFun_self] at coord
+  change v 0 * encode (padding := 0) basis (basis 0) (i.castAdd 0) = _
+  rw [coord]
+  split <;> rename_i h <;> simp [h,Ne.symm]
+
+def FirstProjection (xs : List ProjectPair) :=
+  ∀ (v : Fin (2^xs.length) → ProjectCell) (i : Fin 4),
+    FlatMatrixFold.foldAll xs v i = if i = 0 then v 0 0 else 0
+
+private theorem zeroProjection (n k : ℕ) :
+    FirstProjection (((ExtensionQuery.scalarQuery basis zeroWeights (n+1)
+      (fun _ => 0)).query.toList).take (k+1)) := by
+  simp only [ExtensionQuery.scalarQuery,PackedSumcheckSubclaim.Query.toList,List.take_succ_cons]
+  intro v i
+  erw [FlatMatrixFold.foldAll,zeroTail n k]
+  simp only [FlatMatrixFold.foldFirst,Bool.false_eq_true,ite_false,ite_true,
+    ← Matrix.mulVec_mulVec,zeroStep]
+  exact laneZero _ i
+
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeProjection (query)
+open NativeRootMessage (Digest)
+
+private theorem zeroPoint {s : WhirLookupRegistration.Setup} {n m : ℕ}
+    (c : WhirGkrLayout.Chain s n m) (init : c.mu = 0)
+    (mu : ∀ j, (c.layers j).mu = 0) (rho : ∀ j i, (c.layers j).rho i = 0) :
+    WhirGkrTerminal.point c = fun _ => 0 := by
+  suffices h : ∀ k (hk : k ≤ s.layers), WhirGkrTerminal.coordinates c k hk = fun _ => 0 from
+    h _ le_rfl
+  intro k hk
+  cases k with
+  | zero => simp only [WhirGkrTerminal.coordinates,init]
+  | succ k =>
+    funext i
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rw [WhirGkrTerminal.coordinates,Fin.cons_zero,mu]
+    · rw [WhirGkrTerminal.coordinates,Fin.cons_succ,rho]
+
+variable (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+
+theorem rotationProjection :
+    FirstProjection (query (left br a) (WhirHonestNativeSources.job a b).left).xs := by
+  unfold WhirHonestNativeProjection.query
+  simp only [WhirLiftSource.original,WhirGkrTerminal.q,
+    zeroPoint (WhirHonestNativeSources.job a b).left rfl (fun _ => rfl) (fun _ _ => rfl)]
+  exact zeroProjection 18 15
+
+theorem switchingProjection :
+    FirstProjection (query (right ks b) (WhirHonestNativeSources.job a b).right).xs := by
+  unfold WhirHonestNativeProjection.query
+  simp only [WhirLiftSource.original,WhirGkrTerminal.q,
+    zeroPoint (WhirHonestNativeSources.job a b).right rfl (fun _ => rfl) (fun _ _ => rfl)]
+  exact zeroProjection 8 8
+
+end
+end v13_kernel

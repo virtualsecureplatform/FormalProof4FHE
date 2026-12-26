@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (reverse_bit domain value addr)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionSubdomain (included reduce)
+open WhirNativeFractionExtensionCode (code)
+
+open WhirMultiProof (Quartic extValue)
+open WhirClaimWords (encode decoded)
+open WhirNativeFractionExtension (lane)
+variable (fft : MaskFFT) (h k d : ℕ) (fit : d ≤ h+k) (width : h+k ≤ 20)
+    (a : ℕ → K) {W : Usize} (slots : W.val = 2^k)
+
+local notation "Stored" => codeSlice fft h k d fit width a slots
+
+theorem sliceSymbol (i j : Usize) (lt : i.val < 2^h) (inside : j.val < 2^k) :
+    ∃ block, Slice.index_usize Stored i = ok block ∧
+      Array.index_usize block j = ok (bankCell (value d a
+        (WhirCosetEvaluation.domain (generator (h+k)) (h+k)
+          (addr (b := h) ⟨i.val,lt⟩ ⟨j.val,inside⟩)))) := by
+  obtain ⟨block,e,hits⟩ := WP.spec_imp_exists (Slice.index_usize_spec Stored i
+    (by simp only [Slice.length,codeSlice,List.length_ofFn]; exact lt))
+  have here : block = quarticBlock fft h k d fit width a slots ⟨i.val,lt⟩ :=
+    hits.trans (List.getElem_ofFn (f := quarticBlock fft h k d fit width a slots) (i := i.val)
+      (by rw [List.length_ofFn]; exact lt))
+  refine ⟨block,e,?_⟩
+  rw [here]
+  obtain ⟨v,f,eq⟩ := WP.spec_imp_exists (Array.index_usize_spec
+    (quarticBlock fft h k d fit width a slots ⟨i.val,lt⟩) j
+    (by rw [Array.length,Array.length_eq,slots]; exact inside))
+  rw [f,eq]
+  exact congrArg Result.ok (quarticAt fft h k d fit width a slots ⟨i.val,lt⟩ ⟨j.val,inside⟩)
+
+include slots in
+theorem locationExact (p : Usize) (lt : p.val < 2^(h+k)) :
+    ∃ i j, p / W = ok i ∧ p % W = ok j ∧ i.val < 2^h ∧ j.val < 2^k ∧
+      i.val * 2^k + j.val = p.val := by
+  have pos : 0 < W.val := by rw [slots]; positivity
+  obtain ⟨i,q,v⟩ := UScalar.div_spec p pos.ne'
+  obtain ⟨j,r,u⟩ := WP.spec_imp_exists (UScalar.rem_spec p pos.ne')
+  rw [slots] at v u pos
+  rw [pow_add] at lt
+  refine ⟨i,j,q,r,?_,?_,?_⟩
+  · rw [v]; exact (Nat.div_lt_iff_lt_mul pos).mpr lt
+  · rw [u]; exact Nat.mod_lt _ pos
+  · rw [v,u]; exact Nat.div_add_mod' _ _
+
+end
+end v13_kernel

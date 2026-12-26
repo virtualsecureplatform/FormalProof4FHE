@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K two)
+open WhirOtp (Memory)
+open WhirGateCubic (Vec bits cut masked)
+open WhirGateLayout (Circuit)
+open WhirGateSteps (Msg line horner)
+open WhirGateMessages (message)
+open WhirGateMask (Cube point)
+open WhirPbsWord (memory)
+open lift_budget
+noncomputable section
+
+def pairCoeffs (l h : Msg) : Msg :=
+  let q0 := l 0*l 1-l 2
+  let q2 := (h 0-l 0)*(h 1-l 1)
+  let q1 := (h 0*h 1-h 2)-q0-q2
+  let de := h 3-l 3
+  ![l 3*q0,l 3*q1+de*q0,l 3*q2+de*q1,de*q2]
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (r z : Vec 11) (i : Fin 11)
+
+def pairAt (j : ℕ) :=
+  pairCoeffs (coreRow c a r z i.val (2*j)) (coreRow c a r z i.val (2*j+1))
+
+def pairSum (t : ℕ) : Msg := ∑ j ∈ Finset.range t, pairAt c a r z i j
+
+private theorem pairEval (j : ℕ) (x : K) :
+    horner (pairAt c a r z i j) x =
+      masked c a (memory c a) r 0 (cut z i (coreBits i j) x) := by
+  let v := coreValue c a r (cut z i (coreBits i j) x)
+  have rhs : masked c a (memory c a) r 0 (cut z i (coreBits i j) x) =
+      v 3 * (v 0 * v 1 - v 2) := by
+    rw [masked,zero_mul,add_zero]
+    rfl
+  rw [rhs]
+  unfold v
+  simp only [coreInterp,horner,pairAt,pairCoeffs,Matrix.cons_val_zero,Matrix.cons_val_one,
+    show ∀ a b d e : K, ![a,b,d,e] 2 = d from fun _ _ _ _ => rfl,
+    show ∀ a b d e : K, ![a,b,d,e] 3 = e from fun _ _ _ _ => rfl]
+  ring
+
+private theorem pairTotal (x : K) :
+    line (masked c a (memory c a) r 0) z i x =
+      2^(i.val+1) * horner (pairSum c a r z i (coreCount i)) x := by
+  rw [WhirNativeFractionPoints.lineSum,show 11-(i.val+1) = 10-i.val by omega]
+  have eval (j : ℕ) := pairEval c a r z i j x
+  unfold coreBits at eval
+  simp only [← eval,coreCount,horner,pairSum,Finset.sum_apply,Finset.sum_add_distrib,
+    ← Finset.mul_sum]
+
+open WhirNativeFractionMessages (cubicPositive)
+
+theorem positiveFromPairs :
+    gatePositive (pairSum c a r z i (coreCount i)) = positiveInput c a r z i := by
+  have same (x : K) : horner (pairSum c a r z i (coreCount i)) x =
+      horner (message c a (memory c a) r 0 z i) x := by
+    apply mul_left_cancel₀ (pow_ne_zero (i.val+1) two)
+    rw [WhirGateMessages.eval,pairTotal]
+  obtain ⟨one,two',three⟩ := cubicPositive _ _ (fun x => congrArg₂ (· - ·) (same x) (same 0))
+  simp only [gatePositive,positiveInput,one,two',three]
+
+end
+end v13_kernel

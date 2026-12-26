@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open batch_client (BatchState)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prover : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+    (advice : Slice U8) (finish : Device T) (book : Ledger S) (offered : ℕ)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "All" => ServiceConfig.allMeasurements c ops state source p (First)
+local notation "Known" => ServiceConfig.consistentLedger c ops state source p (First)
+
+variable (inspect : Q → Trusted → BatchState) (bank : Option Usize)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+local notation "Machine" => batchMachine Q inspect
+local notation "Begin" => batchBegin advice
+
+variable (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted source (sources x y))
+    (initial : Journal S)
+local notation "Binding" => savedGroups (ServiceConfig.trusted c)
+local notation "Mounted" => bindPort (Binding) (ServiceConfig.trusted c)
+
+include spec concrete valid built in
+theorem ServiceConfig.ownerOpenExact :
+    c.ownerOpen ops limit prover entropy balance width p engine fft scratch asks blind switch
+      sources initial =
+      carryResult (bindAdmission c.trusted)
+        (c.openJournal ops limit prover entropy balance width source p engine fft scratch asks
+          initial blind switch) := by
+  obtain ⟨l,r,ready⟩ := valid.prepare c.built c.cpu engine
+  rw [ownerOpen,openJournal,c.withKeyExact l r engine blind switch _ ready,
+    c.withKeyExact l r engine blind switch _ ready,
+    c.openRegistryExact ops spec limit prover entropy balance width l r fft scratch ready.ready built,
+    c.startOwner ops l r fft scratch limit entropy balance width prover spec ready.ready built,
+    bind_tc_ok,bind_tc_ok]
+  rw [c.ownerRequestsExact ops l r engine fft scratch (Binding) (First) source (sources l r)
+    (instructionSource p.code) p.inspector p.resume.callbacks (concrete l r) initial asks]
+  exact bindReady c.trusted _
+
+include spec concrete valid built in
+theorem ServiceConfig.ownerPlayExact :
+    c.ownerPlay ops state limit prover entropy balance width p advice engine fft scratch asks
+        blind switch sources =
+      carryResult (bindAdmission c.trusted)
+        (c.playJournal ops state limit prover entropy balance width source p advice engine fft
+          scratch asks blind switch) := by
+  unfold ownerPlay playJournal
+  apply carrySame
+  intro start
+  exact c.ownerOpenExact ops spec limit prover entropy balance width source p engine fft scratch
+    asks built blind switch valid sources concrete start
+end
+end v13_kernel

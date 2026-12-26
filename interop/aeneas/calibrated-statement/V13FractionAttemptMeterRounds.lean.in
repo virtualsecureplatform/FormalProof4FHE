@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : ChargedLayers T) (depth : Usize) (last : Bool)
+    (source : T) (retained : Vec Four) (i : Usize) (mu : Four)
+
+theorem chargedRoundRank :
+    CountDown (chargedRoundBody steps depth last) (fun s => depth.val - s.2.2.val) where
+  less := by
+    rintro ⟨src,vs,j⟩ next run
+    rw [chargedRoundBodyRun,lanes.collect_rounds_loop.body] at run
+    split at run
+    · rename_i lt
+      obtain ⟨⟨_|x,t⟩,_,rest⟩ := (returnedBind ..).mp run
+      · cases rest
+      obtain ⟨k,inc,hk⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := 1#usize)
+        (by scalar_tac))
+      dsimp only at rest
+      split at rest <;>
+        obtain ⟨ys,_,rest⟩ := (returnedBind ..).mp rest <;>
+        rw [inc,bind_tc_ok] at rest <;> cases rest <;> dsimp only <;> scalar_tac
+    · cases run
+  endTest := by
+    rintro ⟨src,vs,j⟩ z empty run
+    have no : ¬j < depth := by dsimp only at empty; scalar_tac
+    simp only [chargedRoundBody,Charged.branch,ite_eq_right no,Charged.liftRun,
+      bind_tc_ok] at run ⊢
+    rw [← Result.ok.inj run]
+
+def chargedLayerRounds :
+    Charged (depth.val • unitLimit .scalar) (Option (Vec Four) × T) :=
+  Charged.repeatLoop _ _ (chargedRoundRank steps depth last) (source,retained,0#usize)
+
+theorem chargedLayerRoundsRun :
+    (chargedLayerRounds steps depth last source retained).run =
+      lanes.collect_rounds steps.erase source depth last retained := by
+  unfold lanes.collect_rounds lanes.collect_rounds_loop
+  apply congrArg (fun body => loop body (source,retained,0#usize))
+  funext ⟨s,v,k⟩
+  exact chargedRoundBodyRun steps depth last s v k
+
+end
+end v13_kernel

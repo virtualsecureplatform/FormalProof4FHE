@@ -36,6 +36,7 @@ theorem threshold_sq : (threshold D)^2 = Energy.total D :=
 noncomputable def heavy (S : Finset (Flags (dimension k))) :=
   S.filter (fun z ↦ threshold D * cost k z < |filtered D z|)
 
+set_option maxHeartbeats 500000 in
 theorem point (z : Flags (dimension k)) (hz : threshold D * cost k z < |filtered D z|) :
     Energy.total D * cost k z < portion D z := by
   have hp : 0 < cost k z := by
@@ -48,6 +49,7 @@ theorem point (z : Flags (dimension k)) (hz : threshold D * cost k z < |filtered
   rw [mul_pow,threshold_sq,sq_abs,factor,sq (cost k z),← mul_assoc] at hs
   exact lt_of_mul_lt_mul_right hs hp.le
 
+set_option maxHeartbeats 500000 in
 theorem budget (S : Finset (Flags (dimension k))) : price (heavy D S) ≤ 1 := by
   by_cases he : (heavy D S).Nonempty
   · have h : Energy.total D * price (heavy D S) < Energy.total D := by

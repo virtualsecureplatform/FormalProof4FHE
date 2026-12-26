@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+variable (src : ProvingKey Unit R Pair Packet ServiceRequest LocalJob)
+    (dest : ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord)
+    (law : KeyImage pack ServiceRequest.publicFields src (publicKeyView dest))
+
+include law in
+theorem directSerialPort :
+    DirectPort.Refines (serialPort src) (serialRecords dest) where
+  exactCall := by
+    intro a b j t
+    unfold serialPort serialRecords
+    rw [(publicViewCache dest).serialEntry,law.serialEntry,combineInstall]
+  growth := by
+    intro a b j t x u v run
+    exact serialGrowth j b t a src () run
+
+include law in
+theorem directIndexedPort :
+    DirectPort.Refines (indexedPort src) (indexedRecords dest) where
+  exactCall := by
+    intro a b j t
+    unfold indexedPort indexedRecords
+    rw [(publicViewCache dest).bankEntry,law.bankEntry,combineInstall]
+  growth := by
+    intro a b j t x u v run
+    exact indexedGrowth j b a src () t u run
+
+theorem ServiceConfig.directSerial :
+    DirectPort.Refines (serialPort Publishing) (serialRecords Actual) :=
+  directSerialPort _ _ (c.wordKey tmp dst m ops spec)
+
+theorem ServiceConfig.directIndexed :
+    DirectPort.Refines (indexedPort Publishing) (indexedRecords Actual) :=
+  directIndexedPort _ _ (c.wordKey tmp dst m ops spec)
+end
+end v13_kernel

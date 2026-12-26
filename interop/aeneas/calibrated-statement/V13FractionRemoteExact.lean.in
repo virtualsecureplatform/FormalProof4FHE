@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork Volume)
+noncomputable section
+
+variable {b left : U128} {w : ServiceWork} {calls charge : U128}
+
+def work.RemoteWork.total (x : RemoteWork) := x.total_high.val * 2^128 + x.total_low.val
+
+structure RemoteReport (w : ServiceWork) (r : RemoteWork) : Prop where
+  reported : w.remote = ok r
+  calls : r.requests.val = remoteCalls w
+  fees : r.prepaid.val = remoteCharge w
+  total : r.total = r.requests.val + r.prepaid.val + volumeNat w.raw_input + volumeNat w.raw_output
+
+theorem remoteExact (fits : remoteCharge w < 2^128) : ∃ r, RemoteReport w r := by
+  obtain ⟨u,v,pair,cost,paid⟩ := requestExact fits
+  obtain ⟨a,h,add,sum⟩ := transferExact w.raw_input w.raw_output u v
+    (by rw [cost];exact remoteCallsSmall fits)
+  refine ⟨⟨u,v,a,h⟩,?_,cost,paid,sum⟩
+  simp only [remoteParts,pair,add,bind_tc_ok]
+
+theorem FundedPrefix.debit (h : FundedPrefix b left w) :
+    left.val + remoteCharge w = b.val := by
+  obtain ⟨l,pay,eq⟩ := h
+  have read := congrFun eq .reads
+  have reg := congrFun eq .registrations
+  have sub := congrFun eq .submissions
+  simp only [observedWork] at read reg sub
+  rw [remoteCharge,read,reg,sub,Nat.mul_add,paidDebits,pay]
+
+theorem FundedPrefix.remote (h : FundedPrefix b left w) :
+    ∃ r, RemoteReport w r ∧ left.val + r.prepaid.val = b.val := by
+  have pay := h.debit
+  obtain ⟨r,price⟩ := remoteExact (w := w) (by have := fullPrepaid b; omega)
+  exact ⟨r,price,by rw [price.fees,pay]⟩
+
+end
+end v13_kernel

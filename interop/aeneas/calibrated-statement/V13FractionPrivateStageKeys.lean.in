@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open control (ProofCoins Installer ProvingKey)
+open lift_budget
+variable (packet : Packet) {R : Type} (m : lanes.PrivateWords R) (r : R)
+    {n : ℕ} (c : ServiceConfig n) (coins : ProofCoins)
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+
+theorem ServiceConfig.framedKeyEq :
+    c.framedKey tmp dst m ops spec = c.provingKey tmp dst m := by
+  have eq := c.framedProduce tmp dst m ops spec
+  exact congrArg ProvingKey.mk eq
+
+def ServiceConfig.framedSerial : Installer R Pair Packet ServiceRequest LocalJob where
+  make := (c.framedKey tmp dst m ops spec).produce ()
+
+def ServiceConfig.framedIndexed :
+    Installer (Slice R) Pair Packet ServiceRequest LocalJob where
+  make bank j pair s packet :=
+    control.indexed (c.framedKey tmp dst m ops spec) () bank j pair s packet
+
+theorem ServiceConfig.framedSerialEq :
+    c.framedSerial tmp dst m ops spec = c.straight tmp dst m := by
+  unfold framedSerial
+  rw [c.framedKeyEq]
+  rfl
+
+theorem ServiceConfig.framedIndexedEq :
+    c.framedIndexed tmp dst m ops spec = c.indexedMaker tmp dst m := by
+  unfold framedIndexed
+  rw [c.framedKeyEq]
+  rfl
+
+end
+end v13_kernel

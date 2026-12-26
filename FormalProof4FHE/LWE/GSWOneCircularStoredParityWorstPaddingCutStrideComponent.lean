@@ -90,6 +90,7 @@ theorem strideComponent_sum (hk : 1 ≤ k) (j : Edge k) (f : (PairRows) → Bool
   have h0 : moveOne k j X 0 = X := by simp [moveOne,upperTranslate]
   simpa [weightSign,strideSum,stepCurve,h0] using! ht.symm
 
+attribute [local irreducible] trimGap strideComponent in
 theorem strideComponent_large (hk : 1 ≤ k) (j : Edge k) (f : (PairRows) → Bool) (d b : ℕ)
     (hg : stepTolerance k / 4 < trimGap k (pairEnds k j) j f d b) :
     ∃ r < upperLength k, stepTolerance k / 2 <

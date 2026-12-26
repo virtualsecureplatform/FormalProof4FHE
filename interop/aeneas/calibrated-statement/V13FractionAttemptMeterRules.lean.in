@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+theorem PositionBudget.liftRun (call : Result A) :
+    PositionBudget (Charged.liftRun call a) n := by
+  intro out h
+  exact ⟨[],by simp only [Charged.liftRun] at h ⊢; rw [h]; rfl,Nat.zero_le _⟩
+
+theorem PositionBudget.after (call : Result A) (later : ∀ val, PositionBudget (p val) n) :
+    PositionBudget (Charged.after call p) n := by
+  have small : PositionBudget ((Charged.liftRun call 0).step p) (0 + n) :=
+    step (n := 0) (a := 0) (liftRun call) later
+  rw [Nat.zero_add n] at small
+  intro out h
+  exact small h
+
+theorem PositionBudget.next (first : PositionBudget v n)
+    (later : ∀ val, PositionBudget (q val) m) :
+    PositionBudget (v.next q) (n+m) := by
+  apply step first
+  rintro (_|x)
+  · exact liftRun _
+  exact later x
+
+theorem PositionBudget.map (first : PositionBudget u n) (f : A → Result B) :
+    PositionBudget (u.endWith f) n := by
+  have small : PositionBudget (u.step (fun x => Charged.liftRun (f x))) (n + 0) :=
+    step (m := 0) first (fun x => liftRun (a := 0) (f x))
+  rw [Nat.add_zero n] at small
+  intro out h
+  exact small h
+
+theorem PositionBudget.last (first : PositionBudget v n) (noneAt : Result B)
+    (f : A → Result B) : PositionBudget (v.inspectLast noneAt f) n :=
+  map first _
+
+theorem PositionBudget.carry (f : A → Charged a (Option B))
+    (cost : ∀ val, PositionBudget (f val) n) (r : SharedColumn × A) :
+    PositionBudget (chargedCarry f r) n :=
+  last (cost r.2) _ _
+end
+end v13_kernel

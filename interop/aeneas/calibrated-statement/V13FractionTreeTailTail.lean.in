@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+variable (driver : WhirDriver A B)
+
+open WhirHonestSource (Rows)
+include fr in
+theorem SpongeSpec.Frame.storedTail (x : SharedColumn × FirstLive)
+    (live : x.2.state.size.val = 8192) :
+    storedRemaining Online ops state (withFirst tmp WorldAt shiftRoot x) =
+      carryResult (Option.map (withTail WorldAt tmp))
+        (carryPacked (guardedRemaining Online WorldAt) x) := by
+  have two := fr.storedMiddle shape2 (by decide) Online (depth := 12#usize) rfl
+    (by decide) x.2.state 3#u8 2#u8 live
+  have three := fr.storedMiddle shape3 (by decide) Online (depth := 13#usize) rfl
+    (by decide)
+  simp only [storedRemaining,withFirst,carryPacked,guardedRemaining,two,carryResult,bind_assoc]
+  apply stepEq
+  rintro (_|b) checked
+  · rfl
+  have length := middleLength Online shape2 (src := x.2.state) live checked
+  simp only [Option.map_some,keptShift,three _ 2#u8 1#u8 length,carryResult,bind_assoc,bind_tc_ok]
+  apply bind_congr
+  rintro (_|c)
+  · rfl
+  rfl
+
+theorem tailRetained {tail : RetainedShifts} {payload : RetainedFinal}
+    (hit : guardedFinish driver tail = ok (some payload)) : payload.rounds = tail := by
+  obtain ⟨_|u,_,finish⟩ := (returnedBind ..).mp hit
+  · cases finish
+  cases finish
+  rfl
+
+theorem finishTrees (x : SharedColumn × RetainedShifts) :
+    preserveTrees (carryPacked (guardedFinish driver)) (withTail w tmp x) =
+      carryResult (Option.map (withFinal w tmp)) (carryPacked (guardedFinish driver) x) := by
+  unfold preserveTrees withTail
+  apply carrySomeEq
+  intro y hit
+  obtain ⟨_|u,run,out⟩ := (returnedBind ..).mp hit
+  · cases out
+  cases out
+  simp only [attachTrees,withFinal,tailRetained driver run]
+end
+end v13_kernel

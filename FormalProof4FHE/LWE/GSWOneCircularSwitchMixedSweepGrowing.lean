@@ -42,35 +42,28 @@ variable {r N : ℕ → ℕ}
 noncomputable def gapAt (A : ∀ k, ViewObserver k) (r N : ℕ → ℕ) (c k : ℕ) :=
   |retained A k Finset.univ - Sweep.tail A r N c k|
 
-theorem eventually_uniform (hl : Hard r)
-    (hn : ∀ᶠ k in atTop, 0 < r k ∧ k+1 ≤ N k ∧ N k * r k ≤ dimension k)
-    (P : Polynomial ℕ) (b c : ℕ) :
-    ∀ᶠ k : ℕ in atTop, ∀ A : ∀ k, ViewObserver k, Small A P →
-      (k:ℝ)^b * gapAt A r N (c+1) k ≤ 1 / ((k:ℝ)+1) := by
+private theorem diagonal {X : Type} (S : X → Prop) (G : X → ℕ → ℝ) (b : ℕ)
+    (hpos : ∀ A k, 0 ≤ G A k)
+    (hh : ∀ D : ℕ → X, (∀ k, S (D k)) → negligible (fun k ↦ ENNReal.ofReal (G (D k) k))) :
+    ∀ᶠ k : ℕ in atTop, ∀ A : X, S A → (k:ℝ)^b * G A k ≤ 1 / ((k:ℝ)+1) := by
   classical
-  by_cases hx : ∃ A : ∀ k, ViewObserver k, Small A P
+  by_cases hx : ∃ A : X, S A
   · obtain ⟨A₀,h₀⟩ := hx
-    let bad := fun (k : ℕ) (A : ∀ k, ViewObserver k) ↦
-      Small A P ∧ 1 / ((k:ℝ)+1) < (k:ℝ)^b * gapAt A r N (c+1) k
-    have pick (k : ℕ) : ∃ A : ∀ k, ViewObserver k, Small A P ∧
-        ((∃ B, bad k B) → bad k A) := by
-      by_cases hh : ∃ B, bad k B
-      · obtain ⟨B,hB⟩ := hh
+    let bad := fun (k : ℕ) (A : X) ↦ S A ∧ 1 / ((k:ℝ)+1) < (k:ℝ)^b * G A k
+    have pick (k : ℕ) : ∃ A : X, S A ∧ ((∃ B, bad k B) → bad k A) := by
+      by_cases hs : ∃ B, bad k B
+      · obtain ⟨B,hB⟩ := hs
         exact ⟨B,hB.1,fun _ ↦ hB⟩
-      exact ⟨A₀,h₀,fun h ↦ (hh h).elim⟩
+      exact ⟨A₀,h₀,fun h ↦ (hs h).elim⟩
     choose A ha hw using pick
-    let D : ∀ k, ViewObserver k := fun k ↦ A k k
-    have hd : Small D P := fun k ↦ ha k k
-    have he := Sweep.approximation D hl hd hn (Nat.succ_pos c)
-    have ht := (negligible_ofReal_iff (fun k ↦ show 0 ≤ gapAt D r N (c+1) k
-      from abs_nonneg _)).mp he (b+1)
+    have ht := (negligible_ofReal_iff (fun k ↦ hpos (A k) k)).mp (hh A ha) (b+1)
     filter_upwards [ht.eventually (gt_mem_nhds (show (0:ℝ) < 1/2 by norm_num)),
       eventually_ge_atTop 1] with k hk hk'
     intro B hB
-    by_contra! h
+    refine le_of_not_gt fun h ↦ ?_
     have hs := (hw k ⟨B,hB,h⟩).2
-    change 1 / ((k:ℝ)+1) < (k:ℝ)^b * gapAt D r N (c+1) k at hs
-    change (k:ℝ)^(b+1) * gapAt D r N (c+1) k < 1/2 at hk
+    change 1 / ((k:ℝ)+1) < (k:ℝ)^b * G (A k) k at hs
+    change (k:ℝ)^(b+1) * G (A k) k < 1/2 at hk
     have hm : 1 ≤ (k:ℝ) := by exact_mod_cast hk'
     have hj := mul_lt_mul_of_pos_left hs (by linarith : 0 < (k:ℝ))
     have hhalf : (1:ℝ)/2 ≤ k * (1 / ((k:ℝ)+1)) := by
@@ -81,6 +74,18 @@ theorem eventually_uniform (hl : Hard r)
   filter_upwards with k
   exact fun A hA ↦ (hx ⟨A,hA⟩).elim
 
+theorem eventually_uniform (hl : Hard r)
+    (hn : ∀ᶠ k in atTop, 0 < r k ∧ k+1 ≤ N k ∧ N k * r k ≤ dimension k)
+    (P : Polynomial ℕ) (b c : ℕ) :
+    ∀ᶠ k : ℕ in atTop, ∀ A : ∀ k, ViewObserver k, Small A P →
+      (k:ℝ)^b * gapAt A r N (c+1) k ≤ 1 / ((k:ℝ)+1) := by
+  refine diagonal (fun A ↦ Small A P) (fun A k ↦ gapAt A r N (c+1) k) b
+    (fun _ _ ↦ abs_nonneg _) ?_
+  intro A ha
+  let D : ∀ k, ViewObserver k := fun k ↦ A k k
+  have hd : Small D P := fun k ↦ ha k k
+  exact Sweep.approximation D hl hd hn (Nat.succ_pos c)
+
 def controls (r N g : ℕ → ℕ) : Prop :=
   ∀ P : Polynomial ℕ, ∀ A : ∀ k, ViewObserver k, Small A P →
     ∀ a : ℕ → ℕ, (∀ᶠ k in atTop, 0 < a k ∧ a k ≤ g k) →
@@ -90,7 +95,7 @@ theorem common (hl : Hard r)
     (hn : ∀ᶠ k in atTop, 0 < r k ∧ k+1 ≤ N k ∧ N k * r k ≤ dimension k) :
     ∃ g : ℕ → ℕ, Monotone g ∧ Tendsto g atTop atTop ∧ controls r N g := by
   let : Countable (Polynomial ℕ) :=
-    (AddMonoidAlgebra.coeff_injective.comp (Polynomial.toFinsuppIso (R := ℕ)).injective).countable
+    (show Countable (AddMonoidAlgebra ℕ ℕ) from AddMonoidAlgebra.coeff_injective.countable)
   let Q := fun (i : Polynomial ℕ × ℕ) (c k : ℕ) ↦
     ∀ A : ∀ k, ViewObserver k, Small A i.1 →
       (k:ℝ)^i.2 * gapAt A r N (c+1) k ≤ 1 / ((k:ℝ)+1)

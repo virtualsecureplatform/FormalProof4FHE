@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable (tables : Slice T)
+    (pairs : Vec (Four × Four)) (groups : Vec G) (i : Usize)
+
+variable {ceiling : ℕ}
+theorem inputTableStep (few : tables.len.val ≤ 5) (s : TablesProgress G)
+    (ready : tablesInvariant s) :
+    InputSpec (debitTable live test d desc fuel cap 1#usize tables s) 80000
+      (ContinueSpec tablesInvariant (OnValue (fun answer => answer.1.val.length ≤ 16000))) := by
+  obtain ⟨buf,qs,gs,n,i⟩ := s
+  obtain ⟨le,size⟩ := ready
+  dsimp only at le size
+  unfold debitTable
+  apply InputSpec.branch
+  · intro lt
+    apply InputSpec.after
+    intro t _
+    apply InputSpec.finish (inputTable live test d desc fuel cap t buf (by omega))
+    rintro (_|⟨post,a,z,group,used⟩) _ length out run
+    · cases run; exact trivial
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨j,inc,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by scalar_tac))
+    rw [inc,bind_tc_ok] at run
+    cases run
+    change post.val.length ≤ buf.val.length + 2800 at length
+    change j.val ≤ 5 ∧ post.val.length ≤ 2000 + 2800*j.val
+    have step : j.val = i.val + 1 := hj
+    have bound : i.val < tables.len.val := lt
+    omega
+  intro _
+  apply InputSpec.free
+  intro val ret
+  cases ret
+  change buf.val.length ≤ 16000
+  omega
+
+theorem inputTables (few : tables.len.val ≤ 5) (small : input.val.length ≤ 2000) :
+    InputSpec (chargedTables live test d desc fuel cap input 1#usize tables) 80000
+      (OnValue (fun answer => answer.1.val.length ≤ 16000)) := by
+  unfold chargedTables
+  exact InputSpec.iterate _ _ _ (inputTableStep live test d desc fuel cap tables few)
+    ⟨Nat.zero_le _,small⟩
+end
+end v13_kernel

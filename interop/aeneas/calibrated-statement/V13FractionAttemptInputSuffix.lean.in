@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+local notation "Initial" => recordSource t p
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst packet))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst packet)))) v built cpu w (Prod.snd packet) tmp
+local notation "Publish" => publishStored w tmp idx salt
+local notation "Observe" => inspectAttempt w tmp dst Initial Publish history
+local notation "Measured" => chargedAttempt law t p v built cpu tmp dst idx salt history packet
+variable {budget : ℕ}
+  (room : 120000 ≤ budget)
+  (pre : InputSpec (chargedSource law t p packet.1.2.2.1 packet.1.2.2.2 v built cpu
+    packet.2 tmp history) budget (OnValue (fun _ => True)))
+
+include room pre in
+theorem inputGates :
+    InputSpec (chargedGates law t p v built cpu tmp dst history packet) budget
+      (OnValue (fun r => r.1.2.body.post.val.length = 37623)) := by
+  unfold chargedGates
+  apply InputSpec.next pre
+  rintro ⟨rows,out⟩ h _
+  have size := sourceUpper law t p _ _ v built cpu packet.2 tmp history h
+  apply InputSpec.next (inputInstall tmp dst rows size)
+  intro active _ le
+  apply InputSpec.next ((inputBeginGate tmp e active le).widen room)
+  intro gate _ width
+  apply InputSpec.last ((inputProveGate tmp e gate width).widen room)
+  intro proof _ length x eq
+  cases eq
+  exact length
+
+include room pre in
+theorem inputAttempt :
+    InputSpec (Measured) budget (OnValue (fun _ => True)) := by
+  have more : 80000 ≤ budget := by omega
+  unfold chargedAttempt
+  apply InputSpec.next (inputGates law t p v built cpu tmp dst history packet room pre)
+  rintro ⟨proof,out⟩ _ length
+  apply InputSpec.next ((inputCombine tmp e proof out length).widen more)
+  rintro ⟨folded,mode⟩ _ le
+  apply InputSpec.next ((inputRounds e folded le).widen more)
+  intro finished _ _
+  apply InputSpec.free
+  rintro (_|v) _ <;> exact trivial
+end
+end v13_kernel

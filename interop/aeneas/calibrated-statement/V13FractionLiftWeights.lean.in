@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+def liftSquare (w : Fin 4 → K) : Square :=
+  Array.make 4#usize [bankCell (w 0),bankCell (w 1),bankCell (w 2),bankCell (w 3)]
+
+def liftMatrices (w : LiftTriple) : LiftMatrices :=
+  Array.make 3#usize [liftSquare w.1,liftSquare w.2.1,liftSquare w.2.2]
+
+theorem readSquare (w : Fin 4 → K) (j : Fin 4) :
+    item4 (liftSquare w) j = bankCell (w j) := by fin_cases j <;> rfl
+
+theorem liftDual (z c : K) :
+    lanes.ledger.lift_dual (bankCell z) (bankCell c) = ok (liftSquare (dual z c)) := by
+  obtain ⟨e,run,h⟩ := pointBasisExact
+  have scale (i : Fin 4) : lanes.ledger.times (bankCell c) (item4 e i) = ok (bankCell (c*basis i)) := by
+    simp only [lanes.ledger.times,gateProductExact,h i,decodeGateWord,emitZero,add_zero]
+  simp only [lanes.ledger.lift_dual,run,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,scale,liftEntry,bind_tc_ok]
+  rfl
+
+theorem liftWeights (z x y : K) :
+    lanes.ledger.lift_weights (bankCell z) (bankCell x) (bankCell y) =
+      ok (liftMatrices (weights z x y)) := by
+  simp only [lanes.ledger.lift_weights,gateOne,gateDifferenceExact,
+    ledgerTimes,liftDual,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

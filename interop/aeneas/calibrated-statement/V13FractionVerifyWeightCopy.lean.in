@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+abbrev Weight64 := Array Four 64#usize
+
+def copyWeights (q : Weight64 × Usize) := whir_weights64_loop.body v q.1 q.2
+
+theorem copyLoop (good : sumCells v f 64) (k : ℕ) (sum : i.val+k=64)
+    (out : Weight64) (prior : EncodedRange out f i.val) :
+    ∃ y, WriterLoop (copyWeights v) (out,i) y k ∧ CellRange y f 0 64 := by
+  induction k generalizing i out with
+  | zero =>
+    have stop : ¬ i < 64#usize := Nat.not_lt.mpr (show 64 ≤ i.val by omega)
+    rw [show i.val = 64 from sum] at prior
+    refine ⟨out,.stop ?_,encodedRaw prior⟩
+    simp only [copyWeights,whir_weights64_loop.body,ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < 64 := by omega
+    obtain ⟨buf,write,hit,rest⟩ := overwriteFour out i lt (bankCell (f i.val))
+    obtain ⟨j,inc,iv⟩ := openInc i (lt.trans_le (by scalar_tac))
+    have next : EncodedRange buf f j.val := by
+      intro r hr
+      by_cases eq : i.val = r.val
+      · rw [← UScalar.eq_of_val_eq eq];exact hit
+      exact rest r (by change r.val < 64;omega) eq _ (prior r (by omega))
+    obtain ⟨y,steps,h⟩ := ih j (by omega) buf next
+    refine ⟨y,.more ?_ steps,h⟩
+    simp only [copyWeights,whir_weights64_loop.body,ite_eq_left (show i < 64#usize from lt),
+      good i lt,write,inc,bind_tc_ok]
+
+def weightZero64 := Array.repeat 64#usize (Array.repeat 4#usize 0#u64)
+
+theorem readWeights64 (good : sumCells v f 64) :
+    ∃ y, whir_weights64 v = ok y ∧ WriterLoop (copyWeights v) (weightZero64,0#usize) y 64 ∧
+      CellRange y f 0 64 := by
+  obtain ⟨y,path,rep⟩ := copyLoop 0#usize f v good 64 rfl weightZero64
+    (fun _ h => False.elim (Nat.not_lt_zero _ h))
+  exact ⟨y,path.run,path,rep⟩
+
+end
+end v13_kernel

@@ -70,8 +70,9 @@ theorem totalLowCharge_le_work (privateData : ClosedByteMachine.Tape → Input) 
   calc
     _ ≤ ∑' fuel : ℕ, rate threshold*(tickCost code publicData
         (OracleProgram.run (take code publicData tape fuel (initialise code privateData)) world).run.1 : ENNReal) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro fuel
+      dsimp only
       rw [history_run]
       exact lowRisk_le_cost code publicData tape threshold _ _ (PrivateCoinByteLogWork.log_le_work _ _ _ _ _ _)
     _ = rate threshold * ∑' fuel : ℕ, (tickCost code publicData
@@ -115,7 +116,7 @@ theorem lowLifetime_le_work (profile : Digest) (privateData : ClosedByteMachine.
   calc
     _ ≤ ∑' fuel : ℕ, law {world | lowEvent code publicData tape threshold profile (history code publicData tape privateData fuel world).run world} := measure_iUnion_le _
     _ ≤ ∑' fuel : ℕ, ∫⁻ world, lowRisk code publicData tape threshold (history code publicData tape privateData fuel world).run ∂law :=
-      ENNReal.tsum_le_tsum (averaged_lowEvent code publicData tape threshold profile privateData)
+      tsum_le_tsum (averaged_lowEvent code publicData tape threshold profile privateData)
     _ = ∫⁻ world, totalLowCharge code publicData tape threshold privateData world ∂law :=
       (lintegral_tsum (fun fuel => (OracleExecutionLaw.score_measurable (history_replay code publicData tape privateData fuel)
         (lowRisk code publicData tape threshold)).aemeasurable)).symm

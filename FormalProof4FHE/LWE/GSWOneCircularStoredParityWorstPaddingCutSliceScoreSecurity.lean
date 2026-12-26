@@ -73,6 +73,7 @@ private theorem transfer_gap {a r t e : ℝ} (hr : 0 ≤ r) (he : 2*r*e < 1)
     (ht : t ≤ 8*a + e) (hp : 1 ≤ r*t) : 1 ≤ 16*r*a := by
   linarith only [he,hp,mul_le_mul_of_nonneg_left ht hr]
 
+attribute [local irreducible] densityLoss predictionGap genuineReject density in
 theorem circular_of_weak_prediction (hl : Hard dimension) (h : WeakPrediction) : Circular := by
   apply circular_of_weak_density hl
   intro J
@@ -82,7 +83,7 @@ theorem circular_of_weak_prediction (hl : Hard dimension) (h : WeakPrediction) :
   filter_upwards [hR,hg,eventually_small (scaled (2*R) hε)] with i hi hi' he
   intro f hf
   simp only [Polynomial.eval_mul,Polynomial.eval_ofNat,Nat.cast_mul,Nat.cast_ofNat] at he ⊢
-  change 1 ≤ 16*((R.eval i : ℕ):ℝ) * densityLoss i f
+  rw [← densityLoss]
   by_cases ha : ((R.eval i : ℕ):ℝ) * densityLoss i f < 1
   · obtain ⟨g,hg',hp⟩ := hi f hf ha
     exact transfer_gap (Nat.cast_nonneg _) he (hi' f g hf hg') hp

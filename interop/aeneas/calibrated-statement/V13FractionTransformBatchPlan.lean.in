@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+variable (fft : MaskFFT) (rows : Fin 4 → ℕ → Goldilocks)
+def transformFour : transform_input.Four Unit Goldilocks C where
+  ColumnsInst := ops
+  four _ input height size := orderedResults 4 fun i =>
+    transform_input.symbols gatherWord ops
+      (transformPlan (fft (Fin.ofNat 4 i)) fit bits)
+      () input (workerIndex .Usize i) height size
+
+def fourOutputs :=
+  fracVector (fun l => transformedWords (rows l) (fft l) fit bits) fourRowsFit
+
+structure FourExecutions (n depth width : Usize) : Prop where
+  each : ∀ l, ColumnExecution ops source (laneNumber l) (rows l) (fft l) fit bits n depth width
+  symbols : (transformFour ops fit bits fft).four () source depth width =
+    ok (fourOutputs fit bits fft rows)
+
+theorem fourExecutions
+    (input : ∀ l, ColumnReads ops source (laneNumber l) (rows l) n)
+    (len : n.val = 2^d) (h : depth.val = b) (size : width.val = 2^k) :
+    FourExecutions ops source fit bits fft rows n depth width := by
+  have all := fun l => columnExecution ops source (laneNumber l) (rows l) (fft l) fit bits
+    (input l) len h size
+  refine ⟨all,?_⟩
+  simp only [transformFour,fourOutputs]
+  refine orderedCollect rfl fourRowsFit _ ?_
+  intro l
+  have eq : Fin.ofNat 4 l.val = l := Fin.ext (Nat.mod_eq_of_lt l.isLt)
+  rw [eq,workerIndexExact (laneNumberVal l)]
+  exact (all l).symbols
+end
+end v13_kernel

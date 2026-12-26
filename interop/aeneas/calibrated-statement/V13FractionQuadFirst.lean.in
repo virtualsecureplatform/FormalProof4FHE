@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+open WhirNativeFractionQuadReplay (Replay empty cons)
+open WhirProofLoop (post advance challenges)
+open WhirHonestQuadratic (program)
+open WhirSharedSumcheck (folds)
+open WhirHonestLoop (pure_run)
+variable {k : ℕ}
+
+
+structure FirstFoldEvidence (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (w : World) (s : State K) (q : SumState) (pre : Input) (trials : ℕ)
+    (bill : SenderBill) (before : ℕ)
+    (out : Option (QuadPacket 2)) (log : SeedLog) (work : ℕ) : Prop where
+  execution : checkedRounds ops domain desc 0 2 0 q = ok out
+  trace : QuadRun w 0 0 s pre trials 2 out log
+  ledger : QuadLedger 2 s q out work
+  products : work ≤ 98308 ∧ (out.isSome → work = 98308)
+  calls : (bill.join (SenderBill.draws log)).calls ≤ 400371
+  received : (bill.join (SenderBill.draws log)).received ≤ 25246936
+  full : ∀ p, out = some p → p.dst.size.val = 8192 ∧ p.dst.post.val.length = 44626 ∧
+    (116 ≤ p.dst.trials.val ∧ p.dst.trials.val ≤ 261) ∧
+    PrefixPrice (bill.join (SenderBill.draws log)) (before + p.dst.trials.val)
+      395016 148876276 25204096 1493629
+
+set_option maxRecDepth 8192 in
+include spec layout h correct in
+theorem firstFold (hs : s.size = 32768) (len : pre.length = 41668)
+    (cap : 108 ≤ trials ∧ trials ≤ 243) {bill : SenderBill} {before : ℕ}
+    (calls : bill.calls ≤ 400347) (words : bill.received ≤ 25246664)
+    (paid : PrefixPrice bill (before+trials) 395010 148788673 25203968 1492979) :
+    ∃ out log work, FirstFoldEvidence ops domain desc w s q pre trials bill before out log work := by
+  have big : 44626 ≤ Usize.max := by scalar_tac
+  obtain ⟨out,log,work,exec,cost,trace⟩ := quadBlock s q h correct spec layout 0 0 2 8192
+    (by decide) (by decide) hs (by omega) (by omega)
+  have limit := cost.limit
+  rw [hs] at limit
+  have bounded : seedLimit 9#usize 2 log := by
+    cases trace with
+    | stop _ low => exact low
+    | full ok =>
+      have e := ok.bill.commands
+      have a := ok.bill.high
+      have o := ok.bytes
+      change log.length ≤ 2*(9+3) ∧ (log.map liveOutput).sum ≤ 2*(8*9+64)
+      omega
+  change log.length ≤ 24 ∧ (log.map liveOutput).sum ≤ 272 at bounded
+  refine ⟨out,log,work,exec,trace,cost,limit,?_,?_,?_⟩
+  · simp only [SenderBill.join,SenderBill.draws]; omega
+  · simp only [SenderBill.join,SenderBill.draws]; omega
+  intro p eq
+  subst out
+  cases trace with
+  | full ok => exact QuadReceipt.first s hs len cap ok paid
+
+end
+end v13_kernel

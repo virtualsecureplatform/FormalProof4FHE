@@ -652,7 +652,7 @@ theorem width_eight_first_zeros_le_charge {A : Type} (program : Program A)
   change law (⋃ position, event position) ≤ ∫⁻ world,
     ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law
   rw [lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable
 

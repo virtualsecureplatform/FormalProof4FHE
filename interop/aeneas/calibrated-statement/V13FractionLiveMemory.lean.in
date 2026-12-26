@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+/-- Preserve the concrete verifier slice returned by the installation.
+The backend addresses that slice by its canonical finite index. -/
+structure HostMemory (T : Type) where
+  client : ClientMemory
+  installed : Slice (Option LocalJob)
+  prover : T
+
+def database (entries : Slice (Option LocalJob)) : Fin n → Option LocalJob :=
+  fun m => entries.val[m.val]?.join
+
+theorem databaseExact (small : n ≤ Usize.max) (db : Fin n → Option LocalJob) :
+    database (verifierSlots small db) = db := by
+  funext m
+  have lt : m.val < (List.ofFn db).length := by rw [List.length_ofFn]; exact m.isLt
+  change (List.ofFn db)[m.val]?.join = _
+  rw [List.getElem?_eq_getElem lt,List.getElem_ofFn]
+  rfl
+
+def ServiceConfig.liveMemory (tail : List Bytes32) (acct : Account) : HostMemory T :=
+  ⟨c.memory z tail acct,Cache,st⟩
+
+def ServiceConfig.hostCall (op : HostAction S) (m : HostMemory T) :
+    Result (Option S × HostMemory T) :=
+  match op with
+  | .client x => do
+    let (answer,after) ← c.interact (database m.installed) x m.client
+    ok (answer,⟨after,m.installed,m.prover⟩)
+  | .prepare idx f => do
+    let (out,updated,after) ← control.prepare maker m.client.account m.client.records
+      m.installed idx m.prover
+    ok (some (f out),⟨m.client,updated,after⟩)
+
+def ServiceConfig.runHost : ℕ → S → HostMemory T → Result (S × HostMemory T)
+  | 0,state,m => ok (state,m)
+  | fuel+1,state,m => do
+    let (answer,after) ← c.hostCall maker (host state) m
+    match answer with
+    | none => ok (state,after)
+    | some more => ServiceConfig.runHost fuel more after
+
+end
+end v13_kernel

@@ -58,6 +58,7 @@ def Faces (r : ℕ → ℕ) (Q : Polynomial ℕ) : Prop :=
           𝔼 s, response j (F j) E (exterior (native j) (publicSamples j) E b B)
             (0,Tangent.Clique.Direct.Reorder.Block.Fixed.Circuit.phase (native j) (publicSamples j) (t (pick s)) s) s)
 
+attribute [local irreducible] score in
 theorem faces_of_failure (hl : Hard r) (Q : Polynomial ℕ) (hc : ¬OneWay) : Faces r Q := by
   obtain ⟨P,F,d,hf,hu⟩ := universal_of_failure hc
   obtain ⟨δ,hd,hm⟩ := menu_small P Q hl

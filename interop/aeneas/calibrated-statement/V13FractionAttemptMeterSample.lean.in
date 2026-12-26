@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+variable (roots : Roots) (buf : List SavedRound) (f : LookupFrames)
+local notation "Engine" => comparisonEngine (WhirDriver.Refines.stream law)
+  (WhirDriver.Refines.layout law)
+
+variable (branches : ProvenComparison × ProvenComparison)
+
+def pairDrawLimit (x : ProvenComparison × ProvenComparison) : OracleLimits :=
+  planDraws x.1.response.stage • unitLimit .scalar +
+    planDraws x.2.response.stage • unitLimit .scalar
+
+def chargedSamples (e : WhirDriver D X) :
+    Charged (pairDrawLimit branches) (Option (SampledStage × SampledStage)) :=
+  (chargedVeil e.live rotationSource e.domain e.desc branches.1.head
+    branches.1.response.stage v).inspect (ok none) fun first =>
+      (chargedVeil e.live switchingSource e.domain e.desc branches.2.head
+        branches.2.response.stage v).inspectLast (ok none) fun second => ok (some (first,second))
+
+theorem chargedSamplesRun :
+    (chargedSamples v branches e).run =
+      sampleComparisons v e.live e.domain e.desc branches := by
+  simp only [chargedSamples,Charged.inspect,Charged.step,Charged.optionAt,Charged.inspectLast,
+    Charged.endWith,Charged.reserve,Charged.liftRun,chargedVeilRun,sampleComparisons]
+  apply stepEq
+  rintro (_|a) _
+  · rfl
+  apply stepEq
+  rintro (_|b) _ <;> rfl
+
+end
+end v13_kernel

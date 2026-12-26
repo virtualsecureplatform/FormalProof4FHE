@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open WhirNativeFractionSaltOrder (order complete)
+open WhirNativeFractionSaltRead (asked opened reused)
+open WhirNativeFractionSaltShuffle (route sequence)
+
+def ServiceConfig.orderAt (g : MonitorTree n) : List (Fin n) :=
+  order c.fit c.x G g
+
+def drawIf : Reply → List (Fin n) → List (Fin n)
+  | .Install,rest => i :: rest
+  | _,rest => rest
+
+variable (k : PeerReply → Roster n → MonitorTree n) (rep : Reply)
+    (req : ServiceRequest) (job : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+local notation "Chk" => decisionView Key p Coins (ServiceConfig.built c)
+    (ServiceConfig.cpu c) req
+
+theorem ServiceConfig.orderForVerifier (known : c.consistent z) (taken : z i = .ready p job plan code)
+    (obs : c.observation z i (.Submit req) rep) :
+    c.orderAt z (.reveal i Chk (fun val => k val (roster z))) =
+      drawIf i rep (c.orderAt z (k (result rep (c.slots z i)) (roster z))) := by
+  obtain ⟨d,rfl,eq⟩ := c.readyView z i p req job plan code known taken rep obs
+  have used : ¬G i := by simp [unused,roster,taken,SessionState.visible]
+  unfold ServiceConfig.orderAt
+  rw [reused _ _ _ _ _ _ used]
+  change order c.fit c.x G (k ((Chk).read Here) (roster z)) = _
+  rw [eq]
+  rfl
+
+theorem ServiceConfig.orderForPair (empty : z i = .vacant) :
+    c.orderAt z (openSlot i Key Coins p (fun val => k val
+      (Function.update (roster z) i (.waiting p)))) =
+      i :: c.orderAt (Function.update z i (.bound p)) (k ((issuance Key Coins p).read Here)
+        (roster (Function.update z i (.bound p)))) := by
+  have use : G i := by simp [unused,roster,empty,SessionState.visible]
+  unfold ServiceConfig.orderAt
+  rw [opened _ _ _ _ _ _ _ _ use,rosterUpdate,rosterFewer _ _ _ (by simp [SessionState.visible])]
+  rfl
+
+end
+end v13_kernel

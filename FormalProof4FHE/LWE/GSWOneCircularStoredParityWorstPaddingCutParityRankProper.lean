@@ -91,7 +91,7 @@ theorem half_missing (U : Finset (Fin N)) (F : Prediction.Bits n → Secret k)
       have hp (r : Secret k) (h : hit r = true) :=
         form_member k (F ∘ L) _ u (fun j ↦ hu (L j)) h
       unfold flag
-      split <;> split <;> try norm_num
+      split <;> split <;> norm_num
       rename_i hr ht
       have hw := hp _ ht
       rw [he,ProbeSpan.form_add,hb,hp _ hr] at hw

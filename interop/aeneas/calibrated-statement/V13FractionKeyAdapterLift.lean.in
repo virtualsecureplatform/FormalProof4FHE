@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped Prepared ProvingKey Client)
+open retry (RetryLimit)
+noncomputable section
+
+variable {T U P D Q V S R K : Type}
+    {small : Installer T P D Q V} {large : Installer U P D Q V} {wrap : T → U}
+    (slot : U64) (pair : P) (salt : Bytes32) (packet : D)
+    (prover : T) (account : control.Account)
+    (slots : Slice (Option (P × Bytes32 × D))) (entries : Slice (Option V)) (index : Usize)
+    (policy : Option RetryLimit) (width : Option Usize)
+    (cache : Prepared V) (client : Client S P D)
+
+/-- Wrapping a stream preserves the complete result of an attempt, including
+the advanced state after a refusal to publish. -/
+def InstallerWrap (small : Installer T P D Q V) (large : Installer U P D Q V)
+    (wrap : T → U) : Prop :=
+  ∀ t i p s d, large.make (wrap t) i p s d =
+    (do let (out,u) ← small.make t i p s d
+        ok (out,wrap u))
+
+def wrapCapped (f : T → U) (input : Capped T) : Capped U :=
+  ⟨input.used,input.retries,f input.inner⟩
+
+theorem wrapAssoc {A B C : Type} (v : Result A)
+    (f : A → Result B) (g : B → Result C) :
+    (v >>= f) >>= g = v >>= fun a => f a >>= g := by
+  cases v <;> rfl
+end
+end v13_kernel

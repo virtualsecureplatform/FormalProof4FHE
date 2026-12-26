@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+def chargedTop : Charged (collectionLimit (fracLimit rot)) (Option (StartedComparison s)) :=
+  Charged.tryThen (builtWriter aux fit readers tr rot groups) fun entry =>
+    let (w,top) := entry
+    Charged.tryThen (lookup_top cur.1 (fracSlots rot) top) fun head =>
+      (chargedCollected e cap fit w (head,cur.2)
+        (fracLimit rot) (fracSlots rot) (fracBase s)).inspectLast (ok none) fun z =>
+          ok (some ⟨top,head,z⟩)
+
+theorem chargedTopRun :
+    (chargedTop aux e cap fit readers tr rot cur groups).run =
+      runTop aux e fit readers tr rot groups cur := by
+  simp only [chargedTop,Charged.tryThen,Charged.after,Charged.step,Charged.liftRun,
+    Charged.reserve,Charged.endWith,Charged.inspectLast,runTop]
+  apply stepEq
+  rintro (_|⟨w,top⟩) _
+  · rfl
+  apply stepEq
+  rintro (_|head) _
+  · rfl
+  simp only [chargedCollectedRun]
+  apply stepEq
+  rintro (_|_) _ <;> rfl
+
+end
+end v13_kernel

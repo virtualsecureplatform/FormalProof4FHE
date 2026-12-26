@@ -69,6 +69,8 @@ def responsive (f : (Tr) → Bool) (j : Fin N) :=
 noncomputable def quietGroups (f : (Tr) → Bool) :=
   a.U.filter (fun j ↦ ¬ responsive k a f j)
 
+attribute [local irreducible] gain SliceScore.densityLoss
+
 theorem many_groups (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop,
       ∃ f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

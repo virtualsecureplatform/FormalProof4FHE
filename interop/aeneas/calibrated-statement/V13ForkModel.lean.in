@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+def forkLog (w : World) (key check pending : Input) : List Observation :=
+  let tag := utf8 "HasteBoots consumed field bytes v1"
+  [.start key, .output key 0 (bytes (shared w) key 0 64),
+   .start check, .output check 0 (bytes (shared w) check 0 64),
+   .start pending, .start tag, .output tag 0 (bytes (shared w) tag 0 64)]
+
+def forkKey (pr : Digest) (p : Parent) := (WhirAuxFork.parent pr p).input ++ ask
+def forkSeed (pr : Digest) (p : Parent) (w : World) := bytes (shared w) (forkKey pr p) 0 64
+def forkCheck (pr : Digest) (p : Parent) (w : World) :=
+  forkKey pr p ++ reply ++ forkSeed pr p w ++ checkpoint
+def forkPending (pr : Digest) (p : Parent) (w : World) :=
+  lead pr ++ forkSeed pr p w ++ WhirRegisteredFork.identity
+
+private theorem forkNative (pr : Digest) (p : Parent) (w : World) :
+    WhirHonestLoop.Run w (WhirForkVerifier.beginChild pr p)
+      ⟨forkPending pr p w ++ receipt ++ bytes (shared w)
+        (utf8 "HasteBoots consumed field bytes v1") 0 64,pr⟩
+      (forkLog w (forkKey pr p) (forkCheck pr p w) (forkPending pr p w)) := by
+  rw [WhirHonestLoop.Run,WhirForkVerifier.beginChild,OracleProgram.run_bind,
+    ObservationReplay.run_bind,WhirAuxFork.fork,TypedTranscriptChild.run_forkCore]
+  simp only [TypedTranscriptChild.forkCoreExecute,TypedTranscriptChild.identityExecute,
+    NativeTranscript.forkChild,NativeTranscript.challengeBytes,NativeTranscript.checkpoint,
+    NativeTranscript.query,NativeTranscript.beginField,NativeTranscript.finishField,
+    NativeTranscript.receipt,ObservationReplay.run_bind,WriterT.run_mk,
+    OracleProgram.run,CanonicalTranscriptSampler.run_pure,
+    forkPending,forkCheck,forkLog,forkSeed,forkKey,lead,ask,reply,checkpoint,
+    WhirRegisteredFork.identity,receipt,seedLabel,identityLabel,
+    NativeExtensionRequest.prepare_input,NativeTranscript.appendBytes,
+    NativeTranscript.absorb,TranscriptFrame.encode,TranscriptFrame.sized,
+    InputIndexedOracle.bytes_length,List.append_assoc,List.nil_append,List.append_nil,
+    List.cons_append,List.length_nil,List.length_append]
+  rfl
+
+end
+end v13_kernel

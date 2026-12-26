@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirMultiProof (extValue)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestGkrFrames (wires)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m)
+
+open WhirTopFraction (cells left right)
+variable (out : FracResponse) (rep : InstalledData c out)
+local notation "B" => installedView out
+
+open WhirGkrLayout (product)
+include rep in
+theorem installedInner (j : Index s) (i : Row s) (h : Fin 3) (k size : Usize)
+    (width : size.val = slots s.keys) (pos : k.val = 3 * ordinal j i + h.val) :
+    InstalledPair (lanes.installed.inner B k size) (product c j i h).left.value
+      (product c j i h).right.value := by
+  have lt : i.val < size.val := by rw [width]; exact i.isLt
+  have nz : size.val ≠ 0 := by omega
+  obtain ⟨p,hp,vp⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 3#usize) (by decide))
+  obtain ⟨q,hq,vq⟩ := WP.spec_imp_exists (Usize.rem_spec k (y := 3#usize) (by decide))
+  change p.val = k.val / 3 at vp
+  change q.val = k.val % 3 at vq
+  have av : p.val = ordinal j i := by omega
+  have bv : q.val = h.val := by omega
+  obtain ⟨y,hy,vy⟩ := WP.spec_imp_exists (Usize.div_spec p (y := size) nz)
+  obtain ⟨z,hz,vz⟩ := WP.spec_imp_exists (Usize.rem_spec p (y := size) nz)
+  have ev : p.val = i.val + size.val*j.val := by
+    rw [av,ordinal,width,Nat.add_comm,Nat.mul_comm]
+  have yj : y.val = j.val := by
+    rw [vy,ev,Nat.add_mul_div_left _ _ (by omega),Nat.div_eq_of_lt lt,zero_add]
+  have zi : z.val = i.val := by rw [vz,ev,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt lt]
+  obtain ⟨l,el,len,meaning⟩ := installedLayer c out rep j y yj
+  have rd := installedChildRead l.children len i z zi
+  have eq : ∀ u : Fin 4, fromColumn (item4 (topVector id l.children len i) u) =
+      extValue ((c.layers j).children i u) := by
+    intro u
+    rw [installedItem,meaning]
+  simp only [lanes.installed.inner,hp,hy,el,hz,rd,hq,bv,bind_tc_ok]
+  fin_cases h <;>
+    simp only [installedSquare _ 0#usize (by decide),installedSquare _ 1#usize (by decide),
+      installedSquare _ 2#usize (by decide),installedSquare _ 3#usize (by decide),bind_tc_ok]
+  · exact ⟨_,_,rfl,eq 0,eq 3⟩
+  · exact ⟨_,_,rfl,eq 1,eq 2⟩
+  · exact ⟨_,_,rfl,eq 2,eq 3⟩
+
+end
+end v13_kernel

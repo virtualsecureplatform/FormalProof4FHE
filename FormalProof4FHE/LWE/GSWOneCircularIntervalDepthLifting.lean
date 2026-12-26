@@ -155,7 +155,7 @@ theorem uniform_rate {e : ℕ → ℝ} (he : negligible (fun i ↦ ENNReal.ofRea
 
 theorem growing (hl : Hard dimension) : ∃ D : ℕ → ℕ, Valid D := by
   let _ : Countable (Polynomial ℕ) :=
-    (AddMonoidAlgebra.coeff_injective.comp (Polynomial.toFinsuppIso (R := ℕ)).injective).countable
+    (show Countable (AddMonoidAlgebra ℕ ℕ) from AddMonoidAlgebra.coeff_injective.countable)
   choose ε he hs using fun c ↦ pricing (5*c+1) dimension (fun _ ↦ le_rfl) hl
   let Q₀ := fun (x : Polynomial ℕ × Polynomial ℕ × ℕ) (c i : ℕ) ↦
     c ≤ blockSize c i ∧ (2*blockSize c i)^c ≤ i ∧

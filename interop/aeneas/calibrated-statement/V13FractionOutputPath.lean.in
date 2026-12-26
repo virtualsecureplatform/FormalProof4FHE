@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+def makePlan (depth : Usize) (draws : Array Usize T) : Result (Ids × NodePlan) := do
+  let ids ← whir_unique draws
+  let plan ← whir_path ids depth
+  return (ids,plan)
+
+theorem OpeningOrder.executed (h : OpeningOrder depth draws query ids plan) :
+    makePlan depth draws = ok (ids,plan) := by
+  obtain ⟨n,work⟩ := h.sorted
+  simp only [makePlan,work.run,h.path.run,bind_tc_ok]
+  rfl
+
+def readStored {A : Type} (short : depth.val ≤ 15) (cp : core.marker.Copy A)
+    (cells : ℕ → A) (leaves : Layer) (ids : Ids) (plan : NodePlan) :
+    Result (Vec A × AuthLayer) := do
+  let data ← whir_gather cp (storedVector _ cells (layerFits depth.val short)) ids (Vec.new A)
+  let nodes ← whir_nodes (retainedTree w depth.val leaves short) plan
+  return (data,nodes)
+
+theorem TreeOpening.executed {A B : Type} {cp : core.marker.Copy A} {short : depth.val ≤ 15}
+    {cells : ℕ → A} {read : A → B} {expected : ℕ → B} {f g : Layer}
+    {blocks : Vec A} {nodes : AuthLayer}
+    (run : TreeOpening w depth short query ids plan cp cells read expected f g blocks nodes) :
+    readStored w (depth := depth) short cp cells f ids plan = ok (blocks,nodes) := by
+  simp only [readStored,run.leaves.run,run.path.run,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

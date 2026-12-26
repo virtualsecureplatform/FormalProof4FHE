@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+variable {A B X : Type} {p : Check A} {w : World} {call : Result (Option X)}
+    {rel : X → A → Prop} {rel' : X → B → Prop} {s : VerifyCap}
+
+theorem Aligned.mapResult (h : Aligned w p call rel s) (f : A → B)
+    (same : ∀ x a, rel x a → rel' x (f a)) :
+    Aligned w (next p (fun a => .pure (some (f a)))) call rel' s := by
+  obtain ⟨x,a,ls,run,eq,corr,limit⟩ := h
+  cases corr with
+  | none => exact ⟨_,_,_,run,seedStop eq,.none,limit⟩
+  | @some x a pass =>
+    refine ⟨_,some (f a),ls,run,?_,.some (same x a pass),limit⟩
+    rw [← List.append_nil ls]
+    exact seedJoin eq (l := ls) (r := []) rfl
+
+theorem Aligned.ensureYes {q : Prop} [Decidable q] (h : Aligned w p call rel s)
+    (good : q) : Aligned w (WhirProofProgram.ensure q p) call rel s := by
+  rw [WhirProofProgram.ensure,ite_eq_left good];exact h
+
+theorem Aligned.ensureNo {q : Prop} [Decidable q] (p : Check A) (bad : ¬q)
+    (stop : call = ok Option.none) : Aligned w (WhirProofProgram.ensure q p) call rel s := by
+  rw [WhirProofProgram.ensure,ite_eq_right bad,stop];exact Aligned.none
+
+theorem Aligned.bill (h : Aligned w p call rel s) :
+    ∃ x a, ∃ log : SeedLog, call = ok x ∧ Charged w p a log.length ∧ Option.Rel rel x a ∧
+      s.Within log ∧ (OracleProgram.run p (shared w)).run = (a,log) := by
+  obtain ⟨x,a,ls,run,eq,corr,limit⟩ := h
+  exact ⟨x,a,ls,run,logCharge eq,corr,limit,eq⟩
+
+end
+end v13_kernel

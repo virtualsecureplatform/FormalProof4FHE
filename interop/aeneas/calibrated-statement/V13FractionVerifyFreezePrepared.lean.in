@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (RetainedCircuit LedgerAt)
+variable {D S : Type} (ops : LiveXof D S) (sha : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (desc : Array U8 1158#usize) (frames : ForkFrames)
+    (pair : Inputs) (expected : OutputWords) (pre : Vec U8) (f : ForkFinish)
+    (l r : FracResponse) (pl pr : SampledStage)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (gs : Slice lanes.Gate) (mem rot sw row : AuxWords)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (ha hg : PackedWords)
+
+
+local notation "Prepare" => prepareVerifier ops fork domain desc frames pair expected pre f
+  l r pl pr u v gs mem rot sw row br ks
+local notation "Service" => (fun sub msg => verifyResponse ops sha fork domain desc frames pair
+  expected pre f l r pl pr u v gs mem rot sw row sub msg br ks ha hg)
+local notation "Cached" => checkVerifier ops sha fork domain desc frames ha hg
+local notation "AtAngles" => serviceSource l r pl pr u v gs
+variable (i : Array Four 1534#usize) (j : Array Four 255#usize)
+    (bl dr lin : Four) (angles : PbsAngles) (cache : LedgerAt)
+local notation "Before" => shortInputs l r rot sw br ks
+local notation "Draw" => PreparedDraw ops fork domain desc frames pre f bl dr lin
+local notation "Original" => AtAngles angles i j mem row
+local notation "Fresh" => FrozenJob.mk expected pre f bl dr i j gs cache
+
+theorem freezePrepared (short : Before = ok (some (i,j,bl,dr)))
+    (shifts : ledger_angles pair = ok angles) (known : Draw)
+    (ledger : lanes.ledger.ledger_at lin Original = ok (some cache)) :
+    Prepare = ok (some Fresh) ∧ Cached Fresh = Service := by
+  constructor
+  · obtain ⟨child,post,n,seed,first⟩ := known
+    simp only [prepareVerifier,seed,short,first,shifts,ledger,bind_tc_ok]
+  · funext output msg
+    unfold checkVerifier verifyResponse
+    apply stepEq
+    intro flag _
+    cases flag with
+    | false => rfl
+    | true =>
+      simp only [short,shifts,bind_tc_ok]
+      have same := frozenResponse ops sha fork domain desc frames pre f bl dr msg.body
+        Original cache ha hg i j lin known ledger
+      exact congrArg reportResult same
+
+end
+end v13_kernel

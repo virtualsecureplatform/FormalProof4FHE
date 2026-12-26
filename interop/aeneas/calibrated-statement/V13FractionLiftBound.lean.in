@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N)
+  (z : K) (k : ℕ) (w : Option LiftTriple) (size : N.val = b.size)
+  (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+4*before b i))
+
+def liftWidth (w : Option LiftTriple) := if w.isSome then 16 else 8
+def LiftBound := b.size ≤ if w.isSome then 18 else 25
+
+def liftBody (t : SparseWords × Four × Usize) :=
+  lanes.ledger.lift_rows_loop.body v (bankCell z) (bankCell (z^4)) (w.map liftMatrices)
+    t.1 t.2.1 t.2.2
+
+theorem liftLocal (small : LiftBound b w) (x : SourceId b) (i : Usize) (pos : i.val = x.val)
+    (p : K) (t : SparseWords) (room : (sparseTerms t).length + liftWidth w ≤ Usize.max) :
+    ∃ y, lanes.ledger.lift_slot t i (bankCell z) (bankCell p) (w.map liftMatrices) = ok y ∧
+      ColumnEmit t y (slot z w x.val p) (liftWidth w) := by
+  rw [← pos]
+  cases w with
+  | none => exact liftSwitching t i z p (pos.trans_lt (x.isLt.trans_le small)) room
+  | some u => exact liftRotation t i z p u (pos.trans_lt (x.isLt.trans_le small)) room
+
+def liftUnits (x : SourceId b) := if srcRep b x = x then liftWidth w else 0
+
+theorem liftBounded (x : SourceId b) : liftUnits b w x ≤ liftWidth w := by
+  unfold liftUnits
+  split <;> omega
+
+theorem liftChange (x : SourceId b) :
+    liftWidth w * before b (x.val+1) = liftWidth w * before b x.val + liftUnits b w x := by
+  rw [WhirNativeFractionLiftRank.next,Nat.mul_add,liftUnits]
+  split <;> simp
+
+end
+end v13_kernel

@@ -38,7 +38,7 @@ theorem freeze_independent (prelude : OracleProgram.Program A) (hashes : NativeH
   rw [NativeHashPrefix.compile_independent prelude hashes left right]
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
-variable {Payload : Type} [SampleableType Digest]
+variable {Payload : Type}
 
 theorem freeze_origin (reader : NativeCheckpointProgram.Reader) (prelude : OracleProgram.Program A)
     (roots : A → List (Cfg × Digest)) (enc : MerkleOracle.Encoding Input Digest Payload)

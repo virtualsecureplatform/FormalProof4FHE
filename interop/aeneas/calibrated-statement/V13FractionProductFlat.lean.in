@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+variable (e : ProductEngine built cpu)
+    (t : Trusted) (key : Key) (pair : Pair) (buf : ProductScratch)
+
+theorem storedBlindRows (delta : Acc) (i : Fin 728) (a off h j : Usize)
+    (addr : a.val = 16 * i.val + off.val) (inside : off.val < 16)
+    (side : h.val < 2) (pos : j.val < 1024) :
+    let l := blindLayout (t.key.blind i) delta
+    ∃ row, Slice.index_usize (l.stored built cpu) off = ok row ∧
+      cachedBlind built cpu t a h j =
+        ok (pairValue row (decide (h.val = 1)) ⟨j.val,pos⟩) := by
+  intro l
+  obtain ⟨row,read,value⟩ := (l.loaded built cpu).table off inside
+  refine ⟨row,read,?_⟩
+  have lt : a.val < 11648 := by omega
+  rw [value.value,cachedBlind,dite_eq_left lt,ite_eq_left side,dite_eq_left pos]
+  have control : (⟨a.val / 16,by omega⟩ : Fin 728) = i := Fin.ext (by dsimp only; omega)
+  have level : (⟨a.val % 8,by omega⟩ : Fin 8) =
+      (⟨off.val % 8,by omega⟩ : Fin 8) := Fin.ext (by dsimp only; omega)
+  rw [control,level,show a.val % 16 = off.val by omega]
+  rfl
+
+theorem storedSwitchRows (mask : Polynomial) (i : Fin 13) (off column : Usize)
+    (idx : off.val = i.val) (inside : column.val < 2048) :
+    let l := switchingLayout t.key.switching mask
+    ∃ row, Slice.index_usize (l.stored built cpu) off = ok row ∧
+      readSwitchKey built cpu t i column =
+        ok (pairValue row (decide (1024 ≤ column.val)) ⟨column.val % 1024,by omega⟩) := by
+  intro l
+  obtain ⟨row,read,value⟩ := (l.loaded built cpu).table off
+    (show off.val < 13 by omega)
+  refine ⟨row,read,?_⟩
+  obtain ⟨h,j,run,vh,vj⟩ := switchPositionExact column
+  have side : h.val = 1 ↔ 1024 ≤ column.val := by omega
+  have eq : (⟨off.val % 13,by omega⟩ : Fin 13) = i := Fin.ext (by dsimp only; omega)
+  have low : j.val < 1024 := by omega
+  have pos : (⟨j.val,low⟩ : Fin 1024) =
+      (⟨column.val % 1024,by omega⟩ : Fin 1024) := Fin.ext vj
+  simp only [value.value,readSwitchKey,run,bind_tc_ok,ite_eq_left (show h.val < 2 by omega),
+    dite_eq_left low,pos,side]
+  change _ = ok (planForward built cpu.key (t.key.switching ⟨off.val % 13,by omega⟩ _) _)
+  rw [eq]
+
+end
+end v13_kernel

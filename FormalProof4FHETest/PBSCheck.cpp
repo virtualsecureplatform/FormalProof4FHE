@@ -21,6 +21,14 @@ static_assert(lvl1param::l == 3 && lvl1param::lₐ == 3 && lvl1param::l̅ == 1 &
 static_assert(lvl1param::Bgbit == 6 && lvl1param::Bgₐbit == 6);
 static_assert(lvl1param::μ == (1 << 29));
 static_assert(lvl10param::t == 7 && lvl10param::basebit == 2);
+static_assert(std::is_same_v<lvl10param::targetP, Low> &&
+              std::is_same_v<lvl10param::domainP, lvl1param>);
+static_assert(std::is_same_v<Low::T, uint16_t> && std::is_same_v<lvl1param::T, uint32_t>);
+static_assert(!hasell<Low>::value && !hasell<lvl1param>::value &&
+              !has_bfv_key_hamming_weight<Low>::value &&
+              !has_bfv_key_hamming_weight<lvl1param>::value);
+static_assert(Low::errordist == ErrorDistribution::ModularGaussian &&
+              lvl1param::errordist == ErrorDistribution::ModularGaussian);
 static_assert(lvl01param::Addends == 1 && BlindRotationModulus<lvl01param> == 2048);
 
 static void require(bool ok, const char *what) {
@@ -35,7 +43,7 @@ static void checkEnvironment() {
             "expected round to nearest");
     require((mxcsr & (_MM_FLUSH_ZERO_MASK | _MM_DENORMALS_ZERO_MASK)) == 0,
             "expected gradual underflow");
-    require(lvl10param::α == std::ldexp(853272570516939., -63) &&
+    require(Low::α == std::ldexp(853272570516939., -63) && lvl10param::α == Low::α &&
             lvl1param::α == std::ldexp(1., -25), "noise scales changed");
 }
 
@@ -68,7 +76,17 @@ static int64_t residual(uint32_t value, unsigned bits) {
 // packs precisely the roots with exponents 4*k+1. Their conjugates
 // supply the other 512 entries of the Lean reference.
 using Wide = std::complex<long double>;
-static constexpr long double tolerance = 0x1p-44L;
+// Diagnostics use the same local bounds as stock_accuracy. Expand
+// (1+step)^n - 1 by recurrence to avoid cancellation near one.
+static constexpr long double stageTol = 33 * 0x1p-55L;
+static constexpr long double dotTol = 0x1p-50L;
+static constexpr long double growth(long double step, unsigned n) {
+    long double r = 0;
+    for (unsigned i = 0; i < n; ++i) r += (1 + r) * step;
+    return r;
+}
+static constexpr long double transformTol = growth(2 * stageTol, 5) * (1 + stageTol) + stageTol;
+static_assert(growth(dotTol, 6) <= transformTol);
 static const auto roots = [] {
     std::array<Wide, 2048> table;
     for (unsigned i = 0; i < 2048; ++i)
@@ -159,7 +177,7 @@ static void checkStages(Packed src, const double *result, int dir) {
         for (unsigned j = 0; j < 512; ++j) {
             Wide w = root(j) * scale;
             const Lane v = product(src[j], twiddle(coeff+2*j, w));
-            require(std::abs(Wide(v) - Wide(src[j])*w) <= 0x1p-49L*std::abs(Wide(src[j]))*scale,
+            require(std::abs(Wide(v) - Wide(src[j])*w) <= stageTol * std::abs(Wide(src[j]))*scale,
                     "twist error");
             src[j] = v;
         }
@@ -187,7 +205,7 @@ static void checkStages(Packed src, const double *result, int dir) {
                 Wide exact = 0;
                 for (unsigned h = 0; h < 4; ++h)
                     exact += Wide(x[h]) * root(4*s*m*(j+h*q));
-                require(std::abs(Wide(y[m])-exact) <= 0x1p-49L*mass, "radix-4 butterfly");
+                require(std::abs(Wide(y[m])-exact) <= stageTol * mass, "radix-4 butterfly");
                 dst[p+s*(m+4*j)] = y[m];
             }
         }
@@ -196,7 +214,7 @@ static void checkStages(Packed src, const double *result, int dir) {
     }
     for (unsigned p = 0; p < 256; ++p) {
         const Lane a = src[p], b = src[p+256];
-        const auto tol = 0x1p-49L*(std::abs(Wide(a))+std::abs(Wide(b)));
+        const auto tol = stageTol * (std::abs(Wide(a))+std::abs(Wide(b)));
         src[p] = a + b;
         src[p+256] = a - b;
         require(std::abs(Wide(src[p]) - (Wide(a)+Wide(b))) <= tol &&
@@ -220,21 +238,23 @@ static void checkForward(const std::array<uint32_t,1024>& x,
             exact += static_cast<long double>(int32_t(x[j])) * roots[((4*k+1)*j) % 2048];
         error += 2 * std::norm(entry(y,k) - exact);
     }
-    require(std::sqrt(error) <= tolerance * 1024 * bound, "forward FFT accuracy");
+    require(std::sqrt(error) <= transformTol * 1024 * bound, "forward FFT accuracy");
 }
 
 struct DotCheck {
     std::array<Wide,512> exact{};
     std::array<long double,512> magnitude{};
     Packed current{};
+    unsigned terms = 0;
     void add(const std::array<double,1024>& a, const std::array<double,1024>& b) {
+        ++terms;
         for (unsigned k = 0; k < 512; ++k) {
             exact[k] += entry(a,k) * entry(b,k);
             magnitude[k] += std::abs(entry(a,k)) * std::abs(entry(b,k));
             const Wide previous = current[k];
             current[k] += product({a[2*k],a[2*k+1]}, {b[2*k],b[2*k+1]});
             const long double cost = std::abs(previous) + std::abs(entry(a,k))*std::abs(entry(b,k));
-            require(std::abs(Wide(current[k]) - (previous+entry(a,k)*entry(b,k))) <= 0x1p-50L*cost,
+            require(std::abs(Wide(current[k]) - (previous+entry(a,k)*entry(b,k))) <= dotTol * cost,
                     "complex multiply-add");
         }
     }
@@ -244,6 +264,7 @@ struct DotCheck {
     }
     void check(const std::array<double,1024>& y) const {
         match(y);
+        const long double tolerance = growth(dotTol, terms);
         long double mass = 0;
         for (unsigned k = 0; k < 512; ++k) {
             require(std::abs(entry(y,k) - exact[k]) <= tolerance * magnitude[k],
@@ -262,7 +283,7 @@ struct DotCheck {
             for (unsigned k = 0; k < 512; ++k)
                 exactVal += (entry(y,k) * std::conj(roots[((4*k+1)*j) % 2048])).real();
             const long double result = tables.data[2*(j % 512) + j/512];
-            require(std::abs(512*result - exactVal) <= tolerance * mass, "inverse FFT accuracy");
+            require(std::abs(512*result - exactVal) <= transformTol * mass, "inverse FFT accuracy");
             require(std::abs(result) <= 0x1p51L, "pre-conversion magnitude");
             const int64_t nearest = std::llrint(result);
             require(out[j] == uint32_t(nearest), "FFT integer conversion");
@@ -402,6 +423,16 @@ unsigned checkCMUX(const Key<High>& key) {
         CMUXFFTwithPolynomialMulByXaiMinusOne<High>(copy, keyRows, identity);
         require(copy == acc, "identity rotation changed a word");
     }
+    if constexpr (std::is_same_v<High, lvl1param>) {
+        // Nontrivial rotation, nonzero difference, zero digits in both columns.
+        // An idle step must preserve every word, including the FFT path.
+        TRLWE<High> idle{};
+        idle[0][0] = 8191;
+        idle[1][1023] = uint32_t(-8191);
+        auto copy = idle;
+        CMUXFFTwithPolynomialMulByXaiMinusOne<High>(copy, keyRows, 1371);
+        require(copy == idle, "zero-digit CMUX changed a word");
+    }
     auto exact = acc;
     constexpr unsigned shift = 1371;
     for (unsigned k = 0; k < 2; ++k) {
@@ -451,6 +482,18 @@ unsigned checkCMUX(const Key<High>& key) {
         for (unsigned i = 0; i < High::n; ++i)
             worst = std::max(worst, unsigned(std::abs(int64_t(int32_t(acc[b][i] - exact[b][i])))));
     require(worst <= 1, "observed more than one backend unit per component");
+    if constexpr (std::is_same_v<High, lvl1param>) {
+        // Compare the next mask difference with the exact convolution.
+        // The proof allows two component errors of at most 17 each.
+        for (unsigned next : {1u, 1023u, 1024u, 1371u, 2047u, 2048u}) {
+            Polynomial<High> actual, ideal;
+            PolynomialMulByXaiMinusOne<High>(actual, acc[0], next);
+            PolynomialMulByXaiMinusOne<High>(ideal, exact[0], next);
+            for (unsigned i = 0; i < High::n; ++i)
+                require(std::abs(int64_t(int32_t(actual[i] - ideal[i]))) <= 34,
+                        "next mask difference exceeds two component allowances");
+        }
+    }
     return worst;
 }
 
@@ -495,6 +538,13 @@ Polynomial<High> rowError(TRLWE<High> row, const Key<High>& key,
 }
 
 struct RotationErrors {
+    uint64_t digitEnergy = 0;
+    uint64_t maxMaskEnergy = 0;
+    uint64_t maxBodyEnergy = 0;
+    uint64_t projectedSquares = 0;
+    uint64_t projectedAbs = 0;
+    int64_t signedMask = 0;
+    int64_t signedBody = 0;
     unsigned key = 0;
     unsigned cmuxPhase = 0;
     unsigned combined = 0;
@@ -535,10 +585,22 @@ RotationErrors checkRotation(const TLWE<Low>& in, const Key<Low>& low,
                 Polynomial<High> bias{};
                 const auto error = rowError<High>(raw[b*High::l+l], high, b, l,
                                                   low[i], bias, errors.key);
+                uint64_t energy = 0;
                 for (int k = 0; k < int(High::n); ++k) {
+                    if constexpr (std::is_same_v<BR,lvl01param>) {
+                        const int64_t digit = int32_t(digits[l][k]);
+                        energy += uint64_t(digit * digit);
+                    }
                     noise += digits[l][k] * at<High>(error, target-k);
                     generation += digits[l][k] * at<High>(bias, target-k);
                     represented[b][k] += digits[l][k] << (32 - (l+1)*High::Bgbit);
+                }
+                if constexpr (std::is_same_v<BR,lvl01param>) {
+                    errors.digitEnergy += energy;
+                    if (b == 0)
+                        errors.maxMaskEnergy = std::max(errors.maxMaskEnergy, energy);
+                    else
+                        errors.maxBodyEnergy = std::max(errors.maxBodyEnergy, energy);
                 }
             }
         }
@@ -550,6 +612,36 @@ RotationErrors checkRotation(const TLWE<Low>& in, const Key<Low>& low,
         const uint32_t updated = phaseAt<High>(acc, high, target);
         const uint32_t backend = updated - (old + expanded + noise);
         const auto magnitude = [](uint32_t x) { return unsigned(std::abs(int64_t(int32_t(x)))); };
+        if constexpr (std::is_same_v<BR,lvl01param>) {
+            // The signed projection is the change due to gadget rounding alone.
+            // Round the stored coefficient before applying the negacyclic sign.
+            // Negation and ties-up rounding do not commute at half steps.
+            auto term = [&](unsigned b, int offset) {
+                const unsigned index = unsigned(offset) % 2048;
+                const auto r = residual(diff[b][index % 1024], 14);
+                return index < 1024 ? r : -r;
+            };
+            int64_t maskSum = 0, diagonal = 0;
+            for (int j = 0; j < 1024; ++j) {
+                const int64_t m = int64_t(low[i]) * int32_t(high[j]) * term(0, target-j);
+                require(i != 0 || m == 0, "nonzero first mask contribution");
+                require(std::abs(m) <= 8192, "stock mask field out of range");
+                maskSum += m;
+                diagonal += m*m;
+            }
+            const int64_t body = -int64_t(low[i]) * term(1, target);
+            errors.signedMask += maskSum;
+            errors.signedBody += body;
+            const int64_t signedProjection = maskSum + body;
+            require(signedProjection == int32_t(expanded - move), "signed projection mismatch");
+            require(diagonal <= 1024LL * 8192 * 8192, "mask diagonal out of range");
+            require(32 * signedProjection * signedProjection <=
+                    33 * maskSum * maskSum + 1056 * body * body, "body allowance exceeded");
+            const uint64_t z = magnitude(expanded - move);
+            require(z <= 1025 * 8192, "stock projected residual out of range");
+            errors.projectedSquares += z*z;
+            errors.projectedAbs += z;
+        }
         errors.cmuxPhase = std::max(errors.cmuxPhase, magnitude(backend - generation));
         errors.combined = std::max(errors.combined, magnitude(backend));
         require(errors.cmuxPhase <= 1025, "CMUX backend phase allowance exceeded");
@@ -597,6 +689,7 @@ void checkGates(const Key<typename BR::targetP>& high,
         ek.get<SubsetKeySwitchingKey<KS>>() = ksk;
         ek.get<BootstrappingKeyFFT<BR>>() = bk;
     }
+    uint32_t maxDistance = 0;
     for (bool a : {false,true}) for (bool b : {false,true}) {
         Cipher x, y, input, out;
         tlweSymEncrypt<High>(x, a ? High::μ : -High::μ, high);
@@ -604,6 +697,9 @@ void checkGates(const Key<typename BR::targetP>& high,
         for (const auto& gate : gates) {
             for (size_t i = 0; i < input.size(); ++i) input[i] = gate.a*x[i] + gate.b*y[i];
             input.back() += gate.offset * High::μ;
+            const uint32_t phase = gate.a * tlweSymPhase<High>(x, high) +
+                                   gate.b * tlweSymPhase<High>(y, high) + gate.offset * High::μ;
+            require(tlweSymPhase<High>(input, high) == phase, "affine gate phase mismatch");
             TLWE<Low> switched;
             SubsetIdentityKeySwitch<KS>(switched, input, *ksk);
             GateBootstrappingTLWE2TLWE<BR>(out, switched, *bk, μpolygen<High,High::μ>());
@@ -612,9 +708,42 @@ void checkGates(const Key<typename BR::targetP>& high,
                 Stock actual;
                 gate.apply(actual, x, y, ek);
                 require(actual == out, "HomGate path differs from signed combination");
+                const uint32_t target = gate.truth(a,b) ? High::μ : -High::μ;
+                const uint32_t delta = tlweSymPhase<High>(actual, high) - target;
+                const uint32_t distance = std::min(delta, uint32_t(0)-delta);
+                require(uint64_t(distance)*44 < (uint64_t(1) << 32),
+                        "stock gate output outside the 1/44 fixture radius");
+                maxDistance = std::max(maxDistance, distance);
+
+                // XOR and XNOR have even combined words. Translating the
+                // first operand alone still reaches every low five-bit field.
+                if (std::abs(gate.a) == 2)
+                    for (uint32_t w : input)
+                        require((w & 1u) == 0, "doubled gate produced an odd word");
+                for (uint32_t k = 0; k < 32; ++k) {
+                    auto shifted = x;
+                    for (unsigned j = 0; j < Low::n; ++j) {
+                        const uint32_t move = uint32_t(65536 / gate.a) * ((k+j) % 32);
+                        shifted[j] += move;
+                        shifted.back() += high[j] * move;
+                    }
+                    require(tlweSymPhase<High>(shifted, high) == tlweSymPhase<High>(x, high),
+                            "first operand translation changed its phase");
+                    for (size_t j = 0; j < input.size(); ++j)
+                        input[j] = gate.a*shifted[j] + gate.b*y[j];
+                    input.back() += gate.offset * High::μ;
+                    TLWE<Low> translated;
+                    SubsetIdentityKeySwitch<KS>(translated, input, *ksk);
+                    for (unsigned j = 0; j < Low::n; ++j)
+                        require(translated[j] == uint16_t(switched[j] + ((k+j) % 32)),
+                                "signed gate prefix lost a low field translation");
+                }
             }
         }
     }
+    if constexpr (std::is_same_v<KS,lvl10param>)
+        std::cout << "40 stock gate cases within 1/44, max distance " << maxDistance
+                  << " words, all low field translations passed\n";
 }
 
 template <class KS, class BR>
@@ -641,11 +770,46 @@ void exercise() {
         tlweSymEncrypt<High>(in, bit ? High::μ : -High::μ, high);
         SubsetIdentityKeySwitch<KS>(switched, in, *ksk);
         checkSwitch<KS>(in, switched, high, low, *ksk);
+        if constexpr (std::is_same_v<BR, lvl01param>) {
+            // Across the 32 fixtures every prefix coordinate traverses every
+            // translation of its discarded field. Keep the input phase fixed.
+            auto moved = in;
+            for (unsigned j = 0; j < Low::n; ++j) {
+                const uint32_t delta = uint32_t(i + j - 16u) << 16;
+                moved[j] += delta;
+                moved.back() += high[j] * delta;
+            }
+            TLWE<Low> movedLow;
+            SubsetIdentityKeySwitch<KS>(movedLow, moved, *ksk);
+            for (unsigned j = 0; j < Low::n; ++j)
+                require(movedLow[j] == uint16_t(switched[j] + i + j - 16u),
+                        "shared-prefix translation lost in subset switch");
+        }
         checkAddress<BR>(switched, low);
         GateBootstrappingTLWE2TLWE<BR>(out, switched, *bk, μpolygen<High, High::μ>());
         require(tlweSymDecrypt<High>(out, high) == bit, "wrong bootstrap output");
     }
     const auto errors = checkRotation<BR>(switched, low, high, *bk);
+    if constexpr (std::is_same_v<BR,lvl01param>) {
+        unsigned lowAbs = 0;
+        for (unsigned i = 0; i < Low::n; ++i)
+            lowAbs += std::abs(residual(switched[i], 5));
+        require(lowAbs <= 8192, "stock fixture failed the fixed-mask check");
+        // A single trace checks signs and units. Lean proves the distributional bounds.
+        require(std::abs(errors.signedBody) <= 630LL * 8192, "stock body allowance exceeded");
+        require(errors.maxMaskEnergy <= 512000, "stock fixture exceeds mask row energy cap");
+        require(errors.maxBodyEnergy <= 512000, "stock fixture exceeds body row energy cap");
+        require(errors.digitEnergy <= 1935360000ULL, "stock fixture exceeds total energy cap");
+        std::cout << "Stock fixture maximum mask row energy " << errors.maxMaskEnergy
+                  << ", maximum body row energy " << errors.maxBodyEnergy
+                  << ", total digit energy " << errors.digitEnergy << '\n';
+        std::cout << "Stock fixture mask sum " << lowAbs
+                  << ", signed mask sum in turns " << std::ldexp(double(errors.signedMask), -32)
+                  << ", signed body sum in turns " << std::ldexp(double(errors.signedBody), -32)
+                  << ", projected absolute sum in turns " << std::ldexp(double(errors.projectedAbs), -32)
+                  << ", projected sum of squares " << std::ldexp(double(errors.projectedSquares), -64)
+                  << '\n';
+    }
     const auto lut = lookupTable<High>();
     if constexpr (std::is_same_v<KS,pbs40::RefreshKS>) {
         // Force the two most extreme admitted deviations from each center.

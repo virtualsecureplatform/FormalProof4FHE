@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+variable (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (c : ServiceConfig n)
+def spongeRaw : control.Oracle Unit where
+  «prefix» _ := xof.raw ops
+
+include spec in
+theorem SpongeSpec.publicRead :
+    control.query (spongeRaw ops) () = control.query rawService w := by
+  funext
+  simp only [control.query,spongeRaw,rawService,spec.raw ops]
+
+def ServiceConfig.spongeInvoke (j : Usize) (cmd : Cmd ClientRequest)
+    (entries : Fin n → Option LocalJob) (m : ClientMemory) :=
+  let server := spongeRegistry ops c.ha c.hg c.small entries c.x.2
+  let typed := Backend.Blanket offerView server
+  match cmd with
+  | .Register q =>
+    control.execute typed saltSupply c.trusted m.entropy m.account m.records j (.Register q)
+  | .Submit (.typed a) =>
+    control.execute typed saltSupply c.trusted m.entropy m.account m.records j (.Submit a)
+  | .Submit (.encoded a) =>
+    control.submit (BackendTPDSubmitted.Blanket server) saltSupply c.trusted
+      m.entropy m.account m.records j a
+
+theorem ServiceConfig.spongeInvokeExact (law : SpongeSpec ops c.x.2) :
+    c.spongeInvoke ops = c.invoke := by
+  funext j cmd entries m
+  cases cmd with
+  | Register => simp only [spongeInvoke,invoke,law.typed ops]
+  | Submit a => cases a <;> simp only [spongeInvoke,invoke,law.typed ops,law.encoded ops]
+
+end
+end v13_kernel

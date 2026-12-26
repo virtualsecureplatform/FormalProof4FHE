@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+variable (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (c : ServiceConfig n)
+open control (Installer)
+variable {S T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+
+def ServiceConfig.spongeClient (op : ClientAction S) (m : ClientMemory) :
+    Result (Option S × ClientMemory) :=
+  match op with
+  | .halt => ok (none,m)
+  | .ask input amount k => do
+    let (go,acct,out) ← control.query (spongeRaw ops) () m.account input (blankDestination amount)
+    ok (if go then some (k (octets out.val)) else none,⟨acct,m.records,m.entropy⟩)
+  | .execute number act k => do
+    let (reply,entropy,acct,records) ← c.spongeInvoke ops number act db m
+    let after : ClientMemory := ⟨acct,records,entropy⟩
+    match reply with
+    | none => ok (none,after)
+    | some d =>
+      let value ← control.response records number d
+      ok (value.map (fun q => k (packetResponse q)),after)
+
+def ServiceConfig.spongeCall (op : HostAction S) (m : HostMemory T) :
+    Result (Option S × HostMemory T) :=
+  match op with
+  | .client x => do
+    let (answer,after) ← c.spongeClient ops (database m.installed) x m.client
+    ok (answer,⟨after,m.installed,m.prover⟩)
+  | .prepare idx f => do
+    let (out,updated,after) ← control.prepare maker m.client.account m.client.records
+      m.installed idx m.prover
+    ok (some (f out),⟨m.client,updated,after⟩)
+
+def ServiceConfig.spongeHost : ℕ → S → HostMemory T → Result (S × HostMemory T)
+  | 0,state,m => ok (state,m)
+  | fuel+1,state,m => do
+    let (answer,after) ← c.spongeCall ops maker (host state) m
+    match answer with
+    | none => ok (state,after)
+    | some more => ServiceConfig.spongeHost fuel more after
+
+def ServiceConfig.spongeBegin (balance : U128) (st : T) (tail : List Bytes32)
+    (fuel : ℕ) (state : S) := do
+  let initial ← control.open balance
+  c.spongeHost ops maker host fuel state (c.liveMemory (fun _ => .vacant) st tail initial)
+
+theorem ServiceConfig.spongeClientExact (law : SpongeSpec ops c.x.2) :
+    c.spongeClient ops db (S := S) = c.interact db := by
+  funext op m
+  cases op with
+  | halt => rfl
+  | ask => simp only [spongeClient,interact,law.publicRead ops]
+  | execute =>
+    simp only [spongeClient,interact]
+    refine congrArg₂ Bind.bind ?_ ?_
+    · rw [c.spongeInvokeExact ops law]
+    · apply funext
+      rintro ⟨_|_,_,_,_⟩ <;> rfl
+
+theorem ServiceConfig.spongeCallExact (law : SpongeSpec ops c.x.2) :
+    c.spongeCall ops maker (S := S) = c.hostCall maker := by
+  funext op m
+  cases op <;> simp only [spongeCall,hostCall,c.spongeClientExact ops _ law]
+
+end
+end v13_kernel

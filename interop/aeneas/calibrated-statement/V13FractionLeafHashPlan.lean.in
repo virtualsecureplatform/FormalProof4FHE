@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+
+open WhirMultiProof (Raw Quartic)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Profile (aux)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirHonestSiblings (Layer)
+
+
+/-- Account for complete digest inputs, including the 42-byte
+online domain on every logical request. A snapshot may share
+a prefix without another call to the absorb primitive. -/
+structure StandaloneWork where
+  leaves : ℕ
+  parents : ℕ
+  inputBytes : ℕ
+  outputBytes : ℕ
+  rateBlocks : ℕ
+  deriving DecidableEq
+
+def standaloneWork (h : ℕ) (frames : ℕ → Input) (joins : ℕ) : StandaloneWork :=
+  let sizes := List.ofFn (fun i : Fin (2^h) => 42 + (frames i.val).length)
+  ⟨2^h,joins,sizes.sum + 176*joins,64*(sizes.length+joins),
+    (sizes.map fun n => 1 + n/136).sum + 2*joins⟩
+
+def uniformWork (h size : ℕ) : StandaloneWork :=
+  let n := 2^h
+  ⟨n,n-1,n*(42+size) + 176*(n-1),64*(n+(n-1)),
+    n*(1+(42+size)/136) + 2*(n-1)⟩
+
+theorem StandaloneTree.account {h size joins : ℕ} {init : Result H}
+    {run : H → ℕ → Result AuthHash} {frames : ℕ → Input} {layer : Layer} {root : Digest}
+    (pass : StandaloneTree ops state w h size init run frames layer root)
+    (path : MerklePass Fork state h 0 layer (baseArray root) joins) :
+    standaloneWork h frames joins = uniformWork h size := by
+  have sizes : (fun i : Fin (2^h) => 42 + (frames i.val).length) = fun _ => 42 + size :=
+    funext fun i => congrArg (42 + ·) (pass.inputs i.val).2
+  simp only [standaloneWork,uniformWork,path.count,sizes,List.ofFn_const,List.length_replicate,
+    List.map_replicate,List.sum_replicate,smul_eq_mul]
+
+end
+end v13_kernel

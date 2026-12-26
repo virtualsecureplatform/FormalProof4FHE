@@ -67,6 +67,7 @@ theorem rare_of_decoder (h : DecoderBarrier) : RareMembership := by
   norm_num at he
   linarith only [hi' g hg,he]
 
+attribute [local irreducible] maskLoss in
 theorem membership_of_rare (h : RareMembership) : MembershipBarrier := by
   intro J
   obtain ⟨Q,hQ⟩ := h J 2

@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirCosetFold (Block)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock, halve → nextBlock,
+  factor → inverseAt, valid → inverseFits, write → foldAt
+variable {b k d : ℕ} {W : Usize} (p : Fin (2^b)) (a : Block K (d+1))
+    (x : K) (depth off n : Usize)
+    (width : b+k ≤ 18) (small : k ≤ 3) (lt : d < k)
+    (total : W.val = 2^k)
+    (bits : depth.val = b+(d+1)) (base : off.val = p.val*2^(d+1))
+    (half : n.val = 2^d)
+    (v : Array Four W) (j : Usize)
+
+include width small lt total bits base half in
+theorem reduceLoop (steps : ℕ) (len : j.val + steps = n.val)
+    (h : PairPortion p a x v j k) :
+    ∃ out, WriterLoop (reducePairs x depth off n) (v,j) (true,out) steps ∧
+      EncodedRange out (atBlock (nextBlock p x k a)) (2^d) := by
+  induction steps generalizing j v with
+  | zero =>
+    have ge : ¬ j < n := Nat.not_lt.mpr (show n.val ≤ j.val by omega)
+    refine ⟨v,.stop ?_,by rw [← half,← len];exact h.1⟩
+    simp only [reducePairs,whir_pair_layer_loop.body,ite_eq_right ge]
+  | succ t ih =>
+    obtain ⟨row,i,step,inc,valid⟩ := reduceStep p a x depth off n width small lt total
+      bits base half v j (by omega) h
+    obtain ⟨out,rest,eq⟩ := ih row i (by omega) valid
+    exact ⟨out,.more step rest,eq⟩
+
+variable (position rowWidth : Usize)
+def pairPass (math : Unit) :=
+  whir_pair_layer whirField verifyScale whirDomain math v rowWidth depth position (bankCell x)
+
+structure LayerCharge (d : ℕ) (out : Array Four W) : Prop where
+  run : pairPass x depth v position rowWidth () = ok (true,out)
+  comparisons : ∃ off n, WriterLoop (reducePairs x depth off n) (v,0#usize) (true,out) (2^d)
+
+include width small lt total bits in
+theorem pairLayer (pos : position.val = p.val) (sz : rowWidth.val = 2^(d+1))
+    (input : CellRange v (atBlock a) 0 (2^(d+1))) :
+    ∃ out, LayerCharge x depth v position rowWidth d out ∧
+      EncodedRange out (atBlock (nextBlock p x k a)) (2^d) := by
+  obtain ⟨u,t,mul,div,uv,tv⟩ := foldOffsets p width lt position rowWidth pos sz
+  obtain ⟨out,steps,data⟩ := reduceLoop p a x depth u t width small lt total bits uv tv
+    v 0#usize (2^d) (by rw [tv];exact Nat.zero_add _)
+    ⟨fun _ impossible => False.elim (Nat.not_lt_zero _ impossible),input⟩
+  have work : whir_pair_layer_loop whirField verifyScale whirDomain () v depth
+      (bankCell x) u t 0#usize = ok (true,out) := steps.run
+  exact ⟨out,⟨by simp only [pairPass,whir_pair_layer,mul,div,bind_tc_ok,work],u,t,steps⟩,data⟩
+
+end
+end v13_kernel

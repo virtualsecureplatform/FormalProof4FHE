@@ -1,0 +1,287 @@
+namespace v13_kernel
+open Aeneas.Std.alloc.vec (Vec)
+
+private theorem splitCursor (s : Slice U8) (n : Usize) (h : n.val ≤ s.val.length) :
+    ∃ a b, core.slice.Slice.split_at s n = ok (a,b) ∧
+      a.val = s.val.take n.val ∧ b.val = s.val.drop n.val := by
+  unfold core.slice.Slice.split_at
+  rw [dite_eq_left h]
+  exact ⟨_,_,rfl,by simp,by simp⟩
+
+private theorem appendCursor (v : Vec U8) (s : Slice U8)
+    (h : v.val.length + s.val.length ≤ Usize.max) :
+    ∃ z, alloc.vec.Vec.extend_from_slice core.clone.CloneU8 v s = ok z ∧ z.val = v.val ++ s.val := by
+  have clone : Slice.clone core.clone.CloneU8.clone s = ok s := by
+    obtain ⟨t,ht,eq⟩ := WP.spec_imp_exists
+      (Slice.clone_spec (s := s) (clone := core.clone.CloneU8.clone) (by intros; rfl))
+    subst t; exact ht
+  unfold alloc.vec.Vec.extend_from_slice
+  rw [dite_eq_left h]
+  split <;> rename_i eq <;> rw [clone] at eq <;> cases eq
+  exact ⟨_,rfl,rfl⟩
+
+theorem copyPartExact (s : Slice U8) (p n : Usize) (v : Vec U8)
+    (okIn : p.val + n.val ≤ s.val.length) (okOut : v.val.length + n.val ≤ Usize.max) :
+    ∃ z, copy_part s p n v = ok z ∧ z.val = v.val ++ (s.val.drop p.val).take n.val := by
+  obtain ⟨_,b,e,_,be⟩ := splitCursor s p (by omega)
+  obtain ⟨a,_,f,ae,_⟩ := splitCursor b n (by rw [be,List.length_drop]; omega)
+  obtain ⟨z,g,ze⟩ := appendCursor v a (by rw [ae,List.length_take]; omega)
+  exact ⟨z,by simp only [copy_part,e,f,bind_tc_ok,g],by rw [ze,ae,be]⟩
+
+/-- Physical bytes after the cursor, remaining bytes in this frame,
+and the logical answer stream with subsequent frame headers removed. -/
+inductive Fragments : List U8 → ℕ → List U8 → Prop
+  | last (head : List U8) : Fragments head head.length head
+  | more (head header rest bs : List U8) (len : header.length = 45)
+      (next : Fragments rest (min rest.length 65536) bs) :
+      Fragments (head ++ (header ++ rest)) head.length (head ++ bs)
+
+private theorem withinFrame {wire bs : List U8} {a n : ℕ} (inv : Fragments wire a bs)
+    (le : n ≤ a) : n ≤ wire.length ∧ wire.take n = bs.take n ∧
+    Fragments (wire.drop n) (a - n) (bs.drop n) := by
+  cases inv with
+  | last head =>
+    exact ⟨le,rfl,by rw [← List.length_drop]; exact Fragments.last _⟩
+  | more head hdr rest xs len next =>
+    rw [List.take_append_of_le_length le,List.take_append_of_le_length le,
+        List.drop_append_of_le_length le,List.drop_append_of_le_length le]
+    exact ⟨by simp only [List.length_append]; omega,rfl,
+      by simpa only [List.length_drop] using Fragments.more (head.drop n) hdr rest xs len next⟩
+
+private theorem crossFrame {wire bs : List U8} {a : ℕ} (inv : Fragments wire a bs)
+    (more : a < bs.length) :
+    a + 45 ≤ wire.length ∧ wire.take a = bs.take a ∧
+    Fragments (wire.drop (a + 45)) (min (wire.length - (a + 45)) 65536) (bs.drop a) := by
+  cases inv with
+  | last head => omega
+  | more head hdr rest xs len next =>
+    rw [List.take_left,List.take_left,List.drop_left,← List.drop_drop,List.drop_left,
+        ← len,List.drop_left]
+    simp only [List.length_append]
+    rw [show head.length + (hdr.length + rest.length) - (head.length + hdr.length) =
+      rest.length by omega]
+    exact ⟨by omega,True.intro,next⟩
+
+private theorem finishCursor (s : Slice U8) (p a n : Usize) (v : Vec U8)
+    (le : n.val ≤ a.val) (fit : p.val + n.val ≤ s.val.length)
+    (cap : v.val.length + n.val ≤ Usize.max) :
+    ∃ q b z, chunks_take s p a n v = ok (q,b,z) ∧ q.val = p.val + n.val ∧
+      b.val = a.val - n.val ∧ z.val = v.val ++ (s.val.drop p.val).take n.val := by
+  obtain ⟨z,cp,hz⟩ := copyPartExact s p n v fit cap
+  obtain ⟨q,add,hq⟩ := WP.spec_imp_exists (Usize.add_spec (x := p) (y := n) (fit.trans s.property))
+  obtain ⟨b,sub,hb⟩ := WP.spec_imp_exists (Usize.sub_spec (x := a) (y := n) le)
+  refine ⟨q,b,z,?_,hq,hb.1,hz⟩
+  have done : ¬ n > a := Nat.not_lt.mpr le
+  unfold chunks_take chunks_take_loop
+  rw [loop]
+  simp only [chunks_take_loop.body,ite_eq_right done,bind_tc_ok,cp,add,sub]
+
+private theorem advanceCursor (s : Slice U8) (p a n : Usize) (v : Vec U8)
+    (gt : a.val < n.val) (fit : p.val + a.val + 45 ≤ s.val.length)
+    (cap : v.val.length + n.val ≤ Usize.max) :
+    ∃ q b m z, chunks_take s p a n v = chunks_take s q b m z ∧
+      q.val = p.val + a.val + 45 ∧ b.val = min (s.val.length - q.val) 65536 ∧
+      m.val = n.val - a.val ∧ z.val = v.val ++ (s.val.drop p.val).take a.val := by
+  obtain ⟨z,cp,hz⟩ := copyPartExact s p a v (by omega) (by omega)
+  obtain ⟨m,sub,hm⟩ := WP.spec_imp_exists (Usize.sub_spec (x := n) (y := a) gt.le)
+  have bound := fit.trans s.property
+  obtain ⟨i,add,hi⟩ := WP.spec_imp_exists (Usize.add_spec (x := p) (y := a) (by omega))
+  obtain ⟨q,skip,hq⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 45#usize)
+    (by change i.val + 45 ≤ _; omega))
+  change q.val = i.val + 45 at hq
+  obtain ⟨r,diff,hr⟩ := WP.spec_imp_exists (Usize.sub_spec (x := Slice.len s) (y := q)
+    (by change q.val ≤ s.val.length; omega))
+  have size : r.val = s.val.length - q.val := hr.1
+  have go : n > a := gt
+  by_cases big : r > 65536#usize
+  · refine ⟨q,65536#usize,m,z,?_,by omega,?_,hm.1,hz⟩
+    · unfold chunks_take chunks_take_loop
+      rw [loop]
+      simp only [chunks_take_loop.body,ite_eq_left go,cp,sub,add,skip,diff,bind_tc_ok,ite_eq_left big]
+    · change 65536 < r.val at big
+      change 65536 = _
+      omega
+  · refine ⟨q,r,m,z,?_,by omega,?_,hm.1,hz⟩
+    · unfold chunks_take chunks_take_loop
+      rw [loop]
+      simp only [chunks_take_loop.body,ite_eq_left go,cp,sub,add,skip,diff,bind_tc_ok,ite_eq_right big]
+    · change ¬ 65536 < r.val at big
+      omega
+
+private theorem payloadBound {wire bs : List U8} {a : ℕ} (inv : Fragments wire a bs) :
+    bs.length ≤ wire.length := by
+  induction inv with
+  | last => exact le_rfl
+  | more _ _ _ _ _ _ ih => simp only [List.length_append]; omega
+
+/-- Count subsequent headers encountered by a read. Ending exactly at
+a boundary leaves the next header untouched until a nonempty read. -/
+def skippedFrames (a n : ℕ) := (n - a + 65535) / 65536
+
+theorem chunksTakeExact (s : Slice U8) (p a n : Usize) (v : Vec U8) (bs : List U8)
+    (pos : p.val ≤ s.val.length) (inv : Fragments (s.val.drop p.val) a.val bs)
+    (size : n.val ≤ bs.length) (cap : v.val.length + n.val ≤ Usize.max) :
+    ∃ q b z, chunks_take s p a n v = ok (q,b,z) ∧ q.val ≤ s.val.length ∧
+      Fragments (s.val.drop q.val) b.val (bs.drop n.val) ∧ z.val = v.val ++ bs.take n.val ∧
+      q.val = p.val + n.val + 45 * skippedFrames a.val n.val := by
+  by_cases le : n.val ≤ a.val
+  · obtain ⟨enough,same,next⟩ := withinFrame inv le
+    rw [List.length_drop] at enough
+    obtain ⟨q,b,z,run,hq,hb,hz⟩ := finishCursor s p a n v le (by omega) cap
+    rw [List.drop_drop] at next
+    exact ⟨q,b,z,run,by omega,by rwa [hq,hb],by rw [hz,same],by unfold skippedFrames; omega⟩
+  · obtain ⟨enough,same,next⟩ := crossFrame inv (by omega)
+    rw [List.length_drop] at enough
+    obtain ⟨q,b,m,z,run,hq,hb,hm,hz⟩ := advanceCursor s p a n v (by omega) (by omega) cap
+    rw [List.drop_drop,List.length_drop,← Nat.add_assoc,← hq,Nat.sub_sub,
+      ← Nat.add_assoc,← hq,← hb] at next
+    rw [same] at hz
+    obtain ⟨r,c,y,hit,hr,valid,hy,move⟩ := chunksTakeExact s q b m z (bs.drop a.val)
+      (by omega) next (by rw [List.length_drop]; omega)
+      (by rw [hz,List.length_append,List.length_take]; omega)
+    have add : a.val + m.val = n.val := by omega
+    rw [List.drop_drop,add] at valid
+    refine ⟨r,c,y,run.trans hit,hr,valid,?_,?_⟩
+    · rw [hy,hz,List.append_assoc,← List.take_add,add]
+    · have bound := payloadBound next
+      rw [List.length_drop,List.length_drop] at bound
+      have count : skippedFrames a.val n.val = 1 + skippedFrames b.val m.val := by
+        unfold skippedFrames
+        omega
+      rw [count]
+      omega
+termination_by s.val.length - p.val
+decreasing_by simp only [List.length_drop] at *; omega
+
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativeFrames (chunk label splitBytes)
+open InputIndexedOracle (Byte Input)
+open TranscriptFrame (encode encodeMany sized littleEndian littleEndian_length)
+
+def replayByte (x : InputIndexedOracle.Byte) : U8 := ⟨BitVec.ofFin x⟩
+
+private theorem frameParts (bs : Input) :
+    ∃ h : List U8, h.length = 45 ∧ (encode (chunk bs)).map replayByte = h ++ bs.map replayByte := by
+  let h : Input := 1 :: (sized label ++ littleEndian 8 bs.length)
+  refine ⟨h.map replayByte,?_,?_⟩
+  · have size : label.length = 28 := by decide
+    simp [h,sized,littleEndian_length,size]
+  · rw [← List.map_append]
+    unfold encode chunk h
+    simp only [sized,List.cons_append,List.append_assoc]
+    rfl
+
+theorem replayFragments (bs : Input) :
+    ∃ h wire : List U8, h.length = 45 ∧ (encodeMany (splitBytes bs)).map replayByte = h ++ wire ∧
+      min wire.length 65536 = min bs.length 65536 ∧
+      Fragments wire (min bs.length 65536) (bs.map replayByte) := by
+  induction bs using splitBytes.induct with
+  | case1 bs le =>
+    obtain ⟨h,len,eq⟩ := frameParts bs
+    refine ⟨h,bs.map replayByte,len,?_,by rw [List.length_map],?_⟩
+    · rw [splitBytes,ite_eq_left le,encodeMany,encodeMany,List.append_nil,eq]
+    · rw [Nat.min_eq_left le]
+      simpa only [List.length_map] using Fragments.last (bs.map replayByte)
+  | case2 bs gt ih =>
+    obtain ⟨h,len,eq⟩ := frameParts (bs.take 65536)
+    obtain ⟨header,rest,l,e,m,next⟩ := ih
+    let head := (bs.take 65536).map replayByte
+    have size : head.length = 65536 := by
+      unfold head
+      rw [List.length_map,List.length_take]; omega
+    refine ⟨h,head ++ (header ++ rest),len,?_,?_,?_⟩
+    · rw [splitBytes,ite_eq_right gt,encodeMany,List.map_append,eq,e,List.append_assoc]
+    · rw [List.length_append]; omega
+    · rw [← m] at next
+      have same : bs.map replayByte = head ++ (bs.drop 65536).map replayByte := by
+        unfold head
+        rw [← List.map_append,List.take_append_drop]
+      rw [same,show min bs.length 65536 = head.length by omega]
+      exact Fragments.more _ _ _ _ l next
+
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativeFrames (splitBytes)
+open InputIndexedOracle (Input)
+open TranscriptFrame (encodeMany)
+open WhirHonestNativeRecord (codec)
+open WhirHonestFourRoots (Roots)
+open Aeneas.Std.alloc.vec (Vec)
+
+def CursorValid (s : Slice U8) (p a left : ℕ) (bs : Input) : Prop :=
+  p ≤ s.val.length ∧ left = bs.length ∧ Fragments (s.val.drop p) a (bs.map replayByte)
+
+theorem cursorStart (roots : Roots) (bs : Input) (s : Slice U8)
+    (wire : s.val = (encodeMany (splitBytes (codec.encode (WhirHonestNativeRecord.pack roots) ++ bs))).map replayByte) :
+    let len := s.val.length
+    CursorValid s 301 (min (len - 45) 65536 - 256)
+      (len - 45 * ((len + 65580) / 65581) - 256) bs := by
+  let rootBytes := codec.encode (WhirHonestNativeRecord.pack roots)
+  have plen : rootBytes.length = 256 := by
+    change (List.ofFn (roots 0) ++ (List.ofFn (roots 1) ++
+      (List.ofFn (roots 2) ++ List.ofFn (roots 3)))).length = 256
+    simp
+  obtain ⟨h,t,len,eq,cap,inv⟩ := replayFragments (rootBytes ++ bs)
+  have shape : s.val = h ++ t := wire.trans eq
+  have size : s.val.length = 256 + bs.length + 45 * (1 + (256 + bs.length - 1) / 65536) := by
+    rw [wire,List.length_map,replaySize,List.length_append,plen]
+  have left : s.val.length - 45 * ((s.val.length + 65580) / 65581) - 256 = bs.length := by
+    omega
+  refine ⟨by omega,left,?_⟩
+  rw [shape,List.length_append,len,Nat.add_sub_cancel_left,cap]
+  have drop : (h ++ t).drop 301 = t.drop 256 := by
+    rw [show 301 = h.length + 256 by omega,← List.drop_drop,List.drop_left]
+  rw [drop]
+  have le : 256 ≤ min (rootBytes ++ bs).length 65536 := by rw [List.length_append,plen]; omega
+  have next := (withinFrame inv le).2.2
+  have d : (rootBytes ++ bs).drop 256 = bs := by rw [← plen,List.drop_left]
+  rw [← List.map_drop,d] at next
+  exact next
+
+theorem cursorRead (s : Slice U8) (p a n : Usize) (left : ℕ) (bs : Input)
+    (inv : CursorValid s p.val a.val left bs) (fit : n.val ≤ left)
+    (v : Vec U8) (empty : v.val = []) :
+    ∃ q b z, chunks_take s p a n v = ok (q,b,z) ∧
+      CursorValid s q.val b.val (left - n.val) (bs.drop n.val) ∧
+      z.val = (bs.take n.val).map replayByte ∧
+      q.val = p.val + n.val + 45 * skippedFrames a.val n.val := by
+  obtain ⟨pos,eq,fr⟩ := inv
+  obtain ⟨q,b,z,run,bound,next,data,move⟩ := chunksTakeExact s p a n v _ pos fr
+    (by rw [List.length_map]; omega) (by rw [empty,List.length_nil,Nat.zero_add]; scalar_tac)
+  rw [← List.map_drop] at next
+  rw [empty,List.nil_append,← List.map_take] at data
+  exact ⟨q,b,z,run,⟨bound,by rw [List.length_drop,eq],next⟩,data,move⟩
+
+
+/-- The answer and residual stream observed by the replay loop, for
+a successful reservation. Oversized reads reject before any copy. -/
+theorem cursorStep (s : Slice U8) (p a n : Usize) (left : ℕ) (bs : Input)
+    (inv : CursorValid s p.val a.val left bs) (v : Vec U8) (empty : v.val = []) :
+    localRecord.empty bs = ok (decide (left = 0)) ∧
+    (if n.val ≤ left then
+       ∃ q b z tail, chunks_take s p a n v = ok (q,b,z) ∧
+         localRecord.take bs n.val = ok (some (tail,z.val.map (fun x => x.bv.toFin))) ∧
+         CursorValid s q.val b.val (left - n.val) tail ∧
+         q.val = p.val + n.val + 45 * skippedFrames a.val n.val
+     else localRecord.take bs n.val = ok none) := by
+  have size := inv.2.1
+  constructor
+  · rw [size]
+    cases bs <;> rfl
+  split
+  · rename_i fit
+    obtain ⟨q,b,z,run,next,bytes,move⟩ := cursorRead s p a n left bs inv fit v empty
+    refine ⟨q,b,z,bs.drop n.val,run,?_,next,move⟩
+    have enough : n.val ≤ bs.length := by omega
+    simp only [localRecord,ite_eq_left enough,bytes,List.map_map]
+    have idBytes : (fun x : U8 => x.bv.toFin) ∘ replayByte = id := rfl
+    rw [idBytes,List.map_id]
+  · rename_i short
+    simp only [localRecord,ite_eq_right (show ¬ n.val ≤ bs.length by omega)]
+
+end v13_kernel

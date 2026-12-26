@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+structure ChallengeSpec (ops : ChallengeOracle D) (domain : D) (w : World) : Prop where
+  read : ∀ (n : Usize) (input : Slice U8), ∃ out, ops.bytes n domain input = ok out ∧
+    octets out.val = bytes w (octets input.val) 0 n.val
+
+theorem whirAbsorb {L N : Usize} (v : Vec U8) (kind : U8) (k : Fin 9)
+    (eq : kind.val = k.val) (label : Array U8 L) (data : Array U8 N)
+    (fit : v.val.length+17+L.val+N.val ≤ Usize.max) :
+    ∃ out, whir_absorb v kind label data = ok out ∧
+      octets out.val = octets v.val ++ TranscriptFrame.encode ⟨k,octets label.val,octets data.val⟩ ∧
+      out.val.length = v.val.length+17+L.val+N.val := by
+  have a := (emitBlockExact (core.num.U64.to_le_bytes (UScalar.cast .U64 N))).seq
+    (emitBlockExact data)
+  have b := (emitBlockExact label).seq a
+  have c := (emitBlockExact (core.num.U64.to_le_bytes (UScalar.cast .U64 L))).seq b
+  have d := (emitBlockExact (Array.make 1#usize [kind])).seq c
+  obtain ⟨z,run,spelling⟩ := d.2 v
+    (by change v.val.length + (1 + (8 + (L.val + (8 + N.val)))) ≤ _; omega)
+  refine ⟨z,run,?_,?_⟩
+  · rw [spelling,goldCount,goldCount]
+    simp only [TranscriptFrame.encode,TranscriptFrame.sized,List.append_assoc]
+    rw [show (octets label.val).length = L.val by rw [octets,List.length_map,Array.length_eq],
+        show (octets data.val).length = N.val by rw [octets,List.length_map,Array.length_eq]]
+    exact congrArg (fun x => octets v.val ++ (x :: _)) (Fin.ext eq)
+  · have len := congrArg List.length spelling
+    rw [octets,List.length_map,List.length_append,d.1,octets,List.length_map] at len
+    change z.val.length = v.val.length + (1 + (8 + (L.val + (8 + N.val)))) at len
+    omega
+
+end
+end v13_kernel

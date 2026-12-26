@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+/-- The post-debit counter is fixed by the round number on success. -/
+def guardedSeek (now next : U8) (post : Vec U8) : Result SearchResult := do
+  let (response,left) ← Searches.run e.challenge e.fork ⟨now⟩ e.domain post
+  if left.remaining = next then ok response else ok none
+
+theorem guardedSeekExact {post : Vec U8} (now next : U8) (progress : next.val + 1 = now.val) :
+    guardedSeek e now next post =
+      if post.val.length ≤ 68672 then seekPacked e post else ok none := by
+  have pos : now ≠ 0#u8 := by
+    intro zero
+    rw [zero] at progress
+    have eq : (0#u8).val = 0 := rfl
+    omega
+  by_cases fit : post.val.length ≤ 68672
+  · have can : CanSearch ⟨now⟩ post := ⟨pos,fit⟩
+    obtain ⟨i,sub,n,room,_⟩ := searchNext post ⟨now⟩ can
+    have same : i = next := UScalar.eq_of_val_eq (Nat.add_right_cancel (n.trans progress.symm))
+    rw [same] at sub
+    change now - 1#u8 = ok next at sub
+    simp only [guardedSeek,Searches.run,ite_eq_right pos,ite_eq_right room,sub,bind_tc_ok,
+      nonceLimit,ite_eq_left fit,seekPacked]
+    cases a : whir_seed e.challenge e.domain post with
+    | fail | div => rfl
+    | ok data =>
+      obtain ⟨after,seed⟩ := data
+      simp only [bind_tc_ok]
+      cases b : whir_mine e.fork e.domain seed 69992448#u64 with
+      | div | fail => rfl
+      | ok out => cases out <;> simp only [bind_tc_ok,↓reduceIte,rustPure]
+  · have blocked : ¬ CanSearch ⟨now⟩ post := fun h => fit h.2
+    rw [ite_eq_right fit,guardedSeek,miningDeclined post ⟨now⟩ blocked,bind_tc_ok]
+    simp only [ite_self]
+
+def guardedNonce (now next : U8) (o : PackedPoint k) : Result (Option (PackedNonce k)) := do
+  let some (after,seed,id) ← guardedSeek e now next o.point.dst.post | ok none
+  return some ⟨o,after,seed,id⟩
+
+theorem guardedNonceExact (now next : U8) (progress : next.val + 1 = now.val)
+    (o : PackedPoint k) (n : PackedNonce k) :
+    guardedNonce e now next o = ok (some n) ↔
+      noncePacked e o = ok (some n) ∧ o.point.dst.post.val.length ≤ 68672 := by
+  rw [guardedNonce,guardedSeekExact e now next progress]
+  by_cases h : o.point.dst.post.val.length ≤ 68672
+  · rw [ite_eq_left h,and_iff_left h]; rfl
+  rw [ite_eq_right h,bind_tc_ok]
+  simp [h]
+
+end
+end v13_kernel

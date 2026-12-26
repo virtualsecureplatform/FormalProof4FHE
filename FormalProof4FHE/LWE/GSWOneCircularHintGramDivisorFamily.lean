@@ -24,7 +24,7 @@ instance (k : ℕ) : NeZero (small k) := ⟨by unfold small; positivity⟩
 theorem allowance_bounds (k : ℕ) : 2 * base k ≤ allowance k ∧ allowance k ≤ 4 * base k := by
   have hp : 0 < extra k := Nat.clog_pos (by decide) (by unfold base; omega)
   refine ⟨Nat.le_pow_clog (by decide : 1 < 2) _,?_⟩
-  have ht : 2 ^ (extra k).pred < 2 * base k := Nat.pow_pred_clog_lt_self (by decide : 1 < 2) (by unfold base; omega : 1 < 2 * base k)
+  have ht : 2 ^ (extra k).pred < 2 * base k := Nat.pow_pred_clog_lt_self 2 (by unfold base; omega : 1 < 2 * base k)
   unfold allowance
   rw [← Nat.succ_pred_eq_of_pos hp,pow_succ]
   omega

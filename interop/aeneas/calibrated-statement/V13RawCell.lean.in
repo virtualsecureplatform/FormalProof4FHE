@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Gate Circuit affine)
+open WhirStageWeights (Fits usable)
+open lift_budget
+open gold_arithmetic (veilValue)
+noncomputable section
+
+theorem gateProductExact (a b p : Four) :
+    lanes.gate_product a b p =
+      ok (bankCell (fromColumn a * fromColumn b + fromColumn p)) := by
+  obtain ⟨x,ex,vx⟩ := gold_arithmetic.veil_mul (asQuartic a) (asQuartic b)
+  obtain ⟨⟨i,j,k,l⟩,ey,vy⟩ := gold_arithmetic.veil_add x (asQuartic p)
+  simp only [lanes.gate_product,asQuarticRun,bind_tc_ok,ex,ey,canonicalCellExact,asBankCell]
+  change ok (bankCell (veilValue (i,j,k,l))) = _
+  rw [vy,vx,columnValueExact,columnValueExact,columnValueExact]
+
+def GateRep (r : lanes.Gate) (g : Gate) :=
+  ExprRep r.a g.a ∧ ExprRep r.b g.b ∧ r.offset.val = g.offset
+
+def rawValue (mem : Memory) (g : Gate) :=
+  affine mem g.a * affine mem g.b + pad mem g.offset
+
+def GateWork (aux : AuxWords) (r : lanes.Gate) (g : Gate) :=
+  (∃ a, AffinePath aux r.a.terms r.a.«constant» 0#usize a g.a.terms.length) ∧
+  (∃ b, AffinePath aux r.b.terms r.b.«constant» 0#usize b g.b.terms.length)
+
+private theorem gatePad (mem : Memory) (off : ℕ) :
+    fromColumn (Array.make 4#usize [encodeWord (mem off),encodeWord (mem (off+1)),
+      encodeWord (mem (off+2)),encodeWord (mem (off+3))]) = pad mem off := by
+  unfold fromColumn pad
+  apply congrArg basis.equivFun.symm
+  funext i
+  have val (x : NativeFields.Goldilocks) : laneField (encodeWord x) = x := by
+    simp only [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+  fin_cases i <;> exact val _
+
+theorem gateCellExact (aux : AuxWords) (mem : Memory) (valid : HistogramRow aux mem)
+    (r : lanes.Gate) (g : Gate) (rep : GateRep r g)
+    (left : Fits usable g.a.terms) (right : Fits usable g.b.terms)
+    (mask : g.offset + 4 ≤ usable) :
+    lanes.gate_cell aux r = ok (some (bankCell (rawValue mem g))) ∧ GateWork aux r g := by
+  obtain ⟨a,ea,pa,va⟩ := gateAffineExact aux mem valid r.a g.a rep.1 left
+  obtain ⟨b,eb,pb,vb⟩ := gateAffineExact aux mem valid r.b g.b rep.2.1 right
+  refine ⟨?_,⟨a,pa⟩,⟨b,pb⟩⟩
+  have off := rep.2.2
+  change g.offset + 4 ≤ 32264 at mask
+  have safe : ¬ r.offset > 32260#usize := by change ¬ r.offset.val > 32260; omega
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := r.offset) (y := 1#usize) (by change r.offset.val+1 ≤ _; omega))
+  obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := r.offset) (y := 2#usize) (by change r.offset.val+2 ≤ _; omega))
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := r.offset) (y := 3#usize) (by change r.offset.val+3 ≤ _; omega))
+  change p.val = r.offset.val+1 at vp
+  change q.val = r.offset.val+2 at vq
+  change s.val = r.offset.val+3 at vs
+  simp only [lanes.gate_cell,ite_eq_right safe,ea,eb,bind_tc_ok,ep,eq,es,
+    histogramRead valid r.offset (by omega),histogramRead valid p (by omega),
+    histogramRead valid q (by omega),histogramRead valid s (by omega),
+    vp,vq,vs,off,gateProductExact,gatePad,va,vb,rawValue]
+
+end
+end v13_kernel

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+def forwardLevels (tw : List Word) : ℕ → List Word → List Word × ℕ
+  | 0,data => (data,0)
+  | r+1,data =>
+    let (middle,work) := tablePass false r (2^(10-(r+1))) tw data
+    let (result,later) := forwardLevels tw r middle
+    (result,work+later)
+
+def inverseLevels (tw : List Word) : ℕ → List Word → List Word × ℕ
+  | 0,data => (data,0)
+  | r+1,data =>
+    let (middle,work) := inverseLevels tw r data
+    let (result,later) := tablePass true r (2^(10-(r+1))) tw middle
+    (result,work+later)
+
+theorem forwardLevels_exact (tw data : List Word) (r : ℕ) (valid : r ≤ 10) :
+    forwardLevels tw r data = (NativeGoldNtt.breadth 10 0 0 tw r data,512*r) := by
+  induction r generalizing data with
+  | zero => simp [forwardLevels,NativeGoldNtt.breadth]
+  | succ r ih =>
+    simp only [forwardLevels,tablePass_exact _ _ _ _ valid,Bool.false_eq_true,ite_false,
+      ih _ (by omega),NativeGoldNtt.breadth,pow_zero,mul_one,zero_mul,add_zero]
+    congr 1
+    omega
+
+theorem inverseLevels_exact (tw data : List Word) (r : ℕ) (valid : r ≤ 10) :
+    inverseLevels tw r data = (NativeGoldNttInverse.invBreadth 10 0 0 tw r data,512*r) := by
+  induction r with
+  | zero => simp [inverseLevels,NativeGoldNttInverse.invBreadth]
+  | succ r ih =>
+    simp only [inverseLevels,ih (by omega),tablePass_exact _ _ _ _ valid,ite_true,
+      NativeGoldNttInverse.invBreadth,pow_zero,mul_one,zero_mul,add_zero]
+    congr 1
+
+end
+end v13_kernel

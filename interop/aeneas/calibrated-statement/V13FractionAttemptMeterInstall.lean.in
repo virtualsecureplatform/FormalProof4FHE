@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+def chargedInstall (w : World) (x : RecordedRows) :
+    Charged (unitLimit .primary) (Option ActiveRows) :=
+  .tryThen (lanes.installed.build (installedView x.l) (installedView x.r)) fun gates =>
+    .after (lanes.gate_row (bankMemory x.first 32768#usize) gates.deref dst) fun (success,row) =>
+      .branch (!success) (.liftRun (ok none) _)
+        ((chargedBase w (tmp.transforms 3) (unpackBank row)).endWith fun root => do
+          let finish ← registered_finish (recordArray x.roots) (baseArray root)
+          return some ⟨x,gates,row,finish⟩)
+
+theorem chargedInstallRun (x : RecordedRows) :
+    (chargedInstall tmp dst w x).run = installRecorded w tmp dst x := by
+  simp only [chargedInstall,Charged.branch,Charged.after,Charged.tryThen,Charged.reserve,
+    Charged.step,Charged.endWith,chargedBase,Charged.single,Charged.liftRun,installRecorded]
+  apply stepEq
+  rintro (_|gates) _
+  · rfl
+  apply stepEq
+  rintro ⟨_|_,row⟩ _ <;> rfl
+
+def chargedMask (w : World) (x : PostedBatch) :
+    Charged (unitLimit .mask) (PostedBatch × Digest) :=
+  .single .mask (maskRecorded w tmp x) (fun _ => .mask) (fun _ _ => ⟨trivial,rfl⟩)
+
+theorem chargedMaskRun (x : PostedBatch) :
+    (chargedMask tmp w x).run = maskRecorded w tmp x := rfl
+end
+end v13_kernel

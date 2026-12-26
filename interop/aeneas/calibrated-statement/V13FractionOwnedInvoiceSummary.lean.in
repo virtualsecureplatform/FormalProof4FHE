@@ -1,0 +1,105 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Key" => WhirHonestNativePublic.Trusted.key Trusted
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+local notation "BeginAt" => tickets (ServiceConfig.small c) (fun _ => false) retry
+local notation "Memory" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant)
+local notation "Open" => control.Account.mk balance false emptyMeter
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+
+local notation "Serial" => ServiceConfig.framedSerial tmp dst m c ops spec
+local notation "Indexed" => ServiceConfig.framedIndexed tmp dst m c ops spec
+
+
+open work (WorkBound OracleWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {prv final : T} {l : List (ClientEvent n)} {y : Sessions n} {rem : U128}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Delivered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed w t count
+
+
+variable {proof : ServiceRequest} {entry : LocalJob} {marks : List RequestMark}
+    {rows : List (List RequestMark)}
+
+
+variable {slots : Fin n → Stored} {returned : HostMemory (Capped T)}
+    {events : List (Sum Pair (LocalTry n))}
+
+
+variable {checks : List (CheckTicket n)} {before : control.Account}
+
+
+open work (RemoteWork TransformWork NativeNttWork)
+open retry (RetryLimit)
+
+variable {width : Usize}
+variable {recorded : HostMemory (T × Option RetryLimit)}
+local notation "Meter" => control.Account.work (ClientMemory.account (HostMemory.client returned))
+local notation "First" => Memory (BeginAt prv) entropy Open
+
+
+local notation "Single" => (fun _ : R => (none : Option Usize))
+
+open control (Prepared Client)
+open resources (CappedResources ResourceWeights)
+variable {owner : OwnedService T} {q : CappedResources}
+
+structure OwnedInvoice (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (balance : U128) (first : T) (entropy : List Bytes32)
+    (fuel : ℕ) (state last : S) (mem : HostMemory (Capped T)) (events : List (Sum Pair (LocalTry n)))
+    (start finish : K → R) (owner : OwnedService T) : Prop where
+  stored : SavedInvoice c tmp dst m which retry ops spec maker host balance first entropy
+    fuel state last mem events start finish owner.view
+  left : owner.client.remaining = ok mem.client.account.balance
+  counters : owner.client.work = ok mem.client.account.work
+  verifiers : Prepared.impl.entries owner.cache = ok mem.installed
+  receipt : ∃! q, OwnerQuote owner q ∧
+    ∃ checks, c.auditHost maker host fuel state
+      (Memory (BeginAt first) entropy ⟨balance,false,emptyMeter⟩) = ok ((last,mem),checks) ∧
+      CheckStep c ⟨balance,false,emptyMeter⟩ owner.view.client.account checks ∧
+      ResourcePath c tmp dst m which retry ops spec checks start finish events balance owner.view q ∧
+      WeightedUsage c tmp dst m which ops spec checks start finish events owner.view q
+
+theorem SavedInvoice.owned
+    (h : SavedInvoice c tmp dst m which retry ops spec maker host balance prv entropy fuel state last
+      returned events start finish owner.view) :
+    OwnedInvoice c tmp dst m which retry ops spec maker host balance prv entropy fuel state last
+      returned events start finish owner := by
+  obtain ⟨snap,⟨checks,audit,valid,paid,usage⟩,_⟩ :=
+    h.weighted c tmp dst m which host retry entropy ops spec
+  have quote := paid.quote c tmp dst m which retry ops spec
+  have same : owner = (savedMemory retry returned).owners := congrArg HostMemory.owners h.storage
+  refine ⟨h,?_,?_,?_,snap,⟨quote,checks,audit,valid,paid,usage⟩,fun _ other =>
+    other.1.unique quote⟩ <;> rw [same] <;> rfl
+end
+end v13_kernel

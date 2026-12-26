@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+open ledger (Ledger RunStatus)
+variable (book : Ledger S) (ask grant : U128) (horizon : U128)
+    (fit : book.receipt.ticks.toCounts.total ≤ book.fuel.val)
+
+variable (offered : ℕ) (pending : S) (middle : Device T)
+
+variable (asks : List U128)
+    (step : Device T → Ledger S → U128 → Result (Option (Ledger S) × Device T))
+def requestedFuel := (asks.map fun k => k.val).sum
+
+def runLedger (act : Device T → Ledger S → U128 → Result (Option (Ledger S) × Device T)) :
+    List U128 → Device T → Option (Ledger S) →
+    Result (Option (Ledger S) × Device T)
+  | [],d,x => ok (x,d)
+  | _::_,d,none => ok (none,d)
+  | k::ks,d,some l => do
+      let (next,out) ← act d l k
+      runLedger act ks out next
+
+def ServiceConfig.ledgerRequests :=
+  runLedger (c.advanceSession ops source p) asks start (some book)
+
+include spec linked in
+theorem ServiceConfig.sequenceProgress
+    (all : c.allMeasurements ops state source p start)
+    (initial : c.consistentLedger ops state source p start finish book offered) :
+    ∃ next out, c.ledgerRequests ops source p finish book asks = ok (some next,out) ∧
+      c.consistentLedger ops state source p start out next (offered + requestedFuel asks) := by
+  unfold ledgerRequests
+  induction asks generalizing finish book offered with
+  | nil =>
+    refine ⟨book,finish,rfl,?_⟩
+    simpa [requestedFuel] using initial
+  | cons k ks ih =>
+    obtain ⟨next,out,go,ready⟩ := c.ledgerNext ops spec state arr source linked p start
+      finish book k offered all initial
+    obtain ⟨final,last,later,h⟩ := ih out next _ ready
+    refine ⟨final,last,?_,?_⟩
+    · rw [runLedger,go,bind_tc_ok]
+      exact later
+    simpa only [requestedFuel,List.map_cons,List.sum_cons,add_assoc] using h
+end
+end v13_kernel

@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    {Q : Type} (decode : Q → Request) (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (k : Fin n) (d d' : Fin n → Cell) (cmd : Cmd Q) (rep : PeerReply)
+    (j : Usize) (atK : j.val = k.val)
+local notation "Fresh" => isRegistration cmd && Option.isNone (store (d k))
+local notation "Server" => backend decode (Prod.snd world)
+local notation "Tags" => saltBytes (Prod.fst world k)
+local notation "Public" => (key,pads k)
+
+/-- A typed request on the extracted controller, with exactly the fresh salts it uses. -/
+def BilledCmd (b r : U128) (w u : ServiceWork) :=
+  ∃ (idx : Usize) (out : Reply), idx.val = k.val ∧ result out (d' k) = rep ∧
+    ∀ tail, control.execute Server saltSupply Public
+      (needSalt (classicalFresh cmd (d k)) Tags tail)
+      ⟨b,false,w⟩ (image small d) idx cmd = ok (some out,tail,⟨r,false,u⟩,image small d')
+
+include fit in
+theorem billedCommand (before : FundedPrefix cap b w)
+    (valid : request world key decode small pads k b r d d' cmd rep) :
+    ∃ next, BilledCmd world key decode small pads k d d' cmd rep b r w next ∧
+      FundedPrefix cap r next ∧ MeterChange w next 1 (reserve cmd).val 0 := by
+  have eq := requestCost fit world key decode small pads k b r d d' cmd rep valid
+  have can : 2 ≤ b.val := by
+    have lo : 2 ≤ (reserve cmd).val := by cases cmd <;> simp only [reserve] <;> decide
+    omega
+  obtain ⟨idx,out,hi,call,resp⟩ := valid
+  let op := publicCharge cmd out none
+  have fee : op.fee = (reserve cmd).val := by cases cmd <;> rfl
+  have traffic : op.traffic = 0 := by cases cmd <;> rfl
+  obtain ⟨next,pay,ready,h⟩ := before.canPay (r := r) op (by rwa [fee])
+  refine ⟨next,⟨idx,out,hi,resp,?_⟩,ready,?_⟩
+  · intro tail
+    exact controlReply idx b r Tags w Server Public cmd (image small d) none tail
+      out (classicalFresh cmd (d k)) (image small d') next
+      (classicalSlot small k d cmd idx hi can)
+      (by rw [classicalDispatch world key decode small pads k d cmd idx hi,call]) pay
+  · have q := MeterChange.paid op h
+    rwa [fee,traffic] at q
+
+end
+end v13_kernel

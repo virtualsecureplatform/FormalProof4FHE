@@ -1,0 +1,166 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open Payload.Insts (V13_kernelRecordUsizeVecU8)
+noncomputable section
+variable {T S B : Type}
+variable (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
+
+abbrev payloadBody := replay_record_loop.body c (V13_kernelRecordUsizeVecU8 alloc)
+
+/-- Actual response vectors along a terminating Rust replay. A terminal
+step never resumes the collector. Each continuing step supplies precisely
+the vector returned by the extracted reader for that command. -/
+inductive ReplayCopies : S → Payload B → U64 → Option T → U64 → List (Vec U8) → Prop
+  | stop {s r b x q} (halt : payloadBody c alloc s r b = ok (done (x,q))) :
+      ReplayCopies s r b x q []
+  | more {s r b x q pending n tail v t d vs}
+      (advance : payloadBody c alloc s r b = ok (cont (t,tail,d)))
+      (req : c.step s = ok (.Need pending n))
+      (read : (V13_kernelRecordUsizeVecU8 alloc).take r n = ok (some (tail,v)))
+      (resume : c.resume pending v = ok t)
+      (rest : ReplayCopies t tail d x q vs) :
+      ReplayCopies s r b x q (v :: vs)
+
+private theorem payloadUnroll (s : S) (r : Payload B) (b : U64) :
+    replay_record c (V13_kernelRecordUsizeVecU8 alloc) r s b =
+      (do match ← payloadBody c alloc s r b with
+          | .done out => ok out
+          | .cont (t,u,d) => replay_record c (V13_kernelRecordUsizeVecU8 alloc) u t d) := by
+  unfold replay_record replay_record_loop
+  conv_lhs => rw [loop]
+  dsimp only
+  cases eq : payloadBody c alloc s r b with
+  | ok a => cases a <;> unfold payloadBody at eq <;> rw [eq] <;> rfl
+  | fail e | div => unfold payloadBody at eq; rw [eq]; rfl
+
+private theorem stoppedCopies {s : S} {r : Payload B} {b q : U64} {x : Option T}
+    (run : replay_record c (V13_kernelRecordUsizeVecU8 alloc) r s b = ok (x,q))
+    {y : Option T} {d : U64} (halt : payloadBody c alloc s r b = ok (done (y,d))) :
+    ReplayCopies c alloc s r b x q [] := by
+  rw [payloadUnroll,halt] at run
+  change ok (y,d) = _ at run
+  rw [Result.ok.inj run] at halt
+  exact .stop halt
+
+/-- No correspondence hypothesis on the collector is needed for the
+copy bound. Even an arbitrary collector can only drain the suffix once. -/
+theorem replayCopiesBound (reliable : Bool) (mem : Reservations alloc reliable)
+    (s : S) (r : Payload B) (b : U64) (x : Option T) (q : U64)
+    (bs : Input) (inv : r.Valid bs)
+    (run : replay_record c (V13_kernelRecordUsizeVecU8 alloc) r s b = ok (x,q)) :
+    ∃ vs, ReplayCopies c alloc s r b x q vs ∧
+      (vs.map fun v => v.val.length).sum ≤ bs.length ∧ vs.length + q.val ≤ b.val ∧
+      (x ≠ none → (vs.map fun v => v.val.length).sum = bs.length ∧ vs.length + q.val = b.val) := by
+  cases step : c.step s with
+  | fail e | div =>
+    rw [payloadUnroll] at run
+    simp only [payloadBody,replay_record_loop.body,step,bind_tc_fail,bind_tc_div] at run
+    cases run
+  | ok cmd =>
+    cases cmd with
+    | Reject =>
+      have stop : payloadBody c alloc s r b = ok (done (none,b)) := by
+        simp only [payloadBody,replay_record_loop.body,step,bind_tc_ok]
+      have trace := stoppedCopies c alloc run stop
+      rw [payloadUnroll,stop] at run
+      change ok ((none : Option T),b) = _ at run
+      cases Result.ok.inj run
+      exact ⟨[],trace,by simp⟩
+    | Done value =>
+      have finish := payloadFinish c alloc r bs inv s value step b
+      rw [finish,recordDone] at run
+      obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj run)
+      have test : r.left = 0#usize ↔ bs = [] := by
+        have size := inv.2.1
+        rw [← List.length_eq_zero_iff,← size]
+        exact ⟨fun e => by rw [e]; rfl,fun e => UScalar.eq_of_val_eq e⟩
+      refine ⟨[],.stop ?_,by simp,by simp,?_⟩
+      · simp only [payloadBody,replay_record_loop.body,step,bind_tc_ok,
+          V13_kernelRecordUsizeVecU8.empty,decide_eq_true_eq,test]
+        by_cases h : bs = [] <;> simp [h]
+      · by_cases h : bs = [] <;> simp [h]
+    | Need pending n =>
+      by_cases z : b = 0#u64
+      · subst b
+        have stop : payloadBody c alloc s r 0#u64 = ok (done (none,0#u64)) := by
+          simp only [payloadBody,replay_record_loop.body,step,bind_tc_ok,ite_true]
+        have trace := stoppedCopies c alloc run stop
+        rw [payloadUnroll,stop] at run
+        change ok ((none : Option T),0#u64) = _ at run
+        cases Result.ok.inj run
+        exact ⟨[],trace,by simp⟩
+      have pos : 1 ≤ b.val := by
+        by_contra h
+        exact z (UScalar.eq_of_val_eq (show b.val = 0 by omega))
+      obtain ⟨d,sub,hd⟩ := WP.spec_imp_exists (U64.sub_spec (x := b) (y := 1#u64) pos)
+      have dec : d.val = b.val - 1 := hd.1
+      have read := payloadTake alloc reliable mem r bs n inv
+      dsimp only at read
+      by_cases missed : (V13_kernelRecordUsizeVecU8 alloc).take r n = ok none
+      · change V13_kernelRecordUsizeVecU8.take alloc r n = ok none at missed
+        have stop : payloadBody c alloc s r b = ok (done (none,d)) := by
+          simp only [payloadBody,replay_record_loop.body,step,bind_tc_ok,ite_eq_right z,sub,missed]
+        have trace := stoppedCopies c alloc run stop
+        rw [payloadUnroll,stop] at run
+        change ok ((none : Option T),d) = _ at run
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj run)
+        exact ⟨[],trace,by simp,by simp; omega,by simp⟩
+      have fit : n.val ≤ bs.length := by
+        by_contra no
+        rw [ite_eq_right no] at read
+        exact missed read
+      rw [ite_eq_left fit] at read
+      obtain ⟨tail,v,get,valid,answer,_⟩ := read.resolve_right (fun fail => missed fail.2)
+      have len := congrArg List.length answer
+      rw [octets,List.length_map,List.length_take,Nat.min_eq_left fit] at len
+      cases go : c.resume pending v with
+      | fail e | div =>
+        rw [payloadUnroll] at run
+        simp only [payloadBody,replay_record_loop.body,step,bind_tc_ok,ite_eq_right z,sub,get,go,
+          bind_tc_fail,bind_tc_div] at run
+        cases run
+      | ok t =>
+        have advance : payloadBody c alloc s r b = ok (cont (t,tail,d)) := by
+          simp only [payloadBody,replay_record_loop.body,step,bind_tc_ok,ite_eq_right z,sub,get,go]
+        rw [payloadUnroll,advance] at run
+        obtain ⟨vs,trace,volume,count,full⟩ :=
+          replayCopiesBound reliable mem t tail d x q _ valid run
+        refine ⟨v :: vs,.more advance step get go trace,?_,?_,?_⟩
+        · rw [List.length_drop] at volume
+          rw [List.map_cons,List.sum_cons]
+          omega
+        · rw [List.length_cons]; omega
+        · intro success
+          obtain ⟨bytes,commands⟩ := full success
+          rw [List.length_drop] at bytes
+          rw [List.map_cons,List.sum_cons,List.length_cons,len,bytes]
+          constructor
+          · exact Nat.add_sub_of_le fit
+          rw [Nat.succ_add,commands,dec]
+          exact Nat.sub_add_cancel pos
+termination_by b.val
+decreasing_by omega
+
+theorem openedCopyBudget (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs)
+    (buf : B) (state : S) (b : U64) (x : Option T) (q : U64)
+    (run : replay_payload c alloc suffix buf state b = ok (x,q)) :
+    ∃ (r : Payload B) (vs : List (Vec U8)), r.Valid bs ∧ ReplayCopies c alloc state r b x q vs ∧
+      (vs.map fun v => v.val.length).sum ≤ bs.length ∧ vs.length ≤ b.val - q.val ∧
+      (vs.map fun v => v.val.length).sum + (b.val - q.val) ≤ suffix.val.length - 301 + b.val ∧
+      (x ≠ none → (vs.map fun v => v.val.length).sum = bs.length ∧ vs.length = b.val - q.val) := by
+  obtain ⟨r,inv,start⟩ := payloadStart c alloc suffix buf state b bs opened.2.2.2
+  rw [start] at run
+  obtain ⟨vs,path,bytes,count,full⟩ := replayCopiesBound c alloc reliable mem state r b x q bs inv run
+  have fit := payloadBound opened.2.2.2.2.2
+  rw [List.length_map,List.length_drop] at fit
+  refine ⟨r,vs,inv,path,bytes,by omega,by omega,?_⟩
+  intro success
+  have result := full success
+  exact ⟨result.1,by omega⟩
+
+end
+end v13_kernel

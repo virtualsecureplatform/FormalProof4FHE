@@ -92,6 +92,8 @@ theorem zoom (x a t : Z) :
   simp only [translate,scaledOffset]
   ring
 
+attribute [local irreducible] value mean recovery
+
 theorem locate (hk : 1 ≤ k) (δ : ℝ)
     (h : (upperLength k:ℝ)*δ < value k f d b c - value k f d b (c+v)) :
     ∃ i < upperLength k, ∃ x : Z,

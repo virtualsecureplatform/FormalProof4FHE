@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open resources (ResourceWeights CappedResources)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R K T : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (retry : U64)
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    {start finish : K → R} {checks : List (CheckTicket n)} {balance : U128}
+    {events : List (Sum Pair (LocalTry n))}
+    {recorded : HostMemory (T × Option v13_kernel.retry.RetryLimit)}
+    (q : CappedResources) {fresh attempts words : ℕ}
+    {pairs : List Pair} {bs sw : Slice ProductPair} {marks : List RequestMark}
+local notation "MeterAt" => control.Account.work (ClientMemory.account (HostMemory.client recorded))
+local notation "Jobs" => attemptList events
+
+/-- Keep the measured service log, private reads and native calls fixed.
+Replace the four per-attempt reserves with the rows actually reached and
+the occupied butterfly slots of their cache plans. -/
+def OperationCounts.withRows (old : OperationCounts) (enc : EncodingBatch) (fresh : ℕ)
+    (log : List RequestMark) (occupied : ℕ) : OperationCounts :=
+  { old with
+    raw := rowWords 4 fresh + measuredRows inputRate log
+    encoded := rowWords 1 fresh + measuredRows outputRate log
+    differences := totalDifferences fresh + measuredRows differenceRate log
+    butterflies := enc.registrySlots fresh + occupied }
+
+theorem OperationCounts.Covers.reached {used : OperationCounts}
+    (h : q.counts.Covers used) (rows : EncodingCeiling q.transforms fresh marks)
+    (enc : EncodingBatch) {occupied : ℕ} (fit : occupied ≤ measuredRows butterflyRate marks) :
+    q.counts.Covers (used.withRows enc fresh marks occupied) :=
+  ⟨h.slots,h.attempts,h.draws,h.evaluations,h.products,h.canonical,h.pairs,h.scales,
+    rows.raw,rows.encoded,rows.subtractions,
+    (Nat.add_le_add_left fit _).trans (rows.butterflies enc),h.traffic⟩
+
+def ReachedOperations (c : ServiceConfig n) (q : CappedResources) (bs sw : Slice ProductPair)
+    (pairs : List Pair) (fresh attempts words : ℕ) (traffic : ModelWork)
+    (log : List RequestMark) :=
+  ∃ tracks writes, EncodedEvaluations c (dispatchedEngine c.built c.cpu) bs sw pairs tracks writes ∧
+    writes ≤ 2777 * q.transforms.evaluations.val ∧
+    ∀ (a : List (Fin 11648)) (d : List (Fin 13)),
+      a.Perm (List.finRange 11648) → d.Perm (List.finRange 13) →
+      ∃ setup visits,
+        SetupVisits c.built c.cpu c.trusted.key (rawControl c.trusted.key) (rawSwitch c.trusted.key)
+          bs sw a d setup ∧ NativeEntries c bs sw pairs visits ∧
+        ∀ encoding : EncodingBatch, ∀ prices : ResourceWeights,
+          ∀ occupied, occupied ≤ measuredRows butterflyRate log →
+          let logical := (runOperations n fresh attempts words pairs.length tracks (setup++visits)
+            encoding traffic).withRows encoding fresh log occupied
+          q.counts.Covers logical ∧
+          ∃! amount, q.weighted_cost prices = ok amount ∧ amount.units = q.counts.price prices ∧
+            logical.price prices ≤ amount.units ∧ amount.units < 2^229
+
+theorem PricedOperations.reached {traffic : ModelWork}
+    (h : PricedOperations c q bs sw pairs fresh attempts words traffic)
+    (rows : EncodingCeiling q.transforms fresh marks) :
+    ReachedOperations c q bs sw pairs fresh attempts words traffic marks := by
+  obtain ⟨tracks,writes,proof,limit,tables⟩ := h
+  refine ⟨tracks,writes,proof,limit,?_⟩
+  intro a d ap dp
+  obtain ⟨setup,entries,install,native,ledger⟩ := tables a d ap dp
+  refine ⟨setup,entries,install,native,?_⟩
+  intro encoding prices occupied fit
+  have cover := (ledger encoding prices).1.reached q rows encoding fit
+  exact ⟨cover,cover.weighted prices q⟩
+
+def ReachedUsage (checks : List (CheckTicket n)) (initial final : K → R)
+    (events : List (Sum Pair (LocalTry n))) (mem : HostMemory (T × Option RetryLimit))
+    (q : CappedResources) : Prop :=
+  let w := mem.client.account.work
+  let jobs := attemptList events
+  ∃! rows, ∃ batch tape log bs sw,
+    BilledPath c tmp dst m which ops spec initial jobs tape final batch log rows ∧
+    SelectedEvaluations m which initial events tape final ∧
+    ReachedOperations c q bs sw (pbsSchedule m which initial events).2
+      w.installations.val jobs.length (readTape tape).length
+      (cumulativeUse (observedWork w) (verifierLog c checks) rows.flatten log (publishedBytes jobs))
+      rows.flatten
+
+theorem ResourcePath.reached
+    (h : ResourcePath c tmp dst m which retry ops spec checks start finish events balance recorded q) :
+    ReachedUsage c tmp dst m which ops spec checks start finish events recorded q := by
+  obtain ⟨_,size,_,rows,⟨batch,tape,log,bs,sw,path,_,draws,tx,_,traffic,_,paid⟩,_⟩ := h
+  have enough : (Jobs).length ≤ allowedAttempts MeterAt retry :=
+    traffic.permitted.trans_eq traffic.reported.starts
+  refine ⟨rows,⟨batch,tape,log,bs,sw,path,?_⟩,?_⟩
+  · have active := (path.drawn c tmp dst m which ops spec).evaluations m which start events
+    have budget := path.rowBudget c tmp dst m which ops spec
+    have measured := tx.transforms.reached budget enough
+    have charged := (tx.select c retry active.sublist).priced c retry q size draws enough paid
+    exact ⟨active,charged.reached c q measured⟩
+  rintro ys ⟨_,_,_,_,_,other,_⟩
+  exact (other.determined c tmp dst m which ops spec path rfl).2
+end
+end v13_kernel

@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+/-- Reference semantics for the indexed collection in the Rust adapter.
+Every slot reads the same immutable round parameters. A slot update
+returns just the new value at that slot. -/
+def fracCollect {A : Type} : (n : ℕ) → (Fin n → Result A) → Result (Fin n → A)
+  | 0, _ => ok Fin.elim0
+  | n+1, f => do
+    let y ← f 0
+    let ys ← fracCollect n fun i => f i.succ
+    ok (Fin.cons y ys)
+
+theorem fracCollectExact {A : Type} {n : ℕ} {f : Fin n → Result A} (g : Fin n → A)
+    (okAt : ∀ i, f i = ok (g i)) : fracCollect n f = ok g := by
+  induction n with
+  | zero => rw [fracCollect]; exact congrArg ok (funext fun i => Fin.elim0 i)
+  | succ n ih =>
+    have tail := ih (f := fun i => f i.succ) (fun i => g i.succ) fun i => okAt i.succ
+    simp only [fracCollect,okAt 0,tail,bind_tc_ok]
+    exact congrArg ok (funext (Fin.cases rfl fun _ => rfl))
+
+/-- The sequential load uses Iterator::all. A false response leaves
+the suffix untouched and propagates the failing slot's state. -/
+def fracLoad (depth : Usize) (leaf : Bool) :
+    (n : ℕ) → (Fin n → lanes.chain.Tree) → Result (Bool × (Fin n → lanes.chain.Tree))
+  | 0, ts => ok (true,ts)
+  | n+1, ts => do
+    let (pass,y) ← (ts 0).load depth leaf
+    if pass then
+      let (good,ys) ← fracLoad depth leaf n (fun i => ts i.succ)
+      ok (good,Fin.cons y ys)
+    else
+      ok (false,Fin.cons y fun i => ts i.succ)
+
+theorem fracLoadExact {n : ℕ} (ts us : Fin n → lanes.chain.Tree) (depth : Usize) (leaf : Bool)
+    (okAt : ∀ i, (ts i).load depth leaf = ok (true,us i)) :
+    fracLoad depth leaf n ts = ok (true,us) := by
+  induction n with
+  | zero => rw [fracLoad,show ts = us by exact funext fun i => Fin.elim0 i]
+  | succ n ih =>
+    have tail := ih (fun i => ts i.succ) (fun i => us i.succ) (fun i => okAt i.succ)
+    simp only [fracLoad,okAt 0,bind_tc_ok,ite_true,tail]
+    have eq : (Fin.cons (us 0) fun i => us i.succ : Fin (n+1) → lanes.chain.Tree) = us :=
+      funext (Fin.cases rfl fun _ => rfl)
+    rw [eq]
+
+end
+end v13_kernel

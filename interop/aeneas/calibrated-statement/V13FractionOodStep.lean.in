@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirCosetEvaluation (value split_value)
+variable (off n : Usize) (a : ℕ → K) (z : K) (orig : PackedWords)
+
+def oodBody (st : PackedWords × Usize) :=
+  lanes.opening.ood_layer_loop.body off n (bankCell z) st.1 st.2
+
+/-- No active coefficient is overwritten by the temporary evaluation. -/
+def preserved (v : PackedWords) :=
+  ∀ i : Usize, i.val < 8192 → ∀ x, Array.index_usize orig i = ok x → Array.index_usize v i = ok x
+
+def portion (v : PackedWords) (a : ℕ → K) (off l u : ℕ) :=
+  ∀ i : Usize, off+l ≤ i.val → i.val < off+u → Array.index_usize v i = ok (bankCell (a (i.val-off)))
+
+structure OodPartial (v : PackedWords) (i : Usize) : Prop where
+  keep : preserved orig v
+  target : portion v (fold a z) 8192 0 i.val
+  source : portion v a off.val (2*i.val) (2*n.val)
+
+theorem oodStep (v : PackedWords) (i : Usize) (fit : n.val ≤ 4096)
+    (base : off.val = 0 ∨ off.val = 8192) (lt : i.val < n.val)
+    (h : OodPartial off n a z orig v i) :
+    ∃ b out, oodBody off n z (v,i) = ok (cont (out,b)) ∧
+      b.val = i.val + 1 ∧ OodPartial off n a z orig out b := by
+  have room : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨j,_,b,mul,_,succ,jv,_,bv⟩ := pairOffsets i (by omega)
+  obtain ⟨x,first,hx⟩ := fracOffset off j (by omega)
+  obtain ⟨y,second,hy⟩ := fracOffset x 1#usize (by change x.val+1 ≤ _; omega)
+  obtain ⟨u,dst,hu⟩ := fracOffset 8192#usize i (by change 8192+i.val ≤ _; omega)
+  change y.val = x.val+1 at hy
+  change u.val = 8192+i.val at hu
+  obtain ⟨out,put,atU,others⟩ := sumWrite v u (by omega) (bankCell (fold a z i.val))
+  have l := h.source x (by omega) (by omega)
+  have r := h.source y (by omega) (by omega)
+  rw [show x.val-off.val = 2*i.val by omega] at l
+  rw [show y.val-off.val = 2*i.val+1 by omega] at r
+  refine ⟨b,out,?_,bv,?_,?_,?_⟩
+  · simp only [oodBody,lanes.opening.ood_layer_loop.body,ite_eq_left (show i < n from lt),
+      mul,first,l,second,r,gateLineExact,bind_tc_ok,dst,succ]
+    rw [← fold,put]
+    rfl
+  · intro k hk cell read
+    exact others k (by omega) (by omega) _ (h.keep k hk cell read)
+  · intro k lo hi
+    by_cases eq : u.val = k.val
+    · have same : u = k := UScalar.eq_of_val_eq eq
+      rw [show k.val-8192 = i.val by omega,← same]
+      exact atU
+    exact others k (by omega) eq _ (h.target k lo (by omega))
+  · intro k lo hi
+    exact others k (by omega) (by omega) _ (h.source k (by omega) hi)
+
+end
+end v13_kernel

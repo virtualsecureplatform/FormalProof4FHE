@@ -69,7 +69,7 @@ theorem pulse_bias (s t : Secret k) (J : CType → ℝ) :
   simp only [pulse,ite_eq_right h,sub_mul,one_mul,ite_mul,zero_mul,gap,sub_eq_zero,
     SquaredBias.expectation_sub]
   rw [← expectation_const_mul]
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x - expectation matrices J) ?_
   apply congrArg (expectation _)
   funext C
   split <;> simp

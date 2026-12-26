@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+/-- Write the selected whole words, preserving the preceding
+bytes and the size of the buffer. -/
+theorem octetArrayWrite {m n : Usize} (buf : Array U8 m) (pos : Usize)
+    (x : Array PackedOctets n) (room : pos.val + n.val*8 ≤ m.val) :
+    ∃ b i, leaf_hash.write buf.to_slice pos x.to_slice = ok (i,b) ∧
+      WriterLoop (octetWords x.to_slice) (buf.to_slice,pos,0#usize) (i,b) n.val ∧
+      i.val = pos.val + n.val*8 ∧
+      octets ((buf.from_slice b).val.take i.val) =
+        octets (buf.val.take pos.val) ++ x.val.flatMap (fun a => octets a.val) := by
+  have len : x.to_slice.val.length = n.val := Array.length_eq _
+  have size : buf.to_slice.val.length = m.val := Array.length_eq _
+  obtain ⟨b,i,run,path,same,count,text⟩ := octetWordsExact x.to_slice buf.to_slice pos
+    (by rwa [len,size])
+  rw [len] at path count
+  refine ⟨b,i,run,path,count,?_⟩
+  rw [Array.from_slice_val _ _ (same.trans size)]
+  exact text
+
+theorem octetArrayFull {m n : Usize} (buf : Array U8 m) (x : Array PackedOctets n)
+    (exactSize : n.val*8 = m.val) :
+    ∃ b i, leaf_hash.write buf.to_slice 0#usize x.to_slice = ok (i,b) ∧
+      WriterLoop (octetWords x.to_slice) (buf.to_slice,0#usize,0#usize) (i,b) n.val ∧
+      i.val = m.val ∧ octets (buf.from_slice b).val = x.val.flatMap (fun a => octets a.val) := by
+  obtain ⟨b,i,run,path,count,text⟩ := octetArrayWrite buf 0#usize x
+    (by change 0 + _ ≤ _; rw [Nat.zero_add,exactSize])
+  change i.val = 0 + _ at count
+  rw [Nat.zero_add,exactSize] at count
+  rw [List.take_of_length_le (by rw [Array.length_eq,count])]
+    at text
+  exact ⟨b,i,run,path,count,text⟩
+
+include access in
+theorem octetDigest (msg : Slice U8) :
+    ops.read64 domain msg = ok (baseArray (digest w (octets msg.val))) := by
+  obtain ⟨out,call,same⟩ := access.read msg
+  rw [call]
+  apply congrArg ok
+  apply wireRecovery
+  rw [same,baseArrayExact]
+  rfl
+
+end
+end v13_kernel

@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirNativeFractionGateLocations (L R leftStart rightStart leftPad rightPad leftWidth rightWidth)
+open WhirNativeFractionGateOrder (position)
+open WhirNativeFractionEmptyGates (compiledGates vacant)
+open WhirGkrCircuit (Plan full allRows design)
+open WhirTopCircuit (base)
+open WhirAuxBuilder (installed_gate)
+open WhirGkrLayout (product gateRange gateAt)
+open WhirTopFraction (start masks)
+variable (p : NativePlan) (l r : FracResponse)
+local notation "RunAt" => InstalledCell (installedView l) (installedView r)
+local notation "Lft" => p.left
+local notation "Rgt" => p.right
+local notation "G" => compiledGates p
+
+
+variable (h : InstalledPlan p l r)
+local notation "BL" => installedView l
+local notation "BR" => installedView r
+local notation "Empty" => Vec.with_capacity lanes.Gate 1745#usize
+
+structure InstalledBuild (v : Vec lanes.Gate) : Prop where
+  rotation : WriterLoop (lanes.installed.shape_loop.body (BL).layers 18#usize 20#usize)
+    0#usize true 20
+  switching : WriterLoop (lanes.installed.shape_loop.body (BR).layers 13#usize 10#usize)
+    0#usize true 10
+  path : WriterLoop (installedBody BL BR) (Empty,0#usize) v 1745
+  run : lanes.installed.build BL BR = ok (some v)
+  entries : InstalledEntries p v 1745
+
+include h in
+theorem installedBuild : ∃ v, InstalledBuild p l r v := by
+  obtain ⟨a,pa⟩ := installedShape p.left l h.rotation 18#usize 20#usize leftWidth.symm rfl
+  obtain ⟨b,pb⟩ := installedShape p.right r h.switching 13#usize 10#usize rightWidth.symm rfl
+  obtain ⟨v,path,e⟩ := installedLoop p l r h Empty 0#usize (Nat.zero_le _) ⟨rfl,by
+    intro k lt; exact False.elim (Nat.not_lt_zero _ lt)⟩
+  refine ⟨v,pa,pb,path,?_,e⟩
+  have go : lanes.installed.build_loop (BL).evals (BL).sums (BL).dens (BL).invs (BL).layers
+      (BR).evals (BR).sums (BR).dens (BR).invs (BR).layers Empty 0#usize = ok v := path.run
+  simp only [lanes.installed.build,a,b,bind_tc_ok,ite_true,go]
+
+theorem installedGateRep {v : Vec lanes.Gate} (run : InstalledBuild p l r v)
+    (c : Circuit equations gates 11) (same : c.gates = G) : GatesRep c v.deref := by
+  refine ⟨run.entries.1,?_⟩
+  intro k
+  obtain ⟨g,get,rep,_⟩ := run.entries.2 k k.isLt
+  exact ⟨g,get,by rw [same]; exact rep⟩
+
+open WhirGateBalance (balanced)
+
+theorem installedGateRow {v : Vec lanes.Gate} (run : InstalledBuild p l r v)
+    (c : Circuit equations gates 11) (same : c.gates = G) (a : Memory) (out : AuxWords) :
+    lanes.gate_row (bankMemory a 32768#usize) v.deref out =
+      ok (true,bankMemory (balanced c a) 32768#usize) :=
+  gateRowExact c a v.deref (installedGateRep p l r run c same) out
+
+end
+end v13_kernel

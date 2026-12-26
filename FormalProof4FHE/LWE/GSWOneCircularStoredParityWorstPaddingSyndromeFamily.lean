@@ -63,6 +63,8 @@ local notation "E₀" => Fintype.card (Edge k)
 open Correction.Affine.Rigidity.Public.Rows.Projection.Lift.Full.Leakage.Slice.Cycle
   (scaled eventually_small)
 
+attribute [local irreducible] inversion
+
 theorem inversion_of_failure (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∀ Q : Polynomial ℕ, ∃ᶠ i in atTop, ∃ g : System i → Secret i,
       (∀ o, Builds (systemWires i) {fun X ↦ g X o} (J.eval i)) ∧

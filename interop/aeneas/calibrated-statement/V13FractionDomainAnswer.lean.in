@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (reverse_bit domain value addr)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionSubdomain (included reduce)
+open WhirNativeFractionExtensionCode (code)
+
+open WhirMultiProof (Quartic extValue)
+open WhirClaimWords (encode decoded)
+open WhirNativeFractionExtension (lane)
+variable (fft : MaskFFT) (h k d : ℕ) (fit : d ≤ h+k) (width : h+k ≤ 20)
+    (a : ℕ → K) {W : Usize} (slots : W.val = 2^k)
+
+local notation "Stored" => codeSlice fft h k d fit width a slots
+
+open WhirSharedSumcheck (Shift State)
+open WhirHonestShift (claimed)
+open WhirOodBinding (Edge)
+open WhirProofLoop (indexAt shift)
+open WhirNativeFractionResponses (Matches)
+variable {U V : Type} {q b n t g : ℕ} (edge : Edge U V q b n d t g)
+    (s : State K) (res : WhirHonestStage.Result n) (resp : Fin (2^b) → K)
+    {T : Usize} (locs : Array Usize T) (bits : Usize)
+local notation "St" => WhirHonestStage.Result.stage res
+local notation "Op" => WhirHonestStage.Result.out res
+local notation "Folded" => claimed a Op
+local notation "Qs" => WhirProofRounds.Reply.queries (WhirProofLoop.Output.reply Op)
+local notation "Draws" => WhirProofRounds.Queries.ordered Qs
+local notation "Sh" => shift q edge s St Op resp
+
+structure Answered (c : Shift) (j : Fin c.count) (i : Usize) : Prop where
+  output : ∃ p x y, Array.index_usize locs i = ok p ∧
+    SymbolWork fft h k d fit width a slots p bits x y ∧
+    algebraMap Goldilocks K (laneField x) = c.point j ∧ y = bankCell (c.value j)
+
+theorem drawnSymbol (size : bits.val = b) (le : b ≤ h+k) (len : T.val = t)
+    (order : locs.val.map UScalar.val = Draws) (fields : Matches edge s a res resp)
+    (i : Usize) (lt : i.val < t) :
+    Answered fft h k d fit width Folded slots locs bits Sh (Fin.succ (⟨i.val,lt⟩ : Fin t)) i := by
+  have ok : i.val < locs.val.length := by rw [Array.length_eq,len]; exact lt
+  obtain ⟨p,read,eq⟩ := WP.spec_imp_exists (Array.index_usize_spec locs i ok)
+  have mem : p.val ∈ (Qs).unique := by
+    rw [WhirProofRounds.Queries.unique,List.mem_dedup,List.mem_mergeSort,← order]
+    exact List.mem_map.mpr ⟨p,eq.symm ▸ List.getElem_mem ok,rfl⟩
+  have small := fields.shape.2.2.2 _ mem
+  have loc : (indexAt b t Draws ⟨i.val,lt⟩).val = p.val := by
+    simp only [indexAt,← order,List.getElem?_map,List.getElem?_eq_getElem ok,
+      Option.map_some,Option.getD_some,← eq,Nat.mod_eq_of_lt small]
+  obtain ⟨x,y,symbol⟩ := retainedSymbol fft h k d fit width Folded slots p bits
+    (by rw [size]; exact le) (by rw [size]; exact small)
+  refine ⟨p,x,y,read,symbol,?_,?_⟩
+  · rw [fields.point,symbol.point.direct,WhirCosetEvaluation.domain,loc,size]
+  · rw [fields.evaluation,symbol.evaluation,WhirCosetEvaluation.domain,loc,size]
+
+end
+end v13_kernel

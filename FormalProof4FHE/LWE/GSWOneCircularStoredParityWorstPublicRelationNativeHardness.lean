@@ -72,6 +72,8 @@ theorem dual_gates (h : ∀ i, Has (inputBits k) W (fun c ↦ T c i) a) :
   funext x
   apply Bool.eq_iff_iff.mpr
   simp [test,solves,Dual.mag,dotProduct]
+  intros
+  exact (iff_of_eq decide_eq_true_eq).symm
   rfl
 
 theorem native_samples : M ≤ count k + count k := by

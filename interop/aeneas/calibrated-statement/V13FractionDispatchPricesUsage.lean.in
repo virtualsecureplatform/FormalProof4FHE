@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open resources (ResourceWeights CappedResources)
+open lift_budget
+open WhirGroupSlots (Row)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {R K T : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (retry : U64)
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    {start finish : K → R} {checks : List (CheckTicket n)} {balance : U128}
+    {events : List (Sum Pair (LocalTry n))}
+    {recorded : HostMemory (T × Option v13_kernel.retry.RetryLimit)}
+    (q : CappedResources) {fresh attempts words : ℕ}
+    {pairs : List Pair} {bs sw : Slice ProductPair} {marks : List RequestMark}
+local notation "MeterAt" => control.Account.work (ClientMemory.account (HostMemory.client recorded))
+local notation "Jobs" => attemptList events
+
+
+variable {input : Slice U8} {extra : U128} {rates : ResourceWeights} {base : ℕ}
+    {w : ServiceWork} {bill : traffic.Measurement} {payload : List PayloadStep}
+    {result : traffic.SessionCost}
+
+/-- The transform part of the price requires dispatch and log data only.
+The remaining counts use selected PBS evaluations, ordered table calls
+and the service's actual transcript. -/
+def dispatchOperations (tmp : ServiceScratch) (slots fresh attempts words calls : ℕ)
+    (tracks : List ℕ) (visits : List TableCall) (traffic : ModelWork)
+    (key : FFTDispatch) (install : ℕ → FFTDispatch) (marks : List RequestMark)
+    (pick : ℕ → Row) : OperationCounts :=
+  ⟨slots,attempts,words,calls,(invocationCost tracks).2.2,
+    1024 * visits.length,5120 * visits.length,1024 * (visits.map TableCall.backward).sum,
+    rowWords 4 fresh + measuredRows inputRate marks,
+    rowWords 1 fresh + measuredRows outputRate marks,
+    totalDifferences fresh + measuredRows differenceRate marks,
+    keyAndPacketsSlots key install fresh + tmp.occupied pick marks 0,traffic⟩
+
+theorem dispatchOperationsExact (slots calls : ℕ) (tracks : List ℕ) (visits : List TableCall)
+    (traffic : ModelWork) (enc : EncodingBatch) (pick : ℕ → Row) :
+    (runOperations slots fresh attempts words calls tracks visits enc traffic).withRows enc fresh
+        marks (tmp.occupied pick marks 0) =
+      dispatchOperations tmp slots fresh attempts words calls tracks visits traffic
+        enc.setup.dispatch (fun j => (enc.registration j).dispatch) marks pick := by
+  simp only [runOperations,OperationCounts.withRows,EncodingBatch.registryExact,dispatchOperations]
+
+def DispatchCharges (c : ServiceConfig n) (tmp : ServiceScratch) (q : CappedResources)
+    (bs sw : Slice ProductPair) (pairs : List Pair) (fresh attempts words : ℕ)
+    (traffic : ModelWork) (log : List RequestMark) (rates : ResourceWeights)
+    (quote : v13_kernel.traffic.SessionCost) :=
+  ∃ tracks writes, EncodedEvaluations c (dispatchedEngine c.built c.cpu) bs sw pairs tracks writes ∧
+    writes ≤ 2777 * q.transforms.evaluations.val ∧
+    ∀ (a : List (Fin 11648)) (d : List (Fin 13)),
+      a.Perm (List.finRange 11648) → d.Perm (List.finRange 13) →
+      ∃ setup visits,
+        SetupVisits c.built c.cpu c.trusted.key (rawControl c.trusted.key) (rawSwitch c.trusted.key)
+          bs sw a d setup ∧ NativeEntries c bs sw pairs visits ∧
+        ∀ (key : FFTDispatch) (install : ℕ → FFTDispatch) (pick : ℕ → Row),
+          let actual := dispatchOperations tmp n fresh attempts words pairs.length tracks
+            (setup++visits) traffic key install log pick
+          q.counts.Covers actual ∧
+          quote.controller.units + actual.price rates ≤ quote.total.units ∧
+          quote.total.units < 2^230
+end
+end v13_kernel

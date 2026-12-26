@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+variable (w : World) (job : FrozenJob) (code : body.Fields)
+    (check : OutputWords → body.Fields → Result (Option WhirReport))
+    (submitted : OutputWords) (msg : body.Fields)
+
+
+def responseBit (call : Result (Option WhirReport)) : Result Bool := do
+  let result ← call
+  ok result.isSome
+
+theorem reportBit {call : Result (Option WhirReport)} {x : Option WhirReport}
+    (hit : call = ok x) :
+    responseBit call = ok x.isSome ∧ (x.isSome = true ↔ ∃ r, call = ok (some r)) := by
+  subst call
+  cases x <;> simp [responseBit]
+
+/-- The log is produced by the certified machine for this exact job.
+Both yes and no decisions use the same upper bound. -/
+def ResponseRun (decision : Bool) :=
+  ∃ look par bl dr, ResponseEvidence look par (w := w) job.prior job.finish bl dr
+    job.output code check ∧
+    ∃ x a ls, check submitted msg = ok x ∧ x.isSome = decision ∧
+      SeedRun w (checkedProgram look par job.prior job.finish bl dr job.output submitted msg) a ls ∧
+      Option.Rel (reportRead par bl dr msg.body) x a ∧ responseCap.Within ls
+
+theorem responseRun (proof : CertifiedCheck w job code check) :
+    ∃ decision, responseBit (check submitted msg) = ok decision ∧
+      (decision = true ↔ ∃ report, check submitted msg = ok (some report)) ∧
+      ResponseRun w job code check submitted msg decision := by
+  obtain ⟨look,par,bl,dr,agrees⟩ := proof
+  obtain ⟨x,a,ls,call,measured,matched,room⟩ := agrees.agrees submitted msg
+  exact ⟨x.isSome,(reportBit call).1,(reportBit call).2,look,par,bl,dr,agrees,
+    x,a,ls,call,rfl,measured,matched,room⟩
+
+end
+end v13_kernel

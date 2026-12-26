@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+/-- Interfaces shared by the sumchecks and four nonce searches. -/
+structure WhirDriver (D X : Type) where
+  live : LiveXof D X
+  fork : ForkOracle D
+  challenge : ChallengeOracle D
+  domain : D
+  desc : Array U8 1158#usize
+  fft : MaskFFT
+
+structure WhirDriver.Refines (e : WhirDriver D X) (w : World) where
+  stream : StreamSpec e.live e.domain (shared w)
+  access : ForkSpec e.fork e.domain (shared w)
+  bytes : ChallengeSpec e.challenge e.domain (shared w)
+  layout : octets e.desc.val = scalarPrefix
+
+/-- All sizes used by the native implementation are independent of
+the input messages. A retained tree belongs to the *next* round. -/
+structure RoundShape (b k d t : ℕ) where
+  r : ℕ
+  tag : U8
+  height : ℕ
+  step : ℕ
+  T : Usize
+  N : Usize
+  W : Usize
+  bits : Usize
+  mask : U64
+  round : r < 3
+  index : tag.val = r+1
+  fit : d ≤ height+step
+  span : height+step ≤ 20
+  depth : height ≤ 19
+  included : b ≤ height+step
+  small : b ≤ 15
+  limit : d ≤ 13
+  pos : 0 < d
+  folds : k ≤ 3
+  count : T.val = t
+  draws : 0 < t
+  queryCap : t ≤ 106
+  bytes : N.val = 8*T.val
+  slots : W.val = 2^step
+  width : bits.val = b
+  field : mask.val = 2^b-1
+
+structure RoundPlan (U V : Type) (q b k d t g : ℕ) where
+  edge : Edge U V q b k d t g
+  cfg : RoundShape b k d t
+  s : State K
+  a : ℕ → K
+  pre : Input
+  root : (ℕ → K) → OracleProgram.Program Digest
+  digest : (ℕ → K) → Digest
+  response : WhirHonestStage.Result k → Fin (2^b) → K
+
+structure RoundPlan.Valid (p : RoundPlan U V q b k d t g) (w : World) : Prop where
+  grind : g = 18
+  profileEq : p.edge.profile = profile
+  gen : p.edge.w = generator (b+k)
+  size : p.s.size = 2^k*2^d
+  code : ∀ x, p.root x = commit p.cfg.height p.cfg.step d p.cfg.tag.val x
+  agrees : ∀ x, WhirHonestAdaptivePlan.value (p.root x) w = p.digest x
+  fits : ∀ res : WhirHonestStage.Result k,
+    Prefix w p.cfg.r 9 q p.edge p.s p.pre res.stage res.out → Fits p.edge p.a res (p.response res)
+
+end
+end v13_kernel

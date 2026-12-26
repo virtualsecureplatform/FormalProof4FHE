@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+def ServiceConfig.rustCommand (cmd : PublicCall) :
+    Result (Option (Response Packet) × DirectService T) := do
+  let entries ← Prepared.impl.entries service.cache
+  let (reply,client) ← c.directCall ops slot cmd entries service.client
+  ok (reply,⟨client,service.cache,service.prover⟩)
+
+def ServiceConfig.endpoint : clock.Endpoint (DirectService T) Packet where
+  read d input output := do
+    let (reply,client,bytes) ← Client.read (spongeRaw ops) d.client () input output
+    ok (reply,⟨client,d.cache,d.prover⟩,bytes)
+  execute d i cmd := c.rustCommand ops d i (.typed cmd)
+  submit d i msg := c.rustCommand ops d i (.bytes msg)
+  prepare d i := do
+    let ((proof,next),cache) ← port d.cache d.client i d.prover
+    ok (proof,⟨d.client,cache,next⟩)
+
+/-- Continuations use the exact Rust reply types, including the optional
+public request and the borrowed packet in a successful registration. -/
+structure Resumption (A S : Type) where
+  read : A → Vec U8 → S
+  response : A → Response Packet → S
+  prepared : A → Option WireRequest → S
+
+def Resumption.callbacks (f : Resumption A S) : clock.Resume A S Packet :=
+  ⟨fun t v => ok (f.read t v),fun t v => ok (f.response t v),
+    fun t v => ok (f.prepared t v)⟩
+
+def receivedBytes (a : Input) : Vec U8 :=
+  if h : a.length ≤ Usize.max then inspectedBytes a h else inspectedBytes [] (Nat.zero_le _)
+
+theorem receivedVecExact (v : Vec U8) :
+    receivedBytes (octets v.val) = v := by
+  have h : (octets v.val).length ≤ Usize.max := by
+    rw [octets,List.length_map]
+    exact v.property
+  have restore (a : Input) (ok : a.length ≤ Usize.max) :
+      receivedBytes a = inspectedBytes a ok := by
+    rw [receivedBytes,dite_eq_left ok]
+  rw [restore _ h]
+  exact Subtype.ext (octetsInj (inspectedOctets _ _))
+
+theorem receivedBytesExact (b : Slice U8) (buf : Vec U8) :
+    receivedBytes (octets b.val) = (Vec.deref_mut buf).2 b :=
+  receivedVecExact ((Vec.deref_mut buf).2 b)
+end
+end v13_kernel

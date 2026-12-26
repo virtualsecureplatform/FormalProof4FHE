@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+def remoteUpdate : Sessions n :=
+  match z i,cmd with
+  | .vacant,.Register p => Function.update z i (.bound p)
+  | _,_ => z
+
+def ServiceConfig.usedSalt : Bytes32 :=
+  match z i,cmd with
+  | .vacant,.Register _ => SaltAt
+  | _,_ => s
+
+def ServiceConfig.observation (rep : Reply) : Prop :=
+  match z i,cmd with
+  | .vacant,.Register _ => rep = Reply.Install
+  | .vacant,.Submit _ | .bound _,.Register _ | .ready ..,.Register _ => rep = Reply.Invalid
+  | .bound _,.Submit _ => rep = Reply.Decision false
+  | .ready p frozen plan code,.Submit req => ∃ d, rep = Reply.Decision d ∧
+      Specs p req frozen plan code d
+
+theorem ServiceConfig.registerAt (h : z i = .vacant) (p : Pair) :
+    c.slots (Function.update z i (.bound p)) = Function.update Slots i (c.cell i p) ∧
+      c.verifiers (Function.update z i (.bound p)) = Db := by
+  constructor <;> funext k <;> by_cases e : k = i
+  · subst k
+    rw [Function.update_self,ServiceConfig.slots,Function.update_self]
+  · simp only [ServiceConfig.slots,Function.update_of_ne e]
+  · subst k
+    simp only [ServiceConfig.verifiers,Function.update_self,h]
+  · simp only [ServiceConfig.verifiers,Function.update_of_ne e]
+
+theorem ServiceConfig.advance (known : c.consistent z) :
+    c.consistent (remoteUpdate z i cmd) ∧ c.verifiers (remoteUpdate z i cmd) = Db := by
+  cases cmd with
+  | Register p =>
+    cases h : z i <;> simp only [remoteUpdate,h]
+    case vacant =>
+      exact ⟨c.preserve z i known (show c.valid i (.bound p) from True.intro),(c.registerAt z i h p).2⟩
+    all_goals exact ⟨known,True.intro⟩
+  | Submit req =>
+    cases h : z i <;> simp only [remoteUpdate,h] <;> exact ⟨known,True.intro⟩
+
+include hj in
+theorem ServiceConfig.idCast : IndexAt = c.id i :=
+  UScalar.eq_of_val_eq ((index64 c.fit i j hj).trans (c.idVal i).symm)
+
+end
+end v13_kernel

@@ -1,0 +1,361 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (goldilocksModulus)
+open NativeFieldVector (State collect drive finalize)
+open NativeTranscript (Transcript absorb)
+open TranscriptFrame (littleEndian)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+noncomputable section
+
+private theorem receiptCount (n : Usize) :
+    octets (core.num.U128.to_le_bytes (UScalar.cast .U128 n)).val = littleEndian 16 n.val := by
+  have word128 (x : U128) :
+      octets (core.num.U128.to_le_bytes x).val = littleEndian 16 x.val := by
+    unfold core.num.U128.to_le_bytes octets
+    rw [List.map_map]
+    change x.bv.toLEBytes.map BitVec.toFin = _
+    have h := congrArg BitVec.toNat (BitVec.fromLEBytes_toLEBytes (by decide) x.bv)
+    rw [BitVec.toNat_cast] at h
+    have r := TranscriptFrame.littleEndian_fromLittleEndian (x.bv.toLEBytes.map BitVec.toFin)
+    rw [List.length_map,BitVec.toLEBytes_length,decode,h] at r
+    exact r.symm
+  have small : n.val ≤ Usize.max := by scalar_tac
+  rw [word128,UScalar.cast_val_eq,Nat.mod_eq_of_lt (show n.val < 2^UScalarTy.U128.numBits by
+    rcases Usize.bounds_eq with h|h <;> rw [h] at small <;> scalar_tac)]
+
+theorem goldFinish (v : Vec U8) (label digest : Slice U8) (n : Usize)
+    (size : digest.val.length = 64) (fit : v.val.length + label.val.length + 97 ≤ Usize.max) :
+    ∃ z, gold_finish v label n digest = ok z ∧
+      octets z.val = octets v.val ++ TranscriptFrame.encode
+        ⟨5,octets label.val,littleEndian 16 n.val ++ octets digest.val⟩ := by
+  have a := (emitBlockExact (core.num.U128.to_le_bytes (UScalar.cast .U128 n))).seq (goldLabel digest)
+  have b := (emitBlockExact (core.num.U64.to_le_bytes 80#u64)).seq a
+  have c := (goldLabel label).seq b
+  have d := (emitBlockExact (core.num.U64.to_le_bytes (UScalar.cast .U64 (Slice.len label)))).seq c
+  have e := (emitBlockExact (Array.make 1#usize [5#u8])).seq d
+  obtain ⟨z,run,eq⟩ := e.2 v (by
+    change v.val.length + (1 + (8 + (label.val.length + (8 + (16 + digest.val.length))))) ≤ _
+    omega)
+  refine ⟨z,run,?_⟩
+  rw [eq,goldCount,receiptCount,word]
+  simp only [TranscriptFrame.encode,TranscriptFrame.sized,List.length_append,
+    TranscriptFrame.littleEndian_length,List.append_assoc]
+  rw [show (octets label.val).length = label.val.length by rw [octets,List.length_map],
+      show (octets digest.val).length = 64 by rw [octets,List.length_map,size]]
+  rfl
+
+abbrev ScalarAnswer := Option (Input × WhirGoldFour.K)
+
+def scalarAnswer : Option ScalarValue → ScalarAnswer
+  | none => none
+  | some v => some (octets v.input.val,
+      TypedFieldRequest.scalarValue WhirGoldFour.basis (v.words.val.map UScalar.val))
+
+abbrev scalarCollector := ScalarReplay.Insts.V13_kernelCollectorUsizeVecU8OptionScalarValue
+
+def ScalarCanonical : Option ScalarValue → Prop
+  | none => True
+  | some v => v.words.val.length = 4 ∧ ∀ x ∈ v.words.val, x.val < goldilocksModulus
+
+private inductive ScalarRel (post : ℕ) : ScalarReplay → OracleProgram.Program ScalarAnswer → Prop
+  | done {s x} (step : scalarCollector.step s = ok (.Done x)) (valid : ScalarCanonical x)
+      (length : ∀ y, x = some y → y.input.val.length = post) :
+      ScalarRel post s (.pure (scalarAnswer x))
+  | ask {s n p} (next : Input → OracleProgram.Program ScalarAnswer)
+      (step : scalarCollector.step s = ok (.Need s n))
+      (query : collector.step p = ok (.Need p n.val))
+      (back : ∀ a, collector.resume p a = ok (next a))
+      (advance : Vec U8 → ScalarReplay)
+      (go : ∀ v : Vec U8, v.val.length = n.val → scalarCollector.resume s v = ok (advance v))
+      (tail : ∀ v : Vec U8, v.val.length = n.val → ScalarRel post (advance v) (next (octets v.val))) :
+      ScalarRel post s p
+
+private theorem scalarAsk {post : ℕ} {s n p} (next : Input → OracleProgram.Program ScalarAnswer)
+      (step : scalarCollector.step s = ok (.Need s n))
+      (query : collector.step p = ok (.Need p n.val))
+      (back : ∀ a, collector.resume p a = ok (next a))
+      (resume : ∀ v : Vec U8, v.val.length = n.val →
+        ∃ t, scalarCollector.resume s v = ok t ∧ ScalarRel post t (next (octets v.val))) :
+      ScalarRel post s p := by
+  let _ : Nonempty ScalarReplay := ⟨s⟩
+  choose! advance go tail using resume
+  exact .ask next step query back advance go tail
+
+private theorem scalarView (post : ℕ) (repr : Option ScalarValue → ScalarAnswer)
+    (agree : ∀ x, ScalarCanonical x → repr x = scalarAnswer x) :
+    CollectorView (projectLog scalarCollector repr) (ScalarRel post) := by
+  intro s p rel
+  cases rel with
+  | @done s x step valid _ =>
+    dsimp only at step
+    exact .inl ⟨_,rfl,by simp only [projectLog,step,bind_tc_ok,agree x valid]⟩
+  | ask next step query back advance go tail =>
+    dsimp only at step
+    exact .inr ⟨_,_,next,by simp only [projectLog,step,bind_tc_ok],query,back,fun v h =>
+      ⟨_,go v h,tail v h⟩⟩
+
+private def ScalarValid (post : ℕ) (s : ScalarState) (st : State) (pr : Digest) (n : ℕ) :=
+  ValidDraw s.reads st n ∧ octets s.label.val = st.phase.label ∧
+  st.phase.pending.profile = pr ∧ s.words.val.map UScalar.val = st.values ∧
+  s.words.val.length + st.remaining = 4 ∧
+  (∀ x ∈ s.words.val, x.val < goldilocksModulus) ∧
+  s.reads.message.val.length + s.label.val.length + 97 = post ∧ post ≤ Usize.max
+
+private def returned (pr : Digest) : NativeFieldVector.Status → OracleProgram.Program ScalarAnswer
+  | .suspended _ => .pure none
+  | .finished st tr => WhirForkExecution.guard (tr.profile = pr)
+      (.pure (some (tr.input,WhirRowReplay.scalarOf st)))
+
+open ScalarReplay.Insts (V13_kernelCollectorUsizeVecU8OptionScalarValue)
+
+private theorem scalarAdvance {post : ℕ} (s : ScalarState) (st : State) (pr : Digest) (n : ℕ)
+    (rep : ScalarValid post s st pr (n+1)) (more : st.remaining ≠ 0)
+    (v : Vec U8) (len : v.val.length = 8) :
+    ∃ t, scalarCollector.resume (.Trial s) v = ok (.Trial t) ∧
+      ScalarValid post t (advanceDraw st (octets v.val)) pr n := by
+  obtain ⟨valid,label,profile,words,count,canonical,fit⟩ := rep
+  obtain ⟨reads,go,rep⟩ := goldAdvance s.reads st n valid more v len
+  have hr : s.reads.remaining ≠ 0#usize := fun h => more (valid.2.2.1.symm.trans (congrArg UScalar.val h))
+  have hf : s.reads.fuel ≠ 0#usize := fun h => by
+    have eq := valid.2.2.2.1
+    rw [h] at eq
+    change 0 = _ at eq
+    omega
+  have size : Vec.len v = 8#usize := UScalar.eq_of_val_eq len
+  obtain ⟨x,vx,run⟩ := goldWordExact (Vec.deref v) len
+  change x.val = CanonicalTranscriptSampler.candidate goldilocksModulus (octets v.val) at vx
+  have same : reads.message.val.length = s.reads.message.val.length := by
+    have eq := congrArg List.length rep.1
+    rw [octets,List.length_map] at eq
+    have old := congrArg List.length valid.1
+    rw [octets,List.length_map] at old
+    rw [eq,old]
+    unfold advanceDraw
+    split <;> rfl
+  simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.resume,
+    hr,hf,size,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,run,bind_tc_ok]
+  by_cases accept : x.val < goldilocksModulus
+  · obtain ⟨w,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec s.words x
+      (by have bound : 4 ≤ Usize.max := by scalar_tac
+          omega))
+    refine ⟨⟨reads,s.label,w⟩,by simp only [accept,↓reduceIte,push,go,bind_tc_ok],rep,?_⟩
+    simp only [advanceDraw,← vx,accept,↓reduceIte,NativeFieldVector.advance,
+      CanonicalTranscriptSampler.completed,eq,List.map_append,List.map_cons,List.map_nil,
+      List.length_append,List.length_cons,List.length_nil,words,same]
+    exact ⟨label,profile,True.intro,by omega,by
+      intro y hy
+      rcases List.mem_append.mp hy with old|new
+      · exact canonical y old
+      · exact (List.mem_singleton.mp new).symm ▸ accept,fit⟩
+  · refine ⟨⟨reads,s.label,s.words⟩,by simp only [accept,↓reduceIte,go,bind_tc_ok],rep,?_⟩
+    simp only [advanceDraw,← vx,accept,↓reduceIte,NativeFieldVector.advance,
+      CanonicalTranscriptSampler.prepend,CanonicalTranscriptSampler.paused,same]
+    exact ⟨label,profile,words,count,canonical,fit⟩
+
+private theorem scalarEnd {post : ℕ} (s : ScalarState) (st : State) (pr : Digest) (n : ℕ)
+    (rep : ScalarValid post s st pr n) (done : st.remaining = 0) :
+    ScalarRel post (.Trial s) (OracleProgram.bind (finalize st) (returned pr)) := by
+  obtain ⟨valid,label,profile,words,count,canonical,fit⟩ := rep
+  have zero : s.reads.remaining = 0#usize := UScalar.eq_of_val_eq (valid.2.2.1.trans done)
+  simp only [finalize,done,↓reduceIte,NativeTranscriptProgram.finishField,
+    NativeTranscriptProgram.receipt,NativeTranscriptProgram.query,OracleProgram.bind]
+  refine scalarAsk (n := 0#usize) (fun _ => .read _ 0 64 _) ?_ rfl (by intros; rfl) ?_
+  · simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.step,zero,↓reduceIte]
+  intro v len
+  have empty : Vec.len v = 0#usize := UScalar.eq_of_val_eq len
+  refine ⟨.Digest s,?_,?_⟩
+  · simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.resume,
+      zero,empty,↓reduceIte]
+  refine scalarAsk (n := 64#usize) _ rfl rfl (by intros; rfl) ?_
+  intro digest size
+  have width : Vec.len digest = 64#usize := UScalar.eq_of_val_eq size
+  obtain ⟨z,run,eq⟩ := goldFinish s.reads.message (Vec.deref s.label) (Vec.deref digest)
+    s.reads.offset size (fit.1.trans_le fit.2)
+  change octets z.val = octets s.reads.message.val ++ TranscriptFrame.encode
+    ⟨5,octets s.label.val,littleEndian 16 s.reads.offset.val ++ octets digest.val⟩ at eq
+  have length : z.val.length = post := by
+    have h := congrArg List.length eq
+    simp only [octets,List.length_map,List.length_append,TranscriptFrame.encode_length,
+      TranscriptFrame.littleEndian_length] at h
+    change digest.val.length = 64 at size
+    omega
+  rw [valid.1,label,valid.2.1] at eq
+  refine ⟨.Complete ⟨z,s.words⟩,?_,?_⟩
+  · simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.resume,
+      width,↓reduceIte,run,bind_tc_ok]
+  have result := ScalarRel.done (post := post) (s := .Complete ⟨z,s.words⟩) (x := some ⟨z,s.words⟩) rfl
+    (show ScalarCanonical (some ⟨z,s.words⟩) from ⟨by change s.words.val.length = 4; omega,canonical⟩) (by intro y h; cases h; exact length)
+  simp only [scalarAnswer,words,eq] at result
+  simp only [returned,WhirForkExecution.guard,absorb,profile,↓reduceIte]
+  exact result
+
+private theorem scalarDrive {post : ℕ} (n : ℕ) (s : ScalarState) (st : State) (pr : Digest)
+    (rep : ScalarValid post s st pr n) :
+    ScalarRel post (.Trial s) (OracleProgram.bind (drive goldilocksModulus n st) (returned pr)) := by
+  induction n generalizing s st with
+  | zero =>
+    rw [drive,collect,OracleProgram.bind]
+    by_cases done : st.remaining = 0
+    · exact scalarEnd s st pr 0 rep done
+    have more : s.reads.remaining ≠ 0#usize :=
+      fun h => done (rep.1.2.2.1.symm.trans (congrArg UScalar.val h))
+    have stop : s.reads.fuel = 0#usize := UScalar.eq_of_val_eq rep.1.2.2.2.1
+    rw [finalize,ite_eq_right done,OracleProgram.bind,returned]
+    refine ScalarRel.done (x := none) ?_ True.intro (by intros; contradiction)
+    simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.step,more,stop,↓reduceIte]
+  | succ n ih =>
+    by_cases done : st.remaining = 0
+    · rw [drive,collect,ite_eq_left done,OracleProgram.bind]
+      exact scalarEnd s st pr _ rep done
+    have more : s.reads.remaining ≠ 0#usize :=
+      fun h => done (rep.1.2.2.1.symm.trans (congrArg UScalar.val h))
+    have go : s.reads.fuel ≠ 0#usize := fun h => by
+      have eq := rep.1.2.2.2.1
+      rw [h] at eq
+      change 0 = _ at eq
+      omega
+    rw [drive,goldStep st done,OracleProgram.bind,OracleProgram.bind]
+    refine scalarAsk (n := 8#usize)
+      (fun a => OracleProgram.bind (drive goldilocksModulus n (advanceDraw st a)) (returned pr))
+      ?_ rfl (by intros; rfl) ?_
+    · simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.step,
+        more,go,↓reduceIte]
+    intro v size
+    obtain ⟨t,step,valid⟩ := scalarAdvance s st pr n rep done v size
+    exact ⟨_,step,ih t _ valid⟩
+
+private theorem scalarInit (v label : Vec U8) (fuel : Usize) (pr : Digest)
+    (descriptor : Array U8 1158#usize) (prefixEq : octets descriptor.val = scalarPrefix)
+    (fit : v.val.length + 2 * label.val.length + 1296 ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max) :
+    ∃ r, scalar_replay v descriptor label fuel = ok (some r) ∧
+      ScalarRel (v.val.length + 2 * label.val.length + 1296) r (WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val)) := by
+  obtain ⟨a,ha,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := 1296#usize) (by change 1296 ≤ Usize.max; omega))
+  change a.val = Usize.max - 1296 at va
+  obtain ⟨b,hb,vb⟩ := WP.spec_imp_exists (Usize.div_spec a (y := 2#usize) (by decide))
+  change b.val = a.val / 2 at vb
+  have small : ¬ Vec.len label > b := by change ¬ label.val.length > b.val; omega
+  obtain ⟨c,hc,vc⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := Vec.len label)
+    (by change 2 * label.val.length ≤ Usize.max; omega))
+  change c.val = 2 * label.val.length at vc
+  obtain ⟨d,hd,vd,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := a) (y := c) (by omega))
+  have room : ¬ Vec.len v > d := by change ¬ v.val.length > d.val; omega
+  obtain ⟨e,he,ve,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+    (x := core.num.Usize.MAX) (y := 34#usize) (by change 34 ≤ Usize.max; omega))
+  change e.val = Usize.max - 34 at ve
+  obtain ⟨f,hf,vf⟩ := WP.spec_imp_exists (Usize.div_spec e (y := 8#usize) (by decide))
+  change f.val = e.val / 8 at vf
+  have bound : ¬ fuel > f := by change ¬ fuel.val > f.val; omega
+  let t := NativeExtensionRequest.prepare
+    (TypedFieldRequest.prepare ⟨octets v.val,pr⟩ .scalar) 4 7
+  obtain ⟨w,run,eq⟩ := (emitBlockExact descriptor).2 v (by change v.val.length + 1158 ≤ _; omega)
+  have size := congrArg List.length eq
+  simp only [octets,List.length_map,List.length_append,Array.length_eq] at size
+  change w.val.length = v.val.length + 1158 at size
+  have prepared : octets w.val = t.input := by
+    rw [eq,prefixEq]
+    simp only [t,scalarPrefix,NativeExtensionRequest.prepare_input,TypedFieldRequest.prepare,
+      NativeTranscript.appendBytes,absorb,List.nil_append,List.append_assoc]
+  obtain ⟨z,pending,message⟩ := goldPending w t prepared (Vec.deref label) 4#usize
+    (by change w.val.length + label.val.length + 41 ≤ _; omega)
+  let st := NativeFieldVector.initial (goldPhase t (octets label.val) 4) 4
+  let s : ScalarState := ⟨⟨z,0#usize,4#usize,fuel⟩,label,Vec.with_capacity U64 4#usize⟩
+  have zsize := congrArg List.length message
+  simp only [goldPhase,absorb,← prepared,List.length_append,TranscriptFrame.encode_length,
+    TranscriptFrame.littleEndian_length,octets,List.length_map] at zsize
+  change z.val.length = w.val.length + (17 + label.val.length + (16+8)) at zsize
+  have valid : ScalarValid (v.val.length + 2 * label.val.length + 1296) s st pr fuel.val := by
+    refine ⟨⟨message,rfl,rfl,rfl,?_⟩,rfl,rfl,rfl,rfl,?_,?_,fit⟩
+    · change 0 + 8 * fuel.val ≤ _; omega
+    · intro x hx; cases hx
+    · change z.val.length + label.val.length + 97 = _; omega
+  refine ⟨.Begin s,?_,?_⟩
+  · change emit_block v descriptor = ok w at run
+    simp only [scalar_replay,ha,hb,hc,hd,he,hf,small,room,bound,↓reduceIte,run,pending,bind_tc_ok]
+    rfl
+  · change ScalarRel _ _ (.start st.phase.pending.input
+      (OracleProgram.bind (drive goldilocksModulus fuel.val st) (returned pr)))
+    refine scalarAsk (n := 0#usize)
+      (fun _ => OracleProgram.bind (drive goldilocksModulus fuel.val st) (returned pr))
+      rfl rfl (by intros; rfl) ?_
+    intro answer len
+    have empty : Vec.len answer = 0#usize := UScalar.eq_of_val_eq len
+    exact ⟨_,by simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.resume,
+      empty,↓reduceIte],scalarDrive _ s st pr valid⟩
+
+open WhirLookupRegistration (monitor)
+open WhirHonestPhaseReplay (Log)
+
+/-- Recording the trace changes the result, preserving work on every suffix. -/
+theorem recordingWork {A : Type} (p : OracleProgram.Program A) (bs : Input) (record : Log → A → Log) :
+    replayWork (monitor p record) bs = replayWork p bs := by
+  induction p generalizing bs record with
+  | pure => rfl
+  | start x p ih => simp only [monitor,replayWork,ih]
+  | read x i n k ih => simp only [monitor,replayWork,ih]
+  | hash x k ih => simp only [monitor,replayWork,ih]
+
+/-- The local scalar collector returns both the absorbed transcript and
+the extension-field value. The caller supplies the checked descriptor. -/
+theorem scalarValueReplay {B : Type} (v label : Vec U8) (fuel : Usize) (pr : Digest)
+    (descriptor : Array U8 1158#usize) (prefixEq : octets descriptor.val = scalarPrefix)
+    (fit : v.val.length + 2 * label.val.length + 1296 ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max)
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B) (b : U64) :
+    let p := WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val)
+    ∃ r out left, scalar_replay v descriptor label fuel = ok (some r) ∧
+      replay_payload scalarCollector alloc suffix buf r b = ok (out,left) ∧
+        (∀ x, out = some x → ScalarCanonical x) ∧
+        left.val ≤ b.val ∧ b.val - left.val ≤ fuel.val + 3 ∧
+          (reliable = true ∨ out ≠ none →
+            localRun p bs b = ok (out.map scalarAnswer,left) ∧
+            left.val = b.val - replayWork p bs) := by
+  obtain ⟨r,init,rel⟩ := scalarInit v label fuel pr descriptor prefixEq fit space
+  obtain ⟨_,_,model⟩ := goldScalar v pr (Vec.deref label) fuel descriptor prefixEq
+    (by change v.val.length + label.val.length + 1199 ≤ _; omega) space
+  have bound := phaseWork model bs (fun xs _ => xs)
+  rw [recordingWork] at bound
+  let view := scalarView (v.val.length + 2 * label.val.length + 1296) scalarAnswer (by intros; rfl)
+  obtain ⟨_,_,total,_⟩ := payloadWork _ alloc _ view reliable mem s pub suffix roots rs bs opened
+    buf r _ rel b
+  rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened] at total
+  cases hit : replay_payload scalarCollector alloc suffix buf r b with
+  | fail e | div => rw [hit] at total; cases total
+  | ok pair =>
+    obtain ⟨out,left⟩ := pair
+    refine ⟨r,out,left,init,hit,?_,?_⟩
+    · intro x hx
+      subst out
+      classical
+      let checked := fun y => if ScalarCanonical y then scalarAnswer y else none
+      have check := scalarView (v.val.length + 2 * label.val.length + 1296) checked (by intro y h; exact ite_eq_left h)
+      have agree (repr : Option ScalarValue → ScalarAnswer)
+          (correct : CollectorView (projectLog scalarCollector repr) (ScalarRel (v.val.length + 2 * label.val.length + 1296))) :
+          localRun (WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val)) bs b =
+            ok (some (repr x),left) := by
+        have run := payloadOutcome _ alloc _ correct reliable mem s pub suffix roots rs bs opened
+          buf r _ rel b
+        rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened,hit] at run
+        rcases run with eq|⟨_,t,bad,_⟩
+        · exact eq.symm
+        · cases bad
+      have eq := Option.some.inj (Prod.mk.inj (Result.ok.inj
+        ((agree checked check).symm.trans (agree scalarAnswer view)))).1
+      by_contra no
+      dsimp only [checked] at eq
+      rw [ite_eq_right no] at eq
+      cases x with
+      | none => exact no True.intro
+      | some => cases eq
+    · have run := payloadOutcome _ alloc _ view reliable mem s pub suffix roots rs bs opened
+        buf r _ rel b
+      rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened,hit] at run
+      exact monitoredDebits scalarAnswer _ bs reliable b left out _ bound run
+
+end
+end v13_kernel

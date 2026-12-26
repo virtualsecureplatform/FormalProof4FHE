@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+abbrev AuxLayerState := SparseWords × Four × Usize × Four × Usize × Four × Usize
+
+def auxBefore (s : Setup) : ℕ → ℕ
+  | 0 => WhirTopFraction.start s
+  | k+1 => inner s + 28*(k*slots s.keys)
+
+def auxFold : ℕ → K
+  | 0 => c.mu
+  | k+1 => if h : k < s.layers then (c.layers ⟨k,h⟩).mu else 0
+
+def auxMaskBase (s : Setup) (k : ℕ) := s.off + WhirLookupLayout.length s.keys + 4 +
+  WhirLookupTop.masks k
+def auxLayerPow (z : K) (k : ℕ) := z^(c.stage.loc.eqBase + 3*slots s.keys + 2*k + 1)
+def auxLayerRows (z : K) (j : Index s) :=
+  pairs z c j (auxLayerPow c z j.val) ++ blinds z c j (auxLayerPow c z j.val)
+
+def auxLayerCost (s : Setup) (k : ℕ) :=
+  k*(slots s.keys*28) + WhirLookupTop.masks k
+
+def auxLayerState (z : K) (x : SparseWords) (prev off i : Usize) : AuxLayerState :=
+  (x,bankCell (auxLayerPow c z i.val),prev,bankCell (auxFold c i.val),off,
+    bankCell (2^i.val),i)
+
+def auxLayerBody (first width : Usize) (z : K) := fun v : AuxLayerState =>
+  lanes.ledger.aux_branch_loop.body first width (bankCell z) u.fst u.zk V (bankCell (z*z))
+    v.1 v.2.1 v.2.2.1 v.2.2.2.1 v.2.2.2.2.1 v.2.2.2.2.2.1 v.2.2.2.2.2.2
+
+theorem auxIndex (j : Index s) :
+    auxBefore s j.val = old j ∧ auxFold c j.val = point c j 0 ∧
+    auxBefore s (j.val+1) = fresh j ∧ auxFold c (j.val+1) = (c.layers j).mu := by
+  have h : auxBefore s j.val = old j ∧ auxFold c j.val = point c j 0 := by
+    rcases j with ⟨_|k,h⟩
+    · exact ⟨rfl,rfl⟩
+    · simp only [auxBefore,old,Nat.succ_ne_zero,ite_false,Nat.add_sub_cancel,
+        auxFold,dite_eq_left (show k < s.layers by omega),point,Fin.cons_zero,and_self]
+  exact ⟨h.1,h.2,rfl,by rw [auxFold,dite_eq_left j.isLt]⟩
+
+include c in
+theorem auxBound (j : Index s) :
+    old j + 28*slots s.keys ≤ 32264 ∧ fresh j + 28*slots s.keys ≤ 32264 := by
+  have cap : inner s + 28*(s.layers*slots s.keys) ≤ 32264 := c.capacity
+  have rem := Nat.mul_le_mul_right (slots s.keys) (show j.val+1 ≤ s.layers from j.isLt)
+  rw [Nat.succ_mul] at rem
+  constructor
+  · unfold old
+    split
+    · unfold WhirNativeFractionAuxInner.inner WhirTopFraction.masks at cap
+      omega
+    · have h := Nat.mul_le_mul_right (slots s.keys) (Nat.sub_le j.val 1)
+      omega
+  · unfold fresh
+    omega
+
+theorem auxLayerNext (s : Setup) (k : ℕ) :
+    auxLayerCost s (k+1) = auxLayerCost s k + (slots s.keys*28 + (4+(k+1)*12)) := by
+  rw [auxLayerCost,auxLayerCost,Nat.succ_mul,WhirGkrLayout.step]
+  omega
+
+end
+end v13_kernel

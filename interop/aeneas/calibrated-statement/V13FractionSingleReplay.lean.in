@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+variable {fuel : ℕ} {state last : S} {y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {closed : Bool} {finish : ServiceWork}
+    {t : List (SessionEvent n)} {count : ℕ}
+
+/-- The route has one position per completed proof. The replay gives
+the exact public counters as well as the new private post-state. -/
+theorem HostExecution.route
+    (h : HostExecution c Maker host balance () fuel state l last y rem () closed finish t count) :
+    ∃ js : List (Fin n), js.Nodup ∧ js.length = sessionSum SessionEvent.proofs t ∧
+      ∀ {U : Type} (d : Installer U Pair Packet ServiceRequest LocalJob) {first after : U},
+        Follows c tmp dst d js first after →
+        HostExecution c d host balance first fuel state l last y rem after closed finish t count := by
+  obtain ⟨js,once,_,len,play⟩ := HostRun.route c tmp dst host c.initial h.trace
+  have tally := (SessionHistory.tally c h.history).2
+  refine ⟨js,once,Nat.add_left_cancel (len.symm.trans tally),?_⟩
+  intro U d first after route
+  have replay := play d route
+  refine ⟨replay,?_,h.exactWork,h.paired,h.history,h.limits,h.delivery,h.fresh,h.counted,
+    h.capacity,h.finalState,h.correct⟩
+  intro spare
+  rw [ServiceConfig.beginHost,serviceStart,bind_tc_ok]
+  exact HostRun.executed c d host emptyMeter finish spare c.initial replay
+    (HostExecution.replayCounters c host Maker h)
+
+end
+end v13_kernel

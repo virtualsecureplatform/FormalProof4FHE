@@ -31,7 +31,7 @@ noncomputable def dev (s : Secret k) (A : AType) := density k s A - 1
 
 theorem unchanged (t : Secret k) {i : Fin N} (hi : t i = false) (A : AType) (b : T) :
     code k t (A + spike k i (pack k b)) = code k t A := by
-  rw [Kernel.raised,code,Coefficients.high_shift,Coefficients.value,dotProduct_add]
+  rw [Kernel.raised,Kernel.code,Coefficients.high_shift,Coefficients.value,dotProduct_add]
   have he : (binaryEmbed t ⬝ᵥ Pi.single i b : T) = 0 := by
     simp [dotProduct,binaryEmbed,Pi.single_apply,hi]
   rw [he,add_zero]

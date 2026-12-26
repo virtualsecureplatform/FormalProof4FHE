@@ -85,6 +85,8 @@ def Dispersed (M P R : Polynomial ℕ) (d : ℕ) :=
         (Fintype.card H : ℝ) < (Fintype.card K : ℝ) * ((lossFactor.eval k : ℕ):ℝ) * win k B ∧
         (Fintype.card K ≤ Fintype.card H * (R.eval k + 1) → Spread k B R d)
 
+attribute [local irreducible] win variation
+
 theorem dispersed_failure (hl : Hard dimension) (hn : ¬Circular) (M : Polynomial ℕ) :
     ∃ P : Polynomial ℕ, ∀ (R : Polynomial ℕ) (d : ℕ), ∃ᶠ i in atTop, Dispersed i M P R d := by
   obtain ⟨P,hP⟩ := failure hl hn M

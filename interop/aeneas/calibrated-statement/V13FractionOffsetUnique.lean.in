@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+variable (fit : n ≤ 2^64) (world : Raw n) (key : Trusted)
+    {Q : Type} (decode : Q → Request) (small : n ≤ Usize.max) (pads : Fin n → Pads)
+    (k : Fin n) (d d' : Fin n → Cell) (cmd : Cmd Q) (rep : PeerReply)
+    (j : Usize) (atK : j.val = k.val)
+local notation "Fresh" => isRegistration cmd && Option.isNone (store (d k))
+local notation "Server" => backend decode (Prod.snd world)
+local notation "Tags" => saltBytes (Prod.fst world k)
+local notation "Public" => (key,pads k)
+
+theorem storeInjective : Function.Injective store := by
+  let recover : Stored → Cell
+    | none => none
+    | some (p,s,d) => some (p,decodeSalt s,d)
+  have inv : Function.LeftInverse recover store := by
+    rintro (_ | ⟨p,s,d⟩)
+    · rfl
+    simp only [recover,store,saltRoundtrip]
+  exact inv.injective
+
+theorem imageInjective : Function.Injective (image small) := by
+  intro a c eq
+  have h : List.ofFn (fun i => store (a i)) = List.ofFn (fun i => store (c i)) :=
+    congrArg Subtype.val eq
+  funext i
+  exact storeInjective (congrFun (List.ofFn_injective h) i)
+
+theorem OffsetRead.deterministic {t : U128} {v : ServiceWork}
+    (first : OffsetRead x b r w u msg off len data)
+    (second : OffsetRead x b t w v msg off len data) : r = t ∧ u = v := by
+  obtain ⟨a,_,_,m,k,f,mh,kh⟩ := readRecovered (n := 0) first
+  obtain ⟨c,_,_,m',k',g,mh',kh'⟩ := readRecovered (n := 0) second
+  rw [a] at c
+  rw [UScalar.eq_of_val_eq (mh'.trans mh.symm),UScalar.eq_of_val_eq (kh'.trans kh.symm),f] at g
+  exact ⟨Option.some.inj (Result.ok.inj c),Result.ok.inj g⟩
+
+theorem BilledCmd.deterministic {t : U128} {v : ServiceWork} {a : Fin n → Cell}
+    (first : BilledCmd world key decode small pads k d d' cmd rep b r w u)
+    (second : BilledCmd world key decode small pads k d a cmd rep b t w v) :
+    r = t ∧ u = v ∧ d' = a := by
+  obtain ⟨ji,out,pos,_,one⟩ := first
+  obtain ⟨jh,res,atK,_,two⟩ := second
+  specialize two []
+  rw [UScalar.eq_of_val_eq (atK.trans pos.symm),one] at two
+  have eq := Result.ok.inj two
+  have acc := congrArg (fun z => z.2.2.1) eq
+  have db := congrArg (fun z => z.2.2.2) eq
+  exact ⟨congrArg control.Account.balance acc,congrArg control.Account.work acc,
+    imageInjective small db⟩
+
+end
+end v13_kernel

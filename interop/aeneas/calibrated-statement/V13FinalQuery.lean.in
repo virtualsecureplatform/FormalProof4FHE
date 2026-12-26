@@ -1,0 +1,230 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGoldFour (K)
+open lift_budget
+noncomputable section
+
+variable (rho : Slice Four) (depth : Usize) (cols : Square)
+
+inductive QuerySteps : Vec Matrices → Usize → Vec Matrices → ℕ → Prop
+  | stop {a i} (halt : lanes.final_query_loop.body rho depth cols a i = ok (done a)) :
+      QuerySteps a i a 0
+  | more {a i b j out n}
+      (step : lanes.final_query_loop.body rho depth cols a i = ok (cont (b,j)))
+      (tail : QuerySteps b j out n) : QuerySteps a i out (n+1)
+
+theorem queryStepsRun {a i out n} (path : QuerySteps rho depth cols a i out n) :
+    lanes.final_query_loop rho depth cols a i = ok out := by
+  unfold lanes.final_query_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem rhoRead (i : Usize) (x : Four) (h : rho.val[i.val]? = some x) :
+    Slice.index_usize rho i = ok x := by
+  obtain ⟨lt,eq⟩ := List.getElem?_eq_some_iff.mp h
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec rho i lt)
+  rw [read,eq]
+
+private theorem queryLoop {zs : List K} {ps : List Matrices}
+    (pairs : List.Forall₂ (fun z q => lanes.terminal_pair cols (bankCell z) = ok q) zs ps)
+    (a : Vec Matrices) (i : Usize) (pos : i.val + zs.length = depth.val+1)
+    (room : depth.val < Usize.max) (len : a.val.length+1 = i.val)
+    (read : ∀ j z, zs[j]? = some z → rho.val[i.val+j]? = some (bankCell z)) :
+    ∃ out, QuerySteps rho depth cols a i out zs.length ∧ out.val = a.val ++ ps := by
+  induction pairs generalizing a i with
+  | nil =>
+    simp only [List.length_nil] at pos
+    have stop : ¬ i ≤ depth := by change ¬ i.val ≤ depth.val; omega
+    exact ⟨a,.stop (by simp only [lanes.final_query_loop.body,ite_eq_right stop]),
+      (List.append_nil _).symm⟩
+  | @cons z q zs ps run more ih =>
+    rw [List.length_cons] at pos
+    have le : i ≤ depth := by change i.val ≤ depth.val; omega
+    have get := rhoRead rho i (bankCell z) (read 0 z rfl)
+    obtain ⟨b,push,hb⟩ := WP.spec_imp_exists (Vec.push_spec a q (by omega))
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change k.val = i.val+1 at vk
+    have next : ∀ j t, zs[j]? = some t → rho.val[k.val+j]? = some (bankCell t) := by
+      intro j t h
+      rw [show k.val+j = i.val+(j+1) by omega]
+      exact read (j+1) t h
+    obtain ⟨out,path,post⟩ := ih b k (by omega)
+      (by rw [hb,List.length_append,List.length_singleton]; omega) next
+    refine ⟨out,.more ?_ path,?_⟩
+    · simp only [lanes.final_query_loop.body,ite_eq_left le,get,run,push,ek,bind_tc_ok]
+    rw [post,hb,List.append_assoc,List.singleton_append]
+
+def QueryWork (out : Vec Matrices) :=
+  ∃ basis first, lanes.terminal_basis = ok basis ∧ first.val.length = 1 ∧
+    QuerySteps rho depth basis first 2#usize out (depth.val-1)
+
+theorem finalQueryExact (mu z : K) {n : ℕ} (p : Fin (n+1) → K) (k : ℕ)
+    (size : depth.val = k+1) (bound : k ≤ n) (room : depth.val < Usize.max)
+    (input : rho.val = bankCell z :: (List.ofFn p).map bankCell) :
+    ∃ out, lanes.final_query (bankCell mu) rho depth = ok out ∧ QueryWork rho depth out ∧
+      out.val.map pairField = (pointPairs mu z p).take (k+1) := by
+  obtain ⟨first,rest,head,tail,init,unit,pair,steps,eq⟩ := terminalQueryExact mu z p k
+  rw [List.ofFn_succ,List.map_cons] at input
+  have zero := rhoRead rho 0#usize (bankCell z) (by rw [input]; rfl)
+  have one := rhoRead rho 1#usize (bankCell (p 0)) (by rw [input]; rfl)
+  obtain ⟨a,push,ha⟩ := WP.spec_imp_exists
+    (Vec.push_spec (Vec.with_capacity Matrices depth) head (by change 0 < _; scalar_tac))
+  change a.val = [head] at ha
+  have length : ((List.ofFn fun i : Fin n => p i.succ).take k).length = k := by
+    rw [List.length_take,List.length_ofFn,min_eq_left bound]
+  have read : ∀ j t, ((List.ofFn fun i : Fin n => p i.succ).take k)[j]? = some t →
+      rho.val[2+j]? = some (bankCell t) := by
+    intro j t h
+    rw [List.getElem?_take] at h
+    split at h
+    · rw [input,show 2+j = j+1+1 by omega,List.getElem?_cons_succ,List.getElem?_cons_succ,
+        List.getElem?_map,h,Option.map_some]
+    · cases h
+  obtain ⟨out,path,post⟩ := queryLoop rho depth rest steps a 2#usize
+    (by change 2+_ = _; omega) room (by rw [ha]; rfl) read
+  rw [length] at path
+  refine ⟨out,?_,⟨rest,a,unit,by rw [ha]; rfl,by rw [size,Nat.add_sub_cancel]; exact path⟩,?_⟩
+  · simp only [lanes.final_query,zero,init,unit,one,pair,push,bind_tc_ok,
+      queryStepsRun rho depth rest path]
+  rw [post,ha,List.singleton_append,eq]
+
+open WhirGkrExecution (draws rhoTag muTag)
+open WhirGkrLayout (Chain Index)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestNativeProjection (query data)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input)
+
+private theorem finalRange {n : ℕ} (i : Fin n) (last : i.val+1 = n) :
+    ∃ js, List.finRange n = js ++ [i] := by
+  cases n with
+  | zero => exact Fin.elim0 i
+  | succ k =>
+    rw [List.finRange_succ_last]
+    have eq : i = Fin.last k := Fin.ext (by simp; omega)
+    rw [eq]
+    exact ⟨_,rfl⟩
+
+def Retained (events : GkrEvents) (mu : Four) (rs : Slice Four) :=
+  ∃ before : List (Input × Four),
+    events.map (fun e => (e.1,bankCell e.2)) =
+      before ++ (rs.val.map (fun r => (rhoTag,r)) ++ [(muTag,mu)])
+
+theorem gkrLastExact {s : WhirLookupRegistration.Setup} (ds : WhirGkrExecution.Draws s)
+    (i : Index s) (last : i.val+1 = s.layers) (fit : s.layers ≤ Usize.max) :
+    ∃ rs : Slice Four, rs.val = (List.ofFn (ds.layers i).rho).map bankCell ∧
+      Retained (gkrEvents ds) (bankCell (ds.layers i).mu) rs := by
+  obtain ⟨js,h⟩ := finalRange i last
+  let rs : Slice Four := ⟨(List.ofFn (ds.layers i).rho).map bankCell,
+    by rw [List.length_map,List.length_ofFn,last]; exact fit⟩
+  refine ⟨rs,rfl,?_⟩
+  let prior := (muTag,ds.mu) :: (WhirGkrExecution.zkTag,ds.zk) ::
+    ((js.map fun j => layerEvents (ds.layers j)).flatten ++
+      [(WhirGkrExecution.alphaTag,(ds.layers i).alpha)])
+  have split : gkrEvents ds = prior ++ (rhoEvents (ds.layers i).rho ++ [(muTag,(ds.layers i).mu)]) := by
+    simp only [gkrEvents,h,List.map_append,List.flatten_append,List.map_singleton,List.flatten_cons,
+      List.flatten_nil,List.append_nil,prior,List.cons_append,List.append_assoc,List.nil_append,
+      layerEvents]
+  refine ⟨prior.map (fun e => (e.1,bankCell e.2)),?_⟩
+  simp only [split,List.map_append,List.map_singleton,rhoEvents,rs,List.map_map]
+  rfl
+
+theorem rotationQueryExact (a : Fin 18 → Digest)
+    (c : Chain (WhirHonestNativeLookup.br br) equations gates) :
+    let p := rotationLast a c
+    ∃ mu rs out, Retained (gkrEvents (draws c)) mu rs ∧ rs.val.length = 20 ∧
+      lanes.rotation_query mu rs = ok (out,bankCell (p 0),bankCell (p 1)) ∧
+      QueryWork rs 16#usize out ∧ out.val.map pairField = (query (left br a) c).xs := by
+  let i : Index (WhirHonestNativeLookup.br br) := ⟨19,by decide⟩
+  obtain ⟨rs,h,kept⟩ := gkrLastExact (draws c) i rfl (by change 20 ≤ _; scalar_tac)
+  let p : Fin 19 → K := WhirPulled.high (data (left br a)).shape (WhirGkrTerminal.point c)
+  let z := WhirGkrTerminal.point c 1
+  let mu := WhirGkrTerminal.point c 0
+  have input : rs.val = bankCell z :: (List.ofFn p).map bankCell := by
+    rw [h]
+    change (List.ofFn (n := 19+1) (c.layers i).rho).map bankCell = _
+    rw [List.ofFn_succ,List.map_cons]
+    congr 2
+  obtain ⟨out,run,work,eq⟩ := finalQueryExact rs 16#usize mu z p 15 rfl (by decide) (by scalar_tac) input
+  refine ⟨bankCell mu,rs,out,kept,by rw [h,List.length_map,List.length_ofFn],?_,work,?_⟩
+  · have x := rhoRead rs 17#usize (bankCell (rotationLast a c 0)) (by rw [h]; rfl)
+    have y := rhoRead rs 18#usize (bankCell (rotationLast a c 1)) (by rw [h]; rfl)
+    simp only [lanes.rotation_query,run,x,y,bind_tc_ok]
+  · unfold WhirHonestNativeProjection.query
+    dsimp only
+    rw [registeredPointExact]
+    exact eq
+
+theorem switchingQueryExact (b : Fin 25 → Digest)
+    (c : Chain (WhirHonestNativeLookup.ks ks) equations gates) :
+    ∃ mu rs out, Retained (gkrEvents (draws c)) mu rs ∧ rs.val.length = 10 ∧
+      lanes.switching_query mu rs = ok out ∧ QueryWork rs 9#usize out ∧
+      out.val.map pairField = (query (right ks b) c).xs := by
+  let i : Index (WhirHonestNativeLookup.ks ks) := ⟨9,by decide⟩
+  obtain ⟨rs,h,kept⟩ := gkrLastExact (draws c) i rfl (by change 10 ≤ _; scalar_tac)
+  let p : Fin 9 → K := WhirPulled.high (data (right ks b)).shape (WhirGkrTerminal.point c)
+  let z := WhirGkrTerminal.point c 1
+  let mu := WhirGkrTerminal.point c 0
+  have input : rs.val = bankCell z :: (List.ofFn p).map bankCell := by
+    rw [h]
+    change (List.ofFn (n := 9+1) (c.layers i).rho).map bankCell = _
+    rw [List.ofFn_succ,List.map_cons]
+    congr 2
+  obtain ⟨out,run,work,eq⟩ := finalQueryExact rs 9#usize mu z p 8 rfl (by decide) (by scalar_tac) input
+  refine ⟨bankCell mu,rs,out,kept,by rw [h,List.length_map,List.length_ofFn],run,work,?_⟩
+  unfold WhirHonestNativeProjection.query
+  dsimp only
+  rw [registeredPointExact]
+  exact eq
+
+theorem retainedUnique {events : GkrEvents} {mu mu' : Four} {rs rs' : Slice Four}
+    (a : Retained events mu rs) (b : Retained events mu' rs')
+    (len : rs.val.length = rs'.val.length) : mu = mu' ∧ rs = rs' := by
+  obtain ⟨xs,h⟩ := a
+  obtain ⟨ys,k⟩ := b
+  have eq := h.symm.trans k
+  have split {α : Type} {u v w z : List α} (same : u ++ v = w ++ z)
+      (size : v.length = z.length) : u = w ∧ v = z := by
+    have lengths := congrArg List.length same
+    rw [List.length_append,List.length_append,size] at lengths
+    have lu := Nat.add_right_cancel lengths
+    have pre := congrArg (List.take u.length) same
+    rw [List.take_left,lu,List.take_left] at pre
+    subst w
+    exact ⟨rfl,List.append_cancel_left same⟩
+  obtain ⟨_,suffix⟩ := split eq (by simp only [List.length_append,List.length_map,List.length_singleton,len])
+  obtain ⟨rows,last⟩ := split suffix rfl
+  refine ⟨congrArg Prod.snd (List.cons.inj last).1,Subtype.ext ?_⟩
+  have cells := congrArg (List.map Prod.snd) rows
+  rw [List.map_map,List.map_map] at cells
+  change List.map id rs.val = List.map id rs'.val at cells
+  rwa [List.map_id,List.map_id] at cells
+
+theorem retainedRotationQuery (a : Fin 18 → Digest)
+    (c : Chain (WhirHonestNativeLookup.br br) equations gates)
+    (mu : Four) (rs : Slice Four) (kept : Retained (gkrEvents (draws c)) mu rs)
+    (size : rs.val.length = 20) :
+    let p := rotationLast a c
+    ∃ out, lanes.rotation_query mu rs = ok (out,bankCell (p 0),bankCell (p 1)) ∧
+      QueryWork rs 16#usize out ∧ out.val.map pairField = (query (left br a) c).xs := by
+  obtain ⟨m,r,out,h,len,rest⟩ := rotationQueryExact a c
+  obtain ⟨rfl,rfl⟩ := retainedUnique kept h (size.trans len.symm)
+  exact ⟨out,rest⟩
+
+theorem retainedSwitchingQuery (b : Fin 25 → Digest)
+    (c : Chain (WhirHonestNativeLookup.ks ks) equations gates)
+    (mu : Four) (rs : Slice Four) (kept : Retained (gkrEvents (draws c)) mu rs)
+    (size : rs.val.length = 10) :
+    ∃ out, lanes.switching_query mu rs = ok out ∧ QueryWork rs 9#usize out ∧
+      out.val.map pairField = (query (right ks b) c).xs := by
+  obtain ⟨m,r,out,h,len,rest⟩ := switchingQueryExact b c
+  obtain ⟨rfl,rfl⟩ := retainedUnique kept h (size.trans len.symm)
+  exact ⟨out,rest⟩
+
+end
+end v13_kernel

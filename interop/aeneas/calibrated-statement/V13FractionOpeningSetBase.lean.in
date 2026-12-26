@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row Table)
+open WhirHonestSource (Rows)
+variable {N W depth : Usize} {draws : Array Usize N}
+    {q : Queries} {ids : Ids} {plan : NodePlan}
+
+variable {ordered : Array Usize 106#usize} (order : OpeningOrder 15#usize ordered q ids plan)
+    {rows : Rows} {be : Row → FFTBackend} {mf : MaskFFT} {m : Memory}
+    {t : Table} {out : body.Base}
+def savedBaseTree (w : World) (be : FFTBackend) (a : Memory) :=
+  cellTree w (15#usize).val (baseWords ∘ baseCells be a) (baseLeaves w be a) (by decide)
+
+def savedMaskTree (w : World) (mf : MaskFFT) (m : Memory) :=
+  cellTree w (15#usize).val (maskWords ∘ maskCells mf m) (maskLeaves w mf m) (by decide)
+
+def openSaved (w : World) (be : Row → FFTBackend) (rows : Rows)
+    (mf : MaskFFT) (m : Memory) (draw : Array Usize 106#usize) :=
+  let tree := fun r => savedBaseTree w (be r) (rows r)
+  opening_set.base (tree 0) (tree 1) (tree 2) (tree 3) (savedMaskTree w mf m) draw
+
+theorem openSavedEq (ordered : Array Usize 106#usize) :
+    openSaved w be rows mf m ordered = emitBasePaths w be rows mf m ordered := by
+  simp only [openSaved,opening_set.base,scheduledPlan,emitBasePaths]
+  apply bind_congr
+  rintro ⟨v,p⟩
+  apply bind_congr (x := rowOpeningAt w be rows 0 v p)
+  rintro ⟨r0,n0⟩
+  apply bind_congr (x := rowOpeningAt w be rows 1 v p)
+  rintro ⟨r1,n1⟩
+  apply bind_congr (x := rowOpeningAt w be rows 2 v p)
+  rintro ⟨r2,n2⟩
+  apply bind_congr (x := rowOpeningAt w be rows 3 v p)
+  rintro ⟨r3,n3⟩
+  apply bind_congr (x := maskBlocks w mf m v p)
+  rintro ⟨mask,tail⟩
+  have big : 4 ≤ Usize.max := fourRowsFit
+  obtain ⟨a,p0,h0⟩ := WP.spec_imp_exists (Vec.push_spec
+    (Vec.with_capacity AuthLayer 4#usize) n0 (by change 0 < Usize.max; omega))
+  have l0 : a.val.length = 1 := by rw [h0]; rfl
+  obtain ⟨b,p1,h1⟩ := WP.spec_imp_exists (Vec.push_spec a n1 (by omega))
+  have l1 : b.val.length = 2 := by rw [h1,List.length_append,l0]; rfl
+  obtain ⟨c,p2,h2⟩ := WP.spec_imp_exists (Vec.push_spec b n2 (by omega))
+  have l2 : c.val.length = 3 := by rw [h2,List.length_append,l1]; rfl
+  obtain ⟨d,p3,h3⟩ := WP.spec_imp_exists (Vec.push_spec c n3 (by omega))
+  rw [p0,bind_tc_ok,p1,bind_tc_ok,p2,bind_tc_ok,p3,bind_tc_ok]
+  have eq : d = (openingBase ![r0,r1,r2,r3] mask ![n0,n1,n2,n3] tail).paths := by
+    apply Subtype.ext
+    rw [h3,h2,h1,h0]
+    rfl
+  rw [eq]
+  rfl
+
+include order in
+theorem BaseTreeReads.extracted
+    (read : BaseTreeReads (q := q) (v := ids) (p := plan) w rows mf m be t out) :
+    openSaved w be rows mf m ordered = ok out := by
+  rw [openSavedEq]
+  exact BaseTreeReads.executed w be rows mf m order read
+end
+end v13_kernel

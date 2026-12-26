@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+def CheckedDimensions (blind switch : Slice ProductPair) :=
+  KeyMatrix blind 11648 ∧ KeyMatrix switch 13
+
+/-- The exact acceptance predicate, also for malformed matrices.
+For accepted inputs both loops visit every row once. -/
+theorem keyDimensions (blind switch : Slice ProductPair) :
+    ∃ okShape, key_setup.dimensions blind switch = ok okShape ∧
+      (okShape = true ↔ CheckedDimensions blind switch) ∧
+      (okShape = true →
+        WriterLoop (key_setup.fits_loop.body blind 11648#usize) 0#usize true 11648 ∧
+        WriterLoop (key_setup.fits_loop.body switch 13#usize) 0#usize true 13) := by
+  obtain ⟨first,call1,eq1,all1⟩ := keyFitsCheck blind 11648#usize
+  obtain ⟨second,call2,eq2,all2⟩ := keyFitsCheck switch 13#usize
+  change first = true ↔ KeyMatrix blind 11648 at eq1
+  change second = true ↔ KeyMatrix switch 13 at eq2
+  refine ⟨first && second,?_,by simp only [CheckedDimensions, Bool.and_eq_true,eq1,eq2],?_⟩
+  · cases first <;> simp only [key_setup.dimensions,call1,bind_tc_ok,Bool.false_eq_true,
+      ite_false,ite_true,call2,Bool.false_and,Bool.true_and]
+  intro yes
+  obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp yes
+  exact ⟨all1 left,all2 right⟩
+
+end
+end v13_kernel

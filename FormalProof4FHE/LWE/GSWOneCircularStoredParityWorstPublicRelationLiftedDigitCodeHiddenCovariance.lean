@@ -98,7 +98,7 @@ theorem anchored_pair (hj : j ∉ T) (t u : Secret k) (ht : t j = true) (hu : u 
   have h := hidden_plant_mean k T j hj t ht (hit k 0 u)
   simp_rw [he] at h
   rw [h]
-  congr 1
+  refine congrArg (fun x : ℝ ↦ Q * x) ?_
   apply congrArg (hiddenMean k T)
   funext C
   by_cases ha : imageOf k C t = 0 <;> simp [hit,ha]

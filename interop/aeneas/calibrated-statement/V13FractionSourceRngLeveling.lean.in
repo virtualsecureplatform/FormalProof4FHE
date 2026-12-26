@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+
+variable [MeasurableSpace R] (ν : Measure (Seed (Ω × (Fin n → R)) n)) {δH δR : ENNReal}
+local notation "Law" => stoppedPool μ n
+local notation "P" => freshPlan plan
+local notation "Fault" => nativeRngFailure b fit small m plan
+
+open WhirNativeFractionExposureExact (numerator)
+
+theorem sampledIdealTest (k : ℕ) (test : sampledNumerator n b.val * 2^k ≤ 2^256) :
+    ideal Law n (freshFailure b fit small plan) ≤ 1 / 2^k :=
+  (sampledSecurity b fit small plan μ).trans (idealRated b.val k test)
+
+theorem sampledOne128 (single : n ≤ 1) :
+    ideal Law n (freshFailure b fit small plan) ≤ 1 / 2^128 := by
+  apply sampledIdealTest
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledPair128 (pair : n ≤ 2) (limited : b.val ≤ 664613997720235296856983824666460165) :
+    ideal Law n (freshFailure b fit small plan) ≤ 1 / 2^128 := by
+  apply sampledIdealTest
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledMany80 (slots : n ≤ 563500246630768) :
+    ideal Law n (freshFailure b fit small plan) ≤ 1 / 2^80 := by
+  apply sampledIdealTest
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledModest80 (limited : b.val ≤ 2^50) :
+    ideal Law n (freshFailure b fit small plan) ≤ 1 / 2^80 := by
+  apply sampledIdealTest
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+theorem sampledAny65 :
+    ideal Law n (freshFailure b fit small plan) ≤ 1 / 2^65 := by
+  apply sampledIdealTest
+  have full := fullPrepaid b
+  simp only [sampledNumerator,numerator]
+  omega
+
+end
+end v13_kernel

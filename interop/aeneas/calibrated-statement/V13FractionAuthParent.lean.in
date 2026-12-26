@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+theorem hashEncoding (d : AuthHash) : octets d.val = List.ofFn (hashRep.read d) := by
+  unfold octets
+  apply List.ext_getElem
+  · rw [List.length_map,Array.length_eq,List.length_ofFn]
+  · intro i hi hi'
+    rw [List.getElem_map,List.getElem_ofFn]
+    rfl
+
+theorem knownHash (d : AuthHash) : baseArray (hashRep.read d) = d :=
+  wireRecovery _ _ ((baseArrayExact _).trans (hashEncoding d).symm)
+
+include access in
+theorem hashCall (b : Vec U8) (msg : Input) (eq : octets b.val = msg) :
+    ops.read64 domain (Vec.deref b) = ok (baseArray (sha512 (shared w) msg)) := by
+  obtain ⟨d,call,data⟩ := access.read (Vec.deref b)
+  have same : d = baseArray (sha512 (shared w) msg) := by
+    apply wireRecovery
+    rw [baseArrayExact,data]
+    change InputIndexedOracle.bytes (shared w) (octets b.val) 0 64 = _
+    rw [eq]
+    rfl
+  rw [call,same]
+
+def authDigest (h : ℕ) (p : MerklePair) : MerkleEntry :=
+  (p.1,sha512 (shared w) (WhirMultiProof.node h p.1 p.2))
+
+include access in
+theorem authParent (x y : AuthHash) (small : i.val < 2^32) :
+    whir_parent ops domain h i (x,y) =
+      ok (baseArray (authDigest w h.val (readPair (i,x,y))).2) := by
+  obtain ⟨tag,offset,call,msg⟩ := parentExact h (UScalar.cast .U32 i)
+    (hashRep.read x) (hashRep.read y)
+  have width : (UScalar.cast .U32 i).val = i.val := by
+    rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show i.val < 2^UScalarTy.U32.numBits from small)]
+  erw [width,← hashEncoding x,← hashEncoding y] at msg
+  have ready := merkleJoin access h (UScalar.cast .U32 i) x y tag offset call
+  rw [msg] at ready
+  simp only [whir_parent,lift,bind_tc_ok]
+  exact ready
+
+end
+end v13_kernel

@@ -151,7 +151,18 @@ def check_archive_kernel(ir, source, kernel):
               "8": "0", "9": "_472.idx", "84": "iter.sroa.0.0.idx270",
               "86": "iter.sroa.0.0.ptr", "87": "rc", "88": "iter.sroa.0.0.add",
               "244": "_483", **blocks}
-    body = re.sub(r"^(\d+):", lambda match: blocks[match[1]] + ":", clean(body), flags=re.M)
+    body = clean(body)
+    # LTO may retain an inlined noalias declaration and name the shared
+    # return block after the inner permutation function.
+    body = re.sub(r"^tail call void @llvm\.experimental\.noalias\.scope\.decl\(metadata !\d+\)\n",
+                  "", body, count=1)
+    body = re.sub(r", !(?:alias\.scope|noalias) !\d+", "", body)
+    exits = re.findall(r"^(\w+keccak_py\w*\.exit):\nret void$", body, re.M)
+    if exits:
+        shared_exit, = exits
+        body = re.sub(rf"(?m)^{re.escape(shared_exit)}:", "246:", body)
+        body = re.sub(rf"%{re.escape(shared_exit)}(?![\w.])", "%246", body)
+    body = re.sub(r"^(\d+):", lambda match: blocks[match[1]] + ":", body, flags=re.M)
     body = re.sub(r"%(\d+)\b", lambda match: "%" + values.get(match[1], match[1]), body)
     return check_kernel(ir, source, "start:\n" + body)
 
@@ -440,7 +451,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive-ir", type=Path, help="disassembled Keccak archive member from the verifier build")
     parser.add_argument("--symbol", help="p1600 symbol called by the reader")
+    parser.add_argument("--linked-ir", type=Path,
+                        help="Check the same permutation symbol in linked release LLVM")
     args = parser.parse_args()
+    if args.linked_ir is not None and args.archive_ir is None:
+        parser.error("--linked-ir requires --archive-ir and --symbol")
     if (args.archive_ir is None) != (args.symbol is None):
         parser.error("--archive-ir and --symbol must be supplied together")
     helpers = runpy.run_path(str(ROOT / "scripts/extract-hasteboots-sampler"))
@@ -456,8 +471,14 @@ def main():
     if args.archive_ir is None:
         proof, manifest = build_permutation(output, ROOT / "build/aeneas-release/rust-toolchain", helpers, run)
     else:
+        linked = None
+        if args.linked_ir is not None:
+            linked_ir = args.linked_ir.read_text()
+            if not re.search(r'^target datalayout = "e-', linked_ir, re.M):
+                raise ValueError("expected little-endian linked data layout")
+            linked = (linked_ir, args.symbol)
         proof, manifest = build_archive_permutation(
-            output, args.archive_ir, args.symbol, helpers["locked_crate_sources"])
+            output, args.archive_ir, args.symbol, helpers["locked_crate_sources"], verifier_linked=linked)
     lean = [str(ROOT / "scripts/in-container"), "lake", "env", "lean",
             "-DwarningAsError=true", str(proof.relative_to(ROOT))]
     report = output / "lean.log"

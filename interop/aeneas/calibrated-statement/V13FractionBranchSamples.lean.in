@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestFourRoots (Roots)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+variable {D E : Type} {ops : LiveXof D E} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+local notation "Eng" => comparisonEngine spec layout
+local notation "Lp" => registered (roots 0) (roots 1)
+local notation "Rp" => registered (roots 0) (roots 2)
+
+variable {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (aux : AuxWords) (valid : HistogramRow aux (v 0))
+    (header br ks : Array U8 64#usize)
+    (headEq : octets header.val = List.ofFn (roots 0))
+    (brEq : octets br.val = List.ofFn (roots 1)) (ksEq : octets ks.val = List.ofFn (roots 2))
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "G" => fracCompare t p a b bd v roots
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGkrLayout (Chain)
+variable (buf : List SavedRound)
+local notation "T" => traceRead built cpu t p
+local notation "R" => lookupReads t p built cpu
+
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestNativeAnchor renaming head → branchHead
+open WhirHonestNativeResult (accumulator)
+local notation "LeftWritten" => fracWrite lc (v 0) (fracRotationPlan t p a b bd v) (fracFlags RotationSetup)
+local notation "RightWritten" => fracWrite rc (v 0) (fracSwitchingPlan t p a b bd v) (fracFlags SwitchingSetup)
+local notation "LeftHead" => branchHead profile 9 1 Lp w LeftWritten
+local notation "RightHead" => branchHead profile 9 1 Rp w RightWritten
+variable (l r : FracResponse) (lh rh : Vec U8)
+local notation "Computed" => FracComparisons t p a b bd v roots spec layout built cpu aux
+  (baseArray (roots 0)) (baseArray (roots 1)) (baseArray (roots 2)) lc rc x y obs fork f l r
+
+
+def sampleComparisons (ops : LiveXof D E) (domain : D) (desc : Array U8 1158#usize)
+    (branches : ProvenComparison × ProvenComparison) :
+    Result (Option (SampledStage × SampledStage)) := do
+  let some first ← live_veil ops rotationSource domain branches.1.head desc
+    branches.1.response.stage v | ok none
+  let some second ← live_veil ops switchingSource domain branches.2.head desc
+    branches.2.response.stage v | ok none
+  return some (first,second)
+
+set_option maxRecDepth 4096 in
+theorem RetainedStages.sampled (pl pr : SampledStage) (s : ReplyTape)
+    (h : RetainedStages t p a b bd v roots w spec layout lc rc l r pl pr s) :
+    ∃ lh rh, octets lh.val = LeftHead ∧ octets rh.val = RightHead ∧
+      sampleComparisons v ops domain desc (⟨l,lh⟩,⟨r,rh⟩) = ok (some (pl,pr)) := by
+  obtain ⟨left,right,_,_,both⟩ := h
+  obtain ⟨_,_,_,sl,sr⟩ := both.paths
+  refine ⟨left,right,both.sources.first,both.sources.second,?_⟩
+  simp only [sampleComparisons,sl.live.executed,sr.live.executed,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

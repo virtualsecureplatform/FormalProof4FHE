@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+open retained (ClosingProof)
+variable (tmp : ServiceScratch) (w : World) (x : SharedColumn)
+    (raw : body.Proof) (f : ForkFinish) (prior : Vec U8)
+    (decoder : StoredRecord)
+
+theorem closeInstalledExact :
+    closeInstalled idx salt expected packed tmp w =
+      publishStored w tmp idx salt packed expected := by
+  rcases packed with ⟨x,z⟩
+  simp only [closeInstalled,closeSealed,publishStored,sealStored,bind_assoc]
+  apply stepEq
+  intro body _
+  rw [sealRecordExact,bind_assoc]
+  apply stepEq
+  intro out h
+  cases out with
+  | none => rfl
+  | some f =>
+    have formed : sealRecord idx salt x.job x.shared.batch.previous.earlier.linear expected =
+        ok (some (LocalJob.mk idx salt f).store) :=
+      (sealRecordResult ..).mpr ⟨f,h,rfl⟩
+    simp only [bind_tc_ok,storedResponse idx salt expected x body _ formed,bind_assoc]
+    rfl
+end
+end v13_kernel

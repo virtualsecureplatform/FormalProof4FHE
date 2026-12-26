@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionPoints (active interpolate)
+open WhirNativeFractionSamples (summary)
+open WhirNativeFractionWeights (weight)
+open WhirNativeFractionCost (pairs)
+open WhirGkrRewind (Level)
+
+variable {k : ℕ} {s : Setup} (r z : WhirGateCubic.Vec (k+1)) (t : Level s (k+1+1))
+    (u : Row s) (cap : 2^k ≤ Usize.max) (initial : FracBlock)
+
+/-- A single independent slot executes sample, then bind, for each
+coordinate. The same rows thread through all calls, including the
+final zero-iteration bind. No future challenge is read by sampling. -/
+inductive FracSlotPrefix : ℕ → FracBlock → Prop
+  | begin : FracSlotPrefix 0 initial
+  | next (i : Fin (k+1)) {v out}
+      (prefixPath : FracSlotPrefix i.val v)
+      (sample : FracSamplePath v (fracStack r cap i) (fracSamples (summary r z t i u)) (pairs k i.val))
+      (update : FracBindPath (Slice.len (fracStack r cap i)) (bankCell (z i)) v out (pairs k i.val)) :
+      FracSlotPrefix (i.val+1) out
+
+private theorem fracSlotLoop (rep : fracActive z t u 0 initial) (l : ℕ) (le : l ≤ k+1) :
+    ∃ out, FracSlotPrefix r z t u cap initial l out ∧ fracActive z t u (min l k) out ∧
+      out.leafMode = initial.leafMode := by
+  induction l with
+  | zero => exact ⟨initial,.begin,by rw [zero_min]; exact rep,rfl⟩
+  | succ l ih =>
+    obtain ⟨v,path,h,mode⟩ := ih (by omega)
+    rw [min_eq_left (by omega)] at h
+    let i : Fin (k+1) := ⟨l,le⟩
+    obtain ⟨out,run,post⟩ := fractionBindPath r z t i u v h (fracStack r cap i) rfl
+    exact ⟨out,.next i path (fractionSamplePath r z t i u v h _ rfl) run,post,
+      run.preserved.trans mode⟩
+
+theorem fractionSlotExact (copies : Copies t)
+    (rep : FracLive initial (2^k) (WhirNativeFractionTree.atRow t u)) :
+    ∃ out, FracSlotPrefix r z t u cap initial (k+1) out ∧
+      out.child = ok (sentWords (halves t u z)) ∧ out.leafMode = initial.leafMode := by
+  have h : fracActive z t u 0 initial := rep.congr fun a _ =>
+    (WhirNativeFractionPoints.first z t u a).symm
+  obtain ⟨out,path,post,mode⟩ := fracSlotLoop r z t u cap initial h (k+1) le_rfl
+  rw [min_eq_right (by omega)] at post
+  exact ⟨out,path,fractionFinalChild z t copies u post,mode⟩
+
+end
+end v13_kernel

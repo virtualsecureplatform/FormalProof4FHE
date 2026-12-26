@@ -1,0 +1,108 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (ServiceWork)
+open control (Account)
+variable (w : ServiceWork) (msg buf : Slice U8) (v : World)
+local notation "Credit" => control.Account.mk b false w
+local notation "Closed" => control.Account.mk b true w
+
+variable (tail : List Bytes32) (x : Cmd ClientRequest) (rep : Reply)
+local notation "SlotsAfter" => image (ServiceConfig.small c)
+  (ServiceConfig.slots c (remoteUpdate z i (clientCommand x)))
+local notation "SaltArg" => ServiceConfig.usedSalt c z i unusedSalt (clientCommand x)
+local notation "Live" => ServiceConfig.clientDispatch c z j b SaltArg x
+local notation "Fee" => ClientEvent.paid (ClientEvent.remote i x rep)
+
+def packetResponse : control.Response Packet → PeerReply
+  | .Issued salt packet => WhirDynamicScript.issued (decodeSalt salt) packet
+  | .Invalid => WhirDynamicScript.invalid
+  | .Decision d => bit d
+
+theorem controlIssuedNone (out : n ≤ j.val) :
+    control.response Image j .Install = ok none := by
+  have outside : j ≥ (Image).len := by
+    change (Image).len.val ≤ j.val
+    rw [imageLength]
+    exact out
+  simp only [control.response,ite_eq_left outside]
+
+include hj in
+theorem controlIssued (p : Pair) (salt : Salt) (d : Packet)
+    (slot : c.slots z i = some (p,salt,d)) :
+    control.response Image j .Install = ok (some (.Issued (saltBytes salt) d)) := by
+  simp only [control.response,ite_eq_right (inBounds i c.small Slots j hj),
+    readable i c.small Slots j hj,slot,store,bind_tc_ok]
+
+include hj in
+theorem controlResponse (stored : rep = .Install → c.slots z i ≠ none) :
+    ∃ reply, control.response Image j rep = ok (some reply) ∧
+      packetResponse reply = result rep (c.slots z i) := by
+  cases rep with
+  | Decision d => exact ⟨.Decision d,rfl,rfl⟩
+  | Invalid => exact ⟨.Invalid,rfl,rfl⟩
+  | Install =>
+    obtain ⟨⟨p,salt,d⟩,eq⟩ := Option.ne_none_iff_exists'.mp (stored rfl)
+    refine ⟨_,controlIssued c z i j hj p salt d eq,?_⟩
+    simp only [packetResponse,saltRoundtrip,eq,result]
+
+theorem ServiceConfig.installedAfter
+    (ok : c.observation z i cmd rep) :
+    rep = .Install → c.slots (remoteUpdate z i cmd) i ≠ none := by
+  rintro rfl
+  cases cmd <;> cases state : z i <;>
+    simp only [ServiceConfig.observation,state] at ok
+  · rw [remoteUpdate,ServiceConfig.slots,Function.update_self]
+    · exact Option.some_ne_none _
+    · exact state
+  all_goals simp at ok
+
+end
+end v13_kernel

@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+structure LogicalBill where
+  commands : ℕ
+  absorbed : ℕ
+  squeezed : ℕ
+  blocks : ℕ
+
+def StandaloneWork.logical (v : StandaloneWork) : LogicalBill :=
+  ⟨v.leaves+v.parents,v.inputBytes,v.outputBytes,v.rateBlocks⟩
+
+/-- The concurrent scalar receipt is fed even on exhaustion.
+A child reserves the larger of the two fork headers. The nonce
+observer pays for the seed requests and for the search itself. -/
+def RequestMark.online : RequestMark → LogicalBill
+  | .scalar len _ trials complete =>
+    ⟨1 + trials + (if complete then 2 else 0),len + 42 + (42 + 34 + 8*trials),
+      8*trials + (if complete then 64 else 0),
+      1 + (42+len)/136 + (1 + (42+34+8*trials)/136)⟩
+  | .child p =>
+    ⟨7,(42+p+126) + (42+p+126+135) + (42+363+1246) + (42+34),192,
+      1+(42+p+126)/136 + (1+(42+p+126+135)/136) + (1+(42+363+1246)/136) + (1+(42+34)/136)⟩
+  | .coset len size => ⟨2,len+42,size,1+(42+len)/136+(size-1)/136⟩
+  | .primary => (uniformWork 15 120).logical
+  | .mask => (uniformWork 15 212).logical
+  | .fold1 => (standaloneExtension shape1).logical
+  | .fold2 => (standaloneExtension shape2).logical
+  | .fold3 => (standaloneExtension shape3).logical
+  | .search .. => ⟨0,0,0,0⟩
+
+structure WithinRate (m : RequestMark) : Prop where
+  trials : m.trialCount ≤ m.kind.tariff.trials
+  calls : m.online.commands ≤ m.kind.tariff.commands + m.trialCount
+  input : m.online.absorbed ≤ m.kind.tariff.input + m.pending
+  output : m.online.squeezed ≤ m.kind.tariff.output + 8*m.trialCount + positionSize m
+  scaled : 136 * m.online.blocks ≤ m.kind.tariff.scaled + m.pending
+end
+end v13_kernel

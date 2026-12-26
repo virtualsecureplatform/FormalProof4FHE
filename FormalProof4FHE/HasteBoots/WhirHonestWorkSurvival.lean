@@ -65,7 +65,7 @@ theorem charge (i n : ℕ) (B : Set World) (known : Known step s i B) (t : World
   calc
     law e = law (⋃ h, fiber P h ∩ e) := by rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber P h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber P h ∩ B) * b := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber P h ∩ B) * b := tsum_le_tsum localBound
     _ = law B * b := by
       have disj : Pairwise (fun h j => Disjoint (fiber P h ∩ B) (fiber P j ∩ B)) :=
         fun _ _ ne => (fibers_disjoint P ne).mono Set.inter_subset_left Set.inter_subset_left

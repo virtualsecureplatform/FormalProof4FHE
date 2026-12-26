@@ -1,0 +1,330 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "TPL" => template C A0
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+local notation "Readers" => lookupReads t p built cpu
+
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestNativeReplies (replies)
+variable {D E : Type} {ops : LiveXof D E} {domain : D}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "Head" => baseArray (roots 0)
+local notation "LeftKey" => baseArray (roots 1)
+local notation "RightKey" => baseArray (roots 2)
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+local notation "Eng" => comparisonEngine spec layout
+local notation "Lp" => registered (roots 0) (roots 1)
+local notation "Rp" => registered (roots 0) (roots 2)
+
+open WhirHonestNativeProjection renaming query → projectStage
+open WhirHonestNativeBanks renaming left → stageBankL, right → stageBankR
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeAnchor renaming head → branchHead
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestNativeBook renaming left → bookL, right → bookR
+open WhirStageExecution (Trace)
+local notation "LeftQ" => projectStage (stageBankL br a) lc
+local notation "RightQ" => projectStage (stageBankR ks b) rc
+local notation "RowsL" => WhirHonestNativePhysical.rows t (Prod.fst p) (Prod.snd p)
+local notation "RowsR" => WhirHonestNativeRegistry.smallRows t (Prod.fst p) (Prod.snd p)
+local notation "LeftWritten" => fracWrite lc (v 0) (fracRotationPlan t p a b bd v) (fracFlags RotationSetup)
+local notation "RightWritten" => fracWrite rc (v 0) (fracSwitchingPlan t p a b bd v) (fracFlags SwitchingSetup)
+local notation "LeftHead" => branchHead profile 9 1 Lp w LeftWritten
+local notation "RightHead" => branchHead profile 9 1 Rp w RightWritten
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => WhirMultiComplete.Job.u (WhirConcreteV13Protocol.job v p)
+variable (l r : FracResponse) (lh rh : Vec U8)
+
+open WhirHonestStagePair (both)
+open WhirHonestStageSampler (generate)
+open WhirStageReader (Message)
+local notation "CfgL" => veilCfg bookL LeftQ (octets lh.val)
+local notation "CfgR" => veilCfg bookR RightQ (octets rh.val)
+local notation "LInput" => veilInput bookL LeftQ RowsL BlL (octets lh.val)
+local notation "RInput" => veilInput bookR RightQ RowsR BlR (octets rh.val)
+local notation "Messages" => Message CfgL × Message CfgR
+local notation "Two" => both profile 9 (v 0) LInput RInput
+local notation "Resolved" => StageSources t p a b bd v roots w spec layout lc rc l r lh rh
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirHonestNativeRoute (withHeads)
+open WhirHonestNativeRecord (issue)
+open WhirHonestNativeSelect (select)
+local notation "IL" => install BlL (recRotation t (Prod.fst p) (Prod.snd p) a b bd)
+local notation "IR" => install BlR (recSwitching t (Prod.fst p) (Prod.snd p) a b bd)
+variable (bs : Input × Input)
+
+def selectedHeaders := select t p.1 p.2 config (blind a) (switchBank b) IL IR (v 0) (v 1) (v 2)
+
+def replayRecipe := withHeads config (blind a) (switchBank b) IL IR (v 0) (v 1) (v 2) bs
+
+local notation "U" => replayRecipe t p a b bd v bs
+
+def issuedBytes := issue (setup t p.1 p.2 U) (ready t p.1 p.2 U)
+
+theorem recordedAt (issued : value P w = roots) (hit : Run w Q ((lc,x),(rc,y)) obs) :
+    value (issuedBytes t p a b bd v bs) w = rootBlock roots ++ replies Q (shared w) ++
+        replies (registeredStages t p a b v lc rc bs) (shared w) ∧
+      cost (issuedBytes t p a b bd v bs) w =
+        cost P w + cost Q w + cost (registeredStages t p a b v lc rc bs) w := by
+  exact WhirNativeFractionReplayAt.atHeaders t p.1 p.2 a b bd (v 0) BlL BlR bs lc rc
+    config (v 1) (v 2) x y w roots obs issued hit
+
+local notation "S" => selectedHeaders t p a b bd v
+local notation "Selected" => value S w
+local notation "Stage" => registeredStages t p a b v lc rc
+local notation "Issue" => issuedBytes t p a b bd v
+local notation "UT" => ((lc,x),(rc,y))
+
+theorem recordedHeaders (issued : value P w = roots) (hit : Run w Q UT obs) :
+    Selected = (LeftHead,RightHead) := by
+  have h := WhirNativeFractionSelect.selected t p.1 p.2 config (blind a) (switchBank b)
+    IL IR (v 0) (v 1) (v 2) roots w issued hit
+  have j := fractionGuarded t p a b bd v roots hit
+  unfold fracCompare WhirHonestNativeChoose.generateFor at j
+  have u := WhirNativeFractionHeads.exactHeads _ _ _ _ _ _ _ j
+  rw [fractionRecipeLeft,fractionRecipeRight] at u
+  exact Eq.trans h u
+
+def savedProgram : OracleProgram.Program (SeedLog × SeedLog) :=
+  WhirHonestNativeRecord.rest (setup t p.1 p.2 U) (ready t p.1 p.2 U) roots
+
+open WhirHonestPhaseReplay (exec)
+
+theorem savedLog (hit : Run w Q UT obs) :
+    let ys := (exec (Stage bs) w).2
+    exec (savedProgram t p a b bd v roots bs) w = ((obs,ys),obs ++ ys) := by
+  unfold savedProgram replayRecipe
+  exact WhirNativeFractionRest.snapshot t p.1 p.2 a b bd (v 0) BlL BlR bs lc rc config
+    (v 1) (v 2) x y w roots obs hit
+
+local notation "Base" => BasePrepared t p a b bd v roots built cpu w fft spec layout lc rc x y obs
+local notation "PrepStage" => StagePair t p a b bd v roots w spec layout lc rc l r lh rh
+local notation "Read" => savedProgram t p a b bd v roots
+local notation "Chosen" => (octets lh.val,octets rh.val)
+variable (c s : ReplyTape) (prior z : Vec U8)
+
+def stageAccept : Prop := (value (Stage bs) w).isSome = true
+
+theorem selectedSources (issued : value P w = roots) (hit : Run w Q UT obs)
+    (sources : Resolved) : Selected = Chosen := by
+  have sel := recordedHeaders t p a b bd v roots w lc rc x y obs issued hit
+  exact sel.trans (congrArg₂ Prod.mk sources.first.symm sources.second.symm)
+
+theorem recordStagesAt (issued : value P w = roots) (hit : Run w Q UT obs)
+    (sources : Resolved) (run : stageAccept t p a b v w lc rc Selected) :
+    ∃ msgs pl pr log tape, Run w Two msgs log ∧ PrepStage msgs pl pr log tape := by
+  have chosen := selectedSources t p a b bd v roots w spec layout lc rc x y obs
+    l r lh rh issued hit sources
+  rw [chosen] at run
+  obtain ⟨msg,log,ok⟩ := stageRunExists Two w run
+  obtain ⟨pl,pr,tape,both⟩ := stagePairReady t p a b bd v roots w spec layout lc rc
+    l r lh rh sources ok
+  exact ⟨msg,pl,pr,log,tape,ok,both⟩
+
+variable {log : SeedLog} {pl pr : SampledStage}
+    {gates : Slice lanes.Gate}
+local notation "Start" => Base gates fork f l r c
+local notation "Billed" => RecordDebit (Read Selected) w obs log c s
+
+structure RecordIssued (j : OracleProgram.Program Input) (g : OracleProgram.Program Roots)
+    (rs : Roots) (w : World) (prior z : Vec U8) (c s : ReplyTape) : Prop where
+  opened : RecordOpen rs prior c s z
+  payload : value j w = rootBlock rs ++ recordPayload c s
+  encoded : octets z.val = octets prior.val ++ replayWire (value j w)
+  charge : cost j w = cost g w + c.commands.val + s.commands.val
+  bound : cost j w ≤ 268946
+
+theorem recordIssuedAt {A B : Type} (j : OracleProgram.Program Input)
+    (g : OracleProgram.Program Roots) (u : OracleProgram.Program A) (q : OracleProgram.Program B)
+    (n : ℕ) (traffic : RecordTraffic w g c s n)
+    (h : RecordOpen roots prior c s z)
+    (read : value j w = rootBlock roots ++ replies u (shared w) ++ replies q (shared w))
+    (paid : cost j w = cost g w + cost u w + cost q w)
+    (cbytes : octets c.bytes.val = replies u (shared w))
+    (sbytes : octets s.bytes.val = replies q (shared w))
+    (cc : c.commands.val = cost u w) (sc : s.commands.val = cost q w) :
+    RecordIssued j g roots w prior z c s := by
+  rw [← cbytes,← sbytes,List.append_assoc] at read
+  rw [← cc,← sc] at paid
+  refine ⟨h,read,by rw [read]; exact h.wire,paid,?_⟩
+  rw [paid,traffic.commands]
+  exact Nat.add_le_add_left traffic.trials.2 _
+
+theorem recordedLogsAt {A : Type} (g : OracleProgram.Program (SeedLog × SeedLog))
+    (q : OracleProgram.Program (Option A)) (out : A)
+    (both : let ys := (exec q w).2
+            exec g w = ((obs,ys),obs ++ ys))
+    (run : Run w q out log) : exec g w = ((obs,log),obs ++ log) := by
+  dsimp only at both
+  have eq : (exec q w).2 = log := congrArg Prod.snd run
+  rwa [eq] at both
+
+theorem fullPhaseLog (hit : Run w Q UT obs) (selected : Selected = Chosen)
+    {msgs : Messages} (run : Run w Two msgs log) :
+    exec (Read Selected) w = ((obs,log),obs ++ log) := by
+  rw [selected]
+  have h := savedLog t p a b bd v roots w lc rc x y obs Chosen hit
+  unfold registeredStages at h
+  exact recordedLogsAt w obs (Read Chosen) Two msgs h run
+
+theorem recordReceipt (issued : value P w = roots) (hit : Run w Q UT obs)
+    (initial : Start) {msgs : Messages} (run : Run w Two msgs log)
+    (stages : PrepStage msgs pl pr log s) :
+    Billed ∧ ∃ j, StageRecording log j s ∧
+      RecordTraffic w P c s ((l.finish.2.val + r.finish.2.val) + j) := by
+  have bounds := fractionUsagePair t p a b bd v roots spec layout built cpu V0
+    Head LeftKey RightKey lc rc x y obs (fractionGuarded t p a b bd v roots hit) initial.comparisons
+  have sel := selectedSources t p a b bd v roots w spec layout lc rc x y obs l r lh rh
+    issued hit stages.sources
+  have phase := fullPhaseLog t p a b bd v roots w lc rc x y obs lh rh hit sel run
+  obtain ⟨j,recorder⟩ := stages.record
+  refine ⟨recordDebitExact _ w obs log c s bounds initial.record recorder phase,j,recorder,?_⟩
+  have m := initial.initial
+  exact recordTrafficExact w P c s m.commands m.sent m.received m.blocks bounds initial.record recorder
+
+local notation "Completed" => RecordIssued (Issue Selected) P roots w prior z c s
+theorem recordIssued (issued : value P w = roots) (hit : Run w Q UT obs)
+    (initial : Start) {msgs : Messages} (run : Run w Two msgs log)
+    (stages : PrepStage msgs pl pr log s)
+    (h : RecordOpen roots prior c s z) :
+    Billed ∧ Completed ∧ ∃ j, StageRecording log j s ∧ RecordTraffic w P c s ((l.finish.2.val + r.finish.2.val)+j) := by
+  obtain ⟨bill,j,stg,work⟩ := recordReceipt t p a b bd v roots built cpu w fft spec layout
+    lc rc x y obs l r lh rh c s issued hit initial run stages
+  obtain ⟨read,paid⟩ := recordedAt t p a b bd v roots w lc rc x y obs Chosen issued hit
+  have sel := selectedSources t p a b bd v roots w spec layout lc rc x y obs l r lh rh
+    issued hit stages.sources
+  obtain ⟨sbytes,sc,_⟩ := stageTapeCharge run stg
+  refine ⟨bill,?_,j,stg,work⟩
+  rw [sel]
+  unfold registeredStages at read paid
+  exact recordIssuedAt roots w c s prior z (Issue Chosen) P Q Two ((l.finish.2.val + r.finish.2.val)+j) work h read paid
+    initial.repliesEq sbytes initial.charge sc
+
+def PreparedRecord (fork : ForkOracle D) (f : LookupFrames) :=
+  InitialProducts TPL (v 0) ∧
+  ∃ gates l r c lh rh msgs pl pr log s z j,
+    GatesRep TPL gates ∧
+    Base gates fork f l r c ∧
+    StagePair t p a b bd v roots w spec layout lc rc l r lh rh msgs pl pr log s ∧
+    StageRecording log j s ∧
+    RecordTraffic w P c s (l.finish.2.val + r.finish.2.val + j) ∧
+    RecordDebit (Read Selected) w obs log c s ∧
+    RecordIssued (Issue Selected) P roots w prior z c s
+
+include access shape in
+/-- One successful job, from the four initial commitments through
+the two shared replay frames, with the decoder logs and work receipt. -/
+theorem preparedRecord (size : prior.val.length = 39437)
+    (issued : value P w = roots) (hit : Run w Q UT obs)
+    (run : stageAccept t p a b v w lc rc Selected) :
+    PreparedRecord t p a b bd v roots built cpu w fft spec layout lc rc x y obs prior fork f := by
+  obtain ⟨products,l,r,tape,circuit,hc,initial⟩ :=
+    initialPrepared t p a b bd v roots built cpu w fft spec layout access shape lc rc x y obs issued hit
+  obtain ⟨hl,hr,saved⟩ := savedStageSources t p a b bd v roots built cpu w spec layout
+    lc rc x y obs l r initial.comparisons
+  obtain ⟨msgs,pl,pr,log,st,ok,stages⟩ :=
+    recordStagesAt t p a b bd v roots w spec layout lc rc x y obs l r hl hr issued hit saved run
+  obtain ⟨_,received⟩ := stages.record
+  obtain ⟨z,opened⟩ := openRecordExact roots prior tape st size initial.record.room received.room
+  obtain ⟨bill,publicBytes,j,payment,work⟩ := recordIssued t p a b bd v roots built cpu w fft
+    spec layout lc rc x y obs l r hl hr tape st prior z issued hit initial ok stages opened
+  exact ⟨products,circuit,l,r,tape,hl,hr,msgs,pl,pr,log,st,z,j,hc,initial,stages,payment,work,
+    bill,publicBytes⟩
+
+variable (rs : WhirHonestNativeResult.Roots)
+open WhirHonestNativeBoundPlan (recordHeader)
+open TranscriptFrame (encodeMany)
+local notation "RecipeAt" => replayRecipe t p a b bd v Selected
+local notation "H" => recordHeader t (Prod.fst p) (Prod.snd p) RecipeAt rs 0 w
+
+include access shape in
+/-- Carry the exact online header to the gate proof. -/
+theorem registeredRecord (size : prior.val.length = 39437)
+    (pre : octets prior.val = publicEntry t p.1 p.2 RecipeAt rs)
+    (issued : value P w = roots) (hit : Run w Q UT obs)
+    (run : stageAccept t p a b v w lc rc Selected) :
+    InitialProducts TPL (v 0) ∧
+    ∃ gates l r c lh rh msgs pl pr log s z j,
+      GatesRep TPL gates ∧ Base gates fork f l r c ∧
+      StagePair t p a b bd v roots w spec layout lc rc l r lh rh msgs pl pr log s ∧
+      StageRecording log j s ∧
+      RecordTraffic w P c s (l.finish.2.val + r.finish.2.val + j) ∧
+      RecordDebit (Read Selected) w obs log c s ∧
+      RecordIssued (Issue Selected) P roots w prior z c s ∧
+      octets z.val = encodeMany (H).prior := by
+  obtain ⟨init,g,l,r,c,hl,hr,msgs,pl,pr,log,s,z,j,hg,base,both,stg,work,bill,sent⟩ :=
+    preparedRecord t p a b bd v roots built cpu w fft spec layout access shape lc rc x y obs
+      prior size issued hit run
+  refine ⟨init,g,l,r,c,hl,hr,msgs,pl,pr,log,s,z,j,hg,base,both,stg,work,bill,sent,?_⟩
+  have enc := sent.encoded
+  unfold issuedBytes at enc
+  exact exactRecordHeader t p.1 p.2 RecipeAt rs w prior z pre enc
+
+end
+end v13_kernel

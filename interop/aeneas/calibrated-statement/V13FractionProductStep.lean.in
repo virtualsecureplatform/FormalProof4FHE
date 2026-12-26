@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+variable (e : ProductEngine built cpu) (l : ProductLayout)
+    {keys : Slice ProductPair} {src : Slice (Vec U64)} {result : ProductPair}
+local notation "Accum" => ProductLayout.accumulated built cpu l
+
+local notation "Body" => productBody built cpu e l keys src
+local notation "Pass" => ProductPass built cpu e l keys src
+
+theorem ProductData.advance (loaded : ProductData built cpu l keys src)
+    (t : Usize) (inside : t.val < l.size)
+    (acc : ProductRows result (Accum t.val)) (room : digit.val.length = 1024) :
+    ∃ out scratch u, Body (result,digit,t) = ok (.cont (out,scratch,u)) ∧
+      Pass t result digit out scratch ∧ u.val = t.val + 1 ∧
+      ProductRows out (Accum u.val) ∧ scratch.val.length = 1024 := by
+  obtain ⟨pos,v,div,mod,read,value⟩ := loaded.address built cpu l t inside
+  obtain ⟨d,run,path,coeff⟩ := decomposeWritten l.bits _ value (l.digits t.val) room
+  obtain ⟨scratch,forward,repr⟩ := e.forward coeff
+  obtain ⟨row,slot,stored⟩ := loaded.table t inside
+  obtain ⟨out,add,both,mac⟩ := productAdded acc repr stored
+  have low : t < keys.len := by change t.val < keys.len.val; rwa [loaded.size]
+  have small := l.lengths.2.2.2
+  obtain ⟨u,inc,hu⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := t) (y := 1#usize) (by scalar_tac))
+  change u.val = t.val + 1 at hu
+  refine ⟨out,scratch,u,?_,⟨pos,_,v,d,row,div,mod,read,slot,run,path,coeff.length,forward,add,mac⟩,
+    hu,?_,repr.length⟩
+  · simp only [productBody,product.multiply_loop.body,ite_eq_left low,
+      div,mod,read,slot,run,forward,add,inc,bind_tc_ok]
+  · rw [hu,show Accum (t.val + 1) = _ from funext (l.succ built cpu t.val)]
+    exact both
+
+end
+end v13_kernel

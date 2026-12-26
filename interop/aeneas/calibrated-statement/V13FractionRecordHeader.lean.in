@@ -1,0 +1,237 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirHonestFourRoots (Roots)
+
+theorem recordHeaderExact (n : Usize) (le : n.val ≤ 65536) :
+    Writes (fun v => record_header v n) 45 (replayHeader n.val) := by
+  have cast : (UScalar.cast .U64 n).val = n.val := by
+    rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show n.val < 2^UScalarTy.U64.numBits by
+      exact lt_of_le_of_lt le (by decide))]
+  have both := (emitBlockExact mark).seq
+    (emitBlockExact (core.num.U64.to_le_bytes (UScalar.cast .U64 n)))
+  rw [word,cast] at both
+  exact both
+
+theorem recordRootsExact (v : RootArray) (rs : Roots) (h : rootOrder v rs) :
+    Writes (fun z => emit_roots z v 0#usize 4#usize) 256 (rootBlock rs) := by
+  have roots := emitRootsExact v 0#usize 4#usize (by decide) (by decide)
+  have all : v.val.take 4 = v.val := List.take_of_length_le (by rw [Array.length_eq]; decide)
+  change Writes _ 256 ((v.val.take 4).drop 0 |>.flatMap encodedRoot) at roots
+  rw [all,List.drop_zero,List.flatMap_def] at roots
+  unfold encodedRoot at roots
+  rw [h] at roots
+  change Writes _ 256 (List.ofFn (rs 0) ++ (List.ofFn (rs 1) ++
+    (List.ofFn (rs 2) ++ List.ofFn (rs 3))))
+  simpa only [List.flatten_cons,List.flatten_nil,List.append_nil] using roots
+
+theorem recordSliceExact (s : Slice U8) :
+    Writes (fun z => Vec.extend_from_slice core.clone.CloneU8 z s)
+      s.val.length (octets s.val) := by
+  refine ⟨by rw [octets,List.length_map],?_⟩
+  intro v cap
+  obtain ⟨z,hz,eq⟩ := appendCursor v s cap
+  exact ⟨z,hz,by rw [eq,octets,List.map_append]; rfl⟩
+
+/-- A comparison tape always ends inside the first replay frame. -/
+theorem recordWireSplit (rs : Roots) (c u t : Input) (n : ℕ)
+    (bytes : 256 + c.length + u.length = n)
+    (full : n = min (256 + c.length + (u.length + t.length)) 65536)
+    (fits : t.length ≤ 29784) :
+    replayWire (rootBlock rs ++ (c ++ (u ++ t))) =
+      replayHeader n ++ rootBlock rs ++ c ++ u ++
+      (if t.length = 0 then [] else replayHeader t.length ++ t) := by
+  let x := rootBlock rs ++ c ++ u
+  have len : x.length = n := by
+    rw [show x = rootBlock rs ++ c ++ u from rfl,List.length_append,List.length_append,
+      blockSize,bytes]
+  rw [show rootBlock rs ++ (c ++ (u ++ t)) = x ++ t by simp only [x,List.append_assoc]]
+  by_cases nil : t.length = 0
+  · rw [ite_eq_left nil, List.length_eq_zero_iff.mp nil,List.append_nil,
+        List.append_nil,solo x (by omega),len]
+    simp only [x,List.append_assoc]
+  · have eq : n = 65536 := by omega
+    rw [ite_eq_right nil,multi x t (by omega) (by intro e; exact nil (by rw [e]; rfl)),
+        eq,solo t (by omega)]
+    simp only [x,List.append_assoc]
+
+theorem recordWireLength (rs : Roots) (c t : Input)
+    (hc : c.length ≤ 47576) (ht : t.length ≤ 29784) :
+    (replayWire (rootBlock rs ++ (c ++ t))).length =
+      256 + c.length + t.length + if 256 + c.length + t.length ≤ 65536 then 45 else 90 := by
+  let x := rootBlock rs ++ (c ++ t)
+  have len : x.length = 256 + c.length + t.length := by
+    simp only [x,List.length_append,blockSize,Nat.add_assoc]
+  change (replayWire x).length = _
+  by_cases small : 256 + c.length + t.length ≤ 65536
+  · rw [ite_eq_left small,solo x (by omega),List.length_append,headerWidth,len,Nat.add_comm]
+  · have h : (x.take 65536).length = 65536 := by rw [List.length_take]; omega
+    have rest : (x.drop 65536).length = x.length - 65536 := List.length_drop
+    rw [ite_eq_right small,← List.take_append_drop 65536 x,multi _ _ h (by
+          intro e; rw [e,List.length_nil] at rest; omega),solo _ (by omega),
+        List.length_append,List.length_append,List.length_append,headerWidth,headerWidth,h,rest]
+    omega
+
+def recordFirst (v : Vec U8) (roots : RootArray) (c u : Slice U8) (n : Usize) :=
+  do
+    let z ← record_header v n
+    let z ← emit_roots z roots 0#usize 4#usize
+    let z ← Vec.extend_from_slice core.clone.CloneU8 z c
+    Vec.extend_from_slice core.clone.CloneU8 z u
+
+theorem recordFirstExact (roots : RootArray) (rs : Roots) (c u : Slice U8) (n : Usize)
+    (order : rootOrder roots rs) (le : n.val ≤ 65536) :
+    Writes (fun v => recordFirst v roots c u n) (45+256+c.val.length+u.val.length)
+      (replayHeader n.val ++ rootBlock rs ++ octets c.val ++ octets u.val) := by
+  have all := (((recordHeaderExact n le).seq (recordRootsExact roots rs order)).seq
+    (recordSliceExact c)).seq (recordSliceExact u)
+  simp only [recordFirst,bind_assoc] at *
+  exact all
+
+def recordLast (v : Vec U8) (t : Slice U8) : Result (Option (Vec U8)) := do
+  let b ← core.slice.Slice.is_empty t
+  if b then ok (some v)
+  else
+    let w ← record_header v (Slice.len t)
+    let z ← Vec.extend_from_slice core.clone.CloneU8 w t
+    ok (some z)
+
+theorem recordLastExact (v : Vec U8) (t : Slice U8) (le : t.val.length ≤ 29784)
+    (cap : v.val.length + 45 + t.val.length ≤ Usize.max) :
+    ∃ z, recordLast v t = ok (some z) ∧ octets z.val =
+      octets v.val ++ if t.val.length = 0 then [] else replayHeader t.val.length ++ octets t.val := by
+  by_cases nil : t.val.length = 0
+  · exact ⟨v,by simp only [recordLast,core.slice.Slice.is_empty,Slice.length,nil,
+      decide_true,bind_tc_ok,ite_true],by rw [ite_eq_left nil,List.append_nil]⟩
+  · have all := (recordHeaderExact (Slice.len t) (show t.val.length ≤ 65536 by omega)).seq
+      (recordSliceExact t)
+    obtain ⟨z,e,w⟩ := all.2 v (by omega)
+    refine ⟨z,?_,by rw [ite_eq_right nil]; exact w⟩
+    simp only [recordLast,core.slice.Slice.is_empty,Slice.length,decide_eq_false nil,bind_tc_ok,
+      Bool.false_eq_true,↓reduceIte]
+    simp only [← bind_assoc, e,bind_tc_ok]
+
+theorem recordRange (c s : Slice U8) (hc : c.val.length ≤ 47576)
+    (hs : s.val.length ≤ 29784) :
+    ∃ base total n k : Usize, 256#usize + Slice.len c = ok base ∧
+      base + Slice.len s = ok total ∧
+      (if total > 65536#usize then ok 65536#usize else ok total) = ok n ∧
+      n - base = ok k ∧
+      n.val = min (256 + c.val.length + s.val.length) 65536 ∧
+      k.val ≤ s.val.length ∧ 256 + c.val.length + k.val = n.val := by
+  have lim : 77616 ≤ Usize.max := by scalar_tac
+  obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 256#usize) (y := Slice.len c)
+      (show 256 + c.val.length ≤ Usize.max by omega))
+  change b.val = 256 + c.val.length at hb
+  obtain ⟨t,et,ht⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := b) (y := Slice.len s)
+      (show b.val + s.val.length ≤ Usize.max by omega))
+  change t.val = b.val + s.val.length at ht
+  let n := if t > 65536#usize then 65536#usize else t
+  have pick : (if t > 65536#usize then ok 65536#usize else ok t) = ok n := by
+    unfold n
+    split <;> rfl
+  have hn : n.val = min (256 + c.val.length + s.val.length) 65536 := by
+    unfold n
+    by_cases h : 65536 < t.val
+    · rw [ite_eq_left (show t > 65536#usize from h)]
+      change 65536 = _
+      omega
+    · rw [ite_eq_right (show ¬ t > 65536#usize from h)]
+      omega
+  obtain ⟨k,ek,hk,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := n) (y := b) (by omega))
+  exact ⟨b,t,n,k,eb,et,pick,ek,hn,by omega,by omega⟩
+
+theorem recordParts (v : Vec U8) (roots : RootArray) (rs : Roots) (c s : Slice U8)
+    (order : rootOrder roots rs) (hv : v.val.length = 39437)
+    (hc : c.val.length ≤ 47576) (hs : s.val.length ≤ 29784)
+    (n k : Usize) (hn : n.val = min (256 + c.val.length + s.val.length) 65536)
+    (le : k.val ≤ s.val.length) (hk : 256 + c.val.length + k.val = n.val) :
+    ∃ u t mid z, core.slice.Slice.split_at s k = ok (u,t) ∧
+      recordFirst v roots c u n = ok mid ∧ recordLast mid t = ok (some z) ∧
+      octets z.val = octets v.val ++ replayWire (rootBlock rs ++ (octets c.val ++ octets s.val)) := by
+  have lim : 117143 ≤ Usize.max := by scalar_tac
+  obtain ⟨u,t,es,hu,ht⟩ := splitCursor s k le
+  have a : u.val.length = k.val := by rw [hu,List.length_take,Nat.min_eq_left le]
+  have b : t.val.length = s.val.length - k.val := by rw [ht,List.length_drop]
+  have first := recordFirstExact roots rs c u n order (by omega)
+  obtain ⟨mid,e,m⟩ := first.2 v (by omega)
+  have width := congrArg List.length m
+  rw [List.length_append,first.1,octets,List.length_map,octets,List.length_map] at width
+  obtain ⟨z,ez,w⟩ := recordLastExact mid t (by omega) (by omega)
+  have wire := recordWireSplit rs (octets c.val) (octets u.val) (octets t.val) n.val
+    (by rw [octets,List.length_map,octets,List.length_map]; omega)
+    (by simp only [octets,List.length_map]; omega)
+    (by rw [octets,List.length_map]; omega)
+  have join : octets u.val ++ octets t.val = octets s.val := by
+    simp only [octets,← List.map_append,hu,ht,List.take_append_drop]
+  rw [join,show (octets t.val).length = t.val.length by rw [octets,List.length_map]] at wire
+  refine ⟨u,t,mid,z,es,e,ez,?_⟩
+  rw [wire,w,m,List.append_assoc]
+
+theorem appendRecordExact (v : Vec U8) (roots : RootArray) (rs : Roots) (c s : Slice U8)
+    (order : rootOrder roots rs) (hv : v.val.length = 39437)
+    (hc : c.val.length ≤ 47576) (hs : s.val.length ≤ 29784) :
+    ∃ z, append_record v roots c s = ok (some z) ∧
+      octets z.val = octets v.val ++ replayWire (rootBlock rs ++ (octets c.val ++ octets s.val)) := by
+  obtain ⟨b,t,n,k,eb,et,pick,ek,hn,le,hk⟩ := recordRange c s hc hs
+  obtain ⟨u,tail,mid,z,es,e,ez,w⟩ := recordParts v roots rs c s order hv hc hs n k hn le hk
+  have pub : Vec.len v = 39437#usize := by scalar_tac
+  have cmp : ¬ Slice.len c > 47576#usize := Nat.not_lt.mpr hc
+  have stg : ¬ Slice.len s > 29784#usize := Nat.not_lt.mpr hs
+  refine ⟨z,?_,w⟩
+  simp only [append_record,pub,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,cmp,stg,
+    eb,et,bind_tc_ok]
+  have both : (do
+      let a ← recordFirst v roots c u n
+      recordLast a tail) = ok (some z) := by simp only [e,bind_tc_ok,ez]
+  simp only [recordFirst,recordLast,bind_assoc] at both
+  split at pick <;> cases pick <;> simp only [*,↓reduceIte,bind_tc_ok]
+
+def recordArray (rs : Roots) : RootArray :=
+  Array.make 4#usize [baseArray (rs 0),baseArray (rs 1),baseArray (rs 2),baseArray (rs 3)]
+
+theorem recordArrayOrder (rs : Roots) : rootOrder (recordArray rs) rs := by
+  change List.map (fun d : Array U8 64#usize => octets d.val)
+    [baseArray (rs 0),baseArray (rs 1),baseArray (rs 2),baseArray (rs 3)] = _
+  simp only [List.map_cons,List.map_nil,baseArrayExact]
+
+def recordExtent (n : ℕ) := n + if n ≤ 65536 then 45 else 90
+def recordPayload (c s : ReplyTape) := octets c.bytes.val ++ octets s.bytes.val
+def recordSize (c s : ReplyTape) := 256 + c.bytes.val.length + s.bytes.val.length
+
+structure RecordOpen (rs : Roots) (prior : Vec U8) (c s : ReplyTape) (z : Vec U8) : Prop where
+  append : append_record prior (recordArray rs) (Vec.deref c.bytes) (Vec.deref s.bytes) = ok (some z)
+  wire : octets z.val = octets prior.val ++ replayWire (rootBlock rs ++ recordPayload c s)
+  width : z.val.length = 39437 + recordExtent (recordSize c s)
+  read : ∃ suffix v, open_replay (Vec.deref z) (Vec.deref prior) = ok (some (suffix,v)) ∧
+    Opened (Vec.deref z) (Vec.deref prior) suffix v rs (recordPayload c s)
+
+theorem openRecordExact (rs : Roots) (prior : Vec U8) (c s : ReplyTape)
+    (size : prior.val.length = 39437)
+    (hc : c.bytes.val.length ≤ 47576) (hs : s.bytes.val.length ≤ 29784) :
+    ∃ z, RecordOpen rs prior c s z := by
+  obtain ⟨z,hz,wire⟩ := appendRecordExact prior _ rs (Vec.deref c.bytes) (Vec.deref s.bytes)
+    (recordArrayOrder rs) size hc hs
+  refine ⟨z,hz,wire,?_,openReplayComplete (Vec.deref z) (Vec.deref prior) rs _ wire⟩
+  have cnt := congrArg List.length wire
+  have len := recordWireLength rs (octets c.bytes.val) (octets s.bytes.val)
+    (by rw [octets,List.length_map]; exact hc) (by rw [octets,List.length_map]; exact hs)
+  change (octets z.val).length = (octets prior.val ++
+    replayWire (rootBlock rs ++ (octets c.bytes.val ++ octets s.bytes.val))).length at cnt
+  rw [List.length_append,len] at cnt
+  simp only [octets,List.length_map,size] at cnt
+  exact cnt
+
+end
+end v13_kernel

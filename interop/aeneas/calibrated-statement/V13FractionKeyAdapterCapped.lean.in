@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped Prepared ProvingKey Client)
+open retry (RetryLimit)
+noncomputable section
+
+variable {T U P D Q V S R K : Type}
+    {small : Installer T P D Q V} {large : Installer U P D Q V} {wrap : T → U}
+    (slot : U64) (pair : P) (salt : Bytes32) (packet : D)
+    (prover : T) (account : control.Account)
+    (slots : Slice (Option (P × Bytes32 × D))) (entries : Slice (Option V)) (index : Usize)
+    (policy : Option RetryLimit) (width : Option Usize)
+    (cache : Prepared V) (client : Client S P D)
+
+theorem InstallerWrap.capped (law : InstallerWrap small large wrap) :
+    InstallerWrap (Capped.Insts.V13_kernelControlInstaller small)
+      (Capped.Insts.V13_kernelControlInstaller large) (wrapCapped wrap) := by
+  intro t i p s d
+  simp only [wrapCapped,
+    Capped.Insts.V13_kernelControlInstaller.make,law t.inner i p s d,wrapAssoc,bind_tc_ok]
+  congr 1
+  funext a
+  congr 1
+  funext b
+  split
+  · rfl
+  split
+  · rfl
+  rw [wrapAssoc]
+  congr 1
+  funext flag
+  split
+  · split
+    · rfl
+    simp only [wrapAssoc,bind_tc_ok]
+  simp only [wrapAssoc,bind_tc_ok]
+end
+end v13_kernel

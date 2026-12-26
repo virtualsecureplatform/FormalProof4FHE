@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+variable (ready : RoundInputs p src)
+
+theorem checkedSize (f : RoundChecks e p w src) :
+    (f.start e p w src).length = (Pre).length+1479*k ∧
+    StartN+4*k ≤ f.packet.dst.trials.val ∧ f.packet.dst.trials.val ≤ StartN+9*k := by
+  have afterAt : octets f.packet.dst.post.val = f.start e p w src := f.receipt.state.afterDraw
+  rw [← afterAt,octets,List.length_map,f.receipt.length,f.receipt.state.trials]
+  have lo := f.receipt.bill.low
+  have hi := f.receipt.bill.high
+  exact ⟨rfl,by omega,by omega⟩
+
+theorem evalSize (v : RoundEvaluation e p w src) :
+    v.u.dst.post.val.length = (Pre).length+1479*k+1497 ∧
+    StartN+4*(k+1) ≤ v.u.dst.trials.val ∧ v.u.dst.trials.val ≤ StartN+9*(k+1) := by
+  obtain ⟨f,u,ls,run⟩ := v
+  obtain ⟨start,low,high⟩ := checkedSize e p w src f
+  have h := run.2
+  cases h with
+  | full _ paid _ size data =>
+    have lo := paid.low
+    have hi := paid.high
+    change u.dst.post.val.length = _ ∧ StartN+4*(k+1) ≤ u.dst.trials.val ∧
+      u.dst.trials.val ≤ StartN+9*(k+1)
+    rw [data.length,size,start,data.active.trials]
+    exact ⟨by omega,by omega,by omega⟩
+
+theorem nonceSize (m : RoundNonce e p w src) :
+    m.endAt.val.length = (Pre).length+1479*k+1603 := by
+  have size := (evalSize e p w src m.eval).1
+  have run := m.mined
+  unfold minedPacket at run
+  rw [run.start.size]
+  change (octets m.eval.u.dst.post.val).length+106 = _
+  rw [octets,List.length_map,size]
+
+end
+end v13_kernel

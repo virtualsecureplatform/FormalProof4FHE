@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirConcreteV13Protocol (Pair)
+open WhirNativeFractionAuxSplit (total)
+open WhirNativeFractionLiftPackage (column)
+open WhirStageExecution (Trace)
+open WhirGkrCircuit (spec)
+open WhirOtp (Memory eval pad)
+open WhirHonestNativeSchema (blind switchBank)
+open NativeRootMessage (Digest)
+open WhirDeltaExecution (Built)
+variable (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (c : Circuit equations gates 11) (d : NativePlan)
+    (x y : Built) (l r : FracResponse) (rest : Memory → K → K)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+
+variable (tail last : Memory → K → K) (pl pr : SampledStage) (tr : Trace 186 × Trace 25)
+
+
+open WhirStageWeights (eval_append)
+open WhirOtp (eval_block eval_scaled)
+def auxiliaryColumn (p : Pair) (l r : FracResponse) (pl pr : SampledStage)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (u : SM) (v : TM) (lin : Four) : Result (Option SparseWords) := do
+  let some aux ← lanes.ledger.aux_comparisons lin l.fst l.zk l.layers.deref
+    r.fst r.zk r.layers.deref | ok none
+  let angles ← ledger_angles (pack p)
+  let some w ← lanes.ledger.pbs lin angles | ok none
+  let some m ← lanes.ledger.multiplicities lin br ks l.delta r.delta u.2 v.2 | ok none
+  let some t ← lanes.ledger.terminals lin u.1 v.1 l.pairs.deref r.pairs.deref l.layers.deref
+    r.layers.deref | ok none
+  let some g ← lanes.ledger.stage_masks lin (stageUsed 186 pl.2) (stageUsed 25 pr.2) | ok none
+  let some q ← lanes.ledger.lifts lin u v l.layers.deref | ok none
+  let o ← lanes.ledger.complete aux w m.deref t.deref g.deref q.deref
+  ok (some o)
+
+theorem auxiliaryColumnExact (u : SM) (v : TM) (angles : PbsAngles) (z : K)
+    (out : SparseWords)
+    (work : FullAux p a b c d x y l r rest tail last pl pr tr u v angles z out) :
+    auxiliaryColumn p l r pl pr (shortWeights x.1 1534#usize) (shortWeights y.1 255#usize)
+      u v (bankCell z) = ok (some out) := by
+  obtain ⟨aux,w,m,t,g,q,h,steps,canon⟩ := work.parts
+  have prev := h.previous.previous.previous
+  have data := prev.previous
+  obtain ⟨table,cost⟩ := data.publicRows.cost
+  have run := steps.run
+  rw [← canon] at run
+  simp only [auxiliaryColumn,data.execute,cost.angles,data.publicRows.run,prev.run,
+    h.previous.previous.work.exec,h.previous.work.run,h.work.run,run,bind_tc_ok]
+
+theorem sameSources {u i : SM} {v j : TM} (first : SourcePair a b u v) (second : SourcePair a b i j) :
+    i = u ∧ j = v :=
+  ⟨Result.ok.inj (second.left.symm.trans first.left),
+    Result.ok.inj (second.right.symm.trans first.right)⟩
+
+end
+end v13_kernel

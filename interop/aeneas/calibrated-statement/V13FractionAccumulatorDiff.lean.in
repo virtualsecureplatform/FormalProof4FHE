@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+def differencePass (before : Slice U64) (e : Usize) : ProductBody :=
+  fun (row,j) => accumulator.difference_loop.body accWord before e row j
+
+def deltaRow (p : Polynomial) (e : Usize) : Polynomial := fun j => readSigned p j e - p j
+
+theorem differenceWriter (read : ProductRow input p) (small : shift.val < 2048) :
+    CoefficientWriter (differencePass input shift) (deltaRow p shift) := by
+  constructor
+  · intro row t done
+    simp only [differencePass,accumulator.difference_loop.body,ite_eq_right
+      (show ¬t < 1024#usize by scalar_tac)]
+  intro t k pos
+  obtain ⟨u,neg,go,h,matchAt⟩ := shiftAt p small pos
+  obtain ⟨l,src,_,lhs⟩ := read.read (k := ⟨u.val,h⟩) (i := u) rfl
+  obtain ⟨r,dst,_,rhs⟩ := read.read pos
+  obtain ⟨w,sign,eq⟩ := accSign neg lhs
+  obtain ⟨z,sub,val⟩ := accSub (eq.trans matchAt.symm) rhs
+  refine ⟨z,val,fun row => ?_⟩
+  simp only [differencePass,accumulator.difference_loop.body,
+    ite_eq_left (show t < 1024#usize by scalar_tac),go,src,bind_tc_ok,placeAndAdvance]
+  cases neg
+  · rw [show l = w from Result.ok.inj sign]
+    simp only [Bool.false_eq_true,↓reduceIte,dst,sub,bind_tc_ok]
+  · simp only [↓reduceIte] at sign ⊢
+    simp only [sign,bind_tc_ok,dst,sub]
+
+theorem differenceWritten (read : ProductRow input p) (small : shift.val < 2048)
+    (room : digit.val.length = 1024) :
+    ∃ out, accumulator.difference accWord input shift digit = ok out ∧
+      WriterLoop (differencePass input shift) (digit,0#usize) out 1024 ∧
+      ProductRow out (deltaRow p shift) :=
+  (differenceWriter read small).writes room
+
+end
+end v13_kernel

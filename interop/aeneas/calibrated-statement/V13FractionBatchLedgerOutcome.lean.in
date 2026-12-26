@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open scoped Classical
+open batch_client (BatchState)
+open device.Port.Insts (V13_kernelClockEndpoint)
+open resources (ResourceWeights)
+noncomputable section
+
+variable {T : Type} {n : ℕ}
+    (key : Trusted) (Q : Type) (inspect : Q → Trusted → BatchState)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {last : BatchState} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n BatchState)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (dest : DirectPort T)
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "P" => batchMachine Q inspect
+local notation "Start" => batchBegin input
+/-- One snapshot, one work measurement and one trace for every
+partition of the same advances. Rates can be selected afterwards. -/
+def BatchOutcome (last : BatchState) (y : Sessions n) (b rem : U128) (prv final : T)
+    (history : List (MachineEntry n BatchState)) (closed : Bool) (w : ServiceWork)
+    (report : RemoteWork) (width : Usize) (extra : List Bytes32) : Prop :=
+  let entropy := saltStream seq ++ extra
+  let mem := (D).liveMemory y (tickets c.small (tried y) 0#u64 final) (rest ++ extra)
+    ⟨rem,closed,w⟩
+  let initial := freshDevice 0#u64 prv entropy b width
+  let out := (savedMemory 0#u64 mem).owners.direct.arrays.device
+  let reply := resumeAt closed last
+  let work := machineCharge Bytes history 0 0
+  ∃! q, deviceSnapshot out = ok (some q) ∧ q.slots = width ∧ q.remote = report ∧
+    ∃! bill, c.measuredDevice ops Start 0#u64 budget prv entropy b width source P =
+        ok ((reply,bill),out) ∧
+      bill.ticks.toCounts = billTicks Ticks.zero history 0 0 ∧
+      (∀ asks : List U128, sessionHorizon (requestedFuel asks) = budget → ∃! next,
+        c.batchSession input Q inspect ops prv entropy b width source (Ntt) fft scratch asks
+          blind switch = ok (.Ready (some next,out)) ∧
+        next.state = reply ∧ next.receipt = bill ∧ AtHorizon (requestedFuel asks) next ∧
+        next.status = ok (ledgerStatus next)) ∧
+      ∃ payload events finish checks, embed finish = final ∧
+        c.auditHost maker (clockedSchedule key Impl budget.val) history.length Start
+          (c.liveMemory Fresh (tickets c.small (fun _ => false) 0#u64 prv) entropy
+            ⟨b,false,emptyMeter⟩) = ok ((last,mem),checks) ∧
+        c.PortReport ops Start budget reply source P initial out bill payload ∧
+        CalibratedMeasurement input work w report bill payload ∧
+        ReachedUsage c tmp dst m which ops spec checks first finish events
+          (savedMemory 0#u64 mem).owners.view q ∧
+        ∀ rates : ResourceWeights,
+          BatchPrices input bill payload q rates
+            (batchControllerUsed Q inspect input bill payload (Bound) budget.val initial reply) ∧
+          (LengthsAvailable payload →
+            ∃! quote, BatchSessionPrice input bill payload q rates quote ∧
+              DispatchUsage c tmp dst m which ops spec checks first finish events
+                (savedMemory 0#u64 mem).owners.view q rates quote)
+end
+end v13_kernel

@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+variable {v : body.Fields} {plan : WhirHonestStreamDesign.Request}
+    {price : SenderBill} {ids : WhirHonestChain.Nonces} {trials : ℕ}
+
+theorem DecodedAt.frames (h : DecodedAt v plan) :
+    (decodeAll (octets v.prefix.val)).isSome = true := by
+  obtain ⟨i,k,hit⟩ := h
+  unfold decodeFields at hit
+  obtain ⟨prior,ok,_⟩ := Option.map_eq_some_iff.mp hit
+  have decoded : decodeAll (octets v.prefix.val) = some prior.frames :=
+    (TranscriptFrame.decodeAll_eq_some_iff _ _).mpr
+      ⟨prior.valid,(gapExact _ _).mp ok⟩
+  rw [decoded]
+  rfl
+
+theorem PayloadCost.serialize (h : PayloadCost v plan price ids trials) (capacity : Usize) :
+    ∃ out, transport.fields_bytes v capacity = ok (some out) ∧
+      ProperTransfer (Vec.deref out) v ∧ 100140 ≤ out.val.length := by
+  have room : 532009 ≤ Usize.max := by scalar_tac
+  obtain ⟨o,run,ok,bytes⟩ := wireSerialize v capacity (h.size.2.trans room)
+  rw [h.read.frames] at ok
+  cases o with
+  | none => contradiction
+  | some out =>
+    have spelling := bytes out rfl
+    have len := congrArg List.length spelling
+    rw [octets,List.length_map] at len
+    exact ⟨out,run,⟨len.le.trans h.size.2,spelling⟩,h.size.1.trans len.ge⟩
+
+theorem PayloadCost.transfer (h : PayloadCost v plan price ids trials) (capacity : Usize)
+    (out : OutputWords) :
+    ∃ data, transport.fields_bytes v capacity = ok (some data) ∧
+      ProperTransfer (Vec.deref data) v ∧
+      transport.response out (Vec.deref v.prefix) out (Vec.deref data) = ok (some v.body) := by
+  obtain ⟨data,run,proper,_⟩ := h.serialize capacity
+  refine ⟨data,run,proper,?_⟩
+  rw [wireTyped _ _ _ _ _ proper,flagYes (show ExactEnvelope out (Vec.deref v.prefix) out v
+      from ⟨rfl,rfl⟩),ite_eq_left rfl]
+
+end
+end v13_kernel

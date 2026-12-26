@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirMultiProof (Quartic quartic header ext)
+open WhirGoldFour (basis)
+open WhirCosetEvaluation (value domain addr)
+open WhirClaimWords (encode)
+
+open WhirNativeFractionExtension (lane project)
+open WhirNativeFractionExtensionCode (code commit fee measure)
+open WhirHonestRootProgram (computed)
+open WhirHonestAdaptivePlan (cost)
+open WhirNativeFractionRootMeter (meter)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) (w : World)
+
+def rowTransformBudget (b k d : ℕ) (butterflies differencesPaid : ℕ) : Prop :=
+  4 * denseSlots (b+k) = butterflies ∧ 4 * differences (2^d) d 1 = differencesPaid
+
+def extensionPrice (b k : ℕ) : SenderBill :=
+  ⟨2^(b+1)-1,fee b k id,fee b k (fun _ => 64),fee b k (fun n => 1+(42+n)/136)⟩
+
+def extensionInput (p : PackedWords) (i : Usize) (l : Fin 4) : Result U64 := do
+  let x ← Array.index_usize p i
+  ok (item4 x l)
+
+structure ExtensionWork (p : PackedWords) : Prop where
+  read : ∀ i : Usize, ∀ h : i.val < 2^d, ∀ l, extensionInput p i l =
+    ok (rowInput d (lane a l) ⟨i.val,h⟩)
+  transforms : ∃ slots : Fin 4 → ℕ,
+    (∀ l, runRow (fft l) d (b+k) fit bits (lane a l) =
+      ok (fftCell d (b+k) (lane a l),slots l)) ∧
+    (∑ l, slots l) ≤ 4 * denseSlots (b+k)
+  opens : extensionCells fft b k d fit bits a = code b k d a
+  root : WhirHonestAdaptivePlan.value (commit b k d r.val a) w = extensionTree fft b k d r fit bits a w
+  hashes : SenderBill.trees w (commit b k d r.val a) = extensionPrice b k
+  absorbed : meter w (fun n => 42+n) (commit b k d r.val a) = fee b k (fun n => 42+n)
+
+theorem extensionWork (height : b ≤ 19) {p : PackedWords} (input : sumCells p a (2^d)) :
+    ExtensionWork fft b k d r fit bits a w p := by
+  refine ⟨?_,?_,extensionCellsExact _ _ _ _ _ _ _,extensionTreeExact _ _ _ _ _ _ _ _ _ height,
+    ?_,measure _ _ _ _ _ _ _⟩
+  · intro i hi l
+    unfold extensionInput
+    rw [input i hi]
+    change ok (item4 (bankCell (a i.val)) l) = _
+    simp only [item4,bankCell,List.getElem_ofFn]
+    rfl
+  · have h (l : Fin 4) := runRowExact (fft l) d (b+k) fit bits (lane a l)
+    choose slots run cap using h
+    refine ⟨slots,run,?_⟩
+    calc
+      _ ≤ ∑ _ : Fin 4, denseSlots (b+k) := Finset.sum_le_sum fun i _ => cap i
+      _ = _ := by rw [Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul]
+  · have h : cost (commit b k d r.val a) w = 2^(b+1)-1 :=
+      (computed w (fun i => ext aux r.val i) (code b k d a) b).2
+    simp only [SenderBill.trees,h,WhirNativeFractionExtensionCode.measure,extensionPrice]
+
+end
+end v13_kernel

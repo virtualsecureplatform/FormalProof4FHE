@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirHonestSiblings (Shape Layer)
+open WhirNativeFractionPath (pathBound)
+open WhirNativeFractionSentShape (Usable copies)
+noncomputable section
+
+variable {A : Type} {data actual pre : Vec A} {i : Usize} {ids : Ids} {xs : List Usize}
+    {v : A} {T depth : Usize} {draws : Array Usize T} {ps : NodePlan}
+    {w : World} {short : depth.val ≤ 15} {cp : core.marker.Copy A}
+    {cells : ℕ → A} {leaves : Layer} {nodes : AuthLayer}
+
+theorem returnedPlan (positive : 0 < T.val) (small : depth.val ≤ 15)
+    (layout : makePlan depth draws = ok (ids,ps))
+    (indices : ∀ i ∈ ids.val, i.val < 2^depth.val) :
+    Usable depth.val T.val (locationsOf ids) ∧ PathWork depth ids ps := by
+  obtain ⟨v,n,info⟩ := distinctWork draws
+  simp only [makePlan,info.run,bind_tc_ok] at layout
+  obtain ⟨p,found,eq⟩ := (returnedBind ..).mp layout
+  cases eq
+  have sorted : (locationsOf ids).Pairwise (· < ·) := by
+    rw [info.exact,← NativeIndexRequest.distinct_eq_mergeSort]
+    exact List.Pairwise.imp (fun h => lt_of_le_of_ne h.1 h.2)
+      ((NativeIndexRequest.distinct_sorted _).and (NativeIndexRequest.distinct_nodup _))
+  have nonempty : locationsOf ids ≠ [] := by
+    rw [info.exact,← NativeIndexRequest.distinct_eq_mergeSort]
+    have lt : 0 < (rawIndices draws).length := by
+      rw [rawIndices,List.length_map,Array.length_eq]
+      exact positive
+    have mem := (NativeIndexRequest.mem_distinct (rawIndices draws) _).mpr (List.getElem_mem lt)
+    intro empty
+    rw [empty] at mem
+    contradiction
+  have shape : Shape depth.val (locationsOf ids) := by
+    refine ⟨by omega,nonempty,sorted,?_⟩
+    intro i h
+    obtain ⟨j,inside,rfl⟩ := List.mem_map.mp h
+    exact indices j inside
+  obtain ⟨q,work⟩ := pathWork depth ids small shape
+  rw [work.run] at found
+  cases found
+  exact ⟨⟨shape,by rw [locationsOf,List.length_map]; exact info.cap⟩,work⟩
+end
+end v13_kernel

@@ -1,0 +1,112 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p)))
+local notation "Running" => ScheduledRun key (projectedCode (RustMachine.direct (ArrayMachine.view p))) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p))) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+
+variable (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (law : DirectPort.Refines (installerPort maker widthOf) dest)
+    (fixed : BankInvariant maker widthOf)
+    (enough : ∀ x, widthOf prv = some x → n ≤ x.val)
+local notation "Program" => directSchedule key k (RustMachine.direct (ArrayMachine.view p))
+
+variable (budget : U128)
+
+variable (input : Slice U8)
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr dest)
+
+variable (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (sameKey : c.trusted = key)
+
+open traffic (Measurement)
+variable {start finish : Device T} {receipt piece : Measurement} {events : List PayloadStep}
+    {rs : Receipts} {r : clock.Ticks} (extra : U128)
+
+
+variable {coins : WhirConcreteV13Key.Coins}
+    (generated : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+/-- The chosen execution prefix is shared across key representations,
+worker orders, scratch policies and retry limits. -/
+def LaunchCut (b rem : U128) (prv : T) (state : S) (history : List (MachineEntry n S))
+    (w : ServiceWork) (report : RemoteWork) :=
+  ∃ early late s z r out stop u events issues remote last i j,
+    early ++ late = history ∧
+    ScheduledRun key Impl D maker early.length state Fresh b prv early s z r out stop ∧
+    HostExecution D maker (clockedSchedule key Impl budget.val) b prv early.length state
+      (machineEvents early) s z r out stop u events issues ∧
+    AllClientAccepts D (machineEvents early) z ∧ DeliveryTotals events ∧
+    MachineInvoice early b r u remote ∧ PhaseCharges late remote report u w r rem ∧
+    TimeReceipt key Impl Bytes budget.val early s stop u remote last i j ∧
+    (∀ e ∈ early, ReachedDirect key p.view.direct budget.val e) ∧
+    ∀ (retry : U64) (blind switch : Slice ProductPair), CoefficientKey c.trusted.key blind switch →
+      LaunchWork c slots retry blind switch u events ∧
+      ∀ fft scratch, LaunchReturn key p c maker state s z b r prv out early stop u slots seq
+        ((D).consumedSalts (machineEvents late) ++ rest) tmp dst m which first embed
+        remote ops spec retry dest last i j budget input arr source blind switch fft scratch
+
+include generated in
+theorem MeasuredCut.launch
+    (cut : MeasuredCut key p c maker slots seq rest tmp dst m which first embed ops spec dest budget
+      input arr source b rem prv state history w report) :
+    LaunchCut key p c maker slots seq rest tmp dst m which first embed ops spec dest budget
+      input arr source b rem prv state history w report := by
+  obtain ⟨early,late,s,z,r,out,stop,u,events,issues,remote,endAt,i,j,pre,path,clock,valid,totals,
+    cost,phase,elapsed,reached,tickets⟩ := cut
+  refine ⟨early,late,s,z,r,out,stop,u,events,issues,remote,endAt,i,j,pre,path,clock,valid,totals,
+    cost,phase,elapsed,reached,?_⟩
+  intro cap blind switch read
+  refine ⟨clock.launch c maker slots _ cap blind switch read,?_⟩
+  intro fft scratch
+  exact (tickets cap).launch key p c maker slots seq _ tmp dst m which first embed ops spec
+    cap dest budget input arr source generated blind switch read fft scratch
+end
+end v13_kernel

@@ -224,8 +224,11 @@ theorem equal (T : Choice) (s : Ks) (d : offer) (h : Covers k d s (T s)) :
 
 theorem error_unit (T : Choice) (s : Ks) (d : offer) :
     |law k mark s d - law k (outside k T) s d| ≤ 1 := by
-  have h (Z : Move) : law k Z s d ∈ Set.Icc (0:ℝ) 1 :=
-    ⟨ENNReal.toReal_nonneg,ENNReal.toReal_mono ENNReal.one_ne_top probOutput_le_one⟩
+  have h (Z : Move) : law k Z s d ∈ Set.Icc (0:ℝ) 1 := by
+    refine ⟨ENNReal.toReal_nonneg,?_⟩
+    apply ENNReal.toReal_le_of_le_ofReal (by norm_num)
+    rw [ENNReal.ofReal_one]
+    exact probOutput_le_one
   exact abs_sub_le_iff.mpr ⟨sub_le_self _ (h _).1 |>.trans (h _).2,
     sub_le_self _ (h _).1 |>.trans (h _).2⟩
 

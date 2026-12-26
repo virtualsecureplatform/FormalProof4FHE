@@ -71,7 +71,7 @@ theorem split_change (s : Bits d) (b : Bits (n-d)) (a T : Raw) :
       𝔼 B : Out, sensitivity g p D e χ (extra g p e b B + a) (restrictShift g p e b T) s := by
   rw [normalize]
   simp only [sensitivity, split_score g p e, Finset.expect_sub_distrib]
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x - _) ?_
   refine Finset.expect_congr rfl fun B _ ↦ ?_
   have hz (v : Fin M → ZMod q) : pad e (0,v) = (0,v) := by
     refine Prod.ext ?_ rfl

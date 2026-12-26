@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open scoped Classical
+open WhirHonestNativeStage (Stage branch active)
+open WhirLookupRegistration (Setup)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestEntries (Input)
+open WhirOtp (Memory)
+open NativeRootMessage (Digest)
+noncomputable section
+
+theorem fullActiveCells {s : Setup} (x : Input s)
+    (full : ∀ i, x.logical i = 2^(s.layers+1)) :
+    (activeCells x).card = s.keys.length * 2^(s.layers+1) := by
+  have eq : activeCells x = Finset.univ := by
+    ext c
+    rw [activeCells,Finset.mem_filter,lookupActive,full]
+    exact and_iff_left (FlatMatrixFold.index _ c.2).isLt
+  rw [eq,Finset.card_univ,Fintype.card_prod,Fintype.card_fin,
+    Fintype.card_congr (FlatMatrixFold.index _),Fintype.card_fin]
+
+def stageEntries {s : Setup} {c : WhirGkrLayout.Chain s equations gates}
+    {d : WhirGkrTerminal.Data s} {r : ℕ} (u : Stage c d r) (tail : Memory) : Input s :=
+  WhirHonestPointers.input (WhirHonestRegisteredPlan.plan (branch u) _ tail (active u))
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bound : WhirHonestNativeSources.Bound t p.1 p.2 a b) (v : Pads)
+
+def rotationEntries := stageEntries (WhirHonestNativeStagePair.rotation t p.1 p.2 a b bound) (v 1)
+def switchingEntries := stageEntries (WhirHonestNativeStagePair.switching t p.1 p.2 a b bound) (v 2)
+
+local notation "L" => rotationEntries t p a b bound v
+local notation "R" => switchingEntries t p a b bound v
+
+theorem nativeLookupSize :
+    (activeCells L).card = 37748736 ∧ (activeCells R).card = 26624 := by
+  have left := fullActiveCells L (fun _ => rfl)
+  have right := fullActiveCells R (fun _ => rfl)
+  simp only [WhirHonestNativeLookup.br,WhirHonestNativeLookup.ks,
+    WhirHonestNativeLookup.keys,List.length_ofFn] at left right
+  exact ⟨left,right⟩
+
+theorem nativeLookupChunks :
+    ∃ l r : Slice U16, binAddresses [l] = lookupBins L ∧ binAddresses [r] = lookupBins R := by
+  obtain ⟨l,hl⟩ := lookupChunkExists L
+    ((WhirHonestNativeLookup.brHeight _).trans (by decide)) (by
+      simp only [WhirHonestNativeLookup.br,WhirHonestNativeLookup.keys,List.length_ofFn]
+      change 37748736 ≤ Usize.max
+      scalar_tac)
+  obtain ⟨r,hr⟩ := lookupChunkExists R
+    ((WhirHonestNativeLookup.ksHeight _).trans (by decide)) (by
+      simp only [WhirHonestNativeLookup.ks,WhirHonestNativeLookup.keys,List.length_ofFn]
+      change 26624 ≤ Usize.max
+      scalar_tac)
+  exact ⟨l,r,hl,hr⟩
+
+theorem nativeMultiplicityWork (l r : BinChunks) (lw rw0 : Usize)
+    (hl : lw.val = WhirLookupLayout.length (WhirHonestNativeLookup.keys WhirHonestNativeComparisons.br))
+    (hr : rw0.val = WhirLookupLayout.length (WhirHonestNativeLookup.keys WhirHonestNativeComparisons.ks))
+    (tl : (binAddresses l).Perm (lookupBins L)) (tr : (binAddresses r).Perm (lookupBins R)) :
+    MultiplicityWork L (v 0) 0#usize lw l (lw.val + 37748736) ∧
+    MultiplicityWork R (v 0) 21504#usize rw0 r (rw0.val + 26624) ∧
+    lw.val + 37748736 + (rw0.val + 26624) ≤ 37782273 := by
+  have bl : lw.val ≤ 6146 := hl.trans_le (WhirHonestNativeLookup.brHeight _)
+  have brt : rw0.val ≤ 767 := hr.trans_le (WhirHonestNativeLookup.ksHeight _)
+  obtain ⟨al,ar⟩ := nativeLookupSize t p a b bound v
+  refine ⟨?_,?_,by omega⟩
+  · rw [← al]
+    exact multiplicityExact L (v 0) 0#usize lw l rfl hl (by change 0 + lw.val ≤ _; omega) tl
+  · rw [← ar]
+    exact multiplicityExact R (v 0) 21504#usize rw0 r rfl hr (by change 21504 + rw0.val ≤ _; omega) tr
+
+end
+end v13_kernel

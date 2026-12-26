@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open Aeneas.Std.alloc.vec (Vec)
+variable (m : Cmd Submitted) (msg : Submitted)
+
+def ServiceConfig.wire :=
+  wireBackend c.x.2 c.ha c.hg c.small (c.verifiers z)
+
+theorem ServiceConfig.wireCall :
+    dispatch (c.wire z) TrustedAt b Image j s m =
+      dispatch Driver TrustedAt b Image j s (wireCommand m) :=
+  wireDispatch c.x.2 c.ha c.hg c.small Db s TrustedAt b m j Image
+
+def ServiceConfig.wireCanonical :=
+  ∃ a, ProperTransfer msg.fields a ∧ c.canonicalAt z i ⟨msg.inputs,msg.output,a⟩
+
+theorem ServiceConfig.wireAccepted (known : c.consistent z) (out : Slice Stored)
+    (call : dispatch (c.wire z) TrustedAt b Image j s (.Submit msg) =
+      ok (some (.Decision true),r,out)) :
+    (∃ k : Fin n, j.val = k.val ∧ c.wireCanonical z k msg) ∧
+      r.val + 110580000000001 = b.val ∧ out = Image := by
+  rw [c.wireCall] at call
+  obtain ⟨⟨k,hk,good⟩,debit,last⟩ :=
+    c.acceptedDispatch z j b r s msg.project known out call
+  refine ⟨⟨k,hk,?_⟩,debit,last⟩
+  have dup := good
+  obtain ⟨p,_,_,_,_,matchP,_⟩ := dup
+  obtain ⟨a,proper,same⟩ := msg.projectMatch p matchP
+  exact ⟨a,proper,same ▸ good⟩
+
+end
+end v13_kernel

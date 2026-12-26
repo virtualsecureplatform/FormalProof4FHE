@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+variable (eta : K)
+
+variable (a : Row → Four) (m : Array U64 16#usize) (j : Usize)
+local notation "DecodedRows" => (fun r : Row => Representation.read scalarRep (a r))
+local notation "RowBlock" => mixedBlock eta DecodedRows (authMaskWords m)
+local notation "ReadColumn" => whir_column whirField whirMix () (mixPowers eta)
+
+def maskWord (s t : Fin 4) :=
+  getArray id m (⟨4*s.val + t.val,by change 4*s.val+t.val < 16;omega⟩)
+
+def leafMaskColumn (t : Fin 4) : Four :=
+  Array.make 4#usize [maskWord m 0 t,maskWord m 1 t,maskWord m 2 t,maskWord m 3 t]
+
+theorem leafMaskColumnEq (t : Fin 4) :
+    fromColumn (leafMaskColumn m t) = extValue (fun r => authMaskWords m r t) := by
+  apply congrArg basis.equivFun.symm
+  funext i
+  fin_cases i <;> rfl
+
+theorem mixedRow (t : Fin 4) :
+    ReadColumn (item4 (a 0) t) (item4 (a 1) t) (item4 (a 2) t) (item4 (a 3) t) (leafMaskColumn m t) =
+      ok (bankCell (RowBlock t)) := by
+  rw [mixColumnRaw,leafMaskColumnEq]
+  rfl
+
+def columnInput := do
+  let i ← Array.index_usize m j
+  let u ← 4#usize + j
+  let b ← Array.index_usize m u
+  let v ← 8#usize + j
+  let c ← Array.index_usize m v
+  let w ← 12#usize + j
+  let d ← Array.index_usize m w
+  ok (Array.make 4#usize [i,b,c,d])
+
+theorem loadMask (t : Fin 4) (eq : j.val = t.val) :
+    columnInput m j = ok (leafMaskColumn m t) := by
+  have h := t.isLt
+  obtain ⟨u,e,uv⟩ := fracOffset 4#usize j (by change 4+j.val ≤ _;omega)
+  obtain ⟨v,f,vv⟩ := fracOffset 8#usize j (by change 8+j.val ≤ _;omega)
+  obtain ⟨w,g,wv⟩ := fracOffset 12#usize j (by change 12+j.val ≤ _;omega)
+  change u.val = 4+j.val at uv
+  change v.val = 8+j.val at vv
+  change w.val = 12+j.val at wv
+  simp only [columnInput,e,f,g,bind_tc_ok,verifyAccess j m (by change j.val < 16;omega),
+    verifyAccess u m (by change u.val < 16;omega),verifyAccess v m (by change v.val < 16;omega),
+    verifyAccess w m (by change w.val < 16;omega),leafMaskColumn,maskWord,getArray,uv,vv,wv,eq]
+  simp only [show 4*(0:Fin 4).val=0 by rfl,Nat.zero_add]
+  rfl
+
+end
+end v13_kernel

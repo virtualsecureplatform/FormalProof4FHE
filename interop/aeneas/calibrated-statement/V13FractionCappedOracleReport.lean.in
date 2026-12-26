@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork OracleWork Volume WorkBound)
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (w : ServiceWork) (retry : U64) (fees : OracleWork)
+    {v : Volume} {x y : U128}
+
+set_option maxRecDepth 4096 in
+theorem BudgetFits.capped (h : BudgetFits w) :
+    ∃ result, CappedReport w retry result := by
+  obtain ⟨bill,report⟩ := h.oracle w retry
+  obtain ⟨calls,ins,outs,pads⟩ := report.size w retry bill h
+  obtain ⟨c,start,cs,cn⟩ :=
+    h.allowance w 1052699#u128 2105390#u128 0#u128 7336#u128 (by decide)
+  obtain ⟨inp,inRun,inSize,inPaid⟩ :=
+    h.allowance w 921957270#u128 1074661582#u128 0#u128 3357949#u128 (by decide)
+  obtain ⟨out,outRun,outSize,outPaid⟩ :=
+    h.allowance w 67372736#u128 134744960#u128 0#u128 443928#u128 (by decide)
+  obtain ⟨pad,padRun,padSize,padPaid⟩ :=
+    h.allowance w 6826040#u128 8939612#u128 0#u128 29446#u128 (by decide)
+  obtain ⟨_,n,a,b,commands⟩ := h.fixed w c bill.commands cs calls
+  obtain ⟨_,x,d,f,xi⟩ := costCarry h.sent inSize ins
+  obtain ⟨_,y,g,j,yo⟩ := costCarry h.returned outSize outs
+  obtain ⟨_,z,k,l,zp⟩ := costCarry h.padded padSize pads
+  obtain ⟨fields,m,fm⟩ := h.amount w 532009#u128 (by decide)
+  obtain ⟨salts,p,sp⟩ := h.amount w 32#u128 (by decide)
+  refine ⟨⟨n,x,y,z,bill.nonce_tests,bill.scalar_trials,fields,salts⟩,?_,?_⟩
+  · simp only [ServiceWork.capped_bound,report.run,start,checkerDomain.1,checkerDomain.2,
+      inRun,outRun,padRun,bind_tc_ok,a,b,d,f,g,j,k,l,m,p]
+  · simp only [WorkBound.model,commands,xi,yo,zp,fm,sp,cn,inPaid,outPaid,padPaid,
+      report.commands,report.input,report.output,report.blocks,report.tests,report.trials,
+      report.starts]
+    rfl
+end
+end v13_kernel

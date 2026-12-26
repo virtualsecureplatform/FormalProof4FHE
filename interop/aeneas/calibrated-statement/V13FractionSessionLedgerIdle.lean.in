@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+open WhirConcreteV13Protocol (Pair)
+open retained (RegisteredSubmission)
+variable (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (binding : commitments.BoundKey) (msg : retained.Pair) (d : Domain)
+    (cmd : Command retained.Pair RegisteredSubmission)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (tied : binding = savedGroups c.trusted)
+
+
+open ledger (Ledger RunStatus)
+variable (book : Ledger S) (ask grant : U128) (horizon : U128)
+    (fit : book.receipt.ticks.toCounts.total ≤ book.fuel.val)
+def ServiceConfig.advanceSession :=
+  Ledger.advance (c.deviceStorage ops) source (spongeRaw ops)
+    (instructionSource p.code) p.inspector p.resume.callbacks book start ask
+
+def ServiceConfig.loadedAdvance :=
+  Ledger.advance (c.loadedStorage ops bs sw engine fft scratch binding) source (spongeRaw ops)
+    (instructionSource p.code) p.inspector p.resume.callbacks book start ask
+
+include spec loaded tied in
+theorem ServiceConfig.loadedAdvanceExact :
+    c.loadedAdvance ops source p start bs sw engine fft scratch binding book ask =
+      c.advanceSession ops source p start book ask := by
+  have live := fun s k => c.loadedPortExact ops spec s k source p start bs sw engine fft scratch
+    binding loaded tied
+  unfold loadedMeasurePort measurePort at live
+  simp only [loadedAdvance,advanceSession,Ledger.advance,live]
+
+include fit in
+theorem ServiceConfig.advanceIdle
+    (idle : ask.val = 0 ∨ ¬ ledgerStatus book = .Running) :
+    c.advanceSession ops source p start book ask = ok (some book,start) := by
+  obtain ⟨x,granted,val⟩ := grantedSteps book ask fit
+  have none : x = 0#u128 := UScalar.eq_of_val_eq (val.trans ((reservedZero book ask fit).mpr idle))
+  rw [advanceSession,Ledger.advance,granted,none,bind_tc_ok]
+  rfl
+end
+end v13_kernel

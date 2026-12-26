@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirStageWeights (blind)
+open WhirMultiplicity (Registration vector)
+open WhirInstanceFrame (weighted)
+open WhirSharedSumcheck (dot)
+open WhirNativeFractionShortWeight (pad blindBasis gap)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionOpeningPrice (short products)
+
+/-- A short call either leaves the accumulator alone in a gap or
+executes one multiply-add with a prefix coefficient or a basis word. -/
+def ShortCall (r : Registration) (s : Fin 4) (n off i : Usize) (acc p : K) :=
+  let actual := lanes.opening.add_short (bankCell acc) (bankCell p) (shortWeights r n) off i
+  let value := vector r s i.val
+  let work := short n.val off.val i.val
+  (work = 0 ∧ value = 0 ∧ actual = ok (bankCell acc)) ∨
+    (work = 1 ∧ actual = lanes.gate_product (bankCell p) (bankCell value) (bankCell acc))
+
+theorem shortCall (r : Registration) (s : Fin 4) (n off i : Usize) (acc p : K)
+    (len : n.val = r.length) (slot : off.val = blind s)
+    (sep : n.val + 4 ≤ off.val) (bound : off.val + 4 ≤ 32768) :
+    ShortCall r s n off i acc p := by
+  have h := openingShort acc p r s n off i len slot sep bound
+  unfold ShortCall
+  dsimp only
+  rw [h,openingMul]
+  by_cases active : i.val < n.val+4 ∨ off.val ≤ i.val ∧ i.val < off.val+4
+  · exact Or.inr ⟨by unfold short; split_ifs <;> omega,rfl⟩
+  · have eq := gap r s i.val (by omega) (by omega)
+    rw [eq,mul_zero,zero_add]
+    exact Or.inl ⟨by unfold short; split_ifs <;> omega,rfl,rfl⟩
+
+variable (beta : K) (a : ℕ → K) (br ks : Registration) (g : ℕ → K) (m : Memory)
+local notation "LeftV" => shortWeights br 1534#usize
+local notation "RightV" => shortWeights ks 255#usize
+local notation "Mask" => bankMemory m 131072#usize
+local notation "Q" => bankCell beta
+local notation "B2" => bankCell (beta*beta)
+local notation "B3" => bankCell (beta*beta*beta)
+
+local notation "Total" => combinedAt beta a br ks g
+local notation "Form" => openingSum beta a br ks g m
+local notation "Step" => openingBody beta br ks g m
+local notation "Output" => (some (bankCell (Form 32768)),lookupWeights Total)
+local notation "State" => openingState beta a br ks g m
+
+structure BatchCharge : Prop where
+  work : OpeningBatch beta a br ks g m
+  entries : ∀ i : Usize, i.val < 32768 →
+    (∃ j, Step (State i) = ok (cont (State j)) ∧ j.val = i.val+1) ∧
+    (∀ acc, ShortCall br 1 1534#usize 32268#usize i acc beta) ∧
+    (∀ acc, ShortCall ks 2 255#usize 32272#usize i acc (beta*beta))
+  calls : 2 + ∑ i ∈ Finset.range 32768, WhirNativeFractionOpeningPrice.entry i = 67343
+
+theorem batchCharge (hl : br.length = 1534) (hr : ks.length = 255) :
+    BatchCharge beta a br ks g m := by
+  exact ⟨openingBatch beta a br ks g m hl hr,fun i lt =>
+    ⟨openingEntry beta a br ks g m hl hr i lt,
+     fun acc => shortCall br 1 _ _ i acc beta hl.symm (by decide) (by decide) (by decide),
+     fun acc => shortCall ks 2 _ _ i acc _ hr.symm (by decide) (by decide) (by decide)⟩,products⟩
+
+end
+end v13_kernel

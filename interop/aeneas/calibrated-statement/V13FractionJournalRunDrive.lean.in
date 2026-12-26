@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open batch_client (BatchState)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prover : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+    (advice : Slice U8) (finish : Device T) (book : Ledger S) (offered : ℕ)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "All" => ServiceConfig.allMeasurements c ops state source p (First)
+local notation "Known" => ServiceConfig.consistentLedger c ops state source p (First)
+
+abbrev JournalAction (S T : Type) :=
+  Journal S → DeviceOwner → T → Unit → U128 → Result ((RunStatus × Device T) × Journal S)
+
+/-- Feed the returned storage and private source into the next grant.
+The empty result records a missing source between calls. -/
+def journalRequests (act : JournalAction S T) :
+    List U128 → Device T → Journal S → Result (Option (Journal S × Device T))
+  | [],port,j => ok (some (j,port))
+  | k::ks,port,j => do
+    match port.«private» with
+    | none => ok none
+    | some stream =>
+      let ((_,out),next) ← act j port.store stream () k
+      journalRequests act ks out next
+
+def ServiceConfig.journalAction (groups : commitments.BoundKey) : JournalAction S T :=
+  Journal.advance (c.loadedStorage ops bs sw engine fft scratch groups) source (spongeRaw ops)
+    (instructionSource p.code) p.inspector p.resume.callbacks
+
+def ServiceConfig.openJournal (initial : Journal S) (left right : Slice ProductPair) :=
+  c.withKey engine left right fun x y => do
+    let (groups,owner) ← openRegistry ops limit prover entropy balance width x y fft scratch
+    journalRequests (c.journalAction ops source p x y engine fft scratch groups) asks owner initial
+
+def ServiceConfig.playJournal (left right : Slice ProductPair) := do
+  let initial ← Journal.new advice state
+  c.openJournal ops limit prover entropy balance width source p engine fft scratch asks
+    initial left right
+end
+end v13_kernel

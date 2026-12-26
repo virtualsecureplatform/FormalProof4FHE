@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State)
+open WhirProofLoop (challenges post advance)
+open WhirProofRounds (exchange)
+open WhirNativeFractionVerifyPhase (phase validated)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+
+variable {D S : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {live : LiveXof D S} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {N T H : Usize} (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+    (r : U8) (hr : r.val < 3) (positive : 0 < T.val)
+    (v : Vec U8) (st : body.Stage H) (state : State K) (pre : Input)
+local notation "Len" => List.length (Subtype.val v)
+local notation "Dec" => Representation.read (stageRep H) st
+local notation "MsgR" => WhirProofLoop.Stage.msg Dec
+local notation "Polys" => WhirProofLoop.Stage.checks Dec
+local notation "Claim" => bankCell (State.sigma state)
+local notation "Phase" => phase profile (UScalar.val r) b (UScalar.val T) state pre Dec
+local notation "RunPhase" => whir_phase N T live ops fork whirField domain () desc r st v Claim mask
+
+open WhirProofLoop (roundProgram)
+open WhirOodBinding (Edge)
+variable {U V : Type} {q d : ℕ}
+    (edge : Edge U V q b H.val d T.val 18) (pr : edge.profile = profile)
+    (auth : List ℕ → Check Unit) (test : WhirRound H T → Result Bool)
+    (price : VerifyCap)
+
+include access spec stream layout hr bits field width positive pr in
+theorem alignedForRound (small : H.val ≤ 3) (prior : octets v.val = pre)
+    (fit : v.val.length+1479*H.val+3064+N.val ≤ Usize.max)
+    (ok : ∀ x a, RoundRead b v.val.length st state x a →
+      Aligned w (auth a.reply.queries.unique) (checkedUnit (test x)) Eq price) :
+    Aligned w (roundProgram r.val 9 q edge state pre Dec auth)
+      (testResult RunPhase test) (RoundRead b Len st state)
+      ((phaseCap H.val Len N.val).plus price) := by
+  have pass := alignedPhase access spec stream layout mask b bits field width r hr positive
+    v st state pre small prior fit
+  rw [WhirNativeFractionVerifyPhase.eqRound profile r.val state pre Dec auth edge pr]
+  exact Aligned.tested (checkAt := fun a => auth a.reply.queries.unique) pass ok
+
+end
+end v13_kernel

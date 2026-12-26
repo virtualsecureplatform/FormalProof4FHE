@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+open work (RemoteWork)
+variable {w : ServiceWork} {batch : List PaidCall} {r : RemoteWork}
+
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total checks attempts)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+
+/-- The part of each receipt observed by the classical resource meter. -/
+inductive Billed where
+  | read (sent returned : ℕ)
+  | register
+  | submit
+
+def receiptBill : Receipt n → Option Billed
+  | .localStep | .publicKey => none
+  | .read x _ k _ => some (.read x.length k)
+  | .register .. => some .register
+  | .submit .. => some .submit
+
+def PaidCall.bill : PaidCall → Billed
+  | .read x y => .read x.val y.val
+  | .register .. => .register
+  | .submit .. => .submit
+
+def Billed.debit : Billed → ℕ
+  | .read .. | .register => 2
+  | .submit => 110580000000001
+
+def Billed.bytes : Billed → ℕ
+  | .read x y => x + y
+  | _ => 0
+
+def internalOps : Receipt n → ℕ
+  | .localStep | .publicKey => 1
+  | _ => 0
+
+theorem receiptProjection (rs : List (Receipt n)) :
+    rs.length = (rs.filterMap receiptBill).length + total internalOps rs ∧
+    bill rs = ((rs.filterMap receiptBill).map Billed.debit).sum ∧
+    total traffic rs = ((rs.filterMap receiptBill).map Billed.bytes).sum := by
+  induction rs with
+  | nil => simp [bill,total]
+  | cons x rs ih =>
+    simp only [bill,total,List.map_cons,List.sum_cons,List.length_cons] at *
+    cases x <;> simp only [receiptBill,List.filterMap_cons,List.map_cons,List.sum_cons,
+      List.length_cons,Billed.debit,Billed.bytes,internalOps,traffic,price,WhirHonestStreamPrice.cap] <;>
+      omega
+
+theorem callProjection (batch : List PaidCall) :
+    ((batch.map PaidCall.bill).map Billed.debit).sum = fees batch ∧
+    ((batch.map PaidCall.bill).map Billed.bytes).sum = (batch.map PaidCall.traffic).sum := by
+  induction batch with
+  | nil => simp [fees]
+  | cons x l ih =>
+    simp only [fees,List.map_cons,List.sum_cons,ih.1,ih.2]
+    cases x <;> exact ⟨rfl,rfl⟩
+
+end
+end v13_kernel

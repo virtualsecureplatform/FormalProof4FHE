@@ -99,10 +99,10 @@ theorem native_rows (hk : 3 ≤ k) (r : Slots k) (F : System k → Bool) :
   simp only [LearningWithErrors.distr,binary,embeddedBatchProblem,Span.bind_E,expectation_pure]
   rw [commute_mean]
   unfold rowMean
-  congr 1
+  apply congrArg (expectation ($ᵗ Secret k))
   funext s
   rw [commute_mean]
-  congr 1
+  apply congrArg (expectation errors)
   funext e
   rw [SquaredBias.expectation_uniform_eq_sum_div,← Fintype.expect_eq_sum_div_card,
     ← selected_uniform k hk r]

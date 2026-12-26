@@ -80,6 +80,8 @@ theorem critical_matching (j : Edge k) (L : Edges) (Y : Table) (v : Secret k)
   obtain ⟨B,hB,hc',hi,hd⟩ := covered_matching k L v hc.2.1 m U hv hu
   exact ⟨B,hB,hc',hi,hd,fun l hl ↦ fixed_large k L Y v g hc.2.2.2.1 l (hB hl)⟩
 
+attribute [local irreducible] strideHit mixedHit fixedGap
+
 theorem circular_of_fixed_gap (hl : Hard dimension)
     (h : ∀ J : Polynomial ℕ, ∀ᶠ i in atTop, ∀ j : Edge i, ∃ v : Secret i,
       ∀ (g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool)

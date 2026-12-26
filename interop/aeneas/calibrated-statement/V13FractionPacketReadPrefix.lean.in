@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = ConcreteNTTGoldTable.Outcome.created tab)
+    (cpu : PBSBackend) (v : Packet)
+
+variable {n : ℕ} (c : ServiceConfig n) (i : Fin n) (old : ProductPair) (trace : pbs.Trace U64)
+local notation "T" => ServiceConfig.trusted c
+local notation "PacketAt" => ServiceConfig.packetAt c i p
+local notation "Plan" => Prod.snd PacketAt
+local notation "Prepared" => rawPacket PacketAt
+local notation "Header" => WhirNativeFractionPublic.standard (Trusted.br T) (Trusted.ks T)
+local notation "Sources" => WhirHonestNativePublic.sources
+    (WhirHonestNativeResult.binding T (Prod.fst p) (Prod.snd p) (planData Plan))
+def registeredPublic (packet : PacketWords) : Result (Option (Vec U8)) := do
+  let words ← pbs.Trace.output accWord trace
+  let some output ← retained.ClaimedOutput.new words | ok none
+  let before ← pbs.accumulator_words accWord old
+  commitments.frames digestArrays packet publicLead publicMiddle publicRoles (pack p) output before
+
+theorem PublicEncoding.packetPrefix (h : PublicEncoding c p old trace) :
+    registeredPublic p old trace Prepared =
+      carryResult some (publicCall T p Plan c.built c.cpu) := by
+  have acc := h.arrays.accumulator
+  rw [← evaluationAccExact T p c.built c.cpu] at acc
+  rw [registeredPublic,h.arrays.output,bind_tc_ok,(outputConstructorPbs _).1]
+  simp only [bind_tc_ok,acc]
+  exact packetFrames T p c.built c.cpu PacketAt rfl rfl
+
+theorem PublicEncoding.packetBytes (h : PublicEncoding c p old trace) :
+    ∃ raw rot sw,
+      registeredPublic p old trace Prepared = ok (some raw) ∧
+      octets raw.val = TranscriptFrame.encodeMany
+        (WhirHonestDecoderWire.front Header ++
+          [WhirHonestDecoderWire.frame Header (publicStatement T p,Sources)]) ∧
+      raw.val.length = 39437 ∧
+      commitments.layouts digestArrays Prepared = ok (rot,sw) ∧
+      SourcePair (PacketAt).1.2.2.1 (PacketAt).1.2.2.2 rot sw := by
+  obtain ⟨u,v,run,banks⟩ := packetLayouts PacketAt
+  obtain ⟨raw,call,exactBytes,len⟩ := (publicCallExact T p Plan c.built c.cpu).2
+  refine ⟨raw,u,v,?_,exactBytes,len,run,banks⟩
+  rw [h.packetPrefix p c i old trace,call]
+  rfl
+end
+end v13_kernel

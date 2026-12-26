@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include forkLaw in
+theorem oracleWhirTreeLoopBody :
+    whir_tree_loop.body fork d =
+      whir_tree_loop.body gameFork w := by
+  funext
+  unfold whir_tree_loop.body
+  rw [oracleWhirHashLevel forkLaw]
+
+include forkLaw in
+theorem oracleWhirTreeLoop :
+    whir_tree_loop fork d =
+      whir_tree_loop gameFork w := by
+  funext
+  simp only [whir_tree_loop, oracleWhirTreeLoopBody forkLaw]
+
+include forkLaw in
+theorem oracleWhirTree :
+    whir_tree fork d =
+      whir_tree gameFork w := by
+  funext
+  simp only [whir_tree, oracleWhirTreeLoop forkLaw]
+
+include forkLaw in
+theorem oracleWhirAuthenticate {T : Type} (WhirLeafInst : WhirLeaf T) :
+    whir_authenticate fork WhirLeafInst d =
+      whir_authenticate gameFork WhirLeafInst w := by
+  funext
+  simp only [whir_authenticate, oracleWhirLeaves forkLaw]
+  rw [oracleWhirTree forkLaw]
+
+include forkLaw in
+theorem oracleWhirBaseLoopBody :
+    whir_base_loop.body fork d =
+      whir_base_loop.body gameFork w := by
+  funext
+  simp only [whir_base_loop.body, oracleWhirLeaves forkLaw,
+    oracleWhirAuthenticate forkLaw]
+  rw [oracleWhirTree forkLaw]
+
+include forkLaw in
+theorem oracleWhirBaseLoop :
+    whir_base_loop fork d =
+      whir_base_loop gameFork w := by
+  funext
+  simp only [whir_base_loop, oracleWhirBaseLoopBody forkLaw]
+
+include forkLaw in
+theorem oracleWhirBase :
+    whir_base fork d =
+      whir_base gameFork w := by
+  funext
+  simp only [whir_base, oracleWhirBaseLoop forkLaw]
+
+end
+end v13_kernel

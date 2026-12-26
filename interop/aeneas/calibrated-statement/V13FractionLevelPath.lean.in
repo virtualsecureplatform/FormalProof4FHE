@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirGkrRewind (Level)
+open WhirNativeFractionTree (atRow)
+variable {s : Setup} (leaf : Level s (s.layers+1)) (u : Row s) (input : Slice FracPair)
+
+abbrev FracLevels := Vec (Vec Square)
+def fracLevelsBody (a : FracLevels × Vec Square) :=
+  lanes.fractions.levels_loop.body a.1 a.2
+
+def FracLevelPath (input : Slice FracPair) (depth : Usize) (levels : FracLevels) :=
+  ∃ first a v, lanes.fractions.bottom input = ok first ∧
+    WriterLoop fracLevelsBody (Vec.with_capacity _ depth,first) (a,v) (depth.val-2) ∧
+    Vec.push a v = ok levels
+
+variable (rep : FracInput leaf u input)
+include rep
+
+private theorem fracLevelsLoop (cap : s.layers ≤ Usize.max)
+    (j : ℕ) (a : FracLevels) (v : Vec Square)
+    (prev : WriterStack (FracLevel s.layers input) (s.layers-1) (j+1) a.val)
+    (built : FracLevel s.layers input j v) :
+    ∃ b w out, WriterLoop fracLevelsBody (a,v) (b,w) j ∧ Vec.push b w = ok out ∧
+      WriterStack (FracLevel s.layers input) (s.layers-1) 0 out.val := by
+  induction j generalizing a v with
+  | zero =>
+    have len : (Vec.len v).val = 1 := (fractionLevelData leaf u input rep _ v built).1
+    obtain ⟨out,push,post⟩ := prev.push (by omega) v built
+    refine ⟨a,v,out,.stop ?_,push,post⟩
+    have halt : ¬ Vec.len v > 1#usize := Nat.not_lt.mpr len.le
+    simp only [fracLevelsBody,lanes.fractions.levels_loop.body,ite_eq_right halt]
+  | succ j ih =>
+    have len : (Vec.len v).val = 2^(j+1) := (fractionLevelData leaf u input rep _ v built).1
+    have more : Vec.len v > 1#usize := by
+      change 1 < (Vec.len v).val
+      rw [len]; exact Nat.one_lt_pow (by omega) (by decide)
+    obtain ⟨next,run,h⟩ := fractionNextLevel leaf u input rep _ v built
+    obtain ⟨a',push,post⟩ := prev.push (by omega) v built
+    obtain ⟨b,w,out,path,last,final⟩ := ih a' next post h
+    refine ⟨b,w,out,.more ?_ path,last,final⟩
+    simp only [fracLevelsBody,lanes.fractions.levels_loop.body,ite_eq_left more,run,push,bind_tc_ok]
+
+theorem fractionLevelPath (depth : Usize) (dim : depth.val = s.layers) (two : 2 ≤ s.layers) :
+    ∃ out, lanes.fractions.levels input depth = ok out ∧ FracLevelPath input depth out ∧
+      WriterStack (FracLevel s.layers input) (s.layers-1) 0 out.val := by
+  have cap : s.layers ≤ Usize.max := by rw [← dim]; scalar_tac
+  obtain ⟨first,start,h⟩ := fractionFirstLevel leaf u input rep two
+  have init : WriterStack (FracLevel s.layers input) (s.layers-1) (s.layers-2+1)
+      (Vec.with_capacity (Vec Square) depth).val := by
+    rw [show s.layers-2+1 = s.layers-1 by omega]
+    exact .empty
+  obtain ⟨a,v,out,path,push,post⟩ := fracLevelsLoop leaf u input rep cap _ _ first init h
+  have run : lanes.fractions.levels_loop (Vec.with_capacity _ depth) first = ok (a,v) := path.run
+  refine ⟨out,?_,⟨first,a,v,start,by rw [dim]; exact path,push⟩,post⟩
+  simp only [lanes.fractions.levels,start,run,push,bind_tc_ok]
+
+end
+end v13_kernel

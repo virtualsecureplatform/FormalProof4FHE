@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+def clockedSchedule (k : ℕ) (state : S) : HostAction S :=
+  match pollService key prog k state with
+  | some v => v.action.invoke
+  | none => .client .halt
+
+def instructionCount (h : List (MachineEntry n S)) :=
+  (h.map (fun e => e.reached.span)).sum
+
+theorem FirstContact.clocked {k : ℕ} (h : FirstContact key prog s v)
+    (le : v.span ≤ k) : clockedSchedule key prog k s = v.action.invoke := by
+  simp [clockedSchedule,h.poll key prog le]
+
+theorem quietClock (stop : ¬∃ v, FirstContact key prog s v) (k : ℕ) :
+    clockedSchedule key prog k s = .client .halt := by
+  unfold clockedSchedule
+  cases h : pollService key prog k s with
+  | none => rfl
+  | some v => exact (stop ⟨v,((pollService_iff key prog).mp h).1⟩).elim
+
+theorem countCons {e : MachineEntry n S} {k : ℕ}
+    (enough : instructionCount (e::history) ≤ k) :
+    e.reached.span ≤ k ∧ instructionCount history ≤ k := by
+  simp only [instructionCount,List.map_cons,List.sum_cons] at *
+  omega
+
+theorem ScheduledRun.finite {k : ℕ} (run : Running) (enough : instructionCount history ≤ k) :
+    HostRun c maker (clockedSchedule key prog k) fuel state a b prv (machineEvents history)
+      last y rem final closed := by
+  induction run with
+  | pause => exact .pause _ _ _ _
+  | quiet stop => exact .halt (quietClock key prog stop k)
+  | close first pick stop =>
+    exact .close ((first.clocked key prog (countCons enough).1).trans pick) stop
+  | paid first pick call _ ih =>
+    exact .paid ((first.clocked key prog (countCons enough).1).trans pick)
+      call (ih (countCons enough).2)
+  | skip first pick no _ ih =>
+    exact .skip ((first.clocked key prog (countCons enough).1).trans pick)
+      no (ih (countCons enough).2)
+  | prepare first pick idx ok made _ ih =>
+    exact .prepare ((first.clocked key prog (countCons enough).1).trans pick)
+      idx ok made (ih (countCons enough).2)
+
+end
+end v13_kernel

@@ -124,11 +124,11 @@ theorem quadratic_keyView_evalDist {q n p : ℕ} [NeZero q] (params : Parameters
     RecursiveQuadratic.freshView, sampleDraws, monad_norm,
     FormalProof4FHE.evalDist_bind,
     SampleableType.evalDist_uniformSample]
-  congr 1
+  refine congrArg (MeasureTheory.Measure.bind _) ?_
   funext bits
-  congr 1
+  refine congrArg (MeasureTheory.Measure.bind _) ?_
   funext challenge
-  congr 1
+  refine congrArg (MeasureTheory.Measure.bind _) ?_
   funext errors
   exact congrArg MeasureTheory.Measure.dirac
     (hfresh bits challenge (fun column ↦ errors ((errorColumnsEquiv params n p) column))).symm

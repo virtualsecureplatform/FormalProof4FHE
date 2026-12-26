@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+theorem KeepsEntries.trans {V : Type} {a b d : Fin n → Option V}
+    (left : KeepsEntries a b) (right : KeepsEntries b d) : KeepsEntries a d :=
+  fun i x f => right i x (left i x f)
+
+theorem BoundDecisionAt.stays (prior : KeepsEntries v v') (cached : KeepsEntries db db')
+    (yes : BoundDecisionAt c v db j cmd) : BoundDecisionAt c v' db' j cmd := by
+  obtain ⟨i,p,s,d,entry,msg,req,index,cell,stored,other⟩ := yes
+  exact ⟨i,p,s,d,entry,msg,req,index,prior i _ cell,cached i _ stored,other⟩
+
+structure CacheAt (mem : HostMemory T) (v : Fin n → Stored) : Prop where
+  exactSlots : mem.client.records = verifierSlots c.small v
+  bound : CacheBinding c v (database mem.installed)
+
+theorem CacheAt.initial (prover : T) (entropy : List Bytes32) (balance : U128) :
+    CacheAt c (c.liveMemory (fun _ => .vacant) prover entropy ⟨balance,false,emptyMeter⟩)
+      (fun _ => none) := by
+  refine ⟨rfl,?_⟩
+  change CacheBinding c _ (database (verifierSlots c.small (fun _ => none)))
+  rw [databaseExact]
+  exact fun _ _ h => by cases h
+
+theorem CacheBinding.enter (h : CacheBinding c v db) (cell : v i = some (p,s,d))
+    (issued : IssuedBinding c.trusted p (c.id i) s r e) :
+    CacheBinding c v (Function.update db i (some e)) := by
+  intro j a he
+  by_cases eq : j = i
+  · subst j
+    rw [Function.update_self] at he
+    cases he
+    exact ⟨p,s,d,r,cell,issued⟩
+  rw [Function.update_of_ne eq] at he
+  exact h j a he
+end
+end v13_kernel

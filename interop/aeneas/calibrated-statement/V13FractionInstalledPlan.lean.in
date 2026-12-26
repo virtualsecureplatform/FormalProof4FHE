@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirNativeFractionGateLocations (L R leftStart rightStart leftPad rightPad leftWidth rightWidth)
+open WhirNativeFractionGateOrder (position)
+open WhirNativeFractionEmptyGates (compiledGates vacant)
+open WhirGkrCircuit (Plan full allRows design)
+open WhirTopCircuit (base)
+open WhirAuxBuilder (installed_gate)
+open WhirGkrLayout (product gateRange gateAt)
+open WhirTopFraction (start masks)
+abbrev NativePlan := Plan L R equations gates 11
+variable (p : NativePlan) (l r : FracResponse)
+local notation "RunAt" => InstalledCell (installedView l) (installedView r)
+local notation "Lft" => p.left
+local notation "Rgt" => p.right
+local notation "G" => compiledGates p
+
+structure InstalledPlan : Prop where
+  rotation : InstalledData p.left l
+  switching : InstalledData p.right r
+  first : p.left.stage.loc.gateBase = 0
+  second : p.right.stage.loc.gateBase = 1170
+  tail : ∀ i : Fin 1745, 1625 ≤ i.val →
+    p.template.gates i = WhirHonestNativeJob.blank.gates i
+
+variable (h : InstalledPlan p l r)
+include h
+
+theorem installedLast (k : Fin 1745) (ge : 1625 ≤ k.val) :
+    G k = WhirHonestNativeJob.blank.gates k := by
+  refine (WhirNativeFractionEmptyGates.vacant _ _ ?_).trans (h.tail k ge)
+  rintro ⟨(⟨i,j⟩|⟨i,j⟩)|(u|u),eq⟩
+  all_goals have val := congrArg Fin.val eq
+  · change p.left.stage.loc.gateBase + 5*i.val + j.val = k.val at val
+    rw [h.first] at val
+    have a : i.val < 18 := i.isLt.trans_le leftWidth.le
+    omega
+  · change p.right.stage.loc.gateBase + 5*i.val + j.val = k.val at val
+    rw [h.second] at val
+    have a : i.val < 13 := i.isLt.trans_le rightWidth.le
+    omega
+  · have a := (gateRange p.left u).2
+    change (gateAt p.left u).val <
+      p.left.stage.loc.gateBase + 5*slots L.keys + 3*(20*slots L.keys) at a
+    change (gateAt p.left u).val = k.val at val
+    rw [leftWidth,val,h.first] at a
+    omega
+  · have a := (gateRange p.right u).2
+    change (gateAt p.right u).val <
+      p.right.stage.loc.gateBase + 5*slots R.keys + 3*(10*slots R.keys) at a
+    change (gateAt p.right u).val = k.val at val
+    rw [rightWidth,val,h.second] at a
+    omega
+
+end
+end v13_kernel

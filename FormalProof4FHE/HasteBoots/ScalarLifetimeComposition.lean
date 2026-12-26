@@ -32,7 +32,7 @@ theorem safe_bound {A : Type} (program : Program A) (dummy : Digest) (radius : �
       exact ⟨⟨position,input,ordinal,occurred⟩,safe⟩
   rw [union]
   have included := (measure_iUnion_le (fun position : ℕ => {world | ScalarPositionKernel.Event program position dummy radius world}) (μ := law)).trans
-    (ENNReal.tsum_le_tsum (fun position => ScalarPositionKernel.bound program position dummy radius))
+    (tsum_le_tsum (fun position => ScalarPositionKernel.bound program position dummy radius))
   unfold totalCharge
   rw [lintegral_tsum (fun position => (ScalarPositionKernel.charge_measurable program position).aemeasurable)]
   exact included

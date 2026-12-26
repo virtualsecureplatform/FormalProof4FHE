@@ -1,0 +1,105 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Circuit)
+open WhirGateCubic (Vec)
+open WhirGateSteps (Msg horner)
+open WhirGateMessages (message claim)
+open lift_budget
+noncomputable section
+inductive CoreBindPath (word : Four) (count : Usize) : CoreTable → Usize → CoreTable → ℕ → Prop
+  | stop {v j} (halt : lanes.gate_bind_loop.body word count v j = ok (done v)) :
+      CoreBindPath word count v j v 0
+  | more {v j u k out n}
+      (step : lanes.gate_bind_loop.body word count v j = ok (cont (u,k)))
+      (tail : CoreBindPath word count u k out n) : CoreBindPath word count v j out (n+1)
+
+theorem coreBindPathRun {word count v j out n} (path : CoreBindPath word count v j out n) :
+    lanes.gate_bind_loop v word count j = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_bind_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.gate_bind_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (r z : Vec 11)
+variable (i : Fin 11) (count : Usize)
+
+theorem gateLineExact (x y z : K) :
+    lanes.gate_line (bankCell x) (bankCell y) (bankCell z) = ok (bankCell (x+z*(y-x))) := by
+  simp only [lanes.gate_line,gateDifferenceExact,bind_tc_ok,gateProductExact,decodeGateWord,add_comm x]
+
+private theorem coreBindLoop (vc : count.val = coreCount i)
+    (j : Usize) (t : CoreTable) (le : j.val ≤ count.val)
+    (prev : ∀ p < j.val, t.val[p]? = some (sentWords (coreRow c a r z (i.val+1) p)))
+    (rest : ∀ p, j.val ≤ p → p < 2*count.val →
+      t.val[p]? = some (sentWords (coreRow c a r z i.val p))) :
+    ∃ out, CoreBindPath (bankCell (z i)) count t j out (count.val-j.val) ∧
+      CoreRep c a r z (i.val+1) out := by
+  induction rem : count.val-j.val generalizing j t with
+  | zero =>
+    have eq : j.val = count.val := by omega
+    refine ⟨t,.stop ?_,?_⟩
+    · simp only [lanes.gate_bind_loop.body,ite_eq_right (show ¬ j < count from Nat.not_lt.mpr eq.ge)]
+    rw [eq,vc] at prev
+    unfold CoreRep
+    rw [show 11-(i.val+1) = 10-i.val by omega]
+    exact prev
+  | succ n ih =>
+    have lt : j.val < count.val := by omega
+    have room : 2048 ≤ Usize.max := by scalar_tac
+    have bound := coreBound i
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 2#usize) (y := j) (by change 2*j.val ≤ _; omega))
+    change p.val = 2*j.val at vp
+    obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := p) (y := 1#usize) (by change p.val+1 ≤ _; omega))
+    change q.val = p.val+1 at vq
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change k.val = j.val+1 at vk
+    have lo := coreRead t p _ (rest _ (by omega) (by omega))
+    have hi := coreRead t q _ (rest _ (by omega) (by omega))
+    let row := sentWords (coreRow c a r z (i.val+1) j.val)
+    have fit : j.val < t.val.length := by rw [Array.length_eq]; change j.val < 2048; omega
+    obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Array.update_spec t j row fit)
+    obtain ⟨out,path,rep⟩ := ih k (t.set j row) (by omega) (by
+      intro b hb
+      rw [Array.set_val_eq,List.getElem?_set]
+      by_cases e : j.val = b
+      · subst b
+        rw [ite_eq_left rfl,ite_eq_left fit]
+      rw [ite_eq_right e]
+      exact prev b (by omega)) (by
+      intro b hb lim
+      rw [Array.set_val_eq,List.getElem?_set,ite_eq_right (show j.val ≠ b by omega)]
+      exact rest b (by omega) lim) (by omega)
+    refine ⟨out,.more ?_ path,rep⟩
+    simp only [lanes.gate_bind_loop.body,ite_eq_left (show j < count from lt),ep,eq,ek,
+      lo,hi,bind_tc_ok,vq,vp,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+      read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,gateLineExact]
+    simp only [row,sentWords,coreBindValue] at eu ⊢
+    simp only [eu,bind_tc_ok]
+
+theorem gateBindExact (t : CoreTable) (rep : CoreRep c a r z i.val t) (round : Usize)
+    (idx : round.val = i.val) :
+    ∃ out, lanes.gate_bind t round (bankCell (z i)) = ok (true,out) ∧
+      CoreRep c a r z (i.val+1) out ∧ ∃ u : Usize, u.val = coreCount i ∧
+        CoreBindPath (bankCell (z i)) u t 0#usize out (coreCount i) := by
+  obtain ⟨u,run,vu⟩ := coreShift i round idx
+  obtain ⟨out,path,next⟩ := coreBindLoop c a r z i u vu 0#usize t (Nat.zero_le _)
+    (by intro p hp; exact False.elim (Nat.not_lt_zero _ hp))
+    (fun p _ hp => rep p (by rw [coreSize,← vu]; exact hp))
+  rw [show (0#usize).val = 0 by rfl,Nat.sub_zero,vu] at path
+  refine ⟨out,?_,next,u,vu,path⟩
+  have fit : ¬ round ≥ 11#usize := by change ¬ round.val ≥ 11; omega
+  simp only [lanes.gate_bind,ite_eq_right fit,run,bind_tc_ok,coreBindPathRun path]
+
+end
+end v13_kernel

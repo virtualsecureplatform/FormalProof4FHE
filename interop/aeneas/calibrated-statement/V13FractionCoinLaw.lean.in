@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+open NativeFields (Goldilocks goldilocksModulus)
+open CanonicalCoefficientVector (program)
+open WhirNativeFractionPrivateView (view cat)
+open WhirNativeFractionPrivateCut (cut)
+open OracleSpec OracleComp MeasureTheory
+open scoped Classical
+variable (suffix : List PrivateChunk)
+
+def readCoins (xs : List PrivateChunk) : Option ProofCoins :=
+  match control.proof_buffers (wordSource privateTape) (xs ++ suffix) with
+  | .ok (out,_) => out
+  | _ => none
+
+theorem SampledCoins.read {xs : List PrivateChunk} {v : Option ProofCoins}
+    (h : SampledCoins privateTape (xs ++ suffix) xs suffix v) :
+    readCoins suffix xs = v := by
+  rw [readCoins,h.extracted]
+
+def readFields (xs : List PrivateChunk) :=
+  (readCoins suffix xs).map (flatPads ∘ coinLists)
+
+theorem privateValues (r : PrivateTrial)
+    (seen : r ∈ support (program goldilocksModulus 6 2334052)) :
+    readFields suffix r.chunks = r.values.map List.ofFn := by
+  obtain ⟨v,h,eq⟩ := trialRealizes suffix r seen
+  rw [readFields,h.read suffix,eq]
+
+theorem mapElim (v : Option A) (f : A → B) (event : B → Prop) :
+    (v.map f).elim False event ↔ v.elim False (fun a => event (f a)) := by
+  cases v <;> rfl
+
+/-- Uniform as one vector with the exact sequential completion factor.
+No conditioning on a successful buffer or independence of the nine
+buffer success events is supplied by the caller. -/
+theorem privateJointLaw (event : List Goldilocks → Prop) :
+    Pr{let r ← program goldilocksModulus 6 2334052}[
+      (readFields suffix r.chunks).elim False event] =
+    CanonicalCoefficientVector.completion goldilocksModulus 6 ^ 2334052 *
+      Pr{let v ← $ᵗ (Fin 2334052 → Goldilocks)}[event (List.ofFn v)] := by
+  refine Eq.trans ?_ (CanonicalCoefficientVector.probability goldilocksModulus
+    (by decide +kernel) 6 2334052 (fun v => event (List.ofFn v)))
+  apply prEvent_congr_of_support
+  intro r hit
+  rw [privateValues suffix r hit]
+  exact mapElim r.values List.ofFn event
+
+end
+end v13_kernel

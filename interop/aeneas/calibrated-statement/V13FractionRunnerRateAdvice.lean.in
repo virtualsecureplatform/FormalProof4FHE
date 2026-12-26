@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω R Q : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R)
+
+open batch_client (BatchState)
+variable (inspect : Q → Trusted → BatchState) (input : Ω → Slice U8) (coins : Ω → Coins)
+
+local notation "P" => batchPrograms inspect input coins
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+
+variable {K : ℕ} (data : Fin K → Ω → Slice U8)
+
+include total in
+/-- Advice chosen after sampling from a finite menu costs one union
+bound. A selector may depend on the entire seed. -/
+theorem serialOwnedWithAdvice (ν : Measure (Seed (Ω × R) n))
+    (tests : ∀ i, SerialBatchTests b fit small m (batchPrograms inspect (data i) coins)
+      tmp dst μ H ν δH δR)
+    (select : Seed (Ω × R) n → Fin K) :
+    SelectionRates K n b δH δR
+      (ν {x | x ∈ serialOwnedFailure b fit small m inspect (data (select x)) coins tmp dst H}) := by
+  exact ServiceRates.selection ν
+    (fun i => serialOwnedFailure b fit small m inspect (data i) coins tmp dst H) select
+    (fun i => registeredOwnedSerial b fit small m inspect (data i) coins tmp dst μ H total ν (tests i))
+
+include total in
+theorem indexedOwnedWithAdvice (ν : Measure (Seed (Ω × (Fin n → R)) n))
+    (tests : ∀ i, IndexedBatchTests b fit small m (batchPrograms inspect (data i) coins)
+      μ H ν δH δR)
+    (select : Seed (Ω × (Fin n → R)) n → Fin K) :
+    SelectionRates K n b δH δR
+      (ν {x | x ∈ indexedOwnedFailure b fit small m inspect (data (select x)) coins H}) := by
+  exact ServiceRates.selection ν
+    (fun i => indexedOwnedFailure b fit small m inspect (data i) coins H) select
+    (fun i => registeredOwnedIndexed b fit small m inspect (data i) coins μ H total ν (tests i))
+end
+end v13_kernel

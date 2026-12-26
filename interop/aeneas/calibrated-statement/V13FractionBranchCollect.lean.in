@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+
+variable (rot : Bool)
+
+/-- A collection in index order, stopping on a missing result. -/
+def collectChoices {A : Type} : (k : ℕ) → (Fin k → Result (Option A)) →
+    Result (Option (Fin k → A))
+  | 0, _ => ok (some Fin.elim0)
+  | k+1, f => do
+    let some y ← f 0 | ok none
+    let some ys ← collectChoices k fun i => f i.succ | ok none
+    return some (Fin.cons y ys)
+
+theorem collectChoicesExact {A : Type} {k : ℕ} {f : Fin k → Result (Option A)} (g : Fin k → A)
+    (hit : ∀ i, f i = ok (some (g i))) : collectChoices k f = ok (some g) := by
+  induction k with
+  | zero =>
+    have eq : (Fin.elim0 : Fin 0 → A) = g := funext fun i => Fin.elim0 i
+    rw [collectChoices,eq]
+  | succ k ih =>
+    have tail := ih (f := fun i => f i.succ) (fun i => g i.succ) (fun i => hit i.succ)
+    simp only [collectChoices,hit 0,tail,bind_tc_ok]
+    have eq : (Fin.cons (g 0) fun i => g i.succ : Fin (k+1) → A) = g :=
+      funext (Fin.cases rfl fun _ => rfl)
+    rw [eq]
+    rfl
+
+def comparisonAt (i : ℕ) : Result (Option RetryTable) := do
+  let some (base,table) ← comparison_table rot (counter i) | ok none
+  return some (base,Vec.deref table)
+
+def comparisonList (k : ℕ) (lim : k ≤ Usize.max) : Result (Option (Slice RetryTable)) := do
+  let some views ← collectChoices k (fun i => comparisonAt rot i.val) | ok none
+  return some ⟨List.ofFn views,by rw [List.length_ofFn]; exact lim⟩
+
+end
+end v13_kernel

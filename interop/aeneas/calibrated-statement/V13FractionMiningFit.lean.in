@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+structure AllSearchesFit (f : RetainedFinal) : Prop where
+  first : ShiftFits f.rounds.first
+  second : ShiftFits f.rounds.second
+  third : ShiftFits f.rounds.third
+  last : TerminalFits f.last
+
+theorem searchAcceptedSize {v : Vec U8} {res : Vec U8 × Array U8 32#usize × U64}
+    {now later log}
+    (h : ObservedSearch e.challenge e.fork e.domain w now v (some res) later log) :
+    v.val.length ≤ 68672 := by
+  rcases h with ⟨_,no,_⟩ | ⟨can,_⟩
+  · cases no
+  exact can.2
+
+theorem FourSearches.fits (f : RetainedFinal) (h : FourSearches e w f) :
+    AllSearchesFit f := by
+  obtain ⟨pre,post,seed,t,l,final,history⟩ := h
+  obtain ⟨s1,_,_,one,rest,_⟩ := history
+  obtain ⟨s2,_,_,two,rest',_⟩ := rest
+  obtain ⟨s3,_,_,three,rest'',_⟩ := rest'
+  obtain ⟨_,_,_,terminal,_⟩ := rest''
+  exact ⟨searchAcceptedSize e w one,searchAcceptedSize e w two,searchAcceptedSize e w three,
+    pre,final.1,searchAcceptedSize e w terminal⟩
+
+def GuardedRounds (f : RetainedFinal) :=
+  ∃ ch root point nonce reply shifted tail,
+    checkPacked e src shape1 = ok (some ch) ∧
+    rootPacked e w shape1 ch = ok root ∧
+    pointPacked e shape1 root = ok (some point) ∧
+    guardedNonce e 4#u8 3#u8 point = ok (some nonce) ∧
+    replyPacked e shape1 nonce = ok (some reply) ∧
+    shiftPacked e shape1 reply = ok (some shifted) ∧
+    guardedRemaining e w shifted = ok (some tail) ∧
+    guardedFinish e tail = ok (some f)
+
+end
+end v13_kernel

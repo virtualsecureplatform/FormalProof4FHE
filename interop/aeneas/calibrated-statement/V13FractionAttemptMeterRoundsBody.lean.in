@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+abbrev GatePolys := Array (Array Four 4#usize) 11#usize
+abbrev GateProgress (E : Type) := E × Vec U8 × Four × Usize × GatePolys × GateVector × Usize
+
+def chargedRoundsBody (s : GateProgress E) :
+    Charged (unitLimit .scalar) (ControlFlow (GateProgress E) (Option GateTrace × E)) :=
+  let (engine,input,claim,trials,polys,z,i) := s
+  .branch (i < 11#usize)
+    (.after (eng.message engine i claim) fun o =>
+      .optionAt o (ok (done (none,engine))) fun p =>
+      .after (lift (UScalar.cast .U8 i)) fun i1 =>
+      .after (gate_poly_frame i1 p) fun o1 =>
+      .optionAt o1 (ok (done (none,engine))) fun frame =>
+      .after (Vec.extend_from_slice core.clone.CloneU8 input frame.deref) fun input1 =>
+      .after (lift (Array.to_slice
+        (Array.make 20#usize [
+          65#u8, 117#u8, 120#u8, 90#u8, 107#u8, 66#u8, 97#u8, 116#u8,
+          99#u8, 104#u8, 32#u8, 103#u8, 97#u8, 116#u8, 101#u8, 32#u8,
+          115#u8, 99#u8, 32#u8, 122#u8
+          ]))) fun lab =>
+        (chargedScalar live d lab fuel input1 desc cap).inspectLast
+          (ok (done (none,engine))) fun t => do
+            let (post, x, used) := t
+            let i2 ← core.num.Usize.MAX - trials
+            if used > i2
+            then ok (done (none, engine))
+            else
+              let trials1 ← trials + used
+              let (o3, engine1) ← eng.advance engine i p x
+              match o3 with
+              | none => ok (done (none, engine1))
+              | some next =>
+                let a ← Array.update polys i p
+                let a1 ← Array.update z i x
+                let i3 ← i + 1#usize
+                ok (cont (engine1, post, next, trials1, a, a1, i3)))
+    (.liftRun (do
+      let (o, engine1) ← eng.terminal engine z
+      match o with
+      | none => ok (done (none, engine1))
+      | some sent =>
+        let v ← gate_end_frame sent
+        let s := alloc.vec.Vec.deref v
+        let input1 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 input s
+        ok (done (some { post := input1, polys, z, sent, trials }, engine1))) _)
+
+theorem chargedRoundsBodyRun (polys : GatePolys) (z : GateVector) (i : Usize) :
+    (chargedRoundsBody live d desc fuel cap eng (engine,input,y,spent,polys,z,i)).run =
+      gate_rounds_loop.body live eng d desc fuel engine input y spent polys z i := by
+  simp only [chargedRoundsBody,Charged.after,Charged.branch,Charged.reserve,Charged.step,
+    Charged.optionAt,Charged.inspectLast,Charged.endWith,Charged.liftRun,
+    chargedScalarRun,gate_rounds_loop.body]
+  split
+  · apply stepEq
+    rintro (_|p) _
+    · rfl
+    apply stepEq
+    intro i1 _
+    apply stepEq
+    rintro (_|frame) _
+    · rfl
+    apply stepEq
+    intro buf _
+    apply stepEq
+    intro lab _
+    apply stepEq
+    rintro (_|t) _ <;> rfl
+  · rfl
+end
+end v13_kernel

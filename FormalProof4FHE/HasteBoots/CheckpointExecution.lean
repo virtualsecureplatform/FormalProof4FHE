@@ -106,21 +106,21 @@ leave the hash state alone, and recording only freezes a root at the current log
 def handler (implBase : QueryImpl base ProbComp)
     (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest) (shape : Cfg → Skeleton) :
     QueryImpl (Spec base Cfg Input Digest) (StateT (State (Input := Input) (Digest := Digest) shape) ProbComp) :=
-  fun query => StateT.mk fun state => match query with
+  ⟨fun query => StateT.mk fun state => match query with
     | .inl privateQuery => (fun answer => (answer, state)) <$> implBase privateQuery
     | .inr (.inl hashQuery) => (fun result =>
         (result.1, afterHash enc dummy shape state result.2)) <$>
           (CachedHashHandler.handler hashQuery).run state.hash
-    | .inr (.inr request) => pure ((), record shape state request.1 request.2)
+    | .inr (.inr request) => pure ((), record shape state request.1 request.2)⟩
 
 /-- The reference execution has the same private computations and cached hash,
 with checkpoint annotations erased to unit-valued no-ops. -/
 def canonical (implBase : QueryImpl base ProbComp) :
     QueryImpl (Spec base Cfg Input Digest) (StateT (Input →ₒ Digest).QueryCache ProbComp) :=
-  fun query => StateT.mk fun cache => match query with
+  ⟨fun query => StateT.mk fun cache => match query with
     | .inl privateQuery => (fun answer => (answer, cache)) <$> implBase privateQuery
     | .inr (.inl hashQuery) => ((Input →ₒ Digest).randomOracle hashQuery).run cache
-    | .inr (.inr _) => pure ((), cache)
+    | .inr (.inr _) => pure ((), cache)⟩
 
 /-- The ghost monitor and checkpoints never alter a primitive answer or cache. -/
 theorem project_step (implBase : QueryImpl base ProbComp)

@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirTopFraction (Row)
+open WhirHonestChainWriter (leaves)
+open WhirNativeFractionSource (Full Repeated bin pos stored)
+open WhirGkrTerminal (req)
+open MatrixFold (Cube)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+
+open WhirNativeFractionTree (address atRow childAddress)
+variable {T : Type} (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (u : Row s) (slot : Usize) (bins : Slice Four)
+
+def fracLimit (rot : Bool) : Usize := if rot then 20#usize else 10#usize
+
+private theorem fracLeafPower (n : Usize) (small : n.val ≤ 20) :
+    ∃ k : Usize, 1#usize <<< n = ok k ∧ k.val = 2^n.val := by
+  have lt : n.val < System.Platform.numBits := by
+    rcases System.Platform.numBits_eq with h|h <;> omega
+  obtain ⟨k,run,eq,_⟩ := WP.spec_imp_exists (Usize.ShiftLeft_spec 1#usize n lt)
+  have bound : 2^n.val < Usize.size := by
+    rw [Usize.size,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    exact Nat.pow_lt_pow_right (by decide) lt
+  exact ⟨k,run,by rw [eq,Nat.shiftLeft_eq,show (1#usize).val = 1 by rfl,
+    one_mul,Nat.mod_eq_of_lt bound]⟩
+
+theorem fractionLeavesExact (indexed : FracReads p readers tr rot u slot)
+    (table : FracBins c p bins) (full : Full p) (dim : (fracLimit rot).val = s.layers) :
+    ∃ out count, fraction_leaves readers tr rot slot (fracLimit rot) bins = ok (some out) ∧
+      count.val = 2^(s.layers-1) ∧ FracLeavesPath readers tr rot slot bins count out ∧
+      FracInput (leaves c p) u (Vec.deref out) := by
+  have small : 2 ≤ s.layers ∧ s.layers ≤ 20 := by rw [← dim]; cases rot <;> decide
+  have lt : 1 ≤ (fracLimit rot).val := by omega
+  obtain ⟨d,ed,vd,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := fracLimit rot) (y := 1#usize) lt)
+  change d.val = (fracLimit rot).val - 1 at vd
+  rw [dim] at vd
+  obtain ⟨count,ec,vc⟩ := fracLeafPower d (by omega)
+  rw [vd] at vc
+  have width : 2*count.val = 2^s.layers := by
+    rw [vc,← pow_succ',Nat.sub_add_cancel (by omega : 1 ≤ s.layers)]
+  have cap : 2*count.val ≤ Usize.max := by
+    rw [width]
+    exact (Nat.pow_le_pow_right (by decide) small.2).trans (show 2^20 ≤ Usize.max by scalar_tac)
+  obtain ⟨out,path,rep⟩ := fractionLeafPath c p readers tr rot u slot bins indexed table count
+    width cap (Vec.with_capacity _ count) 0#usize (Nat.zero_le _) rfl
+  have loop : fraction_leaves_loop readers tr rot slot bins count (Vec.with_capacity _ count)
+      0#usize = ok (out,count) := path.run
+  rw [vc] at rep
+  refine ⟨out,count,?_,vc,path,fractionInputExact c p u full _ rep⟩
+  have lo : ¬ fracLimit rot < 2#usize := Nat.not_lt.mpr (dim.symm ▸ small.1)
+  simp only [fraction_leaves,bind_tc_ok,ite_eq_right lo,gt_iff_lt,ed,ec,loop,ite_true]
+  cases rot <;> simp [fracLimit]
+
+end
+end v13_kernel

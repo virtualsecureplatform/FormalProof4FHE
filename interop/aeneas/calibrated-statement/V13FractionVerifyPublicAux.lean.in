@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirConcreteV13Protocol (Pair)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirDeltaExecution (Built)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (PublicSide)
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (angles : PbsAngles) (lin : K)
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Lin" => bankCell lin
+
+def publicSide {n : Usize} (rows : ℕ) (resp : FracResponse) (draws : SampledStage)
+    (sources : Array Usize n × Usize) : PublicSide n where
+  first := resp.fst
+  zk := resp.zk
+  delta := resp.delta
+  layers := resp.layers.deref
+  pairs := resp.pairs.deref
+  sources := sources
+  draws := stageUsed rows draws.2
+
+local notation "L" => publicSide 186 l pl u
+local notation "R" => publicSide 25 r pr v
+
+theorem publicAux (known : ledger_angles (pack p) = ok angles) :
+    lanes.ledger.public_aux Lin angles L R BR KS =
+      auxiliaryColumn p l r pl pr BR KS u v Lin := by
+  simp only [auxiliaryColumn,known,bind_tc_ok,lanes.ledger.public_aux,publicSide]
+  iterate 6
+    congr 1
+    funext t
+    cases t
+    · rfl
+    dsimp only
+
+theorem publicGate (c : Circuit equations gates 11) (d : NativePlan) (plan : LedgerPlan d l r)
+    (rep : Represents c d) :
+    ∃ g, lanes.ledger.column Lin (L).first (L).layers (R).first (R).layers = ok (some g) ∧
+      FirstGate c lin g := by
+  obtain ⟨g,h⟩ := ledgerClaimExact d l r lin c 0 plan rep
+  exact ⟨g,h.built,firstGate rep h⟩
+
+end
+end v13_kernel

@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+/-- The selected segment in each encoded row, represented by its
+    canonical field words. No assumption on the bytes of another leaf. -/
+structure LeafColumn (words : merkle.Word T) (matrix : Slice (Vec T)) (base : ℕ)
+    (data : Fin rows → Fin width → Raw) : Prop where
+  size : matrix.val.length = rows
+  cells : ∀ j : Fin rows,
+    let v := matrix.val[j.val]'(by rw [size]; exact j.isLt)
+    ∃ h : base + width ≤ v.val.length,
+      ∀ k : Fin width, ∃ x, words.canonical (v.val[base+k.val]'(by omega)) = ok x ∧
+        x.val = (data j k).val
+
+variable {matrix : Slice (Vec T)} {data : Fin rows → Fin width → Raw}
+    {base stop : Usize}
+
+theorem LeafColumn.read (h : LeafColumn words matrix base.val data)
+    (endAt : stop.val = base.val + width) (j : Usize) (lt : j.val < rows) :
+    ∃ v s, Slice.index_usize matrix j = ok v ∧
+      Vec.index (core.slice.index.SliceIndexRangeUsizeSlice T) v ⟨base,stop⟩ = ok s ∧
+      LeafValues words s (data ⟨j.val,lt⟩) := by
+  have fit : j.val < matrix.val.length := h.size ▸ lt
+  let v := matrix.val[j.val]
+  obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec matrix j fit)
+  obtain ⟨bound,cell⟩ := h.cells ⟨j.val,lt⟩
+  change base.val + width ≤ v.val.length at bound
+  obtain ⟨s,run,cut,len⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨base,stop⟩ v.deref
+      (show base ≤ stop from (show base.val ≤ stop.val by omega))
+      (show stop.val ≤ v.val.length by omega))
+  change s.val = List.slice base.val stop.val v.val at cut
+  change s.val.length = stop.val - base.val at len
+  refine ⟨v,s,get,run,by omega,?_⟩
+  intro k
+  have enough : stop.val ≤ v.val.length ∧ base.val + k.val < stop.val := by omega
+  have same := List.getElem_slice base.val stop.val k.val v.val enough
+  simp only [← cut] at same
+  obtain ⟨x,read,eq⟩ := cell k
+  exact ⟨x,by erw [same]; exact read,eq⟩
+
+end
+end v13_kernel

@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+open retained (RegisteredSubmission)
+
+variable (p : Pair) (raw : Inputs) (a : ServiceRequest) (q : RegisteredSubmission)
+
+variable {P D T V R : Type} (reg : retained.Registry T P D V)
+    (t : T) (dom : Domain) (pair : P) (data : D)
+local notation "TypedB" => Backend.Blanket submissionView reg
+local notation "ModelB" => Backend.Blanket offerView reg
+local notation "TypedV" => Box.Insts.V13_kernelInstalledVerifier
+    (retained.Offer.TypedInst submissionView) (retained.Registry.StoredBodyInst reg)
+local notation "ModelV" => Box.Insts.V13_kernelInstalledVerifier
+    (retained.Offer.TypedInst offerView) (retained.Registry.StoredBodyInst reg)
+
+variable (cmd : Command P RegisteredSubmission) (bal : U128)
+   (j : Usize) (salt : Bytes32) (slots : Slice (Option (P × Bytes32 × D)))
+   (entropy : control.Entropy R) (rng : R) (acct : control.Account)
+theorem typedIssue (size : Option Usize) :
+    control.issue TypedB entropy t rng acct slots j cmd size =
+      control.issue ModelB entropy t rng acct slots j (projectTyped cmd) size := by
+  cases cmd <;> simp only [control.issue,typedDispatch reg,projectTyped]
+
+theorem typedExecute (state : Client R P D) :
+    Client.execute entropy TypedB state t j cmd =
+      Client.execute entropy ModelB state t j (projectTyped cmd) := by
+  simp only [Client.execute,control.execute,typedIssue reg]
+end
+end v13_kernel

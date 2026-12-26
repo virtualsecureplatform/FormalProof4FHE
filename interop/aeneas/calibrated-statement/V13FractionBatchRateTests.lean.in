@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω R Q : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R)
+
+open batch_client (BatchState)
+variable (inspect : Q → Trusted → BatchState) (input : Ω → Slice U8) (coins : Ω → Coins)
+
+variable {S Tag : Type} (A : Ω → ArrayProgram S Q Tag)
+
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+
+/-- The same two finite-prefix comparisons used for arbitrary tree
+programs. Only the sampler test changes with the stream schedule. -/
+def SerialBatchTests (ν : Measure (Seed (Ω × R) n)) (h r : ENNReal) : Prop :=
+  let plans := compiledPrograms n (fun i => (A i).view.direct.project)
+  HostHashBound b fit (stoppedPool μ n) (freshPlan plans) H h ∧
+  SerialSamplerBound b fit small m plans tmp dst μ H ν r
+
+def IndexedBatchTests (ν : Measure (Seed (Ω × (Fin n → R)) n)) (h r : ENNReal) : Prop :=
+  let plans := compiledPrograms n (fun i => (A i).view.direct.project)
+  HostHashBound b fit (stoppedPool μ n) (freshPlan plans) H h ∧
+  WordSamplerBound b fit small m plans μ H ν r
+
+include total in
+theorem SerialBatchTests.rates {ν : Measure (Seed (Ω × R) n)}
+    (tests : SerialBatchTests b fit small m A tmp dst μ H ν δH δR) :
+    ServiceRates n b δH δR (ν (serialTreeFailure b fit small m A tmp dst H)) :=
+  registeredTreeSerial b fit small m A tmp dst μ H total tests.1 ν tests.2
+
+include total in
+theorem IndexedBatchTests.rates {ν : Measure (Seed (Ω × (Fin n → R)) n)}
+    (tests : IndexedBatchTests b fit small m A μ H ν δH δR) :
+    ServiceRates n b δH δR (ν (indexedTreeFailure b fit small m A H)) :=
+  registeredTreeIndexed b fit small m A μ H total tests.1 ν tests.2
+end
+end v13_kernel

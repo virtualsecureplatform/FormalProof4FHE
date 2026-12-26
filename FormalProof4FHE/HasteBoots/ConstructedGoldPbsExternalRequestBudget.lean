@@ -44,7 +44,7 @@ theorem expected_opening_excess_of_length (μ : Measure (Tape × World)) (k extr
     change 8 * (tickObservations ctx key decode a n e : ENNReal) ≤
       (extra : ENNReal) * (paidWork ctx key decode a n e : ENNReal) + 457 * (paidWork ctx key decode a n e : ENNReal)
     exact_mod_cast sum
-  apply (ENNReal.tsum_le_tsum tick).trans
+  apply (tsum_le_tsum tick).trans
   have workMeas (n : ℕ) : Measurable (fun e => (paidWork ctx key decode a n e : ENNReal)) :=
     measurable_from_nat.comp (paidWork_measurable ctx key decode a n)
   rw [ENNReal.tsum_mul_left,←lintegral_tsum (fun n => (workMeas n).aemeasurable)]

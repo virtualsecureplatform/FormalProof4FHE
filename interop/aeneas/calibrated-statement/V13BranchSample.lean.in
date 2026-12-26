@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupTop (Top frame)
+open WhirGateWire (ordinal four)
+open WhirMultiProof (Quartic extValue)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+open WhirDeltaParent (deltaTag)
+
+set_option maxRecDepth 8192 in
+private theorem branchDeltaStride (pr : Digest) :
+    WhirRowReplay.stride pr deltaTag = 1378 := by
+  change WhirRowReplay.stride (fun _ => 0) deltaTag = _
+  decide +kernel
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include spec prefixEq in
+theorem liveDeltaExact (v : Vec U8) (spent : Usize)
+    (fit : v.val.length + 1378 ≤ Usize.max)
+    (budget : spent.val + fuel.val ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max) :
+    let check := scalar pr fuel.val deltaTag (octets v.val)
+    ∃ out log, live_delta ops d v descriptor fuel spent = ok out ∧
+      match out with
+      | none => SeedRun w check none log ∧ seedLimit fuel 1 log
+      | some (post,z,total) => ∃ x : K, z = bankCell x ∧
+          SeedRun w check (some (octets post.val,x)) log ∧
+          post.val.length = v.val.length + 1378 ∧
+          spent.val ≤ total.val ∧ total.val ≤ spent.val + fuel.val ∧
+          log.length + spent.val = total.val + 3 ∧
+          (log.map liveOutput).sum + 8*spent.val = 8*total.val + 64 := by
+  intro check
+  obtain ⟨out,log,drawn,h⟩ := seedDrawExact spec descriptor prefixEq fuel pr v
+    (Array.to_slice branchDeltaLabel) deltaTag (by decide +kernel) fit space
+  unfold branchDeltaLabel at drawn
+  simp only [live_delta,lift,drawn,bind_tc_ok]
+  cases h with
+  | stop run bound => exact ⟨none,log,rfl,run,bound⟩
+  | @ok post x used _ run size le cmd bytes =>
+    rw [branchDeltaStride] at size
+    obtain ⟨total,add,vt⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := spent) (y := used) (by omega))
+    exact ⟨some (post,bankCell x,total),log,by simp only [add,bind_tc_ok],x,rfl,run,size,
+      by omega,by omega,by omega,by omega⟩
+
+end
+end v13_kernel

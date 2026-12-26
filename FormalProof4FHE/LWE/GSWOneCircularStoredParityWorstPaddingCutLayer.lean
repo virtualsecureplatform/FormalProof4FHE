@@ -64,8 +64,8 @@ local notation "E₀" => Fintype.card (Edge k)
 def modeLayer (j : ℕ) := Finset.univ.filter (fun u : Secret k ↦ j = modeDegree k u)
 
 noncomputable def layerWeight (j : ℕ) (g : Fin (N+1)) : ℝ :=
-  Polynomial.coeff (((1:Polynomial ℝ)+Polynomial.X)^(N-g.val) *
-    (1-Polynomial.X)^g.val) j
+  (((1:Polynomial ℝ)+Polynomial.X)^(N-g.val) *
+    (1-Polynomial.X)^g.val).coeff j
 
 theorem layer_kernel (j : ℕ) (s t : Secret k) :
     layerWeight k j (cutDistance k s t) =

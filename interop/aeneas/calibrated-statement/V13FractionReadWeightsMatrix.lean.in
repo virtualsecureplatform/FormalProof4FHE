@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirInstanceFrame (weights weighted)
+open WhirBatchBridge (Data)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (col : Array Four N) (off : Usize)
+    (beta : Four) (a : PackedWords) (br : Array Four 1534#usize)
+    (ks : Array Four 255#usize) (g : PackedWords)
+    (sent : Fin 4 → Fin 4 → K)
+    (i : Usize)
+
+local notation "Q" => fromColumn beta
+local notation "SquareQ" => bankCell (Q*Q)
+local notation "CubeQ" => bankCell (Q*Q*Q)
+local notation "LeftAt" => rawWeightShort br 32268#usize
+local notation "RightAt" => rawWeightShort ks 32272#usize
+local notation "BaseAt" => fun j => fromColumn (rawWeightWord a j)
+local notation "GateAt" => fun j => fromColumn (rawWeightWord g j)
+
+def rawWeightData : Data :=
+  ⟨![BaseAt,LeftAt,RightAt,GateAt],sent⟩
+
+def rawWeightStep (st : PackedWords × Usize) :=
+  lanes.opening.public_weights_loop.body beta br ks g SquareQ CubeQ st.1 st.2
+
+theorem rawWeightCell (j : ℕ) :
+    Q*Q * RightAt j + (Q * LeftAt j + (Q*Q*Q * (GateAt) j + (BaseAt) j)) =
+      weights (rawWeightData a br ks g sent) Q j := by
+  change _ = 1 * (BaseAt) j + Q * LeftAt j + Q*Q * RightAt j + Q*Q*Q * (GateAt) j
+  rw [one_mul]
+  ac_rfl
+end
+end v13_kernel

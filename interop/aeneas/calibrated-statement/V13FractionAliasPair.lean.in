@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+variable (a : Fin 18 → Digest) (b : Fin 25 → Digest) (z : K)
+  (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+local notation "LBank" => WhirGkrTerminal.Data.bank (blind a)
+local notation "RBank" => WhirGkrTerminal.Data.bank (switchBank b)
+local notation "StartT" => Vec.with_capacity (Usize × Four) 1124#usize
+local notation "LeftP" => bankCell (z^(95+WhirUsedSources.count LBank))
+local notation "RightP" => bankCell (z^(262204+WhirUsedSources.count RBank))
+
+open WhirNativeFractionTermLayout (topStart bottomStart)
+
+structure AliasPair (y : SparseWords) : Prop where
+  exec : lanes.ledger.alias_columns (bankCell z) u.1 v.1 = ok (y,LeftP,RightP)
+  start : WriterLoop ledgerPowerStep (bankCell z,95#usize,bankCell 1) (bankCell (z^95)) 7
+  jump : WriterLoop ledgerPowerStep (bankCell z,262204#usize,bankCell 1) (bankCell (z^262204)) 19
+  steps : ∃ t, AliasWork LBank u.1 15082#usize z 95 StartT t ∧
+      AliasWork RBank v.1 26727#usize z 262204 t y
+  terms : sparseTerms y = identities z a b
+  count : (sparseTerms y).length = 2*(u.2.val+v.2.val)
+  fit : Fits usable (sparseTerms y)
+
+set_option maxHeartbeats 80000 in
+theorem aliasPair (maps : SourcePair a b u v) :
+    ∃ y, AliasPair a b z u v y := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  have empty : sparseTerms StartT = [] := rfl
+  obtain ⟨t,l⟩ := aliasWork LBank u.1 15082#usize z 95 rfl
+    ((blind a).allocated.trans WhirNativeFractionTermLayout.topStart).symm (by change 18 ≤ 25; decide)
+    maps.rotation.roots StartT (by rw [empty]; exact le_trans (show 18*8 ≤ 32768 by decide) cap)
+  have bound : WhirUsedSources.count LBank ≤ 72 :=
+    (aliasFull LBank).symm.trans_le (aliasBound LBank _)
+  have size : (sparseTerms t).length ≤ 144 := by
+    rw [l.count,empty,List.length_nil,Nat.zero_add]
+    exact Nat.mul_le_mul_left 2 bound
+  obtain ⟨y,r⟩ := aliasWork RBank v.1 26727#usize z 262204 rfl
+    ((switchBank b).allocated.trans bottomStart).symm le_rfl maps.switching.roots t
+    (by change (sparseTerms t).length + 25*8 ≤ _; omega)
+  obtain ⟨le,lp⟩ := ledgerPower z 95#usize
+  obtain ⟨re,rp⟩ := ledgerPower z 262204#usize
+  rw [show (95#usize).val.size = 7 by decide +kernel] at lp
+  rw [show (262204#usize).val.size = 19 by decide +kernel] at rp
+  rw [show (95#usize).val = 95 by rfl] at lp le
+  rw [show (262204#usize).val = 262204 by rfl] at rp re
+  have written : sparseTerms y = identities z a b := by
+    rw [r.terms,l.terms,empty,List.nil_append]; rfl
+  refine ⟨y,?_,lp,rp,⟨t,l,r⟩,written,?_,by rw [written]; exact fits_append l.fit r.fit⟩
+  · simp only [lanes.ledger.alias_columns,le,re,l.run,r.run,bind_tc_ok]
+    rfl
+  · rw [r.count,l.count,empty,List.length_nil,Nat.zero_add,maps.rotation.rows,
+      maps.switching.rows,Nat.mul_add]
+
+end
+end v13_kernel

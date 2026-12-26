@@ -1,0 +1,277 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open WhirHonestNativePublic (Trusted vec)
+open WhirPbsRows (Ciphertext)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestDecoderClaim renaming word → publicRaw
+open WhirNativeFractionPublic (standard widths)
+open WhirHonestNativeSeed renaming Recipe → NativeRecipe
+open WhirSharedMachine (shared)
+
+theorem publicWindow {A B : Type} {n k : ℕ} (f : Fin n → A) (g : A → B)
+    (h : Fin k → B) (i j : ℕ) (fit : j ≤ n) (size : j = i + k)
+    (values : ∀ q : Fin k, g (f ⟨i + q.val,by omega⟩) = h q) :
+    ((List.ofFn f).take j |>.drop i).map g = List.ofFn h := by
+  apply List.ext_getElem
+  · rw [List.length_map,List.length_drop,List.length_take,List.length_ofFn,List.length_ofFn]
+    omega
+  · intro x hx hb
+    rw [List.getElem_map,List.getElem_drop,List.getElem_take,List.getElem_ofFn,List.getElem_ofFn]
+    exact values ⟨x,by rw [List.length_ofFn] at hb; exact hb⟩
+
+def publicRootArray (N : Usize) (d : Fin N.val → Digest) : Array (Array U8 64#usize) N :=
+  ⟨List.ofFn (fun i => baseArray (d i)),by rw [List.length_ofFn]⟩
+
+theorem rootWindow (N : Usize) (d : Fin N.val → Digest) {k : ℕ} (dk : k < 2^64)
+    (h : Fin k → Digest) (i j : ℕ) (fit : j ≤ N.val) (size : j = i+k)
+    (atRoot : ∀ q : Fin k, d ⟨i + q.val,by omega⟩ = h q) :
+    RootValues (((publicRootArray N d).val.take j).drop i) (vec h dk) := by
+  unfold RootValues publicRootArray vec
+  simp only [List.map_ofFn]
+  apply publicWindow _ _ _ i j fit size
+  intro q
+  rw [atRoot]
+  exact baseArrayExact _
+
+theorem publicWord (x : Goldilocks) : (encodeWord x).bv.toFin = publicRaw x := rfl
+
+def publicCipher (c : Ciphertext 728) (i : Fin 729) :=
+  if h : i.val < 728 then c.mask ⟨i.val,h⟩ else c.body
+
+def cipherFields (c : Ciphertext 728) :=
+  List.ofFn (fun i => publicRaw (c.mask i)) ++ [publicRaw c.body]
+
+theorem fieldWords (c : Ciphertext 728) :
+    List.ofFn (fun i => publicRaw (publicCipher c i)) = cipherFields c := by
+  rw [List.ofFn_succ' (n := 728),List.concat_eq_append]
+  unfold cipherFields
+  refine congrArg₂ List.append (congrArg List.ofFn ?_) ?_
+  · funext i
+    simp only [publicCipher,Fin.val_castSucc,dite_eq_left i.isLt]
+  · rfl
+
+theorem publicLeft (p : Pair) :
+    WordValues (((pack p).val.take 729).drop 0) (cipherFields p.1) := by
+  simp only [WordValues,pack,← fieldWords]
+  refine publicWindow (k := 729) (fun i : Position => encodeWord (atWord p i)) (fun u : U64 => u.bv.toFin) (fun i => publicRaw (publicCipher p.1 i)) 0 729
+    (by decide) rfl ?_
+  intro q
+  rw [publicWord,atWord,publicCipher]
+  by_cases a : q.val < 728
+  · simp only [Nat.zero_add,dite_eq_left a]
+  · have eq : q.val = 728 := by omega
+    simp only [Nat.zero_add,dite_eq_right a,ite_eq_left eq]
+
+theorem publicRight (p : Pair) :
+    WordValues (((pack p).val.take 1458).drop 729) (cipherFields p.2) := by
+  simp only [WordValues,pack,← fieldWords]
+  refine publicWindow (k := 729) (fun i : Position => encodeWord (atWord p i)) (fun u : U64 => u.bv.toFin) (fun i => publicRaw (publicCipher p.2 i)) 729 1458
+    (by decide) rfl ?_
+  intro q
+  rw [publicWord,atWord,publicCipher]
+  dsimp only
+  rw [dite_eq_right (by omega),ite_eq_right (by omega)]
+  by_cases h : q.val < 728
+  · rw [dite_eq_left h,dite_eq_left (by omega)]
+    exact congrArg (fun i => publicRaw (p.2.mask i)) (Fin.ext (by simp))
+  · rw [dite_eq_right h,dite_eq_right (by omega)]
+
+theorem publicOutput (o : Ciphertext 728) :
+    WordValues (((packOutput o).val.take 729).drop 0) (cipherFields o) := by
+  simp only [WordValues,packOutput,← fieldWords]
+  refine publicWindow (k := 729) (fun i => encodeWord (publicCipher o i)) (fun u : U64 => u.bv.toFin) (fun i => publicRaw (publicCipher o i)) 0 729
+    (by decide) rfl ?_
+  intro q
+  simp only [publicWord,Nat.zero_add]
+
+def accWords (a : Acc) : Array U64 2048#usize :=
+  ⟨List.ofFn (fun i => encodeWord (Fin.append (a false) (a true) i)),by rw [List.length_ofFn]; rfl⟩
+
+theorem accCanonical (a : Acc) : canonical (accWords a) = ok true := by
+  rw [canonicalArrayWords,flagYes]
+  intro i
+  simp only [wordAt,accWords,List.getElem_ofFn]
+  exact (Fin.append (a false) (a true) i).val_lt
+
+theorem accWordPosition (a : Acc) (i : Usize) (small : i.val < 2048) :
+    ∃ h j, switch_position i = ok (h,j) ∧ h.val < 2 ∧ ∃ fit : j.val < 1024,
+      wordAt (accWords a) ⟨i.val,small⟩ = encodeWord (a (decide (h.val = 1)) ⟨j.val,fit⟩) := by
+  obtain ⟨h,j,p,h0,j0⟩ := switchPositionExact i
+  refine ⟨h,j,p,by omega,by omega,?_⟩
+  simp only [wordAt,accWords,List.getElem_ofFn]
+  by_cases low : i.val < 1024
+  · have eq : (⟨i.val,small⟩ : Fin 2048) = Fin.castAdd 1024 (⟨j.val,by omega⟩ : Fin 1024) :=
+      Fin.ext (by simp; omega)
+    rw [eq,Fin.append_left,decide_eq_false (show ¬ h.val = 1 by omega)]
+  · have eq : (⟨i.val,small⟩ : Fin 2048) = Fin.natAdd 1024 (⟨j.val,by omega⟩ : Fin 1024) :=
+      Fin.ext (by simp; omega)
+    rw [eq,Fin.append_right,decide_eq_true (show h.val = 1 by omega)]
+
+theorem accPublic (a : Acc) :
+    WordValues (((accWords a).val.take 2048).drop 0)
+      (List.ofFn (publicRaw ∘ Fin.append (a false) (a true))) := by
+  simp only [WordValues,accWords,List.drop_zero,List.take_of_length_le
+    (show (List.ofFn (fun i => encodeWord (Fin.append (a false) (a true) i))).length ≤ 2048
+      by rw [List.length_ofFn]),List.map_ofFn]
+  rfl
+
+open WhirConcreteV13Profile (profile)
+open WhirHonestNativeResult renaming binding → fullBinding, accumulator → rawAccumulator
+variable (t : Trusted) (p : Pair) (d : Fin 23 → Digest)
+
+def planData : WhirHonestNativeResult.Roots where
+  coefficients i := d ⟨i.val,by omega⟩
+  inputs i := d ⟨21+i.val,by omega⟩
+  accumulators i := d ⟨17+i.val,by omega⟩
+
+theorem planDataExact (pkt : WhirDynamicLocal.Packet) :
+    planData pkt.2 = WhirDynamicLocal.roots pkt := rfl
+
+theorem publicBlind (a : Fin 16 → Digest) :
+    RootValues (((publicRootArray 16#usize a).val.take 16).drop 0) (vec a (by decide)) := by
+  refine rootWindow 16#usize a _ a _ _ (by decide) rfl ?_
+  intro q
+  exact congrArg a (Fin.ext (Nat.zero_add q.val))
+
+theorem publicSwitch (a : Fin 13 → Digest) :
+    RootValues (((publicRootArray 13#usize a).val.take 13).drop 0) (vec a (by decide)) := by
+  refine rootWindow 13#usize a _ a _ _ (by decide) rfl ?_
+  intro q
+  exact congrArg a (Fin.ext (Nat.zero_add q.val))
+
+theorem publicPlan :
+    RootValues (((publicRootArray 23#usize d).val.take 17).drop 0)
+      (vec (planData d).coefficients (by decide)) ∧
+    RootValues (((publicRootArray 23#usize d).val.take 23).drop 21)
+      (vec (planData d).inputs (by decide)) ∧
+    RootValues (((publicRootArray 23#usize d).val.take 21).drop 17)
+      (vec (planData d).accumulators (by decide)) := by
+  refine ⟨?_,?_,?_⟩
+  · refine rootWindow 23#usize d _ _ _ _ (by decide) rfl ?_
+    intro q
+    exact congrArg d (Fin.ext (Nat.zero_add q.val))
+  · exact rootWindow 23#usize d _ _ 21 23 (by decide) rfl (fun _ => rfl)
+  · exact rootWindow 23#usize d _ _ 17 21 (by decide) rfl (fun _ => rfl)
+
+open WhirConcreteV13Key (Key)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend)
+
+def evaluationAcc (k : Key) :=
+  (List.finRange 728).foldl (accumulatorStep built cpu k p)
+    (startAcc (p.1.body + p.2.body))
+
+theorem evaluationAccExact : evaluationAcc p built cpu t.key = rawAccumulator t p.1 p.2 := by
+  rw [evaluationAcc,accumulatorExact,startExact,← List.ofFn_eq_map]
+  rfl
+
+theorem evaluationClaim :
+    finalExtract built cpu t.key.switching (evaluationAcc p built cpu t.key) =
+      WhirHonestNativeResult.output t p.1 p.2 := by
+  rw [evaluationAccExact,finalExact]
+  rfl
+
+theorem evaluationArray :
+    WordValues (((accWords (evaluationAcc p built cpu t.key)).val.take 2048).drop 0)
+      (WhirHonestNativePublic.sources (fullBinding t p.1 p.2 (planData d))).2.2.2.val := by
+  rw [evaluationAccExact]
+  dsimp only [WhirHonestNativePublic.sources,fullBinding,vec]
+  exact accPublic (rawAccumulator t p.1 p.2)
+
+def publicStatement :=
+  WhirHonestDecoderClaim.encode (by decide)
+    ((p.1,p.2,WhirHonestNativeResult.output t p.1 p.2) : WhirHonestDecoderClaim.Triple 728)
+
+theorem statementResult :
+    WordValues (((packOutput (nativePBS built cpu t.key p)).val.take 729).drop 0)
+      ((publicStatement t p).outputA.val ++ [(publicStatement t p).outputB]) := by
+  change WordValues (((packOutput
+    (finalExtract built cpu t.key.switching (evaluationAcc p built cpu t.key))).val.take 729).drop 0) _
+  rw [evaluationClaim]
+  dsimp only [publicStatement,WhirHonestDecoderClaim.encode,WhirHonestDecoderClaim.mask]
+  simpa only [cipherFields] using publicOutput (WhirHonestNativeResult.output t p.1 p.2)
+
+open WhirNativeFractionPublic (lead middle roles)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13Setup (trusted)
+variable (coins : Coins) (keys : WhirConcreteV13Setup.Roots)
+local notation "K0" => trusted coins keys
+local notation "Stmt" => publicStatement t p
+local notation "Acc" => accWords (evaluationAcc p built cpu (WhirHonestNativePublic.Trusted.key t))
+local notation "Out" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "Body" => (Stmt,WhirHonestNativePublic.sources (fullBinding t (Prod.fst p) (Prod.snd p) (planData d)))
+
+def publicBytesBlock (data : Input) (n : Usize) (len : data.length = n.val) : Array U8 n :=
+  ⟨data.map replayByte,by rw [List.length_map,len]⟩
+
+theorem publicBlockExact (data : Input) (n : Usize) (len : data.length = n.val) :
+    octets (publicBytesBlock data n len).val = data := by
+  rw [octets,publicBytesBlock,List.map_map]
+  exact List.map_id _
+
+def publicLead := publicBytesBlock lead 981#usize widths.2.1
+def publicMiddle := publicBytesBlock middle 144#usize widths.2.2.1
+def publicRoles := publicBytesBlock roles 1089#usize widths.2.2.2
+
+theorem statementPair :
+    WordValues (((pack p).val.take 729).drop 0) ((Stmt).leftA.val ++ [(Stmt).leftB]) ∧
+    WordValues (((pack p).val.take 1458).drop 729) ((Stmt).rightA.val ++ [(Stmt).rightB]) := by
+  dsimp only [publicStatement,WhirHonestDecoderClaim.encode,WhirHonestDecoderClaim.mask]
+  simpa only [cipherFields] using And.intro (publicLeft p) (publicRight p)
+
+def publicCall :=
+  public_bytes publicLead publicMiddle publicRoles
+    (publicRootArray 16#usize t.br) (publicRootArray 13#usize t.ks) (publicRootArray 23#usize d)
+    (pack p) Out Acc
+
+local notation "Head" => standard (WhirHonestNativePublic.Trusted.br t) (WhirHonestNativePublic.Trusted.ks t)
+local notation "BR" => publicRootArray 16#usize (WhirHonestNativePublic.Trusted.br t)
+local notation "KS" => publicRootArray 13#usize (WhirHonestNativePublic.Trusted.ks t)
+local notation "Plan" => publicRootArray 23#usize d
+open TranscriptFrame (encodeMany)
+open WhirHonestDecoderWire (front frame)
+
+theorem allPublicValues :
+    PublicValues publicLead publicMiddle publicRoles BR KS Plan (pack p) Out Acc Head Body := by
+  have input := statementPair t p
+  have h := publicPlan d
+  exact ⟨widths.1,publicBlockExact lead _ _,publicBlockExact middle _ _,publicBlockExact roles _ _,
+    publicBlind t.br,publicSwitch t.ks,input.1,input.2,statementResult t p built cpu,
+    h.1,h.2.1,h.2.2,evaluationArray t p d built cpu⟩
+
+theorem publicCallExact :
+    canonical Acc = ok true ∧ ∃ prior,
+      publicCall t p d built cpu = ok prior ∧
+      octets prior.val = encodeMany (front Head ++ [frame Head Body]) ∧
+      prior.val.length = 39437 := by
+  exact ⟨accCanonical _,publicFramesExact publicLead publicMiddle publicRoles BR KS Plan
+    (pack p) Out Acc Head Body (allPublicValues t p d built cpu)⟩
+
+variable (u : NativeRecipe)
+local notation "Hdr" => WhirHonestNativePublic.header t (WhirHonestNativeSeed.Recipe.c u)
+
+theorem publicEntryShape :
+    publicEntry t p.1 p.2 u (planData d) =
+      encodeMany (front Hdr ++ [frame Hdr Body]) := by rfl
+
+theorem publicHeaderAt (hd : u.c.d = profile) :
+    publicEntry K0 p.1 p.2 u (planData d) =
+      encodeMany (front (standard keys.1 keys.2) ++
+        [frame (standard keys.1 keys.2)
+          (publicStatement K0 p,WhirHonestNativePublic.sources (fullBinding K0 p.1 p.2 (planData d)))]) := by
+  rw [publicEntryShape K0 p,WhirNativeFractionPublic.headerExact coins keys u.c hd]
+
+theorem publicFieldsReady (hd : u.c.d = profile) :
+    ∃ prior, publicCall K0 p d built cpu = ok prior ∧
+      octets prior.val = publicEntry K0 p.1 p.2 u (planData d) ∧ prior.val.length = 39437 := by
+  rw [publicHeaderAt p d coins keys u hd]
+  exact (publicCallExact K0 p d built cpu).2
+
+end
+end v13_kernel

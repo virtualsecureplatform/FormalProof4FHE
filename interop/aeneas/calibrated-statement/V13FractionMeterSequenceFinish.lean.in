@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable {s : S} {d z : Device T} {x : Option S} {rs : Receipts}
+    (runs : MeasuredCalls c ops source p d s rs x z)
+local notation "Chain" => MeterSegments (ArrayMachine.resume p) (Bound) (ServiceConfig.trusted c)
+    (ArrayMachine.code p) (ArrayMachine.read p)
+local notation "ProgramSteps" => Segmented (ServiceConfig.trusted c) (ArrayMachine.code p)
+    (ArrayMachine.read p) (ServiceConfig.deviceIssue c ops source p)
+
+structure Resumed (whole total : Measurement) (rs : Receipts) : Prop where
+  sum : ReceiptTotal rs total
+  ticks : total.ticks = whole.ticks
+  spent : total.ticks.toCounts.total = segmentSpent (receiptTicks rs)
+  payload : total.payload = whole.payload
+  debit : total.prepaid = whole.prepaid
+  checks : whole.decoded.val ≤ total.decoded.val
+  terminal : total.decoded.val ≤ total.ticks.toCounts.total + rs.length
+
+include spec linked runs in
+theorem MeasuredCalls.combined (fits : receiptFuel rs = budget.val) :
+    ∃ whole total rows, c.measurePort ops s budget source p d = ok ((x,whole),z) ∧
+      c.PortReport ops s budget x source p d z whole rows ∧
+      BilledTrace budget d z total rows ∧ Resumed whole total rs := by
+  obtain ⟨total,_,sum,b⟩ := runs.sum c ops spec budget arr source linked p fits
+  obtain ⟨actual,_⟩ := runs.traffic c ops spec budget arr source linked p total fits sum
+  obtain ⟨whole,rows,run,ticks,record⟩ :=
+    c.billedSegment ops spec _ _ _ arr source linked p _ _ _ _ actual
+  have payload : whole.payload = total.payload := by
+    have measure := record.measured
+    rw [ticks] at measure
+    exact congrArg (fun v => v.2.log) (Result.ok.inj (measure.symm.trans actual))
+  have spent : total.ticks.toCounts.total = segmentSpent (receiptTicks rs) := by
+    have cases := runs.observed c ops spec arr source linked p
+    obtain ⟨_,_,rt,_,_,cost⟩ := cases.combined _ _ _ _ _ (budget := budget) fits
+    exact congrArg (fun v : clock.Ticks => v.toCounts.total)
+      (Option.some.inj (Result.ok.inj (sum.recorded.symm.trans rt))) |>.trans cost
+  have debit : total.prepaid = whole.prepaid := UScalar.eq_of_val_eq
+    (Nat.add_right_cancel (b.prepaid.trans record.paid.charged.symm))
+  have amount := record.report
+  rw [payload] at amount
+  obtain ⟨_,le,up⟩ := runs.decodeBounds c ops spec arr source linked p
+  rw [fits] at le
+  refine ⟨whole,total,rows,run,record,⟨b.prepaid,b.spent,b.bounded,amount⟩,sum,ticks.symm,
+    spent,payload.symm,debit,?_,?_⟩
+  · rw [sum.decoded,record.paid.decoded,ticks,spent]
+    exact le
+  · rw [sum.decoded,spent]
+    exact up
+end
+end v13_kernel

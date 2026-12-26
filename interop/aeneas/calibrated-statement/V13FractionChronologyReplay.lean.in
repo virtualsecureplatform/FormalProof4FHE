@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable {mem finalMem : HostMemory (Capped T)}
+local notation "Start" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+
+variable {events added remaining : List (Sum Pair (LocalTry n))}
+local notation "Calls" => List (Sum Pair (LocalTry n))
+local notation "Executed" => ServiceConfig.runHost c (limited maker) host
+local notation "Memory" => HostMemory (Capped T)
+local notation "Actual" => BookAt c maker retry b first
+
+/-- Logical reconstruction from the same input and returned state.
+This is a proof device. No additional call is made by the service. -/
+def ServiceConfig.readStep (op : HostAction S) (mem next : Memory) : Calls :=
+  match op with
+  | .client (.execute j cmd _) =>
+    match c.invoke j cmd (database mem.installed) mem.client with
+    | ok (rep,_) => (freshInputs cmd rep).map Sum.inl
+    | _ => []
+  | .prepare j _ => (c.readTry maker j mem.client mem.prover next.prover).map Sum.inr
+  | _ => []
+
+theorem CallInputs.read {op : HostAction S}
+    (step : CallInputs c maker op mem answer finalMem added) :
+    c.readStep maker op mem finalMem = added := by
+  cases step with
+  | @client x y v z op ans pairs call issued =>
+    cases op with
+    | halt | ask =>
+      change pairs = [] at issued
+      cases issued
+      rfl
+    | execute =>
+      obtain ⟨rep,cmd,rfl⟩ := issued
+      simp only [ServiceConfig.readStep,cmd]
+  | prepare _ paid =>
+    exact congrArg (List.map Sum.inr) (paid.read c maker)
+
+/-- The original call determines its reply and memory. Those in
+turn determine the unique list of activations or starts. -/
+theorem CallInputs.unique {op : HostAction S} {out : Option S} {tail : Memory}
+    (step : CallInputs c maker op mem answer finalMem added)
+    (other : CallInputs c maker op mem out tail events) :
+    answer = out ∧ finalMem = tail ∧ added = events := by
+  cases Result.ok.inj ((step.call c maker).symm.trans (other.call c maker))
+  exact ⟨rfl,rfl,(step.read c maker).symm.trans (other.read c maker)⟩
+
+end
+end v13_kernel

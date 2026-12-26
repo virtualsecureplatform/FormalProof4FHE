@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+theorem wireValidFrames (s : Slice U8) :
+    transport.valid_frames s = ok (decodeAll (octets s.val)).isSome := by
+  by_cases nil : s.val = []
+  · rw [transport.valid_frames,transport.valid_frames_loop,loop,decodeAll]
+    simp only [transport.valid_frames_loop.body,core.slice.Slice.is_empty,Slice.length,nil,
+      List.length_nil,decide_true,bind_tc_ok,ite_true,octets,List.map_nil]
+    rfl
+  · have ne : octets s.val ≠ [] := by simp [octets,nil]
+    rw [transport.valid_frames,transport.valid_frames_loop,loop,decodeAll]
+    rcases wireFrameStep s nil with ⟨stop,bad⟩ | ⟨t,step,frame,hit⟩
+    · simp only [stop,ite_eq_right ne]
+      split
+      · rfl
+      · rename_i e
+        rw [bad] at e
+        contradiction
+    · have ih := wireValidFrames t
+      simp only [step,ite_eq_right ne]
+      split
+      · rename_i e
+        rw [hit] at e
+        contradiction
+      · rename_i f u e
+        rw [hit] at e
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj e)
+        cases h : decodeAll (octets t.val) <;> rw [h] at ih <;> exact ih
+termination_by (octets s.val).length
+decreasing_by exact decode_progress _ _ _ hit
+
+theorem wireFramesEncode (s : Slice U8) (frames : List Frame)
+    (encoded : octets s.val = encodeMany frames) (valid : ∀ frame ∈ frames, Valid frame) :
+    transport.valid_frames s = ok true := by
+  rw [wireValidFrames,encoded,TranscriptFrame.decodeAll_encodeMany frames valid]
+  rfl
+
+end
+end v13_kernel

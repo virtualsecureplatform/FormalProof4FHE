@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include streamLaw in
+theorem oracleGateRoundsLoopBody {E : Type} (GateEngineInst : GateEngine E) :
+    gate_rounds_loop.body live GateEngineInst d =
+      gate_rounds_loop.body gameXof GateEngineInst w := by
+  funext
+  simp only [gate_rounds_loop.body, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleGateRoundsLoop {E : Type} (GateEngineInst : GateEngine E) :
+    gate_rounds_loop live GateEngineInst d =
+      gate_rounds_loop gameXof GateEngineInst w := by
+  funext
+  simp only [gate_rounds_loop, oracleGateRoundsLoopBody streamLaw]
+
+include streamLaw in
+theorem oracleGateRounds {E : Type} (GateEngineInst : GateEngine E) :
+    gate_rounds live GateEngineInst d =
+      gate_rounds gameXof GateEngineInst w := by
+  funext
+  simp only [gate_rounds, oracleGateRoundsLoop streamLaw]
+
+include forkLaw in
+theorem oracleWhirMineLoopBody :
+    whir_mine_loop.body fork d =
+      whir_mine_loop.body gameFork w := by
+  funext
+  simp only [whir_mine_loop.body, oraclePowValid forkLaw]
+
+include forkLaw in
+theorem oracleWhirMineLoop :
+    whir_mine_loop fork d =
+      whir_mine_loop gameFork w := by
+  funext
+  simp only [whir_mine_loop, oracleWhirMineLoopBody forkLaw]
+
+include forkLaw in
+theorem oracleWhirMine :
+    whir_mine fork d =
+      whir_mine gameFork w := by
+  funext
+  simp only [whir_mine, oracleWhirMineLoop forkLaw]
+
+include streamLaw in
+theorem oracleGkrScalar :
+    gkr_scalar live d =
+      gkr_scalar gameXof w := by
+  funext
+  simp only [gkr_scalar, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleGkrDraw :
+    gkr_draw live d =
+      gkr_draw gameXof w := by
+  funext
+  simp only [gkr_draw, oracleGkrScalar streamLaw]
+
+include forkLaw in
+theorem oracleLookupChild :
+    lookup_child fork d =
+      lookup_child gameFork w := by
+  funext
+  simp only [lookup_child, oracleDetachedChild forkLaw]
+
+end
+end v13_kernel

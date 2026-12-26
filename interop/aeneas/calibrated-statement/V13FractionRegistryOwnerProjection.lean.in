@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open control (Prepared)
+open owner (Service Registered Native Verifiers)
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open owner.RegisteredNativeKVerifiers (jobs)
+open owner.ServiceRegisteredNativeKVerifiersRPairD.Insts (V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ)
+noncomputable section
+
+variable {n : ℕ} (c : ServiceConfig n) {H L : Type} (ops : xof.Sponge H L)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+    (scratch : TreeScratch) (binding : commitments.BoundKey)
+    (key : Trusted) (client : ArrayClient) (cache : Prepared StoredRecord)
+    (o : DeviceOwner) {T : Type} (d : Device T)
+
+/-- Factor out immutable fields while retaining both Rust write-back
+functions. The key and group binding are fixed for this registry. -/
+def ServiceConfig.projectOwner (binding : commitments.BoundKey)
+    (s : device.Storage RegistryOwner PacketWords (List Bytes32) Trusted RegistryTables StoredRecord) :
+    device.Storage DeviceOwner PacketWords (List Bytes32) Trusted DeviceTables StoredRecord where
+  controlEntropyInst := s.controlEntropyInst
+  retainedRegistrySelf_BackendPairSelf_PacketSelf_Clause1_JobInst :=
+    let r := s.retainedRegistrySelf_BackendPairSelf_PacketSelf_Clause1_JobInst
+    { StoredBodyInst := r.StoredBodyInst
+      packet_for := fun t => r.packet_for (bindTables binding t.1 t.2)
+      pair_words := r.pair_words
+      entries := fun t => r.entries (bindTables binding t.1 t.2) }
+  key := fun t => s.key (bindOwner binding c.trusted t)
+  remote := fun t => do
+    let ((client,tables),back) ← s.remote (bindOwner binding c.trusted t)
+    ok ((client,tables.tables.key,tables.tables.verifier.store),fun v => readOwner (back v))
+  «local» := fun t => do
+    let (borrowed,back) ← s.«local» (bindOwner binding c.trusted t)
+    ok (borrowed,fun v => readOwner (back v))
+
+theorem ServiceConfig.projectOwnerExact :
+    c.projectOwner binding (c.ownerStorage ops bs sw engine fft scratch) =
+      c.loadedStorage ops bs sw engine fft scratch binding := rfl
+end
+end v13_kernel

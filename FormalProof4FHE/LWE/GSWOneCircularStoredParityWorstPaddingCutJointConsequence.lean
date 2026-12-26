@@ -85,6 +85,19 @@ def ExactReader (J : Polynomial ℕ) (f : (Tr) → Bool) (v : Offset) :=
     (∀ i, Builds Src {fun X ↦ G g X i} ((price J).eval k)) ∧
     1 < ((lossFactor.eval k : ℕ):ℝ) * win k (G g)
 
+private theorem anyWin_readers (m : ℕ) (v c : Offset) (w : Fin N → Fin m → Bool)
+    (f : (Tr) → Bool) (r : Fin (2^m) → (Fin m → Z) × Z) :
+    recovery k (parity k m) v c 2 w f (parityMenu k m)
+      (coarseUnit k) (rootRadius k) r = anyWin k (readers k m v c w f r) := by
+  unfold recovery anyWin
+  apply Finset.expect_congr rfl
+  intro y _
+  apply Finset.expect_congr rfl
+  intro A _
+  rfl
+
+attribute [local irreducible] win anyWin recovery
+
 theorem extract (hk : 1 ≤ k) (J : Polynomial ℕ) (f : (Tr) → Bool)
     (hf : Builds Src {f} (J.eval k)) (hr : Recoverable k f)
     (p : Pairing k) (B : Vertices) (hb : B ⊆ p.left) (hc : 4 * Amplify.dim k ≤ B.card) :
@@ -101,7 +114,7 @@ theorem extract (hk : 1 ≤ k) (J : Polynomial ℕ) (f : (Tr) → Bool)
   obtain ⟨j,hj,hlt,i,hi',c,w,r,ha⟩ := hr p B hb hc
   let v := scaledOffset k (pulse k p j 1) (2^i)
   let G := readers k m v c w f r
-  change 1 / (denominator k n:ℝ) < anyWin k G at ha
+  rw [anyWin_readers] at ha
   obtain ⟨g,hg⟩ := select_one k G
   simp only [Fintype.card_fun,Fintype.card_fin,Fintype.card_bool] at hg
   have hw := compile_list k hk J f hf m hm v c w r

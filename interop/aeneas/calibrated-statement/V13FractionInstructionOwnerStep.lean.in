@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : DirectMachine S)
+    (clock : ℕ) (ticks : Ticks) {answer : Option S} {after : HostMemory (Capped T)}
+    {dest : DirectPort T}
+    (law : DirectPort.Refines (installerPort maker count) dest)
+    (fixed : BankInvariant maker count)
+    (fits : AvailableBank count live) (size : live.installed.val.length = n)
+local notation "Memory" x => OwnedService.direct (StoredAt x)
+local notation "Core" => runClock key (ServiceInstruction.decode ∘ projectedCode code)
+    (ServiceConfig.hostCall c (limited maker))
+include law fixed fits size spec in
+theorem ServiceConfig.replayStep (op : DirectAction S)
+    (hit : c.hostCall (limited maker) op.project live = ok (answer,after)) :
+    c.directStep ops op (Memory live) dest = ok (answer, Memory after) ∧
+    AvailableBank count after ∧ after.installed.val.length = n := by
+  let m := savedMemory limit live
+  have read : c.savedCall ops maker op.project m = ok (answer,savedMemory limit after) := by
+    rw [show m = savedMemory limit live from rfl,c.savedCallExact,
+      c.spongeCallExact ops _ spec,hit]
+    rfl
+  obtain ⟨same,streams,_⟩ := c.savedWidth ops maker _ count m fixed read
+  have route : streamRoute m.installed.len (count m.prover.1) op.project = op.project := by
+    cases op.project with
+    | client => rfl
+    | prepare j f =>
+      cases e : count m.prover.1 with
+      | none => rfl
+      | some k => exact congrArg (fun x => HostAction.prepare x f) (fullStreams j k _ (fits k e))
+  refine ⟨?_,?_,?_⟩
+  · rw [c.directStepExact ops (StoredAt live) op law size,
+      c.portCallExact ops _ _ maker count rfl,c.ownedCallExact ops maker _ count m,
+      c.streamCallExact ops maker _ _ count _ m rfl rfl,route,read]
+    rfl
+  · intro i hi
+    exact same.le.trans (fits i (streams.symm.trans hi))
+  · exact (congrArg (fun x : Usize => x.val) same).trans size
+end
+end v13_kernel

@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped Prepared ProvingKey Client)
+open retry (RetryLimit)
+noncomputable section
+
+variable {T U P D Q V S R K : Type}
+    {small : Installer T P D Q V} {large : Installer U P D Q V} {wrap : T → U}
+    (slot : U64) (pair : P) (salt : Bytes32) (packet : D)
+    (prover : T) (account : control.Account)
+    (slots : Slice (Option (P × Bytes32 × D))) (entries : Slice (Option V)) (index : Usize)
+    (policy : Option RetryLimit) (width : Option Usize)
+    (cache : Prepared V) (client : Client S P D)
+
+theorem InstallerWrap.install (law : InstallerWrap small large wrap) :
+    retry.install large account slots entries index policy (wrap prover) =
+      (do let ((out,next),es,r) ← retry.install small account slots entries index policy prover
+          ok ((out,wrap next),es,r)) := by
+  cases policy with
+  | none =>
+    simp only [retry.install,law.prepare,wrapAssoc,bind_tc_ok]
+  | some limit =>
+    let x : Capped T := ⟨limit.used,limit.remaining,prover⟩
+    have key := law.capped.prepare x account slots entries index
+    simp only [x,wrapCapped] at key
+    simp only [retry.install,core.mem.replace,key,wrapAssoc,bind_tc_ok]
+
+theorem InstallerWrap.invoke (law : InstallerWrap small large wrap) :
+    retry.invoke large account slots entries index policy width (wrap prover) =
+      (do let ((out,next),es,r) ← retry.invoke small account slots entries index policy width prover
+          ok ((out,wrap next),es,r)) := by
+  cases width with
+  | none => exact law.install _ _ _ _ _ _
+  | some i =>
+    simp only [retry.invoke]
+    split
+    · rfl
+    exact law.install _ _ _ _ _ _
+end
+end v13_kernel

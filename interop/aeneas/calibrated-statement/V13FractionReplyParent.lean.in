@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open NativeFields (goldilocksModulus)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionMeter (absorbed Valid Allowed blockBound)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks short)
+noncomputable section
+
+variable {D S : Type} {domain : D} {ops : ForkOracle D} {w : World}
+    (access : ForkSpec ops domain (shared w))
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+
+/-- The instance frame reads only the seven public finish fields. -/
+def finishParent : Parent :=
+  ⟨[],by simp,
+    ⟨⟨f.padded.val,by scalar_tac⟩,⟨f.cursor.val,by scalar_tac⟩,⟨f.gates.val,by scalar_tac⟩,
+      hashRep.read f.aux,hashRep.read f.rotation,hashRep.read f.switching,hashRep.read f.gate_c⟩⟩
+
+theorem finishParentMatch : FinishMatch f (finishParent f).fields :=
+  ⟨rfl,rfl,rfl,hashEncoding _,hashEncoding _,hashEncoding _,hashEncoding _⟩
+
+theorem rawChildBlocks {pre : Input}
+    (paid : ((detachedLog w pre ask (lead profile)).map forkAbsorb).sum ≤ 236936) :
+    WhirNativeFractionMeter.blocks (detachedLog w pre ask (lead profile)) ≤ 1747 := by
+  have h := blockBound (detachedLog w pre ask (lead profile))
+  have e : WhirNativeFractionMeter.input = forkAbsorb := by funext i; cases i <;> rfl
+  have starts : WhirNativeFractionMeter.starts (detachedLog w pre ask (lead profile)) = 4 := by
+    rfl
+  rw [starts,absorbed,e] at h
+  omega
+end
+end v13_kernel

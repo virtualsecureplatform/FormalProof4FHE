@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+
+variable (ticks : Ticks) (start finish : ServiceWork) (tail : List Bytes32)
+local notation "Run" => runClock key (ServiceInstruction.decode ∘ prog) (ServiceConfig.hostCall c maker)
+local notation "Begin" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c (machineEvents history) ++ tail)
+    (control.Account.mk b false start)
+local notation "End" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+
+variable (seq slots : Fin n → Salt) (rest extra : List Bytes32)
+    (retry : U64) {advice : Input} {report : RemoteWork}
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Clocked" => clockedSchedule key prog clock
+
+open resources (WeightedCost)
+variable (r : v13_kernel.clock.Ticks) (input : Slice U8) (additional : U128)
+/-- The service counters include paid requests. The measured tick count
+already contains those contacts, so only the other remote units are added.
+The separately supplied cost is independent of advice and protocol charges. -/
+theorem TimeReceipt.programCost
+    (given : advice = octets input.val)
+    (record : r.toCounts = billTicks Ticks.zero history i j)
+    (bill : MachineInvoice history b rem w report)
+    (time : TimeReceipt key prog advice clock history last closed w report ending i j) :
+    ∃! cost : WeightedCost, resources.program_cost w r input additional = ok cost ∧
+      cost.units = machineCharge advice history i j + additional.val ∧
+      advice.length + r.toCounts.total + additional.val ≤ cost.units := by
+  obtain ⟨cost,run,sum⟩ := clockCharge r input additional w report bill.returned
+  have exactCost := time.tickCost key prog clock bill
+  obtain ⟨_,_,le,eq⟩ := exactCost
+  rw [bill.returned.total] at eq
+  have len : advice.length = input.val.length := by rw [given,octets,List.length_map]
+  rw [declaredUnits,record] at sum
+  rw [record]
+  exact ⟨cost,⟨run,by omega,by omega⟩,fun _ spec => Result.ok.inj (spec.1.symm.trans run)⟩
+end
+end v13_kernel

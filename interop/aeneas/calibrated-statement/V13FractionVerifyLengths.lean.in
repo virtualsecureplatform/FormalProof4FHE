@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+variable (js : List ℕ) (j pos : Usize)
+    (lt : j.val < js.length)
+
+open WhirProofLoop (roundProgram)
+open WhirOodBinding (Edge)
+open WhirSharedSumcheck (State)
+open NativeTranscript (Observation)
+variable {w : World} {log : List Observation}
+
+theorem readBaseLengths {b : body.Base} {d c m t}
+    (ok : Passed w log (WhirProofProgram.base d c m t js (baseRep.read b)) ()) :
+    BaseLengths b js := by
+  obtain ⟨rows,rest⟩ := ensured w ok
+  obtain ⟨_,_,mask⟩ := WhirForkExecution.split rest
+  refine ⟨fun r => ?_,?_⟩
+  · exact (List.length_map scalarRep.read).symm.trans (rows r)
+  · exact (List.length_map (arrayRep 16#usize rawRep).read).symm.trans (ensured w mask).1
+
+theorem readExtLength {op : body.Opening 8#usize} {ctx root r b}
+    (ok : Passed w log (authenticate ctx root r b js
+      ((openingRep 3 8#usize rfl).read op)) ()) :
+    op.blocks.val.length = js.length :=
+  (List.length_map (widthRep 3 8#usize rfl).read).symm.trans (ensured w ok).1
+
+variable {round b k d q t : ℕ} {U V X : Type}
+    {edge : Edge U V q b k d t 18} {auth : List ℕ → Check Unit}
+    {s : State K} {pre : Input} {st : WhirProofLoop.Stage k}
+
+theorem Aligned.opened {call : Result (Option X)} {cap : VerifyCap}
+    {rel : X → WhirProofLoop.Output k → Prop} {P : List ℕ → Prop}
+    (h : Aligned w (roundProgram round 9 q edge s pre st auth) call rel cap)
+    (derive : ∀ xs {l}, Passed w l (auth xs) () → P xs) :
+    Aligned w (roundProgram round 9 q edge s pre st auth) call
+      (fun x a => rel x a ∧ P a.reply.queries.unique) cap := by
+  refine h.observe ?_
+  intro x a l pass run
+  obtain ⟨recs,_,rest⟩ := WhirForkExecution.split run
+  obtain ⟨rep,_,rest⟩ := WhirForkExecution.split rest
+  obtain ⟨_,opened,ret⟩ := WhirForkExecution.split rest
+  have eq := WhirForkExecution.returned ret
+  subst a
+  exact ⟨pass,derive _ opened⟩
+
+end
+end v13_kernel

@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω R Q : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R)
+
+open batch_client (BatchState)
+variable (inspect : Q → Trusted → BatchState) (input : Ω → Slice U8) (coins : Ω → Coins)
+
+local notation "P" => batchPrograms inspect input coins
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+
+variable (i : Ω) (s : Fin n → Salt)
+
+def indexedOwnedHistory :=
+  let d := P i
+  let a := fun j => jobPads (sampledJob m (start j))
+  let c := d.view.direct.project.onPads fit small H s a
+  ∃ xs after, Supplied m start a xs after ∧
+    ∀ tmp dst, OwnedCoverage (d.view.direct.project.public H) Q inspect c (c.indexedMaker tmp dst m)
+      s tmp dst m (fun j => j) start (rngBank small) (input i)
+      (fun ops spec => c.indexedSource ops (fun k =>
+        packetProvingKey (ServiceConfig.treeKey tmp dst m { c with trusted := k } ops spec)))
+        (fun xs : Slice R => runner.Streams.Indexed xs)
+        (fun ops spec fft scratch x y => c.ownerIndexed ops x y
+          (dispatchedEngine c.built c.cpu) fft scratch (fun k =>
+          packetProvingKey (ServiceConfig.treeKey tmp dst m { c with trusted := k } ops spec)))
+        (fun ops spec => fun k =>
+          packetProvingKey (ServiceConfig.treeKey tmp dst m { c with trusted := k } ops spec)) b
+      (rngBank small start)
+
+def indexedOwnedFailure := {x : Seed (Ω × (Fin n → R)) n |
+  ¬indexedOwnedHistory b fit small m x.1.2 inspect input coins H x.1.1 x.2}
+
+variable (ν : Measure (Seed (Ω × (Fin n → R)) n))
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+theorem indexedOwnedEvent :
+    indexedOwnedFailure b fit small m inspect input coins H ⊆
+      indexedRegistryFailure b fit small m inspect input coins H := by
+  rintro x bad ⟨xs,after,supplied,good⟩
+  apply bad
+  refine ⟨xs,after,supplied,?_⟩
+  intro tmp dst
+  refine RegistryCoverage.active _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ?_ ?_ (good tmp dst)
+  · intro width size
+    exact Or.inr (ownedBankLength small x.1.2 width size)
+  intro A B f spec fft scratch l r
+  exact ServiceConfig.indexedRestores _ _ _ _ _ _ _ _ _
+
+include total in
+theorem registeredOwnedIndexed
+    (tests : IndexedBatchTests b fit small m P μ H ν δH δR) :
+    ServiceRates n b δH δR (ν (indexedOwnedFailure b fit small m inspect input coins H)) := by
+  have bound := registeredRegistryIndexed b fit small m inspect input coins μ H total ν tests
+  exact ServiceRates.certify b fit
+    ((measure_mono (indexedOwnedEvent b fit small m inspect input coins H)).trans bound.pooled)
+end
+end v13_kernel

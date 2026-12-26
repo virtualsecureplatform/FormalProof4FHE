@@ -27,7 +27,7 @@ variable {Cfg Input Digest Payload : Type} [DecidableEq Input] [DecidableEq Dige
 /-- Explicit routing avoids confusing private uniform draws with cached hashes. -/
 def embed (Cfg Input Digest : Type) {Result : Type} (program : OracleComp base Result) :
     OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result :=
-  simulateQ (fun query => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query (.inl query))) program
+  simulateQ ⟨fun query => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query (.inl query))⟩ program
 
 section Runtime
 

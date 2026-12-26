@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+theorem emitWireArray (rep : Representation A B) (f : A → Input)
+    (writer : transport.Emit B) (one : EmitsWire writer (fun b => f (rep.read b)))
+    (n : Usize) :
+    EmitsWire (Array.Insts.V13_kernelTransportEmit n writer)
+      (fun x => array f ((arrayRep n rep).read x)) := by
+  intro x
+  dsimp only
+  rw [← wireReadArray]
+  exact wireEmitSeq one (Array.to_slice x)
+
+theorem emitWireVec (rep : Representation A B) (f : A → Input)
+    (writer : transport.Emit B) (one : EmitsWire writer (fun b => f (rep.read b))) :
+    EmitsWire (alloc.vec.Vec.Insts.V13_kernelTransportEmit writer)
+      (fun x => wireList f ((vectorRep rep).read x)) := by
+  intro x
+  dsimp only
+  rw [← wireReadVector,wireVecBytes]
+  have head := emitWireU64 (UScalar.cast .U64 (Vec.len x))
+  simp only [wireVecCast] at head
+  exact head.thenWrite (wireEmitSeq one (Vec.deref x))
+
+abbrev transferWords (n : Usize) :=
+  Array.Insts.V13_kernelTransportEmit n U64.Insts.V13_kernelTransportEmit
+abbrev transferScalars (n : Usize) :=
+  Array.Insts.V13_kernelTransportEmit n (transferWords 4#usize)
+
+theorem emitWireWords (n : Usize) :
+    EmitsWire (transferWords n) (fun x => array raw ((arrayRep n rawRep).read x)) :=
+  emitWireArray rawRep raw _ emitWireU64 n
+
+theorem emitWireScalars (n : Usize) :
+    EmitsWire (transferScalars n) (fun x => array wireScalar ((arrayRep n scalarRep).read x)) :=
+  emitWireArray scalarRep wireScalar _ (emitWireWords 4#usize) n
+
+end
+end v13_kernel

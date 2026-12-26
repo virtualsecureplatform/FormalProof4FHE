@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirInstanceFrame (weighted)
+open WhirMultiProof (extValue)
+open WhirStageWeights renaming entry → claimed
+open WhirClaimWords (encode)
+
+def slot12 (a : MatrixCells) (i : Fin 12) := a.val[i.val]'(by rw [Array.length_eq]; exact i.isLt)
+
+private theorem read12 (a : MatrixCells) (i : Usize) (j : Fin 12) (eq : i.val = j.val) :
+    Array.index_usize a i = ok (slot12 a j) := by
+  obtain ⟨v,e,h⟩ := WP.spec_imp_exists (Array.index_usize_spec a i
+    (by rw [Array.length,Array.length_eq,eq]; exact j.isLt))
+  rw [e,h]
+  simp only [slot12,eq]
+
+theorem instanceWeight (beta a b c d : Four) :
+    lanes.opening.weighted beta a b c d =
+      ok (bankCell (weighted ![fromColumn a,fromColumn b,fromColumn c,fromColumn d]
+        (fromColumn beta))) := by
+  simp only [lanes.opening.weighted,gateProductExact,decodeGateWord,bind_tc_ok]
+  apply congrArg (fun z => ok (bankCell z))
+  change _ = 1 * fromColumn a + fromColumn beta * fromColumn b +
+    (fromColumn beta * fromColumn beta) * fromColumn c +
+    (fromColumn beta * fromColumn beta * fromColumn beta) * fromColumn d
+  ring
+
+def rawMatrix (a b c y g z : Four) (x : MatrixCells) :=
+  claimed ![fromColumn a,fromColumn b,fromColumn c,fromColumn g * fromColumn z + fromColumn y]
+    (fun j => fromColumn (slot12 x j))
+
+theorem instanceClaimsExact (beta a b c y g z : Four) (x : MatrixCells) :
+    ∃ u, lanes.opening.claims beta a b c y g z x = ok u ∧
+      fourRep.read u = fun i => encode (weighted (rawMatrix a b c y g z x i)
+        (fromColumn beta)) (fun _ => false) := by
+  simp only [lanes.opening.claims,gateProductExact,instanceWeight,bind_tc_ok,
+    decodeGateWord,
+    read12 x 0#usize 0 rfl,read12 x 1#usize 1 rfl,read12 x 2#usize 2 rfl,
+    read12 x 3#usize 3 rfl,read12 x 4#usize 4 rfl,read12 x 5#usize 5 rfl,
+    read12 x 6#usize 6 rfl,read12 x 7#usize 7 rfl,read12 x 8#usize 8 rfl,
+    read12 x 9#usize 9 rfl,read12 x 10#usize 10 rfl,read12 x 11#usize 11 rfl]
+  refine ⟨_,rfl,?_⟩
+  funext i
+  change Fin 4 at i
+  fin_cases i <;> exact bankCellClaims _
+
+end
+end v13_kernel

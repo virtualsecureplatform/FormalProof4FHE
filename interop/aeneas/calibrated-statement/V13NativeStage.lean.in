@@ -1,0 +1,265 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirStageWire (rows crosses rowFrame rowTag)
+open WhirHonestNativeBook (Allocation shape)
+open WhirMultiProof (Raw raw array array_len raw_len)
+open StagePlan.Insts (V13_kernelDrawPlan)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {r : ℕ} (a : Allocation r)
+
+def nativeCells (x : (rows (shape a)).Val) : Fin (r*4) → Raw :=
+  x ⟨0,Nat.zero_lt_one⟩ ⟨0,Nat.zero_lt_one⟩ ⟨0,Nat.zero_lt_one⟩
+
+private def cellHeader := [1,1,1] ++ NativeUsizeMessage.encode ⟨r*4,a.size⟩
+
+def nativeHeader : Input :=
+  1 :: (TranscriptFrame.sized rowTag ++
+    (TranscriptFrame.littleEndian 8 ((cellHeader a).length + r*4*8) ++ cellHeader a))
+
+private theorem singletonWrite (c : Fin (1 : NativeUsizeMessage.Usize).val → WhirStageWire.Codec)
+    (x : ∀ i, (c i).Val) :
+    (WhirStageWire.vec 1 c).write x = 1 :: (c ⟨0,Nat.zero_lt_one⟩).write (x ⟨0,Nat.zero_lt_one⟩) := by
+  change (1 : InputIndexedOracle.Byte) :: (List.ofFn (n := 1) fun i => (c i).write (x i)).flatten = _
+  simp only [List.ofFn_succ,List.ofFn_zero,List.flatten_cons,List.flatten_nil,List.append_nil]
+  rfl
+
+theorem nativeRowFrame (x : (rows (shape a)).Val) :
+    WhirStageWire.rowFrame (shape a) x =
+      nativeHeader a ++ array raw (nativeCells a x) := by
+  have cell : (rows (shape a)).write x = cellHeader a ++ array raw (nativeCells a x) := by
+    unfold rows shape
+    erw [singletonWrite,singletonWrite,singletonWrite]
+    change 1 :: 1 :: 1 :: (NativeUsizeMessage.encode ⟨r*4,a.size⟩ ++
+      (List.ofFn fun i => raw (nativeCells a x i)).flatten) = _
+    rw [array,List.flatMap_def,List.map_ofFn]
+    rfl
+  unfold WhirStageWire.rowFrame WhirStageWire.frame
+  simp only [TranscriptFrame.encode,cell,TranscriptFrame.sized,List.length_append,
+    array_len raw raw_len,nativeHeader,List.cons_append,List.append_assoc]
+  rfl
+
+def nativeCross : (crosses (shape a)).Val := fun i => Fin.elim0 i
+
+private theorem uniqueCross (x : (crosses (shape a)).Val) : x = nativeCross a := by
+  funext i
+  exact Fin.elim0 i
+
+theorem nativeCrossFrame :
+    WhirStageWire.crossFrame (shape a) (nativeCross a) =
+      TranscriptFrame.encode ⟨1,WhirStageWire.crossTag,[0]⟩ := by
+  rfl
+
+open WhirHonestNativeBook (cfg input)
+open WhirHonestStageSampler (generate)
+open WhirJointSource (Values)
+open WhirOtp (Memory)
+
+variable (q : WhirStageRows.Query 0) (src : Values r) (mem : Memory)
+
+def nativeValues : (rows (shape a)).Val :=
+  WhirHonestPayload.values (cfg a q).book (input a q src).src mem
+
+def nativeAnswer : Option (WhirStageReader.Message (cfg a q)) → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some msg => stageAnswer (some msg.out)
+
+theorem nativeProgramExact (pr : Digest) (fuel : ℕ) :
+    OracleProgram.bind (generate (cfg a q) pr fuel mem (input a q src)) (nativeAnswer a q) =
+      OracleProgram.bind (WhirStageExecution.run (sh := shape a) pr fuel []
+        (nativeValues a q src mem) (nativeCross a) [] [] r) stageAnswer := by
+  rw [generate,WhirStageExecution.run,WhirForkExecution.next,seqAssoc,
+    WhirForkExecution.next,seqAssoc]
+  congr 1
+  funext x
+  cases x with
+  | none => rfl
+  | some x =>
+    dsimp only
+    have e := uniqueCross a (WhirHonestPayload.cross (cfg a q).book (input a q src).src mem x.2)
+    erw [e]
+    have mid : ∀ u v, (input a q src).middle u v = [] := by intros; rfl
+    have tail : ∀ u v t z, (input a q src).suffix u v t z = [] := by intros; rfl
+    simp only [mid,tail]
+    iterate 3
+      rw [WhirForkExecution.next,seqAssoc,WhirForkExecution.next,seqAssoc]
+      congr 1
+      funext y
+      cases y
+      · rfl
+      dsimp only
+    rw [WhirForkExecution.next,seqAssoc,WhirForkExecution.next,seqAssoc]
+    congr 1
+    funext y
+    cases y <;> rfl
+
+private def emptyCross := Array.make 50#usize [
+        1#u8, 32#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 76#u8, 105#u8,
+        102#u8, 116#u8, 87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 100#u8, 101#u8,
+        102#u8, 101#u8, 114#u8, 114#u8, 101#u8, 100#u8, 32#u8, 99#u8, 114#u8,
+        111#u8, 115#u8, 115#u8, 32#u8, 101#u8, 118#u8, 97#u8, 108#u8, 115#u8,
+        32#u8, 118#u8, 49#u8, 1#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+        0#u8
+        ]
+
+variable {N H : Usize}
+
+def NativeWords (w : Array U64 N) (x : (rows (shape a)).Val) :=
+  w.val.map UScalar.val = List.ofFn fun i => (nativeCells a x i).val
+
+private theorem nativePlan (w : Array U64 N) (x : (rows (shape a)).Val)
+    (words : NativeWords a w x) (header : Array U8 H) (k : Usize)
+    (hdr : octets header.val = nativeHeader a)
+    (fit : H.val + N.val*8 ≤ Usize.max) :
+    ∃ row cross, native_stage w header k = ok (.Gamma row cross (Vec.new _) (Vec.new _) k) ∧
+      octets row.val = WhirStageWire.rowFrame (shape a) x ∧
+      octets cross.val = WhirStageWire.crossFrame (shape a) (nativeCross a) ∧
+      row.val.length = H.val + N.val*8 ∧ cross.val.length = 50 := by
+  have bytes : w.val.flatMap encodedWord = array raw (nativeCells a x) := by
+    unfold NativeWords at words
+    change w.val.flatMap (fun y => TranscriptFrame.littleEndian 8 y.val) = _
+    rw [← List.flatMap_map (f := UScalar.val) (g := TranscriptFrame.littleEndian 8),words]
+    change (List.ofFn (Fin.val ∘ nativeCells a x)).flatMap (TranscriptFrame.littleEndian 8) = _
+    rw [← List.map_ofFn,List.flatMap_map]
+    rfl
+  have both := (emitBlockExact header).seq
+    (emitWordsExact w 0#usize N (Nat.zero_le _) le_rfl)
+  rw [List.take_of_length_le (by rw [Array.length_eq]),show (0#usize).val = 0 by rfl,
+    List.drop_zero,Nat.sub_zero,bytes,hdr,← nativeRowFrame] at both
+  obtain ⟨row,run,eq⟩ := both.2 (Vec.new _) (by change 0 + _ ≤ _; omega)
+  obtain ⟨cross,run',eq'⟩ := (emitBlockExact emptyCross).2 (Vec.new _)
+    (by change 0 + 50 ≤ Usize.max; scalar_tac)
+  change octets row.val = WhirStageWire.rowFrame (shape a) x at eq
+  change octets cross.val = octets emptyCross.val at eq'
+  refine ⟨row,cross,?_,eq,?_,?_,?_⟩
+  · obtain ⟨h,rh,_⟩ := (emitBlockExact header).2 (Vec.new _) (by change 0 + _ ≤ _; omega)
+    simp only [rh,bind_tc_ok] at run
+    unfold emptyCross at run'
+    simp only [native_stage,rh,run,run',bind_tc_ok]
+  · rw [eq',nativeCrossFrame]
+    decide +kernel
+  · have len := congrArg List.length eq
+    rw [octets,List.length_map,both.1] at len
+    exact len
+  · have len := congrArg List.length eq'
+    simp only [octets,List.length_map,Array.length_eq] at len
+    exact len
+
+def NativeReplay (run : Result StagePlan) (bytes : ℕ) : Prop :=
+  ∀ (B : Type) (pr : Digest) (descriptor : Array U8 1158#usize),
+    octets descriptor.val = scalarPrefix →
+    ∀ fuel : Usize, 34 + 8 * fuel.val ≤ Usize.max →
+    ∀ (alloc : AnswerBuffer B) (reliable : Bool), Reservations alloc reliable →
+    ∀ (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+      (bs : Input), Opened s pub suffix roots rs bs → ∀ (buf : B) (b : U64),
+    let p := OracleProgram.bind (generate (cfg a q) pr fuel.val mem (input a q src)) (nativeAnswer a q)
+    ∃ plan cursor out left, run = ok plan ∧
+      scalar_chain V13_kernelDrawPlan descriptor (Vec.new _) fuel plan = ok cursor ∧
+      replay_payload (chainCollector V13_kernelDrawPlan) alloc suffix buf cursor b = ok (out,left) ∧
+      (∃ (payload : Payload B) (vs : List (Vec U8)), payload.Valid bs ∧
+        ReplayCopies (chainCollector V13_kernelDrawPlan) alloc cursor payload b out left vs ∧
+        vs.length ≤ b.val - left.val ∧
+        (vs.map fun v => v.val.length).sum + vs.length ≤ bs.length + (r+4) * (fuel.val + 3) ∧
+        (out ≠ none → (vs.map fun v => v.val.length).sum = bs.length ∧
+          vs.length = b.val - left.val)) ∧
+      (∀ x, out = some x → FoldShape (bytes,r+4) x) ∧
+      left.val ≤ b.val ∧ b.val - left.val ≤ (r+4) * (fuel.val + 3) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map foldAnswer,left) ∧
+        left.val = b.val - replayWork p bs)
+
+private theorem nativeReplay (w : Array U64 N)
+    (words : NativeWords a w (nativeValues a q src mem)) (header : Array U8 H) (k : Usize)
+    (count : k.val = r) (hdr : octets header.val = nativeHeader a)
+    (bytes : ℕ) (size : H.val + N.val*8 + 50 + 5418 + 1356*r = bytes)
+    (fit : bytes ≤ Usize.max) :
+    NativeReplay a q src mem (native_stage w header k) bytes := by
+  obtain ⟨row,cross,plan,er,ec,lr,lc⟩ :=
+    nativePlan a w _ words header k hdr (by omega)
+  intro B pr descriptor desc fuel space alloc reliable reservations s pub suffix roots rs bs opened buf b
+  have total : (Vec.new U8).val.length + (row.val.length + cross.val.length +
+      (Vec.new U8).val.length + (Vec.new U8).val.length + 5418 + 1356*k.val) = bytes := by
+    rw [show (Vec.new U8).val.length = 0 by rfl]
+    omega
+  have h := stageReplay pr descriptor desc (Vec.new _) fuel row cross (Vec.new _) (Vec.new _) k
+    (nativeValues a q src mem) (nativeCross a) er ec (total.le.trans fit) space alloc reliable
+    reservations s pub suffix roots rs bs opened buf b
+  dsimp only at h ⊢
+  rw [total,count] at h
+  rw [nativeProgramExact]
+  obtain ⟨cursor,out,left,rest⟩ := h
+  obtain ⟨init,run,shapeOk,le,cost,exactRun⟩ := rest
+  obtain ⟨payload,vs,valid,copies,limit,num,_,full⟩ :=
+    openedCopyBudget _ alloc reliable reservations s pub suffix roots rs bs opened buf cursor b
+      out left run
+  exact ⟨_,cursor,out,left,plan,init,run,⟨payload,vs,valid,copies,num,
+    Nat.add_le_add limit (num.trans cost),full⟩,shapeOk,le,cost,exactRun⟩
+
+theorem rotationReplay (q : WhirStageRows.Query 0) (src : Values 186) (mem : Memory)
+    (w : Array U64 744#usize)
+    (words : NativeWords WhirHonestNativeBook.left w
+      (nativeValues WhirHonestNativeBook.left q src mem)) :
+    NativeReplay WhirHonestNativeBook.left q src mem (rotation_stage w) 263689 := by
+  unfold rotation_stage
+  exact nativeReplay _ q src mem w words _ _ rfl (by decide +kernel) _ rfl (by scalar_tac)
+
+theorem switchingReplay (q : WhirStageRows.Query 0) (src : Values 25) (mem : Memory)
+    (w : Array U64 100#usize)
+    (words : NativeWords WhirHonestNativeBook.right w
+      (nativeValues WhirHonestNativeBook.right q src mem)) :
+    NativeReplay WhirHonestNativeBook.right q src mem (switching_stage w) 40219 := by
+  unfold switching_stage
+  exact nativeReplay _ q src mem w words _ _ rfl (by decide +kernel) _ rfl (by scalar_tac)
+
+theorem nativeLane (i : Fin r) (k : Fin 4) :
+    (nativeCells a (nativeValues a q src mem) ⟨i.val*4 + k.val,by omega⟩).val =
+      (WhirHonestLanes.folded (src i) q k + mem (a.off + i.val*4 + k.val)).val := by
+  let bk := WhirHonestNativeBook.book a q
+  let s := WhirHonestNativeBook.source a q src
+  have ok := WhirHonestDestinations.compatible bk
+    ((WhirHonestDestinations.checked bk).mp (WhirHonestNativeBook.distinct a q)) s
+  let dest : WhirHonestPayload.Address bk :=
+    ⟨0,i,WhirHonestNativeBook.dest a ⟨0,Nat.zero_lt_one⟩ i,rfl,⟨0,Nat.zero_lt_one⟩,k⟩
+  have hit := (WhirHonestRoutes.lanes bk s mem ok).extend_apply s.unused dest
+  change (Function.extend (WhirHonestPayload.position bk) (WhirHonestPayload.base bk s mem)
+    s.unused (WhirHonestPayload.position bk dest)).val = _
+  rw [hit]
+  change (WhirClaimWords.word
+    (WhirHonestLanes.folded (src i) q k + mem (a.off + i.val*4 + k.val)) false).val = _
+  simp only [WhirClaimWords.word,Bool.false_eq_true,false_and,dite_false]
+
+theorem nativeWordsOfLanes (w : Array U64 N) (size : N.val = r*4)
+    (lanes : ∀ i : Fin r, ∀ k : Fin 4,
+      (w.val[i.val*4 + k.val]'(by rw [Array.length_eq,size]; omega)).val =
+        (WhirHonestLanes.folded (src i) q k + mem (a.off + i.val*4 + k.val)).val) :
+    NativeWords a w (nativeValues a q src mem) := by
+  unfold NativeWords
+  apply List.ext_getElem
+  · rw [List.length_map,Array.length_eq,size,List.length_ofFn]
+  intro j hj _
+  rw [List.length_map,Array.length_eq,size] at hj
+  let i : Fin r := ⟨j / 4,by omega⟩
+  let k : Fin 4 := ⟨j % 4,by omega⟩
+  have pos : i.val*4 + k.val = j := by dsimp [i,k]; omega
+  rw [List.getElem_map,List.getElem_ofFn]
+  have step := (lanes i k).trans (nativeLane a q src mem i k).symm
+  simp only [pos] at step
+  exact step
+
+theorem nativeFlatWords (w : Array U64 N) (size : N.val = r*4)
+    (lanes : ∀ i : Fin r, ∀ k : Fin 4,
+      (w.val[i.val*4 + k.val]'(by rw [Array.length_eq,size]; omega)).val =
+        (FlatMatrixFold.foldAll q.xs (fun cell lane => src i (cell.val * 4 + lane.val)) k +
+          mem (a.off + i.val*4 + k.val)).val) :
+    NativeWords a w (nativeValues a q src mem) := by
+  apply nativeWordsOfLanes a q src mem w size
+  intro i k
+  have h := lanes i k
+  rw [FlatMatrixFold.foldAll_eq_cube] at h
+  exact h
+
+end
+end v13_kernel

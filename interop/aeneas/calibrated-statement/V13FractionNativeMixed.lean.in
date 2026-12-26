@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirNativeFractionClaims (Claims)
+open WhirDeltaExecution (Built)
+variable (w : World) (tmp : ServiceScratch)
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+
+variable (a : RecordedClaims) (res : BatchResult) (vals : Square)
+    (u : SharedResult) (q : SumState)
+local notation "I" => RecordedClaims.installed a
+local notation "M" => RecordedRows.mask (ActiveRows.data I)
+local notation "B" => PostedBatch.mk a res vals
+local notation "Z" => maskTree w (ServiceScratch.mask tmp) M
+
+set_option maxRecDepth 4096 in
+theorem sharedBridge
+    (claims : installedClaims ((I).words 0) a.bl a.dr res.previous = ok vals)
+    (batch : installedBatch a.mask a.br a.ks (some res.previous) = ok (some res))
+    (eta : sendEta (E).live (E).domain (E).desc (I).finish Z vals res = ok (some u))
+    (mix : installedMix (I).words a.mask u = ok (some q)) :
+    batchRecorded (a,res.previous) = ok (some B) ∧
+    maskRecorded w tmp B = ok (B,Z) ∧
+    etaRecorded w tmp (B,Z) = ok (some ⟨a,Z,u⟩) ∧
+    mixRecorded ⟨a,Z,u⟩ = ok (some (⟨a,Z,u⟩,q)) := by
+  refine ⟨?_,rfl,?_,?_⟩
+  · simp only [batchRecorded,claims,batch,bind_tc_ok]
+    rfl
+  · simp only [etaRecorded,eta,bind_tc_ok]
+    rfl
+  · simp only [mixRecorded,mix,bind_tc_ok]
+    rfl
+
+end
+end v13_kernel

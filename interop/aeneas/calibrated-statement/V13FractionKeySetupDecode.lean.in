@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+
+variable {rows blind switch : Slice ProductPair} {pair : ProductPair} {count : Usize}
+
+open WhirConcreteV13Key (Key)
+variable {n : ℕ} {original : Fin n → Acc} {pk : Key}
+
+def keyIndex (i : Fin 728) (b : Bool) (j : Fin 8) : Fin 11648 :=
+  ⟨16*i.val + (if b then 8 else 0) + j.val,by split <;> omega⟩
+
+theorem keyIndexCell (j : Fin 11648) :
+    keyIndex ⟨j.val / 16,by omega⟩ (decide (8 ≤ j.val % 16)) ⟨j.val % 8,by omega⟩ = j := by
+  apply Fin.ext
+  simp only [keyIndex,decide_eq_true_eq]
+  split <;> omega
+
+theorem keyIndexRead (pk : Key) (i : Fin 728) (b : Bool) (j : Fin 8) :
+    flatControl pk (keyIndex i b j) = pk.blind i b j := by
+  have cell : (⟨(keyIndex i b j).val / 16,by omega⟩ : Fin 728) = i := by
+    apply Fin.ext
+    cases b <;> simp [keyIndex] <;> omega
+  have half : decide (8 ≤ (keyIndex i b j).val % 16) = b := by
+    cases b <;> simp [keyIndex] <;> omega
+  have index : (⟨(keyIndex i b j).val % 8,by omega⟩ : Fin 8) = j := by
+    apply Fin.ext
+    cases b <;> simp [keyIndex] <;> omega
+  rw [flatControl,cell,half,index]
+
+def coefficientKey (blind switch : Slice ProductPair) : Key where
+  blind i b j := pairValue (coefficientCell blind (keyIndex i b j).val)
+  switching j := pairValue (coefficientCell switch j.val)
+
+theorem CheckedDimensions.decode (known : CheckedDimensions blind switch) :
+    CoefficientKey (coefficientKey blind switch) blind switch := by
+  have eq : flatControl (coefficientKey blind switch) =
+      fun j : Fin 11648 => pairValue (coefficientCell blind j.val) := by
+    funext j
+    simp only [flatControl,coefficientKey,keyIndexCell]
+  constructor
+  · rw [eq]
+    exact KeyMatrix.read known.1
+  exact KeyMatrix.read known.2
+
+theorem CoefficientKey.exact (read : CoefficientKey pk blind switch) :
+    coefficientKey blind switch = pk := by
+  have b : (coefficientKey blind switch).blind = pk.blind := by
+    funext i side j
+    exact (read.blind.value (keyIndex i side j)).trans (keyIndexRead pk i side j)
+  have s : (coefficientKey blind switch).switching = pk.switching :=
+    funext fun j => read.switching.value j
+  exact congrArg₂ NativePBS.PublicKey.mk b s
+
+end
+end v13_kernel

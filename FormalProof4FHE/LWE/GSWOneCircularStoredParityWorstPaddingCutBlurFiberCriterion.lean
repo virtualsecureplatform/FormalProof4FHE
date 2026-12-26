@@ -74,6 +74,8 @@ def Local : Prop :=
             (reject i q v f (coarseUnit i) (rootRadius i) +
              score i q v c f (coarseUnit i) (rootRadius i))
 
+attribute [local irreducible] reject genuineReject score density
+
 theorem transfer (p : Pairing k) (hp : 4 * Amplify.dim k ≤ p.left.card)
     (f : (PairRows) → Bool) (d b : ℕ) (r y : ℝ) (hr : 1 ≤ r) (hy : 0 ≤ y)
     (h : ∀ (q : Pairing k) (v : Secret k), q.left.card = Amplify.dim k →

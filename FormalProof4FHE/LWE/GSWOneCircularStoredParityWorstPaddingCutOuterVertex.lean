@@ -77,6 +77,8 @@ private theorem copy_walk (F : Finset (Fin N) → ℝ) (U : Finset (Fin N)) (c :
 
 noncomputable def vertexMargin (k : ℕ) := outerMargin k / (dimension k : ℝ)
 
+attribute [local irreducible] copyHit strideHit
+
 theorem sensitive_vertex (j : Edge k) (v : Secret k) (g : (Tr) → Bool)
     (U : Finset (Fin N)) (hv : outerProbe k U v) (hs : copySensitive k j v g U.card) :
     ∃ (S : Finset (Fin N)) (a : Fin N), a ∉ S ∧ insert a S ⊆ U ∧

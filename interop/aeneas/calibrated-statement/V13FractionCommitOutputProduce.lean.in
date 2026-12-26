@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+variable (law : spec.holds state pre)
+local notation "DomainWorld" => leafDomain w pre
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+
+variable (be : Row → FFTBackend) (rows : Rows) (mf : MaskFFT) (m : Memory)
+def buildBaseTree (s : H) (backend : FFTBackend) (a : Memory) :=
+  buildHeld Fork (baseMapper ops) s 15#usize (baseInput backend a)
+
+def buildMaskTree (s : H) (fft : MaskFFT) (a : Memory) :=
+  buildHeld Fork (maskMapper ops) s 15#usize (maskInput fft a)
+
+def buildShiftTree {b k d t : ℕ} (s : H) (fft : MaskFFT) (cfg : RoundShape b k d t)
+    (depth : Usize) (x : PackedShift k cfg.T) :=
+  buildHeld Fork (foldMapper ops cfg.W) s depth
+    (heldExtensionInput cfg fft (shiftPolynomial x))
+
+include law in
+theorem SpongeSpec.savedBase (backend : FFTBackend) (a : Memory) :
+    buildBaseTree ops state backend a = ok (savedBaseTree DomainWorld backend a) := by
+  have run := (baseCommit ops law backend a).run
+  exact run
+
+include law in
+theorem SpongeSpec.savedMask (fft : MaskFFT) (a : Memory) :
+    buildMaskTree ops state fft a = ok (savedMaskTree DomainWorld fft a) := by
+  have run := (maskCommit ops law fft a).run
+  exact run
+
+include law in
+theorem SpongeSpec.savedShift {b k d t : ℕ} (fft : MaskFFT) (cfg : RoundShape b k d t)
+    (depth : Usize) (x : PackedShift k cfg.T)
+    (size : depth.val = cfg.height) (width : cfg.W.val ≤ 8) (height : cfg.height ≤ 15) :
+    buildShiftTree ops state fft cfg depth x =
+      ok (shiftTree DomainWorld fft cfg height x) :=
+  (foldCommit ops law cfg fft (shiftPolynomial x) width size height).run
+end
+end v13_kernel

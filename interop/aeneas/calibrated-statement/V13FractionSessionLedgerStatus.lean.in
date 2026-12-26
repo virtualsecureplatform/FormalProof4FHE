@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open ledger (Ledger RunStatus)
+open traffic (Measurement Transfers)
+noncomputable section
+
+variable {S : Type} (s : S) (log : Ledger S) (ask grant : U128)
+    (receipt : Measurement)
+    (fit : log.receipt.ticks.toCounts.total ≤ log.fuel.val)
+def blankReceipt : Measurement :=
+  ⟨⟨0#u128,0#u128,0#u128⟩,0#u128,0#u128,some emptyTransfer⟩
+
+def initialLedger : Ledger S := ⟨some s,0#u128,blankReceipt⟩
+
+theorem newLedger : Ledger.new s = ok (initialLedger s) := rfl
+
+def ledgerStatus : RunStatus :=
+  match log.state with
+  | none => .Denied
+  | some _ =>
+    if log.receipt.ticks.toCounts.total < log.fuel.val then .Halted
+    else if log.fuel.val = U128.max then .Exhausted
+    else .Running
+
+theorem horizonMax : core.num.U128.MAX.val = U128.max := by
+  rw [U128.max_eq]
+  rfl
+
+theorem horizonEq (x : U128) : x = core.num.U128.MAX ↔ x.val = U128.max :=
+  ⟨by rintro rfl;exact horizonMax,fun h => UScalar.eq_of_val_eq (h.trans horizonMax.symm)⟩
+
+include fit in
+theorem ledgerStatusExact : log.status = ok (ledgerStatus log) := by
+  obtain ⟨a,b,left,right,eq⟩ := decoderSteps log.fuel log.receipt.ticks fit
+  cases h : log.state with
+  | none => rw [Ledger.status,h,ledgerStatus,h]; rfl
+  | some x =>
+    simp only [Ledger.status,h,core.option.Option.is_none,Measurement.impl.ticks,
+      Option.isNone,Bool.false_eq_true,ite_false,bind_tc_ok,left,right,ledgerStatus,horizonEq]
+    have same : b < log.fuel ↔ log.receipt.ticks.toCounts.total < log.fuel.val := by
+      rw [← eq];rfl
+    simp only [same]
+    split
+    · rfl
+    split <;> rfl
+end
+end v13_kernel

@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+open NativeFields (Goldilocks goldilocksModulus)
+open CanonicalCoefficientVector (program)
+open WhirNativeFractionPrivateView (view cat)
+open WhirNativeFractionPrivateCut (cut)
+open OracleSpec OracleComp MeasureTheory
+open scoped Classical
+variable (suffix : List PrivateChunk)
+
+def sampleCount (ns : List Usize) := (ns.map UScalar.val).sum
+
+theorem sampleCountCons (n : Usize) (ns : List Usize) :
+    sampleCount (n::ns) = sampleCount ns + n.val := by
+  simp [sampleCount,add_comm]
+
+theorem allPrivateWords : sampleCount proofSizes = 2334052 := by decide +kernel
+
+def flatPads (v : WordBuffers) : List Goldilocks := v.flatMap (List.map laneField)
+
+theorem flatHead {n : Usize} (v : Array U64 n) (a : Fin n.val → Goldilocks)
+    (post : ∀ j : Fin n.val, laneAt v j.val = encodeWord (a j)) :
+    v.val.map laneField = List.ofFn a := by
+  apply List.ext_getElem
+  · simp [v.property]
+  intro i hi hj
+  have lt : i < v.val.length := by simpa using hi
+  have eq := post ⟨i,by simpa using hj⟩
+  rw [laneAt,List.getElem?_eq_getElem lt,Option.getD_some] at eq
+  rw [List.getElem_map,List.getElem_ofFn,eq,laneField,encodeWord,U64.ofNatCore_val_eq,
+    ZMod.natCast_zmod_val]
+
+end
+end v13_kernel

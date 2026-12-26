@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirHonestSiblings (Shape Layer)
+open WhirNativeFractionPath (pathBound)
+open WhirNativeFractionSentShape (Usable copies)
+noncomputable section
+
+variable {A : Type} {data actual pre : Vec A} {i : Usize} {ids : Ids} {xs : List Usize}
+    {v : A} {T depth : Usize} {draws : Array Usize T} {ps : NodePlan}
+    {w : World} {short : depth.val ≤ 15} {cp : core.marker.Copy A}
+    {cells : ℕ → A} {leaves : Layer} {nodes : AuthLayer}
+
+theorem returnedRead (many : 0 < T.val) (few : T.val ≤ 106)
+    (layout : makePlan depth draws = ok (ids,ps))
+    (run : readStored w short cp cells leaves ids ps = ok (actual,nodes)) :
+    Usable depth.val T.val (locationsOf ids) ∧
+      actual.val.length = (locationsOf ids).length ∧
+      nodes.val.length = copies depth.val (locationsOf ids) := by
+  unfold readStored at run
+  obtain ⟨_,dataRun,tail⟩ := (returnedBind ..).mp run
+  obtain ⟨_,pathRun,tail⟩ := (returnedBind ..).mp tail
+  cases tail
+  obtain ⟨small,len⟩ := gatherRange (i := 0#usize) (xs := ids.val) rfl dataRun
+  simp only [storedVector,List.length_map,List.length_range] at small
+  obtain ⟨valid,work⟩ := returnedPlan many short layout small
+  have fit : copies depth.val (locationsOf ids) ≤ Usize.max := by
+    have eq := WhirNativeFractionPath.exactShape valid.1
+    have cap := WhirNativeFractionPath.visitBound valid.1 T.val valid.2
+    have bound (n : ℕ) : WhirNativeFractionPath.bound n T.val ≤ n*106 := by
+      induction n with
+      | zero => exact le_rfl
+      | succ n ih =>
+        rw [WhirNativeFractionPath.bound,Nat.succ_mul]
+        omega
+    have size := bound depth.val
+    have big : 1591 ≤ Usize.max := by scalar_tac
+    unfold copies
+    omega
+  obtain ⟨dst,read⟩ := nodesExact w depth.val leaves leaves short ps (locationsOf ids)
+    (fun _ _ => rfl) valid.1 work.levels fit
+  rw [read.run] at pathRun
+  cases pathRun
+  refine ⟨valid,?_,?_⟩
+  · rw [len,locationsOf,List.length_map]
+    exact Nat.zero_add _
+  rw [read.content,List.length_map,WhirNativeFractionPath.bytes]
+  rfl
+end
+end v13_kernel

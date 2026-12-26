@@ -369,7 +369,7 @@ theorem scalarNoiseAbsorptionCostENN_le_one {R : Type} [Add R]
         ENNReal.ofReal
           (FormalProof4FHE.FiniteProduct.addShiftDistance wideErrorSampler error)) ≤
         ∑' error, Pr[= error | narrowErrorSampler] * 1 := by
-          apply ENNReal.tsum_le_tsum
+          apply tsum_le_tsum
           intro error
           simpa [mul_comm] using mul_le_mul_left
             (show ENNReal.ofReal
@@ -773,7 +773,7 @@ theorem nonlinearNoiseAbsorptionCostENN_le_one {R : Type}
         Pr[= context |
           noiseAbsorptionContextSampler blockLength blockCount extractedDimension sampleCount
             narrowErrorSampler] * 1 := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro context
       simpa [mul_comm] using mul_le_mul_left
         (productNoiseAbsorptionCostENN_le_one blockLength blockCount extractedDimension
@@ -828,7 +828,7 @@ theorem ofReal_noiseAbsorptionGap_le_nonlinear {R : Type}
             narrowErrorSampler] *
           productNoiseAbsorptionCostENN blockLength blockCount extractedDimension sampleCount
             wideErrorSampler context := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro context
       simpa [mul_comm] using mul_le_mul_left
         (ofReal_tvDist_noiseContinuations_le_productCost blockLength blockCount
@@ -952,7 +952,7 @@ theorem nonlinearNoiseAbsorptionCostENN_le_expected_blocks {R : Type}
             narrowErrorSampler] *
           selectedNoiseAbsorptionCostENN blockLength blockCount extractedDimension sampleCount
             wideErrorSampler context := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro context
       simpa [mul_comm] using mul_le_mul_left
         (productNoiseAbsorptionCostENN_le_selectedCost blockLength blockCount
@@ -1171,7 +1171,7 @@ theorem ofReal_noiseAbsorptionGap_le_expected_blocks {R : Type}
             narrowErrorSampler] *
           selectedNoiseAbsorptionCostENN blockLength blockCount extractedDimension sampleCount
             wideErrorSampler context := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro context
       simpa [mul_comm] using mul_le_mul_left
         (ofReal_tvDist_noiseContinuations_le_selectedCost

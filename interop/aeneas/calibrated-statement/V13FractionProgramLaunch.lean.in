@@ -1,0 +1,74 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prv : T) (entropy : List Bytes32) (b : U128) (width : Usize)
+    (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A) (input : Slice U8)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+    (factory : Trusted → ArrayKey P) (streams : Streams P)
+    (pack : T → Streams P)
+    (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted source (sources x y))
+
+/-- The programmable constructors install a capped service. Every
+grant passes its private owner to the extracted session transition. -/
+def ServiceConfig.startProgram := do
+  let entry ← Journal.new input state
+  c.withKey engine blind switch fun x y => do
+    let some live ← installRegistry ops limit entropy b width x y fft scratch | .fail .panic
+    let store ← owner.install c.trusted live
+    let handle ← runner.Session.begin entry store streams
+    let tracked ← Accounted.begin handle
+    driveProgram (c.programStep ops p x y engine fft scratch factory) asks tracked
+
+def ServiceConfig.packsProgram : Prop :=
+  ∀ l r, ProgramRestores pack (c.programStep ops p l r engine fft scratch factory)
+    (Journal.advance (c.ownerStorage ops l r engine fft scratch) (sources l r)
+      (spongeRaw ops) (instructionSource p.code) p.inspector p.resume.callbacks)
+
+variable (restore : c.packsProgram ops p engine fft scratch factory pack sources)
+    {j : Journal S} {out : OwnerPort T} {final : T}
+
+include valid restore in
+theorem ServiceConfig.driveOwnedProgram
+    (run : c.ownerPlay ops state limit prv entropy b width p input engine fft scratch asks
+      blind switch sources = ok (.Ready (some (j,out))))
+    (last : out.«private» = some final) :
+    c.startProgram ops state limit entropy b width p input engine fft scratch asks
+      blind switch factory (pack prv) =
+      ok (.Ready (installedProgram asks.length j out.store (pack final))) := by
+  obtain ⟨l,r,ready⟩ := valid.prepare c.built c.cpu engine
+  simp only [ownerPlay,ownerOpen,journalStart,bind_tc_ok,
+    c.withKeyExact l r engine blind switch _ ready,carryAdmissionIff] at run
+  simp only [startProgram,journalStart,bind_tc_ok,
+    c.withKeyExact l r engine blind switch _ ready,carryAdmissionIff]
+  unfold openOwner at run
+  cases live : installRegistry ops limit entropy b width l r fft scratch with
+  | fail | div => rw [live] at run; contradiction
+  | ok setup =>
+    rw [live,bind_tc_ok] at run
+    rw [bind_tc_ok]
+    cases setup with
+    | none => contradiction
+    | some store =>
+      simp only [owner.install,device.Port.new,runner.Session.begin,grantStart,bind_tc_ok] at run ⊢
+      have played := driveProgramExact pack _ _ (restore l r) asks 0 _ prv _ run last
+      rw [Nat.zero_add] at played
+      exact played
+end
+end v13_kernel

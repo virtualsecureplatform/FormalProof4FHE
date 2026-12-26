@@ -1,0 +1,23 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open lanes.ledger (LedgerAt RetainedCircuit)
+variable (cache : LedgerAt) (lin : Four) (z : Array Four 11#usize) (root : Four)
+    (source : RetainedCircuit) (a g : PackedWords)
+local notation "ViaCache" => lanes.ledger.cached_columns lin z root (lanes.ledger.PublicCircuit.gates
+  (RetainedCircuit.circuit source)) cache a g
+
+theorem cachedRefines (hit : lanes.ledger.ledger_at lin source = ok (some cache)) :
+    ViaCache = lanes.ledger.retained_columns lin z root source a g := by
+  have same := cachedLinear cache lin source hit
+  rw [useCached cache lin z root _ a g same,lanes.ledger.retained_columns,hit,bind_tc_ok]
+
+end
+end v13_kernel

@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirMultiProof (Quartic quartic header ext)
+open WhirGoldFour (basis)
+open WhirCosetEvaluation (value domain addr)
+open WhirClaimWords (encode)
+
+theorem extensionHeader (r : U8) :
+    ∃ tag ctx id, extension_header r = ok (tag,ctx,id) ∧
+      octets tag.val = utf8 "WHE1" ∧ octets ctx.val = List.ofFn aux ∧
+      octets id.val = littleEndian 4 r.val := by
+  obtain ⟨tag,ctx,round,run,_,h,_⟩ := baseHeaderExact
+  unfold extension_header
+  rw [run]
+  refine ⟨_,ctx,_,rfl,by decide +kernel,h,?_⟩
+  have lt : r.val < 256 := r.bv.toFin.isLt
+  change [r.bv.toFin,0,0,0] = _
+  rw [littleEndian,Nat.div_eq_of_lt lt]
+  exact congrArg (· :: [0,0,0]) (Fin.ext (Nat.mod_eq_of_lt lt).symm)
+
+def extensionBytes (v : Quartic) : Input :=
+  match extension_word (baseWords v) with
+  | .ok b => b.val.flatMap fun x => octets x.val
+  | _ => []
+
+theorem extensionBytesExact (v : Quartic) : extensionBytes v = quartic v := by
+  change octets (core.num.U64.to_le_bytes 4#u64).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 0).val)).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 1).val)).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 2).val)).val ++
+    (octets (core.num.U64.to_le_bytes (trunc64 (v 3).val)).val ++ [])))) = _
+  simp only [baseSpelling]
+  simp only [word]
+  rfl
+
+def extensionFrame (r : U8) (i : U64) {n : ℕ} (v : Fin n → Quartic) : Input :=
+  match extension_header r,leaf_words i (trunc64 n) with
+  | .ok (tag,ctx,id),.ok (loc,num) =>
+    octets tag.val ++ octets ctx.val ++ octets id.val ++ octets loc.val ++
+      octets num.val ++ array extensionBytes v
+  | _,_ => []
+
+theorem extensionFrameExact (r : U8) (i : U64) {n : ℕ} (small : n < 2^64)
+    (v : Fin n → Quartic) : extensionFrame r i v = ext aux r.val i.val v := by
+  obtain ⟨t,c,j,run,tag,ctx,rd⟩ := extensionHeader r
+  obtain ⟨l,nm,step,loc,num⟩ := leafExact i (trunc64 n)
+  rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt small] at num
+  have bytes := funext extensionBytesExact
+  simp only [extensionFrame,run,tag,ctx,rd,step,loc,num,bytes,ext,WhirMultiProof.header]
+
+end
+end v13_kernel

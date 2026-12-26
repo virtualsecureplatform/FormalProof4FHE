@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} (live : LiveXof D S) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (input : Vec U8) (req : GkrRequest) (spent : Usize)
+
+def GkrRequest.growth : GkrRequest → ℕ
+  | .Mu .. => 4000
+  | _ => 1600
+
+def GkrRequest.sized : GkrRequest → Prop
+  | .Mu _ v => v.val.length ≤ 18
+  | _ => True
+
+theorem inputGkrScalar (small : input.val.length ≤ 480000) (valid : req.sized) :
+    InputSpec (chargedGkrScalar live d desc fuel cap input req) 500000
+      (OnValue (fun x => x.1.val.length ≤ input.val.length + req.growth)) := by
+  unfold chargedGkrScalar
+  cases req with
+  | First =>
+    refine InputSpec.onSome (inputTagged live d desc fuel cap input _ ?_) ?_
+    · change input.val.length + 23 + 1199 ≤ 500000
+      omega
+    intro x _ eq
+    change x.1.val.length = input.val.length + 2*23 + 1296 at eq
+    change x.1.val.length ≤ input.val.length + 1600
+    omega
+  | Mask index =>
+    apply InputSpec.after
+    intro msg written
+    apply InputSpec.after
+    intro buf append
+    have size := gkrMaskWidth written
+    have length := returnedAppendSize append
+    refine InputSpec.onSome (inputTagged live d desc fuel cap buf _ ?_) ?_
+    · change buf.val.length + 32 + 1199 ≤ 500000
+      omega
+    intro x _ eq
+    change x.1.val.length = buf.val.length + 2*32 + 1296 at eq
+    change x.1.val.length ≤ input.val.length + 1600
+    omega
+  | Alpha =>
+    refine InputSpec.onSome (inputTagged live d desc fuel cap input _ ?_) ?_
+    · change input.val.length + 27 + 1199 ≤ 500000
+      omega
+    intro x _ eq
+    change x.1.val.length = input.val.length + 2*27 + 1296 at eq
+    change x.1.val.length ≤ input.val.length + 1600
+    omega
+  | Rho depth j p =>
+    apply InputSpec.after
+    intro msg written
+    apply InputSpec.after
+    intro buf append
+    have size := gkrPolyWidth written
+    have length := returnedAppendSize append
+    refine InputSpec.onSome (inputTagged live d desc fuel cap buf _ ?_) ?_
+    · change buf.val.length + 22 + 1199 ≤ 500000
+      omega
+    intro x _ eq
+    change x.1.val.length = buf.val.length + 2*22 + 1296 at eq
+    change x.1.val.length ≤ input.val.length + 1600
+    omega
+  | Mu depth children =>
+    apply InputSpec.after
+    intro msg written
+    apply InputSpec.after
+    intro buf append
+    have size := gkrChildrenWidth valid written
+    have length := returnedAppendSize append
+    refine InputSpec.onSome (inputTagged live d desc fuel cap buf _ ?_) ?_
+    · change buf.val.length + 23 + 1199 ≤ 500000
+      omega
+    intro x _ eq
+    change x.1.val.length = buf.val.length + 2*23 + 1296 at eq
+    change x.1.val.length ≤ input.val.length + 4000
+    omega
+end
+end v13_kernel

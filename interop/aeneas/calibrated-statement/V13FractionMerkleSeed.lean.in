@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+def leafDomain (w : World) (pre : Input) : World
+  | .inl (x,i) => w (.inl (pre ++ x,i))
+  | .inr (x,i) => w (.inr (pre ++ x,i))
+
+def gamePrefix : merkle.Prefix World where
+  absorb w bytes := ok (leafDomain w (octets bytes.val))
+
+structure PrefixSpec {D : Type} (ops : ForkOracle D) (seed : merkle.Prefix D)
+    (domain : D) (w : World) : Prop where
+  extend : ∀ b, ∃ d, seed.absorb domain b = ok d ∧ ForkSpec ops d (leafDomain w (octets b.val))
+
+theorem gamePrefixExact (w : World) : PrefixSpec gameFork gamePrefix w w :=
+  ⟨fun _ => ⟨_,rfl,gameForkExact _⟩⟩
+
+theorem seedDigest (w : World) (pre msg : Input) :
+    digest (leafDomain w pre) msg = digest w (pre ++ msg) := rfl
+
+theorem leafSeed {seed : merkle.Prefix D} (expand : PrefixSpec ops seed domain w)
+    (tag : Array U8 4#usize) (ctx : Digest) :
+    ∃ child, merkle.seed seed domain tag (baseArray ctx) = ok child ∧
+      ForkSpec ops child (leafDomain w (octets tag.val ++ List.ofFn ctx)) := by
+  have z : (0#usize).val = 0 := rfl
+  have n : (68#usize).val = 68 := rfl
+  have l : tag.to_slice.val.length = 4 := Array.length_eq tag
+  have c : (baseArray ctx).to_slice.val.length = 64 := Array.length_eq _
+  let a := Array.repeat 68#usize 0#u8
+  obtain ⟨i,b,put1,j1,h1⟩ := groupPut a 0#usize tag.to_slice [] rfl (by omega)
+  obtain ⟨i2,b2,put2,j2,h2⟩ := groupPut _ _ (baseArray ctx).to_slice _ h1 (by omega)
+  rw [List.take_of_length_le (by rw [Array.length_eq]; omega),List.nil_append] at h2
+  obtain ⟨child,call,spec⟩ := expand.extend (((a.from_slice b).from_slice b2).to_slice)
+  refine ⟨child,?_,?_⟩
+  · simp only [merkle.seed,Array.to_slice_mut,lift,bind_tc_ok,a] at *
+    simp only [put1,put2,bind_tc_ok,call]
+  · rw [Array.to_slice,h2] at spec
+    change ForkSpec ops child (leafDomain w (octets tag.val ++ octets (baseArray ctx).val)) at spec
+    rwa [baseArrayExact] at spec
+
+end
+end v13_kernel

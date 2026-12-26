@@ -6263,7 +6263,7 @@ theorem unitLowerTriSuffixMap_injective {K : Type*} [CommRing K] {R : ℕ}
   have hcoord : ∀ n : ℕ, ∀ (i : Fin R), i.val = n → r₁ i = r₂ i := by
     intro n
     induction n using Nat.strong_induction_on with
-    | h n ih =>
+    | ind n ih =>
       intro i hi
       have hrow := congrFun heq i
       simp only [unitLowerTriSuffixMap] at hrow

@@ -79,6 +79,8 @@ private theorem maximize_charges {α β : Type} [DecidableEq α] [Fintype β]
   simp only [score,Finset.card_sdiff_of_subset hb,Nat.cast_sub (Finset.card_le_card hb)] at h
   linarith only [h]
 
+attribute [local irreducible] strideHit mixedHit
+
 theorem select_graph (j : Edge k) (v : Secret k) (g : (Tr) → Bool)
     (ht : strideThreshold k < strideHit k j (bitWeights k v) g (coarseUnit k) (rootRadius k)) :
     ∃ (L : Edges) (Y : Table), L ⊆ freeEdges k j ∧

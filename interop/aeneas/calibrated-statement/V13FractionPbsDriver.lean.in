@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+def freshSteps (save : Bool) : Vec (pbs.Step U64) :=
+  if save then Vec.with_capacity (pbs.Step U64) 728#usize else Vec.new (pbs.Step U64)
+
+def firstState (save : Bool) (old : ProductPair) : pbs.State U64 :=
+  ⟨old,freshSteps save,productVec (packProduct 0),none⟩
+
+theorem freshEmpty (save : Bool) : (freshSteps save).val = [] := by
+  cases save <;> rfl
+
+theorem pbsDriver
+    (init : pbs.initial accWord Engine () (pack pair) (encodeWord biasWord) = ok old)
+    (sweep : blind_rounds Rotate Board (firstState save old) = ok s)
+    (last : pbs.finish accWord productWord Engine () sw s (encodeWord biasWord) =
+      ok (trace,s.acc)) :
+    pbs.evaluate accWord productWord Engine () bs sw (pack pair) save = ok (trace,s.acc) := by
+  have div : 18446744069414584321#u64 / 8#u64 = ok (encodeWord biasWord) := rfl
+  have raw : accWord.from_word (encodeWord biasWord) = ok (encodeWord biasWord) := rfl
+  suffices (do let z ← blind_rounds Rotate Board (firstState save old)
+               pbs.finish accWord productWord Engine () sw z (encodeWord biasWord)) =
+      ok (trace,s.acc) by
+    cases save <;>
+      simp only [pbs.evaluate,div,raw,init,bind_tc_ok,Bool.false_eq_true,↓reduceIte,pbsZeroRow] <;>
+      exact this
+  rw [sweep,bind_tc_ok,last]
+
+end
+end v13_kernel

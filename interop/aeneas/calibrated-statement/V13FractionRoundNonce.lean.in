@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+variable (ready : RoundInputs p src)
+
+set_option maxHeartbeats 74000 in
+include backend model ready in
+theorem afterNonceRound (m : RoundNonce e p w src) : roundOutcome e p w src := by
+  have len := nonceSize e p w src m
+  have space := ready.room
+  have steps := (F).folds
+  have bytes : (Bytes).val ≤ 848 := by
+    rw [(F).bytes,(F).count]
+    have := (F).queryCap
+    omega
+  have trials := (evalSize e p w src m.eval).2.2
+  have cap := ready.limit
+  obtain ⟨locs,cursor,out,ls,run⟩ := queryReply backend.bytes (N := Bytes) (T := SamplesAt)
+    Mask b (F).small (F).field (F).bytes m.eval.u.dst.post m.id backend.stream backend.layout
+    (preSearch m.eval.u) m.seed m.endAt m.attempts m.eval.u.dst.trials m.mined
+    (by omega) (by omega)
+  cases out with
+  | none => exact .inl ⟨_,.gamma m (locs := locs) (cursor := cursor) (ls := ls) run⟩
+  | some gamma =>
+    obtain ⟨result,_⟩ := applyReply e p w src model ⟨m,locs,cursor,gamma,ls,run⟩
+    exact .inr ⟨result⟩
+
+include backend model ready in
+theorem afterEvalRound (v : RoundEvaluation e p w src) : roundOutcome e p w src := by
+  have size := (evalSize e p w src v).1
+  have space := ready.room
+  have steps := (F).folds
+  obtain ⟨endAt,seed,out,ls,run⟩ := whirMine backend.access backend.bytes (preSearch v.u)
+    v.u.dst.post rfl (by omega)
+  cases out with
+  | none => exact .inl ⟨_,.nonce v (endAt := endAt) (seed := seed) (log := ls) run⟩
+  | some id =>
+    exact afterNonceRound e p w src backend model ready ⟨v,endAt,seed,id,ls,run⟩
+
+end
+end v13_kernel

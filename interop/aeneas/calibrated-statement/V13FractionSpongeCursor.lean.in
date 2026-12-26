@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+theorem SpongeSpec.trial (state : H) (h : spec.tracking ops pre s key off data) :
+    ∃ a t, (Live).trial state s = ok (a,t) ∧
+      octets a.val = InputIndexedOracle.bytes (leafDomain w pre) key off 8 ∧
+      spec.tracking ops pre t key (off+8) data := by
+  obtain ⟨r,run,hr⟩ := spec.take ops h.1 8#usize
+  refine ⟨_,{s with reader := r},?_,oracleArrayExact 8#usize w (pre ++ key) off,hr,h.2⟩
+  simp only [LiveXofHStream.Blanket.trial,run,bind_tc_ok]
+
+theorem SpongeSpec.absorb (state : H) (h : spec.tracking ops pre s key off data)
+    (a : Array U8 8#usize) :
+    ∃ t, (Live).absorb state s a = ok t ∧
+      spec.tracking ops pre t key off (data ++ octets a.val) := by
+  obtain ⟨b,run,hb⟩ := spec.append h.2.1 a.to_slice
+  refine ⟨{s with receipt := b, receipt_len := core.num.Usize.saturating_add s.receipt_len a.to_slice.len},?_,h.1,?_,?_⟩
+  · simp only [LiveXofHStream.Blanket.absorb,lift,run,bind_tc_ok]
+  · rw [List.append_assoc] at hb
+    exact hb
+  · simp only [receiptAddition,Slice.len_val,List.length_append,octets,List.length_map,h.2.2]
+    change min Usize.max (min Usize.max data.length + a.val.length) =
+      min Usize.max (data.length + a.val.length)
+    omega
+
+theorem SpongeSpec.endReceipt (state : H) (h : spec.tracking ops pre s key off data) :
+    ∃ a, (Live).digest state s = ok a ∧ octets a.val = InputIndexedOracle.bytes (leafDomain w pre) data 0 64 := by
+  obtain ⟨r,start,hr⟩ := spec.finish h.2.1
+  obtain ⟨_,run,_⟩ := spec.take ops hr 64#usize
+  refine ⟨_,?_,oracleArrayExact 64#usize w (pre ++ data) 0⟩
+  simp only [LiveXofHStream.Blanket.digest,start,bind_tc_ok,run]
+
+end
+end v13_kernel

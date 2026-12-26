@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+/-- The adapter passes the same sampled job through the registered
+preparation and the verifier-producing publication path. -/
+def ServiceConfig.provingKey : ProvingKey Unit R Pair Packet ServiceRequest LocalJob where
+  produce _ state id pair s entry := do
+    let (sample,t) ← control.proof_buffers (wordSource m) state
+    match sample with
+    | none => ok (none,t)
+    | some b =>
+      let result ← reusePacket c.trusted pair (ProofCoins.asPads b) c.built c.cpu
+        (tape c.x.2 (.Online id s)) tmp dst id s entry
+      ok (result,t)
+
+def ServiceConfig.indexedMaker : Installer (Slice R) Pair Packet ServiceRequest LocalJob where
+  make bank j pair s packet :=
+    control.indexed (c.provingKey tmp dst m) () bank j pair s packet
+
+theorem AlignedCoins.asPads (valid : AlignedCoins coins (c.pads i)) :
+    ProofCoins.asPads coins = c.pads i := by
+  rw [ProofCoins.asPads,valid.exactList,storedPadsExact _ valid.finite]
+
+theorem ServiceConfig.emptySample
+    (empty : control.proof_buffers (wordSource m) (current i) = ok (none,v)) :
+    (c.indexedMaker tmp dst m).make Seeds AtSlot p salt packet =
+      ok (none,rngBank c.small (Function.update current i v)) := by
+  apply bankRun c.small current i AtSlot (c.idVal i)
+  simp only [provingKey,empty,bind_tc_ok]
+
+end
+end v13_kernel

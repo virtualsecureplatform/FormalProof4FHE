@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Build one registered release verifier and audit its linked transcript paths."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE_SYMBOL = "_RNvCs4qUEuTGnMxr_6keccak5p1600"
+AUDITED_ARCHIVE_IR = "3033590518d7ab9617054c397cabb9df4047e40a7618aaac3108a7649a2e4db2"
+
+
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def artifact_paths(cargo_log):
+    paths = {}
+    for line in cargo_log.read_text().splitlines():
+        row = json.loads(line)
+        if row.get("reason") != "compiler-artifact":
+            continue
+        name = row["target"]["name"]
+        if name not in {"sha3", "keccak", "registered_v13"}:
+            continue
+        if name == "registered_v13":
+            path = row["executable"]
+        else:
+            path, = [filename for filename in row["filenames"] if filename.endswith(".rlib")]
+        if name in paths:
+            raise ValueError(f"Multiple Cargo artifacts for {name}")
+        paths[name] = Path(path).resolve(strict=True)
+    if set(paths) != {"sha3", "keccak", "registered_v13"}:
+        raise ValueError("Cargo did not report the registered verifier and both audited dependencies")
+    return paths
+
+
+def check_archive_text(path):
+    text = path.read_text()
+    text = re.sub(r"^; ModuleID = [^\n]*\n", "", text)
+    text = re.sub(r'^(\^0 = module: \(path: )"[^"]+"', r'\1"<archive>"', text, flags=re.MULTILINE)
+    if hashlib.sha256(text.encode()).hexdigest() != AUDITED_ARCHIVE_IR:
+        raise ValueError("Keccak disassembly differs from the inspected archive")
+
+
+def run_audit(command, log):
+    with log.open("w") as output:
+        subprocess.run(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, check=True)
+    return log.read_text()
+
+
+def unique_match(pattern, text):
+    result, = re.findall(pattern, text, re.MULTILINE)
+    return Path(result)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=ROOT.parent / "HasteBoots")
+    parser.add_argument("--service-fixtures", type=Path, required=True,
+                        help="Output directory of the registered service Lean checker")
+    parser.add_argument("--aeneas-backend", type=Path,
+                        help="Also replay the packed SHAKE and verification adapter proof")
+    parser.add_argument("--aeneas-tools", type=Path, default=ROOT / "build/aeneas-release",
+                        help="Matching Charon and Aeneas tools for the optional Lean proof")
+    disassembly = parser.add_mutually_exclusive_group(required=True)
+    disassembly.add_argument("--llvm-dis", help="Disassemble the Keccak member from this build")
+    disassembly.add_argument("--keccak-archive-ir", type=Path,
+                             help="Previously audited disassembly of the exact Keccak member")
+    args = parser.parse_args()
+    source = args.source.resolve(strict=True)
+    fixtures = args.service_fixtures.resolve(strict=True)
+    build = ROOT / "build"
+    build.mkdir(exist_ok=True)
+    output = Path(tempfile.mkdtemp(prefix="v13-linked-verifier-", dir=build))
+    print(f"Linked verifier audit artifacts: {output}", flush=True)
+    ir = output / "registered-v13.ll"
+    cargo_log = output / "cargo.jsonl"
+    with cargo_log.open("w") as log:
+        subprocess.run(["cargo", "rustc", "--locked", "--offline", "-p", "pcs", "--release",
+                        "--example", "registered_v13", "--message-format=json", "--",
+                        f"--emit=llvm-ir={ir}"], cwd=source, stdout=log, check=True)
+    artifacts = artifact_paths(cargo_log)
+
+    archive = artifacts["keccak"]
+    if args.llvm_dis:
+        members = subprocess.check_output(["ar", "t", str(archive)], text=True).splitlines()
+        member, = [entry for entry in members if entry.endswith(".rcgu.o")]
+        data = subprocess.check_output(["ar", "p", str(archive), member])
+        archive_ir = output / "keccak.ll"
+        subprocess.run([args.llvm_dis, "-", "-o", str(archive_ir)], input=data, check=True)
+    else:
+        archive_ir = args.keccak_archive_ir.resolve(strict=True)
+    check_archive_text(archive_ir)
+
+    permutation_log = run_audit(
+        [str(ROOT / "scripts/extract-hasteboots-keccak"), "--archive-ir", str(archive_ir),
+         "--symbol", ARCHIVE_SYMBOL, "--linked-ir", str(ir)], output / "permutation.log")
+    permutation = unique_match(r"^Keccak proof artifacts: (.+)$", permutation_log) / "manifest.json"
+    verifier_log = run_audit(
+        [str(ROOT / "scripts/check-v13-shake-absorber-ir"), str(source), str(artifacts["sha3"]),
+         "--keccak-rlib", str(archive), "--linked-ir", str(ir), "--permutation-audit", str(permutation),
+         "--service-fixtures", str(fixtures)], output / "callbacks.log")
+    callbacks = unique_match(r"^Checked SHAKE .+ operations in (.+)$", verifier_log).parent / "manifest.json"
+    adapter = None
+    if args.aeneas_backend is not None:
+        proof = fixtures / "ServiceProof.olean"
+        proof.resolve(strict=True)
+        proof_log = run_audit(
+            [str(ROOT / "scripts/extract-hasteboots-sampler"), "--tools", str(args.aeneas_tools.resolve()),
+             "--backend", str(args.aeneas_backend.resolve()), "--source", str(source / "helper/src/transcript.rs"),
+             "--mode", "sampler-callback-diagnostic", "--keccak-archive-ir", str(archive_ir),
+             "--keccak-symbol", ARCHIVE_SYMBOL, "--service-proof", str(proof)], output / "adapter.log")
+        adapter = unique_match(r"^Probe artifacts: (.+)$", proof_log) / "manifest.json"
+        checked = json.loads(adapter.read_text())
+        if checked["status"] != "passed" or checked["service_proof_sha256"] != sha256(proof):
+            raise ValueError("The packed adapter audit did not check the selected service proof")
+        if checked["keccak"]["files"]["archive.ll"] != sha256(archive_ir):
+            raise ValueError("The packed adapter and linked permutation audits used different Keccak inputs")
+
+    (output / "manifest.json").write_text(json.dumps({
+        "status": "passed",
+        "llvm_sha256": sha256(ir),
+        "cargo_artifacts": {name: {"path": str(path), "sha256": sha256(path)}
+                            for name, path in artifacts.items()},
+        "permutation_audit": {"path": str(permutation), "sha256": sha256(permutation)},
+        "callback_audit": {"path": str(callbacks), "sha256": sha256(callbacks)},
+        "adapter_audit": None if adapter is None else {"path": str(adapter), "sha256": sha256(adapter)},
+    }, indent=2) + "\n")
+    print("Linked registered verifier transcript and adapter audit passed")
+
+
+if __name__ == "__main__":
+    main()

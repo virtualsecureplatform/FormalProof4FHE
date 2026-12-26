@@ -122,7 +122,7 @@ theorem charge (fits : b ≤ 64) (r : ENNReal) :
   calc
     law e = law (⋃ h, fiber P h ∩ e) := by rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber P h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber P h) * r := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber P h) * r := tsum_le_tsum localBound
     _ = r := by rw [ENNReal.tsum_mul_right, ← measure_iUnion (fibers_disjoint P)
                     (OracleHistoryCharge.fiber_measurable rp), fibers_cover, measure_univ, one_mul]
 

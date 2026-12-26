@@ -27,8 +27,8 @@ private theorem receipt_union {μ : Measure (Tape × World)} (event : Tape × Wo
     (charge : ℕ → ℕ → ENNReal) (bounded : ∀ n k, μ {e | event e n k} ≤ charge n k) :
     μ {e | ∃ n k, event e n k} ≤ ∑' n, ∑' k, charge n k := by
   rw [show {e | ∃ n k, event e n k} = ⋃ n, ⋃ k, {e | event e n k} by ext; simp]
-  exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (fun n =>
-    (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (bounded n))))
+  exact (measure_iUnion_le _).trans (tsum_le_tsum (fun n =>
+    (measure_iUnion_le _).trans (tsum_le_tsum (bounded n))))
 
 theorem opening_failure_subset (dummy : Digest) :
     {e | openingFailure ctx key decode a dummy e} ⊆

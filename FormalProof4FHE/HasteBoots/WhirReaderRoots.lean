@@ -19,6 +19,7 @@ open WhirGoldFour (K)
 open WhirMainRouting (readers)
 open WhirMainInner (Round)
 noncomputable section
+set_option maxRecDepth 20000
 
 variable {S R : Type} {b k d t g N M q n : ℕ}
     (step : S → OracleMachine.Command S R) (ctx pr : Digest)

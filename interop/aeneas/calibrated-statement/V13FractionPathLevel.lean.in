@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirNativeFractionPath (gaps neighbor plan visits)
+variable (data ps ms : Ids) (i x : Usize) (xs : List Usize)
+
+def levelBody (st : Ids × Ids × Usize) := whir_layer_loop.body data st.1 st.2.1 st.2.2
+
+theorem openHead {A : Type} (a : Vec A) (k : Usize) {y : A} {ys : List A}
+    (tail : a.val.drop k.val = y :: ys) :
+    k < Vec.len a ∧ Vec.index_usize a k = ok y := by
+  have len := congrArg List.length tail
+  rw [List.length_drop,List.length_cons] at len
+  exact openRead a k (front := a.val.take k.val) (back := ys)
+    (by rw [← tail,List.take_append_drop]) (by rw [List.length_take]; omega)
+
+theorem openNext {A : Type} (a : Vec A) (k : Usize) {y : A} {ys : List A}
+    (tail : a.val.drop k.val = y :: ys) :
+    ∃ j, k + 1#usize = ok j ∧ j.val = k.val + 1 ∧ a.val.drop j.val = ys := by
+  have lt : k.val < a.val.length := (openHead a k tail).1
+  obtain ⟨j,add,move⟩ := openInc k (lt.trans_le a.property)
+  exact ⟨j,add,move,by rw [move,← List.drop_drop,tail]; rfl⟩
+
+structure LevelState : Prop where
+  le : i.val ≤ data.val.length
+  todo : data.val.drop i.val = xs
+  ps : ps.val.length+xs.length ≤ Usize.max
+  ms : ms.val.length+xs.length ≤ Usize.max
+  small : ∀ a ∈ xs, a.val < Usize.max
+
+structure LevelStep (a b : Ids) (j : Usize) (ys : List Usize) : Prop where
+  run : levelBody data (ps,ms,i) = ok (cont (a,b,j))
+  next : LevelState data a b j ys
+  fewer : ys.length < xs.length
+  steps : (parents (xs.map UScalar.val)).length = (parents (ys.map UScalar.val)).length+1
+  up : locationsOf a ++ parents (ys.map UScalar.val) = locationsOf ps ++ parents (xs.map UScalar.val)
+  missing : locationsOf b ++ gaps (ys.map UScalar.val) = locationsOf ms ++ gaps (xs.map UScalar.val)
+
+end
+end v13_kernel

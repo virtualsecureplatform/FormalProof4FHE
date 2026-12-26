@@ -146,7 +146,7 @@ theorem identity (hn : r^2 ≤ N) :
   have h : node 1 r i ≤ N := hu.trans (by simpa using hn)
   rw [dite_eq_left h, dite_eq_left h, Sides.uniform_delta, Sides.uniform_delta,
     ite_eq_right hc, sub_zero, mean, mean, mean, ← sub_div, ← Finset.sum_sub_distrib]
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x / _) ?_
   refine Finset.sum_congr rfl fun S hs ↦ ?_
   exact branch g p E D baseline χ S
     (Finset.card_pos.mp (by rw [(Finset.mem_powersetCard.mp hs).2]; exact hl))

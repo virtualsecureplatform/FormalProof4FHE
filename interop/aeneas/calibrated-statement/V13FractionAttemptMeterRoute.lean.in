@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+variable {tag : RequestMark} (fits : shape.N.val ≤ 848)
+theorem middlePaid (stage : FoldStage shape tag) :
+    PositionBudget (chargedMiddle shape eng src lo hi fits stage w) shape.N.val := by
+  unfold chargedMiddle
+  refine PositionBudget.skip (by simp [unitLimit]) ?_
+  intro ch
+  refine PositionBudget.skipValue stage.noCoset ?_
+  intro root
+  refine PositionBudget.skip rfl ?_
+  intro pt
+  refine PositionBudget.skip rfl ?_
+  intro n
+  refine PositionBudget.next (n := shape.N.val) (m := 0) (replyPaid shape eng fits n) ?_
+  exact fun _ => PositionBudget.free rfl
+
+theorem remainingPaid (x : FirstLive) :
+    PositionBudget (chargedRemaining eng w x) (624+376) := by
+  unfold chargedRemaining
+  refine PositionBudget.next (n := 624) (m := 376) ?_ ?_
+  · exact middlePaid (w := w) shape2 eng x.state 3#u8 2#u8 (by decide) .second
+  intro second
+  apply PositionBudget.last
+  exact middlePaid (w := w) shape3 eng second.state 2#u8 1#u8 (by decide) .third
+
+theorem terminalPaid (x : RetainedShifts) :
+    PositionBudget (chargedLast eng x) 272 := by
+  unfold chargedLast
+  apply PositionBudget.last
+  unfold chargedTerminal
+  refine PositionBudget.skip rfl ?_
+  intro pkt
+  split
+  · exact PositionBudget.liftRun _
+  refine PositionBudget.skipValue rfl ?_
+  intro buf
+  refine PositionBudget.skip rfl ?_
+  rintro ⟨post,seed,id⟩
+  apply PositionBudget.last
+  exact indicesPaid eng 272#usize (by decide) post id 34#usize 8191#u64
+end
+end v13_kernel

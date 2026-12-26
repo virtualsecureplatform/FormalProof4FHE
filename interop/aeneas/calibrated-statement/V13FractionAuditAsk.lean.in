@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+
+variable {b : U128} {retry : U64} {first : T} {flags : Fin n → Bool}
+    {entropy : List Bytes32} {jobs : List (LocalTry n)}
+local notation "Tickets" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Tickets
+  entropy (Account.mk b false emptyMeter)
+
+
+variable {prior prefix' : List (Sum Pair (LocalTry n))} {batch later : List (CheckTicket n)}
+    {before between ending : Account}
+local notation "Price" => CallPrefix c maker retry b first
+local notation "Charges" => ServiceWork.submissions
+
+theorem queryDebit {R : Type} (rng : control.Oracle R) {entropy : R}
+    {input output answer : Slice U8} {go : Bool}
+    (h : FundedPrefix b before.balance before.work)
+    (run : control.query rng entropy before input output = ok (go,ending,answer)) :
+    ending.work.submissions.val = before.work.submissions.val := by
+  cases stop : before.stopped
+  · cases pay : before.balance.checked_sub 2#u128 with
+    | none =>
+      simp only [control.query,stop,Bool.false_eq_true,ite_false,read,pay,bind_tc_ok,
+        Result.ok.injEq] at run
+      cases run
+      rfl
+    | some r =>
+      simp only [control.query,stop,Bool.false_eq_true,ite_false,read,pay,bind_tc_ok] at run
+      obtain ⟨u,change,run⟩ := (returnedBind ..).mp run
+      obtain ⟨_,_,eq⟩ := (returnedBind ..).mp run
+      cases Result.ok.inj eq
+      exact congrFun (h.step (.read input.len output.len) (paidDebit _ pay) change).2
+        Counter.submissions
+  · simp only [control.query,stop,ite_true,Result.ok.injEq] at run
+    cases run
+    rfl
+
+theorem CheckStep.empty (before : Account) : CheckStep c before before [] :=
+  ⟨le_rfl,by simp⟩
+
+theorem CheckStep.join (left : CheckStep c before between batch)
+    (right : CheckStep c between ending later) : CheckStep c before ending (batch ++ later) where
+  paid := by
+    rw [List.length_append,← Nat.add_assoc]
+    exact (Nat.add_le_add_right left.paid _).trans right.paid
+  returned := List.forall_mem_append.mpr ⟨left.returned,right.returned⟩
+end
+end v13_kernel

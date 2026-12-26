@@ -1,0 +1,79 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+open resources (ResourceWeights CappedResources)
+open work (ServiceWork RemoteWork)
+variable {c : ServiceConfig n} {input : Slice U8} {granted : ℕ}
+    {b rem : U128} {last : BatchState} {closed : Bool} {w : ServiceWork} {report : RemoteWork}
+    {width : Usize} {final : T} {j : Journal BatchState} {out : OwnerPort T}
+    {book : Ledger BatchState} {payload : List PayloadStep} {q : CappedResources}
+
+open execution (ExecutionCost)
+open resources (WeightedCost)
+open traffic (SessionCost)
+variable {live : OwnedBatch P} {calls : ℕ} {rates : ResourceWeights}
+    {fee : U32} {extra : U128} {bill : ExecutionCost}
+    {base : WeightedCost} {service : SessionCost} {bytes : ℕ}
+
+/-- Either accounting convention pays for every entry to the
+handler and for the supplied external work. The session price uses a
+single resource snapshot, even across interrupted grant schedules. -/
+structure ExecutionInvoice (n granted calls : ℕ) (input : Slice U8) (b : U128)
+    (book : Ledger BatchState) (payload : List PayloadStep) (q : CappedResources)
+    (live : OwnedBatch P) (rates : ResourceWeights) (fee : U32) (extra : U128)
+    (bill : ExecutionCost) : Prop where
+  count : bill.grants.val = calls
+  overhead : bill.overhead.units = extra.val + calls * fee.val
+  fits : bill.overhead.units < 2^160
+  client : bill.session.controller.units =
+    batchControllerCost input book.receipt payload + bill.overhead.units
+  program : bill.program.units = bill.session.controller.units + book.receipt.prepaid.val
+  small : bill.program.units < 2^198
+  service : bill.session.service.units = q.counts.price rates
+  total : bill.session.total.units = bill.session.controller.units + bill.session.service.units
+  bounded : bill.session.total.units < 2^231
+  covers : ∀ outside, outside ≤ extra.val + calls * fee.val →
+    ∀ actual, q.counts.Covers actual →
+      batchControllerCost input book.receipt payload + outside + actual.price rates ≤
+        bill.session.total.units
+  finished : CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val → 3*n ≤ granted →
+    ∃ service, runner.SessionAKJRDPBatchState.session live rates = ok (some service) ∧
+      ∃! bytes, FinishedExecution n granted bytes book live q rates service bill
+
+theorem HostSurcharge.invoice
+    (paid : HostSurcharge calls fee extra base service bill)
+    (charged : runner.SessionAKJRDPBatchState.program live = ok (some base))
+    (cost : base.units = batchControllerCost input book.receipt payload + book.receipt.prepaid.val)
+    (issued : runner.SessionAKJRDPBatchState.session live rates = ok (some service))
+    (price : BatchSessionPrice input book.receipt payload q rates service)
+    (done : CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val → 3*n ≤ granted →
+      ∃! bytes, FinishedPrice n granted bytes book live.book q rates service) :
+    ExecutionInvoice n granted calls input b book payload q live rates fee extra bill := by
+  have ctl := paid.controller
+  have eq := price.controller
+  have total := paid.total
+  refine ⟨paid.count,paid.overhead,paid.fits,ctl.trans (by rw [eq]),?_,paid.small,?_,?_,
+    paid.bounded,?_,?_⟩
+  · rw [paid.program,cost,ctl,eq]
+    omega
+  · rw [paid.work,price.reserve]
+  · rw [total,price.total,ctl,paid.work]
+    omega
+  · intro outside fit actual covered
+    have := price.covers actual covered
+    rw [total,paid.overhead]
+    omega
+  · intro well fuel
+    obtain ⟨bytes,h,unique⟩ := done well fuel
+    exact ⟨service,issued,bytes,paid.finished charged h,fun _ other => unique _ other.invoice⟩
+end
+end v13_kernel

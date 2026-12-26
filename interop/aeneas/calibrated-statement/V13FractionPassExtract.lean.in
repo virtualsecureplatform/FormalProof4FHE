@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+variable {A M B : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B))
+  (a : A) (m : M) (v : RecordedRows) (x : SharedColumn)
+  (f : RetainedFinal) (out : B)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Methods" => packedDriver w tmp dst initial publish
+
+theorem rustPure {X : Type} (x : X) : (pure x : Result X) = ok x := rfl
+
+theorem carryPackedExact {C D : Type} (step : C → Result (Option D))
+    (x y : SharedColumn) (i : C) (j : D) :
+    carryPacked step (x,i) = ok (some (y,j)) ↔ x = y ∧ step i = ok (some j) := by
+  simp [carryPacked,returnedBind,Option.exists,rustPure,and_comm]
+
+theorem openWithExact (i : RecordedClaims × GatePackage) (j : RecordedClaims × OpenResult)
+    (y : M) :
+    openWithMode w tmp i m = ok (some (j,y)) ↔ m = y ∧ openRecorded w tmp i = ok (some j) := by
+  rcases j with ⟨u,z⟩
+  simp [openWithMode,returnedBind,Option.exists,rustPure,and_comm]
+
+def StagesIssued :=
+  ∃ v m x src final, initial a = ok (some (v,m)) ∧ ThroughMix w tmp dst v (x,src) ∧
+    ThroughRounds Engine w src final ∧ publish (x,final) m = ok (some out)
+
+end
+end v13_kernel

@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable {f : ArrayResume A S} {endpoint : clock.Endpoint E PacketWords}
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable {key : Trusted} {code : S → Instruction S (clock.Request A)}
+    {fuel : ℕ} {state : S} {ticks : Ticks} {d : E}
+    {reply : Option S} {next : E} (amount : PayloadStep)
+
+variable {used : Ticks} (after : Meter E) {entries : List PayloadStep}
+
+variable (trace : PayloadTrace f endpoint key code fuel state ticks d reply used next entries)
+def sentBytes (rows : List PayloadStep) :=
+  (rows.map fun v => v.sent.getD 0).sum
+
+def receivedBytesCount (rows : List PayloadStep) :=
+  (rows.map fun v => v.received.getD 0).sum
+
+def PayloadStep.available (item : PayloadStep) : Prop :=
+  item.sent ≠ none ∧ item.received ≠ none
+
+def LengthsAvailable (rows : List PayloadStep) : Prop := ∀ v ∈ rows, v.available
+
+theorem boundedOrZero {n : Option ℕ} (h : boundedPayload n) : n.getD 0 ≤ 2^65 := by
+  cases n with
+  | none => exact Nat.zero_le _
+  | some x => exact h x rfl
+
+theorem transferLimits {rows : List PayloadStep} (h : ∀ x ∈ rows, x.bounded) :
+    sentBytes rows ≤ rows.length * 2^65 ∧ receivedBytesCount rows ≤ rows.length * 2^65 := by
+  induction rows with
+  | nil => exact ⟨Nat.zero_le _,Nat.zero_le _⟩
+  | cons x xs ih =>
+    obtain ⟨left,right⟩ := h x List.mem_cons_self
+    have a := boundedOrZero left
+    have b := boundedOrZero right
+    obtain ⟨c,d⟩ := ih (fun y mem => h y (List.mem_cons_of_mem _ mem))
+    change x.sent.getD 0 + sentBytes xs ≤ _ ∧ x.received.getD 0 + receivedBytesCount xs ≤ _
+    rw [List.length_cons]
+    omega
+
+include trace in
+theorem PayloadTrace.limits (cap : fuel ≤ U128.max) :
+    sentBytes entries < 2^193 ∧ receivedBytesCount entries < 2^193 := by
+  obtain ⟨a,b⟩ := transferLimits trace.bounded
+  have le := trace.calls.2.1
+  rw [U128.max_eq] at cap
+  omega
+end
+end v13_kernel

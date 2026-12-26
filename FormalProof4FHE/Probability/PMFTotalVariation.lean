@@ -70,16 +70,16 @@ lemma etvDist_triangle (p q r : PMF α) :
   exact ENNReal.div_le_div_right
     (calc ∑' x, ENNReal.absDiff (p x) (r x)
         ≤ ∑' x, (ENNReal.absDiff (p x) (q x) + ENNReal.absDiff (q x) (r x)) :=
-          ENNReal.tsum_le_tsum fun x => ENNReal.absDiff_triangle (p x) (q x) (r x)
+          tsum_le_tsum fun x => ENNReal.absDiff_triangle (p x) (q x) (r x)
       _ = ∑' x, ENNReal.absDiff (p x) (q x) + ∑' x, ENNReal.absDiff (q x) (r x) :=
-          ENNReal.tsum_add) _
+          tsum_add) _
 
 lemma etvDist_le_one (p q : PMF α) : p.etvDist q ≤ 1 := by
   calc p.etvDist q = (∑' x, ENNReal.absDiff (p x) (q x)) / 2 := rfl
     _ ≤ (∑' x, (p x + q x)) / 2 :=
         ENNReal.div_le_div_right
-          (ENNReal.tsum_le_tsum fun x => ENNReal.absDiff_le_add (p x) (q x)) _
-    _ = (∑' x, p x + ∑' x, q x) / 2 := by rw [ENNReal.tsum_add]
+          (tsum_le_tsum fun x => ENNReal.absDiff_le_add (p x) (q x)) _
+    _ = (∑' x, p x + ∑' x, q x) / 2 := by rw [tsum_add]
     _ = (1 + 1) / 2 := by rw [p.tsum_coe, q.tsum_coe]
     _ = 2 / 2 := by norm_num
     _ = 1 := ENNReal.div_self two_ne_zero ofNat_ne_top
@@ -89,7 +89,7 @@ lemma etvDist_ne_top (p q : PMF α) : p.etvDist q ≠ ⊤ :=
 
 @[simp] lemma etvDist_eq_zero_iff {p q : PMF α} : p.etvDist q = 0 ↔ p = q := by
   simp only [PMF.etvDist, ENNReal.div_eq_zero_iff, ofNat_ne_top, or_false]
-  rw [ENNReal.tsum_eq_zero]
+  rw [tsum_eq_zero_iff]
   exact ⟨fun h => PMF.ext fun x => (ENNReal.absDiff_eq_zero.mp (h x)),
     fun h => by subst h; simp⟩
 
@@ -141,7 +141,7 @@ lemma etvDist_map_le (f : α' → β) (p q : PMF α') :
           congr 1; ext y; rw [map_apply_eq, map_apply_eq]
     _ ≤ ∑' y, ∑' x, ENNReal.absDiff (if f x = y then p x else 0)
                                       (if f x = y then q x else 0) :=
-          ENNReal.tsum_le_tsum fun y => ENNReal.absDiff_tsum_le _ _
+          tsum_le_tsum fun y => ENNReal.absDiff_tsum_le _ _
     _ = ∑' y, ∑' x, if f x = y then ENNReal.absDiff (p x) (q x) else 0 := by
           congr 1; ext y; congr 1; ext x; split <;> simp
     _ = ∑' x, ENNReal.absDiff (p x) (q x) := ENNReal.tsum_fiber f _
@@ -158,11 +158,11 @@ lemma etvDist_bind_right_le (f : α' → PMF β) (p q : PMF α') :
   apply ENNReal.div_le_div_right
   calc ∑' y, ENNReal.absDiff (∑' x, p x * (f x) y) (∑' x, q x * (f x) y)
       ≤ ∑' y, ∑' x, ENNReal.absDiff (p x * (f x) y) (q x * (f x) y) :=
-        ENNReal.tsum_le_tsum fun y => ENNReal.absDiff_tsum_le _ _
+        tsum_le_tsum fun y => ENNReal.absDiff_tsum_le _ _
     _ ≤ ∑' y, ∑' x, ENNReal.absDiff (p x) (q x) * (f x) y :=
-        ENNReal.tsum_le_tsum fun y => ENNReal.tsum_le_tsum fun x =>
+        tsum_le_tsum fun y => tsum_le_tsum fun x =>
           ENNReal.absDiff_mul_right_le _ _ _
-    _ = ∑' x, ∑' y, ENNReal.absDiff (p x) (q x) * (f x) y := ENNReal.tsum_comm
+    _ = ∑' x, ∑' y, ENNReal.absDiff (p x) (q x) * (f x) y := tsum_comm
     _ = ∑' x, ENNReal.absDiff (p x) (q x) * ∑' y, (f x) y := by
         congr 1; ext x; rw [ENNReal.tsum_mul_left]
     _ = ∑' x, ENNReal.absDiff (p x) (q x) := by

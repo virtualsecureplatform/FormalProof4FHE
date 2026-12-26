@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+variable (rep : LedgerData c u) (zk : u.zk = bankCell c.zk) (top width : Usize) (z : K)
+    (first : top.val = WhirTopFraction.start s) (len : width.val = slots s.keys)
+
+def auxCount (s : Setup) := slots s.keys*24 + auxLayerCost s s.layers
+
+structure AuxBranchWork (off : Usize) (x y : SparseWords) : Prop where
+  path : ∃ v m, WriterLoop (auxTopBody top width m z)
+    (x,bankCell (z^(c.stage.loc.eqBase+1)),0#usize)
+    (bankCell (ledgerTopPow z c.stage.loc.eqBase (slots s.keys)),v) (slots s.keys) ∧
+    WriterLoop (auxLayerBody u top width z) (auxLayerState c z v top off 0#usize)
+      (true,y) s.layers ∧ AuxTrace c u width z v top off 0#usize y s.layers
+  writes : LedgerEmit x y (branch z c) (auxCount s)
+
+include rep zk first len in
+theorem auxBranchExact (off : Usize) (addr : off.val = auxMaskBase s 0)
+    (x : SparseWords) (room : (sparseTerms x).length + auxCount s ≤ Usize.max) :
+    ∃ y, lanes.ledger.aux_branch x (top,width,off) (bankCell z)
+        (bankCell (z^(c.stage.loc.eqBase+1))) u.fst u.zk V =
+      ok (true,y) ∧ AuxBranchWork c u top width z off x y := by
+  have cap : top.val + 48*slots s.keys ≤ 32264 := by
+    have h : WhirTopFraction.start s + 28*slots s.keys + 20*slots s.keys +
+        28*(s.layers*slots s.keys) ≤ 32264 := c.capacity
+    omega
+  unfold auxCount at room
+  obtain ⟨v,m,vm,read,path,done⟩ := auxTopExact top width z c.stage.loc.eqBase _ len
+    cap x (by omega)
+  obtain ⟨y,run,trace,writes⟩ := auxLayers c u rep zk top width z first len v off addr
+    (by rw [done.length]; omega)
+  have layout : joined (auxTopRows top m z c.stage.loc.eqBase (n := slots s.keys)) =
+      topPart z c := by
+    unfold topPart
+    apply congrArg joined
+    funext i
+    simp only [auxTopRows,vm,first,ledgerTopPow,WhirTopFraction.masks]
+  rw [layout] at done
+  refine ⟨y,?_,⟨v,m,path,run,trace⟩,done.append writes⟩
+  have start : ledgerTopPow z c.stage.loc.eqBase (slots s.keys) = auxLayerPow c z 0 := by
+    simp only [ledgerTopPow,auxLayerPow,Nat.mul_zero,Nat.add_zero]
+  have exec : lanes.ledger.aux_branch_loop v top width (bankCell z) u.fst u.zk V
+      (bankCell (auxLayerPow c z 0)) top u.fst off (bankCell 1)
+      (bankCell (z*z)) 0#usize = ok (true,y) := by
+    have post := run.run
+    unfold auxLayerState at post
+    simp only [show (0#usize).val = 0 by rfl,auxFold,pow_zero,← rep.first] at post
+    exact post
+  simp only [lanes.ledger.aux_branch,read,bind_tc_ok,ledgerTimes,gateOne,start,exec]
+
+end
+end v13_kernel

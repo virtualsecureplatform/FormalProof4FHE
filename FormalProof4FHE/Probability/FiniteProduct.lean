@@ -590,7 +590,7 @@ theorem tsum_probOutput_mul_finset_sum {alpha index : Type}
   induction indices using Finset.induction_on with
   | empty => simp
   | @insert index indices hindex ih =>
-      simp only [Finset.sum_insert hindex, mul_add, ENNReal.tsum_add, ih]
+      simp only [Finset.sum_insert hindex, mul_add, tsum_add, ih]
 
 /-- Mapping each coordinate by its own deterministic function commutes with a finite
 independent product. -/
@@ -830,14 +830,14 @@ theorem overlapENN_add_ofReal_tvDist_eq_one {alpha : Type}
     exact tsum_probOutput_of_liftM_PMF left
   have hQ_sum : ∑' value, Q value = 1 := by
     exact tsum_probOutput_of_liftM_PMF right
-  have hS_le : S ≤ 1 := hP_sum ▸ ENNReal.tsum_le_tsum fun value => min_le_left _ _
+  have hS_le : S ≤ 1 := hP_sum ▸ tsum_le_tsum fun value => min_le_left _ _
   have hS_ne_top : S ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top hS_le
   have hleft : S + ∑' value, (P value - Q value) = 1 := by
-    rw [← ENNReal.tsum_add, ← hP_sum]
+    rw [← tsum_add, ← hP_sum]
     exact tsum_congr fun value => by
       rw [add_comm, tsub_add_min]
   have hright : S + ∑' value, (Q value - P value) = 1 := by
-    rw [← ENNReal.tsum_add, ← hQ_sum]
+    rw [← tsum_add, ← hQ_sum]
     exact tsum_congr fun value => by
       rw [min_comm]
       rw [add_comm, tsub_add_min]
@@ -847,7 +847,7 @@ theorem overlapENN_add_ofReal_tvDist_eq_one {alpha : Type}
     ENNReal.eq_sub_of_add_eq hS_ne_top (by rwa [add_comm] at hright)
   have habsDiff :
       (∑' value, ENNReal.absDiff (P value) (Q value)) = 2 * (1 - S) := by
-    simp only [ENNReal.absDiff, ENNReal.tsum_add, hleftSub, hrightSub, two_mul]
+    simp only [ENNReal.absDiff, tsum_add, hleftSub, hrightSub, two_mul]
   have htv : ENNReal.ofReal (tvDist left right) =
       (∑' value, ENNReal.absDiff (P value) (Q value)) / 2 := by
     rw [show tvDist left right = (etvDist left right).toReal from rfl,

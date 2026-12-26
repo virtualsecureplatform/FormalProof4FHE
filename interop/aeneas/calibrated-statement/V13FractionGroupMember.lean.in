@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+def groupHeaders : groups.Contexts := ⟨baseArray config.lc, baseArray config.rc⟩
+
+theorem groupHeaderBytes :
+    profile_contexts = ok (groupHeaders.lift,groupHeaders.plain) := by
+  obtain ⟨lc,rc,h,hl,hr⟩ := innerContexts
+  rw [h,wireRecovery lc (baseArray config.lc) (hl.trans (baseArrayExact _).symm),
+    wireRecovery rc (baseArray config.rc) (hr.trans (baseArrayExact _).symm)]
+  rfl
+
+variable (t : Trusted) (p : Pair)
+
+include access in
+theorem groupMember (roots : groups.Roots) (part : Section) (i : Usize) (r : Recipe)
+    (spec : recipe part i.val = some r)
+    (select : roots.select r.1 = ok (some (baseArray (trees t p w r.1)))) :
+    groups.member ops domain groupHeaders roots part (UScalar.cast .U32 i) =
+      ok (some (baseArray (groupDigest t p w part i.val))) := by
+  have cast : UScalar.cast .U32 i =
+      U32.ofNatCore (i.val % 2^32) (Nat.mod_lt _ (by decide)) := by
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_eq]
+    rfl
+  rw [cast,groupDigest,emit,spec]
+  unfold recipe at spec
+  split at spec
+  next k len tag slot count bind =>
+    cases spec
+    have h := groupFrame access 183#usize len tag.to_slice groupHeaders.lift
+      (baseArray (trees t p w k)) slot count (by change (183 : ℕ) = 144 + tag.val.length; rw [Array.length_eq]; rfl)
+    change roots.select k = _ at select
+    simp only [groups.member,bind,bind_tc_ok,select,lift,h]
+    rw [groupHeaders,baseArrayExact,baseArrayExact]
+    rfl
+  next k len tag slot count bind =>
+    cases spec
+    have h := groupFrame access 179#usize len tag.to_slice groupHeaders.plain
+      (baseArray (trees t p w k)) slot count (by change (179 : ℕ) = 144 + tag.val.length; rw [Array.length_eq]; rfl)
+    change roots.select k = _ at select
+    simp only [groups.member,bind,bind_tc_ok,select,lift,h]
+    rw [groupHeaders,baseArrayExact,baseArrayExact]
+    rfl
+  next => cases spec
+
+end
+end v13_kernel

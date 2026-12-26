@@ -197,7 +197,8 @@ theorem publicView_shiftDraws_deletion (cutoff : ℕ) (draws : Draws configurati
     rw [errorsAt_sub_rawShift]
     simp only [bodyErrorAt, rawShift, deletionShift_control]
     split <;> simp_all only [freshCiphertext, originalMessage, sub_zero]
-    all_goals (congr 2; ring)
+    congr 2
+    ring
 
 /-- The stored hybrid exposes precisely the declared scalar ciphertexts. -/
 theorem deleted_controls_view (cutoff : ℕ) (draws : Draws configuration n p)

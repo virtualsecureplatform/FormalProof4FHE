@@ -1,0 +1,110 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+open WhirSharedSumcheck (eqTerm)
+open WhirFinalWeights (propagate expand expanded)
+variable (p z : K) (base : Bool) (legit : BasePoint base z)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (indexAt)
+open WhirFinalWeights (Saved)
+open WhirFinalWeights renaming accumulate → addDeferred
+open WhirCosetEvaluation renaming domain → evalDomain
+variable {T : Usize} (bits : Usize) (r : WhirSaved T)
+    (j : Usize) (zs : List K)
+local notation "Order" => WhirSaved.ordered r
+local notation "RawGamma" => WhirSaved.gamma r
+
+variable (g : K) (gamma : r.gamma = bankCell g) (pending : RemainingWords a xs i)
+local notation "AccAt" => whir_accumulate whirField verifyScale verifyWeights whirDomain ()
+
+include gamma pending in
+theorem savedLoop (known : SavedPoints bits r j zs) (prior : sumCells v f 64) :
+    ∃ out, SavedBill a xs i bits r (v,bankCell p,j) out zs.length ∧
+      sumCells out (fun m => addDeferred xs 6 m g zs (p*g) (f m)) 64 := by
+  induction zs generalizing j f v p with
+  | nil =>
+    have stop : ¬ j < T := Nat.not_lt.mpr known.1.ge
+    refine ⟨v,.stop ?_,prior⟩
+    simp only [savedBody,whir_accumulate_loop.body,ite_eq_right stop]
+  | cons z zs ih =>
+    obtain ⟨k,lt,loc,inc,rest⟩ := savedNext z bits r j zs known
+    have base : BasePoint true z := by
+      obtain ⟨_,x,_,_,rep⟩ := loc.witness
+      exact fun _ => ⟨_,rep.symm⟩
+    obtain ⟨y,work⟩ := propagateOne a xs i f v (p*g) z true base pending prior
+    have step := savedUpdate a i v p z bits r j g gamma loc lt k inc y work.run
+    obtain ⟨out,bill,final⟩ := ih _ y (p*g) k rest work.values
+    exact ⟨out,.more step loc work bill,final⟩
+
+structure SavedWork (data : Saved K) (out : PackedWords) : Prop where
+  run : AccAt v a i bits r = ok (true,out)
+  values : sumCells out (fun m => data.add xs m (f m)) 64
+  bill : ∃ z y, TransportWork a xs i f v data.gamma z false y ∧
+    SavedBill a xs i bits r (y,bankCell data.gamma,0#usize) out T.val
+
+include pending in
+theorem addSaved (data : Saved K) (rep : SavedRead bits r data) (prior : sumCells v f 64) :
+    ∃ out, SavedWork a xs i f v bits r data out := by
+  obtain ⟨gamma,z,zs,point,points,ready⟩ := rep
+  obtain ⟨y,work⟩ := propagateOne a xs i f v data.gamma z false
+    (fun h => False.elim (by contradiction)) pending prior
+  obtain ⟨out,bill,final⟩ := savedLoop a xs i _ y data.gamma bits r 0#usize zs
+    data.gamma gamma pending ready work.values
+  have len : zs.length = T.val := (Nat.zero_add _).symm.trans ready.1
+  rw [len] at bill
+  refine ⟨out,?_,?_,z,y,work,bill⟩
+  · simp only [whir_accumulate,gamma,point,work.run,bind_tc_ok]
+    have actual : whir_accumulate_loop whirField verifyScale verifyWeights whirDomain () y
+        a i bits Order r.gamma (bankCell data.gamma) 0#usize = ok (true,out) :=
+      bill.runs.run
+    rw [gamma] at actual
+    exact actual
+  · unfold Saved.add
+    rw [points]
+    exact final
+
+end
+end v13_kernel

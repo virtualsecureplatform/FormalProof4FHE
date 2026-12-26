@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {acct next : Account} {small : n ≤ Usize.max}
+variable (be : Backend B P D Q) (key : B) (m : Command P Q)
+    (size : Option Usize) (i : Fin n) (idx : U64) (j : Usize) (salt : Bytes32)
+    (v : Fin n → Option (P × Bytes32 × D))
+
+local notation "Records" => verifierSlots small v
+variable {answer : Option (U128 × Reply)} {old current : Option (P × Bytes32 × D)}
+    {ans : Option Reply} {out : Slice (Option (P × Bytes32 × D))} {entropy spare : R}
+
+def VerifiedSlot :=
+  ∃ i : Fin n, j.val = i.val ∧ VerifiedCell be key m (UScalar.cast .U64 j) (v i)
+
+theorem dispatchRetains
+    (run : dispatch be key credit Records j salt m = ok (ans,rem,out)) :
+    (∃ y, out = verifierSlots small y ∧ KeepsEntries v y) ∧
+      (ans = some (.Decision true) → VerifiedSlot be key m j v) := by
+  by_cases low : j.val < n
+  · let i : Fin n := ⟨j.val,low⟩
+    simp only [dispatch,ite_eq_right (cacheInside small v i j rfl),
+      lift,bind_tc_ok,Slice.index_mut_usize,cacheRead small v i j rfl] at run
+    obtain ⟨⟨reply,item⟩,done,eq⟩ := (returnedBind ..).mp run
+    obtain ⟨keep,yes⟩ := stepRetains be key m _ salt done
+    cases reply with
+    | none =>
+      cases Result.ok.inj eq
+      exact ⟨⟨_,cacheSet small v i j rfl item,KeepsEntries.cell keep⟩,fun h => by cases h⟩
+    | some result =>
+      obtain ⟨left,response⟩ := result
+      cases Result.ok.inj eq
+      refine ⟨⟨_,cacheSet small v i j rfl item,KeepsEntries.cell keep⟩,?_⟩
+      intro accepted
+      cases accepted
+      exact ⟨i,rfl,yes left rfl⟩
+  · have outside : j ≥ (Records).len := by
+      change (Records).len.val ≤ j.val
+      rw [cacheLength]
+      omega
+    simp only [dispatch,ite_eq_left outside,Result.ok.injEq] at run
+    cases run
+    exact ⟨⟨v,rfl,.refl _⟩,fun h => by cases h⟩
+
+theorem issueRetains (rng : control.Entropy R)
+    (run : control.issue be rng key entropy acct Records j m size = ok (ans,spare,next,out)) :
+    (∃ y, out = verifierSlots small y ∧ KeepsEntries v y) ∧
+      (ans = some (.Decision true) → VerifiedSlot be key m j v) := by
+  cases stop : acct.stopped with
+  | true =>
+    simp only [control.issue,stop,ite_true,Result.ok.injEq] at run
+    cases run
+    exact ⟨⟨v,rfl,.refl _⟩,fun h => by cases h⟩
+  | false =>
+    obtain ⟨s,r,call,_⟩ := issuedResponse be key m size j v rng stop run
+    exact dispatchRetains be key m j s v call
+end
+end v13_kernel

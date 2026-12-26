@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+def positionSize : RequestMark → ℕ
+  | .coset _ n => n
+  | _ => 0
+
+def positionBytes (log : List RequestMark) : ℕ := (log.map positionSize).sum
+
+theorem positionAppend (x y : List RequestMark) :
+    positionBytes (x ++ y) = positionBytes x + positionBytes y := by
+  simp only [positionBytes,List.map_append,List.sum_append]
+
+theorem Within.noPosition (h : Within a x) (empty : a .coset = 0) :
+    positionBytes x = 0 := by
+  have eq := (h.used .coset).trans empty.le
+  clear h
+  induction x with
+  | nil => rfl
+  | cons m xs ih =>
+    rw [show m::xs = [m]++xs from rfl,grantedAppend,Pi.add_apply] at eq
+    rw [show m::xs = [m]++xs from rfl,positionAppend,ih ((Nat.le_add_left _ _).trans eq),add_zero]
+    have none : granted [m] .coset ≤ 0 := (Nat.le_add_right _ _).trans eq
+    cases m <;> first | rfl | exact False.elim (Nat.not_succ_le_zero 0 none)
+
+def PositionBudget (z : Charged a A) (n : ℕ) :=
+  ∀ {out}, z.run = ok out → ∃ log, z.record = ok (out,log) ∧ positionBytes log ≤ n
+
+theorem PositionBudget.free (no : a .coset = 0) : PositionBudget u n := by
+  intro out run
+  obtain ⟨log,eq,cap⟩ := u.valid run
+  exact ⟨log,eq,by rw [cap.noPosition no]; exact Nat.zero_le _⟩
+
+theorem PositionBudget.step (first : PositionBudget u n)
+    (later : ∀ val, PositionBudget (p val) m) :
+    PositionBudget (u.step p) (n+m) := by
+  intro out h
+  obtain ⟨z,h₁,h₂⟩ := (returnedBind ..).mp h
+  obtain ⟨l,f,le⟩ := first h₁
+  obtain ⟨r,g,ge⟩ := later z h₂
+  exact ⟨l++r,by simp only [Charged.step,f,bind_tc_ok,g],
+    by rw [positionAppend]; exact Nat.add_le_add le ge⟩
+end
+end v13_kernel

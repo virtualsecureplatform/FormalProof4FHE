@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+local notation "Index" => LocalTry.index job
+local notation "Pos" => UScalar.cast UScalarTy.Usize (ServiceConfig.id c Index)
+local notation "Key" => ServiceConfig.id c Index
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+local notation "BeginAt" => tickets (ServiceConfig.small c) (fun _ => false) retry
+
+/-- Private candidates, including incomplete draws, are charged
+against the actual reads of the generator for each stream. -/
+def StreamReport (seed : K → R) (jobs : List (LocalTry n)) (finish : K → R) (w : ServiceWork) :=
+  ∃ tape p, StreamReads m which seed jobs tape finish ∧ PrivateReport w retry p ∧
+    DrawAllowance jobs.length (readTape tape).length p ∧
+    2334052 * jobs.countP LocalTry.done ≤ (readTape tape).length ∧
+    (∀ i, PrivateDraws m (seed i) (singleTape tape i) (finish i))
+
+theorem StreamReads.report (w : ServiceWork) (h : StreamReads m which start jobs chunks finish)
+    (estimates : AttemptReports w retry jobs.length) :
+    StreamReport m which retry start jobs finish w := by
+  obtain ⟨p,price,allow⟩ := estimates.sampler
+  obtain ⟨_,lo,hi⟩ := h.sequence m which
+  exact ⟨chunks,p,h,price,allow _ hi,lo,fun i => h.stream m which i⟩
+
+include total in
+theorem ServiceConfig.cappedSerial {mem : HostMemory (Capped R)}
+    (run : c.beginHost balance (limited Serial) host (BeginAt a) entropy fuel state = ok (last,mem)) :
+    ∃ trace, LocalCharges c Serial balance retry a mem trace ∧
+      StreamReport m (fun _ => ()) retry (fun _ => a) trace
+        (fun _ => mem.prover.inner) mem.client.account.work := by
+  obtain ⟨js,charges⟩ := c.localCharges Serial host retry entropy run
+  obtain ⟨_,path⟩ := charges.invocations.continuous c tmp dst m total
+  exact ⟨js,charges,path.report m _ retry _ charges.estimates⟩
+
+include total in
+theorem ServiceConfig.cappedIndexed {mem : HostMemory (Capped (Slice R))}
+    (run : c.beginHost balance (limited Indexed) host (BeginAt Streams) entropy fuel state =
+      ok (last,mem)) :
+    ∃ trace final, LocalCharges c Indexed balance retry Streams mem trace ∧
+      mem.prover.inner = rngBank c.small final ∧
+      StreamReport m (fun i => i) retry seed trace final mem.client.account.work := by
+  obtain ⟨js,charges⟩ := c.localCharges Indexed host retry entropy run
+  obtain ⟨_,endBank,eq,path⟩ := charges.invocations.byIndex c tmp dst m total
+  exact ⟨js,endBank,charges,eq,path.report m _ retry _ charges.estimates⟩
+
+end
+end v13_kernel

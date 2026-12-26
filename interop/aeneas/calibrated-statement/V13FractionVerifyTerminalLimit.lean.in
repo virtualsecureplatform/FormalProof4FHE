@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+theorem VerifyCap.assoc (s t u : VerifyCap) : (s.plus t).plus u = s.plus (t.plus u) := by
+  simp only [VerifyCap.plus,Nat.add_assoc]
+
+theorem terminalCapMono {m n : ℕ} (le : m ≤ n) :
+    (terminalCap m).Leq (terminalCap n) := by
+  refine VerifyCap.combine ?_ (VerifyCap.refl _)
+  simp only [VerifyCap.Leq,queriesCap]
+  omega
+
+def terminalTotal := (checksCap 1 64540).plus (terminalCap 66019)
+
+def continuationCap := threeShifts.plus terminalTotal
+
+theorem terminalTotals : terminalTotal = ⟨352,248673,21944,294816⟩ := by
+  unfold terminalTotal terminalCap terminalFee hashCap branchFee
+  rw [WhirNativeFractionPath.sizes.2.2.2.1]
+  rfl
+
+theorem continuationTotals : continuationCap = ⟨7005,2233178,440064,3177754⟩ := by
+  rw [continuationCap,shiftCharges,terminalTotals];rfl
+
+end
+end v13_kernel

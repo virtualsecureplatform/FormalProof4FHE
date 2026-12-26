@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : S → Instruction S (clock.Request A))
+    (fuel : ℕ) (state : S) (ticks : Ticks) (d : E)
+    (reply : Option S) (next : E) (amount : PayloadStep)
+def receivedAmount (z : Option (S × Option ℕ)) : Option ℕ :=
+  match z with
+  | none => some 0
+  | some r => r.2
+
+theorem observedBound {out : Option (S × Option ℕ) × E}
+    (okStep : clock.dispatch f.observing endpoint d req = ok out) :
+    boundedPayload (receivedAmount out.1) := by
+  cases req with
+  | Read t x y =>
+    simp only [clock.dispatch,lift,bind_tc_ok] at okStep
+    cases e : endpoint.read d x.deref y.deref_mut.1 with
+    | fail | div => rw [e] at okStep; contradiction
+    | ok z =>
+      rw [e] at okStep
+      rcases z with ⟨_|_,_,buf⟩
+      · cases Result.ok.inj okStep
+        exact payloadAtMost (by decide)
+      · cases Result.ok.inj okStep
+        have := payloadVecBound (y.deref_mut.2 buf)
+        exact payloadAtMost (n := (y.deref_mut.2 buf).val.length) (by omega)
+  | Prepare t i =>
+    simp only [clock.dispatch] at okStep
+    obtain ⟨⟨q,_⟩,_,h⟩ := (returnedBind _ _ _).mp okStep
+    cases Result.ok.inj h
+    exact preparedPayloadBound q
+  | Execute t i command =>
+    simp only [clock.dispatch] at okStep
+    obtain ⟨⟨_|r,_⟩,_,h⟩ := (returnedBind _ _ _).mp okStep
+    · cases Result.ok.inj h
+      exact payloadAtMost (by decide)
+    · cases Result.ok.inj h
+      exact replyPayloadBound (some r)
+  | Submit t i x y v =>
+    simp only [clock.dispatch] at okStep
+    obtain ⟨⟨_|r,_⟩,_,h⟩ := (returnedBind _ _ _).mp okStep
+    · cases Result.ok.inj h
+      exact payloadAtMost (by decide)
+    · cases Result.ok.inj h
+      exact replyPayloadBound (some r)
+
+theorem payloadContactBound
+    (run : payloadContact f endpoint req d = ok ((reply,next),amount)) :
+    amount.bounded := by
+  obtain ⟨⟨out,final⟩,step,h⟩ := (returnedBind _ _ _).mp run
+  have eq := (Prod.mk.inj (Result.ok.inj h)).2
+  rw [← eq]
+  exact ⟨outboundBound req,observedBound f endpoint req d step⟩
+end
+end v13_kernel

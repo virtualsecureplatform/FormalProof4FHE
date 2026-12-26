@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+open WhirNativeFractionQuadReplay (Replay empty cons)
+open WhirProofLoop (post advance challenges)
+open WhirHonestQuadratic (program)
+open WhirSharedSumcheck (folds)
+open WhirHonestLoop (pure_run)
+variable {k : ℕ}
+
+structure QuadPacket (k : ℕ) where
+  checks : Fin k → QuadCells
+  points : Fin k → Four
+  dst : SumState
+
+def quadNil (q : SumState) : QuadPacket 0 := ⟨Fin.elim0,Fin.elim0,q⟩
+
+def quadCons (v : SumStep) (p : QuadPacket k) : QuadPacket (k+1) :=
+  ⟨Fin.cons v.msg p.checks,Fin.cons v.point p.points,p.dst⟩
+
+def checkedRounds (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (r : ℕ) : (k : ℕ) → ℕ → SumState → Result (Option (QuadPacket k))
+  | 0,_,q => ok (some (quadNil q))
+  | k+1,j,q => do
+    let some step ← sumRound ops domain desc r j q | ok none
+    let some tail ← checkedRounds ops domain desc r k (j+1) step.state | ok none
+    ok (some (quadCons step tail))
+
+/-- Each attempted variable runs the two-product pass. Only completed
+draws fold both columns and evaluate the quadratic by Horner's rule. -/
+inductive QuadLedger : (k : ℕ) → State K → SumState → Option (QuadPacket k) → ℕ → Prop
+  | done (s : State K) (q : SumState) : QuadLedger 0 s q (some (quadNil q)) 0
+  | stop {k : ℕ} {s : State K} {q : SumState} {n : Usize} (size : s.size = 2*n.val) (message : QuadWork s q n) :
+      QuadLedger (k+1) s q none (2*n.val)
+  | more {k : ℕ} {s : State K} {q : SumState} {n : Usize} {v : SumStep} {z : K} {out : Option (QuadPacket k)} {t : ℕ}
+      (size : s.size = 2*n.val) (message : QuadWork s q n)
+      (folded : AlphaWork s q n z v)
+      (tail : QuadLedger k (s.next (values (poly s)) z) v.state out t) :
+      QuadLedger (k+1) s q (out.map (quadCons v)) (4*n.val+2+t)
+
+theorem QuadLedger.limit {k : ℕ} {s : State K} {q : SumState} {out : Option (QuadPacket k)} {t : ℕ} (paid : QuadLedger k s q out t) :
+    t ≤ 4*pairs k s.size + 2*k ∧ (out.isSome → t = 4*pairs k s.size + 2*k) := by
+  induction paid with
+  | done => simp [pairs]
+  | stop size _ =>
+    rw [pairs]
+    exact ⟨by omega,by simp⟩
+  | @more k s q n v z out t size _ _ _ ih =>
+    have eq : (s.next (values (poly s)) z).size = s.size/2 := rfl
+    rw [eq] at ih
+    rw [pairs,Option.isSome_map]
+    exact ⟨by omega,fun h => by have := ih.2 h; omega⟩
+
+end
+end v13_kernel

@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirNativeFractionAuth (leavesAtRoot incomplete order measured)
+open WhirProofProgram renaming tree → authTreeProgram
+variable (rt : AuthHash) (depth : Usize) (path : AuthLayer) (n l : Usize)
+local notation "Nodes" => List.map readNode (Subtype.val a)
+local notation "Places" => List.map Prod.fst Nodes
+local notation "T" => authTreeProgram (hashRep.read rt)
+local notation "HashTail" => restHashes path n
+
+local notation "Action" => treeBody ops domain rt depth path
+local notation "Here" => treeBody ops domain rt depth path (a,n,l)
+local notation "CheckAt" => authTreeProgram (hashRep.read rt)
+
+/-- Every completed level hashes exactly one 134-byte message per
+parent. A truncated sibling list fails in the pairing loop. -/
+inductive AuthWork (ops : ForkOracle D) (domain : D) (w : World) (rt : AuthHash)
+    (depth : Usize) (path : AuthLayer) : NodeList → Usize → Usize → Bool → ℕ → Prop
+  | stop {a : NodeList} {n l : Usize} {yes : Bool}
+      (last : l = depth)
+      (out : treeBody ops domain rt depth path (a,n,l) = ok (done yes)) :
+      AuthWork ops domain w rt depth path a n l yes 0
+  | short {a : NodeList} {n l : Usize}
+      (lt : l < depth)
+      (grouped : GroupWork a path n none)
+      (out : treeBody ops domain rt depth path (a,n,l) = ok (done false)) :
+      AuthWork ops domain w rt depth path a n l false 0
+  | more {a : NodeList} {n l : Usize} {ps : GroupList} {k j : Usize} {b yes calls}
+      (grouped : GroupWork a path n (some (ps,k)))
+      (level : (j : Usize).val = (l : Usize).val + 1)
+      (hashed : LevelHashes ops domain w (UScalar.cast .U8 j) ps b)
+      (out : treeBody ops domain rt depth path (a,n,l) = ok (cont (b,k,j)))
+      (rest : AuthWork ops domain w rt depth path b k j yes calls) :
+      AuthWork ops domain w rt depth path a n l yes (ps.val.length + calls)
+
+theorem AuthWork.extracted {yes calls}
+    (u : AuthWork ops domain w rt depth path a n l yes calls) :
+    ∃ count, WriterLoop Action (a,n,l) yes count ∧ l.val + count ≤ depth.val := by
+  induction u with
+  | stop eq out => subst_vars; exact ⟨0,.stop out,le_rfl⟩
+  | short lt _ out => exact ⟨0,.stop out,le_of_lt lt⟩
+  | more _ level _ out _ ih =>
+    obtain ⟨count,path,le⟩ := ih
+    exact ⟨count+1,.more out path,by omega⟩
+
+end
+end v13_kernel

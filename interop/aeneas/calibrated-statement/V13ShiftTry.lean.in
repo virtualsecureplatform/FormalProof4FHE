@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Table group items accepts)
+open WhirMultiplicity (Registration)
+open scoped Classical
+open WhirLookupWeights (row row_add)
+variable {n : ℕ} (s : TableData n)
+
+def shiftDenoms (z : K) := List.ofFn fun i : Fin s.table.rows =>
+  z + row s.table.y 1 0 (s.table.data i)
+
+private theorem shiftCells (z : K) :
+    (shiftOutput s (bankCell z)).denominators.val = (shiftDenoms s z).map bankCell := by
+  change s.rows.val.map (tableDen s.y (bankCell z)) = _
+  unfold shiftDenoms
+  apply List.ext_getElem
+  · simp only [List.length_map,List.length_ofFn,s.size]
+  intro i hi _
+  rw [List.length_map] at hi
+  have lt : i < s.table.rows := by rw [← s.size]; exact hi
+  rw [List.getElem_map,tableDen,decodeGateWord,s.challenge,s.data ⟨i,lt⟩ hi,
+    row_add,List.getElem_map,List.getElem_ofFn]
+
+theorem shiftScanExact (z : K) :
+    ScanDenoms (Vec.deref (shiftOutput s (bankCell z)).denominators) 0#usize
+      (decide (0 ∉ shiftDenoms s z)) (denomReads (shiftDenoms s z)) :=
+  scanDenomsExact _ _ (Nat.zero_le _) _ (shiftCells s z)
+
+private theorem shiftAccepts (z : K) :
+    accepts s.table z = true ↔ z ≠ 0 ∧ 0 ∉ shiftDenoms s z := by
+  rw [accepts,decide_eq_true_eq]
+  apply and_congr_right
+  intro _
+  simp only [shiftDenoms,List.mem_ofFn,not_exists]
+
+theorem lookupTryExact (width : n ≤ Usize.max) (a : Four) :
+    let z := fromColumn a
+    lanes.lookup_try s.start s.rows s.y a =
+      if accepts s.table z then ok (some (bankCell z,shiftOutput s (bankCell z))) else ok none := by
+  intro z
+  have valid : lanes.lookup_valid (Vec.deref (shiftOutput s (bankCell z)).denominators) =
+      ok (decide (0 ∉ shiftDenoms s z)) := scanDenomsRun _ (shiftScanExact s z)
+  have run := (shiftOutputExact s (bankCell z) width).1
+  simp only [lanes.lookup_try,gateOne,gateProductExact,decodeGateWord,one_mul,emitZero,add_zero,
+    lift,bind_tc_ok,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,
+    read4 _ 3#usize 3 rfl,seedZero,shiftAccepts s]
+  dsimp only [z] at valid run ⊢
+  by_cases h : fromColumn a = 0
+  · simp only [h,ite_true,ne_eq,not_true_eq_false,false_and,ite_false]
+  simp only [h,ite_false,ne_eq,not_false_eq_true,true_and,run,
+    bind_tc_ok,valid,decide_eq_true_eq]
+
+end
+end v13_kernel

@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+variable {pre : InputIndexedOracle.Input} {trials : ℕ} (h : SumInputs s pre trials q)
+    (size : s.size = 2*n.val)
+local notation "L" => low (State.row s) (State.weight s)
+local notation "H" => high (State.row s) (State.weight s)
+
+abbrev QuadCells := Array Four 3#usize
+
+def quadWords (p : Fin 3 → K) : QuadCells :=
+  Array.make 3#usize [bankCell (p 0),bankCell (p 1),bankCell (p 2)]
+
+theorem quadRead (p : Fin 3 → K) (i : Usize) (j : Fin 3) (eq : i.val = j.val) :
+    Array.index_usize (quadWords p) i = ok (bankCell (p j)) := by
+  obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec (quadWords p) i
+    (by rw [Array.length,Array.length_eq,eq]; exact j.isLt))
+  rw [run]
+  simp only [eq]
+  fin_cases j <;> rfl
+
+theorem quadEvaluate (p : Fin 3 → K) (z : K) :
+    lanes.opening.evaluate (quadWords p) (bankCell z) = ok (bankCell (horner p z)) := by
+  simp only [lanes.opening.evaluate,quadRead _ 0#usize 0 rfl,quadRead _ 1#usize 1 rfl,
+    quadRead _ 2#usize 2 rfl,openingMul,bind_tc_ok,horner,add_comm (p 1),add_comm (p 0)]
+
+def quadMessage (s : State K) := quadWords (honest (s.size/2) s.row s.weight)
+
+structure QuadWork : Prop where
+  run : lanes.opening.quadratic q.coeff q.weights n q.claim = ok (some (quadMessage s))
+  pairs : WriterLoop (quadBody q n) (bankCell 0,bankCell 0,0#usize)
+    (bankCell (L n.val),bankCell (H n.val)) n.val
+
+include h size in
+theorem quadExact (valid : s.Correct) : QuadWork s q n := by
+  have path := quadLoop s q n h size 0#usize n.val (Nat.zero_add _)
+  have start : quadStep s 0#usize = (bankCell 0,bankCell 0,0#usize) := by
+    simp [quadStep,low,high]
+  rw [start] at path
+  have steps : lanes.opening.quadratic_loop q.coeff q.weights n (bankCell 0) (bankCell 0)
+      0#usize = ok (bankCell (L n.val),bankCell (H n.val)) := path.run
+  have cap := h.fit
+  have good : ¬ n > 16384#usize := by change ¬ n.val > 16384; omega
+  refine ⟨?_,path⟩
+  have half : s.size / 2 = n.val := by omega
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  simp only [lanes.opening.quadratic,ite_eq_right good,h.claim,zero,steps,bind_tc_ok,
+    gateDifferenceExact,gateAddExact,decodeGateWord,middle s n.val size valid,quadMessage,half]
+  rfl
+
+theorem quadSpelling :
+    polyRep.read (quadMessage s) = WhirHonestExecute.poly s := by
+  funext j
+  change Fin 3 at j
+  fin_cases j <;> exact bankCellClaims _
+
+end
+end v13_kernel

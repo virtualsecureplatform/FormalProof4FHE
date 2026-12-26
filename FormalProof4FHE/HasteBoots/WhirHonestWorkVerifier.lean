@@ -96,19 +96,26 @@ theorem replay (ok : accepted r parse fuel (route (value p w)) w)
 def Limited (a : Request) (b : ℕ) :=
   ∀ t ∈ [106,78,47,34], (inputs (relevant t) (log (verify r parse fuel a) w)).card ≤ b
 
+theorem counts (Q b q : ℕ) (small : cost p w ≤ Q)
+    (ok : accepted r parse fuel (route (value p w)) w)
+    (lim : Limited r parse fuel w (route (value p w)) b) :
+    ∀ fallback t, t ∈ [106,78,47,34] →
+      count (WhirRepresentative.step r.k) (joint r parse fuel p route q fallback) q t w ≤ Q + b := by
+  intro fallback t mem
+  unfold count exposedKeys WhirRepresentative.step history
+  rw [OracleProgramMachine.take_run,(WhirPrefixCongruence.prefix_data _ _ _).1]
+  change (inputs _ ((log _ w).take q)).card ≤ _
+  rw [replay r parse fuel p route w ok fallback q]
+  exact (leading _ _ _ _).trans (Nat.add_le_add small (lim t mem))
+
 theorem counted (Q b q : ℕ) (small : cost p w ≤ Q)
     (ok : accepted r parse fuel (route (value p w)) w)
     (lim : Limited r parse fuel w (route (value p w)) b) :
     Counted r parse fuel p route q (Q + b) w := by
   intro fallback
-  have aux (t : ℕ) (mem : t ∈ [106,78,47,34]) :
-      count (WhirRepresentative.step r.k) (joint r parse fuel p route q fallback) q t w ≤ Q + b := by
-    unfold count exposedKeys WhirRepresentative.step history
-    rw [OracleProgramMachine.take_run,(WhirPrefixCongruence.prefix_data _ _ _).1]
-    change (inputs _ ((log _ w).take q)).card ≤ _
-    rw [replay r parse fuel p route w ok fallback q]
-    exact (leading _ _ _ _).trans (Nat.add_le_add small (lim t mem))
-  exact ⟨aux 106 (by decide),aux 78 (by decide),aux 47 (by decide),aux 34 (by decide)⟩
+  have aux := counts r parse fuel p route w Q b q small ok lim fallback
+  exact ⟨Or.inl (aux 106 (by decide)),Or.inl (aux 78 (by decide)),
+    Or.inl (aux 47 (by decide)),Or.inl (aux 34 (by decide))⟩
 
 theorem six (Q : ℕ) (lo : 2^18 ≤ Q) (hi : Q ≤ 2^45) :
     WhirHonestWorkScale.estimate (Q + cap) (Q + 5 * Q) ≤ (Q : ENNReal) / 2^128 := by

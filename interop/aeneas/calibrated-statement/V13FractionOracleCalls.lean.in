@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (forkLaw : ForkSpec fork d w)
+    (readLaw : ChallengeSpec sha d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include forkLaw in
+theorem ForkSpec.readGame (msg : Slice U8) :
+    fork.read64 d msg = gameFork.read64 w msg := by
+  obtain ⟨a,run,eq⟩ := forkLaw.read msg
+  have same := wireRecovery a (oracleArray 64#usize w (octets msg.val) 0)
+    (by rw [oracleArrayExact]; exact eq)
+  rw [run,same]
+  rfl
+
+include forkLaw in
+theorem ForkSpec.startGame (msg : Slice U8) :
+    fork.start d msg = gameFork.start w msg := forkLaw.start msg
+
+include readLaw in
+theorem ChallengeSpec.readGame (n : Usize) (msg : Slice U8) :
+    sha.bytes n d msg = gameChallenge.bytes n w msg := by
+  obtain ⟨a,run,eq⟩ := readLaw.read n msg
+  have same := wireRecovery a (oracleArray n w (octets msg.val) 0)
+    (by rw [oracleArrayExact]; exact eq)
+  rw [run,same]
+  rfl
+
+theorem StreamSpec.nextGame (track : streamLaw.tracks s key off data) :
+    ∃ t, live.trial d s = ok (oracleArray 8#usize w key off,t) ∧
+      streamLaw.tracks t key (off+8) data := by
+  obtain ⟨a,t,run,eq,ht⟩ := streamLaw.read track
+  have same := wireRecovery a (oracleArray 8#usize w key off) (by rw [oracleArrayExact]; exact eq)
+  exact ⟨t,by rw [run,same],ht⟩
+
+theorem StreamSpec.receiptGame (track : streamLaw.tracks s key off data) :
+    live.digest d s = ok (oracleArray 64#usize w data 0) := by
+  obtain ⟨a,run,eq⟩ := streamLaw.finish track
+  have same := wireRecovery a (oracleArray 64#usize w data 0) (by rw [oracleArrayExact]; exact eq)
+  rw [run,same]
+
+end
+end v13_kernel

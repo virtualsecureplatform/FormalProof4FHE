@@ -44,7 +44,7 @@ noncomputable def uniformPMF (n : ℕ) : PMF (Fin (n + 1)) :=
     exact ENNReal.mul_inv_cancel (by positivity) (by simp))
 
 noncomputable def outputPMF {α : Type} (mx : ProbComp α) : PMF α :=
-  simulateQ uniformPMF mx
+  simulateQ (⟨uniformPMF⟩ : QueryImpl unifSpec PMF) mx
 
 @[simp] theorem outputPMF_pure {α : Type} (x : α) :
     outputPMF (pure x : ProbComp α) = pure x := rfl
@@ -55,7 +55,7 @@ noncomputable def outputPMF {α : Type} (mx : ProbComp α) : PMF α :=
 
 @[simp] theorem outputPMF_query (n : ℕ) :
     outputPMF (unifSpec.query n : ProbComp (Fin (n + 1))) = uniformPMF n := by
-  exact simulateQ_HasQuery_query uniformPMF n
+  exact simulateQ_HasQuery_query (⟨uniformPMF⟩ : QueryImpl unifSpec PMF) n
 
 theorem evalDist_eq_outputPMF_toMeasure {α : Type} (mx : ProbComp α) :
     𝒟[mx] = mx.outputPMF.toMeasure := by
@@ -111,7 +111,7 @@ theorem probEvent_ne_top {α : Type} {mx : ProbComp α} {p : α → Prop} :
     probEvent mx p ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top probEvent_le_one
 
 @[simp] theorem probFailure_eq_zero {α : Type} (mx : ProbComp α) : probFailure mx = 0 := by
-  simp [probFailure, prFail]
+  simp [probFailure]
 
 namespace ProbComp
 
@@ -129,8 +129,8 @@ theorem boolDistAdvantage_triangle (mx my mz : ProbComp Bool) :
 
 end ProbComp
 
-noncomputable abbrev tvDist {α : Type} (mx my : ProbComp α) : ℝ := (𝒟[mx]).tvDist 𝒟[my]
-noncomputable abbrev etvDist {α : Type} (mx my : ProbComp α) : ℝ≥0∞ := (𝒟[mx]).etvDist 𝒟[my]
+noncomputable abbrev tvDist {α : Type} (mx my : ProbComp α) : ℝ := (𝒟[mx]).statDist 𝒟[my]
+noncomputable abbrev etvDist {α : Type} (mx my : ProbComp α) : ℝ≥0∞ := (𝒟[mx]).statEDist 𝒟[my]
 
 theorem tvDist_nonneg {α : Type} (mx my : ProbComp α) : 0 ≤ tvDist mx my :=
   measureTVDist_nonneg mx my
@@ -309,16 +309,16 @@ theorem etvDist_eq_half_tsum_probOutput_absDiff {α : Type} (mx my : ProbComp α
   · simp only [probOutput_def, ENNReal.absDiff, Finset.sum_add_distrib]
     rw [Measure.sum_tsub_comm hx hy, ← two_mul, mul_comm,
       ENNReal.mul_div_cancel_right (by norm_num) (by simp)]
-    exact Measure.etvDist_eq_sum_tsub hx hy
+    exact Measure.statEDist_eq_sum_tsub hx hy
   · have hx' : x ∉ support mx := fun hh ↦ h (by simp [T, hh])
     have hy' : x ∉ support my := fun hh ↦ h (by simp [T, hh])
     simp [probOutput_eq_zero_of_not_mem_support hx', probOutput_eq_zero_of_not_mem_support hy']
 
 theorem tvDist_eq_outputPMF {α : Type} (mx my : ProbComp α) :
     tvDist mx my = PMF.tvDist mx.outputPMF my.outputPMF := by
-  unfold tvDist Measure.tvDist PMF.tvDist
+  unfold tvDist Measure.statDist PMF.tvDist
   congr 1
-  rw [show (𝒟[mx]).etvDist 𝒟[my] = etvDist mx my from rfl,
+  rw [show (𝒟[mx]).statEDist 𝒟[my] = etvDist mx my from rfl,
     etvDist_eq_half_tsum_probOutput_absDiff, PMF.etvDist]
   simp only [probOutput_eq_outputPMF]
 
@@ -516,7 +516,7 @@ theorem probOutput_fst_map_eq_sum {α β : Type} [Fintype β] (mx : ProbComp (α
     probOutput (Prod.fst <$> mx) x = ∑ y, probOutput mx (x, y) := by
   classical
   rw [probOutput_eq_outputPMF, ProbComp.outputPMF_map, PMF.monad_map_eq_map,
-    PMF.map_apply, ENNReal.tsum_prod', ENNReal.tsum_comm]
+    PMF.map_apply, tsum_prod', tsum_comm]
   simp [probOutput_eq_outputPMF]
 
 theorem mem_support_iff {α : Type} (mx : ProbComp α) (x : α) :

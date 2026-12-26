@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+
+variable {b k count u : ℕ} (cfg : RoundShape b k count u)
+    (height : cfg.height ≤ 15) (driver : WhirDriver A B)
+def heldRound (w : World) (mf : MaskFFT) (z : QuadPacket k) :=
+  packedTree w mf cfg.height cfg.step count cfg.tag cfg.fit cfg.span
+    (foldedCells z.dst.coeff) cfg.slots height
+
+theorem roundSymbols (z : QuadPacket k) :
+    (heldRound cfg height w driver.fft z).cells.deref = checkedSlice driver cfg z := by
+  rw [heldRound,foldedStorage]
+  apply Subtype.ext
+  exact symbolsSlice driver.fft cfg.height cfg.step count cfg.fit cfg.span
+    (foldedCells z.dst.coeff) cfg.slots height
+
+def shiftStored (r : PackedReply k cfg.T) (tree : SavedExtension cfg.W) :
+    Result (Option (PackedShift k cfg.T)) := do
+  let v := r.nonce.evaluation
+  let row := v.point.dst
+  let (some claim,ws) ← lanes.opening.shift row.weights row.size row.claim r.gamma.point
+    v.point.point v.point.evaluation tree.cells.deref cfg.bits r.positions
+    | ok none
+  return some ⟨r,⟨row.coeff,ws,claim,row.size,r.gamma.post,r.gamma.trials⟩⟩
+
+theorem shiftStoredExact (r : PackedReply k cfg.T) :
+    shiftStored cfg r (heldRound cfg height w driver.fft r.nonce.evaluation.root.checks) =
+      shiftPacked driver cfg r := by
+  simp only [shiftStored,roundSymbols,shiftPacked]
+end
+end v13_kernel

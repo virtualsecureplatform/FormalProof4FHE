@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NTTButterfly (reverseIndex nodes)
+open WhirHonestNativePhysical (ntt)
+variable (e : ProductEngine built cpu)
+
+def probeAddress (i : Usize) : Usize :=
+  ⟨i.bv.reverse >>> (UScalarTy.Usize.numBits - 10)⟩
+
+theorem reversedProbe (width : ℕ) (enough : 10 ≤ width) (k : Fin 1024) :
+    ((BitVec.ofNat width k.val).reverse >>> (width-10)).toNat =
+      (reverseIndex 10 k).val := by
+  obtain ⟨pad,rfl⟩ := Nat.exists_eq_add_of_le' enough
+  rw [Nat.add_sub_cancel_right]
+  exact NativeGoldTwiddleIndex.word_reverse_index 10 pad k
+
+theorem probePosition (pos : i.val = k.val) :
+    (probeAddress i).val = (reverseIndex 10 k).val := by
+  have width : 10 ≤ UScalarTy.Usize.numBits := by
+    change 10 ≤ System.Platform.numBits
+    have := System.Platform.numBits_eq
+    omega
+  have address := reversedProbe _ width k
+  rw [← pos,UScalar.val,BitVec.ofNat_toNat,BitVec.setWidth_eq] at address
+  exact address
+
+theorem probeInvolution (k : Fin 1024) :
+    reverseIndex 10 (reverseIndex 10 k) = k := by
+  apply Fin.ext
+  rw [← NativeGoldTwiddleIndex.reverse_index,← NativeGoldTwiddleIndex.reverse_index]
+  exact ConcreteNTTBitReverse.narrow_involutive 10 k.val k.isLt
+
+end
+end v13_kernel

@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirGateLayout (Circuit coeffs eqTable weighted)
+open WhirGateLayout (book)
+
+private theorem ledgerUnitBlock (off : ℕ) : scaled 1 (block off) = block off := by
+  simp [scaled,block]
+
+theorem ledgerColumnsExact {n m : ℕ} (c : Circuit n m 11) (lin : K)
+    (sizes : LedgerColumnSizes c lin) (gs : Slice lanes.Gate) (rep : GatesRep c gs) :
+    let eqs := ledgerWords c sizes.toLedgerSizes
+    let aux := ledgerAuxWords c lin sizes
+    let empty : SparseWords := Vec.new _
+    ∃ u v a g, ∃ off base : Usize,
+      lanes.ledger_columns gs eqs aux (bankCell lin) = ok (some (u,v)) ∧
+      off.val = (book c).j4Mask ∧ base.val = (book c).j4Gate ∧
+      EmitSteps (lanes.append_block_loop.body off (bankCell (-1))) empty 0#usize a 4 ∧
+      EmitSteps (lanes.append_block_loop.body base (bankCell 1)) empty 0#usize g 4 ∧
+      LedgerColumnPath eqs aux (bankCell lin) a g (bankCell 1) 0#usize u v n
+        ((joined (ledgerAuxTerms c lin)).length + (joined (ledgerGateTerms c lin)).length) ∧
+      sparseTerms u = scaled (-1) (block (book c).j4Mask) ++ joined (ledgerAuxTerms c lin) ∧
+      sparseTerms v = block (book c).j4Gate ++ joined (ledgerGateTerms c lin) := by
+  intro eqs aux empty
+  have cap : m+1 ≤ 2048 := c.padded
+  have len := rep.1
+  have size : 32768 ≤ Usize.max := by scalar_tac
+  have pos : gs.length ≠ 0 := by change gs.val.length ≠ 0; omega
+  have small : ¬ Slice.len gs > 2048#usize := by change ¬ gs.val.length > 2048; omega
+  have same : Slice.len aux = Slice.len eqs := by
+    apply UScalar.eq_of_val_eq
+    change aux.val.length = eqs.val.length
+    simp only [aux,eqs,ledgerWords,ledgerAuxWords,List.length_ofFn]
+  obtain ⟨i,ei,vi⟩ := gateLast gs len
+  have lt : i.val < gs.val.length := by omega
+  obtain ⟨_,er,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec gs i lt)
+  obtain ⟨r,read,matchGate⟩ := rep.2 (Fin.last m)
+  change gs.val[m]? = some r at read
+  rw [← vi,List.getElem?_eq_getElem lt,Option.some.injEq] at read
+  rw [read] at er
+  have off := matchGate.2.2
+  have mask : (c.gates (Fin.last m)).offset + 4 ≤ 32264 := c.mask _
+  have safe : ¬ r.offset > 32260#usize := by change ¬ r.offset.val > 32260; omega
+  obtain ⟨base,eb,vb⟩ := WP.spec_imp_exists (Usize.mul_spec (x := i) (y := 4#usize)
+    (by change i.val*4 ≤ _; omega))
+  change base.val = i.val*4 at vb
+  rw [vi] at vb
+  have zero : (0#usize).val = 0 := rfl
+  have start : sparseTerms empty = [] := rfl
+  obtain ⟨a,pa,ha⟩ := emitBlock r.offset (-1) (by omega) empty 0#usize (by decide)
+    (by rw [start,zero,List.length_nil]; omega)
+  obtain ⟨g,pg,hg⟩ := emitBlock base 1 (by omega) empty 0#usize (by decide)
+    (by rw [start,zero,List.length_nil]; omega)
+  simp only [zero,start,List.drop_zero,List.nil_append,off,vb,ledgerUnitBlock] at ha hg
+  obtain ⟨u,v,path,hu,hv⟩ := ledgerColumnLoop c lin sizes a g 0#usize (by rw [zero]; omega)
+    (by rw [ha,zero,factorStart,scaled,List.length_map,block,List.length_ofFn]; exact sizes.left)
+    (by rw [hg,zero,factorStart,block,List.length_ofFn]; exact sizes.right)
+  simp only [zero,factorStart,Nat.sub_zero,pow_zero,ha,hg] at path hu hv
+  refine ⟨u,v,a,g,r.offset,base,?_,off,vb,pa,pg,path,hu,hv⟩
+  have ea : lanes.append_block empty r.offset (bankCell (-1)) = ok a := emitStepsRun pa
+  have eg : lanes.append_block empty base (bankCell 1) = ok g := emitStepsRun pg
+  have diff := gateDifferenceExact 0 1
+  rw [coreZero,emptyColumn,zero_sub] at diff
+  have run := ledgerColumnRun _ _ _ path
+  unfold empty at ea eg
+  unfold eqs aux at same ⊢
+  simp only [lanes.ledger_columns,core.slice.Slice.is_empty,decide_eq_false pos,
+    Bool.false_eq_true,ite_false,ite_eq_right small,same,bne_self_eq_false,ei,er,
+    ite_eq_right safe,gateOne,diff,ea,eb,eg,run,bind_tc_ok]
+
+end
+end v13_kernel

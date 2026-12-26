@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestMining (Good win winner)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirJointQueries (seedPhase)
+variable (e : WhirDriver D X) (w : World) (s : State K) (pre : Input) (src : SumState)
+    (backend : e.Refines w)
+local notation "StartN" => UScalar.val (SumState.trials src)
+
+def lastInput (pre : Input) (o : WhirHonestExecute.Result 1) : Transcript :=
+  ⟨post 1 o.2 pre, profile⟩
+
+def lastMessage (s : State K) (o : WhirHonestExecute.Result 1) :=
+  WhirFinalCode.message s.row (challenges o.2)
+
+def lastTranscript (s : State K) (pre : Input) (o : WhirHonestExecute.Result 1) :=
+  WhirProofRounds.commit (lastMessage s o 0) (lastInput pre o)
+
+structure FinalInputs : Prop where
+  native : SumInputs s pre StartN src
+  valid : s.Correct
+  size : s.size = 128
+  room : pre.length + 4132 ≤ Usize.max
+  cap : StartN + 9 ≤ Usize.max
+
+structure FinalChecks where
+  packet : QuadPacket 1
+  o : WhirHonestExecute.Result 1
+  log : SeedLog
+  work : ℕ
+  trials : ℕ
+  cursor : Vec U8
+  run : checkedRounds e.live e.domain e.desc 3 1 0 src = ok (some packet)
+  ledger : QuadLedger 1 s src (some packet) work
+  receipt : QuadReceipt w 3 0 s pre StartN packet o log trials
+  size : packet.dst.size.val = 64
+  read : ∀ id, finalRead (first64 packet.dst.coeff) = (lastMessage s o id).poly
+  frame : FinalFrame (first64 packet.dst.coeff) (lastInput pre o) packet.dst.post cursor
+    (lastMessage s o 0)
+
+variable (f : FinalChecks e w s pre src)
+
+theorem finalCommittedSize :
+    (lastTranscript s pre f.o).input.length = pre.length + 3627 := by
+  have content : octets f.cursor.val = (lastTranscript s pre f.o).input := f.frame.bytes
+  rw [← content,octets,List.length_map,f.frame.len,f.receipt.length]
+
+end
+end v13_kernel

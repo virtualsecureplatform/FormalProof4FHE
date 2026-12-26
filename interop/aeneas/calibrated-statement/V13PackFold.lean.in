@@ -1,0 +1,119 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+def sparseTerms (v : SparseWords) := v.val.map gateTerm
+
+def packList (root : K) : K → List Terms → Terms
+  | _,[] => []
+  | p,t::ts => scaled p t ++ packList root (p*root) ts
+
+private theorem packFormula (root : K) {n : ℕ} (ts : Fin n → Terms) (j : ℕ) :
+    packList root (root^j) (List.ofFn ts) =
+      joined (fun i => scaled (root^(j+i.val)) (ts i)) := by
+  induction n generalizing j with
+  | zero => simp only [joined,List.ofFn_zero,List.flatten_nil,packList]
+  | succ n ih =>
+    simp only [joined,List.ofFn_succ,List.flatten_cons,packList,Fin.val_zero,Nat.add_zero,
+      ← pow_succ,ih (fun i => ts i.succ) (j+1),Fin.val_succ]
+    simp only [Nat.add_assoc,Nat.add_comm 1]
+
+def packResult (gate : Bool) (f : ℕ → K) : PackedWords :=
+  lookupWeights (packPartial f (if gate then 32276 else 32264) 4)
+
+variable {N : Usize} (columns : Array SparseWords N) (root : K) (gate : Bool)
+
+/-- Each successful outer step includes the inner path for exactly one
+sparse column. The final step installs all four blind coordinates. -/
+inductive PackPath : PackedWords → Four → Usize → PackedWords → ℕ → ℕ → Prop
+  | stop {row p i out}
+      (halt : lanes.fold_columns_loop.body columns (bankCell root) gate row p i =
+        ok (done (true,out)))
+      (blindSteps : PackSteps (lanes.install_blind_loop.body
+        (if gate then 32276#usize else 32264#usize)) row 0#usize out 4) :
+      PackPath row p i out 0 0
+  | more {row p i v next q j out n work terms}
+      (step : lanes.fold_columns_loop.body columns (bankCell root) gate row p i =
+        ok (cont (next,q,j)))
+      (read : Array.index_usize columns i = ok v)
+      (inner : PackSteps (lanes.add_column_loop.body v p) row 0#usize (true,next) terms)
+      (tail : PackPath next q j out n work) :
+      PackPath row p i out (n+1) (terms+work)
+
+theorem packPathRun {row p i out n work} (path : PackPath columns root gate row p i out n work) :
+    lanes.fold_columns_loop columns (bankCell root) gate row p i = ok (true,out) := by
+  induction path with
+  | stop halt _ =>
+    unfold lanes.fold_columns_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ _ _ ih =>
+    unfold lanes.fold_columns_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+
+private theorem packLoop (ts : List Terms) (fit : ∀ t ∈ ts, Fits usable t)
+    (p : K) (f : ℕ → K) (i : Usize) (le : i ≤ N)
+    (pending : (columns.val.drop i.val).map sparseTerms = ts) :
+    PackPath columns root gate (lookupWeights f) (bankCell p) i
+      (packResult gate (fun k => f k + dense (packList root p ts) k))
+      ts.length (ts.map List.length).sum := by
+  induction ts generalizing p f i with
+  | nil =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,Array.length_eq,List.length_nil] at len
+    have stop : ¬ i < N := by change ¬ i.val < N.val; omega
+    let off := if gate then 32276#usize else 32264#usize
+    have steps := packBlindLoop off (by cases gate <;> simp only [off,ite_true,ite_false,Bool.false_eq_true] <;> decide) f 0#usize (by decide)
+    have zero : packPartial f off.val (0#usize).val = f := by
+      funext j
+      change (if off.val ≤ j ∧ j < off.val + 0 then _ else _) = _
+      rw [ite_eq_right (by omega)]
+    have val : off.val = if gate then 32276 else 32264 := by cases gate <;> rfl
+    rw [zero,val] at steps
+    rw [show (fun k => f k + dense (packList root p []) k) = f by
+      funext k; simp [packList,dense]]
+    have run : lanes.install_blind (lookupWeights f) off = ok (packResult gate f) :=
+      packStepsRun steps
+    refine .stop ?_ steps
+    cases gate <;> simp only [lanes.fold_columns_loop.body,ite_eq_right stop,off,
+      Bool.false_eq_true,ite_false,ite_true] at run ⊢ <;> simp only [run,bind_tc_ok]
+  | cons t ts ih =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,Array.length_eq,List.length_cons] at len
+    have lt : i.val < N.val := by omega
+    have cap : N.val ≤ Usize.max := by scalar_tac
+    obtain ⟨v,read,hv⟩ := WP.spec_imp_exists (Array.index_usize_spec columns i
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    have vi : i.val < columns.val.length := by rw [Array.length_eq]; exact lt
+    rw [List.drop_eq_getElem_cons vi,List.map_cons,← hv,List.cons.injEq] at pending
+    obtain ⟨value,tail⟩ := pending
+    have inner := packAddLoop v p t (fit _ List.mem_cons_self) f 0#usize value
+    have added : lanes.add_column (lookupWeights f) v (bankCell p) =
+        ok (true,lookupWeights (addSparse f p t)) := packStepsRun inner
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have rest := ih (fun u hu => fit u (List.mem_cons_of_mem _ hu)) (p*root)
+      (addSparse f p t) j (by change j.val ≤ N.val; omega) (vj ▸ tail)
+    have sum : (fun k => f k + dense (packList root p (t::ts)) k) =
+        fun k => addSparse f p t k + dense (packList root (p*root) ts) k := by
+      funext k
+      simp only [packList,addSparse,dense,List.map_append,List.sum_append,add_assoc]
+    rw [sum]
+    refine .more ?_ read inner rest
+    have zero : fromColumn (Array.repeat 4#usize 0#u64) = 0 := by
+      change fromColumn emptyColumn = _
+      rw [← coreZero,decodeGateWord]
+    simp only [lanes.fold_columns_loop.body,ite_eq_left (show i < N from lt),
+      read,added,bind_tc_ok,ite_true,gateProductExact,decodeGateWord,zero,add_zero,ej]
+
+end
+end v13_kernel

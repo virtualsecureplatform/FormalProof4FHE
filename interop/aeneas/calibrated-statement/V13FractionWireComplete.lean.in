@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+variable (storage : WireStorage store)
+
+/-- A whole transfer either returns a unique value or rejects normally. -/
+def Recognizes (r : Result (Option A)) (spells : A → Prop) : Prop :=
+  ∃ y, r = ok y ∧ ∀ a, y = some a ↔ spells a
+
+theorem Recognizes.some {r : Result (Option A)} {p : A → Prop}
+    (h : Recognizes r p) (v : A) : r = ok (some v) ↔ p v := by
+  obtain ⟨y,e,q⟩ := h
+  rw [e,Result.ok.injEq,q]
+
+theorem Recognizes.miss {r : Result (Option A)} {p : A → Prop}
+    (h : Recognizes r p) : r = ok none ↔ ∀ a, ¬ p a := by
+  obtain ⟨y,e,q⟩ := h
+  rw [e,Result.ok.injEq]
+  simp only [← q]
+  cases y <;> simp
+
+theorem Recognizes.no {p : A → Prop} (no : ∀ a, ¬ p a) : Recognizes (ok none) p :=
+  ⟨none,rfl,fun a => ⟨nofun,fun h => (no a h).elim⟩⟩
+
+theorem Recognizes.congr {r : Result (Option A)} {p q : A → Prop}
+    (h : Recognizes r p) (same : ∀ a, p a ↔ q a) : Recognizes r q := by
+  rw [← funext (fun a => propext (same a))]
+  exact h
+
+include storage in
+theorem wireComplete (s : Slice U8) :
+    Recognizes (transport.complete store s)
+      (fun b => octets s.val = bodyBytes (bodyRep.read b)) := by
+  obtain ⟨y,e,q⟩ := (wireGetBody storage).total s
+  let last : Slice U8 := ⟨[],Nat.zero_le _⟩
+  have yes (b : body.Body) :
+      y = some (b,last) ↔ octets s.val = bodyBytes (bodyRep.read b) := by
+    rw [q]
+    change (octets s.val = _ ++ []) ↔ _
+    rw [List.append_nil]
+  unfold transport.complete
+  simp only [e,bind_tc_ok]
+  cases y with
+  | none =>
+    exact ⟨none,rfl,fun b => by simp only [← yes]; simp⟩
+  | some z =>
+    obtain ⟨b,t⟩ := z
+    have empty : t.val.length = 0 ↔ t = last := by
+      rw [List.length_eq_zero_iff]
+      exact ⟨fun h => Subtype.ext h,by rintro rfl; rfl⟩
+    simp only [core.slice.Slice.is_empty,Slice.length,bind_tc_ok,decide_eq_true_eq,empty]
+    split
+    · rename_i ht
+      subst t
+      exact ⟨some b,rfl,fun a => by simp only [← yes]; simp⟩
+    · rename_i ht
+      exact ⟨none,rfl,fun a => by simp only [← yes]; simp [ht]⟩
+
+end
+end v13_kernel

@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirStageWeights (blind)
+open WhirMultiplicity (Registration vector)
+open WhirInstanceFrame (weighted)
+open WhirSharedSumcheck (dot)
+open WhirNativeFractionShortWeight (pad blindBasis gap)
+open Aeneas.Std.alloc.vec (Vec)
+
+def prefixCell (x y : ℕ → K) (n i : ℕ) := if i < n then y i else x i
+
+def prefixCells (x y : ℕ → K) (n : ℕ) : PackedWords := lookupWeights (prefixCell x y n)
+
+theorem prefixCellsStart (x y : ℕ → K) : prefixCells x y 0 = lookupWeights x := by
+  apply congrArg lookupWeights
+  funext i
+  simp [prefixCell]
+
+theorem prefixCellsEnd (x y : ℕ → K) : prefixCells x y 32768 = lookupWeights y := by
+  apply congrArg (bankWeights (N := 32768#usize))
+  funext j
+  exact ite_eq_left (show j.val < 32768 from j.isLt)
+
+theorem prefixCellRead (x y : ℕ → K) (i : Usize) (lt : i.val < 32768) :
+    Array.index_usize (prefixCells x y i.val) i = ok (bankCell (x i.val)) := by
+  rw [prefixCells,packRead _ i lt,prefixCell,ite_eq_right (Nat.lt_irrefl _)]
+
+theorem indexViaMutation {N : Usize} (x y : Array Four N) (v : Four) (i : Usize)
+    (lt : i.val < N.val) (update : Array.update x i v = ok y) :
+    ∃ val back, Array.index_mut_usize x i = ok (val,back) ∧ back v = y := by
+  have size : i.val < x.length := by rw [Array.length,Array.length_eq]; exact lt
+  obtain ⟨⟨w,f⟩,exec,_,eq⟩ := WP.spec_imp_exists (Array.index_mut_usize_spec x i size)
+  obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Array.update_spec x i v size)
+  exact ⟨w,f,exec,by rw [eq]; exact Result.ok.inj (run.symm.trans update)⟩
+
+theorem prefixCellWrite (x y : ℕ → K) (i : Usize) (lt : i.val < 32768) :
+    ∃ val back, Array.index_mut_usize (prefixCells x y i.val) i = ok (val,back) ∧
+      back (bankCell (y i.val)) = prefixCells x y (i.val+1) := by
+  have update := packWrite (prefixCell x y i.val) (prefixCell x y (i.val+1)) i lt (by
+    intro j ne
+    simp only [prefixCell,show j < i.val + 1 ↔ j < i.val by omega])
+  rw [show prefixCell x y (i.val+1) i.val = y i.val from ite_eq_left (Nat.lt_succ_self _)] at update
+  exact indexViaMutation _ _ _ i lt update
+
+end
+end v13_kernel

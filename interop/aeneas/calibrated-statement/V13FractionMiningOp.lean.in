@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+
+open mining (Searches MiningWork)
+open work (ServiceWork)
+variable (tr : Transcript) (v : Vec U8) (q : Searches)
+local notation "InputFor" => octets (Subtype.val v)
+
+structure MiningEvent where
+  input : Transcript
+  nonces : SeedLog
+
+def MiningEvent.fee (e : MiningEvent) := mineBill e.input e.nonces
+
+def MiningEvent.Valid (e : MiningEvent) :=
+  e.input.input.length ≤ 68672 ∧ e.nonces.length ≤ 69992448 ∧
+  e.fee = ⟨2+e.nonces.length,e.input.input.length+41 + e.nonces.length*51,
+    32+e.nonces.length*64,1+(e.input.input.length+83)/136+e.nonces.length⟩
+
+def ObservedSearch (ops : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (w : World) (q : Searches) (v : Vec U8)
+    (answer : SearchResult) (left : Searches) (history : List MiningEvent) :=
+  (¬ CanSearch q v ∧ answer = none ∧ left = q ∧ history = []) ∨
+  CanSearch q v ∧ ∃ tr : Transcript, ∃ post seed out ls, octets v.val = tr.input ∧
+    PowRun (ops := ops) (fork := fork) (domain := domain) (w := w) tr v post seed out ls ∧
+    answer = searchValue post seed out ∧ left.remaining.val + 1 = q.remaining.val ∧
+    history = [⟨tr,ls⟩]
+
+include access spec in
+theorem observeSearch :
+    ∃ answer left history, Searches.run ops fork q domain v = ok (answer,left) ∧
+      ObservedSearch ops fork domain w q v answer left history := by
+  by_cases h : CanSearch q v
+  · let t : Transcript := ⟨octets v.val,profile⟩
+    obtain ⟨_,_,_,_,space⟩ := searchNext v q h
+    obtain ⟨post,seed,out,log,price⟩ := whirMine access spec t v rfl space
+    obtain ⟨left,run,debit⟩ := PowRun.limited t v q h price
+    exact ⟨_,left,_,run,Or.inr ⟨h,t,post,seed,out,log,rfl,price,rfl,debit,rfl⟩⟩
+  exact ⟨none,q,[],miningDeclined v q h,Or.inl ⟨h,rfl,rfl,rfl⟩⟩
+
+end
+end v13_kernel

@@ -134,13 +134,13 @@ noncomputable def queryImpl {R : Type} [CommSemiring R] [DecidableEq R] [Samplea
     {ambientDimension : ℕ}
     (threshold : ℕ) (secret : Fin ambientDimension → R) (errorSampler : ProbComp R) :
     QueryImpl (Query R ambientDimension →ₒ Response R ambientDimension) ProbComp :=
-  fun query ↦
+  ⟨fun query ↦
     if threshold ≤ query.overlap.rank then do
       let randomness ← $ᵗ (Fin ambientDimension → R)
       let error ← errorSampler
       return some (randomness, noisyInnerProduct secret randomness query error)
     else
-      return none
+      return none⟩
 
 /-- Combine the Subspace-LWE oracle with the adversary's internal uniform-sampling oracle. -/
 noncomputable def fullImpl {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]

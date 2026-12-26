@@ -1,0 +1,28 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open control (Capped ProofCoins Installer)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {K R : Type} [DecidableEq K] (m : lanes.PrivateWords R) (which : Fin n → K)
+    (initial : K → R) (events : List (Sum Pair (LocalTry n)))
+    {jobs : List (LocalTry n)} {chunks : List (K × List PrivateChunk)} {finish : K → R}
+local notation "Work" => Sum Pair (LocalTry n)
+
+structure SelectedEvaluations (events : List Work)
+    (chunks : List (K × List PrivateChunk)) (finish : K → R) : Prop where
+  final : (pbsSchedule m which initial events).1 = finish
+  sublist : (pbsSchedule m which initial events).2.Sublist (events.map evaluationInput)
+  amount : ∃ count, (pbsSchedule m which initial events).2.length =
+      (enrolledList events).length + count ∧
+    (attemptList events).countP LocalTry.done ≤ count ∧
+    count ≤ (attemptList events).length ∧ 2334052 * count ≤ (readTape chunks).length
+
+theorem StreamReads.evaluations (h : StreamReads m which initial (attemptList events)
+    chunks finish) : SelectedEvaluations m which initial events chunks finish := by
+  obtain ⟨state,lo,hi,words⟩ := h.selected m which initial
+  obtain ⟨same,size⟩ := pbsScheduleSize m which initial events
+  exact ⟨same.trans state,pbsScheduleSubset m which initial events,_,size,lo,hi,words⟩
+end
+end v13_kernel

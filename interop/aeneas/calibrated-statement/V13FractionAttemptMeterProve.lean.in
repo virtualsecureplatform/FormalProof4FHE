@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+theorem RequestMark.Valid.rate (valid : mark.Valid) : WithinRate mark := by
+  cases mark with
+  | scalar i j n flag =>
+    obtain ⟨_,_,le⟩ := valid
+    cases flag <;> constructor <;>
+      simp only [trialCount,kind,RequestClass.tariff,online,pending,width,RequestClass.copies,
+        positionSize,Bool.false_eq_true,ite_false,ite_true,Nat.mul_one] <;> omega
+  | child len =>
+    constructor <;>
+      simp only [trialCount,kind,RequestClass.tariff,online,pending,width,RequestClass.copies,
+        positionSize] <;> omega
+  | coset i n =>
+    obtain ⟨_,le⟩ := valid
+    constructor <;>
+      simp only [trialCount,kind,RequestClass.tariff,online,pending,width,RequestClass.copies,
+        positionSize,Nat.mul_one] <;> omega
+  | _ => constructor <;> exact le_rfl
+
+theorem RequestMark.Valid.widthBound (valid : mark.Valid) : mark.width ≤ Usize.max := by
+  cases mark <;> first | exact valid.1 | exact valid | exact Nat.zero_le _
+end
+end v13_kernel

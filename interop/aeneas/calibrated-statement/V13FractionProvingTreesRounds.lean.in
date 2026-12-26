@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (packet : Packet)
+local notation "Stages" => WhirDriver.Refines.retainingStages (SpongeSpec.Frame.online fr tmp.mask) t p built cpu tmp dst idx salt packet
+local notation "Own" => SpongeSpec.Frame.treeStages fr t p built cpu tmp dst idx salt packet
+theorem SpongeSpec.Frame.treeRounds (x : PendingFold) (live : x.2.dst.size.val = 8192) :
+    control.rounds Own (withMixedTrees WorldAt tmp x) =
+      carryResult (Option.map (withFinal WorldAt tmp)) (control.rounds Stages x) := by
+  unfold control.rounds
+  apply carryBindAt (fr.storedFirst tmp x live)
+  intro root committed
+  have ready : root.2.checks.dst.size.val = 8192 := by cases committed; exact live
+  apply carryBindAt (heldEvaluate (w := WorldAt) tmp Online root)
+  rintro (_|point) draw
+  · rfl
+  apply carryBindAt (heldMine (w := WorldAt) tmp Online point)
+  rintro (_|nonce) mine
+  · rfl
+  apply carryBindAt (heldDraw (w := WorldAt) tmp Online nonce)
+  rintro (_|reply) sampled
+  · rfl
+  apply carryBindAt (heldShift (w := WorldAt) (ops := ops) (state := state) tmp reply)
+  rintro (_|first) shifted
+  · rfl
+  have length := firstShiftLength Online ready draw mine sampled shifted
+  apply carryBind (fr.storedTail tmp first length)
+  rintro (_|tail)
+  · rfl
+  exact finishTrees (w := WorldAt) tmp Online tail
+end
+end v13_kernel

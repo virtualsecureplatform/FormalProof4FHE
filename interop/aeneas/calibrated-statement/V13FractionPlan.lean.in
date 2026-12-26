@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestNativeBook (Allocation shape)
+open WhirStageWire (rowFrame crossFrame)
+open WhirOtp (Memory)
+variable {r : ℕ} (a : Allocation r) (q : WhirStageRows.Query 0)
+    (src : WhirJointSource.Values r) (mem : Memory)
+
+def FracPlan (run : Result StagePlan) (k : Usize) (bytes : ℕ) :=
+  ∃ row cross, run = ok (.Gamma row cross (Vec.new _) (Vec.new _) k) ∧
+    octets row.val = rowFrame (shape a) (nativeValues a q src mem) ∧
+    octets cross.val = WhirStageWire.crossFrame (shape a) (nativeCross a) ∧
+    row.val.length = bytes ∧ cross.val.length = 50
+
+theorem fractionPlan {N H : Usize} (w : Array U64 N)
+    (words : NativeWords a w (nativeValues a q src mem)) (header : Array U8 H) (k : Usize)
+    (hdr : octets header.val = nativeHeader a)
+    (fit : H.val + N.val*8 ≤ Usize.max) :
+    FracPlan a q src mem (native_stage w header k) k (H.val + N.val*8) :=
+  nativePlan a w _ words header k hdr fit
+
+theorem fractionRotationPlanExact (src : WhirJointSource.Values 186)
+    (folded pads : Array U64 744#usize)
+    (lanes : FoldedLanes q src folded) (otp : StagePads WhirHonestNativeBook.left mem pads) :
+    FracPlan WhirHonestNativeBook.left q src mem (masked_rotation_stage folded pads) 186#usize 6005 := by
+  obtain ⟨out,run,_,words⟩ :=
+    maskedNativeWords WhirHonestNativeBook.left q src mem folded pads rfl lanes otp
+  simp only [masked_rotation_stage,run,bind_tc_ok,rotation_stage]
+  exact fractionPlan _ q src mem out words _ _ (by decide +kernel) (by scalar_tac)
+
+theorem fractionSwitchingPlanExact (src : WhirJointSource.Values 25)
+    (folded pads : Array U64 100#usize)
+    (lanes : FoldedLanes q src folded) (otp : StagePads WhirHonestNativeBook.right mem pads) :
+    FracPlan WhirHonestNativeBook.right q src mem (masked_switching_stage folded pads) 25#usize 851 := by
+  obtain ⟨out,run,_,words⟩ :=
+    maskedNativeWords WhirHonestNativeBook.right q src mem folded pads rfl lanes otp
+  simp only [masked_switching_stage,run,bind_tc_ok,switching_stage]
+  exact fractionPlan _ q src mem out words _ _ (by decide +kernel) (by scalar_tac)
+
+end
+end v13_kernel

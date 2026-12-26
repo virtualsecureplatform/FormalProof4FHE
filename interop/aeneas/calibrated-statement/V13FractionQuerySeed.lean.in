@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+def seedLabel := Array.make 16#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,80#u8,111#u8,87#u8,32#u8,115#u8,101#u8,
+  101#u8,100#u8,32#u8,118#u8,49#u8]
+
+
+structure SeedPhase (v : Vec U8) (tr : Transcript) (post : Vec U8)
+    (seed : Array U8 32#usize) : Prop where
+  draw : whir_seed ops domain v = ok (post,seed)
+  bytes : octets seed.val = (seedPhase tr w).run.1.1
+  cursor : octets post.val = (seedPhase tr w).run.1.2.input
+  size : post.val.length = tr.input.length+106
+  issued : Run w (WhirProofRounds.request (WhirGroundQueries.seedProgram tr)) (seedPhase tr w).run.1
+    (asked w tr (utf8 "WHIR PoW seed v1") 32)
+
+include spec in
+theorem whirSeed (v : Vec U8) (tr : Transcript) (start : octets v.val = tr.input)
+    (fit : v.val.length + 106 ≤ Usize.max) :
+    ∃ post seed, SeedPhase (ops := ops) (domain := domain) (w := w) v tr post seed := by
+  obtain ⟨post,seed,run,eq,input⟩ := whirBytes spec v tr start seedLabel 32#usize fit
+  have tag : octets seedLabel.val = utf8 "WHIR PoW seed v1" := by decide +kernel
+  rw [tag] at eq input
+  refine ⟨post,seed,run,eq,input,?_,WhirNativeFractionChallenge.challenge w _ _ _⟩
+  have len := congrArg List.length input
+  rw [octets,List.length_map,postSize,show (utf8 "WHIR PoW seed v1").length = 16 by decide +kernel] at len
+  exact len
+
+def unrolled {n : Usize} (v : Fin n.val → U8) : Array U8 n :=
+  ⟨List.ofFn v,List.length_ofFn⟩
+
+theorem unroll {n : Usize} (x : Array U8 n) : ∃ v, x = unrolled (n := n) v := by
+  refine ⟨fun i => x.val[i.val]'(by rw [Array.length_eq];exact i.isLt),?_⟩
+  apply Subtype.ext
+  apply List.ext_getElem
+  · exact (Array.length_eq x).trans (Array.length_eq _).symm
+  · intro i hi hj
+    simp only [unrolled,List.getElem_ofFn]
+
+theorem wireRecovery {n : Usize} (x y : Array U8 n) (eq : octets x.val = octets y.val) : x = y := by
+  apply Subtype.ext
+  have copy (v : List U8) : (octets v).map replayByte = v := by
+    simp only [octets,List.map_map]
+    exact List.map_id _
+  rw [← copy x.val,← copy y.val,eq]
+
+end
+end v13_kernel

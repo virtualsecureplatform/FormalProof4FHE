@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+open work (RemoteWork)
+variable {w : ServiceWork} {batch : List PaidCall} {r : RemoteWork}
+
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total checks attempts)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+
+/-- Matching prices require the same sequence of operation kinds
+and read sizes. Neither the reply values nor the verifier's internal
+early exits contribute to the prepaid amount. -/
+theorem RemoteReport.classical {rs : List (Receipt n)} (cost : RemoteReport w r)
+    (paid : observedWork w = paidCounts batch)
+    (same : rs.filterMap receiptBill = batch.map PaidCall.bill) :
+    bill rs = r.prepaid.val ∧ resources rs = r.total + WhirConcreteV13ClassicalCost.total internalOps rs := by
+  obtain ⟨len,credits,octets⟩ := receiptProjection rs
+  obtain ⟨a,b⟩ := callProjection batch
+  obtain ⟨_,fee,amount⟩ := cost.counted paid
+  rw [same,List.length_map] at len
+  rw [same,a] at credits
+  rw [same,b] at octets
+  rw [resources,credits,octets,amount,remoteResources,fee]
+  omega
+
+open WhirConcreteV13ClassicalMachine (run)
+open WhirConcreteV13ClassicalResources (time)
+open WhirDynamicGame (Registry Realization)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pads)
+open InputIndexedOracle (World)
+variable {A : Type} (key : Trusted) (pads : Fin n → Pads) (z : Realization n) (d : Registry n)
+    (u : World) (m : Machine n A) (steps : ℕ) (initial : A)
+local notation "Log" => WhirConcreteV13ClassicalMachine.Output.trace (run key pads z u m steps initial d)
+
+theorem HostExecution.classical (h : Registered)
+    (same : (Log).filterMap receiptBill = (l.map ClientEvent.paid).map PaidCall.bill) :
+    ∃ report, RemoteReport finish report ∧
+      rem.val + bill Log = balance.val ∧ report.prepaid.val = bill Log ∧
+      resources Log = report.total + total internalOps Log ∧
+      WhirConcreteV13ClassicalCost.work Log ≤ report.prepaid.val ∧
+      time Log ≤ report.total + total internalOps Log := by
+  obtain ⟨r,price,_,debit,_⟩ := h.remote c maker host finish
+  obtain ⟨billEq,totalEq⟩ := price.classical (h.clientPaid c maker host finish) same
+  have bounds := (WhirConcreteV13ClassicalCost.bounded key pads z d u m steps initial).2
+  refine ⟨r,price,by rw [billEq,debit],billEq.symm,totalEq,?_,?_⟩
+  · rw [← billEq]
+    exact WhirConcreteV13RustCost.funded _ bounds
+  rw [← totalEq]
+  exact WhirConcreteV13RustCost.dominates _ bounds
+
+end
+end v13_kernel

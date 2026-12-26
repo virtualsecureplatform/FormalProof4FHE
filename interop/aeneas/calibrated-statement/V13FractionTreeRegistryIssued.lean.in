@@ -1,0 +1,123 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+open WhirHonestNativeKeys (coefficients borrows)
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pads)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (Bound)
+variable {row col h r : Usize}
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+local notation "Model" => ServiceConfig.trusted c
+local notation "Run" => PbsEvaluation p (ServiceConfig.built c) (ServiceConfig.cpu c) e Key out bs sw true actual
+local notation "Input" => PbsTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key true (ResultAt,trace) actual
+
+open WhirJointSource (Values)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativeRegistry (witnessRows flags)
+local notation "Wide" => WhirHonestNativeRegistry.evaluationKey Model
+local notation "Narrow" => WhirHonestNativeKeys.evaluationKey Model
+local notation "Witness" => witnessRows Model (Prod.fst p) (Prod.snd p)
+local notation "Flags" => flags Model (Prod.fst p) (Prod.snd p)
+local notation "Coeffs" => coefficients Model (Prod.fst p) (Prod.snd p)
+local notation "Borrows" => borrows Model (Prod.fst p) (Prod.snd p)
+
+open InputIndexedOracle (World)
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+
+
+variable {H R : Type} (ops : xof.Sponge H R) {base slot : H}
+    {law : SpongeSpec ops c.x.2}
+    (one : law.Frame ops .Key base)
+    (two : law.Frame ops (.Setup (c.id i) (saltBytes (c.slot i).1)) slot)
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+local notation "TreeAt" => ServiceConfig.treeTape c i
+
+local notation "BlindOp" => row_access.Blind.Insts.V13_kernelRow_accessRows accWord
+local notation "SwitchOp" => row_access.Switch.Insts.V13_kernelRow_accessRows accWord
+local notation "Left" => RowWorker.mk _ BlindOp bs
+local notation "Right" => RowWorker.mk _ SwitchOp sw
+local notation "SetupRows" => registrationBatch fft (keyInputs bs sw)
+
+local notation "WitnessOp" => row_access.Witness.Insts.V13_kernelRow_accessRows accWord
+local notation "FlagsOp" => row_access.Flags.Insts.V13_kernelRow_accessRows accWord
+local notation "CoefficientsOp" => row_access.Coefficients.Insts.V13_kernelRow_accessRows accWord
+local notation "BorrowsOp" => row_access.Borrows.Insts.V13_kernelRow_accessRows accWord
+local notation "Fresh" => Domain.Setup (ServiceConfig.id c i)
+  (saltBytes (Prod.fst (ServiceConfig.slot c i)))
+local notation "SlotTape" => tape (Prod.snd (ServiceConfig.x c)) Fresh
+variable (scratch : TreeScratch)
+    {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+
+variable (spec : SpongeSpec ops c.x.2)
+    (bk : commitments.BoundKey) (message : retained.Pair)
+
+
+variable (d : Domain) (frame : spec.Frame ops d slot)
+local notation "Tape" => tape (Prod.snd (ServiceConfig.x c)) d
+
+section
+variable (bs sw)
+def ServiceConfig.loadedWords (d : Domain) : Result PacketWords := do
+  let some packet ← c.registerPacket bs sw e fft ops scratch bk message d
+    | fail .panic
+  ok packet
+end
+
+include spec in
+theorem ServiceConfig.packetFromTables (ready : Loaded) :
+    c.loadedWords bs sw e fft ops scratch (savedGroups c.trusted) (pack (unpack message)) d =
+      c.packetWords ops d message c.trusted := by
+  simp only [loadedWords,c.packetForDomain (unpack message) e fft ops scratch spec d ready,
+    bind_tc_ok,c.packetWordsExact c.trusted ops spec]
+
+include spec in
+theorem ServiceConfig.packetFromPair (ready : Loaded) (valid : validWords message) :
+    c.loadedWords bs sw e fft ops scratch (savedGroups c.trusted) message d =
+      c.packetWords ops d message c.trusted := by
+  have eq := c.packetFromTables e fft ops scratch spec message d ready
+  rw [pairRepack message valid] at eq
+  exact eq
+
+include built spec in
+theorem ServiceConfig.bindAndRegister (ready : Loaded) (valid : validWords message) :
+    (do
+      let some key ← initializeRegistry bs sw fft ops scratch | fail .panic
+      c.loadedWords bs sw e fft ops scratch key message d) =
+    c.packetWords ops d message c.trusted := by
+  simp only [c.initializeRegistryExact fft ops scratch built spec ready,bind_tc_ok,
+    c.packetFromPair e fft ops scratch spec message d ready valid]
+end
+end v13_kernel

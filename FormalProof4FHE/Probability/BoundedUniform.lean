@@ -305,7 +305,7 @@ theorem tvDist_step_le (tickets : ℕ) [NeZero tickets]
   have hid : tvDist (step tickets next) ($ᵗ (Fin tickets)) =
       tvDist (drawBits (ticketWidth tickets) >>= left)
         (drawBits (ticketWidth tickets) >>= right) := by
-    change (𝒟[step tickets next]).tvDist (𝒟[$ᵗ (Fin tickets)]) = _
+    change (𝒟[step tickets next]).statDist (𝒟[$ᵗ (Fin tickets)]) = _
     rw [← evalDist_step_uniform tickets]
     rfl
   rw [hid]

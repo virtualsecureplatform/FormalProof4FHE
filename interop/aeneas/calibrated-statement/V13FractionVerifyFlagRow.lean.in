@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+open WhirGoldFour (basis)
+open WhirClaimWords (encode Flags)
+open NativeFields (Goldilocks goldilocksModulus)
+
+theorem flagAt (f : U16) (i k : Usize) (r j : Fin 4)
+    (a : i.val = r.val) (b : k.val = j.val) :
+    body.flag f i k = ok (readFlags f r j) := by
+  rw [flagExact f i k (a.trans_lt r.isLt) (b.trans_lt j.isLt)]
+  simp only [a,b,Fin.eta]
+
+theorem representRow (u : Four) (flags : U16) (i : Usize) (r : Fin 4)
+    (ix : i.val = r.val) (x : K) (eq : scalarRep.read u = encode x (fun _ => false)) :
+    ∃ out, whir_represent_row u flags i = ok out ∧
+      scalarRep.read out = encode x (readFlags flags r) := by
+  have one (j : Fin 4) := representLimb (item4 u j) (readFlags flags r j)
+    (basis.equivFun x j) (congrFun eq j)
+  obtain ⟨a,ra,ea⟩ := one 0
+  obtain ⟨b,rb,eb⟩ := one 1
+  obtain ⟨c,rc,ec⟩ := one 2
+  obtain ⟨d,rd,ed⟩ := one 3
+  simp only [whir_represent_row,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,
+    flagAt flags i 0#usize r 0 ix rfl,flagAt flags i 1#usize r 1 ix rfl,
+    flagAt flags i 2#usize r 2 ix rfl,flagAt flags i 3#usize r 3 ix rfl,
+    ra,rb,rc,rd,bind_tc_ok]
+  refine ⟨_,rfl,?_⟩
+  funext j
+  change Fin 4 at j
+  fin_cases j
+  · exact ea
+  · exact eb
+  · exact ec
+  · exact ed
+
+end
+end v13_kernel

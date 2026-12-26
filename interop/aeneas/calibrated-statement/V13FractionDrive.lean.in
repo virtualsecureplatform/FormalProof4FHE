@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+open WhirNativeFractionEvents (alpha fold)
+local notation "W" => wires c a p (fracFlags s)
+local notation "R" => fracCursor e
+local notation "B" => fracWriter fit
+
+open WhirNativeFractionProducts (layerCharge counted products)
+open WhirNativeFractionCost (treeProducts writerProducts claimProducts)
+
+inductive FracDrive : FracOnline s → List (Index s) → FracOnline s → List OnlineOp → ℕ → Prop
+  | nil (x) : FracDrive x [] x [] 0
+  | step {x y z js ops tail u v} (i : Index s)
+      (head : FracPass c a p aux e fit i x y ops u)
+      (rest : FracDrive y js z tail v) :
+      FracDrive x (i::js) z (ops++tail) (u+v)
+
+theorem fractionSchedule {x js z ops cost}
+    (path : FracDrive c a p aux e fit x js z ops cost) :
+    OnlineSchedule R B (draws c) x js z true ops ∧
+      cost = (js.map fun i => layerCharge s.layers (slots s.keys) i.val).sum := by
+  induction path with
+  | nil => exact ⟨.done _,rfl⟩
+  | step i head _ ih =>
+    cases head with
+    | @done _ _ _ depth _ _ _ work _ hd init _ run _ _ sent =>
+      obtain ⟨rounds,charge⟩ := fractionTurnsExact c a p e fit i run
+      rw [List.drop_zero] at rounds
+      simp only [sumBefore,Nat.zero_add] at charge
+      refine ⟨.more depth hd init rounds sent ih.1,?_⟩
+      rw [ih.2,List.map_cons,List.sum_cons]
+      have paid : 2^(i.val-1)-1 + work = layerCharge s.layers (slots s.keys) i.val := by
+        have eq : work = sumBefore (fracProducts s i) (i.val+1) := by rw [sumBefore]; exact charge
+        rw [eq]
+        exact counted _ _ _
+      rw [paid]
+
+theorem fractionDriveCost {x z ops cost}
+    (pos : 0 < s.layers)
+    (path : FracDrive c a p aux e fit x (List.finRange s.layers) z ops cost) :
+    ops.length = 4*s.layers + 5*(s.layers*(s.layers+1)/2) ∧
+      treeProducts s.layers (slots s.keys) + cost =
+        writerProducts s.layers (slots s.keys) + claimProducts s.layers := by
+  obtain ⟨schedule,charge⟩ := fractionSchedule c a p aux e fit path
+  exact ⟨onlineSuccessWork _ _ _ schedule,by rw [charge];exact products _ _ pos⟩
+
+end
+end v13_kernel

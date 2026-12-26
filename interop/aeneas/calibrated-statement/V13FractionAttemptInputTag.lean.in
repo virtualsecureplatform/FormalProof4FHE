@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+theorem inputTagged {n : Usize} (tag : Array U8 n)
+    (small : input.val.length + n.val + 1199 ≤ limit) :
+    InputSpec (Charged.after (lift tag.to_slice) fun label =>
+      chargedScalar live d label fuel input desc cap) limit
+        (OnValue (fun o => o.1.val.length = input.val.length + 2*n.val + 1296)) := by
+  apply InputSpec.after
+  intro label eq
+  cases eq
+  have size : tag.to_slice.val.length = n.val := Array.length_eq _
+  rw [← size] at small ⊢
+  exact inputScalar live d _ fuel input desc cap small
+
+theorem InputSpec.onSome {A : Type} {a : OracleLimits} {v : Charged a (Option A)}
+    {P Q : A → Prop} (h : InputSpec v limit (OnValue P))
+    (post : ∀ val, v.run = ok (some val) → P val → Q val) :
+    InputSpec v limit (OnValue Q) := by
+  apply h.weaken le_rfl
+  rintro (_|x) eq small
+  · exact trivial
+  exact post _ eq small
+end
+end v13_kernel

@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {b k d t : ℕ} (driver : WhirDriver D S)
+    {w : World} (shape : RoundShape b k d t)
+    {src : SumState} {packet : QuadPacket k} {start finish : U8}
+theorem carryThroughAt {A B C : Type} {i : A → B} {m : Result A} {p : Result B}
+    {k : A → Result C} {l : B → Result C}
+    (first : p = carryResult i m) (rest : ∀ x, m = ok x → l (i x) = k x) :
+    p >>= l = m >>= k := by
+  subst p
+  cases m with
+  | ok x => exact rest x rfl
+  | fail | div => rfl
+
+theorem carriedStep {A B : Type} {x : SharedColumn × A} {y : SharedColumn × B}
+    {step : A → Result (Option B)} (hit : carryPacked step x = ok (some y)) :
+    step x.2 = ok (some y.2) :=
+  ((carryPackedExact step x.1 y.1 x.2 y.2).mp hit).2
+
+variable {A M B : Type} (tmp : ServiceScratch) (dst : AuxWords)
+    (initial : A → Result (Option (RecordedRows × M)))
+    (publish : FinishedProof → M → Result (Option B))
+
+theorem combinedLength {g : GateRecord} {folded : PendingFold} {work mode : M}
+    (hit : control.combine (incrementalDriver tmp dst initial publish w driver) g work =
+      ok (some (folded,mode))) : folded.2.dst.size.val = 8192 := by
+  obtain ⟨_|⟨opened,m⟩,_,batch⟩ := (returnedBind ..).mp hit
+  · cases batch
+  obtain ⟨_|posted,_,mask⟩ := (returnedBind ..).mp batch
+  · cases mask
+  obtain ⟨pre,_,eta⟩ := (returnedBind ..).mp mask
+  obtain ⟨_|z,_,mix⟩ := (returnedBind ..).mp eta
+  · cases mix
+  obtain ⟨_|res,run,fold⟩ := (returnedBind ..).mp mix
+  · cases fold
+  obtain ⟨_|out,go,done⟩ := (returnedBind ..).mp fold
+  · cases done
+  cases done
+  have size := mixedLength (x := z) run
+  exact packetLength driver shape1 (src := res.2) size
+    (carriedStep (step := fun x => checkPacked driver x shape1) (x := res) (y := folded) go)
+end
+end v13_kernel

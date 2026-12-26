@@ -22,7 +22,7 @@ def compile {A : Type} : OracleComp (Input →ₒ Digest) A → OracleProgram.Pr
   | .pure value => .pure value
   | .queryBind input next => .hash input (fun digest => compile (next digest))
 
-def implementation (world : World) : QueryImpl (Input →ₒ Digest) Execution := fun input => ObservationReplay.hash world input
+def implementation (world : World) : QueryImpl (Input →ₒ Digest) Execution := ⟨fun input => ObservationReplay.hash world input⟩
 
 theorem compile_pure {A : Type} (value : A) : compile (pure value) = .pure value := rfl
 

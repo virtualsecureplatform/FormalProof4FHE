@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S) (call : DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+theorem carryReturned {A B : Type} (f : A → B) (m : Result A) (y : B) :
+    carryResult f m = ok y ↔ ∃ x, m = ok x ∧ f x = y := by
+  cases m <;> simp [carryResult]
+
+include law in
+theorem ServiceConfig.directReturned (size : width.val = n) (last : S) (out : DirectService T) :
+    c.directBegin ops fuel state initial entropy balance width policy program dest = ok (last,out) ↔
+    ∃ owner, c.portBegin ops (projectHost program) fuel state initial entropy balance width policy src =
+      ok (last,owner) ∧ owner.direct = out := by
+  rw [c.directBeginExact ops _ _ _ _ _ _ _ program law size,carryReturned]
+  constructor
+  · rintro ⟨⟨_,owner⟩,run,eq⟩
+    obtain ⟨rfl,done⟩ := Prod.mk.inj eq
+    exact ⟨owner,run,done⟩
+  · rintro ⟨owner,run,rfl⟩
+    exact ⟨(last,owner),run,rfl⟩
+end
+end v13_kernel

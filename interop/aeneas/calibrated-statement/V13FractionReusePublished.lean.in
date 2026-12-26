@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+/-- The prover keeps its own two columns and masked claims. No input
+from a submitted proof is used to construct this verifier. -/
+def publishStored (packed : FinishedProof) (expected : OutputWords) :
+    Result (Option Published) := do
+  let raw ← outputBody w tmp packed
+  let stages := packed.1
+  let some job ← sealStored stages expected | ok none
+  let fields ← (stages.header job.prior).issue raw
+  return some (⟨pack stages.job.installed.data.p,job.output,fields⟩,⟨idx,salt,job⟩)
+
+theorem publishStoredExact {src : RecordedRows} {x : SharedColumn} {q : SumState}
+    (final : RetainedFinal) (h : ThroughMix w tmp dst src (x,q)) :
+    publishStored w tmp idx salt (x,final) out =
+      publishRegistered w tmp idx salt (x,final) out := by
+  exact congrArg (β := Result (Option Published)) (fun sealed : Result (Option FrozenJob) => do
+    let raw ← outputBody w tmp (x,final)
+    let some job ← sealed | ok none
+    let fields ← (x.header job.prior).issue raw
+    return some (⟨pack x.job.installed.data.p,job.output,fields⟩,⟨idx,salt,job⟩))
+    (ThroughMix.seal w tmp dst out h).symm
+
+theorem reuseAttempt {A : Type} (initial : A → Result (Option AttemptRecord)) (a : A) :
+    control.attempt (guardedDriver w tmp dst initial (publishStored w tmp idx salt)) a =
+      control.attempt (guardedDriver w tmp dst initial (publishRegistered w tmp idx salt)) a :=
+  emitAgreement w tmp dst initial a _ _ fun _ _ _ f m run =>
+    publishStoredExact w tmp idx salt dst m f run
+
+end
+end v13_kernel

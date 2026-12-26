@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirLogSelection (Case)
+open WhirHonestChain (Setup state0 state1 state2 state3 row0 row1 row2 row3 path1 path2 path3)
+open WhirProofLoop (startResponse responseAt)
+open WhirHonestParentPrice (bound)
+open WhirNativeFractionExtensionCode (schedules)
+open WhirNativeFractionExtension (generators)
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k) (w : World) (st : Setup)
+    (x : WhirHonestStage.Result 2) (y z : WhirHonestStage.Result 3)
+    (grind : c.pow18 = true) (digest : c.d = profile)
+    (ctx : st.inst.commitments.ctx = WhirConcreteV13Profile.aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+include grind digest ctx in
+theorem plan1Valid : (plan1 c ref w st).Valid w := by
+  have work : (if c.pow18 then 18 else 17) = 18 := by rw [grind]; rfl
+  refine ⟨work,digest,rfl,?_,fun a => (WhirNativeFractionExtensionCode.schedules c ref st ctx a).1,
+    WhirNativeFractionExchangeReady.extension (A).second w st 1,?_⟩
+  · change 2^15 = _
+    decide
+  · exact WhirNativeFractionResponses.initial w A st
+
+include grind digest ctx in
+theorem plan2Valid : (plan2 c ref w st x).Valid w := by
+  have work : (if c.pow18 then 18 else 17) = 18 := by rw [grind]; rfl
+  refine ⟨work,digest,(generators c ref).1,WhirHonestChain.size1 A w st x,
+    fun a => (WhirNativeFractionExtensionCode.schedules c ref st ctx a).2.1,
+    WhirNativeFractionExchangeReady.extension (A).third w st 2,?_⟩
+  intro res ok
+  exact WhirNativeFractionResponses.later (A).second w 1 (state1 A w st x) (row1 st x)
+    x.out.reply.post res ok (by decide) (by decide) st.inst.commitments.ctx
+
+include grind digest ctx in
+theorem plan3Valid : (plan3 c ref w st x y).Valid w := by
+  have work : (if c.pow18 then 18 else 17) = 18 := by rw [grind]; rfl
+  refine ⟨work,digest,(generators c ref).2.1,WhirHonestChain.size2 A w st x y,
+    fun a => (WhirNativeFractionExtensionCode.schedules c ref st ctx a).2.2,
+    WhirNativeFractionExchangeReady.last w st A,?_⟩
+  intro res ok
+  exact WhirNativeFractionResponses.later (A).third w 2 (state2 A w st x y) (row2 st x y)
+    y.out.reply.post res ok (by decide) (by decide) st.inst.commitments.ctx
+
+end
+end v13_kernel

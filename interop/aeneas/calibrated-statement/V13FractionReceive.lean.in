@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+variable (fit : slots s.keys ≤ Usize.max) (j : Index s)
+    (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+
+open lanes.chain.Writer.Insts
+
+variable (i : Fin (j.val+1)) (w : FracWriter s)
+
+include valid stored in
+theorem fractionReceive (pre : FracDuring c a p aux f j i.val (i.val+1) w) :
+    ∃ out, (fracWriter fit).bind w (bankCell ((c.layers j).rho i)) = ok (some (),out) ∧
+      FracDuring c a p aux f j (i.val+1) (i.val+1) out ∧
+      ∃ ws, ws.val = fracWeightList (point c j) i ∧ FracBindWork c j i w.workers ws out.workers := by
+  obtain ⟨hd,nz,mode,k,l,sub,hk,get,record⟩ := fracFocus c a p aux f j w pre
+  obtain ⟨nr,np⟩ := fracRecordLengths c a p j record i.isLt.le i.isLt
+  have lt : ¬ Vec.len l.rho ≥ Vec.len w.layers := Nat.not_le.mpr (by omega)
+  have small := pre.fixed.small
+  have cap : j.val+1 ≤ Usize.max := le_trans j.isLt (small.trans (by scalar_tac))
+  obtain ⟨d,inc,vd⟩ := writerSucc (Vec.len l.rho) (by omega)
+  have good : (Vec.len l.polys != d) = false := by
+    rw [show Vec.len l.polys = d by scalar_tac,bne_self_eq_false]
+  obtain ⟨b,ws,eb,read,weights,_⟩ := fracFocusWeight c a p aux f j i w pre k _ hk nr
+  obtain ⟨ts,collect,kept,current,path⟩ := fractionPoolBind c p f j fit i w.workers pre.current
+    (Vec.deref ws) weights stored pre.kept
+  change (fracWorkers fit).bind w.workers (fracLeafMode j) (Vec.len ws)
+    (bankCell ((c.layers j).rho i)) = ok ts at collect
+  have call := fractionUpdate c a j i aux valid w.base _ pre.base nr _ pre.vector _ rfl
+  obtain ⟨rho,push,eq⟩ := fracPushPrefix (fun h => bankCell ((c.layers j).rho h)) i l.rho
+    record.rho cap
+  let next := {l with rho}
+  let out := {w with workers := ts,layers := Vec.set w.layers k next,state := fracState c a j (i.val+1)}
+  obtain ⟨past,len,last⟩ := fracHistorySet c a p aux pre.past pre.count k hk next
+  refine ⟨out,?_,⟨⟨pre.fixed.memory,pre.fixed.layers,pre.fixed.count,pre.fixed.first,pre.fixed.mask,pre.fixed.small⟩,
+    pre.base,pre.child,pre.vector,len,past,kept,current,rfl,pre.weights,
+    next,last,⟨record.alpha,record.polys,eq⟩⟩,Vec.deref ws,weights,path⟩
+  change Lift_budgetLanesGkrWriter.bind (fracWorkers fit) w (bankCell ((c.layers j).rho i)) = _
+  simp only [Lift_budgetLanesGkrWriter.bind,ite_eq_right nz,ite_eq_right lt,sub,
+    Vec.index_mut_slice_index,get,inc,good,Bool.false_eq_true,ite_false,eb,Vec.index_slice_index,
+    read,mode,collect,pre.fixed.memory,pre.state,call,push,bind_tc_ok,out,next]
+
+end
+end v13_kernel

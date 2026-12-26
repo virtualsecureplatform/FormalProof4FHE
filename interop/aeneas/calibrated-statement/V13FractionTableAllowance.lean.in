@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+variable {r : TransformWork} {blind switch : Slice ProductPair}
+
+open work (NativeNttWork)
+variable {bill : NativeNttWork} {bs sw : Slice ProductPair} {pairs : List Pair}
+    {a : List (Fin 11648)} {b : List (Fin 13)} {start body log : List TableCall}
+    {js : List (LocalTry n)} {mem : HostMemory (Capped T)}
+local notation "Built" => ServiceConfig.built c
+local notation "Cpu" => ServiceConfig.cpu c
+local notation "Native" => dispatchedEngine Built Cpu
+
+/-- The public counters reserve the key and a capacity of evaluations.
+Unused capacity accounts exactly for the difference from execution. -/
+structure NativeAllowance (bill : NativeNttWork) (log : List TableCall)
+    (used capacity : ℕ) : Prop where
+  visits : NativeLog Built Cpu log (23323 + 11661*used) (1458*used)
+  fits : used ≤ capacity
+  canonical : 1024 * log.length + 1024 * 13119 * (capacity-used) =
+    bill.canonicalizations.val
+  pairs : 5120 * log.length + 5120 * 13119 * (capacity-used) =
+    bill.butterflies.val
+  scale : 1024 * (log.map TableCall.backward).sum + 1024 * 1458 * (capacity-used) =
+    bill.scalings.val
+
+theorem DispatchAllowance.visits (reported : TransformReport finish retry r)
+    (charge : NativeReport r bill) (setup : NativeLog Built Cpu start 23323 0)
+    (jobs : DispatchAllowance c Native bs sw r pairs) :
+    ∃ log, BatchVisits c bs sw pairs log ∧
+      NativeAllowance c bill (start++log) pairs.length r.evaluations.val := by
+  obtain ⟨_,run,bound,_⟩ := jobs
+  obtain ⟨log,path,cost⟩ := run.visits c
+  have all := setup.append Built Cpu cost
+  rw [zero_add] at all
+  refine ⟨_,path,all,bound,?_,?_,?_⟩
+  · rw [all.total,charge.canonical,transformCount,reported.key,reported.forward,reported.inverse]
+    omega
+  · rw [all.total,charge.pairs,transformCount,reported.key,reported.forward,reported.inverse]
+    omega
+  · rw [all.backward,charge.scale,reported.inverse]
+    omega
+
+end
+end v13_kernel

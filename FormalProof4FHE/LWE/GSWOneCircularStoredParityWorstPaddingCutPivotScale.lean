@@ -92,6 +92,8 @@ theorem circular_of_small_shifts (hl : Hard dimension) (hs : SmallShifts) : Circ
   exact ⟨U,σ,hu.ge,ho,suffix_small i l σ g _ _ U ho (allowance i)
     (by rw [hu]; exact fits i) hh⟩
 
+attribute [local irreducible] score tailScore
+
 theorem large_shift (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ (l : Edge i)
       (g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),

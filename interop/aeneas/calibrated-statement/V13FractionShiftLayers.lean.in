@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+variable (n w : Usize) (f a : ℕ → K) (z : K) (base : Bool)
+  (small : n.val ≤ 8192) (bound : w.val ≤ 4096) (legit : BasePoint base z)
+
+variable (p : K) (d : ℕ)
+
+abbrev ShiftArgs := PackedWords × Four × Usize
+
+def shiftOuter (st : ShiftArgs) :=
+  lanes.opening.shift_one_loop.body n base st.1 st.2.1 st.2.2
+
+/-- Count the inner products at each width and exclude the final
+pass from the point-squaring count. -/
+inductive ShiftLayers (n : Usize) (base : Bool) : ShiftArgs → PackedWords → ℕ → ℕ → ℕ → Prop
+  | stop {v x m} (halt : shiftOuter n base (v,x,m) = ok (done v)) :
+      ShiftLayers n base (v,x,m) v 0 0 0
+  | last {v y u : PackedWords} {w m : Usize} {z p : K} {d : ℕ} {f : ℕ → K}
+      (grow : ExtendWork n w f z base p d v y)
+      (step : shiftOuter n base (v,bankCell (z^(2^d)),w) =
+        ok (cont (y,bankCell (z^(2^d)),m)))
+      (tail : ShiftLayers n base (y,bankCell (z^(2^d)),m) u 0 0 0) :
+      ShiftLayers n base (v,bankCell (z^(2^d)),w) u 1 (2^d) 0
+  | more {v y u : PackedWords} {w m : Usize} {z p : K} {d j l s : ℕ} {f : ℕ → K}
+      (grow : ExtendWork n w f z base p d v y)
+      (square : lanes.gate_product (bankCell (z^(2^d))) (bankCell (z^(2^d)))
+        (Array.repeat 4#usize 0#u64) = ok (bankCell (z^(2^(d+1)))))
+      (step : shiftOuter n base (v,bankCell (z^(2^d)),w) =
+        ok (cont (y,bankCell (z^(2^(d+1))),m)))
+      (tail : ShiftLayers n base (y,bankCell (z^(2^(d+1))),m) u j l s) :
+      ShiftLayers n base (v,bankCell (z^(2^d)),w) u (j+1) (2^d+l) (s+1)
+
+theorem ShiftLayers.path {st : ShiftArgs} {y : PackedWords} {j l s : ℕ}
+    (layers : ShiftLayers n base st y j l s) :
+    WriterLoop (shiftOuter n base) st y j := by
+  induction layers with
+  | stop h => exact .stop h
+  | last _ step _ ih | more _ _ step _ ih => exact .more step ih
+
+end
+end v13_kernel

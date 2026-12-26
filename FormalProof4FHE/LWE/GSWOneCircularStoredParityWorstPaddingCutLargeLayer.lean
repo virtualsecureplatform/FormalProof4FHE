@@ -78,6 +78,8 @@ theorem layer_total (hk : 3 ≤ k) (r : Slots k) (F : System k → Bool) :
     simp
   rw [Finset.sum_ite_eq',ite_eq_left hu]
 
+attribute [local irreducible] bothMean nativeMean layerSum
+
 theorem large_layer (hk : 3 ≤ k) (r : Slots k) (F : System k → Bool)
     (hg : 1 < 2 * (bothMean k hk r F - nativeMean k hk r F)) :
     ∃ j ≤ N, 1 < 2 * ((N:ℝ)+1) * layerSum k hk r F j := by

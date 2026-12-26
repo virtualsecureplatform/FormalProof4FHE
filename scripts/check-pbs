@@ -23,6 +23,123 @@ compare_cli() {
   lean "${opts[@]}" --run scripts/PBSCheck.lean "$@" >"$tmp/interpreted"
   cmp "$tmp/native" "$tmp/interpreted"
 }
+compare_cli --proof normal tfhepp 40 fresh
+compare_cli --proof stock
+compare_cli --proof stock-chain self 5173
+compare_cli --proof stock-chain adjacent 5111 70 joint
+compare_cli --proof stock-circuit 84 joint 2 0,1 0,2 1,2 3,4
+verify_nand() {
+  "$native" --proof "$@" >"$tmp/Check.lean"
+  grep -q '^theorem outputBound ' "$tmp/Check.lean"
+  grep -q '^theorem normalCircuitBound ' "$tmp/Check.lean"
+  grep -q '^theorem matchesStock ' "$tmp/Check.lean"
+  lean "${opts[@]}" "$tmp/Check.lean"
+}
+verify_nand stock-chain self 4933
+verify_nand stock-chain adjacent 5320
+grep -Fq '5320 / 2^41' "$tmp/Check.lean"
+verify_nand stock-chain self 5323
+grep -Fq '5323 / 2^41' "$tmp/Check.lean"
+verify_nand stock-chain adjacent 5327 82 per-gate
+grep -Fq '5327 / 2^40' "$tmp/Check.lean"
+verify_nand stock-chain self 5326
+grep -Fq '5326 / 2^40' "$tmp/Check.lean"
+verify_nand stock-chain adjacent 5325 85 per-gate
+verify_nand stock-chain self 5324 83 per-gate
+verify_nand stock-chain self 5319 86 per-gate
+grep -Fq '49941480' "$tmp/Check.lean"
+verify_nand stock-chain self 5297 76 joint
+grep -Fq '1 / 2^40' "$tmp/Check.lean"
+verify_nand stock-circuit 42 joint 2 0,1 0,2 1,2 3,4
+verify_nand stock-circuit 76 joint 2 0,1 2,2
+verify_nand stock-circuit 84 joint 2 0,1 0,2 1,2 3,4
+verify_nand stock-circuit 83 joint 5 0,1 0,5 1,5 6,7 8,2 8,9 2,9 10,11 5,9 3,4 3,14 4,14 15,16 17,13 17,18 13,18 19,20 14,18
+verify_nand stock-circuit 66 per-gate 1 0,0 1,1 1,0 2,3
+# The first 604 gates use 151 XOR diamonds in one shared-key execution.
+wiring=()
+for ((i=0; i<151; i++)); do
+  a=$((2*i)) b=$((2*i+1)) g=$((302+4*i))
+  wiring+=("$a,$b" "$a,$g" "$b,$g" "$((g+1)),$((g+2))")
+done
+verify_nand stock-circuit 66 per-gate 302 "${wiring[@]}"
+verify_nand stock-circuit 86 per-gate 302 "${wiring[@]}" 905,905
+verify_nand stock-circuit 71 per-gate 302 "${wiring[@]}" 905,905 906,906
+# Distinct operations with fan-out, reconvergence and repeated operands.
+wiring=(0,0 1,1 2,3 2,4)
+for ((i=4; i<1356; i++)); do
+  if (( i % 19 == 0 )); then
+    wiring+=("$((i+1)),$((i+1))")
+  elif (( i % 7 == 0 )); then
+    wiring+=("0,$((i+1))")
+  else
+    wiring+=("$((i-1)),$i")
+  fi
+done
+verify_nand stock-circuit 79 joint 2 "${wiring[@]}"
+# Extend the same circuit beyond the previous distinct-gate limit.
+for ((i=1356; i<2496; i++)); do
+  wiring+=("$i,$((i+1))")
+done
+verify_nand stock-circuit 86 per-gate 2 "${wiring[@]}"
+grep -Fq 'Fringe.Passed 2 86 2496' "$tmp/Check.lean"
+for ((i=2496; i<2506; i++)); do
+  wiring+=("$i,$((i+1))")
+done
+verify_nand stock-circuit 79 per-gate 2 "${wiring[@]}"
+grep -Fq 'Fringe.Passed 2 79 2506' "$tmp/Check.lean"
+# Exercise the new bounds on a graph with fan-out and reconvergence.
+verify_nand stock-circuit 77 joint 2 "${wiring[@]:0:2505}"
+grep -Fq 'Fringe.Passed 2 77 1' "$tmp/Check.lean"
+for ((i=2506; i<2539; i++)); do
+  wiring+=("$i,$((i+1))")
+done
+verify_nand stock-circuit 86 per-gate 2 "${wiring[@]:0:2530}"
+grep -Fq 'Fringe.Passed 2 86 2530' "$tmp/Check.lean"
+verify_nand stock-circuit 84 per-gate 2 "${wiring[@]}"
+grep -Fq 'Fringe.Passed 2 84 2539' "$tmp/Check.lean"
+# The first 2,048 gates may have arbitrary wiring. Every later gate reads its predecessor.
+wiring=("${wiring[@]:0:2047}" 0,0)
+for ((i=2048; i<5319; i++)); do
+  wiring+=("$((i+1)),$((i+1))")
+done
+verify_nand stock-circuit 84 per-gate 2 "${wiring[@]}"
+grep -Fq 'Fringe.Passed 2 84 5319' "$tmp/Check.lean"
+# More gates than the whole-graph test. Every output has depth twelve or less.
+wiring=()
+for ((i=0; i<212; i++)); do
+  j=$i
+  for ((k=0; k<12; k++)); do
+    wiring+=("$j,$j")
+    j=$((212+12*i+k))
+  done
+done
+verify_nand stock-circuit 86 per-gate 212 "${wiring[@]}"
+grep -Fq 'Fringe.Passed 212 86 2544' "$tmp/Check.lean"
+# A well-formed but over-budget request must not yield a checked proof.
+"$native" --proof stock-chain adjacent 5328 82 per-gate >"$tmp/Check.lean"
+if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
+  echo 'Unexpected certificate beyond the linked NAND budget' >&2
+  exit 1
+fi
+grep -q 'Accept.checkChain 82 5328 5328 40' "$tmp/over"
+"$native" --proof stock-circuit 85 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+if lean "${opts[@]}" "$tmp/Check.lean" >"$tmp/over" 2>&1; then
+  echo 'Unexpected joint certificate for an over-budget NAND request' >&2
+  exit 1
+fi
+grep -q 'Fringe.checkProgram 2 85 1' "$tmp/over"
+sed -En '/^theorem accepted : Fringe\.Passed/ {
+  s/Fringe\.Passed/Fringe.checkProgram/
+  s/ network := .*/ network = false := by decide +kernel/
+  p; q
+}; p' "$tmp/Check.lean" >"$tmp/rejected.lean"
+grep -Fq 'network = false := by decide +kernel' "$tmp/rejected.lean"
+lean "${opts[@]}" "$tmp/rejected.lean"
+compare_cli --proof stock nand
+compare_cli --proof stock-key 315 578 51
+compare_cli --certificate stock xor
+compare_cli --proof --lut 10 1610612736 0 stock
+compare_cli --proof stock-moments
 compare_cli tail tfhepp 40 fresh fft44 8 2 4 6
 compare_cli --proof search tfhepp 40 fresh fft44
 compare_cli --proof search tfhepp 40 fresh rn45
@@ -42,7 +159,103 @@ run_case() {
   if [[ $status == 0 && ($1 == --proof || $1 == --certificate || $1 == --table-proof) ]]; then
     cp "$tmp/out" "$tmp/Check.lean"
     grep -q '^theorem accepted ' "$tmp/Check.lean"
-    if [[ $1 == --table-proof ]]; then
+    if [[ ${!#} == stock || ${!#} == stock-moments ]]; then
+      grep -q '^theorem matchesStock : candidate = pinned' "$tmp/Check.lean"
+    fi
+    if [[ $# -ge 3 && ${@: -2:1} == stock ]]; then
+      grep -q '^theorem matchesStock : candidate = pinned' "$tmp/Check.lean"
+      grep -q '^theorem truthTable ' "$tmp/Check.lean"
+      grep -q '^theorem inputProxy ' "$tmp/Check.lean"
+      if [[ ${!#} == nand || ${!#} == xor ]]; then
+        grep -q '^theorem pairAccepted ' "$tmp/Check.lean"
+      fi
+      grep -q '^theorem exactCounts ' "$tmp/Check.lean"
+      grep -q '^theorem digitEnergy : Gates.bothLimit = 1935360000' "$tmp/Check.lean"
+      grep -q '^theorem weightLimits : Gates.joint.low = 409 ∧ Gates.joint.high = 694' "$tmp/Check.lean"
+      grep -q '^theorem fixedAccepted ' "$tmp/Check.lean"
+      grep -q '^theorem radii : Gates.joint.d = 44 ∧ Gates.universal.d = 29' "$tmp/Check.lean"
+      if [[ $1 != --certificate ]]; then
+        grep -q '^theorem ciphertextProgram ' "$tmp/Check.lean"
+        grep -q 'Gates.evaluate .* gate (Gates.sampledKey ' "$tmp/Check.lean"
+        grep -q '^theorem outputBound ' "$tmp/Check.lean"
+        grep -q '^theorem stockFailureBound ' "$tmp/Check.lean"
+        grep -q 'HasLaw d (Gates.samples rows) μ' "$tmp/Check.lean"
+        grep -Fq '97612893 < Gates.distance w (gate.truth a b)} ≤ 1 / 2^41' "$tmp/Check.lean"
+        if [[ ${!#} == nand || ${!#} == xor ]]; then
+          grep -q '^theorem nandXorBound ' "$tmp/Check.lean"
+          grep -q '^theorem stockNandXorBound ' "$tmp/Check.lean"
+          grep -Fq '.xorGate a b v) (a != b)} ≤ 1 / 2^40' "$tmp/Check.lean"
+          if [[ $2 == --masses ]]; then
+            grep -q '^theorem finiteNandXorBound ' "$tmp/Check.lean"
+          fi
+        fi
+        if grep -Eq 'Moments|MaskLaw|PairLaw|Reflected|Forecasts|FitsKey' "$tmp/Check.lean"; then
+          echo 'Gate proof requires a derived rounding or key law' >&2
+          exit 1
+        fi
+      fi
+      if [[ $1 == --table-proof ]]; then
+        grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+        grep -q 'Gates.jointOutput41 coefficients' "$tmp/Check.lean"
+      fi
+      if [[ $2 == --masses ]]; then
+        grep -q '^theorem finiteStockFailureBound ' "$tmp/Check.lean"
+        grep -q 'Gates.stockExperiment finiteLaws' "$tmp/Check.lean"
+      fi
+    elif [[ ${!#} == stock && $1 != --certificate ]]; then
+      grep -q '^theorem failureBound ' "$tmp/Check.lean"
+      grep -q '^theorem productFailureBound ' "$tmp/Check.lean"
+      grep -q '^theorem stockFailureBound ' "$tmp/Check.lean"
+      grep -q '^theorem idealFailureBound ' "$tmp/Check.lean"
+      grep -q 'MaskSource μ' "$tmp/Check.lean"
+      grep -q 'IndepFun m.draw src.draw μ' "$tmp/Check.lean"
+      if grep -Eq 'Moments|MaskLaw|PairLaw|Reflected|Forecasts' "$tmp/Check.lean"; then
+        echo 'The primitive stock proof requires a derived rounding law' >&2
+        exit 1
+      fi
+      if [[ $1 == --table-proof ]]; then
+        grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+        grep -q 'Tail.Primitive.primitive40 coefficients' "$tmp/Check.lean"
+      fi
+      if [[ "$*" == *" --lut "* ]]; then
+        grep -q '^theorem acceptedWindow ' "$tmp/Check.lean"
+        grep -q 'Tail.Primitive.ideal40 .* s acceptedWindow' "$tmp/Check.lean"
+      else
+        grep -q '^theorem refreshFailureBound ' "$tmp/Check.lean"
+        grep -q '^theorem booleanFailureBound ' "$tmp/Check.lean"
+      fi
+      if [[ $2 == --masses ]]; then
+        grep -q '^theorem finiteLawFailureBound ' "$tmp/Check.lean"
+        grep -q 'experiment (fresh finiteLaws) finiteLaws' "$tmp/Check.lean"
+        grep -q '^theorem finiteStockFailureBound ' "$tmp/Check.lean"
+        grep -q 'stockExperiment finiteLaws' "$tmp/Check.lean"
+      fi
+    elif [[ $2 == stock-key ]]; then
+      grep -q '^theorem matchesStock ' "$tmp/Check.lean"
+      grep -q '^theorem distanceLimit ' "$tmp/Check.lean"
+      if [[ $1 != --certificate ]]; then
+        grep -Fq "lowWeight s.key = $3" "$tmp/Check.lean"
+        grep -Fq "highWeight s = $4" "$tmp/Check.lean"
+        grep -q 'Gates.keyPair40 ' "$tmp/Check.lean"
+      fi
+      if [[ $1 == --table-proof ]]; then
+        grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+      fi
+    elif [[ "$*" == *" stock-circuit "* || "$*" == *" stock-chain "* ]]; then
+      grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+      grep -q '^theorem normalCircuitBound (bits ' "$tmp/Check.lean"
+      if [[ $2 == --masses ]]; then
+        grep -q '^theorem switchMassChecked ' "$tmp/Check.lean"
+        grep -q '^theorem ringMassChecked ' "$tmp/Check.lean"
+        grep -q '^theorem finiteCircuitBound (bits ' "$tmp/Check.lean"
+        grep -q '^theorem countBound (bits ' "$tmp/Check.lean"
+        grep -q 'Ticket.misses weights' "$tmp/Check.lean"
+      fi
+    elif [[ $1 == --table-proof && $2 == stock-moments ]]; then
+      grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+      grep -q 'Tail.Projected.stock40 coefficients' "$tmp/Check.lean"
+      grep -q 'Tail.Projected.paired40 coefficients' "$tmp/Check.lean"
+    elif [[ $1 == --table-proof ]]; then
       grep -q '^theorem tableChecked ' "$tmp/Check.lean"
       grep -q '^theorem tableFailureBound ' "$tmp/Check.lean"
       grep -q '^theorem finiteFailureBound ' "$tmp/Check.lean"
@@ -83,7 +296,8 @@ run_case() {
         grep -q '^theorem fftFailureBound ' "$tmp/Check.lean"
       fi
     fi
-    if [[ "$*" == *,* || "$*" == *" fft"* || "$*" == *" rn"* ]]; then
+    # Commas in a circuit specify wires. Elsewhere they specify error caps.
+    if [[ ( "$*" == *,* && "$*" != *" stock-circuit "* ) || "$*" == *" fft"* || "$*" == *" rn"* ]]; then
       grep -q '^theorem componentUnits ' "$tmp/Check.lean"
       if [[ $1 == --proof ]]; then
         grep -q '^theorem verifiedBackend ' "$tmp/Check.lean"
@@ -133,7 +347,93 @@ run_case() {
   fi
 }
 run_case 0 --help
+run_case 0 stock
+grep -q 'independent uniform 32-bit' "$tmp/out"
+run_case 0 stock-moments
+grep -q 'weighted CMUX second moments' "$tmp/out"
+run_case 0 --proof stock-moments
+run_case 0 --certificate --lut 10 1610612736 0 stock
+run_case 0 --proof --lut 10 1610612736 0 stock
+run_case 1 --proof --lut 10 1610612736 1 stock
+run_case 2 --proof --lut 1 1610612736 0 stock
+run_case 0 --certificate stock
+sed 's/^  ksRows := 7$/  ksRows := 8/' "$tmp/Check.lean" >"$tmp/Changed.lean"
+if lean "${opts[@]}" "$tmp/Changed.lean" >"$tmp/changed.log" 2>&1; then
+  echo "Accepted a stock certificate with a changed row count" >&2
+  exit 1
+fi
+grep -q "is false" "$tmp/changed.log"
+run_case 0 --proof stock
+run_case 2 --proof stock-chain self 5518
+run_case 2 --proof stock-chain self 3 72
+run_case 2 --proof stock-chain self 3 72 invalid
+run_case 2 --proof stock-chain adjacent 10 87 joint
+run_case 2 --proof stock-circuit 41 joint 1 0,0
+run_case 2 --proof stock-circuit 87 joint 1 0,0
+run_case 2 --proof stock-chain adjacent 0
+run_case 2 --proof stock-circuit 65 joint 1 0,1
+run_case 2 --proof stock-circuit 66 per-gate 1 0,0 0,2
+run_case 2 --proof stock-circuit 65 joint 2 0,-1
+run_case 2 --proof stock-circuit 65 joint 2
+run_case 2 --proof stock-circuit 66 joint 0 0,0
+run_case 2 stock 39
+run_case 0 --proof stock-key 315 578 51
+grep -Fq 'Gates.keyPair40 (l := limits) t a b s rows y accepted lo high hd m hi' "$tmp/Check.lean"
+grep -Fq 'limits.maxDistance = 84215045' "$tmp/Check.lean"
+run_case 1 --proof stock-key 315 578 52
+run_case 0 --certificate stock-key 630 1024 29
+run_case 1 stock-key 630 1024 30
+run_case 0 --proof stock-key 0 0 67
+run_case 1 stock-key 0 0 68
+run_case 1 stock-key 0 1 8
+run_case 1 stock-key 0 395 29
+run_case 1 stock-key 1 0 29
+run_case 1 stock-key 631 1024 29
+run_case 2 stock-key x 578 51
+run_case 2 stock-key 315 578
+run_case 2 --proof stock invalid
+run_case 2 --proof --lut 10 1610612736 0 stock xor
+run_case 2 --proof --radius 32 stock nand
+run_case 0 --proof stock nand
+grep -Fq '[true, true, true, false]' "$tmp/Check.lean"
+grep -q 'inputMSE = 1/562949953421312' "$tmp/Check.lean"
+run_case 0 --proof stock xor
+grep -Fq '[false, true, true, false]' "$tmp/Check.lean"
+grep -q 'inputMSE = 1/140737488355328' "$tmp/Check.lean"
+run_case 0 --certificate stock or
+if grep -q '^theorem pairAccepted ' "$tmp/Check.lean"; then
+  echo "Unexpected NAND and XOR certificate for OR" >&2
+  exit 1
+fi
+run_case 0 --certificate stock xor
+sed 's/Gates.joint.d = 44/Gates.joint.d = 45/' "$tmp/Check.lean" >"$tmp/Changed.lean"
+if lean "${opts[@]}" "$tmp/Changed.lean" >"$tmp/changed.log" 2>&1; then
+  echo "Accepted an incorrect gate radius" >&2
+  exit 1
+fi
+grep -q "is false" "$tmp/changed.log"
+printf '16 %.0s' {1..512} >"$tmp/mask"
+printf '0 %.0s' {1..118} >>"$tmp/mask"
+run_case 0 --certificate stock-mask "$tmp/mask"
+printf '16 %.0s' {1..630} >"$tmp/mask"
+run_case 1 --certificate stock-mask "$tmp/mask"
+echo 0 >"$tmp/mask"
+run_case 2 stock-mask "$tmp/mask"
+run_case 0 --proof normal tfhepp 40 fresh
+run_case 0 --proof normal --calls 1000 --fft-variance 1 10000000 --bias 100 200 python128 40 xor
+run_case 0 --proof --lut 10 1610612736 0 normal tfhepp-full 40 13
+run_case 0 --certificate normal tfhepp 40 12
+run_case 1 --proof normal --calls 32 tfhepp 40 12
+run_case 1 normal --bias 536870912 0 tfhepp 40 fresh
+run_case 1 normal --fft-variance 1 2048 tfhepp 40 fresh
+run_case 2 normal --fft-variance 1 0 tfhepp 40 fresh
+run_case 2 --radius 90 normal tfhepp 40 fresh
 lean "${opts[@]}" --run scripts/PBSFixture.lean >"$tmp/table"
+run_case 0 --table-proof stock <"$tmp/table"
+run_case 0 --table-proof stock-key 330 600 50 <"$tmp/table"
+grep -Fq 'Gates.keyPair40 (l := limits) coefficients' "$tmp/Check.lean"
+run_case 0 --table-proof stock nand <"$tmp/table"
+run_case 0 --table-proof stock-moments <"$tmp/table"
 run_case 0 --table-proof search tfhepp 40 fresh rn45 <"$tmp/table"
 run_case 0 --table-proof --radius 90 search tfhepp 40 fresh rn45 <"$tmp/table"
 run_case 0 --table-proof --radius 115 search tfhepp 50 nand rn45 <"$tmp/table"
@@ -152,6 +452,11 @@ grep -q '(l : Forecasts ' "$tmp/Check.lean"
 # Synthetic integer weights exercise the exact law interface. They are
 # unrelated to the distribution of any deployed normal sampler.
 printf '3 2 1\n1 2 3 4\n' >"$tmp/masses"
+run_case 0 --table-proof --masses "$tmp/masses" stock-chain self 5173 <"$tmp/table"
+run_case 0 --table-proof --masses "$tmp/masses" stock-circuit 84 joint 2 0,1 0,2 1,2 3,4 <"$tmp/table"
+run_case 2 --proof --masses "$tmp/masses" stock-chain adjacent 4
+run_case 0 --table-proof --masses "$tmp/masses" --lut 10 1610612736 0 stock <"$tmp/table"
+run_case 0 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 0 --table-proof --masses "$tmp/masses" search tfhepp 40 xor rn45 <"$tmp/table"
 run_case 0 --table-proof --masses "$tmp/masses" --radius 180 search tfhepp 40 nand rn45 <"$tmp/table"
 grep -q '(Native.combine gate x y)' "$tmp/Check.lean"
@@ -164,20 +469,33 @@ run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$t
 printf '1 3\n' >"$tmp/masses"
 run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 printf '0 0\n2\n' >"$tmp/masses"
+run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 84 joint 2 0,1 <"$tmp/table"
+run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
+run_case 1 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 # A variance of 36 fits, but the fourth moment from the spike at 24 is too large.
 printf '15' >"$tmp/masses"
 printf ' 0%.0s' {1..23} >>"$tmp/masses"
 printf ' 1\n1 1\n' >>"$tmp/masses"
+run_case 1 --table-proof --masses "$tmp/masses" stock-circuit 84 joint 2 0,1 <"$tmp/table"
+run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
+run_case 1 --table-proof --masses "$tmp/masses" stock xor <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 sed '1s/.*/0 0/' "$tmp/table" >"$tmp/bad"
 run_case 1 --table-proof search tfhepp 40 fresh rn45 <"$tmp/bad"
+run_case 1 --table-proof stock nand <"$tmp/bad"
 sed '1s/ 0$/ 1/' "$tmp/table" >"$tmp/offgrid"
 run_case 1 --table-proof search tfhepp 40 fresh rn45 <"$tmp/offgrid"
 run_case 2 --table-proof search tfhepp 40 fresh rn45 </dev/null
 run_case 1 --table-proof search tfhepp 40 fresh rn46 <"$tmp/table"
 run_case 2 --table-proof search tfhepp 40 fresh 0 <"$tmp/table"
 for gate in nand nor and or xor xnor andny andyn orny oryn; do
+  run_case 0 stock "$gate"
+  grep -q "1/44 turn" "$tmp/out"
+  grep -Fq 'per-gate bound is 2^(-41)' "$tmp/out"
+  if [[ $gate == nand || $gate == xor ]]; then
+    grep -Fq 'share a total budget of 2^(-40)' "$tmp/out"
+  fi
   run_case 0 tail tfhepp 40 "$gate" fft44 8 2 4 6
 done
 run_case 0 --proof search tfhepp 40 nand fft44
@@ -281,5 +599,26 @@ run_case 2 tail tfhepp 0 fresh 1025
 run_case 2 tail tfhepp 40 invalid 1025
 run_case 2 bad 40 30
 run_case 2
+# Phase A & B: stock-wide, stock-reuse, stock-dag (2-input gates + NOT + MUX), and general-Params dag-estimate.
+"$native" --proof stock-wide 84 per-gate 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-wide 77 cone 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-reuse 42 joint 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-reuse 72 per-gate 2 0,1 0,2 1,2 3,4 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-dag 77 joint 3 xor:0,1 mux:2,0,1 not:4 and:3,5 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-dag 77 cone 3 xor:0,1 mux:2,0,1 not:4 and:3,5 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" --proof stock-dag 42 reuse-joint 3 xor:0,1 mux:2,0,1 not:4 and:3,5 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 and:4,1 | grep -Fq '[[], [52, 52], [18]]'
+"$native" --proof dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 and:4,1 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
+"$native" dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 refresh:4 and:5,1 | grep -Fq '1/1125899906842624'
+"$native" --proof dag-estimate tfhepp-seq 115 rn45 3 not:0 mux:3,1,2 refresh:4 and:5,1 >"$tmp/Check.lean"
+lean "${opts[@]}" "$tmp/Check.lean"
 echo 'PBS checker tests and certificate replay passed'
 TEST

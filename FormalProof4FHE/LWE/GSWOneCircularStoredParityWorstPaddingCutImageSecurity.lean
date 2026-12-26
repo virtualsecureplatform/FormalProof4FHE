@@ -72,6 +72,8 @@ def ImageCriterion :=
       2 * ((R.eval i : ℕ):ℝ) * coarseLoss i (coarseUnit i) g (rootRadius i) < 1 →
       ∃ p : ImageTest i (K.eval i), 1 ≤ ((R.eval i : ℕ):ℝ) * imageHit i g p
 
+attribute [local irreducible] coarseLoss imageHit
+
 theorem circular_of_image (hl : Hard dimension) (h : ImageCriterion) : Circular := by
   apply circular_of_coarse_loss hl
   intro J

@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirSharedMachine (shared)
+open WhirProofRounds (draw Queries authenticate)
+open WhirProofRounds renaming commit → finalCommit
+open WhirNativeFractionVerifyTerminal (terminalPath terminalChecks)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+open WhirConcreteV13Profile (aux)
+open NativeTranscript (Transcript)
+open ArrayArrayU644N.Insts renaming V13_kernelWhirLeaf → extCodec
+
+variable {D : Type} {ops : ChallengeOracle D} {fork : ForkOracle D}
+    {domain : D} {w : World} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    (v : Vec U8) (tr : Transcript) (root : AuthHash) (p : body.Final)
+local notation "Len" => List.length (Subtype.val v)
+local notation "DecF" => Representation.read finalRep p
+local notation "LastPath" => terminalPath tr DecF aux (hashRep.read root)
+local notation "LastOpen" => WhirProofRounds.Final.opening DecF
+local notation "DrawHere" => draw (finalCommit DecF tr) (nonceOf (body.Final.nonce p)) 18 13 34
+local notation "PathAt" => authenticate aux (hashRep.read root) 3 13
+local notation "OpenCall" => whir_open_last ops fork domain v root p
+local notation "OpeningAt" => body.Final.opening p
+
+variable (z : QueryPair 34#usize) (q : Queries)
+local notation "Accepted" => next (PathAt (WhirProofRounds.Queries.unique q) LastOpen)
+  (fun _ => OracleProgram.Program.pure (some (WhirProofRounds.Queries.unique q)))
+
+include access in
+theorem alignedLastSelection {n : ℕ} (read : QueryRead 13 n z q) :
+    Aligned w Accepted (lastSelection fork domain root p z) (LastRead p) terminalFee := by
+  obtain ⟨ids,c,distinct⟩ := distinctWork z.2
+  have eq : locationsOf ids = q.unique := by rw [distinct.exact,rawIndices,read.picked.ordered];rfl
+  have sched : PathSchedule 13 34 (locationsOf ids) :=
+    ⟨by rw [eq];exact read.valid,by rw [locationsOf,List.length_map];exact distinct.cap⟩
+  have auth := alignedExtension w access 3#u8 ids root 13#usize 1 rfl p.opening
+    (by decide) (by decide) sched
+  rw [eq] at auth sched
+  have keep := auth.keep (rel := fun a b => locationsOf a = b ∧ PathSchedule 13 34 b)
+    (x := ids) (a := q.unique) ⟨eq,sched⟩
+  simp only [lastSelection,distinct.run,bind_tc_ok]
+  refine keep.observe ?_
+  intro out xs log h pass
+  obtain ⟨u,h1,h2⟩ := WhirForkExecution.split pass
+  have shape := (WhirProofProgram.ensured w h1).1
+  have same : q.unique = xs := WhirForkExecution.returned h2
+  refine ⟨h.1,h.2,?_⟩
+  rw [← same]
+  change (List.map _ p.opening.blocks.val).length = _ at shape
+  rwa [List.length_map] at shape
+
+include access spec in
+theorem alignedTerminalPath (prior : octets v.val = tr.input) (fit : v.val.length+2653 ≤ Usize.max) :
+    Aligned w LastPath OpenCall (LastRead p) (terminalCap Len) := by
+  obtain ⟨u,emit,step⟩ := terminalDraw access spec v tr p prior fit
+  rw [terminalSteps v root p u emit]
+  unfold terminalPath terminalCap
+  exact Aligned.more step (fun x a h => alignedLastSelection access root p x a h)
+
+end
+end v13_kernel

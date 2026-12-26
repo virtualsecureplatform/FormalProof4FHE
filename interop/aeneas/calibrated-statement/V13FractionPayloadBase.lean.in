@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirHonestSiblings (Shape Layer)
+open WhirNativeFractionPath (pathBound)
+open WhirNativeFractionSentShape (Usable copies)
+noncomputable section
+
+variable {A : Type} {data actual pre : Vec A} {i : Usize} {ids : Ids} {xs : List Usize}
+    {v : A} {T depth : Usize} {draws : Array Usize T} {ps : NodePlan}
+    {w : World} {short : depth.val ≤ 15} {cp : core.marker.Copy A}
+    {cells : ℕ → A} {leaves : Layer} {nodes : AuthLayer}
+
+
+open WhirNativeFractionSentShape (BaseCount ExtCount)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+open WhirOtp (Memory)
+variable {be : Row → FFTBackend} {banks : Rows} {mf : MaskFFT} {m : Memory}
+    {W : Usize} {k h d : ℕ} {tag : U8} {fit : d ≤ h+k} {bits : h+k ≤ 20}
+    {slot : W.val = 2^k} {a : ℕ → WhirGoldFour.K} {raw : body.Proof}
+
+theorem returnedBaseCount {js : List ℕ} (v : Row → Vec Four) (mask : Vec (Array U64 16#usize))
+    (ns : Row → AuthLayer) (tail : AuthLayer)
+    (cells : ∀ i, (v i).val.length = js.length) (mo : mask.val.length = js.length)
+    (paths : ∀ i, (ns i).val.length = copies 15 js) (extra : tail.val.length = copies 15 js) :
+    BaseCount (baseRep.read (openingBase v mask ns tail)) js := by
+  constructor
+  · intro i
+    fin_cases i <;> exact (List.length_map ..).trans (cells _)
+  · exact (List.length_map ..).trans mo
+  · rfl
+  · change (((List.ofFn ns).map (vectorRep hashRep).read).flatten).length = _
+    rw [show List.ofFn ns = [ns 0,ns 1,ns 2,ns 3] by rfl]
+    simp only [List.map_cons,List.map_nil,List.flatten_cons,List.flatten_nil,List.length_append,
+      vectorRep,List.length_map,paths,List.length_nil]
+    omega
+  · exact (List.length_map ..).trans extra
+end
+end v13_kernel

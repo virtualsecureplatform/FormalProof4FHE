@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirMultiProof (extValue)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestGkrFrames (wires)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m)
+
+open WhirTopFraction (cells left right)
+variable (out : FracResponse) (rep : InstalledData c out)
+local notation "B" => installedView out
+
+def InstalledPair (run : Result (Four × Four)) (x y : K) : Prop :=
+  ∃ a b, run = ok (a,b) ∧ fromColumn a = x ∧ fromColumn b = y
+
+theorem installedPairEq (a b : Four) : InstalledPair (ok (a,b)) (fromColumn a) (fromColumn b) :=
+  ⟨a,b,rfl,rfl,rfl⟩
+
+include rep in
+theorem installedTop (i : Row s) (j : Fin 5) (k : Usize)
+    (pos : k.val = 5 * i.val + j.val) :
+    InstalledPair (lanes.installed.top B k) (left (cells s c.stage.top i) j).value
+      (right (cells s c.stage.top i) j).value := by
+  obtain ⟨sh,header⟩ := rep.header
+  obtain ⟨u,du,ku⟩ := WP.spec_imp_exists (Usize.div_spec k (y := 5#usize) (by decide))
+  obtain ⟨v,dv,kv⟩ := WP.spec_imp_exists (Usize.rem_spec k (y := 5#usize) (by decide))
+  change u.val = k.val / 5 at ku
+  change v.val = k.val % 5 at kv
+  have ui : u.val = i.val := by omega
+  have vj : v.val = j.val := by omega
+  have e := installedSlice _ sh.evals i u ui
+  have f := installedSlice _ sh.sums i u ui
+  have g := installedSlice _ sh.dens i u ui
+  have h := installedSlice _ sh.invs i u ui
+  rw [← header]
+  simp only [lanes.installed.top,installedView,du,e,dv,vj,bind_tc_ok]
+  fin_cases j <;>
+    simp only [f,g,h,installedSquare _ 0#usize (by decide),installedSquare _ 1#usize (by decide),
+      installedSquare _ 2#usize (by decide),installedSquare _ 3#usize (by decide),bind_tc_ok] <;>
+    exact installedPairEq _ _
+
+end
+end v13_kernel

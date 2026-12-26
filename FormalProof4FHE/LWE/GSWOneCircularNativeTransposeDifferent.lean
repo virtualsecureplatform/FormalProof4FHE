@@ -119,7 +119,7 @@ theorem col_linear (g : Key) (T : Box) (W : Raw) (A : Mask) (s : K) (c : Fin m) 
     word (col g T W A s) c = (matrix T W A c)ᵀ *ᵥ point s + signed (g s) c := by
   funext i
   cases i <;> simp [word,col,matrix,transposed,point,signed,vecMul,mulVec,dotProduct,
-    Fintype.sum_option,mul_comm,sub_eq_add_neg]
+    Fintype.sum_option,mul_comm,sub_eq_add_neg,Function.swap]
 
 end
 

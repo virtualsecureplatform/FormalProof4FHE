@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem wireU16 {S : Type} (store : transport.Storage S) :
+    ReadsWire (U16.Insts.V13_kernelTransportDecode.take store)
+      (fun x => littleEndian 2 x.val) := by
+  have rule : U16.Insts.V13_kernelTransportDecode.take store =
+      wireThen (transport.chunk 2#usize) (fun b t =>
+        ok (some (core.num.U16.from_le_bytes b,t))) := by
+    funext s
+    unfold U16.Insts.V13_kernelTransportDecode.take wireThen
+    congr 1
+    funext v
+    cases v with
+    | none => rfl
+    | some p => cases p; rfl
+  rw [rule]
+  refine wireNumber (n := 2#usize) (fun x : U16 => x.val) core.num.U16.from_le_bytes
+    (fun _ _ h => UScalar.eq_of_val_eq h) (fun x => x.bv.isLt) ?_
+  intro x
+  have eq := decode (x.val.map U8.bv)
+  rw [List.map_map] at eq
+  exact eq.symm
+
+theorem wireU32 {S : Type} (store : transport.Storage S) :
+    ReadsWire (U32.Insts.V13_kernelTransportDecode.take store)
+      (fun x => littleEndian 4 x.val) := by
+  have rule : U32.Insts.V13_kernelTransportDecode.take store =
+      wireThen (transport.chunk 4#usize) (fun b t =>
+        ok (some (core.num.U32.from_le_bytes b,t))) := by
+    funext s
+    unfold U32.Insts.V13_kernelTransportDecode.take wireThen
+    congr 1
+    funext v
+    cases v with
+    | none => rfl
+    | some p => cases p; rfl
+  rw [rule]
+  refine wireNumber (n := 4#usize) (fun x : U32 => x.val) core.num.U32.from_le_bytes
+    (fun _ _ h => UScalar.eq_of_val_eq h) (fun x => x.bv.isLt) ?_
+  intro x
+  have eq := decode (x.val.map U8.bv)
+  rw [List.map_map] at eq
+  exact eq.symm
+
+theorem wireU64 {S : Type} (store : transport.Storage S) :
+    ReadsWire (U64.Insts.V13_kernelTransportDecode.take store)
+      (fun x => littleEndian 8 x.val) := by
+  have rule : U64.Insts.V13_kernelTransportDecode.take store =
+      wireThen (transport.chunk 8#usize) (fun b t =>
+        ok (some (core.num.U64.from_le_bytes b,t))) := by
+    funext s
+    unfold U64.Insts.V13_kernelTransportDecode.take wireThen
+    congr 1
+    funext v
+    cases v with
+    | none => rfl
+    | some p => cases p; rfl
+  rw [rule]
+  refine wireNumber (n := 8#usize) (fun x : U64 => x.val) core.num.U64.from_le_bytes
+    (fun _ _ h => UScalar.eq_of_val_eq h) (fun x => x.bv.isLt) ?_
+  intro x
+  have eq := decode (x.val.map U8.bv)
+  rw [List.map_map] at eq
+  exact eq.symm
+
+theorem wireHashRead {S : Type} (store : transport.Storage S) :
+    ReadsWire (ArrayU864.Insts.V13_kernelTransportDecode.take store)
+      (fun x => octets x.val) := wireChunk 64#usize
+
+end
+end v13_kernel

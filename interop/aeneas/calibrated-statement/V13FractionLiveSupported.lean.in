@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+def ServiceConfig.hosted (fuel : ℕ) (state : S) :=
+  ∀ (P : Type) (f : Installer P Pair Packet ServiceRequest LocalJob),
+    c.produces f → ∀ start : P, ∃ l last y left final closed w t count,
+      HostExecution c f host b start fuel state l last y left final closed w t count
+
+theorem ServiceConfig.instantiate (fuel : ℕ) (state : S)
+    (h : c.hosted b host fuel state) :
+    ∃ l last y left final closed w t count,
+      HostExecution c c.products host b () fuel state l last y left final closed w t count :=
+  h Unit c.products c.productive ()
+
+theorem ServiceConfig.earlier (fuel u : ℕ) (le : u ≤ fuel) (state : S)
+    (h : c.hosted b host fuel state) :
+    c.hosted b host u state := by
+  intro P f produces start
+  obtain ⟨_,_,_,_,_,_,_,_,_,ok⟩ := h P f produces start
+  obtain ⟨_,_,_,_,_,_,trace⟩ := HostRun.prefix c f host ok.trace u le
+  exact ⟨_,_,_,_,_,_,HostRun.certified c b f host start trace⟩
+
+theorem ServiceConfig.hostedOn (fuel : ℕ) (state : S) (key : FixedPublic c.trusted)
+    (h : c.coveredBy (fun _ => .vacant) v b
+      (monitor c.policy host fuel state (fun _ => .empty))) :
+    c.hosted b host fuel state := by
+  intro P f produces start
+  obtain ⟨_,_,_,_,_,_,trace⟩ := c.completesOn _ v b f host start fuel state key produces
+    c.beginEnabled h
+  exact ⟨_,_,_,_,_,_,HostRun.certified c b f host start trace⟩
+
+end
+end v13_kernel

@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+/-- Recovery from a returning call uses the actual callback values.
+There is no prior transcript-size premise on this direction. -/
+theorem realizedScalarLoop (data : Input) (le : used.val ≤ fuel.val)
+    (run : live_scalar_loop ops d label fuel pending s words count used = ok out) :
+    ∃ log n, LivePath ops d label fuel pending s words count used out log n := by
+  generalize eq : fuel.val - used.val = left
+  induction left using Nat.strong_induction_on generalizing data s words count used with
+  | h left ih =>
+    unfold live_scalar_loop at run
+    rw [loop] at run
+    dsimp only at run
+    cases step : live_scalar_loop.body ops d label fuel pending s words count used with
+    | div => rw [step] at run; contradiction
+    | fail e => rw [step] at run; contradiction
+    | ok q =>
+      rw [step] at run
+      by_cases fill : count < 4#usize
+      · by_cases spent : used = fuel
+        · have empty : q = done none := by
+            simpa only [live_scalar_loop.body,ite_eq_left fill,ite_eq_left spent,
+              Result.ok.injEq] using step.symm
+          subst q
+          cases run
+          exact ⟨_,_,.stop step spent⟩
+        have lt : used.val < fuel.val :=
+          Nat.lt_of_le_of_ne le (fun h => spent (UScalar.eq_of_val_eq h))
+        obtain ⟨a,mid,next,v,k,j,trial,feed,inc,rfl⟩ :=
+          trialCallback ops d label fuel pending fill lt step
+        obtain ⟨log,n,tail⟩ := ih (fuel.val - j.val) (by omega)
+          (data ++ octets a.val) (show j.val ≤ fuel.val by omega) run rfl
+        exact ⟨_,_,.more step trial feed inc tail⟩
+      · obtain ⟨digest,post,_,rfl⟩ := trialFinish ops d label fuel pending fill step
+        cases run
+        refine ⟨_,_,.finish (key := data) (digest := octets digest.val) step ?_ le⟩
+        simp only [octets,List.length_map,Array.length_eq]
+        rfl
+
+end
+end v13_kernel

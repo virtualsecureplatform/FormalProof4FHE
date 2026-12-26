@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+variable {n : ℕ}
+
+def SessionEvent.openedPair : SessionEvent n → Option (Fin n × Pair)
+  | .remote idx (.Register p) .Install _ => some (idx,p)
+  | _ => none
+
+def openingPairs (t : List (SessionEvent n)) := t.filterMap SessionEvent.openedPair
+
+theorem openingCount (t : List (SessionEvent n)) :
+    (openingPairs t).length = sessionSum SessionEvent.issued t := by
+  induction t with
+  | nil => rfl
+  | cons x t ih =>
+    rw [sessionSum,List.map_cons,List.sum_cons,← sessionSum,← ih,Nat.add_comm]
+    cases x with
+    | remote i a rep =>
+      cases a <;> cases rep <;> rfl
+    | _ => rfl
+
+theorem HostLedger.openings {l : List (ClientEvent n)} {t : List (SessionEvent n)}
+    (paired : HostLedger l t) :
+    List.Sublist ((openingPairs t).map Prod.fst) (activationOrder l) := by
+  induction paired with
+  | nil => exact List.Sublist.refl _
+  | delivery _ ih => exact ih
+  | peer h _ ih =>
+    cases h with
+    | prefixRead => exact ih
+    | remote slot act rep =>
+      cases rep with
+      | Install =>
+        cases act with
+        | Register => exact ih.cons_cons slot
+        | Submit => exact ih.cons slot
+      | Invalid | Decision => cases act <;> exact ih
+
+end
+end v13_kernel

@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "Funds" => control.Account.mk b false w
+local notation "Start" => ServiceConfig.liveMemory c z st tail Funds
+
+variable {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+local notation "Running" => HostRun c maker host fuel state a balance prv l last y rem final closed
+local notation "BeginAt" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c l ++ tail) (control.Account.mk balance false w)
+local notation "EndAt" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+
+open WhirNativeFractionSaltOrder (order complete)
+open WhirNativeFractionSaltRead (asked)
+open WhirNativeFractionSaltShuffle (route sequence)
+
+def saltStream (a : Fin n → Salt) := (List.ofFn a).map saltBytes
+
+theorem streamSize (a : Fin n → Salt) : (saltStream a).length = n := by
+  simp [saltStream]
+
+theorem emptyRoster :
+    unused (roster (fun _ : Fin n => .vacant)) = fun _ => True := by
+  funext i
+  simp [unused,roster,SessionState.visible]
+
+theorem HostRun.usedPrefix
+    (h : HostRun c maker host fuel state (fun _ => .vacant) b st l last y rem final closed) :
+    c.consumedSalts l <+: (sequence c.fit c.x (monitor D host fuel state (fun _ => .empty))).map
+      saltBytes := by
+  have step := HostRun.orderPrefix c maker host c.initial h
+  unfold ServiceConfig.orderAt at step
+  rw [emptyRoster] at step
+  have inOrder : activationOrder l <+: route c.fit c.x
+      (monitor D host fuel state (fun _ => .empty)) :=
+    step.trans (List.prefix_append _ _)
+  rw [c.drawOrder]
+  unfold WhirNativeFractionSaltShuffle.sequence
+  rw [List.map_map]
+  exact inOrder.map (saltBytes ∘ c.x.1)
+
+end
+end v13_kernel

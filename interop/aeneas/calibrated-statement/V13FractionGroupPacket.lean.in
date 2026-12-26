@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+def keyPacketBound (t : Trusted) (k : groups.Key) :=
+  getArray hashRep.read k.blind = t.br ∧ getArray hashRep.read k.switch = t.ks
+
+def packetFromGroups (k : groups.Key) (z : groups.Job) : Packet :=
+  ((getArray hashRep.read k.blind,getArray hashRep.read k.switch,
+     getArray hashRep.read z.rotation,getArray hashRep.read z.switching),
+    getArray hashRep.read z.plan)
+
+theorem bindingOutput (t : Trusted) (p : Pair) (part : Section) (n : Usize) :
+    getArray hashRep.read (groupArray t p part w n) =
+      fun i => groupDigest t p w part i.val := by
+  funext i
+  change hashRep.read (getArray id (groupArray t p part w n) i) = _
+  rw [groupStored,groupValue,baseRead]
+
+theorem packetFromGroupsExact (t : Trusted) (p : Pair) (k : groups.Key) (key : keyPacketBound t k) :
+    packetFromGroups k (builtJob t p w) = cachedPacket t p w := by
+  unfold packetFromGroups builtJob planGroups cachedPacket
+  simp only [key.1,key.2,bindingOutput]
+  rw [funext (reusePlan t p w)]
+  rfl
+
+theorem keyFromGroupsExact (a : WhirConcreteV13Key.Coins) (p : Pair) :
+    let t := WhirConcreteV13Setup.setup a w
+    keyPacketBound t (builtKey t p w) := by
+  obtain ⟨b,s⟩ := setupExact p w a
+  simp only [keyPacketBound,builtKey,bindingOutput]
+  exact ⟨funext b,funext s⟩
+
+theorem boundOnce (t : Trusted) (p q : Pair) :
+    builtKey t p w = builtKey t q w := by
+  have same (part : Section) (n : Usize)
+      (h : ∀ i : Fin n.val, ∃ r, recipe part i.val = some r ∧
+        trees t p w r.1 = trees t q w r.1) :
+      groupArray t p part w n = groupArray t q part w n := by
+    apply Subtype.ext
+    change List.ofFn _ = List.ofFn _
+    apply congrArg List.ofFn
+    funext i
+    obtain ⟨r,hit,eq⟩ := h i
+    unfold groupValue groupDigest emit
+    rw [hit]
+    simp only [Option.map_some,eq]
+  rw [builtKey,builtKey,same .Blind 16#usize (fun i => ⟨_,schedules.1 i,rfl⟩),
+    same .Switch 13#usize (fun i => ⟨_,schedules.2.1 i,rfl⟩)]
+
+end
+end v13_kernel

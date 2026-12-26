@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open control (Prepared)
+open owner (Service Registered Native Verifiers)
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open owner.RegisteredNativeKVerifiers (jobs)
+open owner.ServiceRegisteredNativeKVerifiersRPairD.Insts (V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ)
+noncomputable section
+
+variable {n : ℕ} (c : ServiceConfig n) {H L : Type} (ops : xof.Sponge H L)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+    (scratch : TreeScratch) (binding : commitments.BoundKey)
+    (key : Trusted) (client : ArrayClient) (cache : Prepared StoredRecord)
+    (o : DeviceOwner) {T : Type} (d : Device T)
+
+abbrev RegistryTables := Registered (Native Trusted (Verifiers StoredRecord))
+abbrev RegistryOwner := Service RegistryTables (List Bytes32) retained.Pair PacketWords
+abbrev OwnerPort (T : Type) := device.Port RegistryOwner T Unit
+
+def bindTables (binding : commitments.BoundKey) (key : Trusted) (cache : Prepared StoredRecord) :
+    RegistryTables :=
+  ⟨⟨key,⟨cache⟩⟩,binding⟩
+
+def bindOwner (binding : commitments.BoundKey) (key : Trusted) (o : DeviceOwner) :
+    RegistryOwner :=
+  ⟨bindTables binding key o.2,o.1⟩
+
+def bindPort (binding : commitments.BoundKey) (key : Trusted) (d : Device T) : OwnerPort T :=
+  ⟨bindOwner binding key d.store,d.«private»,d.oracle⟩
+
+def readOwner (s : RegistryOwner) : DeviceOwner :=
+  (s.client,s.backend.tables.verifier.store)
+
+theorem readOwner_bound : readOwner (bindOwner binding key o) = o := rfl
+
+theorem bindOwner_read (s : RegistryOwner) :
+    bindOwner s.backend.bound s.backend.tables.key (readOwner s) = s := rfl
+
+theorem ownerJobs : jobs (bindTables binding key cache) = Prepared.impl.entries cache := rfl
+
+theorem ownerSnapshot :
+    snapshot (bindPort binding key d).store = deviceSnapshot d := rfl
+
+theorem ownerInstalled (setup : InstalledKey) :
+    owner.install key setup = ok (bindOwner setup.bound key (setup.client,setup.prepared)) := rfl
+end
+end v13_kernel

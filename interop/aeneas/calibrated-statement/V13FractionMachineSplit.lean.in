@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+theorem ScheduledRun.splitTime (run : Running) (k : ℕ) (le : k ≤ fuel) :
+    ∃ early s z r out stop, early <+: history ∧
+      ScheduledRun key prog c maker early.length state a b prv early s z r out stop ∧
+      ClockCut key prog k early s stop := by
+  induction run generalizing k with
+  | pause =>
+    cases Nat.eq_zero_of_le_zero le
+    exact ⟨[],_,_,_,_,_,List.nil_prefix,.pause ..,le_rfl,fun _ => rfl⟩
+  | quiet stop =>
+    refine ⟨[],_,_,_,_,_,List.nil_prefix,.pause ..,Nat.zero_le _,fun _ => ?_⟩
+    cases h : pollService key prog (k-instructionCount ([] : List (MachineEntry n S))) _ with
+    | none => rfl
+    | some v => exact (stop ⟨_,((pollService_iff key prog).mp h).1⟩).elim
+  | close first pick no =>
+    rename_i v
+    by_cases budget : v.span ≤ k
+    · exact ⟨[_],_,_,_,_,_,List.prefix_refl _,.close first pick no,
+        by simpa [instructionCount] using budget,by simp⟩
+    · exact ⟨[],_,_,_,_,_,List.nil_prefix,.pause ..,Nat.zero_le _,
+        fun _ => first.waits key prog budget⟩
+  | paid first pick call tail ih =>
+    rename_i v
+    by_cases budget : v.span ≤ k
+    · obtain ⟨log,s,z,r,out,stop,pre,h,cut⟩ :=
+        ih (k-v.span) (by apply (contactFits v).mpr; unfold Contact.span; omega)
+      exact ⟨_::log,s,z,r,out,stop,by obtain ⟨more,rfl⟩ := pre; exact ⟨more,rfl⟩,.paid first pick call h,cut.extend key prog budget⟩
+    · exact ⟨[],_,_,_,_,_,List.nil_prefix,.pause ..,Nat.zero_le _,
+        fun _ => first.waits key prog budget⟩
+  | skip first pick no tail ih =>
+    rename_i v
+    by_cases budget : v.span ≤ k
+    · obtain ⟨log,s,z,r,out,stop,pre,h,cut⟩ :=
+        ih (k-v.span) (by apply (contactFits v).mpr; unfold Contact.span; omega)
+      exact ⟨_::log,s,z,r,out,stop,by obtain ⟨more,rfl⟩ := pre; exact ⟨more,rfl⟩,.skip first pick no h,cut.extend key prog budget⟩
+    · exact ⟨[],_,_,_,_,_,List.nil_prefix,.pause ..,Nat.zero_le _,
+        fun _ => first.waits key prog budget⟩
+  | prepare first pick slot prep made tail ih =>
+    rename_i v
+    by_cases budget : v.span ≤ k
+    · obtain ⟨log,s,z,r,out,stop,pre,h,cut⟩ :=
+        ih (k-v.span) (by apply (contactFits v).mpr; unfold Contact.span; omega)
+      exact ⟨_::log,s,z,r,out,stop,by obtain ⟨more,rfl⟩ := pre; exact ⟨more,rfl⟩,.prepare first pick slot prep made h,cut.extend key prog budget⟩
+    · exact ⟨[],_,_,_,_,_,List.nil_prefix,.pause ..,Nat.zero_le _,
+        fun _ => first.waits key prog budget⟩
+
+end
+end v13_kernel

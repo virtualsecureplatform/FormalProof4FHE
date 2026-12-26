@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirMultiProof (raw)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+
+open WhirHonestNativePublic (Trusted)
+open control (Response)
+local notation "MachineFn" =>
+    batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" =>
+    batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "Instruction" =>
+    clock.Instruction BatchState Q (clock.Request BatchPosition)
+
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+/-- Registration can return the packet or fail. It cannot supply the
+positive verification decision that advances the batch cursor. -/
+theorem registerNoDecision {B P D A : Type} (ops : Backend B P D A) (ctx : B)
+    (credit : U128) (bank : Slice (Option (P × Bytes32 × D))) (slot : Usize)
+    (salt : Bytes32) (p : P) {rem : U128} {out : Slice (Option (P × Bytes32 × D))}
+    {result : Reply}
+    (run : dispatch ops ctx credit bank slot salt (.Register p) = ok (some result,rem,out)) :
+    result ≠ .Decision true := by
+  rintro rfl
+  simp only [dispatch,lift,bind_tc_ok] at run
+  split at run
+  · cases run
+  obtain ⟨⟨current,store⟩,_,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨paid,updated⟩,stepped,done⟩ := (returnedBind ..).mp run
+  cases paid with
+  | none => cases done
+  | some response =>
+    obtain ⟨r,ans⟩ := response
+    cases done
+    simp only [step,lift,bind_tc_ok] at stepped
+    cases sub : credit.checked_sub 2#u128 with
+    | none => rw [sub] at stepped; cases stepped
+    | some b =>
+      rw [sub] at stepped
+      cases current with
+      | none =>
+        obtain ⟨_,_,bad⟩ := (returnedBind ..).mp stepped
+        cases bad
+      | some _ => cases stepped
+
+theorem batchResponse (rep : Reply) (cell : Cell) (neg : rep ≠ .Decision true) :
+    (batchAnswer pos (result rep cell)).«at» = pos := by
+  cases rep with
+  | Decision v => cases v <;> first | rfl | contradiction
+  | Install => cases cell <;> rfl
+  | Invalid => rfl
+
+theorem batchPrepare (v : Option ServiceRequest) :
+    (batchDelivery pos v).«at» = pos := by
+  cases v <;> rfl
+end
+end v13_kernel

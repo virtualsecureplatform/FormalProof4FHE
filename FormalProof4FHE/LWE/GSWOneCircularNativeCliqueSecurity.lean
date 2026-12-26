@@ -83,7 +83,10 @@ theorem hidden_move (f : ViewObserver k) (z : Body) :
 
 theorem range (f : ViewObserver k) (z : Body) : 0 ≤ outcome k f z ∧ outcome k f z ≤ 1 := by
   rw [← applied]
-  exact ⟨ENNReal.toReal_nonneg,ENNReal.toReal_mono ENNReal.one_ne_top probOutput_le_one⟩
+  refine ⟨ENNReal.toReal_nonneg, ?_⟩
+  apply ENNReal.toReal_le_of_le_ofReal (by norm_num)
+  rw [ENNReal.ofReal_one]
+  exact probOutput_le_one
 
 theorem control (f : ViewObserver k) (U : Finset Pos) :
     ∃ z, (gap k U f)^4 ≤ 20 * (N:ℝ)^10 * hidden k (moved k f z) := by

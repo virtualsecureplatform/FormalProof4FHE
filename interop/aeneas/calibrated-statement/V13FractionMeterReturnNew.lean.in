@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+def freshDevice : Device T :=
+  let small : width.val ≤ Usize.max := by scalar_tac
+  let slots := fracVector (fun _ : Fin width.val =>
+    (none : Option (retained.Pair × Bytes32 × PacketWords))) small
+  let client : ArrayClient := ⟨entropy,slots,⟨balance,false,emptyMeter⟩⟩
+  let entries := fracVector (fun _ : Fin width.val => (none : Option StoredRecord)) small
+  let retry := fracVector (fun _ : Fin width.val => false) small
+  let cache : Prepared StoredRecord := ⟨entries,some ⟨limit,limit,retry⟩⟩
+  ⟨(client,cache),some prover,()⟩
+
+theorem freshDeviceAccount :
+    deviceCredit (freshDevice limit prover entropy balance width) = balance ∧
+    deviceVolume (freshDevice limit prover entropy balance width) = 0 := by
+  refine ⟨rfl,?_⟩
+  change serviceBytes emptyMeter = 0
+  simp only [serviceBytes,emptyMeter,volumeNat]
+  change 0 * 2^64 + 0 + (0 * 2^64 + 0) + (0 * 2^64 + 0) = (0 : ℕ)
+  omega
+
+def ServiceConfig.measuredDevice := do
+  let cache ← Prepared.new StoredRecord width (some limit)
+  let client ← Client.new retained.Pair PacketWords entropy width balance
+  let d ← device.Port.new (client,cache) prover ()
+  c.measurePort ops state budget source p d
+
+theorem ServiceConfig.freshMeasured :
+    c.measuredDevice ops state limit budget prover entropy balance width source p =
+      c.measurePort ops state budget source p (freshDevice limit prover entropy balance width) := by
+  have fit : width.val ≤ Usize.max := by scalar_tac
+  simp only [measuredDevice,Prepared.new,Client.new,limitedCache _ width fit limit rfl,
+    openedRegistry width fit _ _ balance rfl,device.Port.new,bind_tc_ok]
+  rfl
+
+theorem ServiceConfig.freshRun :
+    RunDevice = clock.run (instructionSource p.code) (c.activePort ops source p)
+      (freshDevice limit prover entropy balance width) state budget := by
+  have fit : width.val ≤ Usize.max := by scalar_tac
+  simp only [runDevice,Prepared.new,Client.new,limitedCache _ width fit limit rfl,
+    openedRegistry width fit _ _ balance rfl,device.Port.new,bind_tc_ok]
+  rfl
+end
+end v13_kernel

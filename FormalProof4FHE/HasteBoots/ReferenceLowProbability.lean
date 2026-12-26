@@ -27,7 +27,7 @@ theorem bound {A : Type} (program : Program A) (threshold : ℕ) :
     _ ≤ ∑' position : ℕ, law {world | ReferenceMaskedEvents.small threshold (runPrefix position program world).run ∧
         ReferenceMaskedEvents.event OracleProgramMachine.step (runPrefix position program world).run world} := measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world, ReferenceRiskBudget.lowRisk OracleProgramMachine.step threshold (runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position => ReferenceMaskedEvents.bound OracleProgramMachine.step (OracleProgram.prefix_replay position program) threshold)
+      tsum_le_tsum (fun position => ReferenceMaskedEvents.bound OracleProgramMachine.step (OracleProgram.prefix_replay position program) threshold)
     _ = _ := (lintegral_tsum (fun position => (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
       (ReferenceRiskBudget.lowRisk OracleProgramMachine.step threshold)).aemeasurable)).symm
 

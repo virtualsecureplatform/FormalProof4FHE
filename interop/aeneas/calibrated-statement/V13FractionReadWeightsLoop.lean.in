@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirInstanceFrame (weights weighted)
+open WhirBatchBridge (Data)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (col : Array Four N) (off : Usize)
+    (beta : Four) (a : PackedWords) (br : Array Four 1534#usize)
+    (ks : Array Four 255#usize) (g : PackedWords)
+    (sent : Fin 4 → Fin 4 → K)
+    (i : Usize)
+
+local notation "Q" => fromColumn beta
+local notation "SquareQ" => bankCell (Q*Q)
+local notation "CubeQ" => bankCell (Q*Q*Q)
+local notation "LeftAt" => rawWeightShort br 32268#usize
+local notation "RightAt" => rawWeightShort ks 32272#usize
+local notation "BaseAt" => fun j => fromColumn (rawWeightWord a j)
+local notation "GateAt" => fun j => fromColumn (rawWeightWord g j)
+
+
+local notation "Vector" => rawWeightData a br ks g sent
+local notation "Ways" => weights Vector Q
+local notation "Step" => rawWeightStep beta br ks g
+variable {cur : PackedWords}
+
+theorem rawWeightLoop (read : RawWeightRemaining a cur i.val)
+    (written : sumCells cur Ways i.val) (n : ℕ) (space : i.val + n = 32768) :
+    ∃ out, WriterLoop Step (cur,i) out n ∧ sumCells out Ways 32768 := by
+  induction n generalizing i cur with
+  | zero =>
+    have eq : i.val = 32768 := by omega
+    have ge : ¬ i < 32768#usize := by change ¬ i.val < 32768; omega
+    refine ⟨cur,.stop ?_,eq ▸ written⟩
+    simp only [rawWeightStep,lanes.opening.public_weights_loop.body,ite_eq_right ge]
+  | succ n ih =>
+    obtain ⟨y,k,run,hk,done,left⟩ := rawWeightEntry beta a br ks g sent i read written (by omega)
+    obtain ⟨out,path,final⟩ := ih k left done (by omega)
+    exact ⟨out,.more run path,final⟩
+
+theorem rawWeights :
+    ∃ out, lanes.opening.public_weights beta a br ks g = ok out ∧
+      WriterLoop Step (a,0#usize) out 32768 ∧ sumCells out Ways 32768 := by
+  obtain ⟨out,path,done⟩ := rawWeightLoop beta a br ks g sent 0#usize (cur := a)
+    (fun j _ lt => rawWeightWordExact a j lt) (fun _ h => nomatch Nat.not_lt_zero _ h)
+    32768 rfl
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  refine ⟨out,?_,path,done⟩
+  simp only [lanes.opening.public_weights,zero,gateProductExact,decodeGateWord,add_zero,bind_tc_ok]
+  exact path.run
+end
+end v13_kernel

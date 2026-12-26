@@ -64,6 +64,7 @@ theorem radius_covered (P : Polynomial ℕ) :
   conv at hh => lhs; rhs; rw [Polynomial.eval_mul,Polynomial.eval_ofNat]
   nlinarith
 
+attribute [local irreducible] score in
 theorem charged_of_failure (hl : Hard dimension) (hn : ¬Circular) :
     ∃ (J P : Polynomial ℕ) (ε : ℕ → ℝ), negligible (fun i ↦ ENNReal.ofReal (ε i)) ∧
       ∃ᶠ i in atTop, ∀ b : ℕ, P.eval i * (b+1) ≤ 2^i →

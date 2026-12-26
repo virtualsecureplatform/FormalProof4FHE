@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (code : DirectMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode code)
+local notation "Running" => ScheduledRun key (projectedCode code) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode code) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+/-- A clocked public machine issues the exact call recorded at each
+completed contact, with no change to the step or key lookup counts. -/
+def ReachedDirect (entry : MachineEntry n S) : Prop :=
+  ∃ d, pollDirect key code k entry.before = some d ∧
+    d.work = entry.reached.work ∧ d.keys = entry.reached.keys ∧
+    d.action.project = entry.reached.action
+
+theorem FirstContact.direct (response : MachineResponse n)
+    (h : FirstContact key (projectedCode code) s v) (enough : v.span ≤ k) :
+    ReachedDirect key code k (MachineEntry.mk s v response) := by
+  have got := h.poll key (projectedCode code) enough
+  rw [pollDirectExact] at got
+  obtain ⟨d,hit,rfl⟩ := Option.map_eq_some_iff.mp got
+  exact ⟨d,hit,rfl,rfl,rfl⟩
+
+theorem ScheduledRun.direct (run : Running) (enough : instructionCount history ≤ k) :
+    ∀ e ∈ history, ReachedDirect key code k e := by
+  induction run with
+  | pause | quiet => simp
+  | close first _ _ =>
+    intro e pos
+    rw [List.mem_singleton] at pos
+    subst e
+    exact first.direct key code k _ (countCons enough).1
+  | paid first _ _ _ ih | skip first _ _ _ ih | prepare first _ _ _ _ _ ih =>
+    intro e pos
+    rcases List.mem_cons.mp pos with same|later
+    · subst e
+      exact first.direct key code k _ (countCons enough).1
+    · exact ih (countCons enough).2 e later
+end
+end v13_kernel

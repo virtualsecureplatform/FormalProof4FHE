@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+variable {j : Usize} {msg : ClientRequest} {delivered : Registry}
+    {k : WhirDynamicScript.Reply → S}
+    {i : Fin n} {p : Pair} {salt : Bytes32} {packet : Packet}
+    {job : LocalJob} {request : ServiceRequest}
+
+def AccountedDecision (atStep owner : OwnedService T) (j : Usize) (msg : ClientRequest)
+    (bit : Bool) (delivered : Registry) : Prop :=
+  DecisionDebit (submittedBytes msg) atStep.client.account delivered.account ∧
+  (bit = true → ∃ i p salt packet job request,
+    AcceptedAt c atStep owner j msg i p salt packet job request)
+
+include spec in
+theorem StableRun.visible {bit : Bool}
+    (history : StableRun c maker host fuel state past final v v')
+    (seen : Visited c maker host fuel state past here live)
+    (chosen : host here = .client (.execute j (.Submit msg) k))
+    (sent : VisibleDecision c ops (StoredAt live) j msg bit delivered) :
+    AccountedDecision c (StoredAt live) (StoredAt final) j msg bit delivered := by
+  obtain ⟨rest,after,out,invoke,rfl⟩ := c.decisionFromOwner ops spec (live := live)
+    (j := j) (msg := msg) (bit := bit) sent
+  obtain ⟨_,_,_,now,_⟩ := history.checked here live seen
+  refine ⟨now.debit c invoke,?_⟩
+  intro yes
+  subst bit
+  obtain ⟨_,_,i,p,salt,packet,job,request,_,known,current,final⟩ :=
+    history.positive c maker host seen chosen invoke
+  exact ⟨i,p,salt,packet,job,request,
+    current.atOwners c limit known history.result (c.openAtDecision invoke) final⟩
+end
+end v13_kernel

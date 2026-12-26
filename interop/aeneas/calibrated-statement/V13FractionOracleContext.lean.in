@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirConcreteV13Profile (profile)
+open lift_budget
+variable (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "Id" => Domain.Online (LocalJob.idx job) (LocalJob.salt job)
+local notation "On" => tape w Id
+def spongeContext (scratch copy : Bool) :
+    retained.Context LocalJob SealedColumns (xof.Stream H R) H Unit where
+  WhirColumnsInst := cachedBuilder
+  LiveXofInst := Live
+  ChallengeOracleInst := Ask
+  ForkOracleInst := Fork
+  WhirFieldInst := whirField
+  WhirScaleInst := verifyScale
+  WhirDomainInst := whirDomain
+  WhirMixInst := whirMix
+  WhirWeightsInst := verifyWeights
+  WhirMatrixInst := whirMatrix
+  «record» j := ok j.store
+  domain _ d := xof.framed ops d
+  arithmetic _ := ok ()
+  descriptor _ := ok gameDescriptor
+  frames _ := ok (gameFrames profile)
+  scratch _ := ok (if scratch then some (ha,hg) else none)
+  reserve_prefix _ _ := ok (if copy then some (⟨[],Nat.zero_le _⟩ : Vec U8) else none)
+
+def spongeBody (a p : Bool) := StoredBody.Blanket (spongeContext ops ha hg a p)
+
+include spec in
+theorem SpongeSpec.online (d : Domain) :
+    ∃ t, xof.framed ops d = ok t ∧
+      ∀ {M L : Type} (a : WhirField M) (b : WhirScale M) (c : WhirDomain M)
+        (u : WhirMix M) (v : WhirWeights M) (z : WhirMatrix M) (l : WhirColumns L),
+      whir_respond Live Ask Fork a b c u v z l t =
+      whir_respond gameXof gameChallenge gameFork a b c u v z l (shared (tape w d)) := by
+  obtain ⟨t,run,h⟩ := spec.framed ops d
+  rw [← tapeAsPrefix]
+  exact ⟨t,run,fun a b c u v z l =>
+    oracleWhirRespond (spec.stream ops h) (spec.answers ops h) (spec.access ops h) a b c u v z l⟩
+
+end
+end v13_kernel

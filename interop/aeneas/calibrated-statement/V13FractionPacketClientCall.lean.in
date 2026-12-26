@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+
+variable {n : ℕ} {H L : Type} (c : ServiceConfig n)
+    (f : xof.Sponge H L) (spec : SpongeSpec f c.x.2)
+    (d : Domain) (msg : retained.Pair) (cache : Slice (Option StoredRecord))
+
+open control (Client)
+variable (j : Usize) (cmd : PublicCall) (client : Client (List Bytes32) retained.Pair Packet)
+local notation "Direct" => directRegistry f (ServiceConfig.ha c) (ServiceConfig.hg c)
+    (Prod.snd (ServiceConfig.x c)) cache
+abbrev ArrayClient := Client (List Bytes32) retained.Pair PacketWords
+
+def ServiceConfig.packetCall (y : ArrayClient) :=
+  match cmd with
+  | .typed q => Client.execute saltSupply (Backend.Blanket submissionView (c.packetRegistry f cache))
+      y c.trusted j q
+  | .bytes q => Client.submit saltSupply (BackendTPDSubmitted.Blanket (c.packetRegistry f cache))
+      y c.trusted j q
+
+include spec in
+theorem ServiceConfig.packetCallExact :
+    c.packetCall f cache j cmd (packetClient rawPacket client) =
+      carryResult (fun z => (packetReply rawPacket z.1,packetClient rawPacket z.2))
+        (c.directCall f j cmd cache client) := by
+  cases cmd with
+  | typed q => exact (c.packetTyped f spec cache submissionView).execute rawPacket j q client _ _
+  | bytes q => exact (c.packetBytes f spec cache).submit rawPacket j client _ _ q
+
+theorem packetQuery (input output : Slice U8) :
+    Client.read (spongeRaw f) (packetClient rawPacket client) () input output =
+      carryResult (fun z => (z.1,packetClient rawPacket z.2.1,z.2.2))
+        (Client.read (spongeRaw f) client () input output) := by
+  unfold Client.read
+  apply carrySame
+  rintro ⟨b,a,s⟩
+  cases b <;> rfl
+end
+end v13_kernel

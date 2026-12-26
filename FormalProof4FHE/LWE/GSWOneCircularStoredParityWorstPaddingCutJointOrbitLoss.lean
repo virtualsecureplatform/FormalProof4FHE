@@ -84,6 +84,8 @@ noncomputable def capacity (M : Polynomial ℕ) := 2*(M+1)
 noncomputable def coverBudget (M J : Polynomial ℕ) :=
   anyBudget (capacity M) (planBudget 0+J)
 
+attribute [local irreducible] SliceScore.densityLoss
+
 theorem loss_scale (M R : Polynomial ℕ) (hm : Fintype.card K ≤ (capacity M).eval k)
     (hd : 4 * (((((R+1)*capacity M).eval k : ℕ):ℝ)+1) * SliceScore.densityLoss k f < 1) :
     4 * (((R.eval k : ℕ):ℝ)+1) * SliceScore.densityLoss k (cover k K f) < 1 := by

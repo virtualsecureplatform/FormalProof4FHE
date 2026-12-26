@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+
+open mining (Searches MiningWork)
+open work (ServiceWork)
+variable (tr : Transcript) (v : Vec U8) (q : Searches)
+local notation "InputFor" => octets (Subtype.val v)
+
+theorem nonceLimit : mining.TESTS = ok 69992448#u64 := by
+  rw [mining.TESTS]
+  rfl
+
+theorem miningFresh : Searches.new = ok ⟨4#u8⟩ := by rw [Searches.new,mining.ROUNDS]
+
+def CanSearch (q : Searches) (v : Vec U8) :=
+  q.remaining ≠ 0#u8 ∧ v.val.length ≤ 68672
+
+theorem miningDeclined (blocked : ¬ CanSearch q v) :
+    Searches.run ops fork q domain v = ok (none,q) := by
+  by_cases h : q.remaining = 0#u8
+  · simp only [Searches.run,h,↓reduceIte]
+  have too : mining.POST < v.len := by
+    change mining.POST.val < v.len.val
+    rw [mining.POST,Vec.len_val]
+    exact Nat.lt_of_not_ge (fun size => blocked ⟨h,size⟩)
+  simp only [Searches.run,ite_eq_right h,ite_eq_left (show v.len > mining.POST from too)]
+
+theorem searchNext (can : CanSearch q v) :
+    ∃ left, q.remaining - 1#u8 = ok left ∧ left.val + 1 = q.remaining.val ∧
+      ¬ v.len > mining.POST ∧ v.val.length + 106 ≤ Usize.max := by
+  have pos : (1#u8).val ≤ q.remaining.val := by
+    change 1 ≤ q.remaining.val
+    by_contra low
+    exact can.1 (UScalar.eq_of_val_eq (show q.remaining.val = 0 by omega))
+  obtain ⟨left,debit,l,_⟩ := WP.spec_imp_exists (U8.sub_spec (x := q.remaining) (y := 1#u8) pos)
+  refine ⟨left,debit,by rw [l]; exact Nat.sub_add_cancel pos,?_,?_⟩
+  · apply Nat.not_lt.mpr
+    rw [Vec.len_val,mining.POST]
+    exact can.2
+  · exact (Nat.add_le_add_right can.2 _).trans (by scalar_tac)
+
+end
+end v13_kernel

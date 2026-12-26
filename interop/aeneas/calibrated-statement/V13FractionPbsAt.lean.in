@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+theorem ServiceConfig.nativeStates :
+    (View).1 = ResultAt ∧ (View).2.length = 728 ∧
+      ∀ j : Fin 728, (View).2[j.val]? = some (savedAt c.trusted p j) := by
+  obtain ⟨buf,run,size,get⟩ := capturedExact c.built c.cpu c.trusted p
+  have same := Result.ok.inj ((originalTrace c.built c.cpu Key p).symm.trans run)
+  rw [same]
+  exact ⟨rfl,size,get⟩
+
+theorem ServiceConfig.PacketBuild.captured (h : c.PacketBuild fft i p trace) :
+    View = (ResultAt,trace) :=
+  Result.ok.inj ((originalTrace c.built c.cpu Key p).symm.trans h.trace)
+
+theorem ServiceConfig.PacketBuild.evaluated (h : c.PacketBuild fft i p trace) (ready : Loaded) :
+    ∃ out actual,
+      PbsEvaluation p c.built c.cpu e Key out bs sw true actual ∧
+      ProductRows out ResultAt ∧ PbsTrace c.built c.cpu Key true (ResultAt,trace) actual := by
+  obtain ⟨v,raw,run⟩ := ready.evaluate p c.built c.cpu e Key true
+  have final := run.final
+  have path := run.states
+  rw [h.captured c i p trace fft] at final path
+  exact ⟨v,raw,run,final,path⟩
+
+/-- Both public entry points evaluate the same pair with the same
+transformed key. The output words and terminal accumulator agree. -/
+theorem ServiceConfig.retention (ready : Loaded) :
+    ∀ save : Bool, ∃ out actual,
+      PbsEvaluation p c.built c.cpu e Key out bs sw save actual ∧
+      pairValue out = ResultAt ∧ actual.steps.val.length = (if save then 728 else 0) ∧
+      ∀ j : Usize, ∀ h : j.val < 729,
+        accumulator.output accWord actual.body actual.increment j =
+          ok (wordAt (packOutput Canonical) ⟨j.val,h⟩) := by
+  intro save
+  obtain ⟨v,raw,run⟩ := ready.evaluate p c.built c.cpu e Key save
+  obtain ⟨final,size,_⟩ := c.nativeStates p
+  refine ⟨v,raw,run,run.final.value.trans final,?_,run.output⟩
+  have eq := run.states.recorded
+  unfold KeptSteps at eq
+  rw [eq.length_eq]
+  cases save
+  · rfl
+  · exact size
+
+end
+end v13_kernel

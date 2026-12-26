@@ -68,6 +68,7 @@ def HardPrior : Prop :=
     ∀ D : ∀ j, Decoder r j, (∀ j, innerFits j (D j) (P.eval j)) →
       negligible (fun j ↦ ENNReal.ofReal (expectation (μ j) (innerScore j (E j) (D j))))
 
+attribute [local irreducible] score in
 theorem prior_of_failure (hc : ¬OneWay) :
     ∃ (P : Polynomial ℕ) (d : ℕ), ∃ᶠ j : ℕ in atTop,
       ∀ (r : ℕ → ℕ) (E : LayoutAt r j) (μ : ProbComp (Bits (r j))),

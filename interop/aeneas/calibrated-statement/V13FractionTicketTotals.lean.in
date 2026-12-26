@@ -1,0 +1,84 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable (w : ServiceWork)
+
+/-- Both estimates cover every local start, including attempts
+that terminated without a proof. -/
+structure AttemptReports (w : ServiceWork) (retry : U64) (count : ℕ) : Prop where
+  fits : BudgetFits w
+  limit : count ≤ w.installations.val + retry.val
+  quote : ∃ q, w.bound = ok q ∧ q.model = serviceBudget (observedWork w)
+  sampler : ∃ p, PrivateReport w retry p ∧
+    ∀ words, words ≤ 14004312 * count → DrawAllowance count words p
+  transforms : ∃ t, TransformReport w retry t ∧ HandlesTransforms t w.installations.val count
+
+theorem BudgetFits.attempts (h : BudgetFits w) (le : count ≤ w.installations.val + retry.val) :
+    AttemptReports w retry count := by
+  obtain ⟨p,ok⟩ := h.privateReport w retry
+  obtain ⟨t,price⟩ := h.transforms w retry
+  refine ⟨h,le,h.report w,⟨p,ok,?_⟩,t,price,price.covers w retry t _ count rfl le⟩
+  intro words bound
+  rw [DrawAllowance,ok.bytes,ok.trials,ok.accepted,ok.attempts]
+  omega
+
+theorem Reserve.reports (h : Running) :
+    AttemptReports x.account.work retry jobs.length ∧
+    jobs.length ≤ min n (b.val / 2) + retry.val := by
+  obtain ⟨_,_,book⟩ := h.paid
+  have total := h.total
+  have charged := book.first
+  have limit := activeLimit flags
+  have issued : activeCount flags ≤ x.account.work.registrations.val := by
+    obtain ⟨l,spent,counts⟩ := book.paid
+    refine charged.trans ?_
+    change observedWork x.account.work .installations ≤ observedWork x.account.work .registrations
+    rw [counts]
+    clear counts spent
+    induction l with
+    | nil => exact le_rfl
+    | cons e more ih =>
+      rw [show paidCounts (e::more) = e.charge + paidCounts more by rfl]
+      apply Nat.add_le_add _ ih
+      cases e with
+      | read => exact le_rfl
+      | register fresh => cases fresh <;> decide
+      | submit size => cases size <;> exact le_rfl
+  obtain ⟨l,pay,counts⟩ := book.paid
+  have debit := paidDebits l
+  rw [← counts] at debit
+  simp only [observedWork] at debit
+  exact ⟨(book.fits c.fit).attempts retry _ (by omega),by omega⟩
+
+end
+end v13_kernel

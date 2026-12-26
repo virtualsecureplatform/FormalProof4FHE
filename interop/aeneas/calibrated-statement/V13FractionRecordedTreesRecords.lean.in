@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (fft : Row → FFTBackend) (buf : List SavedRound)
+abbrev TreeRow := Row → SavedBase
+
+def keepRows (w : World) (fft : Row → FFTBackend) (u x y z : Memory) : TreeRow :=
+  ![savedBaseTree w (fft 0) u, savedBaseTree w (fft 1) x, savedBaseTree w (fft 2) y,
+    savedBaseTree w (fft 3) z]
+
+def initialProduct (u : Memory) : Memory :=
+  match lanes.initial_gate_row (bankMemory u 32768#usize) (bankMemory 0 32768#usize) with
+  | ok (true,row) => unpackBank row
+  | _ => 0
+
+def withInitialTrees (w : World) (fft : Row → FFTBackend) (u : Memory)
+    (init : InitialRows) : InitialRows × TreeRow :=
+  (init,keepRows w fft u init.br init.ks (initialProduct u))
+
+def withRecordedTrees (w : World) (fft : Row → FFTBackend) (x : RecordedRows) :=
+  (x,keepRows w fft x.first x.second x.third (initialProduct x.first))
+
+def withWorkTrees (w : World) (fft : Row → FFTBackend) (x : AttemptRecord) :=
+  (withRecordedTrees w fft x.1,x.2)
+
+/-- Build each tree once, immediately use its root and pass the stored
+codeword on to the next stage. -/
+def recordTrees (ops : xof.Sponge H R) (s : H) :
+    Result (Option (InitialRows × TreeRow)) := do
+  let (r0,t0) ← readBaseMemory ops s (fft 0) (v 0)
+  let some (rot,sw) ← histogramPair v (lookupReads t p built cpu) buf | ok none
+  let (true,row) ← lanes.initial_gate_row (bankMemory (v 0) 32768#usize)
+    (bankMemory (0 : Memory) 32768#usize) | ok none
+  let br := recoverHistogram rot (v 1)
+  let ks := recoverHistogram sw (v 2)
+  let (r1,t1) ← readBaseMemory ops s (fft 1) br
+  let (r2,t2) ← readBaseMemory ops s (fft 2) ks
+  let (r3,t3) ← readBaseBuffer ops s (fft 3) row
+  ok (some (⟨br,ks,![r0,r1,r2,r3]⟩,![t0,t1,t2,t3]))
+end
+end v13_kernel

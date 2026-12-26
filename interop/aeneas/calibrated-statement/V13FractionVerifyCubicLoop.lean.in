@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (g : body.Gate)
+local notation "Prior" => (octets (Subtype.val v) ++ yFrame
+  (Representation.read scalarRep (body.Gate.y g)))
+local notation "Seeds" => gate_seeds ops domain v desc 9#usize (body.Gate.y g)
+local notation "WireGate" => Representation.read gateRep g
+local notation "FullGate" => whir_gate ops whirField domain () desc v g
+
+variable (a : Array Four 11#usize) (j trials : Usize) (claim : K) (pre : Input) (p : Square)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "PolyAt" => Representation.read fourRep p
+local notation "FrameAt" => polyFrame (UScalar.val j) PolyAt
+local notation "CubicDraw" => whir_cubic_draw ops domain v desc Ix p
+local notation "CubicLoop" => whir_cubics_loop ops whirField domain () desc v g
+  (bankCell claim) a trials j
+local notation "EndAt" => endFrame (Representation.read fourRep (body.Gate.sent g))
+
+open WhirForkExecution (Step)
+
+include spec layout in
+set_option maxHeartbeats 100000 in
+theorem verifyCubicLoop (k : ℕ) (steps : Fin k → Step) (fit : j.val+k=11)
+    (ready : CubicMsgs g j.val steps)
+    (count : trials.val ≤ 9*j.val) (prior : octets v.val = pre)
+    (room : v.val.length+1512*k+176 ≤ Usize.max) :
+    Aligned w (WhirForkExecution.loop profile 9 zTag k steps pre claim) CubicLoop
+      (CubicRead g steps claim pre (a.val.take j.val) trials.val) (cubicCap k v.val.length) := by
+  induction k generalizing v a j trials claim pre with
+  | zero =>
+    have ge : j ≥ 11#usize := show 11 ≤ j.val by omega
+    obtain ⟨last,endCall,bytes,len⟩ := finishCubic (ops := ops) (domain := domain) (desc := desc)
+      v g a j trials claim ge (by omega)
+    rw [WhirForkExecution.loop,endCall]
+    apply Aligned.pure
+    refine ⟨by rw [bytes,prior],rfl,?_,?_,le_rfl⟩
+    · rw [List.ofFn_zero,List.append_nil,List.take_of_length_le (by rw [Array.length_eq];exact ge)]
+    · rw [← prior,octets,List.length_map];exact len
+  | succ k ih =>
+    have pos : j.val < 11 := by omega
+    let u := getArray id g.polys ⟨j.val,pos⟩
+    have eq : steps 0 = cubic j.val (fourRep.read u) := ready 0 pos
+    rw [WhirForkExecution.loop,cubicCap,WhirForkExecution.guard]
+    by_cases good : boolean (values (fourRep.read u)) = claim
+    · have valid : (steps 0).valid claim := by rw [eq];exact good
+      rw [ite_eq_left valid,advanceCubic v g a j trials claim u pos rfl good]
+      rw [Nat.mul_succ] at room
+      have space : v.val.length+1512 ≤ Usize.max := le_trans
+        (le_trans (Nat.add_le_add_left (Nat.le_add_left 1512 (1512*k)) v.val.length)
+          (Nat.le_add_right _ 176)) room
+      have start := alignedCubicDraw spec layout v j pre u pos prior space
+      rw [show (steps 0).extra = polyFrame j.val (fourRep.read u) by rw [eq];rfl]
+      refine Aligned.more start ?_
+      intro x z hit
+      obtain ⟨b,i,n,step,inc,usage,vals⟩ :=
+        continueAfterCubic (ops := ops) (domain := domain) (desc := desc)
+          v g a j trials u x z hit pos count
+      rw [step]
+      have t := hit.used
+      have size := hit.len
+      have rest := ih x.1 b i n ((steps 0).update z.2) z.1 (Fin.tail steps)
+        (by omega) (nextCubicMsgs g j ready i inc) (by omega) hit.post (by omega)
+      rw [vals,usage,size] at rest
+      rw [show horner (values (fourRep.read u)) z.2 = (steps 0).update z.2 by rw [eq];rfl]
+      refine Aligned.mapResult rest (fun xs => Series.mk xs.post (Fin.cons z.2 xs.xs)) ?_
+      intro out rec passed
+      exact attachCubic g claim pre z (by
+        rw [← hit.post,← prior,octets,octets,List.length_map,List.length_map,size]) t passed
+    · have invalid : ¬ (steps 0).valid claim := by rw [eq];exact good
+      rw [ite_eq_right invalid,badCubic v g a j trials claim u pos rfl good]
+      exact Aligned.none
+
+end
+end v13_kernel

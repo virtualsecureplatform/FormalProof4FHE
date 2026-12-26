@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag betaTag)
+open WhirAuxWire (multFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+open WhirCacheAgreement (Commitments)
+open WhirGroupSlots (Table Accepted Row)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open NativeRootMessage (Digest)
+variable (roots : RootArray)
+local notation "Commit" => commits aux p
+local notation "InOrder" => Representation.read (arrayRep 4#usize hashRep) roots
+local notation "Submitted" => Representation.read (arrayRep 4#usize descriptorRep)
+  (body.Body.groups b)
+local notation "Size" => List.length (Subtype.val (body.Base.paths
+  (body.Proof.first_path (body.Body.proof b))))
+
+open WhirForkPath (Public)
+open WhirForkVerifier (inst stage)
+open WhirProofProgram (prepare)
+open WhirSharedSumcheck (etaTag)
+open WhirSharedPath (suffix)
+variable {n m : ℕ} (pub : Public n m 11) (u : BatchedFork)
+local notation "W" => bodyWire b Multi
+local notation "V" => stage pub p W (BatchedFork.batch u) (BatchedFork.lin u) (BatchedFork.fold u)
+local notation "I" => inst pub p W V (BatchedFork.beta u)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Request" => WhirProofLoop.Proof.firstPath (WhirForkVerifier.Wire.proof W)
+
+structure ReadyTable (tab : Table) : Prop where
+  prepared : PreparedContinuation b.proof Expected Root I tab
+  run : prepare (I).groups (I).commitments (Request).paths.length = .pure (some tab)
+
+theorem prepareRegistered (ctx : pub.ctx = aux)
+    (h : FinishMatch f p.fields) (fixed : RegisteredLayout b Expected) :
+    ∃ tab, ReadyTable p f bl dr b pub u tab := by
+  have ordered : (I).commitments = ⟨aux,(arrayRep 4#usize hashRep).read Expected⟩ := by
+    change commits pub.ctx p = _
+    rw [ctx,orderedRead p f h]
+    rfl
+  have rows : (I).groups = groups (I).commitments := by
+    rw [ordered]
+    exact fixed.2
+  obtain ⟨tab,good⟩ := WhirNativeFractionInstanceGroups.exist (I).commitments
+  have main : (Request).paths.length = 4 := by
+    change (baseRep.read b.proof.first_path).paths.length = _
+    change (List.map _ b.proof.first_path.paths.val).length = 4
+    exact (List.length_map (f := (vectorRep hashRep).read) (as := b.proof.first_path.paths.val)).trans fixed.1
+  refine ⟨tab,⟨ordered,rows,rfl,fixed.1,by rw [rows];exact good⟩,?_⟩
+  rw [main,rows]
+  exact WhirNativeFractionInstanceGroups.prepared _ good
+
+end
+end v13_kernel

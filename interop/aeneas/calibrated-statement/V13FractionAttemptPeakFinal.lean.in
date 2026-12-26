@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+local notation "Initial" => recordSource t p
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst packet))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst packet)))) v built cpu w (Prod.snd packet) tmp
+local notation "Publish" => publishStored w tmp idx salt
+local notation "Observe" => inspectAttempt w tmp dst Initial Publish history
+local notation "Measured" => chargedAttempt law t p v built cpu tmp dst idx salt history packet
+theorem attemptedPeak {out : Option Published} {entries : List RequestMark}
+    (run : (Measured).run = ok out) (log : (Measured).record = ok (out,entries)) :
+    peakInput entries ≤ 500000 := by
+  have spec := inputAttempt law t p v built cpu tmp dst idx salt history packet
+    (by decide : 120000 ≤ 500000) (inputSource law t p _ _ v built cpu _ tmp history)
+  obtain ⟨xs,same,size,_⟩ := spec.check run
+  rw [log] at same
+  cases same
+  exact size
+
+theorem measuredReceipt (matchFFT : e.fft = tmp.mask) {out : Option Published}
+    {calls : SearchCalls} {left : mining.Searches} {events : List MiningEvent}
+    (h : ObservedAttempt w tmp dst Initial Publish history out calls left events) :
+    ∃ entries, AttemptReceipt law t p v built cpu tmp dst idx salt history packet
+      out calls events entries ∧ peakInput entries ≤ 500000 ∧
+      LocalOracleBound (attemptBill entries events) 500000 := by
+  obtain ⟨xs,receipt⟩ :=
+    attemptReceipt law t p v built cpu tmp dst idx salt history packet matchFFT h
+  have run : (Measured).run = ok out := by
+    rw [(attemptProjects law t p v built cpu tmp dst idx salt history packet matchFFT).run,
+      inspectAttemptRun]
+    exact h.actual
+  have bound :=
+    attemptedPeak law t p v built cpu tmp dst idx salt history packet run receipt.counted
+  exact ⟨xs,receipt,bound,receipt.payment.maximum bound⟩
+
+theorem registeredAllowance :
+    localInputAllowance 500000 = 26426908934 ∧
+    localBlockAllowance 500000 = 283138884 := by decide
+end
+end v13_kernel

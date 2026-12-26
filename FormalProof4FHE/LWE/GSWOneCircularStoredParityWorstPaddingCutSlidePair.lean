@@ -89,6 +89,7 @@ theorem unit_of_pair_stable (hs : PairStable) : UnitStable := by
 theorem circular_of_pair_stable (hl : Hard dimension) (hs : PairStable) : Circular :=
   circular_of_unit_stable hl (unit_of_pair_stable hs)
 
+attribute [local irreducible] trimGap in
 theorem pair_obstruction (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ (j : Edge i)
       (f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),

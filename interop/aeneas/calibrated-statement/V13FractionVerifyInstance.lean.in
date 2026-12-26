@@ -1,0 +1,116 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+open NativeTranscript (Transcript)
+open WhirAuxFork (Parent)
+open WhirAuxBatch (linTag betaTag)
+open WhirAuxWire (multFrame)
+open WhirForkVerifier (beginChild)
+open WhirNativeFractionVerifyMeter (short)
+open WhirNativeFractionMeter (absorbed Valid Allowed)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (p : Parent) (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (b : body.Body)
+local notation "Child" => fork_child fork domain v f frames
+local notation "Multi" => linearClaims bl dr
+local notation "Gates" => body.Body.gates b
+local notation "Matrix" => body.Body.cross b
+local notation "Cross" => Representation.read (arrayRep 12#usize scalarRep) Matrix
+
+open WhirCacheAgreement (Commitments)
+open WhirGroupSlots (Table Accepted Row)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux)
+open NativeRootMessage (Digest)
+variable (roots : RootArray)
+local notation "Commit" => commits aux p
+local notation "InOrder" => Representation.read (arrayRep 4#usize hashRep) roots
+local notation "Submitted" => Representation.read (arrayRep 4#usize descriptorRep)
+  (body.Body.groups b)
+local notation "Size" => List.length (Subtype.val (body.Base.paths
+  (body.Proof.first_path (body.Body.proof b))))
+
+open WhirForkPath (Public)
+open WhirForkVerifier (inst stage)
+open WhirProofProgram (prepare)
+open WhirSharedSumcheck (etaTag)
+open WhirSharedPath (suffix)
+variable {n m : ℕ} (pub : Public n m 11) (u : BatchedFork)
+local notation "W" => bodyWire b Multi
+local notation "V" => stage pub p W (BatchedFork.batch u) (BatchedFork.lin u) (BatchedFork.fold u)
+local notation "I" => inst pub p W V (BatchedFork.beta u)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Request" => WhirProofLoop.Proof.firstPath (WhirForkVerifier.Wire.proof W)
+
+open WhirSharedPath (initialState)
+open WhirForkVerifier (Output verify)
+open WhirInstanceFrame (sigma)
+variable (x : WhirBatch) (c : QuadCells)
+local notation "Pre" => BatchedFork.post u ++ suffix I
+local notation "Claims" => WhirSharedPath.Instance.claims I
+local notation "CheckEta" => instance_eta ops domain (WhirBatch.post x) desc 9#usize f
+
+local notation "Exec" => whir_instance ops whirMatrix domain () desc f x b c bl dr
+def forkVerifyCap := beforeInstanceCap.plus (scalarCap (39406+937))
+theorem forkVerifyCharges : forkVerifyCap = ⟨331,816659,3864,826927⟩ := by
+  rw [forkVerifyCap,beforeInstanceCharges]
+  rfl
+
+theorem instanceSteps {vals : Square}
+    (run : whir_claims whirMatrix () x b c bl dr = ok vals) :
+    Exec = onSuccess (CheckEta vals Root Mask) (returnReady b x vals) := by
+  rw [whir_instance,run,bind_tc_ok,onSuccess]
+  congr 1
+  funext a
+  cases a <;> rfl
+
+include spec layout in
+theorem alignedInstance (ctx : pub.ctx = aux) (fixed : RegisteredLayout b Expected)
+    (h : FinishMatch f p.fields) (known : BatchRead b x u) (data : GateConstants pub p u c) :
+    Aligned w (finishBatch p bl dr b pub u) Exec
+      (ReadyRead p f bl dr b pub u) (scalarCap (39406+937)) := by
+  obtain ⟨tab,ready⟩ := prepareRegistered p f bl dr b pub u ctx h fixed
+  obtain ⟨vals,run,eq⟩ := instanceRead p f bl dr b pub u x c ctx fixed h known data
+  rw [instanceSteps f bl dr b x c run,finishBatch,ready.run,nextValue,
+    ← VerifyCap.free (scalarCap (39406+937))]
+  refine Aligned.more (alignedEta spec layout p f bl dr b pub u x vals h known eq) ?_
+  intro raw t read
+  obtain ⟨y,exec,same⟩ := readReady p f bl dr b pub u x known ready eq read
+  rw [exec]
+  exact Aligned.pure same
+
+end
+end v13_kernel

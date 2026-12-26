@@ -26,7 +26,7 @@ def overhead (q : ℕ) := ((recovery q + WhirCausalOod.loss q) + folds q) + Whir
 variable {n m k g : ℕ} [NeZero k] {X : Type} (pre : OracleProgram.Program X)
     (choose : X → Setup n m k g) (pr ctx : Digest) (q : ℕ) (z : Geometry g)
 
-theorem recover (hi : q ≤ 2^128 + 2^48) : law (lost pre choose pr ctx q z) ≤ recovery q := by
+theorem recover (hi : q ≤ 2^128 + 2^120) : law (lost pre choose pr ctx q z) ≤ recovery q := by
   let p := program pre (fixed choose z) pr ctx q
   let d := selectors pr (choose (answer pre (fun _ => 0))).pub
   obtain ⟨e,sz,ok⟩ := WhirKeyCache.simultaneous (step k) p q pr ctx d

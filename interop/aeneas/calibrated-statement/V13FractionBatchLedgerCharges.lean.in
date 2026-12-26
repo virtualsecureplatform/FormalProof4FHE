@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open resources (ResourceWeights CappedResources)
+open lift_budget
+open WhirGroupSlots (Row)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {R K T : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (retry : U64)
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    {start finish : K → R} {checks : List (CheckTicket n)} {balance : U128}
+    {events : List (Sum Pair (LocalTry n))}
+    {recorded : HostMemory (T × Option v13_kernel.retry.RetryLimit)}
+    (q : CappedResources) {fresh attempts words : ℕ}
+    {pairs : List Pair} {bs sw : Slice ProductPair} {marks : List RequestMark}
+local notation "MeterAt" => control.Account.work (ClientMemory.account (HostMemory.client recorded))
+local notation "Jobs" => attemptList events
+
+
+variable {input : Slice U8} {extra : U128} {rates : ResourceWeights} {base : ℕ}
+    {w : ServiceWork} {bill : traffic.Measurement} {payload : List PayloadStep}
+    {result : traffic.SessionCost}
+
+variable {cost : ℕ} {quote : traffic.SessionCost}
+
+/-- The standalone service quote is below 2^229. Combining it with
+the tighter program bound saves a bit over the generic addition bound. -/
+theorem BatchSessionPrice.tight
+    (receipt : BatchBilling input bill payload q rates) (present : LengthsAvailable payload)
+    (paid : BatchSessionPrice input bill payload q rates quote) :
+    quote.total.units < 2^230 := by
+  obtain ⟨_,⟨_,eq,lim⟩,_⟩ := (receipt.available present).2.1
+  obtain ⟨_,⟨_,matchCost,cap⟩,_⟩ := weightedPrice rates q
+  rw [paid.total,paid.controller,paid.reserve]
+  omega
+
+/-- Replace the callback price in the same execution with the closed
+client price. Every selected evaluation and dispatch stays covered. -/
+theorem DispatchUsage.batch
+    (charges : DispatchUsage c tmp dst m which ops spec checks start finish events recorded q
+      rates result)
+    (receipt : BatchBilling input bill payload q rates) (present : LengthsAvailable payload)
+    (paid : BatchSessionPrice input bill payload q rates quote) :
+    DispatchUsage c tmp dst m which ops spec checks start finish events recorded q rates quote := by
+  obtain ⟨rows,⟨batch,tape,log,bs,sw,path,chosen,tracks,writes,used,cap,sched⟩,_⟩ := charges
+  refine ⟨rows,⟨batch,tape,log,bs,sw,path,chosen,tracks,writes,used,cap,?_⟩,?_⟩
+  · intro a d ap dp
+    obtain ⟨setup,entries,setupOk,native,all⟩ := sched a d ap dp
+    refine ⟨setup,entries,setupOk,native,?_⟩
+    intro key install pick
+    have covered := (all key install pick).1
+    exact ⟨covered,paid.covers _ covered,paid.tight q receipt present⟩
+  rintro ys ⟨_,_,_,_,_,other,_⟩
+  exact (other.determined c tmp dst m which ops spec path rfl).2
+end
+end v13_kernel

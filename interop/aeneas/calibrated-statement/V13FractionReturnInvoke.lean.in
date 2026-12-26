@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+theorem CacheBinding.invoke (cmd : Cmd ClientRequest) (h : CacheBinding c v db)
+    (rows : x.records = verifierSlots c.small v)
+    (run : c.invoke j cmd db x = ok (ans,rest,after,out)) :
+    (∃ y, out = verifierSlots c.small y ∧ KeepsEntries v y) ∧
+      (ans = some (.Decision true) → BoundDecisionAt c v db j cmd) := by
+  cases cmd with
+  | Register p =>
+    simp only [ServiceConfig.invoke,control.execute,rows] at run
+    obtain ⟨kept,positive⟩ := issueRetains _ _ _ _ _ _ _ run
+    refine ⟨kept,?_⟩
+    intro yes
+    obtain ⟨_,_,_,_,_,_,bad,_⟩ := positive yes
+    cases bad
+  | Submit req =>
+    cases req with
+    | typed r =>
+      simp only [ServiceConfig.invoke,control.execute,rows] at run
+      obtain ⟨kept,positive⟩ := issueRetains _ _ _ _ _ _ _ run
+      exact ⟨kept,fun yes => h.typed c (positive yes)⟩
+    | encoded r =>
+      simp only [ServiceConfig.invoke,control.submit,rows] at run
+      obtain ⟨kept,positive⟩ := issueRetains _ _ _ _ _ _ _ run
+      exact ⟨kept,fun yes => h.encoded c (positive yes)⟩
+end
+end v13_kernel

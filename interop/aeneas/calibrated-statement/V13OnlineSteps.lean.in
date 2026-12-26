@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGateSteps (boolean horner)
+open lift_budget
+open lanes (OnlineLayers)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+open scoped Classical
+
+variable {C W : Type} (draw : lanes.LayerDraw C) (writer : lanes.GkrWriter W)
+  (s : OnlineLayers C W) (d : Usize)
+
+abbrev onlineSource := lanes.OnlineLayers.Insts.Lift_budgetLanesLayerSource draw writer
+
+inductive OnlineOp
+  | alpha | startLayer | polynomial | checkClaim | rho | advance | bind | children | mu | fold
+
+def claimWork (c : Option Four) : List OnlineOp :=
+  if c.isSome then [.checkClaim] else []
+
+inductive AlphaTrace : Option Four → OnlineLayers C W → List OnlineOp → Prop
+  | failed {c} (read : draw.alpha s.cursor = ok (none,c)) :
+      AlphaTrace none {s with cursor := c} [.alpha]
+  | started {x c w} (read : draw.alpha s.cursor = ok (some x,c))
+      (init : writer.«begin» s.writer d x = ok (none,w)) :
+      AlphaTrace none {s with cursor := c,writer := w} [.alpha,.startLayer]
+  | done {x c w} (read : draw.alpha s.cursor = ok (some x,c))
+      (init : writer.«begin» s.writer d x = ok (some (),w)) :
+      AlphaTrace (some x) {s with cursor := c,writer := w,claim := none} [.alpha,.startLayer]
+
+theorem onlineAlphaExact {out t work} (path : AlphaTrace draw writer s d out t work) :
+    (onlineSource draw writer).alpha s d = ok (out,t) ∧ work.length ≤ 2 := by
+  cases path <;> simp_all only [
+    lanes.OnlineLayers.Insts.Lift_budgetLanesLayerSource.alpha,bind_tc_ok,true_and] <;> decide
+
+inductive MuTrace : Option Four → OnlineLayers C W → List OnlineOp → Prop
+  | missing {w} (get : writer.children s.writer = ok (none,w)) :
+      MuTrace none {s with writer := w} [.children]
+  | wrong {w v} (get : writer.children s.writer = ok (some v,w)) (bad : Vec.len v ≠ s.slots) :
+      MuTrace none {s with writer := w} [.children]
+  | failed {w v c} (get : writer.children s.writer = ok (some v,w)) (size : Vec.len v = s.slots)
+      (read : draw.mu s.cursor d v = ok (none,c)) :
+      MuTrace none {s with cursor := c,writer := w} [.children,.mu]
+  | finish {w v c x z r} (get : writer.children s.writer = ok (some v,w)) (size : Vec.len v = s.slots)
+      (read : draw.mu s.cursor d v = ok (some x,c)) (endFold : writer.fold w x = ok (r,z)) :
+      MuTrace (r.map fun _ => x) {s with cursor := c,writer := z} [.children,.mu,.fold]
+
+theorem onlineMuExact {out t work} (path : MuTrace draw writer s d out t work) :
+    (onlineSource draw writer).mu s d = ok (out,t) ∧ work.length ≤ 3 := by
+  cases path
+  case' finish r _ _ _ _ => cases r
+  all_goals simp_all only [
+    lanes.OnlineLayers.Insts.Lift_budgetLanesLayerSource.mu,bind_tc_ok,bne_iff_ne,
+    ne_eq,not_true_eq_false,ite_false]
+  all_goals simp_all
+
+inductive RhoTrace (k : Usize) : Option Four → OnlineLayers C W → List OnlineOp → Prop
+  | missing {w} (get : writer.polynomial s.writer k s.claim = ok (none,w)) :
+      RhoTrace k none {s with writer := w} [.polynomial]
+  | wrong {w p a} (get : writer.polynomial s.writer k s.claim = ok (some p,w))
+      (prior : s.claim = some a) (bad : bankCell (boolean (onlineMsg p)) ≠ a) :
+      RhoTrace k none {s with writer := w} [.polynomial,.checkClaim]
+  | failed {w p c} (get : writer.polynomial s.writer k s.claim = ok (some p,w))
+      (valid : ∀ a, s.claim = some a → bankCell (boolean (onlineMsg p)) = a)
+      (read : draw.rho s.cursor d k p = ok (none,c)) :
+      RhoTrace k none {s with cursor := c,writer := w} (.polynomial :: claimWork s.claim ++ [.rho])
+  | finish {w p c x z r} (get : writer.polynomial s.writer k s.claim = ok (some p,w))
+      (valid : ∀ a, s.claim = some a → bankCell (boolean (onlineMsg p)) = a)
+      (read : draw.rho s.cursor d k p = ok (some x,c)) (bound : writer.bind w x = ok (r,z)) :
+      RhoTrace k (r.map fun _ => x) {s with cursor := c,writer := z, claim := some (bankCell (horner (onlineMsg p) (fromColumn x)))}
+        (.polynomial :: claimWork s.claim ++ [.rho,.advance,.bind])
+
+theorem onlineRhoExact {k out t work} (path : RhoTrace draw writer s d k out t work) :
+    (onlineSource draw writer).rho s d k = ok (out,t) ∧ work.length ≤ 5 := by
+  cases path
+  case' finish r _ _ _ _ => cases r
+  all_goals cases h : s.claim
+  all_goals simp_all [
+    lanes.OnlineLayers.Insts.Lift_budgetLanesLayerSource.rho,bind_tc_ok,onlineClaimExact,
+    onlineNextExact,claimWork]
+
+end
+end v13_kernel

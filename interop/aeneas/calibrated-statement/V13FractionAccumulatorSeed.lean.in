@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+def biasWord : Goldilocks := (goldilocksModulus / 8 : ℕ)
+
+def seedPass (s : U64) (e : Usize) : ProductBody :=
+  fun (row,j) => accumulator.seed_loop.body accWord s e row j
+
+theorem seedCell (ha : laneField a = biasWord) (hk : i.val < 1024) :
+    ∃ z, (if i < 768#usize then ok a else accWord.negated a) = ok z ∧
+      laneField z = NativePublic.nandLut 1 (⟨i.val,hk⟩ : Fin 1024) := by
+  have lut : NativePublic.nandLut (q := goldilocksModulus) 1 (⟨i.val,hk⟩ : Fin 1024) =
+      if i.val < 768 then biasWord else -biasWord := by
+    simp only [NativePublic.nandLut,Nat.mod_one,↓reduceIte]
+    rfl
+  rw [lut]
+  by_cases h : i.val < 768
+  · rw [ite_eq_left (show i < 768#usize from h),ite_eq_left h]
+    exact ⟨_,rfl,ha⟩
+  · rw [ite_eq_right (show ¬i < 768#usize from h),ite_eq_right h]
+    exact accNeg ha
+
+theorem seedWriter (ha : laneField a = biasWord) (small : shift.val < 2048) :
+    CoefficientWriter (seedPass a shift)
+      (fun j => readSigned (NativePublic.nandLut 1) j shift) := by
+  constructor
+  · intro row t done
+    simp only [seedPass,accumulator.seed_loop.body,ite_eq_right (show ¬t < 1024#usize by scalar_tac)]
+  intro t k pos
+  obtain ⟨u,neg,go,h,matchAt⟩ := shiftAt (NativePublic.nandLut 1) small pos
+  obtain ⟨z,run,val⟩ := seedCell ha h
+  obtain ⟨w,sign,eq⟩ := accSign neg val
+  refine ⟨w,eq.trans matchAt.symm,fun row => ?_⟩
+  simp only [seedPass,accumulator.seed_loop.body,ite_eq_left (show t < 1024#usize by scalar_tac),
+    go,bind_tc_ok,placeAndAdvance]
+  by_cases lt : u < 768#usize
+  · rw [ite_eq_left lt] at run ⊢
+    cases Result.ok.inj run
+    cases neg
+    · rw [show a = w from Result.ok.inj sign]
+      rfl
+    · simp only [↓reduceIte] at sign ⊢
+      simp only [sign,bind_tc_ok]
+  · rw [ite_eq_right lt] at run ⊢
+    simp only [run,bind_tc_ok]
+    cases neg
+    · rw [show z = w from Result.ok.inj sign]
+      rfl
+    · simp only [↓reduceIte] at sign ⊢
+      simp only [sign,bind_tc_ok]
+
+theorem seedWritten (ha : laneField a = biasWord) (room : input.val.length = 1024) :
+    let b := pair.1.body + pair.2.body
+    ∃ e out, inverse_rotation (angle b) = ok e ∧
+      accumulator.seed accWord a input e = ok out ∧
+      WriterLoop (seedPass a e) (input,0#usize) out 1024 ∧ ProductRow out (startAcc b true) := by
+  intro b
+  obtain ⟨e,go,pos⟩ := inverseExact (angle b) (accAngleBound b)
+  have bound : e.val < 2048 := pos.trans_lt (Nat.mod_lt _ (by decide))
+  obtain ⟨out,run,work,row⟩ := (seedWriter ha bound).writes room
+  refine ⟨e,out,go,run,work,?_⟩
+  have eq : startAcc b true = (fun j => readSigned (NativePublic.nandLut 1) j e) := by
+    funext j
+    simp only [startAcc,go,↓reduceIte]
+  rwa [eq]
+
+end
+end v13_kernel

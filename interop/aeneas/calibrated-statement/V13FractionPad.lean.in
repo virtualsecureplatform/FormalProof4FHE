@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirOtp (Memory pad)
+
+private theorem fracOffset (off k : Usize) (cap : off.val+k.val ≤ 32768) :
+    ∃ j, off + k = ok j ∧ j.val = off.val+k.val :=
+  WP.spec_imp_exists (Usize.add_spec (cap.trans (by scalar_tac)))
+
+variable (aux : AuxWords) (a : Memory) (valid : HistogramRow aux a)
+include valid
+
+private theorem fracPad (off : Usize) (cap : off.val+4 ≤ 32768) :
+    lanes.gate_pad aux off = ok (bankCell (pad a off.val)) := by
+  obtain ⟨w1,e1,v1⟩ := fracOffset off 1#usize (by change off.val+1 ≤ 32768; omega)
+  change w1.val = off.val+1 at v1
+  obtain ⟨w2,e2,v2⟩ := fracOffset off 2#usize (by change off.val+2 ≤ 32768; omega)
+  change w2.val = off.val+2 at v2
+  obtain ⟨w3,e3,v3⟩ := fracOffset off 3#usize (by change off.val+3 ≤ 32768; omega)
+  change w3.val = off.val+3 at v3
+  simp only [lanes.gate_pad,bind_tc_ok,e1,e2,e3,
+    histogramRead valid off (by omega),histogramRead valid w1 (by omega),
+    histogramRead valid w2 (by omega),histogramRead valid w3 (by omega),v1,v2,v3]
+  unfold bankCell pad
+  rw [LinearEquiv.apply_symm_apply]
+  rfl
+
+theorem fractionInitialExact (base : Usize) (cap : base.val+4 ≤ 32768) :
+    lanes.fractions.initial aux base = ok (bankCell (pad a base.val)) :=
+  fracPad aux a valid _ cap
+
+def fracMask (a : Memory) (off : ℕ) (p : Msg) : Msg := fun i => p i + pad a (off+4*i.val)
+
+theorem fractionMaskedExact (off : Usize) (p : Msg) (cap : off.val+16 ≤ 32768) :
+    lanes.fractions.masked aux off (sentWords p) = ok (sentWords (fracMask a off.val p)) := by
+  obtain ⟨w4,e4,v4⟩ := fracOffset off 4#usize (by change off.val+4 ≤ 32768; omega)
+  change w4.val = off.val+4 at v4
+  obtain ⟨w8,e8,v8⟩ := fracOffset off 8#usize (by change off.val+8 ≤ 32768; omega)
+  change w8.val = off.val+8 at v8
+  obtain ⟨w12,e12,v12⟩ := fracOffset off 12#usize (by change off.val+12 ≤ 32768; omega)
+  change w12.val = off.val+12 at v12
+  simp only [lanes.fractions.masked,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,bind_tc_ok,e4,e8,e12,
+    fracPad aux a valid off (by omega),fracPad aux a valid w4 (by omega),
+    fracPad aux a valid w8 (by omega),fracPad aux a valid w12 (by omega),
+    v4,v8,v12,gateAddExact,decodeGateWord]
+  rfl
+
+theorem fractionAdvanceExact (off : Usize) (prefixValue eq z x : K) (cap : off.val+12 ≤ 32768) :
+    lanes.fractions.advance aux off (bankCell prefixValue) (bankCell eq) (bankCell z) (bankCell x) =
+    ok (bankCell (prefixValue + WhirNativeFractionMask.term a off.val x),
+      bankCell (eq * WhirNativeFractionWeights.factor z x)) := by
+  obtain ⟨w4,e4,v4⟩ := fracOffset off 4#usize (by change off.val+4 ≤ 32768; omega)
+  change w4.val = off.val+4 at v4
+  obtain ⟨w8,e8,v8⟩ := fracOffset off 8#usize (by change off.val+8 ≤ 32768; omega)
+  change w8.val = off.val+8 at v8
+  let m : Fin 4 → Four := ![emptyColumn,bankCell (pad a off.val),bankCell (pad a (off.val+4)),
+    bankCell (pad a (off.val+8))]
+  have hor := bankHornerExact (bankCell x) m (bankCell prefixValue)
+  simp [m,emptyColumn] at hor
+  simp only [lanes.fractions.advance,bind_tc_ok,e4,e8,
+    fracPad aux a valid off (by omega),fracPad aux a valid w4 (by omega),
+    fracPad aux a valid w8 (by omega),v4,v8,hor,gateOne,gateDifferenceExact,
+    gateLineExact,gateProductExact,decodeGateWord,emitZero,add_zero]
+  simp [otpHorner,decodeGateWord,emitZero,WhirNativeFractionMask.term,
+    WhirNativeFractionWeights.factor]
+  constructor <;> congr 1 <;> ring
+
+end
+end v13_kernel

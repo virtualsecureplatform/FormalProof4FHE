@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMaskRows (bankRow bank geometric expand)
+open WhirNativeFractionMaskPackage (column)
+open WhirStageExecution (Trace)
+open Aeneas.Std.alloc.vec (Vec)
+
+theorem geometricRun (x : SparseWords) (o : Usize) (p g : K)
+    (fit : o.val + 4 ≤ 32264) (room : (sparseTerms x).length+4 ≤ Usize.max) :
+    ∃ y, lanes.ledger.geometric x o (bankCell p) (bankCell g) = ok y ∧
+      ColumnEmit x y (geometric o.val p g) 4 := by
+  obtain ⟨b,eb,vb⟩ := fracOffset o 1#usize (by change o.val+1 ≤ _; omega)
+  obtain ⟨c,ec,vc⟩ := fracOffset o 2#usize (by change o.val+2 ≤ _; omega)
+  obtain ⟨d,ed,vd⟩ := fracOffset o 3#usize (by change o.val+3 ≤ _; omega)
+  change b.val = o.val+1 at vb
+  change c.val = o.val+2 at vc
+  change d.val = o.val+3 at vd
+  obtain ⟨u,eu,hu⟩ := columnOne x o p (by omega) (by omega)
+  obtain ⟨v,ev,hv⟩ := columnOne u b (p*g) (by omega) (by rw [hu.length]; omega)
+  obtain ⟨r,er,hr⟩ := columnOne v c (p*g*g) (by omega) (by rw [hv.length,hu.length]; omega)
+  obtain ⟨s,es,hs⟩ := columnOne r d (p*g*g*g) (by omega)
+    (by rw [hr.length,hv.length,hu.length]; omega)
+  refine ⟨s,?_,?_⟩
+  · simp only [lanes.ledger.geometric,ledgerTimes,eu,eb,ev,ec,er,ed,es,bind_tc_ok]
+  rw [WhirNativeFractionMaskRows.expand,← vb,← vc,← vd]
+  exact hu.append (hv.append (hr.append hs))
+
+end
+end v13_kernel

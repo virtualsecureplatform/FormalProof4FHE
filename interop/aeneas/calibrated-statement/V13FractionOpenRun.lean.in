@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+local notation "Exec" => installedOpen ops domain desc p l r pl pr BR KS u v gs rows left right
+
+include spec layout in
+theorem registeredDraw (seed : Wire 11)
+    (input : OpeningInputs p l r pl pr x y u v L s b e gs rows)
+    (pkg : GateMatch C s l r o t lin root) (prior : o.body.trials.val ≤ 225) :
+    OpenWork p l r pl pr x y u v L s b e gs rows left right o t lin root ops domain desc ∧
+    MatrixWork rows (base C s b e) L.br L.ks (WS 0) (WS 3) ∧
+    ∃ out log, Exec (some o) = ok out ∧ OpenDraw l r L s b e o t lin root w seed out log := by
+  have first := openWork p l r pl pr x y u v L s b e gs rows left right o t lin root
+    ops domain desc input pkg
+  obtain ⟨matrix,res,log,exec,h⟩ := betaExecutionExact spec desc layout 9#usize profile
+    o.body.post o.body.trials pkg.finish.length prior (by scalar_tac) (by scalar_tac)
+    L s b e lin t.rs t.rho t.zs root seed rows input.left input.right input.valid
+  refine ⟨first,matrix,?_⟩
+  rw [first.run,exec]
+  rcases res with _ | ⟨cross,post,beta,total⟩
+  · obtain ⟨fail,calls,words⟩ := h
+    exact ⟨none,log,rfl,.stop fail calls words⟩
+  obtain ⟨k,draw,vb,same,len,_,n,words⟩ := h
+  let out : OpenResult := ⟨o,lookupWeights (WS 0),lookupWeights (WS 3),cross,post,beta,total⟩
+  refine ⟨some out,log,?_,.success (k := k) draw ⟨rfl,pkg,rfl,rfl,same,vb,len⟩ ?_ words⟩
+  · simp only [finishOpen,bind_tc_ok,len,ne_eq,not_true_eq_false,ite_false,out]
+  · obtain ⟨_,j,work⟩ := WhirNativeFractionBetaTraffic.beta L.claims
+      (show (octets o.body.post.val).length = 37623 by
+        rw [octets,List.length_map,pkg.finish.length]) draw
+    have ht := work.commands
+    change o.body.trials.val + log.length = total.val + 3 at n
+    exact ⟨j,work,show total.val = _ by omega⟩
+
+end
+end v13_kernel

@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open retained (RegisteredSubmission)
+noncomputable section
+
+variable {H L : Type} (ops : xof.Sponge H L) (ha hg : PackedWords)
+    (dom : Domain) (job : LocalJob)
+    (a p : Bool)
+local notation "Body" => spongeBody ops ha hg a p
+
+variable {n : ℕ} (c : ServiceConfig n) (w : World) (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (j : Usize) (entries : Slice (Option LocalJob))
+local notation "DB" => wordRegistry (spongeRegistry ops ha hg small db w)
+local notation "Saved" => entryImage LocalJob.store (verifierSlots small db)
+
+open control (Client Response)
+variable {S : Type} (action : RemoteAction S) (call : PublicCall)
+    (v : Slice (Option StoredRecord))
+    (x : Client (List Bytes32) Pair Packet)
+    (y : Client (List Bytes32) retained.Pair Packet)
+local notation "Actual" => Client (List Bytes32) retained.Pair Packet
+local notation "Store" => directRegistry ops (ServiceConfig.ha c) (ServiceConfig.hg c)
+    (Prod.snd (ServiceConfig.x c)) v
+def ServiceConfig.directClient : Result (Option S × Actual) :=
+  match action with
+  | .halt => ok (none,y)
+  | .ask input amount k => do
+    let (read,after,out) ← Client.read (spongeRaw ops) y () input (blankDestination amount)
+    ok (read.map (fun _ => k (octets out.val)),after)
+  | .execute i request _ k => do
+    let (response,after) ← c.directCall ops i request v y
+    ok (response.map k,after)
+
+theorem ServiceConfig.directRemote (len : entries.val.length = n) :
+    c.directClient ops action (entryImage LocalJob.store entries) (clientImage pack x) =
+      carryResult (fun z => (z.1,clientImage pack z.2))
+        (c.ownedClient ops (database entries) action.project x) := by
+  rw [← c.publicClient]
+  cases action with
+  | halt | ask => rfl
+  | execute i request bound k =>
+    simp only [directClient,wordClient,c.directCommand ops i entries request _ len]
+end
+end v13_kernel

@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+def veilLists (b : VeilJob) : WordBuffers :=
+  [b.auxiliary.val,b.rotation.val,b.switching.val,b.rows.val]
+
+def maskLists (b : MaskedJob) : WordBuffers :=
+  veilLists b.veil ++ [b.rotation_mask.val,b.switching_mask.val]
+
+def coinLists (b : ProofCoins) : WordBuffers :=
+  b.first.val :: b.second.val :: b.final_mask.val :: maskLists b.stages
+
+/-- Each continuation here is the short-circuiting match emitted by Aeneas. -/
+theorem veilFlow : control.veil_buffers source s =
+    samplesThen (source.take 32768#usize s) (fun a t =>
+    samplesThen (source.take 912#usize t) (fun r u =>
+    samplesThen (source.take 912#usize u) (fun b v =>
+    samplesThen (source.take 5700#usize v) (fun p w =>
+      ok (some ⟨a,r,b,p⟩,w))))) := by
+  simp only [samplesThen,control.veil_buffers,control.sample_auxiliary,control.sample_tail,
+    control.sample_rows]
+  repeat' first | rfl | (apply congrArg; funext z; rcases z with ⟨(_|x),t⟩)
+
+theorem maskFlow : control.masked_buffers source s =
+    samplesThen (control.veil_buffers source s) (fun v t =>
+    samplesThen (source.take 1048576#usize t) (fun l u =>
+    samplesThen (source.take 1048576#usize u) (fun r w =>
+      ok (some ⟨v,l,r⟩,w)))) := by
+  simp only [samplesThen,control.masked_buffers,control.sample_stage_mask]
+  repeat' first | rfl | (apply congrArg; funext z; rcases z with ⟨(_|x),t⟩)
+
+theorem coinFlow : control.proof_buffers source s =
+    samplesThen (source.take 32768#usize s) (fun x t =>
+    samplesThen (source.take 32768#usize t) (fun y u =>
+    samplesThen (source.take 131072#usize u) (fun z v =>
+    samplesThen (control.masked_buffers source v) (fun m w =>
+      ok (some ⟨x,y,z,m⟩,w))))) := by
+  simp only [samplesThen,control.proof_buffers,control.sample_auxiliary,control.sample_final_mask]
+  repeat' first | rfl | (apply congrArg; funext z; rcases z with ⟨(_|x),t⟩)
+
+end
+end v13_kernel

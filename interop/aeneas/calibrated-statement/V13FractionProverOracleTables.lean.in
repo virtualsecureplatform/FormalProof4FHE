@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include streamLaw in
+theorem oracleLiveShiftLoopBody {G : Type} {T : Type} (ShiftTestInst : ShiftTest T G) :
+    live_shift_loop.body live ShiftTestInst d =
+      live_shift_loop.body gameXof ShiftTestInst w := by
+  funext
+  simp only [live_shift_loop.body, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleLiveShiftLoop {G : Type} {T : Type} (ShiftTestInst : ShiftTest T G) :
+    live_shift_loop live ShiftTestInst d =
+      live_shift_loop gameXof ShiftTestInst w := by
+  funext
+  simp only [live_shift_loop, oracleLiveShiftLoopBody streamLaw]
+
+include streamLaw in
+theorem oracleLiveShift {G : Type} {T : Type} (ShiftTestInst : ShiftTest T G) :
+    live_shift live ShiftTestInst d =
+      live_shift gameXof ShiftTestInst w := by
+  funext
+  simp only [live_shift, oracleLiveShiftLoop streamLaw]
+
+include streamLaw in
+theorem oracleLiveTable {G : Type} {T : Type} (ShiftTestInst : ShiftTest T G) :
+    live_table live ShiftTestInst d =
+      live_table gameXof ShiftTestInst w := by
+  funext
+  unfold live_table
+  rw [streamLaw.scalarGame,oracleLiveShift streamLaw ShiftTestInst]
+
+include streamLaw in
+theorem oracleLiveTablesLoopBody {G : Type} {T : Type} (ShiftTestInst : ShiftTest T G) :
+    live_tables_loop.body live ShiftTestInst d =
+      live_tables_loop.body gameXof ShiftTestInst w := by
+  funext
+  simp only [live_tables_loop.body, oracleLiveTable streamLaw]
+
+include streamLaw in
+theorem oracleLiveTablesLoop {G : Type} {T : Type} (ShiftTestInst : ShiftTest T G) :
+    live_tables_loop live ShiftTestInst d =
+      live_tables_loop gameXof ShiftTestInst w := by
+  funext
+  simp only [live_tables_loop, oracleLiveTablesLoopBody streamLaw]
+
+include streamLaw in
+theorem oracleLiveTables {G : Type} {T : Type} (ShiftTestInst : ShiftTest T G) :
+    live_tables live ShiftTestInst d =
+      live_tables gameXof ShiftTestInst w := by
+  funext
+  simp only [live_tables, oracleLiveTablesLoop streamLaw]
+
+include streamLaw in
+theorem oracleLiveDelta :
+    live_delta live d =
+      live_delta gameXof w := by
+  funext
+  simp only [live_delta, streamLaw.scalarGame]
+
+end
+end v13_kernel

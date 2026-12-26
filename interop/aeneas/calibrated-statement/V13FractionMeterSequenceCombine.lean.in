@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+
+open traffic (Measurement)
+variable (start finish : Device T) (receipt : Measurement) (r : clock.Ticks)
+
+variable (events : List PayloadStep) (advice : Slice U8) (extra : U128)
+local notation "RunPort" => clock.run (instructionSource (ArrayMachine.code p))
+    (ServiceConfig.activePort c ops source p) start state budget
+local notation "BillPort" => ServiceConfig.measurePort c ops state budget source p start
+local notation "RunDevice" => ServiceConfig.runDevice c ops state limit budget prover
+    entropy balance width source p
+
+
+variable (mid : Device T) (lhs rhs : Measurement)
+    (before after : U128) (front back : List PayloadStep)
+
+variable {s : S} {d z : Device T} {x : Option S} {rs : Receipts}
+    (runs : MeasuredCalls c ops source p d s rs x z)
+local notation "Chain" => MeterSegments (ArrayMachine.resume p) (Bound) (ServiceConfig.trusted c)
+    (ArrayMachine.code p) (ArrayMachine.read p)
+local notation "ProgramSteps" => Segmented (ServiceConfig.trusted c) (ArrayMachine.code p)
+    (ArrayMachine.read p) (ServiceConfig.deviceIssue c ops source p)
+
+theorem BilledTrace.merge
+    (l : BilledTrace before start mid lhs front) (r : BilledTrace after mid finish rhs back)
+    (eq : before.val + after.val = budget.val)
+    (join : JoinedReceipt lhs rhs receipt) (bill : SegmentTraffic start finish events receipt.payload) :
+    BilledTrace budget start finish receipt events := by
+  refine ⟨?_,?_,?_,bill⟩
+  · rw [join.prepaid,Nat.add_assoc,r.prepaid,l.prepaid]
+  · rw [join.ticks,Ticks.joinTotal,join.decoded]
+    exact Nat.add_le_add l.spent r.spent
+  · rw [join.decoded,← eq]
+    exact Nat.add_le_add l.bounded r.bounded
+
+include spec linked runs in
+theorem MeasuredCalls.sum (fits : receiptFuel rs = budget.val) :
+    ∃ total rows, ReceiptTotal rs total ∧ BilledTrace budget d z total rows := by
+  induction runs generalizing budget with
+  | @last s k d x report z h =>
+    rw [receiptFuelOne] at fits
+    have same := UScalar.eq_of_val_eq fits
+    subst budget
+    obtain ⟨rows,one,_⟩ := c.portReturned ops spec _ _ _ arr source linked p _ _ _ h
+    exact ⟨report,rows,singleReceipt k report,one.trace c ops _ _ _ source p _ _ _ _⟩
+  | @more s k d t report mid costs x z h later ih =>
+    obtain ⟨tail,fit,eq⟩ := receiptTail budget report k fits
+    obtain ⟨second,ys,subtotal,y⟩ := ih tail fit
+    obtain ⟨xs,one,_⟩ := c.portReturned ops spec _ _ _ arr source linked p _ _ _ h
+    have a := one.trace c ops _ _ _ source p _ _ _ _
+    have cap := a.mergeable _ _ _ _ _ _ _ _ _ y (eq.le.trans (by scalar_tac))
+    have someRest := later.nonempty c ops source p
+    obtain ⟨total,summed,joined⟩ := joinedTotal k report second someRest subtotal cap
+    have both : MeasuredCalls c ops source p d s ((k,report)::costs) x z := .more h later
+    obtain ⟨_,rows,checked⟩ := both.traffic c ops spec budget arr source linked p total fits summed
+    exact ⟨total,rows,summed,a.merge _ _ _ _ _ _ _ _ _ _ _ _ y eq joined checked⟩
+end
+end v13_kernel

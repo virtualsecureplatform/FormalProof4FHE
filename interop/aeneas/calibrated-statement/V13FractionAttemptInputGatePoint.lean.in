@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+variable {o : Vec U8}
+def pointInvariant (s : PointState) :=
+  s.2.2.2.val ≤ 11 ∧ s.1.val.length ≤ 6000 + 1400*s.2.2.2.val
+
+def pointSmall : GatePointResult → Prop := OnValue (fun x => x.1.val.length ≤ 21400)
+
+theorem labelSize {k : Usize} {x : Array U8 k}
+    (eq : lift x.to_slice = ok lab) : lab.val.length = k.val := by
+  cases eq
+  exact Array.length_eq _
+
+theorem pointInduct (s : PointState) (ready : pointInvariant s) :
+    InputSpec (chargedPointBody live d desc fuel cap s) 80000
+      (ContinueSpec pointInvariant pointSmall) := by
+  obtain ⟨buf,xs,n,i⟩ := s
+  obtain ⟨le,size⟩ := ready
+  dsimp only at le size
+  unfold chargedPointBody
+  apply InputSpec.branch
+  · intro lt
+    apply InputSpec.after
+    intro label eq
+    have short : label.val.length = 27 := labelSize _ eq
+    apply InputSpec.finish (shortScalar live d desc fuel cap buf (by omega) label (by omega))
+    rintro (_|⟨post,x,k⟩) _ val out run
+    · cases run; exact trivial
+    obtain ⟨room,_,run⟩ := (returnedBind ..).mp run
+    split at run
+    · cases run; exact trivial
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨_,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨j,inc,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by scalar_tac))
+    rw [inc,bind_tc_ok] at run
+    cases run
+    change post.val.length ≤ buf.val.length + 1400 at val
+    change j.val ≤ 11 ∧ post.val.length ≤ 6000 + 1400*j.val
+    have step : j.val = i.val + 1 := hj
+    constructor
+    · scalar_tac
+    omega
+  intro _
+  apply InputSpec.free
+  intro out h
+  cases h
+  change buf.val.length ≤ 21400
+  omega
+
+theorem inputGatePoint (small : input.val.length ≤ 6000) :
+    InputSpec (chargedGatePoint live d desc fuel cap input) 80000 pointSmall := by
+  unfold chargedGatePoint
+  exact InputSpec.iterate _ _ _ (pointInduct live d desc fuel cap) ⟨Nat.zero_le _,small⟩
+end
+end v13_kernel

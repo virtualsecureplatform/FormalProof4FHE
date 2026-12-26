@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+/-- Every record is the complete byte encoding of a canonical pair. -/
+structure CanonicalBatch (n : ℕ) (data : Slice U8) : Prop where
+  size : data.val.length = 11664 * n
+  words : ∀ i : Fin n, ∃ w : Inputs, validWords w ∧
+    batchInputBytes w = (octets (data.val.drop (11664*i.val))).take 11664
+
+theorem CanonicalBatch.read (input : CanonicalBatch n data)
+    (atInput : BatchSuffix data pos) (before : pos.slot.val < n) :
+    ∃ w tail, batchRecord pos.rest = some (w,tail) ∧ validWords w := by
+  obtain ⟨w,legal,raw⟩ := input.words ⟨pos.slot.val,before⟩
+  refine ⟨w,batchRemainder pos.rest,?_,legal⟩
+  rw [(batchRecordExact pos.rest).2]
+  change batchInputBytes w = (octets (data.val.drop (11664 * pos.slot.val))).take 11664
+    at raw
+  rw [raw,← atInput.suffix]
+  simp only [batchRemainder,octets,List.map_drop,List.take_append_drop]
+
+/-- Two credits for registration and one fixed submission debit.
+Local preparation consumes no remote credit. -/
+def batchDebitPerPair : ℕ := 110580000000003
+
+def batchIndex (s : BatchState) : ℕ :=
+  s.«at».slot.val * 3 + match s.phase with
+    | .Prepare => 1
+    | .Submit _ => 2
+    | _ => 0
+
+def batchDebit (s : BatchState) : ℕ :=
+  batchDebitPerPair * s.«at».slot.val + match s.phase with
+    | .Prepare | .Submit _ => 2
+    | _ => 0
+end
+end v13_kernel

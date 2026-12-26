@@ -61,6 +61,8 @@ local notation "Input" => Secret k → (Tr) → ℝ
 namespace Blur
 
 
+attribute [local irreducible] SliceScore.densityLoss trial deficit weight
+
 theorem ranked_lower (hl : Hard dimension) (J K R : Polynomial ℕ) :
     ∀ᶠ i in atTop, ∀ (f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),
       Builds (carryWires i (carryMod i) (lowLength i) (upperLength i)) {f} (J.eval i) →
@@ -90,13 +92,14 @@ theorem circular_of_ranking (hl : Hard dimension) (h : WeakRanking) : Circular :
   intro f hf
   simp only [Polynomial.eval_mul,Polynomial.eval_add,Polynomial.eval_one,Polynomial.eval_ofNat,
     Nat.cast_mul,Nat.cast_add,Nat.cast_one,Nat.cast_ofNat]
-  change 1 ≤ 2 * ((P.eval i : ℕ):ℝ) * (1+((R.eval i : ℕ):ℝ)) * SliceScore.densityLoss i f
+  rw [← SliceScore.densityLoss]
   by_contra! ha
   obtain ⟨z,hz⟩ := ht f hf
   obtain ⟨p,hp,hh⟩ := hi f hf ha z
   have he := hz p hp
   simp only [Polynomial.eval_mul,Polynomial.eval_ofNat,Nat.cast_mul,Nat.cast_ofNat] at he
   have hd : 0 ≤ SliceScore.densityLoss i f := by
+    rw [SliceScore.densityLoss]
     apply add_nonneg
     · exact Finset.expect_nonneg fun _ _ ↦ Finset.expect_nonneg fun _ _ ↦
         Finset.expect_nonneg fun _ _ ↦ by unfold flag; split <;> norm_num

@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirConcreteV13Protocol (Pair)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirDeltaExecution (Built)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (PublicSide)
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (angles : PbsAngles) (lin : K)
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Lin" => bankCell lin
+
+open lanes.ledger (PublicCircuit)
+open WhirNativeFractionVerifyLedger (entries)
+open WhirMultiplicity (vector)
+variable (gs : Slice lanes.Gate) (cs : Slice (Usize × Four)) (d : NativePlan)
+    (pub : Public equations gates 11) (par : Parent)
+    (bl dr : Four) (b : body.Body) (ha hg : PackedWords)
+local notation "Left" => publicSide 186 l pl u
+local notation "Right" => publicSide 25 r pr v
+local notation "C" => WhirForkPath.Public.circuit pub par
+
+open WhirGateBalance (balanced)
+open WhirOtp (Memory)
+open lanes.ledger (RetainedCircuit)
+variable (m : Memory)
+local notation "A" => bankMemory m 32768#usize
+local notation "G" => bankMemory (balanced C m) 32768#usize
+local notation "P" => WhirRadixRows.Valid C m (WhirPbsWord.memory C m)
+local notation "Empty" => (⟨[],by simp⟩ : Slice (Usize × Four))
+local notation "Plain" => replayCircuit l r pl pr x y u v angles gs Empty
+
+def retainedBuilder : WhirColumns RetainedCircuit where
+  columns s raw := lanes.ledger.retained_columns raw.lin raw.z raw.fold s
+
+def borrowedCircuit : RetainedCircuit := ⟨Plain,A,G⟩
+
+theorem retainedColumns
+    (data : RegisteredCircuit p l r pl pr x y u v angles gs cs d pub par) (okRow : P) :
+    SuppliesColumns par bl dr b pub retainedBuilder
+      (borrowedCircuit l r pl pr x y u v angles gs pub par m) ha hg := by
+  intro raw t known
+  obtain ⟨a,first,fit⟩ := data.inputs.derive t.lin
+  obtain ⟨g,h⟩ := ledgerClaimExact d l r t.lin C m data.plan data.matchesGate
+  have last : lanes.ledger.column (bankCell t.lin) (Left).first (Left).layers (Right).first
+      (Right).layers = ok (some g) := h.built
+  have cost := (retainedConstantExact C m t.lin a g u.2.val d l r okRow fit h).1
+  have ready := publicColumns pub par t gs a g u.2.val
+    (bankCell (((book C).bind 0 0).constant t.lin)) bl dr b raw ha hg known
+    ⟨data.model,data.gm,data.size _,fit,firstGate data.matchesGate h,decodeGateWord _⟩
+  refine ⟨_,?_,ready.read⟩
+  have stage := publicAux p l r pl pr x y u v angles t.lin data.shifts
+  rw [first] at stage
+  simp only [retainedBuilder,borrowedCircuit,replayCircuit,lanes.ledger.retained_columns,
+    lanes.ledger.ledger_at,known.lin,
+    stage,last,cost,bind_tc_ok,ready.built]
+
+end
+end v13_kernel

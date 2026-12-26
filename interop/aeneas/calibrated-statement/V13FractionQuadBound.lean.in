@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+variable (a : ℕ → K) (z : K)
+
+theorem bindLoop (fit : n.val ≤ 16384) (v : PackedWords) (i : Usize)
+    (k : ℕ) (room : i.val + k = n.val) (h : foldPortion n a z v i) :
+    ∃ out, WriterLoop (bindBody n z) (v,i) out k ∧ sumCells out (fold a z) n.val := by
+  induction k generalizing i v with
+  | zero =>
+    have ge : ¬ i < n := by change ¬ i.val < n.val; omega
+    have endAt : i.val = n.val := by omega
+    refine ⟨v,.stop ?_,endAt ▸ h.1⟩
+    simp only [bindBody,lanes.opening.bind_loop.body,ite_eq_right ge]
+  | succ k ih =>
+    obtain ⟨b,u,step,next,used⟩ := bindStep n a z v i fit (by omega) h
+    obtain ⟨out,rest,full⟩ := ih u b (by omega) used
+    exact ⟨out,.more step rest,full⟩
+
+structure BindWork (v out : PackedWords) : Prop where
+  run : lanes.opening.bind v n (bankCell z) = ok (true,out)
+  updates : WriterLoop (bindBody n z) (v,0#usize) out n.val
+  cells : sumCells out (fold a z) n.val
+
+theorem bindSum (v : PackedWords) (fit : n.val ≤ 16384) (ok : sumCells v a (2*n.val)) :
+    ∃ out, BindWork n a z v out := by
+  obtain ⟨out,path,cells⟩ := bindLoop n a z fit v 0#usize n.val
+    (Nat.zero_add _) ⟨fun _ lt => (Nat.not_lt_zero _ lt).elim,fun i _ hi => ok i hi⟩
+  have run : lanes.opening.bind_loop v n (bankCell z) 0#usize = Result.ok out := path.run
+  refine ⟨out,?_,path,cells⟩
+  simp only [lanes.opening.bind,ite_eq_right (show ¬ n > 16384#usize from Nat.not_lt.mpr fit),
+    run,bind_tc_ok]
+
+end
+end v13_kernel

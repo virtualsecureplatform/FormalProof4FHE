@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+open WhirConcreteV13Protocol (Pair)
+open WhirNativeFractionAuxSplit (total)
+open WhirNativeFractionLiftPackage (column)
+open WhirStageExecution (Trace)
+open WhirGkrCircuit (spec)
+open WhirOtp (Memory eval pad)
+open WhirHonestNativeSchema (blind switchBank)
+open NativeRootMessage (Digest)
+open WhirDeltaExecution (Built)
+
+open WhirGateLayout (book)
+open WhirStageWeights (End auxCols gateCols)
+open WhirNativeFractionLedgerPackage (Represents)
+
+structure FirstAux (c : Circuit equations gates 11) (z : K) (aux : SparseWords) (aliases : ℕ) :
+    Prop where
+  size : (sparseTerms aux).length + 2*aliases = 21813
+  fit : Fits usable (sparseTerms aux)
+  apply : ∀ e : End, ∀ a, eval a (sparseTerms aux) = eval a (auxCols (book c) e z 0)
+
+structure FirstGate (c : Circuit equations gates 11) (z : K) (g : SparseWords) : Prop where
+  size : (sparseTerms g).length = 6504
+  fit : Fits usable (sparseTerms g)
+  apply : ∀ e : End, ∀ a, eval a (sparseTerms g) = eval a (gateCols (book c) e z 0)
+
+theorem installedMaskIndex (c : Circuit equations gates 11) {w fft s t g h l r gs}
+    (built : SenderBuild w fft c s t g h l r gs) : (book c).j4Mask = 6976 := by
+  obtain ⟨d,data,_,eq⟩ := built.produced
+  change (c.gates (Fin.last gates)).offset = 6976
+  rw [eq,installedLast d l r data _ (by change 1625 ≤ 1744; decide)]
+  rfl
+
+theorem firstGate {c : Circuit equations gates 11} {z : K} {g : SparseWords}
+    {d : NativePlan} {l r : FracResponse} {a : Memory} (rep : Represents c d)
+    (run : LedgerResult d l r z c a g) : FirstGate c z g := by
+  refine ⟨by rw [sparseTerms,List.length_map,run.length],?_,fun e s => ?_⟩
+  · rw [run.terms]
+    exact run.work.writes.fits
+  · rw [run.terms,rep,WhirNativeFractionFoldAgree.gates]
+
+end
+end v13_kernel

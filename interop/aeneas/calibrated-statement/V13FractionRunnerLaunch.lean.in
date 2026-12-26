@@ -1,0 +1,52 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (p : T) (entropy : List Bytes32) (b : U128) (advice : Slice U8)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (asks : List U128) (blind switch : Slice ProductPair)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+    (streams : Streams P)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+/-- Check the stream width, install a zero-retry registry under the
+checked key, and execute each grant through the extracted batch owner. -/
+def ServiceConfig.runOwned := do
+  let some (count,entry) ← streams.journal advice | ok none
+  let admitted ← c.withKey engine blind switch fun x y => do
+    let some live ← installRegistry ops 0#u64 entropy b count x y fft scratch | .fail .panic
+    let store ← owner.install c.trusted live
+    let handle ← runner.Session.begin entry store streams
+    driveBatch (c.batchCall ops x y engine fft scratch inspect factory) asks handle
+  ok (some admitted)
+
+theorem ServiceConfig.runOwnedRejected
+    (wrong : ¬∃ k, BatchWidthOK advice (batchBankWidth streams) k) :
+    c.runOwned ops entropy b advice engine fft scratch asks blind switch inspect factory streams =
+      ok none := by
+  rw [runOwned,(streamJournalRejected streams advice).mpr wrong]
+  rfl
+
+theorem carryReadySome {X : Type} {m : Result X} {out : X} :
+    (do let v ← carryResult key_setup.Admission.Ready m
+        ok (some v)) = ok (some (.Ready out)) ↔ m = ok out := by
+  cases m with
+  | ok x =>
+    change Result.ok (some (key_setup.Admission.Ready x)) = ok (some (.Ready out)) ↔ ok x = ok out
+    simp only [Result.ok.injEq,Option.some.injEq,key_setup.Admission.Ready.injEq]
+  | fail | div =>
+    constructor <;> intro h <;> contradiction
+end
+end v13_kernel

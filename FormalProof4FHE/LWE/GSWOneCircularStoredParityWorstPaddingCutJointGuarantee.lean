@@ -106,6 +106,8 @@ theorem tolerance (n : ℕ) :
 
 variable (p : Pairing k) (f : ShortRows k u × ShortRows k (radixSize k) → Bool) (d b : ℕ)
 
+attribute [local irreducible] value recovery
+
 theorem sensitive_recovery (hk : 1 ≤ k) (L S : Cells) (h : sensitive k p f d b L S)
     (j : Index) (hj : j ∈ L) (hs : j ∉ S) :
     let m := labels k L.card

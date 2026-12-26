@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirStageWeights (auxCols gateCols weights fits_append fits_scaled fits_block fits_joined)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit book)
+
+variable {n m : ℕ} (c : Circuit n m 11)
+
+/-- Size of all eight sparse lists, determined by circuit shape alone. -/
+def stageSparseTerms :=
+  (∑ j, ((c.equations j).aux.length + (c.equations j).gate.length)) +
+  (∑ j, ((c.gates j).a.terms.length + (c.gates j).b.terms.length)) +
+  4*(m+1) + 8192 + 272 + 8
+
+private theorem stageListLength {d : ℕ} (ts : Fin d → Terms) :
+    (joined ts).length = ∑ i, (ts i).length := by
+  simp only [joined,List.length_flatten,List.map_ofFn,Function.comp_def,List.sum_ofFn]
+
+theorem stageSparseCount (a : Memory) (lin : K) (r : Fin 11 → K) (rho : K) (z : Fin 11 → K) :
+    let t := WhirHonestBatch.endData c a lin r rho z
+    packTerms (N := 6#usize) (auxCols (book c) t lin) +
+      packTerms (N := 2#usize) (gateCols (book c) t lin) = stageSparseTerms c := by
+  intro t
+  change ((List.ofFn (auxCols (book c) t lin)).map List.length).sum +
+    ((List.ofFn (gateCols (book c) t lin)).map List.length).sum = _
+  rw [sixTerms,twoTerms]
+  simp only [List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,Nat.add_zero]
+  have hp : joined (productTerms z) = gateCols (book c) t lin 1 := stageProductTerms c a lin r rho z
+  rw [← hp]
+  change (scaled (-1) (block (book c).j4Mask) ++ joined (ledgerAuxTerms c lin)).length +
+    ((joined (factorLeft c z)).length + ((joined (factorRight c z)).length +
+    ((joined (factorMask c z)).length +
+    ((joined (sumMaskTerms c.gm (WhirGateLayout.ew z))).length +
+      (joined (sumMaskTerms c.gm (WhirGateLayout.sw (k := 11)))).length)))) +
+    ((block (book c).j4Gate ++ joined (ledgerGateTerms c lin)).length +
+      (joined (productTerms z)).length) = _
+  simp only [stageSparseTerms,List.length_append,stageListLength,ledgerAuxTerms,ledgerGateTerms,
+    factorLeft,factorRight,factorMask,sumMaskTerms,productTerms,WhirGateLayout.coeffs,
+    scaled,List.length_map,block,List.length_ofFn,Finset.sum_add_distrib,
+    Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul]
+  ring
+
+end
+end v13_kernel

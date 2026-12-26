@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirDeltaParent (Parent deltaTag child)
+open WhirForkExecution (scalar)
+variable (d : Data s) (width : d.shape.extra = 0)
+local notation "U" => suffix a p d (terminal d) c
+
+open WhirDeltaExecution (beginChild)
+variable (fit : slots s.keys ≤ Usize.max)
+
+open WhirHonestBranchProducer (install produce)
+open WhirHonestLookupReplay (reg)
+open WhirHonestDeltaSampler (generate completed)
+open WhirDeltaExecution (Built)
+open WhirLookupWeights (items build)
+open WhirLookupRegistration (register Sums)
+variable (par : Parent) (seed : Chain s n m)
+local notation "G" => generate e.pr e.fuel.val attempts.val par seed a p (fracFlags s)
+  (suffix a p d (terminal d))
+local notation "B" => produce e.pr e.fuel.val attempts.val par seed a p (fracFlags s) d (terminal d)
+
+include cfg in
+theorem fractionItemCount (sums : Sums s) (delta : K) :
+    (items (register s c.stage.draws sums delta)).length = WhirLookupLayout.length s.keys := by
+  obtain ⟨_,_,layout⟩ := cfg.layout
+  simp only [items,List.length_flatten,List.map_ofFn,Function.comp_def,List.length_ofFn,List.sum_ofFn]
+  exact WhirNativeFractionGroups.span layout
+
+include cfg in
+theorem fractionGroupLink {delta : K} {log : SeedLog} (gen : Run e.w G (c,delta) log)
+    {gs : LookupGroups} (values : gs.val = orderedGroups v c.stage.draws)
+    (sums : Sums s) :
+    let registration := register s c.stage.draws sums delta
+    GroupsMatch registration gs (bankCell delta) ∧ build registration ≠ none ∧
+      (items registration).length = registration.length := by
+  intro registration
+  obtain ⟨_,_,_,_,_,_,_,_,run,_⟩ := WhirHonestDeltaSampler.recorded _ _ _ _ _ _ _ _ _ gen
+  have span := fractionItemCount c p cfg sums delta
+  have width : WhirLookupLayout.length s.keys ≤ Usize.max := by rw [← cfg.len];scalar_tac
+  have count : N ≤ Usize.max := by
+    rw [cfg.groups]
+    cases rot <;> scalar_tac
+  obtain ⟨batch,groups,_⟩ := orderedBatchExact s v (ds := c.stage.draws) sums delta
+    run (by scalar_tac) count (span.le.trans width)
+  have good := tableGroupsExact registration batch width (bankCell delta) (decodeGateWord delta)
+  have eq : tableGroups registration batch = gs := Subtype.ext (groups.trans values.symm)
+  rw [eq] at good
+  exact ⟨good.1,good.2,span⟩
+
+end
+end v13_kernel

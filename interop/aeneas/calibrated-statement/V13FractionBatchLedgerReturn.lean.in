@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open scoped Classical
+open batch_client (BatchState)
+open device.Port.Insts (V13_kernelClockEndpoint)
+open resources (ResourceWeights)
+noncomputable section
+
+variable {T : Type} {n : ℕ}
+    (key : Trusted) (Q : Type) (inspect : Q → Trusted → BatchState)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {last : BatchState} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n BatchState)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (dest : DirectPort T)
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "P" => batchMachine Q inspect
+local notation "Start" => batchBegin input
+theorem LedgerReturn.batch
+    (run : LedgerReturn key P c maker Start last y b rem prv final history closed w slots seq rest
+      tmp dst m which first embed report ops spec 0#u64 dest last 0 0 budget input arr source
+      blind switch fft scratch)
+    (width : Usize) (size : width.val = n) (extra : List Bytes32) :
+    BatchOutcome key Q inspect c maker slots seq rest tmp dst m which first embed ops spec budget
+      input source blind switch fft scratch last y b rem prv final history closed w report width
+      extra := by
+  obtain ⟨q,⟨snapshot,slotEq,remote,⟨events,finish,checks,fin,audit,usage⟩,
+    bill,⟨measured,ticks,⟨payload,⟨port,cal,quotes⟩,_⟩,sessions⟩,_⟩,_⟩ :=
+    run.reached key P c maker slots seq rest tmp dst m which first embed ops spec 0#u64 dest
+      budget input arr source blind switch fft scratch width size extra
+  refine ⟨q,⟨snapshot,slotEq,remote,bill,⟨measured,ticks,?_,payload,events,finish,checks,fin,
+    audit,port,cal,usage,?_⟩,?_⟩,?_⟩
+  · intro asks h
+    simp only [ServiceConfig.batchSessionExact]
+    exact sessions asks h
+  · intro rates
+    have same := cal
+    rw [← remote] at same
+    have price := port.prices Q inspect same rates
+    refine ⟨price,fun counted => ?_⟩
+    obtain ⟨_,base,_⟩ := (quotes rates 0#u128).2 counted
+    obtain ⟨result,paid,unique⟩ := (price.billed.available counted).2.2
+    have general := usage.dispatch c tmp dst m which ops spec q base
+    exact ⟨result,⟨paid,general.batch c tmp dst m which ops spec q price.billed counted paid⟩,
+      fun _ h => unique _ h.1⟩
+  · intro _ h
+    exact (Prod.mk.inj (Prod.mk.inj (Result.ok.inj (h.1.symm.trans measured))).1).2
+  intro _ h
+  exact directSnapshotUnique h.1 snapshot
+end
+end v13_kernel

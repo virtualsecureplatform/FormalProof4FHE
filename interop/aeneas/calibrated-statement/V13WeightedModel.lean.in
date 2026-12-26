@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirLookupRegistration (Setup)
+open WhirHonestEntries (Input)
+open WhirOtp (Memory)
+open scoped Classical
+noncomputable section
+
+def hit (bin k : ℕ) : Goldilocks := if bin = k then 1 else 0
+
+variable {T : Type} {readers : LookupTrace T} {tr : T} {rot : Bool}
+
+def contribution (access : LookupTrace T) (trace : T) (rotation : Bool) (i : ℕ) : Memory :=
+  fun k => match lookupStep access trace rotation (counter i) with
+    | .ok (some (bin,w)) => if bin.val = k then laneField w else 0
+    | _ => 0
+
+theorem UpdateAt.term {n bin : ℕ} {w : U64} (ev : UpdateAt readers tr rot n bin w)
+    (lt : n < 13418505) (k : ℕ) :
+    contribution readers tr rot n k = laneField w * hit bin k := by
+  obtain ⟨z,run,vz⟩ := ev _ (counterVal lt)
+  simp only [contribution,run,vz,hit]
+  split <;> simp
+
+theorem UpdateAt.same {n b c : ℕ} {w : U64} (ev : UpdateAt readers tr rot n b w)
+    (ev' : UpdateAt readers tr rot n c w) (lt : n < 13418505) : b = c := by
+  obtain ⟨z,run,vz⟩ := ev _ (counterVal lt)
+  obtain ⟨u,run',vu⟩ := ev' _ (counterVal lt)
+  rw [run] at run'
+  cases run'
+  exact vz.symm.trans vu
+
+variable {s : Setup} (x : Input s)
+
+private theorem stepsFromCells (full : ∀ c, lookupActive x c)
+    (size : WhirLookupLayout.length s.keys ≤ 32768)
+    (events : ∀ n < (weightedLimit rot).val, ∃ c w, UpdateAt readers tr rot n (lookupBin x c) w) :
+    WeightedSteps readers tr rot (contribution readers tr rot) := by
+  intro i hi
+  obtain ⟨c,w,ev⟩ := events i.val hi
+  obtain ⟨z,run,vz⟩ := ev i rfl
+  have mem : lookupBin x c ∈ lookupBins x := List.mem_map.mpr
+    ⟨c,Finset.mem_toList.mpr (Finset.mem_filter.mpr ⟨Finset.mem_univ _,full c⟩),rfl⟩
+  refine ⟨z,w,run,vz.trans_lt ((lookupBinBound x _ mem).trans_le size),?_⟩
+  have lt : i.val < 13418505 := hi.trans_le (by cases rot <;> decide)
+  have eq : counter i.val = i := UScalar.eq_of_val_eq (counterVal lt)
+  intro k
+  simp only [contribution,eq,run]
+
+private theorem allBinCount {A : Type} [Fintype A] (e : A ≃ LookupCell s)
+    (full : ∀ c, lookupActive x c) (k : ℕ) :
+    binCount (lookupBins x) k = ∑ c, hit (lookupBin x (e c)) k := by
+  have eq : activeCells x = Finset.univ := by ext c; simp [activeCells,full]
+  rw [binCount,lookupBins,List.map_map,← List.sum_toFinset _ (Finset.nodup_toList _),
+    Finset.toList_toFinset,eq]
+  symm
+  exact Fintype.sum_equiv e _ _ (fun _ => rfl)
+
+def WeightedWork (access : LookupTrace T) (trace : T) (rotation : Bool)
+    (mem : Memory) (off width : Usize) (writes updates : ℕ) : Prop :=
+  let aux := bankMemory mem 32768#usize
+  let row := bankMemory x.tail 32768#usize
+  ∃ first out, histogram_init row aux off width = ok first ∧
+    HistogramPath (histogram_init_loop.body aux off width) row 0#usize first writes ∧
+    lookup_histogram access trace rotation first = ok (true,out) ∧
+    LookupPath access trace rotation first 0#usize out (wordLimit rotation).val updates ∧ HistogramRow out (WhirHonestEntries.row x mem)
+
+private theorem weightedWorkExact (mem : Memory) (off width : Usize)
+    (offset : off.val = s.off) (size : width.val = WhirLookupLayout.length s.keys)
+    (bound : off.val + width.val ≤ 32768)
+    (steps : WeightedSteps readers tr rot (contribution readers tr rot))
+    (counts : ∀ k, ∑ i ∈ Finset.range (weightedLimit rot).val, contribution readers tr rot i k =
+      binCount (lookupBins x) k) :
+    WeightedWork x readers tr rot mem off width width.val (weightedLimit rot).val := by
+  obtain ⟨first,init,path,inv⟩ := histogramInitExact mem x.tail off width bound
+  obtain ⟨out,run,cost,post⟩ := weightedExact readers tr rot _ _ steps first inv
+  refine ⟨first,out,init,path,run,cost,?_⟩
+  have eq : weightedPrefix (histogramStart mem x.tail off.val width.val)
+      (contribution readers tr rot) (weightedLimit rot).val = WhirHonestEntries.row x mem := by
+    rw [offset,size,← lookupRowExact x mem]
+    funext k
+    rw [weightedPrefix,counts,addBins]
+  rwa [eq] at post
+
+end
+end v13_kernel

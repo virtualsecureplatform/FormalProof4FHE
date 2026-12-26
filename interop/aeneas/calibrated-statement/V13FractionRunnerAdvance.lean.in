@@ -1,0 +1,70 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+abbrev BatchCall (P : Type) := OwnedBatch P → U128 → Result (RunStatus × OwnedBatch P)
+
+abbrev OwnerCall (T : Type) := Journal BatchState → RegistryOwner → T → Unit → U128 →
+    Result ((RunStatus × OwnerPort T) × Journal BatchState)
+
+/-- One successful segment restores the returned journal, registry
+and private source together, with the status seen by the caller. -/
+def Restores (pack : T → Streams P) (call : BatchCall P) (act : OwnerCall T) : Prop :=
+  ∀ j owner stream fuel status port next after,
+    act j owner stream () fuel = ok ((status,port),next) →
+    port.«private» = some after →
+    call (mountedBatch j owner (pack stream)) fuel =
+      ok (status,mountedBatch next port.store (pack after))
+
+/-- Only the handle returned by the preceding call can resume the batch. -/
+def driveBatch (call : BatchCall P) : List U128 → OwnedBatch P → Result (OwnedBatch P)
+  | [], live => ok live
+  | fuel::rest, live => do
+    let (_,next) ← call live fuel
+    driveBatch call rest next
+
+variable (pack : T → Streams P) (call : BatchCall P) (act : OwnerCall T)
+    (restore : Restores pack call act) (asks : List U128)
+    (owner : RegistryOwner) (stream : T) (j : Journal BatchState)
+    {out : OwnerPort T} {next : Journal BatchState} {final : T}
+
+include restore in
+theorem driveBatchExact
+    (history : ownerRequests act asks ⟨owner,some stream,()⟩ j = ok (some (next,out)))
+    (last : out.«private» = some final) :
+    driveBatch call asks (mountedBatch j owner (pack stream)) =
+      ok (mountedBatch next out.store (pack final)) := by
+  induction asks generalizing owner stream j with
+  | nil =>
+    simp only [ownerRequests,Result.ok.injEq,Option.some.injEq,Prod.mk.injEq] at history
+    obtain ⟨rfl,rfl⟩ := history
+    cases Option.some.inj last
+    rfl
+  | cons grant rest ih =>
+    simp only [ownerRequests] at history
+    cases paid : act j owner stream () grant with
+    | fail | div => rw [paid] at history; contradiction
+    | ok value =>
+      obtain ⟨⟨code,⟨store,privateNext,reader⟩⟩,returned⟩ := value
+      cases reader
+      rw [paid,bind_tc_ok] at history
+      cases privateNext with
+      | none =>
+        cases rest with
+        | nil =>
+          obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (Result.ok.inj history))
+          contradiction
+        | cons => simp only [ownerRequests,Result.ok.injEq,reduceCtorEq] at history
+      | some source =>
+        rw [driveBatch,restore j owner stream grant code _ returned source paid rfl,bind_tc_ok]
+        exact ih store source returned history
+end
+end v13_kernel

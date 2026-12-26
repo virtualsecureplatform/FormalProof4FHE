@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+variable {y : LayerResult s} {z : StartedComparison s} {res : ProvenComparison}
+    {columns : Vec Four} {phase : StagePlan} {value : Four} {rows : Vec Four}
+
+theorem inputComparisonEnd (values : Vec Four) (few : values.val.length ≤ 25)
+    (small : cur.1.val.length ≤ 472200) :
+    InputSpec (chargedComparisonEnd aux e cap cur s values) 500000
+      (OnValue (fun _ => True)) := by
+  unfold chargedComparisonEnd
+  apply InputSpec.after
+  intro rs call
+  have count : rs.val.length = values.val.length :=
+    sourceVectorLength aux values (fracTerminalStart s) (i := 0#usize)
+      (pre := Vec.with_capacity _ (Vec.len values)) (by simp) rfl call
+  have header : (WhirGateWire.ordinal values.val.length).length ≤ 9 :=
+    NativeUsizeMessage.encode_length _
+  have cost : terminalSize values.val.length ≤ 885 := by unfold terminalSize; omega
+  obtain ⟨fr,sent,len,_⟩ := terminalFrameExact rs count
+    (cost.trans (show 885 ≤ Usize.max by scalar_tac))
+  apply InputSpec.after
+  intro msg written
+  rw [sent] at written
+  cases written
+  apply InputSpec.after
+  intro buf append
+  have size := returnedAppendSize append
+  apply InputSpec.finish (P := OnValue (fun _ => True))
+  · unfold chargedDelta
+    apply InputSpec.after
+    intro lab eq
+    have tag : lab.val.length = 41 := by cases eq; rfl
+    apply InputSpec.finish (inputScalar _ _ lab _ buf _ cap (by omega))
+    rintro _ _ _ (_|a) _ <;> exact trivial
+  rintro _ _ _ (_|a) _ <;> exact trivial
+end
+end v13_kernel

@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+variable {tag : RequestMark} (fits : shape.N.val ≤ 848)
+include law in
+theorem middleProjects (stage : FoldStage shape tag) (debit : hi.val + 1 = lo.val) :
+    SearchProjection (chargedMiddle shape e src lo hi fits stage w)
+      (inspectMiddle Model w src shape lo hi debit) := by
+  unfold chargedMiddle inspectMiddle
+  refine .next (.simple _ ?_ ?_) ?_ (by omega)
+  · rw [chargedFirstRun shape,law.checks]
+  · simp [unitLimit]
+  intro ch
+  refine .value _ _ rfl stage.ok.2 ?_
+  intro root
+  refine .next (.simple _ ?_ rfl) ?_ (by omega)
+  · rw [chargedPointRun,law.point]
+  intro o
+  refine .next (nonceProjects law lo hi o debit) ?_ le_rfl
+  intro n
+  refine .next (.simple _ ?_ rfl) ?_ le_rfl
+  · rw [chargedReplyRun,law.reply]
+  exact fun _ => .simple _ rfl rfl
+
+def shiftsLimit := middleLimit 3 .fold2 + middleLimit 3 .fold3
+
+def chargedRemaining (w : World) (a : FirstLive) :
+    Charged shiftsLimit (Option RetainedShifts) :=
+  (chargedMiddle shape2 eng a.state 3#u8 2#u8 (by decide) .second w).next fun l =>
+    (chargedMiddle shape3 eng l.state 2#u8 1#u8 (by decide) .third w).inspectLast (ok none)
+      fun r => ok (some ⟨a,l,r⟩)
+
+include law in
+theorem remainingProjects (a : FirstLive) :
+    SearchProjection (chargedRemaining e w a) (inspectRemaining Model w a) :=
+  .next (middleProjects law shape2 a.state 3#u8 2#u8 (by decide) .second rfl)
+    (fun x => (middleProjects law shape3 x.state 2#u8 1#u8 (by decide) .third rfl).map
+      (fun y => (⟨a,x,y⟩ : RetainedShifts))) (by decide)
+end
+end v13_kernel

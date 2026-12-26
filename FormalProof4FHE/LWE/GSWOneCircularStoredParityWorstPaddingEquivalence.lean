@@ -67,6 +67,7 @@ def UniversalPool (Q : Polynomial ℕ) :=
     ∃ᶠ i in atTop, ∃ U : Fin ((poolSize P).eval i) → Pad i,
       covers i (F i) (P.eval i) (tolerance Q i) U
 
+attribute [local irreducible] score in
 theorem circular_iff_no_pool (hl : Hard dimension) (Q : Polynomial ℕ) :
     Circular ↔ ¬UniversalPool Q := by
   constructor

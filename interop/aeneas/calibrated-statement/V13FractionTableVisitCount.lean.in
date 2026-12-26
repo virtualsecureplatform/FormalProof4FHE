@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Engine" => dispatchedEngine built cpu
+local notation "Plan" => ProductEngine.plan Engine
+local notation "Driver" => tableCallbacks tab cpu
+variable {x y d u : Slice U64}
+
+structure NativeLog (log : List TableCall) (forwards inverses : ℕ) : Prop where
+  all : ∀ visit ∈ log, NativeVisit built cpu visit
+  total : log.length = forwards + inverses
+  backward : (log.map TableCall.backward).sum = inverses
+
+variable {l m : List TableCall} {f g a₁ a₂ : ℕ}
+
+theorem NativeLog.empty : NativeLog built cpu [] 0 0 := by
+  exact ⟨by simp,rfl,rfl⟩
+
+theorem NativeLog.append (a : NativeLog built cpu l f a₁) (b : NativeLog built cpu m g a₂) :
+    NativeLog built cpu (l++m) (f+g) (a₁+a₂) := by
+  refine ⟨fun e mem => (List.mem_append.mp mem).elim (a.all e) (b.all e),?_,?_⟩
+  · rw [List.length_append,a.total,b.total]
+    omega
+  · rw [List.map_append,List.sum_append,a.backward,b.backward]
+
+theorem NativeVisit.consForward (head : NativeVisit built cpu (.forward x y))
+    (tail : NativeLog built cpu l f a₁) :
+    NativeLog built cpu (.forward x y :: l) (f+1) a₁ := by
+  refine ⟨?_,by rw [List.length_cons,tail.total]; omega,?_⟩
+  · intro visit h
+    rcases List.mem_cons.mp h with rfl|mem
+    · exact head
+    · exact tail.all visit mem
+  simp only [List.map_cons,List.sum_cons,TableCall.backward,zero_add,tail.backward]
+
+theorem NativeVisit.consInverse (head : NativeVisit built cpu (.inverse x y))
+    (tail : NativeLog built cpu l f a₁) :
+    NativeLog built cpu (.inverse x y :: l) f (a₁+1) := by
+  refine ⟨?_,by rw [List.length_cons,tail.total]; omega,?_⟩
+  · intro visit h
+    rcases List.mem_cons.mp h with rfl|mem
+    · exact head
+    · exact tail.all visit mem
+  simp only [List.map_cons,List.sum_cons,TableCall.backward,tail.backward]
+  omega
+
+end
+end v13_kernel

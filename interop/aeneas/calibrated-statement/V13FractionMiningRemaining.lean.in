@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+def guardedRemaining (a : FirstLive) : Result (Option RetainedShifts) := do
+  let some x ← guardedMiddle e w a.state shape2 3#u8 2#u8 | ok none
+  let some y ← guardedMiddle e w x.state shape3 2#u8 1#u8 | ok none
+  return some ⟨a,x,y⟩
+
+theorem guardedRemainingExact (a : FirstLive) (z : RetainedShifts) :
+    guardedRemaining e w a = ok (some z) ↔
+      remainingPacked e w a = ok (some z) ∧ ShiftFits z.second ∧ ShiftFits z.third := by
+  simp only [guardedRemaining,remainingPacked,returnedBind,Option.exists,rustPure,
+    Result.ok.injEq,Option.some.injEq,reduceCtorEq,and_false,false_or,
+    guardedMiddleExact e w _ shape2 3#u8 2#u8 rfl,guardedMiddleExact e w _ shape3 2#u8 1#u8 rfl]
+  constructor
+  · rintro ⟨x,⟨hx,fx⟩,y,⟨hy,fy⟩,rfl⟩
+    exact ⟨⟨x,hx,y,hy,rfl⟩,fx,fy⟩
+  rintro ⟨⟨x,hx,y,hy,rfl⟩,fx,fy⟩
+  exact ⟨x,⟨hx,fx⟩,y,⟨hy,fy⟩,rfl⟩
+
+def TerminalFits (z : PackedFinal) :=
+  ∃ pre, whir_final z.packet.dst.post (first64 z.packet.dst.coeff) = ok pre ∧
+    pre.val.length ≤ 68672
+
+def guardedTerminal : Result (Option PackedFinal) := do
+  let some pkt ← checkedRounds e.live e.domain e.desc 3 1 0 src | ok none
+  if pkt.dst.size.val ≠ 64 then return none
+  let prepared ← whir_final pkt.dst.post (first64 pkt.dst.coeff)
+  let some (post,_,id) ← guardedSeek e 1#u8 0#u8 prepared | ok none
+  let some (after,ls) ← packedIndices e 272#usize 34#usize 8191#u64 post id | ok none
+  return some ⟨pkt,after,id,ls⟩
+
+end
+end v13_kernel

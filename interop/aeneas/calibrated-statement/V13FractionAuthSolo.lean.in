@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+variable (data : NodeList) (path : AuthLayer) (n : Usize) (ps : GroupList) (i : Usize)
+    (x : Usize) (d : AuthHash) (xs : List RawNode)
+local notation "Whole" => ((x,d) :: xs)
+local notation "Here" => groupBody data path (n,ps,i)
+local notation "Work" => GroupStep data path n ps i Whole
+
+def isolatedNode (x : Usize) (xs : List RawNode) :=
+  ∀ y ys, xs = y :: ys → ¬ paired x.val y.1.val
+
+theorem groupSolo (single : isolatedNode x xs) (zs : List Digest) :
+    mergeNodes ((Whole).map readNode) zs =
+      match zs with
+      | [] => none
+      | e :: es => (mergeNodes (xs.map readNode) es).map
+          (fun t => (WhirMultiProof.single (x.val,hashRep.read d) e :: t.1,t.2)) := by
+  cases xs with
+  | nil => cases zs <;> rfl
+  | cons y ys =>
+    have no : ¬ (x.val % 2 = 0 ∧ y.1.val = x.val+1) := single y ys rfl
+    simp only [List.map_cons,readNode]
+    rw [WhirMultiProof.group.eq_def]
+    simp only [ite_eq_right no]
+    cases zs <;> rfl
+
+def adjacentHashes (x : Usize) (d e : AuthHash) :=
+  if x.val % 2 = 0 then (d,e) else (e,d)
+
+theorem groupAdjacent (single : isolatedNode x xs) (e : AuthHash)
+    (top j : Usize) (val : top.val = x.val / 2)
+    (tail : path.val.drop n.val = e :: path.val.drop j.val)
+    (qs : GroupList) (added : qs.val = ps.val ++ [(top,adjacentHashes x d e)]) :
+    groupTodo path j qs xs = groupTodo path n ps Whole := by
+  have value : readPair (top,adjacentHashes x d e) =
+      WhirMultiProof.single (x.val,hashRep.read d) (hashRep.read e) := by
+    unfold adjacentHashes readPair WhirMultiProof.single
+    split <;> simp only [val]
+  unfold groupTodo restHashes
+  rw [groupSolo x d xs single,tail,added]
+  erw [List.map_cons]
+  simp only [List.map_append,List.map_cons,List.map_nil,value,Option.map_map,Function.comp_def,
+    List.append_assoc,List.cons_append,List.nil_append]
+
+end
+end v13_kernel

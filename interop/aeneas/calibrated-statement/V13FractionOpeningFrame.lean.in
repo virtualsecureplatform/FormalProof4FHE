@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base diagonal)
+open WhirOtp (Memory)
+open WhirForkExecution (Check next scalar gate)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestBatch (endData)
+open WhirHonestGate (generate)
+open WhirHonestWire (wire)
+open WhirForkVerifier (Wire)
+open WhirAuxFork (Parent)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (profile)
+open WhirDeltaExecution (Built)
+open WhirNativeFractionClaims (view)
+open Aeneas.Std.alloc.vec (Vec)
+
+local notation "SM" => (Array Usize 18#usize × Usize)
+local notation "TM" => (Array Usize 25#usize × Usize)
+
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : SM) (v : TM) (L : Lookup equations gates 11) (s b e : Memory)
+    (gs : Slice lanes.Gate) (rows : Fin 4 → AuxWords) (left right : PackedWords)
+local notation "C" => circuit L
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Diag" => diagonal b e (vector (WhirMultiplicity.Lookup.br L) 1)
+  (vector (WhirMultiplicity.Lookup.ks L) 2)
+
+variable (o : GatePackage) (t : Batch 11) (lin root : K)
+local notation "Ent" => endData C s lin (Batch.rs t) (Batch.rho t) (Batch.zs t)
+local notation "WS" => WhirStageWeights.weights (book C) Ent Diag lin root
+
+open WhirMultiplicity (publicData)
+open WhirForkVerifier (stage)
+open WhirNativeFractionOpeningWeights (weightedMatrix)
+open WhirHonestInitial (maskClaim)
+
+variable (m : Memory) (k : K)
+local notation "RMask" => (fun i => WhirOtp.pad m (4*i))
+
+theorem batchFrame (ctx : Digest) (fn : Parent → Lookup equations gates 11) (par : Parent)
+    (f seed : Wire 11) (res : BatchResult) (eq : L = fn par)
+    (hit : BatchMatch l r L s b e o t lin root m k seed res) :
+    let d := stage (publicData ctx fn) par f t lin root
+    res.weights = lookupWeights (WhirInstanceFrame.weights d k) ∧
+      scalarRep.read res.claim = maskClaim RMask d k := by
+  intro d
+  subst L
+  have cols := weightedMatrix ctx fn par f s b e t lin root k hit.first.gate.finish.batch
+  refine ⟨?_,?_⟩
+  · rw [hit.columns,cols]
+    rfl
+  · rw [hit.computed,bankCellClaims,maskClaim,cols]
+    rfl
+
+end
+end v13_kernel

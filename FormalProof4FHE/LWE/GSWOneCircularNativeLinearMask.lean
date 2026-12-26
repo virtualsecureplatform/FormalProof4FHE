@@ -72,7 +72,7 @@ theorem noisy_mask (f : Fn) (s : Ks) (i : pivot) (hi : s i = true) (z : SmallBat
     noisy k f s z = compact k (NativeRounding.add k f (lift k s i z,0)) s := by
   rw [noisy,compact,compact]
   simp only [NativeRounding.add,addRight (fun X ↦ yes (f X))]
-  refine congrArg (· - _) ?_
+  rw [sub_left_inj]
   simp only [prob,dyadicKey,Span.bind_E,expectation_pure,avg]
   refine Fintype.expect_equiv (Equiv.addRight (Sketch.patch i (z.2 - reducedSignal k s))) _ _ ?_
   intro A

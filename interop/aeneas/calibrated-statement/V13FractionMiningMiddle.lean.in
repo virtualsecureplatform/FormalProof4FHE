@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+def ShiftFits {n : Usize} (v : PackedShift k n) :=
+  v.answers.nonce.evaluation.point.dst.post.val.length ≤ 68672
+
+variable (s : RoundShape b k d t)
+
+theorem shiftFitsExact (job : PackedPoint k) (n : PackedNonce k) (r : PackedReply k s.T)
+    (z : PackedShift k s.T) (get : noncePacked e job = ok (some n))
+    (draw : replyPacked e s n = ok (some r)) (shift : shiftPacked e s r = ok (some z)) :
+    ShiftFits z ↔ job.point.dst.post.val.length ≤ 68672 := by
+  rw [ShiftFits,shiftKeeps e s r z shift,replyKeeps e s n r draw,nonceKeeps e job n get]
+
+def guardedMiddle (now next : U8) : Result (Option (PackedShift k s.T)) := do
+  let some ch ← checkPacked e src s | ok none
+  let root ← rootPacked e w s ch
+  let some o ← pointPacked e s root | ok none
+  let some n ← guardedNonce e now next o | ok none
+  let some r ← replyPacked e s n | ok none
+  shiftPacked e s r
+
+theorem guardedMiddleExact (now next : U8) (progress : next.val + 1 = now.val)
+    (z : PackedShift k s.T) :
+    guardedMiddle e w src s now next = ok (some z) ↔
+      middlePacked e w src s = ok (some z) ∧ ShiftFits z := by
+  simp only [guardedMiddle,middlePacked,returnedBind,Option.exists,Result.ok.injEq,
+    reduceCtorEq,and_false,false_or,guardedNonceExact e now next progress]
+  constructor
+  · rintro ⟨ch,beginAt,rt,root,o,point,n,⟨get,fit⟩,r,draw,shift⟩
+    exact ⟨⟨ch,beginAt,rt,root,o,point,n,get,r,draw,shift⟩,
+      (shiftFitsExact e s o n r z get draw shift).mpr fit⟩
+  rintro ⟨⟨ch,beginAt,rt,root,o,point,n,get,r,draw,shift⟩,fit⟩
+  exact ⟨ch,beginAt,rt,root,o,point,n,⟨get,(shiftFitsExact e s o n r z get draw shift).mp fit⟩,
+    r,draw,shift⟩
+
+end
+end v13_kernel

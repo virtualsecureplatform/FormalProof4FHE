@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirNativeFractionSaltPublic (sequential preserved ordered)
+open WhirConcreteV13ClassicalRandom (ideal mix)
+variable (g : Interaction n S)
+
+
+variable (tmp : ServiceScratch) (dst : AuxWords) (seq : Fin n → Salt) (fuel : ℕ)
+    (host : S → HostAction S) (state : S)
+
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (f : Ω → Interaction n S)
+    (ν : Measure (Seed Ω n)) (H : World)
+
+
+def reuseFailure : Set (Ω × Raw n) :=
+  {x | ∃ tmp dst fuel, ¬(f x.1).reused b fit small tmp dst fuel x.2}
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem reuseFailureExact :
+    reuseFailure b fit small f = nativeFailure b fit small f := by
+  simp only [reuseFailure,nativeFailure,Interaction.reusedExact]
+
+theorem reuseSecurity :
+    ideal μ n (reuseFailure b fit small f) ≤ (b.val : ENNReal) / 2^128 := by
+  rw [reuseFailureExact]
+  exact nativeSecurity b fit small μ f
+
+theorem reuseLifetime (cap : b.val ≤ 2^48) :
+    ideal μ n (reuseFailure b fit small f) ≤ 1 / 2^80 := by
+  rw [reuseFailureExact]
+  exact nativeLifetime b fit small μ f cap
+
+theorem reuseEndToEnd (δH δR : ENNReal)
+    (hash : HostHashBound b fit μ f H δH)
+    (rng : StreamSamplerBound b fit small μ f ν H δR) :
+    ν (plug H ⁻¹' reuseFailure b fit small f) ≤ (b.val : ENNReal) / 2^128 + δH + δR := by
+  rw [reuseFailureExact]
+  exact nativeEndToEnd b fit small μ f ν H δH δR hash rng
+
+end
+end v13_kernel

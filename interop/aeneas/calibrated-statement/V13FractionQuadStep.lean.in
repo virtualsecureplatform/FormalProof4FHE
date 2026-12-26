@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+variable {pre : InputIndexedOracle.Input} {trials : ℕ} (h : SumInputs s pre trials q)
+    (size : s.size = 2*n.val)
+local notation "L" => low (State.row s) (State.weight s)
+local notation "H" => high (State.row s) (State.weight s)
+
+def quadBody (st : Four × Four × Usize) :=
+  lanes.opening.quadratic_loop.body q.coeff q.weights n st.1 st.2.1 st.2.2
+
+def quadStep (i : Usize) := (bankCell (L i.val),bankCell (H i.val),i)
+
+theorem pairOffsets (i : Usize) (lt : i.val < 16384) :
+    ∃ j k b, 2#usize * i = ok j ∧ j + 1#usize = ok k ∧ i + 1#usize = ok b ∧
+      j.val = 2*i.val ∧ k.val = 2*i.val+1 ∧ b.val = i.val+1 := by
+  have room : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨j,mul,val⟩ := writerDouble i (by omega)
+  obtain ⟨k,add,eq⟩ := fracOffset j 1#usize (by change j.val+1 ≤ _; omega)
+  obtain ⟨b,succ,v⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  exact ⟨j,k,b,mul,add,succ,val,by rw [eq,val]; rfl,v⟩
+
+include h size in
+theorem quadNext (i : Usize) (lt : i.val < n.val) :
+    ∃ j, quadBody q n (quadStep s i) = ok (cont (quadStep s j)) ∧ j.val = i.val + 1 := by
+  have cap := h.fit
+  obtain ⟨j,k,b,mul,odd,add,jv,kv,bv⟩ := pairOffsets i (by omega)
+  have l : j.val < s.size := by omega
+  have r : k.val < s.size := by omega
+  refine ⟨b,?_,bv⟩
+  simp only [quadBody,quadStep,lanes.opening.quadratic_loop.body,ite_eq_left
+    (show i < n from lt),mul,odd,h.coeff j l,h.weights j l,h.coeff k r,h.weights k r,
+    gateDifferenceExact,openingMul,bind_tc_ok,add,jv,kv,bv,lowStep,highStep]
+
+include h size in
+theorem quadLoop (i : Usize) (k : ℕ) (space : i.val + k = n.val) :
+    WriterLoop (quadBody q n) (quadStep s i) (bankCell (L n.val),bankCell (H n.val)) k := by
+  induction k generalizing i with
+  | zero =>
+    have eq : i.val = n.val := by omega
+    have ge : ¬ i < n := by change ¬ i.val < n.val; omega
+    refine .stop ?_
+    simp only [quadBody,quadStep,lanes.opening.quadratic_loop.body,ite_eq_right ge,eq]
+  | succ k ih =>
+    obtain ⟨j,run,hj⟩ := quadNext s q n h size i (by omega)
+    exact .more run (ih j (by omega))
+
+end
+end v13_kernel

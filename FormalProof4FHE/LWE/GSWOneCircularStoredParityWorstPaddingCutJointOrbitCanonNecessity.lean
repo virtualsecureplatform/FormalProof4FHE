@@ -89,6 +89,8 @@ def CostFamily (M P R : Polynomial ℕ) :=
             (Fintype.card H : ℝ) < 2 * (Fintype.card K : ℝ) *
               ((lossFactor.eval k : ℕ):ℝ) * costlyWin k G S)
 
+attribute [local irreducible] win cheapSuccess costlyWin
+
 theorem cost_failure (hl : Hard dimension) (hn : ¬Circular) (M : Polynomial ℕ) :
     ∃ P : Polynomial ℕ, ∀ R : Polynomial ℕ, ∃ᶠ i in atTop, CostFamily i M P R := by
   obtain ⟨P,hP⟩ := failure hl hn M

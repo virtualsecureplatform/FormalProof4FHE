@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+variable {fuel : ℕ} {state last : S} {y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {closed : Bool} {finish : ServiceWork}
+    {t : List (SessionEvent n)} {count : ℕ}
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+local notation "Final" => ServiceConfig.bank c start out y
+
+open work (PrivateWork WorkBound)
+variable (w : ServiceWork) (retry : U64) (bill : PrivateWork)
+
+structure PrivateReport : Prop where
+  run : w.private_bound retry = ok bill
+  attempts : bill.attempts.val = w.installations.val + retry.val
+  accepted : bill.coefficients.val = 2334052 * bill.attempts.val
+  trials : bill.words.val = 6 * bill.coefficients.val
+  bytes : bill.candidate_bytes.val = 8 * bill.words.val
+
+theorem BudgetFits.privateReport (h : BudgetFits w) :
+    ∃ p, PrivateReport w retry p := by
+  have cap : U128.max = 2^128 - 1 := by scalar_tac
+  have bound := h.fresh
+  have lim := U64.le_max retry
+  have cast : (UScalar.cast .U128 retry).val = retry.val := by
+    rw [UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by scalar_tac)
+  have size : (2334052#u128).val = 2334052 := rfl
+  have six : (6#u128).val = 6 := rfl
+  have eight : (8#u128).val = 8 := rfl
+  obtain ⟨a,add,na⟩ := workSum w.installations (UScalar.cast .U128 retry) (by omega)
+  rw [cast] at na
+  obtain ⟨b,mul,nb⟩ := paidProduct 2334052#u128 a (by rw [size]; omega)
+  rw [size] at nb
+  obtain ⟨c,tr,nc⟩ := paidProduct 6#u128 b (by rw [six]; omega)
+  rw [six] at nc
+  obtain ⟨d,n,nd⟩ := paidProduct 8#u128 c (by rw [eight]; omega)
+  rw [eight] at nd
+  refine ⟨⟨a,b,c,d⟩,?_,na,nb,nc,nd⟩
+  simp only [ServiceWork.private_bound,lift,bind_tc_ok,add,mul,tr,n]
+
+end
+end v13_kernel

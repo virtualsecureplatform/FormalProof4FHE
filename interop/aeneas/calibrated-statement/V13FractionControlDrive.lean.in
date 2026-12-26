@@ -1,0 +1,108 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (ServiceWork)
+open control (Account)
+variable (w : ServiceWork) (msg buf : Slice U8) (v : World)
+local notation "Credit" => control.Account.mk b false w
+local notation "Closed" => control.Account.mk b true w
+
+variable (tail : List Bytes32) (x : Cmd ClientRequest) (rep : Reply)
+local notation "SlotsAfter" => image (ServiceConfig.small c)
+  (ServiceConfig.slots c (remoteUpdate z i (clientCommand x)))
+local notation "SaltArg" => ServiceConfig.usedSalt c z i unusedSalt (clientCommand x)
+local notation "Live" => ServiceConfig.clientDispatch c z j b SaltArg x
+local notation "Fee" => ClientEvent.paid (ClientEvent.remote i x rep)
+
+variable (db : Fin n → Option LocalJob) (size : Usize)
+
+/-- Call the translated methods, pass only the returned public value
+to the continuation and thread the resulting memory to the next call. -/
+def ServiceConfig.interact (op : ClientAction S) (m : ClientMemory) :
+    Result (Option S × ClientMemory) :=
+  match op with
+  | .halt => ok (none,m)
+  | .ask input amount k => do
+    let (go,acct,out) ← control.query rawService c.x.2 m.account input (blankDestination amount)
+    ok (if go then some (k (octets out.val)) else none,⟨acct,m.records,m.entropy⟩)
+  | .execute number act k => do
+    let (reply,entropy,acct,records) ← c.invoke number act db m
+    let after : ClientMemory := ⟨acct,records,entropy⟩
+    match reply with
+    | none => ok (none,after)
+    | some d =>
+      let value ← control.response records number d
+      ok (value.map (fun q => k (packetResponse q)),after)
+
+def ServiceConfig.runClient (client : S → ClientAction S) :
+    ℕ → S → ClientMemory → Result (S × ClientMemory)
+  | 0,state,m => ok (state,m)
+  | fuel+1,state,m => do
+    let (more,after) ← c.interact db (client state) m
+    match more with
+    | none => ok (state,after)
+    | some later => ServiceConfig.runClient client fuel later after
+
+def ServiceConfig.supplyFor : ClientEvent n → List Bytes32 → List Bytes32
+  | .prefixRead ..,suffix => suffix
+  | .remote index _ out,suffix =>
+    needSalt (firstRegistration out) (saltBytes (c.slot index).1) suffix
+
+def ServiceConfig.consumedSalts (l : List (ClientEvent n)) :=
+  l.foldr c.supplyFor []
+
+theorem ServiceConfig.saltCons (e : ClientEvent n) (l : List (ClientEvent n)) :
+    c.consumedSalts (e::l) ++ tail = c.supplyFor e (c.consumedSalts l ++ tail) := by
+  cases e with
+  | prefixRead => rfl
+  | remote _ _ d => cases d <;> rfl
+
+end
+end v13_kernel

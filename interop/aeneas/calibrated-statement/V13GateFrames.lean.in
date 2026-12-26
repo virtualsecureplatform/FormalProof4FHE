@@ -1,0 +1,154 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGateWire (scalar four yFrame polyFrame endFrame ordinal)
+noncomputable section
+
+private theorem gateScalarBytes (w : Four) :
+    Writes (ArrayU644.Insts.V13_kernelStageWrite.write_stage w) 33 (scalar (scalarRep.read w)) := by
+  rw [← WhirGateWire.scalar_size (scalarRep.read w)]
+  apply extWriter
+  apply List.ext_getElem
+  · rw [List.length_map,Array.length_eq,List.length_ofFn]
+    rfl
+  intro i hi hj
+  rw [List.getElem_map,List.getElem_ofFn]
+  rfl
+
+private theorem gateFourBytes (p : Square) :
+    Writes (gate_four p) 132 (four ((arrayRep 4#usize scalarRep).read p)) := by
+  have h := (gateScalarBytes (item4 p 0)).seq ((gateScalarBytes (item4 p 1)).seq
+    ((gateScalarBytes (item4 p 2)).seq (gateScalarBytes (item4 p 3))))
+  have bytes (v : WhirGateWire.Four) :
+      four v = scalar (v 0) ++ (scalar (v 1) ++ (scalar (v 2) ++ scalar (v 3))) := by
+    simp only [four,WhirMultiProof.array,List.ofFn_succ,List.ofFn_zero,List.flatMap_cons,
+      List.flatMap_nil,List.append_nil]
+    rfl
+  let values : WhirGateWire.Four := (arrayRep 4#usize scalarRep).read p
+  change Writes (fun out => gate_four p out) 132 (four values)
+  rw [bytes]
+  simp only [gate_four,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,bind_tc_ok]
+  exact h
+
+private theorem gateFrameBytes {N : Usize} {n : ℕ} {bs : Input}
+    (label : Array U8 N) (write : Vec U8 → Result (Vec U8)) (h : Writes write n bs)
+    (fit : 17 + N.val + n ≤ Usize.max) :
+    ∃ out, (do let v ← write (Vec.new U8); stage_frame label (Vec.deref v)) = ok out ∧
+      octets out.val = TranscriptFrame.encode ⟨1,octets label.val,bs⟩ := by
+  obtain ⟨v,ev,b⟩ := h.2 (Vec.new U8) (by change 0+n ≤ _; omega)
+  change octets v.val = bs at b
+  have size := congrArg List.length b
+  rw [octets,List.length_map,h.1] at size
+  obtain ⟨out,run,eq,_⟩ := stageFrameExact label (Vec.deref v) (by
+    change 17 + N.val + v.val.length ≤ _
+    rwa [size])
+  exact ⟨out,by simp only [ev,bind_tc_ok,run],by rw [← b]; exact eq⟩
+
+private def gateYLabel := Array.make 24#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,
+  104#u8,32#u8,121#u8,95#u8,108#u8,105#u8,110#u8,95#u8,103#u8,
+  97#u8,116#u8,101#u8,32#u8,118#u8,49#u8]
+private def gatePolyLabel := Array.make 26#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,
+  104#u8,32#u8,103#u8,97#u8,116#u8,101#u8,32#u8,115#u8,99#u8,
+  32#u8,112#u8,111#u8,108#u8,121#u8,32#u8,118#u8,49#u8]
+private def gateEndLabel := Array.make 27#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,
+  104#u8,32#u8,103#u8,97#u8,116#u8,101#u8,32#u8,116#u8,101#u8,
+  114#u8,109#u8,105#u8,110#u8,97#u8,108#u8,32#u8,118#u8,49#u8]
+
+theorem gateYFrameExact (y : Four) :
+    ∃ out, gate_y_frame y = ok out ∧ octets out.val = yFrame (scalarRep.read y) := by
+  obtain ⟨out,run,eq⟩ := gateFrameBytes gateYLabel _ (gateScalarBytes y) (by change 17+24+33 ≤ _; scalar_tac)
+  refine ⟨out,run,?_⟩
+  rw [eq,show octets gateYLabel.val = WhirGateWire.yTag by decide +kernel]
+  rfl
+
+theorem gateEndFrameExact (p : Square) :
+    ∃ out, gate_end_frame p = ok out ∧
+      octets out.val = endFrame ((arrayRep 4#usize scalarRep).read p) := by
+  obtain ⟨out,run,eq⟩ := gateFrameBytes gateEndLabel _ (gateFourBytes p) (by change 17+27+132 ≤ _; scalar_tac)
+  refine ⟨out,run,?_⟩
+  rw [eq,show octets gateEndLabel.val = WhirGateWire.endTag by decide +kernel]
+  rfl
+
+theorem gatePolyFrameExact (i : U8) (lt : i.val < 11) (p : Square) :
+    ∃ out, gate_poly_frame i p = ok (some out) ∧
+      octets out.val = polyFrame i.val ((arrayRep 4#usize scalarRep).read p) := by
+  have write := (emitBlockExact (Array.make 1#usize [i])).seq (gateFourBytes p)
+  obtain ⟨out,run,eq⟩ := gateFrameBytes gatePolyLabel _ write (by change 17+26+(1+132) ≤ _; scalar_tac)
+  refine ⟨out,?_,?_⟩
+  · have fit : ¬ i ≥ 11#u8 := Nat.not_le.mpr lt
+    unfold gatePolyLabel at run
+    simp only [gate_poly_frame,ite_eq_right fit]
+    have done := congrArg (fun x : Result (Vec U8) => do let y ← x; ok (some y)) run
+    simpa only [bind_assoc,bind_tc_ok] using done
+  have small : octets (Array.make 1#usize [i]).val = ordinal i.val := by
+    rw [WhirGateWire.ordinal_small _ (by omega)]
+    rfl
+  rw [eq,show octets gatePolyLabel.val = WhirGateWire.polyTag by decide +kernel,small]
+  rfl
+
+open WhirGateLoop (Run lengths receipt frames)
+open WhirGateWire (sizes)
+open WhirRowReplay (stride)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+
+set_option maxRecDepth 8192 in
+/-- Count the whole successful gate segment, including all 23 requests and
+receipts. Rejected words change the receipt digest but preserve its size. -/
+theorem gateSegmentLength {pr : NativeRootMessage.Digest} {w log pre post}
+    {b : WhirGateLoop.Batch 11} (run : Run b pr w log pre post) :
+    post.length = pre.length + 33086 := by
+  have rs : stride pr rTag = 1350 := by
+    change stride (fun _ => 0) rTag = _
+    decide +kernel
+  have scale : stride pr rhoTag = 1354 := by
+    change stride (fun _ => 0) rhoTag = _
+    decide +kernel
+  have zs : stride pr zTag = 1336 := by
+    change stride (fun _ => 0) zTag = _
+    decide +kernel
+  have fixed (i : Fin 11) : (frames b i).length = WhirGateWire.polySize :=
+    (sizes i.val (by omega) b.y (b.polys i)).2.1
+  rw [run.finish,List.length_append,lengths run.second fixed 11 le_rfl,
+    (receipt run.scale).1,lengths run.first (w := 0) (fun _ => rfl) 11 le_rfl,
+    run.initial,List.length_append,rs,scale,zs,(sizes 0 (by decide) b.y b.sent).1,
+    (sizes 0 (by decide) b.y b.sent).2.2]
+  rfl
+
+/-- Replace the messages of any completed registered run with bytes
+from the Rust proof, retaining the same oracle world and observation log. -/
+theorem gateFrameRun {pr : NativeRootMessage.Digest} {w log pre post}
+    {b : WhirGateLoop.Batch 11} (run : Run b pr w log pre post)
+    (g : body.Gate) (rep : gateRep.read g = ⟨b.y,b.polys,b.sent⟩) :
+    (∃ y, gate_y_frame g.y = ok y ∧ run.r 0 = pre ++ octets y.val) ∧
+    (∀ (i : Fin 11) (idx : U8), idx.val = i.val →
+      ∃ p out, g.polys.val[i.val]? = some p ∧ gate_poly_frame idx p = ok (some out) ∧
+        WhirGamma.completed pr zTag (run.z i.val ++ octets out.val) (run.z (i.val+1))
+          (b.zs i) (WhirSharedMachine.shared w) log) ∧
+    (∃ sent, gate_end_frame g.sent = ok sent ∧ post = run.z 11 ++ octets sent.val) ∧
+    post.length = pre.length + 33086 := by
+  obtain ⟨y,ey,vy⟩ := gateYFrameExact g.y
+  obtain ⟨sent,es,vs⟩ := gateEndFrameExact g.sent
+  have first : scalarRep.read g.y = b.y := congrArg WhirForkExecution.Gate.y rep
+  have last : fourRep.read g.sent = b.sent := congrArg WhirForkExecution.Gate.sent rep
+  change octets sent.val = endFrame (fourRep.read g.sent) at vs
+  rw [first] at vy
+  rw [last] at vs
+  refine ⟨⟨y,ey,by rw [vy,run.initial]⟩,?_,⟨sent,es,by rw [vs]; exact run.finish⟩,gateSegmentLength run⟩
+  intro i idx eq
+  have fit : i.val < g.polys.val.length := by rw [Array.length_eq]; exact i.isLt
+  let p := g.polys.val[i.val]'fit
+  have poly : fourRep.read p = b.polys i := congrArg (fun x => x.polys i) rep
+  obtain ⟨out,ev,v⟩ := gatePolyFrameExact idx (by omega) p
+  change octets out.val = polyFrame idx.val (fourRep.read p) at v
+  refine ⟨p,out,List.getElem?_eq_getElem fit,ev,?_⟩
+  rw [v,poly,eq]
+  exact run.second i
+
+end
+end v13_kernel

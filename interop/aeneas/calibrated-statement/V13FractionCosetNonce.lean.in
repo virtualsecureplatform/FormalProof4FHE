@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+variable (s : Seed) (v : Vec U8) (id : U64)
+local notation "Label" => utf8 "WHIR coset queries v1"
+local notation "Encoded" => NativeUsizeMessage.encode (nonceOf id)
+local notation "Question" => afterNonce s (nonceOf id)
+
+def powNonceLabel := Array.make 17#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,80#u8,111#u8,87#u8,32#u8,110#u8,111#u8,
+  110#u8,99#u8,101#u8,32#u8,118#u8,49#u8]
+
+def queriesLabel := Array.make 21#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,99#u8,111#u8,115#u8,101#u8,116#u8,32#u8,
+  113#u8,117#u8,101#u8,114#u8,105#u8,101#u8,115#u8,32#u8,118#u8,49#u8]
+
+def shiftGammaLabel := Array.make 19#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,115#u8,104#u8,105#u8,102#u8,116#u8,32#u8,
+  103#u8,97#u8,109#u8,109#u8,97#u8,32#u8,118#u8,49#u8]
+
+
+theorem cosetNonce (prior : octets v.val = s.2.input) (fit : v.val.length+43 ≤ Usize.max) :
+    ∃ data msg out,
+      stage_length (Vec.new U8) id = ok data ∧
+      stage_frame powNonceLabel data.deref = ok msg ∧
+      Vec.extend_from_slice core.clone.CloneU8 v msg.deref = ok out ∧
+      octets out.val = (Question).input ∧
+      out.val.length = v.val.length+34+(Encoded).length := by
+  have bound := NativeUsizeMessage.encode_length (nonceOf id)
+  have send := stageLengthExact id (nonceOf id) rfl
+  obtain ⟨data,write,eq⟩ := send.2 (Vec.new U8) (by change 0+_ ≤ _; omega)
+  have size := congrArg List.length eq
+  change octets data.val = Encoded at eq
+  rw [octets,List.length_map,List.length_append,send.1] at size
+  change data.val.length = 0+(Encoded).length at size
+  obtain ⟨msg,frame,bytes,len⟩ := stageFrameExact powNonceLabel data.deref
+    (by change 17+17+data.val.length ≤ _; omega)
+  change msg.val.length = 17+17+data.val.length at len
+  obtain ⟨out,append,ext⟩ := appendCursor v msg.deref
+    (by change v.val.length+msg.val.length ≤ _; omega)
+  change out.val = v.val ++ msg.val at ext
+  refine ⟨data,msg,out,write,frame,append,?_,by rw [ext,List.length_append]; omega⟩
+  rw [ext,show octets (v.val ++ msg.val) = octets v.val ++ octets msg.val from List.map_append,
+    prior,bytes,show octets powNonceLabel.val = utf8 "WHIR PoW nonce v1" by decide +kernel]
+  change s.2.input ++ TranscriptFrame.encode ⟨1,utf8 "WHIR PoW nonce v1",octets data.val⟩ = _
+  rw [eq]
+  rfl
+
+end
+end v13_kernel

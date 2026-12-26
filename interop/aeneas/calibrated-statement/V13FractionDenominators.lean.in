@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+
+variable (qs : LookupGroups) (width : Usize) (aligned : FracAligned qs.val)
+  (total : (fracFlat qs.val).length = width.val)
+
+include aligned total
+private theorem fracDenomsLoop (a : Vec Four) (i : Usize) (le : i.val ≤ qs.val.length)
+    (prev : a.val = fracBefore qs.val i.val) :
+    ∃ out, FracCopyPath qs width a i out (qs.val.length-i.val) (width.val-a.val.length) ∧
+      out.val = fracFlat qs.val := by
+  induction rem : qs.val.length-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = qs.val.length := by omega
+    have stop : ¬ i < Slice.len qs := Nat.not_lt.mpr eq.ge
+    rw [eq,fracBefore,List.take_length] at prev
+    have len : a.val.length = width.val := by rw [prev,total]
+    have same : Vec.len a = width := by
+      have h : (Vec.len a).val = width.val := len
+      scalar_tac
+    rw [len,Nat.sub_self]
+    refine ⟨a,.stop ?_,prev⟩
+    simp only [fracFlatBody,lanes.fractions.denominators_loop0.body,ite_eq_right stop,same,ite_true]
+  | succ k ih =>
+    have lt : i.val < qs.val.length := by omega
+    let d := qs.val[i.val]
+    have cap : qs.val.length ≤ Usize.max := qs.property
+    have space : width.val ≤ Usize.max := by scalar_tac
+    have fits : a.val.length + d.denominators.val.length ≤ width.val := by
+      rw [prev,← total]
+      exact fracFits lt
+    have loc : d.start.val = a.val.length := by rw [prev]; exact aligned _ lt
+    have same : d.start = Vec.len a := by
+      have h : d.start.val = (Vec.len a).val := loc
+      scalar_tac
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec qs i lt)
+    obtain ⟨j,ej,vj⟩ := writerSucc i (by omega)
+    obtain ⟨w,sub,vw,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := width) (y := Vec.len a)
+      (by change a.val.length ≤ _; omega))
+    change w.val = width.val - a.val.length at vw
+    have room : ¬ Vec.len d.denominators > w :=
+      Nat.not_lt.mpr (show d.denominators.val.length ≤ w.val by omega)
+    obtain ⟨b,copy,vb⟩ := fracCopy d.denominators a 0#usize (Nat.zero_le _) (fits.trans space)
+    change b.val = a.val ++ d.denominators.val at vb
+    have run : lanes.fractions.denominators_loop0_loop0 a d.denominators 0#usize = ok b :=
+      copy.run
+    have post : b.val = fracBefore qs.val j.val := by rw [vb,prev,vj,fracExtend lt]; rfl
+    obtain ⟨out,path,final⟩ := ih b j (by omega) post (by omega)
+    have len := congrArg List.length vb
+    rw [List.length_append] at len
+    rw [show width.val-a.val.length =
+      d.denominators.val.length+(width.val-b.val.length) by omega]
+    refine ⟨out,.more (d := d) read copy ?_ path,final⟩
+    change Slice.index_usize qs i = ok d at read
+    simp only [fracFlatBody,lanes.fractions.denominators_loop0.body,
+      ite_eq_left (show i < Slice.len qs from lt),read,same,bne_self_eq_false,Bool.false_eq_true,
+      ite_false,sub,ite_eq_right room,run,ej,bind_tc_ok]
+
+theorem fractionDenominatorsExact :
+    ∃ out, lanes.fractions.denominators qs width = ok (some out) ∧
+      FracCopyPath qs width (Vec.new _) 0#usize out qs.val.length width.val ∧
+      out.val = fracFlat qs.val := by
+  obtain ⟨out,path,vals⟩ := fracDenomsLoop qs width aligned total (Vec.new _) 0#usize
+    (Nat.zero_le _) rfl
+  exact ⟨out,(path.outer qs width).run,path,vals⟩
+
+end
+end v13_kernel

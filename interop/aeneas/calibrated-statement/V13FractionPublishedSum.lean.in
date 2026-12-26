@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+
+variable {b : U128} {retry : U64} {first : T} {flags : Fin n → Bool}
+    {entropy : List Bytes32} {jobs : List (LocalTry n)}
+local notation "Tickets" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Tickets
+  entropy (Account.mk b false emptyMeter)
+
+def LocalTry.publishedBytes (job : LocalTry n) : ℕ :=
+  match job.result with
+  | none => 0
+  | some (proof,_) => (fieldsBytes proof.fields).length
+
+def publishedBytes (history : List (LocalTry n)) := (history.map LocalTry.publishedBytes).sum
+
+theorem smallHistory (h : ∀ j ∈ jobs, SmallReturn j) :
+    publishedBytes jobs ≤ 532009 * jobs.countP LocalTry.done := by
+  induction jobs with
+  | nil => simp [publishedBytes]
+  | cons j xs ih =>
+    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp h
+    specialize ih rest
+    unfold publishedBytes at *
+    rw [List.map_cons,List.sum_cons,List.countP_cons]
+    rw [LocalTry.publishedBytes,LocalTry.done]
+    cases result : j.result with
+    | none => simpa using ih
+    | some p =>
+      obtain ⟨proof,entry⟩ := p
+      have size := first proof entry result
+      simp only [Option.isSome_some,ite_true,Nat.mul_add,Nat.mul_one]
+      omega
+end
+end v13_kernel

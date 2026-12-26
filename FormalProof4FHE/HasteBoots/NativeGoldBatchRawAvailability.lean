@@ -75,7 +75,7 @@ theorem any_failure_implies_disagreement {Cfg : Type} (dummy : Digest) (height :
     (failure_implies_availability dummy height view state failed)
 
 section Runtime
-variable {Cfg : Type} [SampleableType Digest] {ι : Type} {base : OracleSpec ι}
+variable {Cfg : Type} {ι : Type} {base : OracleSpec ι}
 
 theorem any_failure_le_charge (implBase : QueryImpl base ProbComp) (dummy : Digest) (height : Cfg → ℕ)
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) (List (View height)))

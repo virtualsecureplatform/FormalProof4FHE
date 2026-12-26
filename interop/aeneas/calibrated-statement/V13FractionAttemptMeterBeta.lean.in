@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (pkg : GatePackage) (u v : PackedWords) (matrix : Result MatrixCells)
+    (rows : Fin 4 → AuxWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+def chargedBeta : Charged (unitLimit .scalar) (Option BetaResult) :=
+  .after matrix fun cross =>
+    (chargedGateBeta live d desc 9#usize (by exact Nat.le_refl 9) input (matrixVec cross)).inspectLast
+      (ok none) fun (post,beta,n) => do
+        let total ← spent + n
+        ok (some (cross,post,beta,total))
+
+theorem chargedBetaRun :
+    (chargedBeta live d desc input spent matrix).run =
+      betaExecution live d desc 9#usize input spent matrix := by
+  simp only [chargedBeta,Charged.after,Charged.inspectLast,Charged.endWith,Charged.step,
+    Charged.reserve,Charged.liftRun,chargedGateBetaRun live d desc 9#usize
+      (by exact Nat.le_refl 9),betaExecution]
+  apply stepEq
+  intro cross _
+  apply stepEq
+  rintro (_|⟨post,beta,n⟩) _ <;> rfl
+
+def chargedMatrix : Charged (unitLimit .scalar) (Option OpenResult) :=
+  (chargedBeta live d desc pkg.body.post pkg.body.trials
+    (lanes.matrix_cross (rows 0) (rows 1) (rows 2) (rows 3) u br ks v)).inspectLast (ok none)
+    fun (x,post,beta,total) => do
+      if post.val.length ≠ 39406 then return none
+      ok (some ⟨pkg,u,v,x,post,beta,total⟩)
+
+theorem chargedMatrixRun :
+    (chargedMatrix live d desc pkg u v rows br ks).run =
+      matrixOpen live d desc pkg rows br ks u v := by
+  simp only [chargedMatrix,Charged.inspectLast,Charged.endWith,Charged.step,
+    Charged.reserve,Charged.liftRun,chargedBetaRun,matrixOpen,finishOpen]
+  apply stepEq
+  rintro (_|⟨x,post,beta,total⟩) _ <;> rfl
+end
+end v13_kernel

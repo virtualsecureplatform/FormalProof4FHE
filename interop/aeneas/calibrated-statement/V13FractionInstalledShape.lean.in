@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirMultiProof (extValue)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestGkrFrames (wires)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m)
+
+open WhirTopFraction (cells left right)
+variable (out : FracResponse) (rep : InstalledData c out)
+local notation "B" => installedView out
+
+variable (size depth : Usize) (width : size.val = slots s.keys) (len : depth.val = s.layers)
+include width len rep
+theorem installedShapeLoop (i : Usize) (le : i.val ≤ depth.val) :
+    WriterLoop (lanes.installed.shape_loop.body (B).layers size depth) i true (depth.val-i.val) := by
+  generalize dist : depth.val-i.val = n
+  induction n generalizing i with
+  | zero =>
+    have stop : ¬ i < depth := by change ¬ i.val < depth.val; omega
+    exact .stop (by simp only [lanes.installed.shape_loop.body,ite_eq_right stop])
+  | succ n ih =>
+    have lt : i.val < depth.val := by omega
+    let j : Index s := ⟨i.val,by omega⟩
+    obtain ⟨l,read,h,_⟩ := installedLayer c out rep j i rfl
+    have sizeEq : l.children.len = size := UScalar.eq_of_val_eq (h.trans width.symm)
+    obtain ⟨u,hu,vu⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val + 1 ≤ _; exact lt.trans_le (by scalar_tac)))
+    change u.val = i.val + 1 at vu
+    refine .more ?_ (ih u (by omega) (by omega))
+    simp only [lanes.installed.shape_loop.body,ite_eq_left (show i < depth from lt),
+      read,sizeEq,bne_self_eq_false,Bool.false_eq_true,ite_false,hu,bind_tc_ok]
+
+theorem installedShape : lanes.installed.shape B size depth = ok true ∧
+    WriterLoop (lanes.installed.shape_loop.body (B).layers size depth) 0#usize true s.layers := by
+  have path := installedShapeLoop c out rep size depth width len 0#usize (Nat.zero_le _)
+  have go : lanes.installed.shape_loop (B).layers size depth 0#usize = ok true := path.run
+  obtain ⟨sh,_⟩ := rep.header
+  have e : (B).evals.len = size := UScalar.eq_of_val_eq (sh.evals.trans width.symm)
+  have f : (B).sums.len = size := UScalar.eq_of_val_eq (sh.sums.trans width.symm)
+  have g : (B).dens.len = size := UScalar.eq_of_val_eq (sh.dens.trans width.symm)
+  have h : (B).invs.len = size := UScalar.eq_of_val_eq (sh.invs.trans width.symm)
+  have k : (B).layers.len = depth := UScalar.eq_of_val_eq (rep.count.trans len.symm)
+  constructor
+  · simp only [lanes.installed.shape,e,f,g,h,k,bne_self_eq_false,Bool.false_eq_true,ite_false,go]
+  · rw [← len]; exact path
+
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+theorem wireEncodeBody (b : body.Body)
+    (fit : (bodyBytes (bodyRep.read b)).length ≤ Usize.max) :
+    ∃ out, transport.encode_body b = ok out ∧
+      CountedSize (transport.body_size b) out.val.length ∧
+      transport.complete boundedStore (Vec.deref out) = ok (some b) := by
+  obtain ⟨n,en,vn⟩ := wireBodySize b fit
+  obtain ⟨out,run,bytes⟩ := wireEmitBody b n fit
+  have len := congrArg List.length bytes
+  rw [octets,List.length_map] at len
+  refine ⟨out,?_,⟨n,en,vn.trans len.symm⟩,((wireComplete boundedStoreEmpty _).some b).mpr bytes⟩
+  simp only [transport.encode_body,en,bind_tc_ok,run]
+
+theorem wireEncodeFields (v : body.Fields) (fit : (fieldsBytes v).length ≤ Usize.max) :
+    ∃ out, transport.encode_fields v = ok out ∧
+      out.isSome = (decodeAll (octets v.prefix.val)).isSome ∧
+      ∀ w, out = some w → octets w.val = fieldsBytes v ∧
+        CountedSize (transport.fields_size v) w.val.length := by
+  obtain ⟨n,en,vn⟩ := wireFieldsSize v fit
+  obtain ⟨o,run,test,bytes⟩ := wireSerialize v n fit
+  refine ⟨o,?_,test,?_⟩
+  · simp only [transport.encode_fields,en,bind_tc_ok,run]
+  · intro w hit
+    have len := congrArg List.length (bytes w hit)
+    rw [octets,List.length_map] at len
+    exact ⟨bytes w hit,n,en,vn.trans len.symm⟩
+
+variable {v : body.Fields} {plan : WhirHonestStreamDesign.Request}
+    {price : SenderBill} {ids : WhirHonestChain.Nonces} {trials : ℕ}
+
+theorem PayloadCost.send (h : PayloadCost v plan price ids trials) (out : OutputWords) :
+    ∃ data, transport.encode_fields v = ok (some data) ∧
+      CountedSize (transport.fields_size v) data.val.length ∧
+      ProperTransfer (Vec.deref data) v ∧
+      transport.response out (Vec.deref v.prefix) out (Vec.deref data) = ok (some v.body) := by
+  have room : 532009 ≤ Usize.max := by scalar_tac
+  obtain ⟨n,en,vn⟩ := wireFieldsSize v (h.size.2.trans room)
+  obtain ⟨data,run,proper,hit⟩ := h.transfer n out
+  have len := congrArg List.length proper.2
+  rw [octets,List.length_map] at len
+  refine ⟨data,?_,⟨n,en,vn.trans len.symm⟩,proper,hit⟩
+  simp only [transport.encode_fields,en,bind_tc_ok,run]
+
+end
+end v13_kernel

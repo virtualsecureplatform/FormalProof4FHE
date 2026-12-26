@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed)
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+/-- A direct operation, a failed reservation, or an enabled
+cache. The selection can differ for every occurrence. -/
+abbrev CacheSelection := Input → Log → Option Bool
+
+def selectCache (choose : CacheSelection) (xs : Log) : Observation → Option Bool
+  | .start msg => choose msg xs
+  | _ => none
+
+inductive SpongeSpec.Path (state : H) (pre : Input) (choose : CacheSelection) :
+    PrefixCache H → Log → PrefixCache H → Prop
+  | nil (x) : Path state pre choose x [] x
+  | direct {x y e xs} (skip : selectCache choose xs e = none)
+      (tail : Path state pre choose x xs y) :
+      Path state pre choose x (e::xs) y
+  | request {x y z msg xs enabled} (use : choose msg xs = some enabled)
+      (s : Slice U8) (bytes : octets s.val = msg)
+      (step : spec.Step ops state pre x s enabled y)
+      (tail : Path state pre choose y xs z) :
+      Path state pre choose x (.start msg :: xs) z
+
+theorem SpongeSpec.Path.budget {choose : CacheSelection} {x y : PrefixCache H} {l : Log}
+    (path : spec.Path ops state pre choose x l y) : CacheBudget x l y := by
+  induction path with
+  | nil => exact ⟨le_rfl,le_rfl,le_rfl⟩
+  | @direct x y e xs _ _ ih =>
+    have h : WhirNativeFractionMeter.start e ≤ rate e := by cases e <;> simp [WhirNativeFractionMeter.start,rate]
+    obtain ⟨a,b,c⟩ := ih
+    refine ⟨a,?_,?_⟩
+    · change y.compared.val ≤ x.compared.val + (input e + absorbed xs)
+      omega
+    · change y.blocks.val + (WhirNativeFractionMeter.start e + starts xs) ≤
+        x.blocks.val + (rate e + rateBlocks xs)
+      omega
+  | @request x y z msg xs enabled _ s bytes step _ ih =>
+    have len := congrArg List.length bytes
+    simp only [octets,List.length_map] at len
+    obtain ⟨u,v,p⟩ := step.budget ops spec
+    obtain ⟨i,j,k⟩ := ih
+    refine ⟨by omega,?_,?_⟩
+    · change z.compared.val ≤ x.compared.val + (msg.length + absorbed xs)
+      omega
+    · change z.blocks.val + (1 + starts xs) ≤
+        x.blocks.val + (1+(42+msg.length)/136 + rateBlocks xs)
+      omega
+
+end
+end v13_kernel

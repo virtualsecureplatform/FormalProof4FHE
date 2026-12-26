@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+variable (n w : Usize) (f a : ℕ → K) (z : K) (base : Bool)
+  (small : n.val ≤ 8192) (bound : w.val ≤ 4096) (legit : BasePoint base z)
+
+variable (p : K) (d : ℕ)
+
+structure ShiftOneWork (v y : PackedWords) : Prop where
+  execute : lanes.opening.shift_one v n (bankCell p) (bankCell z) base = ok y
+  steps : ∃ start full, Array.update v 8192#usize (bankCell p) = ok start ∧
+    ShiftLayers n base (start,bankCell z,1#usize) full d (n.val-1) (d-1) ∧
+    WriterLoop (addWeightBody n) (full,0#usize) y n.val
+  values : sumCells y (fun j => f j + shiftTerm p z d j) n.val
+
+include small legit in
+theorem shiftOne (size : n.val = 2^d) (v : PackedWords) (good : sumCells v f n.val) :
+    ∃ y, ShiftOneWork n f z base p d v y := by
+  obtain ⟨start,write,atI,other⟩ := sumWrite v 8192#usize (by decide) (bankCell p)
+  have ready : ShiftTable n f z p 0 start := by
+    constructor
+    · intro j hj
+      exact other j (by omega) (by change 8192 ≠ j.val; omega) _ (good j hj)
+    · intro j lo hi
+      rw [pow_zero] at hi
+      have eq : j = 8192#usize := UScalar.eq_of_val_eq (by change j.val = 8192; omega)
+      rw [eq,shiftTerm,table,mul_one]
+      exact atI
+  obtain ⟨full,grow,rows⟩ := growWeights n f z base small legit p d d size 0
+    (Nat.zero_add _) 1#usize rfl start ready
+  rw [pow_zero,pow_one] at grow
+  have beginAdd : AddingWeights n f (shiftTerm p z d) full (0#usize).val := by
+    rw [show (0#usize).val = 0 by rfl]
+    refine ⟨?_,?_,?_⟩
+    · intro j hj; omega
+    · intro j _ hj
+      rw [Nat.sub_zero]
+      exact rows.active j (by omega)
+    · rw [size]
+      exact rows.scaled
+  obtain ⟨y,add,finish⟩ := addWeightLoop n f _ small n.val full 0#usize (Nat.zero_add _) beginAdd
+  have layers : lanes.opening.shift_one_loop start n (bankCell z) base 1#usize = ok full :=
+    (grow.path n base).run
+  have accumulate : lanes.opening.add_weights full n = ok y := add.run
+  refine ⟨y,?_,⟨start,full,write,grow,add⟩,finish⟩
+  simp only [lanes.opening.shift_one,write,layers,bind_tc_ok,accumulate]
+
+end
+end v13_kernel

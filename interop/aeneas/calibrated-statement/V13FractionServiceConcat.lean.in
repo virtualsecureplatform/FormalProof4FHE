@@ -1,0 +1,108 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open SessionEvent (price responses runs attempts proofs simple sender searches draws payloadSize)
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+
+variable {a y : Sessions n} {credit rem : U128} {l : List (SessionEvent n)} {k : ℕ}
+local notation "Verified" => SessionHistory c a credit l y rem k
+local notation "Reports" => List.flatMap SessionEvent.responses l
+local notation "Simple" => sessionSum SessionEvent.simple l
+local notation "AllAttempts" => sessionSum SessionEvent.attempts l
+
+theorem SessionHistory.append (h : Verified) {w : Sessions n} {last : U128}
+    {tail : List (SessionEvent n)} {j : ℕ} (endRun : SessionHistory c y rem tail w last j) :
+    SessionHistory c a credit (l ++ tail) w last (k+j) := by
+  induction h with
+  | nil => rw [Nat.zero_add,List.nil_append]; exact endRun
+  | cons step _ ih =>
+    rw [Nat.add_assoc,List.cons_append]
+    exact .cons step (ih endRun)
+
+def SessionEvent.rawSent : SessionEvent n → ℕ
+  | .prefixRead x .. => x.length
+  | _ => 0
+
+def SessionEvent.rawReceived : SessionEvent n → ℕ
+  | .prefixRead _ len _ => len
+  | _ => 0
+
+def SessionEvent.rawReads : SessionEvent n → ℕ
+  | .prefixRead .. => 1
+  | _ => 0
+
+def SessionEvent.returned : SessionEvent n → Input
+  | .prefixRead _ _ data => data
+  | _ => []
+
+def SessionEvent.rawBlocks : SessionEvent n → ℕ
+  | .prefixRead x len _ => 1 + x.length / 136 + (len-1) / 136
+  | _ => 0
+
+theorem SessionStep.shared {e : SessionEvent n} (h : SessionStep c a credit e y rem) :
+    e.returned.length = e.rawReceived ∧
+    136 * e.rawBlocks ≤ 136 * e.rawReads + e.rawSent + e.rawReceived := by
+  cases h with
+  | remote | prepared => exact ⟨rfl,le_rfl⟩
+  | prefixRead msg len =>
+    simp only [SessionEvent.returned,bytes_length,SessionEvent.rawReceived,
+      SessionEvent.rawSent,SessionEvent.rawBlocks,SessionEvent.rawReads,true_and]
+    omega
+
+theorem SessionHistory.shared (h : Verified) :
+    (l.flatMap SessionEvent.returned).length = sessionSum SessionEvent.rawReceived l ∧
+    136 * sessionSum SessionEvent.rawBlocks l ≤ 136 * sessionSum SessionEvent.rawReads l +
+      sessionSum SessionEvent.rawSent l + sessionSum SessionEvent.rawReceived l := by
+  induction h with
+  | nil => exact ⟨rfl,le_rfl⟩
+  | cons step _ ih =>
+    obtain ⟨same,le⟩ := SessionStep.shared c step
+    simp only [List.flatMap_cons,List.length_append,sessionCons]
+    omega
+
+end
+end v13_kernel

@@ -68,6 +68,8 @@ noncomputable def copyAdvantage {Ω : Type} [Fintype Ω] (F : System k → Bool)
     (noise : Ω → (NoiseT)) :=
   𝔼 x : VectorT, 𝔼 s : Secret k, 𝔼 r, copyMean k F x s (noise r)
 
+attribute [local irreducible] cutRisk copyAdvantage copyMean
+
 theorem copy_advantage_lower {Ω : Type} [Fintype Ω] [Nonempty Ω] (hk : 1 ≤ k)
     (F : System k → Bool) (b : ℕ) (hr : 8 * cutRisk k F b < 1)
     (noise : Ω → (NoiseT)) (he : ∀ r i, (mag (noise r i)).natAbs ≤ b) :
@@ -107,6 +109,6 @@ theorem circular_of_decoupling (hl : Hard dimension)
     ((hh Q).and_eventually (hQ.and (ht.and (eventually_ge_atTop 1)))).exists
   obtain ⟨m,noise,hb,ha⟩ := hs F hF
   norm_num at he
-  exact (copy_advantage_lower i hk F (Q.eval i) (by linarith) noise hb).not_ge ha
+  exact (copy_advantage_lower i hk F (Q.eval i) (by linarith only [hr,he]) noise hb).not_ge ha
 
 end FormalProof4FHE.LWE.GSWOneCircular.StoredParity.Circuit.Correction.Worst.Padding

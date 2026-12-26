@@ -1,0 +1,41 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+theorem debitShiftRank :
+    CountDown (debitShift live test d desc fuel cap table y) (fun x => x.2.1.val) where
+  less := by
+    rintro ⟨buf,m,t⟩ next h
+    rw [debitShiftRun,live_shift_loop.body] at h
+    split at h
+    · rename_i pos
+      obtain ⟨label,_,rest⟩ := (returnedBind ..).mp h
+      obtain ⟨_|⟨post,z,n⟩,_,rest⟩ := (returnedBind ..).mp rest
+      · cases rest
+      obtain ⟨cost,_,rest⟩ := (returnedBind ..).mp rest
+      obtain ⟨_|val,_,rest⟩ := (returnedBind ..).mp rest
+      · obtain ⟨l,take,eq,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := m) (y := 1#usize)
+          (by scalar_tac))
+        dsimp only at rest
+        rw [take,bind_tc_ok] at rest
+        cases rest
+        dsimp only
+        scalar_tac
+      · cases rest
+    · cases h
+  endTest := by
+    rintro ⟨buf,m,t⟩ z empty run
+    have no : ¬m > 0#usize := by dsimp only at empty; scalar_tac
+    simp only [debitShift,Charged.branch,ite_eq_right no,Charged.liftRun,
+      bind_tc_ok] at run ⊢
+    rw [← Result.ok.inj run]
+
+end
+end v13_kernel

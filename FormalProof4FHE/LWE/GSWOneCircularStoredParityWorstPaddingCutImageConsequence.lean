@@ -96,6 +96,8 @@ theorem affine_rate_bound (hl : Hard dimension) (J : Polynomial ℕ) :
     exact Nat.mul_le_mul_left _ (Nat.le_self_pow (by decide) _)
   omega
 
+attribute [local irreducible] coarseLoss affineRate
+
 theorem circular_of_affine_rate (hl : Hard dimension)
     (h : ∀ J : Polynomial ℕ, ∃ R : Polynomial ℕ, ∀ᶠ i in atTop,
       ∀ g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Secret i,

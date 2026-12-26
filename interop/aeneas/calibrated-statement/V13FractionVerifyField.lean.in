@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+/-- The unit argument is Rust's zero-sized Arithmetic object. The source
+check pins the forwarding calls. All three targets are extracted. -/
+def whirField : WhirField Unit where
+  add _ := lanes.gate_add
+  sub _ := lanes.gate_difference
+  mac _ := lanes.gate_product
+
+theorem whirSame (a b : Four) :
+    whir_same a b = ok (decide (a = b)) := by
+  simp only [whir_same,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,bind_tc_ok]
+  split_ifs <;> simp_all only [onlineFourEq,true_and,false_and,decide_false]
+
+theorem whirEqual (x y : K) :
+    whir_same (bankCell x) (bankCell y) = ok (decide (x=y)) := by
+  have h : bankCell x = bankCell y ↔ x = y :=
+    ⟨fun eq => by rw [← decodeGateWord x,eq,decodeGateWord],fun eq => by rw [eq]⟩
+  simp only [whirSame,h]
+
+def quadCell (a : QuadCells) (i : Fin 3) := getArray id a i
+
+theorem quadAccess (a : QuadCells) (i : Usize) (j : Fin 3) (eq : i.val = j.val) :
+    Array.index_usize a i = ok (quadCell a j) := by
+  obtain ⟨x,run,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i
+    (by rw [Array.length,Array.length_eq,eq]; exact j.isLt))
+  rw [run]
+  simp only [quadCell,getArray,id,eq]
+
+theorem quadRaw (a : QuadCells) (i : Fin 3) :
+    fromColumn (quadCell a i) = values (polyRep.read a) i := rfl
+
+theorem quadCheck (a : QuadCells) (sigma : K) :
+    whir_endpoints whirField () a (bankCell sigma) =
+      ok (decide (boolean (values (polyRep.read a)) = sigma)) := by
+  simp only [whir_endpoints,whirField,quadAccess _ 0#usize 0 rfl,quadAccess _ 1#usize 1 rfl,
+    quadAccess _ 2#usize 2 rfl,bind_tc_ok,gateAddExact,decodeGateWord,quadRaw,whirEqual,boolean]
+  rfl
+
+theorem evalCheck (a : QuadCells) (alpha : K) :
+    whir_horner whirField () a (bankCell alpha) =
+      ok (bankCell (horner (values (polyRep.read a)) alpha)) := by
+  simp only [whir_horner,whirField,quadAccess _ 0#usize 0 rfl,quadAccess _ 1#usize 1 rfl,
+    quadAccess _ 2#usize 2 rfl,bind_tc_ok,gateProductExact,decodeGateWord,quadRaw,horner]
+  rw [add_comm (values (polyRep.read a) 0),add_comm (values (polyRep.read a) 1)]
+
+end
+end v13_kernel

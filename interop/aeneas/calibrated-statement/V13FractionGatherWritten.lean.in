@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+def CopiedCells (v : Slice U64) (n : ℕ) :=
+  ∀ k : Usize, k.val < n → ∃ x, ops.read source row k = ok x ∧ v.val[k.val]? = some x
+
+theorem CopiedCells.set {v : Slice U64} {i : Usize} {x : U64}
+    (h : CopiedCells ops source row v i.val)
+    (room : i.val < v.val.length) (result : ops.read source row i = ok x) :
+    CopiedCells ops source row (v.set i x) (i.val+1) := by
+  intro k small
+  rw [Slice.set_val_eq]
+  by_cases eq : i.val = k.val
+  · have same := UScalar.eq_of_val_eq eq
+    subst k
+    exact ⟨x,result,List.getElem?_set_self room⟩
+  obtain ⟨z,read,atK⟩ := h k (by omega)
+  exact ⟨z,read,(List.getElem?_set_ne eq).trans atK⟩
+
+theorem CopiedCells.unique {v u : Slice U64}
+    (h : CopiedCells ops source row v d) (g : CopiedCells ops source row u d)
+    (len : v.val.length = d) (size : u.val.length = d) : v = u := by
+  apply Subtype.ext
+  refine List.ext_getElem (len.trans size.symm) ?_
+  intro k hv hu
+  let j : Usize := Usize.ofNatCore k (by
+    have limit : v.val.length ≤ Usize.max := v.property
+    exact Nat.lt_trans hv (Nat.lt_of_le_of_lt limit (by scalar_tac)))
+  have pos : j.val = k := Usize.ofNatCore_val_eq _
+  obtain ⟨x,rx,vx⟩ := h j (by omega)
+  obtain ⟨y,ry,uy⟩ := g j (by omega)
+  rw [pos,List.getElem?_eq_getElem hv] at vx
+  rw [pos,List.getElem?_eq_getElem hu] at uy
+  exact (Option.some.inj vx).trans ((Result.ok.inj (rx.symm.trans ry)).trans (Option.some.inj uy).symm)
+
+end
+end v13_kernel

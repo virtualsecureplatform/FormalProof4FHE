@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+def productWord : product.Word U64 where
+  canonical := gold_arithmetic.to_canonical_u64
+  small := Result.ok
+  plus_product := lanes.lane_mac
+
+def digitBody (src : Slice U64) (bits level : Usize) : ProductBody :=
+  fun (a,t) => product.decompose_loop.body productWord src bits level a t
+
+theorem digitScan (bits level : Usize) (old : Polynomial) (read : ProductRow input p)
+    (shape : (bits.val = 8 ∧ level.val < 8) ∨ (bits.val = 5 ∧ level.val < 13)) :
+    ProductScan (digitBody input bits level) old (laneDigit p bits level) := by
+  constructor
+  · intro a t done
+    simp only [digitBody,product.decompose_loop.body,ite_eq_right (show ¬t < 1024#usize by scalar_tac)]
+  intro a t k atK prior
+  obtain ⟨x,src,_,val⟩ := read.read atK
+  obtain ⟨y,acc,same,_⟩ := prior.read atK
+  obtain ⟨z,call,_⟩ := gadgetExact (encodeWord (p k)) bits level (p k)
+    (by rw [encodeWord,U64.ofNatCore_val_eq]) shape
+  have value : laneField z = laneDigit p bits level k := by rw [laneDigit,call]; rfl
+  obtain ⟨edit,rep⟩ := prior.write atK value
+  obtain ⟨u,next,pos⟩ := productNext atK
+  refine ⟨a.set t z,u,?_,pos,by rwa [pos]⟩
+  simp only [digitBody,product.decompose_loop.body,productWord,ite_eq_left (show t < 1024#usize by
+    scalar_tac),src,canonicalLane,val,call,Slice.index_mut_usize,acc,same,edit,next,bind_tc_ok]
+
+theorem decomposeWritten (bits level : Usize) (read : ProductRow input p)
+    (shape : (bits.val = 8 ∧ level.val < 8) ∨ (bits.val = 5 ∧ level.val < 13))
+    (scratch : digit.val.length = 1024) :
+    ∃ d, product.decompose productWord input bits level digit = ok d ∧
+      WriterLoop (digitBody input bits level) (digit,0#usize) d 1024 ∧
+      ProductRow d (laneDigit p bits level) :=
+  (digitScan bits level (rowValue digit) read shape).run (productRowOfLength scratch)
+
+end
+end v13_kernel

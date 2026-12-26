@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+
+variable {b : U128} {retry : U64} {first : T} {flags : Fin n → Bool}
+    {entropy : List Bytes32} {jobs : List (LocalTry n)}
+local notation "Tickets" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+local notation "Initial" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant) Tickets
+  entropy (Account.mk b false emptyMeter)
+
+theorem CacheBinding.occupied (h : CacheBinding c v db) :
+    v13_kernel.occupied db ≤ v13_kernel.occupied v := by
+  unfold v13_kernel.occupied activeCount
+  apply Finset.sum_le_sum
+  intro i _
+  change (db i).isSome.toNat ≤ (v i).isSome.toNat
+  cases saved : db i with
+  | none => exact Nat.zero_le _
+  | some e =>
+    obtain ⟨_,_,_,_,atSlot,_⟩ := h i e saved
+    rw [atSlot]
+    exact le_rfl
+
+theorem CacheAt.limit (h : CacheAt c mem v) (book : ClientBook c.small b mem.client flags) :
+    occupied (Active mem.installed) ≤ mem.client.account.work.installations.val := by
+  obtain ⟨slots,eq,funded⟩ := book
+  have same : slots = v := List.ofFn_injective
+    (congrArg (fun q : Slice Stored => q.val) (eq.symm.trans h.exactSlots))
+  rw [← funded.exactCount,same]
+  exact h.bound.occupied c
+end
+end v13_kernel

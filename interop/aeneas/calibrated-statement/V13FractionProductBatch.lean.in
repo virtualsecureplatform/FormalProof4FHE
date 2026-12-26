@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+variable (e : ProductEngine built cpu)
+    (t : Trusted) (key : Key) (pair : Pair) (buf : ProductScratch)
+
+/-- Each entry records an invocation of the outer loop and all
+its inner receipts. The two scratch endpoints allow concatenation. -/
+inductive ProductBatch (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) : ProductScratch → ProductScratch → List ℕ → Prop where
+  | nil (d) : ProductBatch built cpu e d d []
+  | cons {d mid last costs layout value}
+      (receipt : ProductRun built cpu e layout d mid value)
+      (tail : ProductBatch built cpu e mid last costs) :
+    ProductBatch built cpu e d last (layout.size::costs)
+
+variable {is : List (Fin 728)} {x : SavedState} {mid last : ProductScratch} {ns : List ℕ}
+
+theorem ProductChain.count (chain : ProductChain built cpu e key pair is x buf mid)
+    (finish : ProductBatch built cpu e mid last ns) :
+    ProductBatch built cpu e buf last (List.replicate is.length 16 ++ ns) := by
+  induction chain with
+  | nil => exact finish
+  | @step i rest x a b c one _ ih =>
+    rw [List.length_cons,List.replicate_succ,List.cons_append]
+    exact ProductBatch.cons (layout := blindLayout (key.blind i) (productDelta pair x.1 i))
+      one (ih finish)
+
+theorem ProductCalls.batch (calls : ProductCalls built cpu e key pair buf) :
+    ∃ endBuf, ProductBatch built cpu e buf endBuf (List.replicate 728 16 ++ [13]) := by
+  obtain ⟨mid,last,chain,finish⟩ := calls.sequenced
+  have stop : ProductBatch built cpu e mid last [13] :=
+    ProductBatch.cons (layout := switchingLayout key.switching
+      ((capturedTrace built cpu key pair).1 false)) finish (.nil last)
+  have all := chain.count built cpu e key pair buf stop
+  rw [List.length_finRange] at all
+  exact ⟨_,all⟩
+
+def invocationCost (ns : List ℕ) :=
+  (ns.sum,2 * ns.length,2 * 1024 * ns.sum)
+
+theorem invocationCostActual :
+    invocationCost (List.replicate 728 16 ++ [13]) = (transformWork 728).2 := by
+  rw [invocationCost,List.length_append,List.length_replicate,List.sum_append,List.sum_replicate]
+  rfl
+
+end
+end v13_kernel

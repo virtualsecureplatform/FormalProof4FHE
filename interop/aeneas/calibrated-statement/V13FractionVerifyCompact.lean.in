@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+theorem compactLoop (pending : RemainingWords a xs i) (size : s.val = 2^(6+xs.length))
+    (good : sumCells v f s.val) :
+    ∃ y, CompactBill a (v,s,i) y xs.length (s.val-64) ∧ sumCells y (folds xs f) 64 := by
+  induction xs generalizing i f v s with
+  | nil =>
+    have stop : ¬ i < 9#usize :=
+      Nat.not_lt.mpr (show 9 ≤ i.val from pending.1.ge)
+    have sz : s.val = 64 := size
+    rw [sz] at good ⊢
+    refine ⟨v,.stop ?_,good⟩
+    simp only [compactBody,whir_compact_loop.body,ite_eq_right stop]
+  | cons x xs ih =>
+    obtain ⟨j,lt,atI,inc,tail⟩ := pending.head
+    rw [List.length_cons,← Nat.add_assoc,pow_succ,Nat.mul_comm] at size
+    obtain ⟨n,_,half,hn⟩ := oodHalf s _ size
+    have len := pending.1
+    rw [List.length_cons] at len
+    have eq : s.val = 2*n.val := by rw [hn];exact size
+    have bound : n.val ≤ 16384 := by
+      rw [hn]
+      exact Nat.pow_le_pow_right (by decide : 0 < 2) (by omega : 6+xs.length ≤ 14)
+    have base : 64 ≤ n.val := by
+      rw [hn]
+      exact Nat.pow_le_pow_right (by decide : 0 < 2) (by omega : 6 ≤ 6+xs.length)
+    rw [eq] at good
+    obtain ⟨row,paid⟩ := bindSum n f x v bound good
+    obtain ⟨y,bill,final⟩ := ih j (fold f x) row n tail hn paid.cells
+    rw [show s.val - 64 = n.val + (n.val - 64) by omega]
+    refine ⟨y,.more ?_ paid bill,final⟩
+    simp only [compactBody,whir_compact_loop.body,ite_eq_left lt,half,atI,verifyWeights,
+      paid.run,inc,bind_tc_ok,ite_true]
+
+theorem compactExact (data : a.val = xs.map bankCell) (good : sumCells v f 32768) :
+    ∃ y, whir_compact verifyWeights () v a = ok (true,y) ∧
+      CompactBill a (v,32768#usize,0#usize) y 9 32704 ∧
+      sumCells y (compact xs (2^15) f) 64 := by
+  have len : xs.length = 9 := by rw [← List.length_map (f := bankCell),← data,Array.length_eq];rfl
+  have start : RemainingWords a xs 0#usize := ⟨by rw [len];rfl,data⟩
+  obtain ⟨y,bill,rep⟩ := compactLoop a xs 0#usize f v 32768#usize start (by rw [len];rfl) good
+  rw [len] at bill
+  refine ⟨y,bill.runs.run,bill,?_⟩
+  intro i lt
+  have eq := WhirFinalWeights.compact_eq xs 6 f i.val lt
+  rw [len] at eq
+  exact (rep i lt).trans (congrArg (fun z => Result.ok (bankCell z)) eq.symm)
+
+end
+end v13_kernel

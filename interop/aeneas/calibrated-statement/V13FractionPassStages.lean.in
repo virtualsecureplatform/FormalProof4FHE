@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+variable {A M B : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B))
+  (a : A) (m : M) (v : RecordedRows) (x : SharedColumn)
+  (f : RetainedFinal) (out : B)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Methods" => packedDriver w tmp dst initial publish
+
+/-- Composition of all eight calls starting at the initial sumcheck fold. -/
+def ThroughRounds :=
+  ∃ ch root point nonce reply shifted tail,
+    checkPacked e src shape1 = ok (some ch) ∧
+    rootPacked e w shape1 ch = ok root ∧
+    pointPacked e shape1 root = ok (some point) ∧
+    noncePacked e point = ok (some nonce) ∧
+    replyPacked e shape1 nonce = ok (some reply) ∧
+    shiftPacked e shape1 reply = ok (some shifted) ∧
+    remainingPacked e w shifted = ok (some tail) ∧
+    finishPacked e tail = ok (some f)
+
+theorem stageDriver (recorded : initial a = ok (some (v,m)))
+    (openAt : ThroughMix w tmp dst v (x,src))
+    (whir : ThroughRounds Engine w src f)
+    (sent : publish (x,f) m = ok (some out)) :
+    control.attempt Methods a = ok (some out) := by
+  obtain ⟨job,mid,proof,o,b,c,u,i,j,k,h,l,n,r,s⟩ := openAt
+  obtain ⟨ch,root,point,nonce,rep,first,tail,checks,tree,ood,mine,draw,shift,more,last⟩ := whir
+  apply (proofStepsExact Methods a out).mpr
+  refine ⟨proof,m,(x,ch),m,(x,f),⟨v,job,mid,recorded,i,j,k⟩,?_,?_,sent⟩
+  · refine ⟨o,b,c,u,(x,src),?_,l,n,r,s,carryPackedRun _ _ _ _ checks⟩
+    change openWithMode w tmp proof m = ok (some (o,m))
+    simp only [openWithMode,h,bind_tc_ok]
+    rfl
+  · refine ⟨(x,root),(x,point),(x,nonce),(x,rep),(x,first),(x,tail),?_,
+      carryPackedRun _ _ _ _ ood,carryPackedRun _ _ _ _ mine,carryPackedRun _ _ _ _ draw,
+      carryPackedRun _ _ _ _ shift,carryPackedRun _ _ _ _ more,carryPackedRun _ _ _ _ last⟩
+    cases Result.ok.inj tree
+    rfl
+
+end
+end v13_kernel

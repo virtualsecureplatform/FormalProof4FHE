@@ -59,6 +59,8 @@ local notation "Ranking" => Edge k ≃ Fin (Fintype.card (Edge k))
 variable (j : Edge k) (π : Edge k ≃ Fin (Fintype.card (Edge k)))
 
 
+attribute [local irreducible] trimGap tailScore visible
+
 theorem tail_obstruction (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ (l : Edge i)
       (g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),

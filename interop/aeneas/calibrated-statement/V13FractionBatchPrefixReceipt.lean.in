@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState) {key : Trusted}
+    {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob} {fuel : ℕ}
+    {s : BatchState} {prv final : T} {closed : Bool}
+    {log : List (MachineEntry n BatchState)}
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+structure ClientBatchReceipt (c : ServiceConfig n) (data : Slice U8)
+    (events : List (ClientEvent n)) (z : Sessions n) (t : BatchState) : Prop where
+  ordered : BatchPass data (batchBegin data).«at» t.«at» events
+  accepts : AllClientAccepts c events z
+
+theorem ClientBatchReceipt.counter (h : ClientBatchReceipt c data xs z t) :
+    t.accepted = ok t.«at».slot ∧
+    (acceptedWires xs).length = t.«at».slot.val ∧
+    ((acceptedWires xs).map (fun x => x.1.val)).Nodup := by
+  have len := h.ordered.count
+  change 0 + _ = _ at len
+  rw [Nat.zero_add] at len
+  refine ⟨rfl,len,?_⟩
+  rw [h.ordered.order]
+  exact List.nodup_range'
+
+theorem ClientBatchReceipt.slot (h : ClientBatchReceipt c data xs z t)
+    (below : i.val < t.«at».slot.val) :
+    ∃ req : Submitted,
+      ClientEvent.remote i (.Submit (.encoded req)) (.Decision true) ∈ xs ∧
+      BatchMatches data i.val req ∧ c.wireCanonical z i req := by
+  have seen : i.val ∈ (acceptedWires xs).map (fun x => x.1.val) := by
+    rw [h.ordered.order,h.counter.2.1,List.mem_range']
+    exact ⟨i.val,below,by change i.val = 0+1*i.val; omega⟩
+  obtain ⟨⟨j,msg⟩,mem,same⟩ := List.mem_map.mp seen
+  have eq : j = i := Fin.ext same
+  subst j
+  have yes := acceptedMember.mp mem
+  exact ⟨msg,yes,h.ordered.input _ mem,h.accepts _ _ yes⟩
+
+theorem ClientBatchReceipt.all (h : ClientBatchReceipt c data xs z t) (size : data.val.length = 11664*n)
+    (done : t.complete = ok true) (j : Fin n) :
+    ∃ req : Submitted, BatchMatches data j.val req ∧ c.wireCanonical z j req := by
+  have len := h.ordered.suffix.length data _
+  have eq : t.«at».rest.val.length = 0 := by
+    cases t with
+    | mk p phase =>
+      cases phase <;> simp only [BatchState.complete,core.slice.Slice.is_empty,
+        Result.ok.injEq,reduceCtorEq,decide_eq_true_eq] at done
+      · exact done
+  obtain ⟨req,_,proof⟩ := h.slot (i := j) (by omega)
+  exact ⟨req,proof⟩
+end
+end v13_kernel

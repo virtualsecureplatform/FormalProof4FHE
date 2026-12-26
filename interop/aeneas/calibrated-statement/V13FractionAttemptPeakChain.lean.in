@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+
+open WhirGateWire (ordinal scalar)
+open WhirConcreteV13Protocol (Pads)
+
+theorem inputVeil (valid : TailBound bank) (short : input.val.length ≤ 21000)
+    (kept : stageRemaining stage ≤ 13718) (count : planDraws stage ≤ 190) :
+    InputSpec (chargedVeil live bank d desc input stage source) 500000
+      (OnValue (fun x => x.1.val.length ≤ 293498)) := by
+  cases stage with
+  | Gamma r c w b k =>
+    unfold chargedVeil
+    apply InputSpec.after
+    intro row call
+    rw [stageCopy] at call
+    cases call
+    apply InputSpec.after
+    intro cross call
+    rw [stageCopy] at call
+    cases call
+    apply InputSpec.after
+    intro mid call
+    rw [stageCopy] at call
+    cases call
+    apply InputSpec.after
+    intro suffix call
+    rw [stageCopy] at call
+    cases call
+    apply InputSpec.afterSome
+    intro p run
+    apply InputSpec.reserve
+    unfold chargedChain
+    apply InputSpec.iterate _ _ _ (inputVeilStep live bank d desc valid)
+    unfold VeilPlan.new at run
+    dsimp only at run
+    split at run
+    · cases run
+    cases run
+    change input.val.length + stageRemaining (.Gamma r c w b k) +
+      1362*planDraws (.Gamma r c w b k) ≤ 293498
+    omega
+  | Beta | Rows | Second | Done => exact .exit _
+end
+end v13_kernel

@@ -271,16 +271,16 @@ theorem concentration (hl : Hard cubic) (hd : Small D P) (j : ℕ) :
       separated _ _ _ _ _ X W hd' h) (he.trans ?_)
     linarith
 
-/-- The entire sampled square is tested. There is no selection of a
-principal subset, and cancellation across secrets is preserved. -/
-theorem circular_iff (hl : Hard cubic) (hd : Small D P) :
-    negligible (fun k ↦ ENNReal.ofReal
-      (advantage (native k) (dimension k) (publicSamples k) (fresh k) (D k))) ↔
-    ∀ j, ∀ᶠ k in Filter.atTop, 1/2 ≤ chance D U j k := by
+private theorem test_decay (a : ℕ → ℝ) (C : ℕ → ℕ → ℝ)
+    (ht : ∀ j, ∀ᶠ k in Filter.atTop,
+      (a k ≤ radius (U.eval k) k j / 2 → 3/4 ≤ C j k) ∧
+      (2 * MarginSample.precision j k < a k → C j k ≤ 1/4)) :
+    negligible (fun k ↦ ENNReal.ofReal (a k)) ↔
+    ∀ j, ∀ᶠ k in Filter.atTop, 1/2 ≤ C j k := by
   constructor
   · intro h j
     filter_upwards [polynomial_bound h (U * (Polynomial.X+1)^(j+1)),
-      concentration D U hl hd j] with k hk hc
+      ht j] with k hk hc
     refine le_trans (by norm_num : (1:ℝ)/2 ≤ 3/4) (hc.1 ?_)
     simp only [Polynomial.eval_mul,Polynomial.eval_pow,Polynomial.eval_add,
       Polynomial.eval_X,Polynomial.eval_one,Nat.cast_mul,Nat.cast_pow,Nat.cast_add,
@@ -295,10 +295,18 @@ theorem circular_iff (hl : Hard cubic) (hd : Small D P) :
   refine ⟨fun _ ↦ 0,?_,?_⟩
   · simpa using (show negligible (fun _ ↦ (0:ℝ≥0∞)) from by
       intro d; simp only [mul_zero]; exact tendsto_const_nhds)
-  filter_upwards [h j,concentration D U hl hd j] with k hk hc
+  filter_upwards [h j,ht j] with k hk hc
   have hp : 0 ≤ MarginSample.precision j k := by unfold MarginSample.precision; positivity
   refine le_trans (le_of_not_gt (fun hgt ↦ ?_ : ¬ 2 * MarginSample.precision j k <
-    advantage (native k) (dimension k) (publicSamples k) (fresh k) (D k))) (by linarith)
+    a k)) (by linarith)
   linarith [hc.2 hgt]
+
+/-- The entire sampled square is tested. There is no selection of a
+principal subset, and cancellation across secrets is preserved. -/
+theorem circular_iff (hl : Hard cubic) (hd : Small D P) :
+    negligible (fun k ↦ ENNReal.ofReal
+      (advantage (native k) (dimension k) (publicSamples k) (fresh k) (D k))) ↔
+    ∀ j, ∀ᶠ k in Filter.atTop, 1/2 ≤ chance D U j k :=
+  test_decay U _ (chance D U) (concentration D U hl hd)
 
 end FormalProof4FHE.LWE.GSWOneCircular.Tangent.Clique.Direct.Reorder.Block.Fixed.Circuit.Switch.Slice.Separate.Cube.Adaptive.Threshold.Edges.Flux.Hadamard.Tagged.Reindexed.Dominance.CommonShift

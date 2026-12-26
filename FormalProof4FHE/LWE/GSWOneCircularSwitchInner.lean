@@ -101,7 +101,7 @@ theorem change_eq (s : Bits r) (b : Bits (d-r)) (a : Raw) (T : Half) :
         (shift g p u b T) s := by
   rw [normalize]
   simp only [sensitivity,score_eq g p e u,Finset.expect_sub_distrib]
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x - _) ?_
   refine Finset.expect_congr rfl fun B _ ↦ ?_
   have hz (v : Fin M → ZMod q) : pad u ((0,v) : SmallBatch) = (0,v) := by
     refine Prod.ext ?_ rfl

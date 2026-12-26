@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : HostHashBound b fit (stoppedPool μ n) (freshPlan plan) H δH)
+
+/-- Joint failure of a service and its resource reports, with
+a configurable reserve for two concrete provider comparisons. -/
+structure ServiceRates (n : ℕ) (b : U128) (δH δR failure : ENNReal) : Prop where
+  pooled : failure ≤ sampledRisk n b.val + δH + δR
+  reserved : ∀ k p : ℕ, δH + δR ≤ 1 / 2^p →
+    (sampledNumerator n b.val * 2^p + 2^256) * 2^k ≤ 2^256 * 2^p →
+    failure ≤ 1 / 2^k
+  one128 : n ≤ 1 → δH + δR ≤ 1 / 2^140 → failure ≤ 1 / 2^128
+  pair128 : n ≤ 2 → b.val ≤ 3 * 2^117 + 5 → δH + δR ≤ 1 / 2^141 → failure ≤ 1 / 2^128
+  many80 : n ≤ 2^49 → δH + δR ≤ 1 / 2^91 → failure ≤ 1 / 2^80
+  modest80 : b.val ≤ 2^50 → δH + δR ≤ 1 / 2^91 → failure ≤ 1 / 2^80
+  any65 : δH + δR ≤ 1 / 2^76 → failure ≤ 1 / 2^65
+
+open WhirNativeFractionExposureExact (numerator)
+
+include fit in
+theorem ServiceRates.certify {failure : ENNReal}
+    (le : failure ≤ sampledRisk n b.val + δH + δR) :
+    ServiceRates n b δH δR failure := by
+  have rate : ∀ k p : ℕ, δH + δR ≤ 1 / 2^p →
+      (sampledNumerator n b.val * 2^p + 2^256) * 2^k ≤ 2^256 * 2^p →
+      failure ≤ 1 / 2^k := fun k p h r => le.trans (chargeReplacements b.val k p h r)
+  have full := fullPrepaid b
+  refine ⟨le,rate,fun _ h => rate 128 140 h ?_,fun _ _ h => rate 128 141 h ?_,
+    fun _ h => rate 80 91 h ?_,fun _ h => rate 80 91 h ?_,fun h => rate 65 76 h ?_⟩
+  all_goals simp only [sampledNumerator,numerator]
+  all_goals omega
+
+end
+end v13_kernel

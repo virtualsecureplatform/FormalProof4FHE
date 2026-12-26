@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open batch_client (BatchState)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prover : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+    (advice : Slice U8) (finish : Device T) (book : Ledger S) (offered : ℕ)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "All" => ServiceConfig.allMeasurements c ops state source p (First)
+local notation "Known" => ServiceConfig.consistentLedger c ops state source p (First)
+
+variable (inspect : Q → Trusted → BatchState) (bank : Option Usize)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+local notation "Machine" => batchMachine Q inspect
+local notation "Begin" => batchBegin advice
+
+variable (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted source (sources x y))
+    (initial : Journal S)
+local notation "Binding" => savedGroups (ServiceConfig.trusted c)
+local notation "Mounted" => bindPort (Binding) (ServiceConfig.trusted c)
+
+/-- Exact public batch path with the installed Rust service as the
+mutable endpoint. Width and bank admission precede allocation. -/
+def ServiceConfig.ownerBatch := do
+  let some (count,entry) ← journal.JournalABatchState.batch advice bank | ok none
+  let admitted ← c.withKey engine blind switch fun x y => do
+    let port ← openOwner ops x y fft scratch c.trusted 0#u64 entropy balance count prover
+    ownerRequests (Journal.advance (c.ownerStorage ops x y engine fft scratch)
+      (sources x y) (spongeRaw ops) (MachineFn Q) (device.Inspect.mk (fun q key => ok (inspect q key)))
+      (ResumeFn PacketWords)) asks port entry
+  ok (some admitted)
+
+theorem ServiceConfig.ownerBatchNone (wrong : ¬∃ k, BatchWidthOK advice bank k) :
+    c.ownerBatch ops prover entropy balance advice engine fft scratch asks blind switch inspect bank
+      sources = ok none := by
+  rw [ownerBatch,(journalBatchNone advice bank).mpr wrong]
+  rfl
+
+theorem ServiceConfig.ownerBatchOpen (fit : BatchWidthOK advice bank width) :
+    c.ownerBatch ops prover entropy balance advice engine fft scratch asks blind switch inspect
+      bank sources =
+    carryResult some (c.ownerPlay ops Begin 0#u64 prover entropy balance width Machine
+      advice engine fft scratch asks blind switch sources) := by
+  have started := (journalBatch advice bank width _).mpr ⟨fit,rfl⟩
+  rw [ownerBatch,started,bind_tc_ok,batchMachineCode Q inspect,batchCallbacks,
+    ownerPlay,journalStart,bind_tc_ok]
+  rfl
+end
+end v13_kernel

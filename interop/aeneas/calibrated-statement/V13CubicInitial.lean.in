@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Circuit sw)
+open WhirGateCubic (Vec)
+open lift_budget
+noncomputable section
+
+inductive InitialPath (aux : AuxWords) (gm : Usize) : Four → Usize → Four → ℕ → Prop
+  | stop {v j} (halt : lanes.gate_initial_loop.body aux gm v j = ok (done v)) :
+      InitialPath aux gm v j v 0
+  | more {v j u k out n}
+      (step : lanes.gate_initial_loop.body aux gm v j = ok (cont (u,k)))
+      (tail : InitialPath aux gm u k out n) : InitialPath aux gm v j out (n+1)
+
+theorem initialPathRun {aux gm v j out n} (path : InitialPath aux gm v j out n) :
+    lanes.gate_initial_loop aux gm v j = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_initial_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.gate_initial_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+variable (a : Memory) (aux : AuxWords) (gm : Usize)
+
+private def maskPrefix (j : ℕ) := pad a gm.val +
+    ∑ p ∈ Finset.range j, pad a (gm.val+4*p)
+
+private theorem initialLoop (valid : HistogramRow aux a) (bound : gm.val ≤ 32128)
+    (v : Four) (j : Usize) (le : j.val ≤ 34) (inv : fromColumn v = maskPrefix a gm j.val) :
+    ∃ out, InitialPath aux gm v j out (34-j.val) ∧ fromColumn out = maskPrefix a gm 34 := by
+  induction rem : 34-j.val generalizing j v with
+  | zero =>
+    have eq : j.val = 34 := by omega
+    rw [eq] at inv
+    refine ⟨v,.stop ?_,inv⟩
+    simp only [lanes.gate_initial_loop.body,ite_eq_right (show ¬ j < 34#usize from Nat.not_lt.mpr eq.ge)]
+  | succ n ih =>
+    have lt : j.val < 34 := by omega
+    have room : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := j) (by change 4*j.val ≤ _; omega))
+    change p.val = 4*j.val at vp
+    obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists (Usize.add_spec (x := gm) (y := p) (by omega))
+    obtain ⟨cell,ec,vc⟩ := padReadExact aux a valid q (by omega)
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change k.val = j.val+1 at vk
+    have next : lanes.gate_add v cell = ok (bankCell (maskPrefix a gm k.val)) := by
+      rw [gateAddExact,vc,vq,vp,inv,vk,maskPrefix,maskPrefix,Finset.sum_range_succ,add_assoc]
+    obtain ⟨out,path,val⟩ := ih _ k (by omega) (decodeGateWord _) (by omega)
+    refine ⟨out,.more ?_ path,val⟩
+    simp only [lanes.gate_initial_loop.body,ite_eq_left (show j < 34#usize from lt),ep,eq,
+      ec,next,ek,bind_tc_ok]
+
+private theorem maskPrefixFull :
+    (1024 : K) * maskPrefix a gm 34 = WhirGateLayout.maskValue a gm.val (sw (k := 11)) := by
+  rw [maskPrefix,← Fin.sum_univ_eq_sum_range,WhirGateLayout.maskValue,mul_add,Finset.mul_sum]
+  have eq (j : Fin 34) : sw (k := 11) j * pad a (gm.val+j.val*4) =
+      (if j = 0 then 1024 * pad a gm.val else 0) +
+        1024 * pad a (gm.val+4*j.val) := by
+    by_cases h : j = 0
+    · subst j
+      norm_num [sw]
+      ring
+    · rw [sw,ite_eq_right (show j.val ≠ 0 from fun e => h (Fin.ext e)),ite_eq_right h,
+        zero_add,Nat.mul_comm 4]
+      norm_num
+  simp only [eq,Finset.sum_add_distrib,Finset.sum_ite_eq',Finset.mem_univ,ite_true]
+
+variable {n m : ℕ} (c : Circuit n m 11) (r : Vec 11) (rho : K) (z : Vec 11)
+
+theorem gateInitialExact (valid : HistogramRow aux a) (off : gm.val = c.gm) :
+    lanes.gate_initial aux gm (bankCell rho) =
+        ok (some (bankCell (WhirGateMessages.claim c a (WhirPbsWord.memory c a) r rho z 0))) ∧
+      ∃ start out, lanes.gate_pad aux gm = ok start ∧ InitialPath aux gm start 0#usize out 34 := by
+  have cap : c.gm + 136 ≤ 32264 := c.allocation
+  have bound : gm.val ≤ 32128 := by omega
+  obtain ⟨v,ev,vv⟩ := padReadExact aux a valid gm (by omega)
+  obtain ⟨out,path,post⟩ := initialLoop a aux gm valid bound v 0#usize (by decide)
+    (by simp only [maskPrefix,show (0#usize).val = 0 by rfl,Finset.range_zero,
+        Finset.sum_empty,add_zero,vv])
+  refine ⟨?_,v,out,ev,path⟩
+  have zero : fromColumn (Array.repeat 4#usize 0#u64) = 0 := gateZero
+  simp only [lanes.gate_initial,ite_eq_right (show ¬ gm > 32128#usize from Nat.not_lt.mpr bound),
+    ev,initialPathRun path,gateScaleExact,gateProductExact,decodeGateWord,post,zero,add_zero,
+    WhirGateMessages.start,bind_tc_ok]
+  rw [← off,← maskPrefixFull,show (1024#u64).val = 1024 by rfl,Nat.cast_ofNat,mul_comm _ rho,mul_assoc]
+
+end
+end v13_kernel

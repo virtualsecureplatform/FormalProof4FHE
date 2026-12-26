@@ -62,6 +62,8 @@ def OneParityHard : Prop :=
         Builds (carryWires i (carryMod i) (lowLength i) (upperLength i)) {g} (J.eval i) →
         strideHit i j w g (coarseUnit i) (rootRadius i) ≤ strideThreshold i
 
+attribute [local irreducible] trimGap strideSuccess strideComponent strideHit
+
 theorem stride_all (hk : 1 ≤ k) (j : Edge k) (f : (PairRows) → Bool) (d b : ℕ)
     (hg : stepTolerance k / 4 < trimGap k (pairEnds k j) j f d b) :
     ∃ r < upperLength k, ∀ w : Fin N → ℕ,

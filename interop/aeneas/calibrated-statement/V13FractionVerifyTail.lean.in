@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    {H : Usize} (r : U8) (hr : r.val < 4) (checks : Array QuadCells H)
+    (v : Vec U8) (a : Array Four H) (j trials : Usize)
+    (s : State K) (pre : Input) (p : QuadCells)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "At" => quadratic_alpha ops domain v desc 9#usize r Ix p
+local notation "Sigma" => bankCell (State.sigma s)
+local notation "Sent" => Representation.read polyRep p
+local notation "Data" => frame (UScalar.val r) (UScalar.val j) Sent
+local notation "DrawAt" => WhirForkExecution.scalar profile 9 alphaTag (pre ++ Data)
+local notation "Length" => List.length (Subtype.val v)
+local notation "Call" => whir_checks_loop ops whirField domain () desc r checks v Sigma a trials j
+
+theorem continueAfterCheck (x : LiveTriple) (z : Input × K)
+    (hit : ScalarRead (v.val.length+1479) x z)
+    (pos : j.val < H.val) (count : trials.val ≤ 9*j.val) (small : H.val ≤ 3) :
+    ∃ b i n, continueCheck ops domain desc r checks a j trials p x =
+      whir_checks_loop ops whirField domain () desc r checks x.1
+        (bankCell (s.next (values Sent) z.2).sigma) b n i ∧
+      i.val = j.val+1 ∧ n.val = trials.val+x.2.2.val ∧
+      b.val.take i.val = a.val.take j.val ++ [bankCell z.2] := by
+  have t := hit.used
+  have room : 27 ≤ Usize.max := by scalar_tac
+  obtain ⟨n,run,eq⟩ := WP.spec_imp_exists (Usize.add_spec (x := trials) (y := x.2.2) (by omega))
+  obtain ⟨b,update,vals⟩ := verifyWrite j a (bankCell z.2) pos
+  obtain ⟨i,inc,nxt⟩ := openInc j (by omega)
+  refine ⟨b,i,n,?_,nxt,eq,by rw [nxt,vals]⟩
+  simp only [continueCheck,run,bind_tc_ok,hit.word,update,evalCheck,inc,State.next]
+
+end
+end v13_kernel

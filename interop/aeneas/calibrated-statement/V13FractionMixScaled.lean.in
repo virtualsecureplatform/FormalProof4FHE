@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirHonestInitial (mixed)
+open WhirHonestSource (Rows lifted)
+open WhirInstanceFrame (weighted sigma)
+open NativeFields (Goldilocks)
+open WhirMultiProof (extValue)
+
+theorem mixScaled (a p : Four) (w : U64) :
+    ∃ z, lanes.opening.scaled_sum a p w = ok z ∧
+      fromColumn z = fromColumn a + fromColumn p * algebraMap Goldilocks K (laneField w) := by
+  obtain ⟨x,ex,vx⟩ := laneMacExact (item4 a 0) (item4 p 0) w
+  obtain ⟨y,ey,vy⟩ := laneMacExact (item4 a 1) (item4 p 1) w
+  obtain ⟨z,ez,vz⟩ := laneMacExact (item4 a 2) (item4 p 2) w
+  obtain ⟨u,eu,vu⟩ := laneMacExact (item4 a 3) (item4 p 3) w
+  simp only [lanes.opening.scaled_sum,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,ex,ey,ez,eu,bind_tc_ok]
+  refine ⟨_,rfl,?_⟩
+  apply basis.equivFun.injective
+  rw [mul_comm _ (algebraMap _ _ _),← Algebra.smul_def,map_add,map_smul]
+  simp only [fromColumn,LinearEquiv.apply_symm_apply]
+  simp only [mul_comm _ (laneField w)] at vx vy vz vu
+  funext j
+  fin_cases j
+  · exact vx
+  · exact vy
+  · exact vz
+  · exact vu
+
+theorem mixSigma (eta : K) (v : Square) (m : Four) :
+    lanes.opening.sigma (bankCell eta) v m =
+      ok (bankCell (sigma (fourRep.read v) (scalarRep.read m) eta)) := by
+  simp only [lanes.opening.sigma,read4 v 1#usize 1 rfl,read4 v 2#usize 2 rfl,
+    read4 v 3#usize 3 rfl,read4 v 0#usize 0 rfl,instanceWeight,gateProductExact,decodeGateWord,
+    bind_tc_ok]
+  apply congrArg (fun z => ok (bankCell z))
+  change eta * (1 * fromColumn (item4 v 1) + eta * fromColumn (item4 v 2) +
+    eta * eta * fromColumn (item4 v 3) + eta * eta * eta * fromColumn m) +
+    fromColumn (item4 v 0) = 1 * fromColumn (item4 v 0) + eta * fromColumn (item4 v 1) +
+    eta * eta * fromColumn (item4 v 2) + eta * eta * eta * fromColumn (item4 v 3) +
+    eta^4 * fromColumn m
+  ring
+
+end
+end v13_kernel

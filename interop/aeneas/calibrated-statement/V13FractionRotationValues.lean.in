@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (atPos difference nonce Bound job)
+open WhirHonestNativeStagePair (rotation switching)
+open WhirHonestNativePacked (address)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeStage (branch active)
+open WhirLookupLayout (Req)
+open WhirGkrLayout (Chain)
+open WhirNativeFractionSource (Full Repeated)
+open WhirNativeFractionIndex (physicalIndex)
+open WhirNativeAddressCoverage (rotationVal switchingVal)
+open WhirHonestPointers (Plan)
+open MatrixFold (Cube)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads)
+local notation "L" => fracRotationPlan t p a b bd v
+local notation "R" => fracSwitchingPlan t p a b bd v
+
+open WhirHonestNativeProjection (query)
+open WhirHonestNativeSchema (blind switchBank blind_member switch_member)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestNativeSources (brWords ksWords)
+open WhirHonestNativePhysical (storage)
+open WhirHonestNativeStagePair (keyStorage)
+open WhirHonestNativePacked (Storage)
+open Aeneas.Std.alloc.vec (Vec)
+
+theorem fractionRotationValues (c : Chain RotationSetup equations gates)
+    (bank : Array U64 744#usize)
+    (folded : FoldedLanes (query (left br a) c) (WhirHonestNativePhysical.rows t p.1 p.2) bank) :
+    let z := rotationLast a c
+    ∃ vs, lanes.rotation_values bank (bankCell (z 0)) (bankCell (z 1)) = ok vs ∧
+      ValueWork bank true (bankCell (z 0)) (bankCell (z 1)) 18#usize vs ∧
+      ∃ size : vs.val.length = 18, TerminalValues vs (blind a) rfl size L c := by
+  intro z
+  obtain ⟨vs,run,work,len,vals⟩ := rotationValuesExact bank z
+  let x := brWords t p.1 p.2 a b
+  let st := storage t p.1 p.2 a b
+  have mem := WhirHonestNativePacked.member (left br a) (job a b).left (blind a).columns x st
+    bd.rotation (fun _ _ => blind_member a _)
+  refine ⟨vs,run,work,len,fractionFreshValues (left br a) c (job a b).left (blind a).columns x st
+    bd.rotation (v 1) mem bank folded vs len ?_⟩
+  intro i
+  refine (vals i).trans ?_
+  exact rotationHighRows bank z i (WhirHonestNativePhysical.route i) (fun _ => rfl)
+
+end
+end v13_kernel

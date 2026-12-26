@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirCosetEvaluation (value split_value)
+variable (off n : Usize) (a : ℕ → K) (z : K) (orig : PackedWords)
+
+abbrev OodArgs := PackedWords × Usize × Four × Usize
+
+def oodOuter (u : OodArgs) :=
+  lanes.opening.ood_loop.body u.1 u.2.1 u.2.2.1 u.2.2.2
+
+/-- Each nonterminal pass squares its challenge. The terminal pass
+performs just one line interpolation and returns that entry. -/
+inductive OodSteps : OodArgs → PackedWords → Four → ℕ → ℕ → Prop
+  | last {v y : PackedWords} {s off : Usize} {z : K} {res : Four}
+      (layer : OodLayer off 1#usize z v y)
+      (exit : oodOuter (v,s,bankCell z,off) = ok (done (some res,y))) :
+      OodSteps (v,s,bankCell z,off) y res 1 0
+  | more {v y out : PackedWords} {s off n : Usize} {z : K} {res : Four} {l h : ℕ}
+      (layer : OodLayer off n z v y)
+      (square : lanes.gate_product (bankCell z) (bankCell z) (Array.repeat 4#usize 0#u64) =
+        ok (bankCell (z*z)))
+      (step : oodOuter (v,s,bankCell z,off) = ok (cont (y,n,bankCell (z*z),8192#usize)))
+      (tail : OodSteps (y,n,bankCell (z*z),8192#usize) out res l h) :
+      OodSteps (v,s,bankCell z,off) out res (n.val+l) (h+1)
+
+theorem OodSteps.path {v : OodArgs} {out : PackedWords} {res : Four} {l h : ℕ}
+    (work : OodSteps v out res l h) :
+    WriterLoop oodOuter v (some res,out) h := by
+  induction work with
+  | last _ step => exact .stop step
+  | more _ _ step _ ih => exact .more step ih
+
+theorem oodHalf (s : Usize) (m : ℕ) (size : s.val = 2*m) :
+    ∃ u, s % 2#usize = ok 0#usize ∧ s / 2#usize = ok u ∧ u.val = m := by
+  obtain ⟨r,rem,rv⟩ := WP.spec_imp_exists (Usize.rem_spec s (y := 2#usize) (by decide))
+  obtain ⟨u,div,uv⟩ := WP.spec_imp_exists (Usize.div_spec s (y := 2#usize) (by decide))
+  change r.val = s.val % 2 at rv
+  change u.val = s.val / 2 at uv
+  have eq : r = 0#usize := UScalar.eq_of_val_eq (show r.val = 0 by omega)
+  exact ⟨u,eq ▸ rem,div,by omega⟩
+
+end
+end v13_kernel

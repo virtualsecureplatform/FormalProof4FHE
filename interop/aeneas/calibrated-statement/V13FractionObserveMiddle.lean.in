@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+variable (s : RoundShape b k d t)
+open WithSearches (follow fromValue simple mapValue)
+
+def inspectMiddle (lo hi : U8) (debit : hi.val + 1 = lo.val) :
+    WithSearches e lo hi (PackedShift k s.T) :=
+  follow e (simple e lo (checkPacked e src s)) (fun ch =>
+    fromValue e (rootPacked e w s ch) fun root =>
+      follow e (simple e lo (pointPacked e s root)) (fun o =>
+        follow e (inspectNonce e lo hi debit o) (fun n =>
+          follow e (simple e hi (replyPacked e s n)) (fun r =>
+            simple e hi (shiftPacked e s r)) le_rfl) le_rfl) (by omega)) (by omega)
+
+theorem inspectMiddleRun (debit : hi.val + 1 = lo.val) :
+    (inspectMiddle e w src s lo hi debit).run = guardedMiddle e w src s lo hi := by
+  simp only [inspectMiddle,WithSearches.continueRun,WithSearches.valueRun,
+    WithSearches.simpleRun,inspectNonceRun,guardedMiddle]
+  congr 1
+  funext ch
+  cases ch with
+  | none => rfl
+  | some ch =>
+    simp only
+    congr 1
+    funext root
+    congr 1
+    funext o
+    cases o with
+    | none => rfl
+    | some o =>
+      simp only
+      congr 1
+      funext n
+      cases n with
+      | none => rfl
+      | some n =>
+        simp only
+        congr 1
+        funext a
+        cases a <;> rfl
+
+def inspectRemaining (a : FirstLive) : WithSearches e 3#u8 1#u8 RetainedShifts :=
+  follow e (inspectMiddle e w a.state shape2 3#u8 2#u8 rfl) fun x =>
+    mapValue e (inspectMiddle e w x.state shape3 2#u8 1#u8 rfl) (fun y => ⟨a,x,y⟩)
+
+theorem inspectRemainingRun (a : FirstLive) :
+    (inspectRemaining e w a).run = guardedRemaining e w a := by
+  simp only [inspectRemaining,WithSearches.continueRun,WithSearches.mapRun,
+    guardedRemaining]
+  congr 1
+  · exact inspectMiddleRun e w _ shape2 rfl
+  funext x
+  cases x with
+  | none => rfl
+  | some x =>
+    simp only
+    congr 1
+    · exact inspectMiddleRun e w _ shape3 rfl
+    funext y
+    cases y <;> rfl
+
+end
+end v13_kernel

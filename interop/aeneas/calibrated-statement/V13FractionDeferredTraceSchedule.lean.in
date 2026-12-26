@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open control (Capped ProofCoins Installer)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {K R : Type} [DecidableEq K] (m : lanes.PrivateWords R) (which : Fin n → K)
+    (initial : K → R) (events : List (Sum Pair (LocalTry n)))
+    {jobs : List (LocalTry n)} {chunks : List (K × List PrivateChunk)} {finish : K → R}
+local notation "Work" => Sum Pair (LocalTry n)
+
+theorem pbsScheduleSubset :
+    (pbsSchedule m which initial events).2.Sublist (events.map evaluationInput) := by
+  induction events using List.reverseRecOn with
+  | nil => exact List.Sublist.refl _
+  | append_singleton l x ih =>
+    rw [pbsScheduleStep,List.map_append]
+    exact ih.append (pbsSelectionSubset m which _ x)
+
+theorem pbsScheduleSize :
+    let all := pbsSchedule m which initial events
+    let active := localSchedule m which initial (attemptList events)
+    all.1 = active.1 ∧ all.2.length = (enrolledList events).length + active.2.length := by
+  induction events using List.reverseRecOn with
+  | nil => exact ⟨rfl,rfl⟩
+  | append_singleton l x ih =>
+    obtain ⟨state,size⟩ := ih
+    cases x with
+    | inl p =>
+      simp only [attemptList,enrolledList,List.filterMap_append,List.filterMap_cons,
+        Sum.getLeft?,Sum.getRight?,List.filterMap_nil,List.append_nil,List.length_append,
+        List.length_singleton,pbsScheduleStep,selectedInput,pbsSelection] at *
+      exact ⟨state,by omega⟩
+    | inr j =>
+      simp only [attemptList,enrolledList,List.filterMap_append,List.filterMap_cons,
+        Sum.getLeft?,Sum.getRight?,List.filterMap_nil,List.append_nil,localSchedule,
+        List.map_append,List.map_singleton,pbsScheduleStep,selectedInput,List.length_append] at *
+      rw [state,size,Nat.add_assoc]
+      exact ⟨rfl,rfl⟩
+end
+end v13_kernel

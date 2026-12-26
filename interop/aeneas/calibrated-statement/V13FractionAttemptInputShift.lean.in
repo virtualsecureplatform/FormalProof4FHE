@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+variable {tag : RequestMark} (fits : shape.N.val ≤ 848)
+variable {limit : ℕ}
+theorem inputRoot (stage : FoldStage shape tag) (ch : QuadPacket k) :
+    InputSpec (chargedRoot shape eng w stage ch) limit (fun r => r.checks = ch) := by
+  unfold chargedRoot
+  apply InputSpec.mark
+  intro val run
+  refine ⟨?_,by cases run; rfl⟩
+  cases stage <;> exact Nat.zero_le _
+
+theorem afterShift {reply : PackedReply k shape.T} {o : PackedShift k shape.T}
+    (run : shiftPacked eng shape reply = ok (some o)) :
+    o.state.post = reply.gamma.post := by
+  unfold shiftPacked at run
+  obtain ⟨⟨_|claim,ws⟩,_,run⟩ := (returnedBind ..).mp run
+  · cases run
+  cases run
+  rfl
+
+theorem afterReply (reply : PackedReply k shape.T)
+    (small : reply.gamma.post.val.length ≤ 72000) :
+    InputSpec (Charged.liftRun (shiftPacked eng shape reply)) 80000
+      (OnValue (fun r => r.state.post.val.length ≤ 72000)) := by
+  apply InputSpec.free
+  rintro (_|shift) step
+  · exact trivial
+  change shift.state.post.val.length ≤ 72000
+  rw [afterShift shape eng step]
+  exact small
+end
+end v13_kernel

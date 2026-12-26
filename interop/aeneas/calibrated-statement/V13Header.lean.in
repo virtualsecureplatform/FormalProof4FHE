@@ -1,0 +1,395 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open WhirHonestNativeFrames (chunk label splitBytes)
+open TranscriptFrame (encodeMany encode sized littleEndian littleEndian_length)
+open scoped Classical
+noncomputable section
+
+private theorem sliceAt (s : Slice U8) (i : Usize) (h : i.val < s.val.length) :
+    Slice.index_usize s i = ok s.val[i.val] := by
+  obtain ⟨x,e,v⟩ := WP.spec_imp_exists (Slice.index_usize_spec s i h)
+  rw [e,v]
+
+private theorem arrayAt {N : Usize} (v : Array U8 N) (i : Usize) (h : i.val < N.val) :
+    Array.index_usize v i = ok (v.val[i.val]'(by rw [Array.length_eq]; exact h)) := by
+  obtain ⟨x,e,hx⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec v i (by rw [Array.length,Array.length_eq]; exact h))
+  rw [e,hx]
+
+theorem replayMatchesExact {N : Usize} (s : Slice U8) (v : Array U8 N)
+    (size : N.val ≤ s.val.length) :
+    replay_matches s v = ok (flag (s.val.take N.val = v.val)) := by
+  let P := fun j : Fin N.val => s.val[j.val]'(j.isLt.trans_le size) =
+    v.val[j.val]'(by rw [Array.length_eq]; exact j.isLt)
+  have eq : s.val.take N.val = v.val ↔ ∀ j : Fin N.val, (0#usize).val ≤ j.val → P j := by
+    constructor
+    · intro h j _
+      unfold P
+      have he := congrArg (fun l => l[j.val]?) h
+      simpa only [List.getElem?_take,ite_eq_left j.isLt,
+        List.getElem?_eq_getElem (j.isLt.trans_le size),
+        List.getElem?_eq_getElem (show j.val < v.val.length by rw [Array.length_eq]; exact j.isLt),
+        Option.some.injEq] using he
+    · intro h
+      apply List.ext_getElem
+      · rw [List.length_take,Array.length_eq,Nat.min_eq_left size]
+      · intro i _ hi
+        rw [Array.length_eq] at hi
+        rw [List.getElem_take]
+        exact h ⟨i,hi⟩ (Nat.zero_le _)
+  rw [eq]
+  refine walk N.val (replay_matches_loop.body s v) P ?_ ?_ ?_ 0#usize
+  · intro i h
+    simp only [replay_matches_loop.body,ite_eq_right (show ¬ i < N from h)]
+  · intro i h yes
+    obtain ⟨z,add,hz⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by have lim := h.trans_le (size.trans s.property); change i.val + 1 ≤ _; omega))
+    unfold P at yes
+    exact ⟨z,hz,by simp only [replay_matches_loop.body,ite_eq_left (show i < N from h),
+      sliceAt s i (h.trans_le size),arrayAt v i h,bind_tc_ok,yes,bne_self_eq_false,
+      Bool.false_eq_true,↓reduceIte,add]⟩
+  · intro i h no
+    unfold P at no
+    simp only [replay_matches_loop.body,ite_eq_left (show i < N from h),sliceAt s i (h.trans_le size),
+      arrayAt v i h,bind_tc_ok,bne_iff_ne.mpr no,↓reduceIte]
+
+private theorem matchBytes {N : Usize} (s : Slice U8) (v : Array U8 N)
+    (size : N.val ≤ s.val.length) :
+    replay_matches s v = ok (flag ((octets s.val).take N.val = octets v.val)) := by
+  rw [replayMatchesExact s v size]
+  have eq : (octets s.val).take N.val = octets v.val ↔ s.val.take N.val = v.val := by
+    unfold octets
+    rw [← List.map_take]
+    constructor
+    · intro h
+      have he := congrArg (List.map (fun x : InputIndexedOracle.Byte => (⟨BitVec.ofFin x⟩ : U8))) h
+      rw [List.map_map,List.map_map] at he
+      change List.map id _ = List.map id _ at he
+      simpa using he
+    · intro h; rw [h]
+  rw [eq]
+
+private def mark : Array U8 37#usize :=
+      (Array.make 37#usize [
+        1#u8, 28#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 72#u8, 97#u8,
+        115#u8, 116#u8, 101#u8, 66#u8, 111#u8, 111#u8, 116#u8, 115#u8, 32#u8,
+        118#u8, 49#u8, 51#u8, 32#u8, 108#u8, 111#u8, 111#u8, 107#u8, 117#u8,
+        112#u8, 32#u8, 114#u8, 101#u8, 112#u8, 108#u8, 97#u8, 121#u8
+        ])
+
+def tagBytes : Input := 1 :: sized label
+def replayHeader (n : ℕ) := tagBytes ++ littleEndian 8 n
+
+private theorem tagLength : tagBytes.length = 37 := by decide
+
+private theorem headerSplit (xs : Input) (n : ℕ) :
+    xs.take 45 = replayHeader n ↔
+      xs.take 37 = tagBytes ∧ (xs.drop 37).take 8 = littleEndian 8 n := by
+  unfold replayHeader
+  constructor
+  · intro h
+    constructor
+    · have z := congrArg (List.take 37) h
+      rw [List.take_take,show min 37 45 = 37 by decide,← tagLength,List.take_left] at z
+      exact z
+    · have z := congrArg (List.drop 37) h
+      rw [List.drop_take,← tagLength,List.drop_left] at z
+      exact z
+  · rintro ⟨h,g⟩
+    rw [show 45 = 37+8 by rfl,List.take_add,h,g]
+
+theorem replayHeaderExact (s : Slice U8) (n : Usize)
+    (fit : 45 ≤ s.val.length) (small : n.val ≤ 65536) :
+    replay_header s n = ok (flag ((octets s.val).take 45 = replayHeader n.val)) := by
+  have tag : replay_matches s mark = ok (flag ((octets s.val).take 37 = tagBytes)) := by
+    rw [matchBytes s mark (by change 37 ≤ _; omega)]
+    rfl
+  obtain ⟨_,rest,split,_,eq⟩ := splitCursor s 37#usize (by change 37 ≤ _; omega)
+  have len : replay_matches rest (core.num.U64.to_le_bytes (UScalar.cast .U64 n)) =
+      ok (flag (((octets s.val).drop 37).take 8 = littleEndian 8 n.val)) := by
+    have cast : (UScalar.cast .U64 n).val = n.val := by
+      rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show n.val < 2^UScalarTy.U64.numBits by
+        exact lt_of_le_of_lt small (by decide))]
+    rw [matchBytes rest _ (by rw [eq,List.length_drop]; change 8 ≤ _ - 37; omega),word,cast,eq]
+    unfold octets
+    rw [List.map_drop]
+    rfl
+  unfold mark at tag
+  unfold replay_header
+  rw [tag,headerSplit]
+  by_cases yes : (octets s.val).take 37 = tagBytes
+  · simp only [bind_tc_ok,ite_true,split,lift,len,yes,true_and,flagYes True.intro]
+  · simp only [bind_tc_ok,yes,false_and,flagNo (not_false),Bool.false_eq_true,↓reduceIte]
+
+def replayWire (bs : Input) := encodeMany (splitBytes bs)
+
+private theorem headerWidth (n : ℕ) : (replayHeader n).length = 45 := by
+  rw [replayHeader,List.length_append,tagLength,littleEndian_length]
+
+private theorem chunkBytes (bs : Input) : encode (chunk bs) = replayHeader bs.length ++ bs := by
+  simp only [encode,chunk,replayHeader,tagBytes,sized,List.append_assoc,List.cons_append]
+  rfl
+
+private theorem solo (bs : Input) (le : bs.length ≤ 65536) :
+    replayWire bs = replayHeader bs.length ++ bs := by
+  rw [replayWire,splitBytes,ite_eq_left le,encodeMany,encodeMany,List.append_nil,chunkBytes]
+
+private theorem multi (head tail : Input) (full : head.length = 65536) (more : tail ≠ []) :
+    replayWire (head ++ tail) = replayHeader 65536 ++ (head ++ replayWire tail) := by
+  have big : ¬ (head ++ tail).length ≤ 65536 := by
+    have h := List.length_pos_iff.mpr more
+    rw [List.length_append]; omega
+  unfold replayWire
+  rw [splitBytes,ite_eq_right big,← full,List.take_left,List.drop_left,encodeMany,chunkBytes,
+    List.append_assoc]
+
+def allowed (first : Prop) (xs : Input) :=
+  ∃ bs : Input, (first ∨ bs ≠ []) ∧ xs = replayWire bs
+
+private theorem minimumWire {first : Prop} {xs : Input} (h : allowed first xs) :
+    45 ≤ xs.length ∧ (xs.length = 45 → first) := by
+  obtain ⟨bs,f,rfl⟩ := h
+  rw [replayWire,replaySize]
+  refine ⟨by omega,fun eq => f.resolve_right ?_⟩
+  exact fun ne => by have := List.length_pos_iff.mpr ne; omega
+
+private theorem lastFrame (first : Prop) (xs : Input) (min : 45 ≤ xs.length)
+    (ok : xs.length = 45 → first) (max : xs.length ≤ 65581) :
+    allowed first xs ↔ xs.take 45 = replayHeader (xs.length - 45) := by
+  constructor
+  · rintro ⟨bs,_,rfl⟩
+    have le : bs.length ≤ 65536 := by rw [replayWire,replaySize] at max; omega
+    rw [solo bs le,List.length_append,headerWidth,Nat.add_sub_cancel_left]
+    rw [← headerWidth bs.length,List.take_left]
+  · intro head
+    refine ⟨xs.drop 45,?_,?_⟩
+    · by_cases h : xs.length = 45
+      · exact .inl (ok h)
+      exact .inr (List.length_pos_iff.mp (by rw [List.length_drop]; omega))
+    · rw [solo _ (by rw [List.length_drop]; omega),List.length_drop,← head,List.take_append_drop]
+
+private theorem moreFrames (first : Prop) (xs : Input) (big : 65581 < xs.length) :
+    allowed first xs ↔ xs.take 45 = replayHeader 65536 ∧ allowed False (xs.drop 65581) := by
+  constructor
+  · rintro ⟨bs,_,rfl⟩
+    have gt : 65536 < bs.length := by rw [replayWire,replaySize] at big; omega
+    have full : (bs.take 65536).length = 65536 := by rw [List.length_take]; omega
+    have more : bs.drop 65536 ≠ [] := List.length_pos_iff.mp (by rw [List.length_drop]; omega)
+    have eq := multi _ _ full more
+    rw [List.take_append_drop] at eq
+    rw [eq]
+    constructor
+    · rw [← headerWidth 65536,List.take_left]
+    · rw [show 65581 = (replayHeader 65536).length + (bs.take 65536).length by
+            rw [headerWidth,full],← List.drop_drop,List.drop_left,List.drop_left]
+      exact ⟨_,.inr more,rfl⟩
+  · rintro ⟨head,bs,more,tail⟩
+    have full : ((xs.drop 45).take 65536).length = 65536 := by
+      rw [List.length_take,List.length_drop]; omega
+    refine ⟨(xs.drop 45).take 65536 ++ bs,.inr (List.length_pos_iff.mp ?_),?_⟩
+    · rw [List.length_append,full]; omega
+    · rw [multi _ _ full (more.resolve_left id),← head,← tail,
+        show 65581 = 45 + 65536 by rfl,← List.drop_drop,List.take_append_drop,List.take_append_drop]
+
+private theorem replayBody (s : Slice U8) (p : Usize) (r pre : Slice U8)
+    (cut : core.slice.Slice.split_at s p = ok (pre,r))
+    (fit : 45 ≤ r.val.length) (initial : r.val.length = 45 → p = 0#usize) :
+    valid_replay_loop.body s p =
+      (if Slice.len r ≤ 65581#usize then do
+        let n ← Slice.len r - 45#usize
+        let b ← replay_header r n
+        ok (done b)
+      else do
+        let b ← replay_header r 65536#usize
+        if b then do
+          let q ← p + 65581#usize
+          ok (cont q)
+        else ok (done false)) := by
+  have good : ¬ Slice.len r < 45#usize := Nat.not_lt.mpr fit
+  simp only [valid_replay_loop.body,cut,bind_tc_ok,ite_eq_right good]
+  by_cases eq : Slice.len r = 45#usize
+  · have z := initial (congrArg UScalar.val eq)
+    rw [ite_eq_left eq,z]
+    rfl
+  · rw [ite_eq_right eq]
+
+private theorem replayContinue (s : Slice U8) (p q : Usize)
+    (run : valid_replay_loop.body s p = ok (cont q)) :
+    valid_replay_loop s p = valid_replay_loop s q := by
+  unfold valid_replay_loop
+  rw [loop,run]
+
+private theorem replayFinish (s : Slice U8) (p : Usize) (b : Bool)
+    (run : valid_replay_loop.body s p = ok (done b)) :
+    valid_replay_loop s p = ok b := by
+  unfold valid_replay_loop
+  rw [loop,run]
+
+private theorem validReplayLoop (s : Slice U8) (p : Usize) (pos : p.val ≤ s.val.length) :
+    valid_replay_loop s p = ok (flag (allowed (p = 0#usize) ((octets s.val).drop p.val))) := by
+  obtain ⟨pre,r,cut,_,eq⟩ := splitCursor s p pos
+  have size : (octets r.val).length = r.val.length := List.length_map _
+  have space : r.val.length = s.val.length - p.val := by rw [eq,List.length_drop]
+  have oct : (octets s.val).drop p.val = octets r.val := by unfold octets; rw [eq,List.map_drop]
+  rw [oct]
+  by_cases fit : 45 ≤ r.val.length
+  · by_cases initial : r.val.length = 45 → p = 0#usize
+    · have step := replayBody s p r pre cut fit initial
+      by_cases last : r.val.length ≤ 65581
+      · rw [lastFrame _ _ (by omega) (by rwa [size]) (by omega)]
+        obtain ⟨n,sub,hn⟩ := WP.spec_imp_exists
+          (Usize.sub_spec (x := Slice.len r) (y := 45#usize) fit)
+        have hv : n.val = (octets r.val).length - 45 := by rw [size]; exact hn.1
+        apply replayFinish
+        rw [step,ite_eq_left (show Slice.len r ≤ 65581#usize from last)]
+        simp only [sub,bind_tc_ok,replayHeaderExact r n fit (by omega),hv]
+      · rw [moreFrames _ _ (by omega)]
+        rw [ite_eq_right (show ¬ Slice.len r ≤ 65581#usize from last)] at step
+        have header := replayHeaderExact r 65536#usize fit (by decide)
+        by_cases good : (octets r.val).take 45 = replayHeader 65536
+        · rw [and_iff_right good]
+          have enough : p.val + 65581 ≤ s.val.length := by omega
+          obtain ⟨q,add,hq⟩ := WP.spec_imp_exists
+            (Usize.add_spec (x := p) (y := 65581#usize) (enough.trans s.property))
+          change q.val = p.val + 65581 at hq
+          have next : valid_replay_loop.body s p = ok (cont q) := by
+            rw [step]
+            simp only [header,bind_tc_ok,flagYes (show (octets r.val).take 45 =
+              replayHeader (65536#usize).val from good),ite_true,add]
+          have ne : q ≠ 0#usize := by
+            intro z; rw [z] at hq; change 0 = _ at hq; omega
+          rw [replayContinue _ _ _ next,validReplayLoop s q (by omega),← oct,List.drop_drop,hq]
+          simp only [ne]
+        · rw [flagNo (not_and_of_not_left _ good)]
+          apply replayFinish
+          rw [step]
+          simp only [header,bind_tc_ok,flagNo (show ¬ (octets r.val).take 45 =
+            replayHeader (65536#usize).val from good),Bool.false_eq_true,↓reduceIte]
+    · have no : ¬ allowed (p = 0#usize) (octets r.val) :=
+        fun h => initial (by rw [← size]; exact (minimumWire h).2)
+      have len : r.val.length = 45 := by by_contra bad; exact initial (fun e => (bad e).elim)
+      have z : p ≠ 0#usize := fun h => initial (fun _ => h)
+      rw [flagNo no]
+      apply replayFinish
+      have hit : Slice.len r = 45#usize := UScalar.eq_of_val_eq len
+      simp only [valid_replay_loop.body,cut,bind_tc_ok,hit,lt_self_iff_false,↓reduceIte,bne_iff_ne.mpr z]
+  · have no : ¬ allowed (p = 0#usize) (octets r.val) := by
+      intro yes
+      have := (minimumWire yes).1
+      omega
+    rw [flagNo no]
+    apply replayFinish
+    simp only [valid_replay_loop.body,cut,bind_tc_ok,
+      ite_eq_left (show Slice.len r < 45#usize from Nat.lt_of_not_ge fit)]
+termination_by s.val.length - p.val
+decreasing_by omega
+
+theorem validReplayExact (s : Slice U8) :
+    valid_replay s = ok (flag (∃ bs, octets s.val = encodeMany (splitBytes bs))) := by
+  rw [valid_replay,validReplayLoop _ _ (Nat.zero_le _)]
+  simp [allowed,replayWire]
+
+
+open WhirHonestFourRoots (Roots)
+open WhirHonestNativeRecord (codec)
+open NativeRootMessage (Digest)
+
+def rootBlock (rs : Roots) := codec.encode (WhirHonestNativeRecord.pack rs)
+
+private theorem blockSize (rs : Roots) : (rootBlock rs).length = 256 := by
+  change (List.ofFn (rs 0) ++ (List.ofFn (rs 1) ++
+    (List.ofFn (rs 2) ++ List.ofFn (rs 3)))).length = 256
+  simp
+
+private theorem readDigest (xs : Input) (h : 64 ≤ xs.length) :
+    ∃ d : Digest, xs = List.ofFn d ++ xs.drop 64 := by
+  let d : Digest := fun i => xs[i.val]'(i.isLt.trans_le h)
+  have eq : List.ofFn d = xs.take 64 := by
+    apply List.ext_getElem
+    · rw [List.length_ofFn,List.length_take,Nat.min_eq_left h]
+    · intro i _ _
+      rw [List.getElem_ofFn,List.getElem_take]
+  exact ⟨d,by rw [eq,List.take_append_drop]⟩
+
+private theorem fourDigests (xs : Input) (h : 256 ≤ xs.length) :
+    ∃ rs : Roots, xs = rootBlock rs ++ xs.drop 256 := by
+  obtain ⟨a,ha⟩ := readDigest xs (by omega)
+  obtain ⟨b,hb⟩ := readDigest (xs.drop 64) (by rw [List.length_drop]; omega)
+  obtain ⟨c,hc⟩ := readDigest (xs.drop 128) (by rw [List.length_drop]; omega)
+  obtain ⟨d,hd⟩ := readDigest (xs.drop 192) (by rw [List.length_drop]; omega)
+  rw [List.drop_drop] at hb hc hd
+  refine ⟨![a,b,c,d],?_⟩
+  change xs = (List.ofFn a ++ (List.ofFn b ++ (List.ofFn c ++ List.ofFn d))) ++ xs.drop 256
+  simp only [List.append_assoc]
+  rw [← hd,← hc,← hb,← ha]
+
+private theorem wireBlock (rs : Roots) (bs : Input) :
+    ((replayWire (rootBlock rs ++ bs)).drop 45).take 256 = rootBlock rs := by
+  let xs := rootBlock rs ++ bs
+  have small : 256 ≤ xs.length := by unfold xs; rw [List.length_append,blockSize]; omega
+  suffices ((replayWire xs).drop 45).take 256 = xs.take 256 by
+    rw [this]
+    unfold xs
+    rw [← blockSize rs,List.take_left]
+  by_cases le : xs.length ≤ 65536
+  · rw [solo xs le,← headerWidth xs.length,List.drop_left]
+  have full : (xs.take 65536).length = 65536 := by rw [List.length_take]; omega
+  have more : xs.drop 65536 ≠ [] := List.length_pos_iff.mp (by rw [List.length_drop]; omega)
+  have eq := multi _ _ full more
+  rw [List.take_append_drop] at eq
+  rw [eq,← headerWidth 65536,List.drop_left,List.take_append_of_le_length (by omega),
+    List.take_take]
+  rfl
+
+theorem replayRootsComplete (s : Slice U8) (rs : Roots) (bs : Input)
+    (wire : octets s.val = replayWire (rootBlock rs ++ bs)) :
+    ∃ head, replay_roots s = ok (some head) ∧ octets head.val = rootBlock rs := by
+  have size : 301 ≤ s.val.length := by
+    have len := congrArg List.length wire
+    rw [replayWire,replaySize,List.length_append,blockSize] at len
+    rw [octets,List.length_map] at len
+    omega
+  have yes : valid_replay s = ok true := by
+    rw [validReplayExact,flagYes (show ∃ ys, octets s.val = encodeMany (splitBytes ys) from ⟨_,wire⟩)]
+  obtain ⟨_,rest,first,_,hr⟩ := splitCursor s 45#usize (by change 45 ≤ _; omega)
+  obtain ⟨head,_,second,hh,_⟩ := splitCursor rest 256#usize
+    (by rw [hr,List.length_drop]; change 256 ≤ _ - 45; omega)
+  refine ⟨head,?_,?_⟩
+  · simp only [replay_roots,ite_eq_right (show ¬ Slice.len s < 301#usize from Nat.not_lt.mpr size),
+      yes,bind_tc_ok,ite_true,first,second]
+  · rw [hh,hr,octets,List.map_take,List.map_drop]
+    change ((octets s.val).drop 45).take 256 = _
+    rw [wire,wireBlock]
+
+theorem replayRootsSound (s head : Slice U8) (read : replay_roots s = ok (some head)) :
+    ∃ rs bs, octets s.val = replayWire (rootBlock rs ++ bs) ∧ octets head.val = rootBlock rs ∧
+      CursorValid s 301 (min (s.val.length - 45) 65536 - 256)
+        (s.val.length - 45 * ((s.val.length + 65580) / 65581) - 256) bs := by
+  have size : 301 ≤ s.val.length := by
+    by_contra lt
+    simp only [replay_roots,ite_eq_left (show Slice.len s < 301#usize from Nat.lt_of_not_ge lt)] at read
+    cases read
+  have yes : ∃ xs, octets s.val = encodeMany (splitBytes xs) := by
+    by_contra no
+    simp only [replay_roots,ite_eq_right (show ¬ Slice.len s < 301#usize from Nat.not_lt.mpr size),
+      validReplayExact,flagNo no,bind_tc_ok,Bool.false_eq_true,↓reduceIte] at read
+    cases read
+  obtain ⟨xs,h⟩ := yes
+  have minLen : 256 ≤ xs.length := by
+    have len := congrArg List.length h
+    rw [octets,List.length_map,replaySize] at len
+    omega
+  obtain ⟨rs,eq⟩ := fourDigests xs minLen
+  rw [eq] at h
+  obtain ⟨v,hit,hv⟩ := replayRootsComplete s rs (xs.drop 256) h
+  have same := Option.some.inj (Result.ok.inj (read.symm.trans hit))
+  subst v
+  refine ⟨rs,xs.drop 256,h,hv,cursorStart rs (xs.drop 256) s ?_⟩
+  unfold rootBlock at h
+  rw [← h,octets,List.map_map]
+  change s.val = List.map id s.val
+  rw [List.map_id]
+
+end
+end v13_kernel

@@ -125,6 +125,8 @@ theorem conditional_le :
 
 noncomputable def conditionalRate := jointException k p c g B S / win k g
 
+attribute [local irreducible] win jointException exception
+
 theorem small_rate (r l ε : ℝ) (hr : 0 < r) (hl : 0 ≤ l) (hw : 1 < l * win k g)
     (hs : l*r*ε < 1) (he : exception k p c B S ≤ ε) :
     conditionalRate k p c g B S < 1/r := by

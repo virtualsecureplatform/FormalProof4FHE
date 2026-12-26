@@ -68,15 +68,16 @@ def LocalGap :=
         (G : Fin (R.eval i) → Secret i → ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),
         Checks i f U G (K.eval i) ∧ 1 ≤ ((R.eval i : ℕ):ℝ) * (1 - jointMass i U G)
 
-private theorem gap_transfer {r x y e t : ℝ} (hr : 0 ≤ r) (hx : 0 ≤ x) (hy : 0 ≤ y)
-    (he : 2*r*r*e < 1) (h : r*(x+y) < 1 → t ≤ r*(x+e) ∧ 1 ≤ r*t) :
+private theorem gap_transfer {r x y e : ℝ} (hr : 0 ≤ r) (hx : 0 ≤ x) (hy : 0 ≤ y)
+    (he : 2*r*r*e < 1) (h : r*(x+y) < 1 → ∃ t : ℝ, t ≤ r*(x+e) ∧ 1 ≤ r*t) :
     1 ≤ (r+2*r*r)*(x+y) := by
   by_cases ha : r*(x+y) < 1
-  · obtain ⟨ht,hp⟩ := h ha
+  · obtain ⟨t,ht,hp⟩ := h ha
     linarith only [mul_le_mul_of_nonneg_left ht hr,hp,he,
       mul_nonneg hr (add_nonneg hx hy),mul_nonneg (sq_nonneg r) hy]
   linarith only [le_of_not_gt ha,mul_nonneg (sq_nonneg r) (add_nonneg hx hy)]
 
+attribute [local irreducible] SliceScore.densityLoss jointMass in
 theorem circular_of_local_gap (hl : Hard dimension) (h : LocalGap) : Circular := by
   apply circular_of_weak_density hl
   intro J
@@ -91,10 +92,11 @@ theorem circular_of_local_gap (hl : Hard dimension) (h : LocalGap) : Circular :=
     Finset.expect_nonneg fun _ _ ↦ Finset.expect_nonneg fun _ _ ↦
       Finset.expect_nonneg fun _ _ ↦ by unfold flag; split <;> norm_num
   have hy : 0 ≤ density f := Finset.expect_nonneg fun _ _ ↦ by unfold flag; split <;> norm_num
-  by_cases ha : ((R.eval i : ℕ):ℝ) * SliceScore.densityLoss i f < 1
-  · obtain ⟨U,G,hc,hp⟩ := hi f hf ha
-    exact gap_transfer (Nat.cast_nonneg _) hx hy he (fun _ ↦ ⟨ht _ f U G hc,hp⟩)
-  exact gap_transfer (t := 0) (Nat.cast_nonneg _) hx hy he (fun hh ↦ (ha hh).elim)
+  refine gap_transfer (Nat.cast_nonneg _) hx hy he ?_
+  rw [← SliceScore.densityLoss]
+  intro ha
+  obtain ⟨U,G,hc,hp⟩ := hi f hf ha
+  exact ⟨_,ht _ f U G hc,hp⟩
 
 theorem local_obstruction (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∀ K R : Polynomial ℕ, ∃ᶠ i in atTop,

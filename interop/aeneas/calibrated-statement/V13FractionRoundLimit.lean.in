@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+open NativeTranscript (Transcript utf8 absorb)
+open WhirJointQueries (Seed afterNonce)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirNativeFractionMeter (Traffic blockBound)
+
+structure IoBound (bill : SenderBill) (calls words : ℕ) : Prop where
+  queries : bill.calls ≤ calls
+  bytes : bill.received ≤ words
+
+theorem IoBound.join {x y : SenderBill} {a c i j : ℕ} (f : IoBound x a i)
+    (h : IoBound y c j) : IoBound (x.join y) (a+c) (i+j) :=
+  ⟨Nat.add_le_add f.queries h.queries,Nat.add_le_add f.bytes h.bytes⟩
+
+theorem IoBound.increase {x : SenderBill} {a c i j : ℕ} (f : IoBound x a i)
+    (calls : a ≤ c) (words : i ≤ j) : IoBound x c j :=
+  ⟨f.queries.trans calls,f.bytes.trans words⟩
+
+def RoundBound (h step k t : ℕ) (bill : SenderBill) :=
+  IoBound bill ((k+2)*12+(extensionPrice h step).calls+4+69992448)
+    ((k+2)*136+(extensionPrice h step).received+32+69992448*64+t*8)
+
+theorem boundChecks (f : RoundChecks e p w src) :
+    IoBound (checkedBill e p w src f) (k*12+(extensionPrice L Stride).calls)
+      (k*136+(extensionPrice L Stride).received) := by
+  have price := f.tree.price
+  have small := f.receipt.bill.high
+  have calls := f.receipt.bill.commands
+  have words := f.receipt.bytes
+  unfold checkedBill
+  rw [price]
+  constructor <;> simp only [SenderBill.join,SenderBill.draws] <;> omega
+
+theorem boundEval (v : RoundEvaluation e p w src) :
+    IoBound (evaluatedBill e p w src v) (k*12+(extensionPrice L Stride).calls+12)
+      (k*136+(extensionPrice L Stride).received+136) := by
+  have pair := v.run.2.limit R _ _ _ d
+  exact (boundChecks e p w src v.checked).join ⟨pair.1,pair.2⟩
+
+theorem boundSearch (v : RoundEvaluation e p w src) {endAt seed out log}
+    (mined : minedPacket e p w src v endAt seed out log) :
+    IoBound (mineBill (preSearch v.u) log) (2+69992448) (32+69992448*64) := by
+  unfold minedPacket at mined
+  have h := mined.bound seed _ _
+  rw [mined.price]
+  exact ⟨Nat.add_le_add_left h _,Nat.add_le_add_left (Nat.mul_le_mul_right _ h) _⟩
+
+theorem boundQueries (m : RoundNonce e p w src) :
+    IoBound (selectedBill e p w src m) (k*12+(extensionPrice L Stride).calls+12+(2+69992448)+2)
+      (k*136+(extensionPrice L Stride).received+136+(32+69992448*64)+t*8) := by
+  exact ((boundEval e p w src m.eval).join (boundSearch e p w src m.eval m.mined)).join
+    ⟨le_rfl,le_rfl⟩
+
+end
+end v13_kernel

@@ -394,7 +394,7 @@ theorem partial_quote_lifetime {A : Type} (program : Program A) (ancestor : Inpu
       obtain ⟨earlier, target⟩ := pair
       simpa only [PartialQuoteEvent, partialQuoteScore, chosen, Option.elim_some] using
         raw_quote_seventeen replay world earlier 1024 target (selectPartialQuote_unseen ancestor _ earlier target 17 chosen)
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (partialQuoteScore ancestor)).aemeasurable)]
   apply lintegral_mono
@@ -541,7 +541,7 @@ private theorem capped_lifetime {A : Type} (program : Program A) (ancestor : Inp
       ∫⁻ world, score (runPrefix position program world).run ∂law :=
     OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay position program) _ score
       (fun world => capped_conditional program ancestor position world)
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   apply lintegral_mono

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupLayout (slots)
+variable {n : ℕ} {T : Type} (xs : Fin n → T) (cap : n ≤ Usize.max)
+
+def fracVector : Vec T := ⟨List.ofFn xs, by rw [List.length_ofFn]; exact cap⟩
+
+theorem fracVectorLength : (fracVector xs cap).val.length = n :=
+  List.length_ofFn
+
+theorem fracVectorItem (i : Fin n) :
+    topVector id (fracVector xs cap) (fracVectorLength xs cap) i = xs i := by
+  simp only [topVector,fracVector,List.getElem_ofFn,id_eq]
+
+abbrev FracHeader := Square × Four × Four × Four
+
+def fracColumns (f : Fin n → FracHeader) : LookupTop where
+  evals := fracVector (fun i => (f i).1) cap
+  sums := fracVector (fun i => (f i).2.1) cap
+  dens := fracVector (fun i => (f i).2.2.1) cap
+  invs := fracVector (fun i => (f i).2.2.2) cap
+
+theorem fracColumnsShape (f : Fin n → FracHeader) : TopShape (fracColumns cap f) n :=
+  ⟨fracVectorLength _ cap,fracVectorLength _ cap,fracVectorLength _ cap,fracVectorLength _ cap⟩
+
+theorem fracColumnsItem {s : WhirLookupRegistration.Setup} (bound : slots s.keys ≤ Usize.max)
+    (f : WhirTopFraction.Row s → FracHeader) (i : WhirTopFraction.Row s) :
+    fracTopRow (fracColumns bound f) (fracColumnsShape bound f) i = f i := by
+  simp only [fracTopRow,fracColumns,fracVectorItem]
+
+end
+end v13_kernel

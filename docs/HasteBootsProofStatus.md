@@ -1,5 +1,9 @@
 # Modified HasteBoots proof implementation
 
+See [registered Protocol 13](RegisteredV13Service.md) for the measured
+batch and programmable service, trusted local installation, conditional
+probability bounds and work receipts from the extracted Rust code.
+
 The target is complete protocol 12, schedule 5, non-hiding Brakedown,
 with Goldilocks and BabyBear field configurations, in that proof order. Preserve native degree 1024, LWE dimension 728,
 public evaluation keys and output keys. The final target is application

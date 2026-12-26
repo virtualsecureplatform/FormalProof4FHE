@@ -100,7 +100,7 @@ def program {C Cfg Memory : Type} (parameters : Parameters C) (query : Query) (o
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
 
-variable {C Cfg Memory : Type} [SampleableType Digest]
+variable {C Cfg Memory : Type}
 
 /-- The pure tail retains exactly the actual pool state, memory and cache;
 it adds no hidden hash/checkpoint/randomness computation. -/

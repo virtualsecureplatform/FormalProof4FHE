@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+theorem veilConsumes
+    (h : VeilPlan.Insts.V13_kernelDrawPlan.next bank cur words = ok (some (next,extra,lab))) :
+    planDraws next.stage + 1 = planDraws cur.stage := by
+  unfold VeilPlan.Insts.V13_kernelDrawPlan.next at h
+  dsimp only at h
+  cases eq : cur.stage <;> rw [eq] at h
+  all_goals
+    dsimp only at h
+  case' Rows =>
+    split at h
+    cases one : bank.finish cur.source words <;> rw [one] at h
+    case' ok vals =>
+      cases two : vals.suffix <;> rw [bind_tc_ok,two] at h
+      case' ok => rw [bind_tc_ok] at h
+      case fail => cases h
+      case div => cases h
+    case fail => cases h
+    case div => cases h
+  all_goals
+    simp only [bind_tc_ok] at h
+    obtain ⟨_|⟨u,x,y⟩,step,out⟩ := (returnedBind ..).mp h
+    · cases out
+    cases out
+    exact (stageConsumes words _ step).trans rfl
+
+theorem veilExhausted (h : planDraws cur.stage = 0) :
+    VeilPlan.Insts.V13_kernelDrawPlan.next bank cur words = ok none := by
+  have eq : cur.stage = .Done := by
+    cases eq : cur.stage <;> simp [planDraws,eq] at h
+    rfl
+  unfold VeilPlan.Insts.V13_kernelDrawPlan.next
+  rw [eq]
+  rfl
+
+end
+end v13_kernel

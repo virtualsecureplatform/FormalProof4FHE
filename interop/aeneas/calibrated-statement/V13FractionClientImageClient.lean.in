@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+variable {small : Backend T P D Q} {large : Backend T X D Q} (t : T)
+    (draw : control.Entropy R) (rng : R) (acct : Account) (size : Option Usize)
+theorem carryAligned {i : C → E} {m p : Result A} {k : A → Result C} {l : A → Result E}
+    (first : p = m) (rest : ∀ x, l x = carryResult i (k x)) :
+    p >>= l = carryResult i (m >>= k) := by
+  subst p
+  exact carrySame rest
+
+theorem BackendImage.execute (h : BackendImage image small large) :
+    Client.execute draw large (clientImage image client) t j (commandImage image cmd) =
+      carryResult (fun x => (x.1,clientImage image x.2))
+        (Client.execute draw small client t j cmd) := by
+  simp only [Client.execute,lift,bind_tc_ok,Vec.deref_mut,control.execute]
+  refine carryBind (h.issue image j client.slots.deref cmd t draw client.rng client.account none) ?_
+  rintro ⟨_|reply,r,a,after⟩
+  · rfl
+  refine carryAligned (registryResponse image j after reply) ?_
+  intro v
+  rfl
+
+theorem BackendImage.submit {src : Backend T P D Submitted} {dst : Backend T X D Submitted}
+    (h : BackendImage image src dst) (msg : Submitted) :
+    Client.submit draw dst (clientImage image client) t j msg =
+      carryResult (fun x => (x.1,clientImage image x.2)) (Client.submit draw src client t j msg) := by
+  simp only [Client.submit,lift,bind_tc_ok,Vec.deref_mut,control.submit]
+  refine carryBind (h.issue image j client.slots.deref (.Submit msg) t draw client.rng
+    client.account (some msg.fields.len)) ?_
+  rintro ⟨_|reply,r,a,after⟩
+  · rfl
+  refine carryAligned (registryResponse image j after reply) ?_
+  intro v
+  rfl
+end
+end v13_kernel

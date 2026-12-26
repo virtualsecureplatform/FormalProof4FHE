@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (row)
+
+abbrev TableRows := Slice (Vec U64)
+variable (rs : TableRows) (y z : Four)
+
+def tableDen (v : Vec U64) :=
+  bankCell (row (fromColumn y) 1 (fromColumn z) (v.val.map laneField))
+
+def tableWidth (v : Vec U64) := v.val.length
+
+inductive TableSteps : Vec Four → Usize → Vec Four → ℕ → ℕ → Prop
+  | stop {a i} (halt : lanes.LookupGroup.from_table_loop.body rs y z a i = ok (done a)) :
+      TableSteps a i a 0 0
+  | more {a i b j out n m} (lt : i.val < rs.val.length)
+      (step : lanes.LookupGroup.from_table_loop.body rs y z a i = ok (cont (b,j)))
+      (work : DenomSteps (Vec.deref rs.val[i.val]) y emptyColumn
+        (Slice.len (Vec.deref rs.val[i.val]))
+        (bankCell (tablePoly (fromColumn y) rs.val[i.val].val)) (tableWidth rs.val[i.val]))
+      (tail : TableSteps b j out n m) :
+      TableSteps a i out (n+1) (tableWidth rs.val[i.val]+m)
+
+theorem tableStepsRun {a i out n m} (path : TableSteps rs y z a i out n m) :
+    lanes.LookupGroup.from_table_loop rs y z a i = ok out := by
+  unfold lanes.LookupGroup.from_table_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more _ step _ _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem tableRowsLoop (a : Vec Four) (i : Usize) (le : i.val ≤ rs.val.length)
+    (len : a.val.length = i.val) (todo : List (Vec U64)) (eq : rs.val.drop i.val = todo) :
+    ∃ out, TableSteps rs y z a i out todo.length (todo.map tableWidth).sum ∧
+      out.val = a.val ++ todo.map (tableDen y z) := by
+  induction todo generalizing a i with
+  | nil =>
+    have size := congrArg List.length eq
+    rw [List.length_drop,List.length_nil] at size
+    have stop : ¬ i < Slice.len rs := by change ¬ i.val < rs.val.length; omega
+    exact ⟨a,.stop (by simp only [lanes.LookupGroup.from_table_loop.body,ite_eq_right stop]),
+      by simp⟩
+  | cons x xs ih =>
+    have size := congrArg List.length eq
+    rw [List.length_drop,List.length_cons] at size
+    have lt : i.val < rs.val.length := by omega
+    rw [List.drop_eq_getElem_cons lt,List.cons.injEq] at eq
+    obtain ⟨rfl,tail⟩ := eq
+    have cap : rs.val.length ≤ Usize.max := rs.property
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec rs i lt)
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    obtain ⟨run,work⟩ := lookupDenominatorExact (Vec.deref rs.val[i.val]) y z
+    change lanes.lookup_denominator _ _ _ = ok (tableDen y z rs.val[i.val]) at run
+    obtain ⟨b,push,hb⟩ := WP.spec_imp_exists
+      (Vec.push_spec a (tableDen y z rs.val[i.val]) (by omega))
+    obtain ⟨out,path,post⟩ := ih b j (by omega)
+      (by rw [hb,List.length_append,List.length_singleton,len,vj]) (by rw [vj,tail])
+    refine ⟨out,.more lt ?_ work path,?_⟩
+    · simp only [lanes.LookupGroup.from_table_loop.body,ite_eq_left (show i < Slice.len rs from lt),
+        read,run,push,ej,bind_tc_ok]
+    · rw [post,hb,List.append_assoc,List.singleton_append,List.map_cons]
+
+theorem lookupTableExact (start : Usize) :
+    ∃ v, TableSteps rs y z (Vec.with_capacity _ (Slice.len rs)) 0#usize v rs.val.length
+        (rs.val.map tableWidth).sum ∧ v.val = rs.val.map (tableDen y z) ∧
+      lanes.LookupGroup.from_table start rs y z =
+        if start.val + rs.val.length ≤ Usize.max then ok (some ⟨start,v⟩) else ok none := by
+  obtain ⟨v,path,post⟩ := tableRowsLoop rs y z (Vec.with_capacity _ (Slice.len rs)) 0#usize
+    (Nat.zero_le _) rfl rs.val rfl
+  change v.val = rs.val.map (tableDen y z) at post
+  refine ⟨v,path,post,?_⟩
+  simp only [lanes.LookupGroup.from_table,tableStepsRun rs y z path,bind_tc_ok,
+    groupNewExact,post,List.length_map]
+
+end
+end v13_kernel

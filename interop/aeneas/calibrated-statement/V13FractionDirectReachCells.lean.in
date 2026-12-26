@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+
+variable (retry : U64)
+    {here : S} {atStep now : DirectService T}
+    {owner : OwnedService T}
+
+variable {loc : OwnedService T} {final : DirectService T}
+    (j : Usize) (i : Fin n) (pair : Pair) (salt : Bytes32)
+    (packet : Packet) (job : LocalJob) (msg : Offered) (bit : Bool)
+    (k : control.Response Packet → S)
+    (received : Client (List Bytes32) retained.Pair Packet)
+theorem directEntry (entry : database s.view.installed i = some job)
+    (index : j.val = i.val) :
+    s.direct.cache.entries.deref.index_usize j = ok (some job.store) := by
+  change (entryImage LocalJob.store s.cache.entries.deref).index_usize j = _
+  rw [entryRead]
+  have cell : s.cache.entries.deref.index_usize j = ok (some job) := by
+    change s.cache.entries.deref.val[i.val]?.join = some job at entry
+    rw [Slice.index_usize,Slice.getElem?_Usize_eq,index]
+    cases h : s.cache.entries.deref.val[i.val]? with
+    | none => rw [h] at entry; cases entry
+    | some x =>
+      rw [h] at entry
+      exact congrArg Result.ok entry
+  rw [cell]
+  rfl
+
+theorem directRegistration
+    (reg : s.client.registration j = ok (some (c.id i,pair,salt,packet))) :
+    s.direct.client.registration j = ok (some (c.id i,pack pair,salt,packet)) := by
+  change (clientImage pack s.client).registration _ = _
+  rw [clientImageRead,reg]
+  rfl
+
+theorem directLater
+    (reg : installed s.client.view.records j = ok (some (c.id i,pair,salt,packet))) :
+    installed s.direct.client.slots.deref j = ok (some (c.id i,pack pair,salt,packet)) := by
+  change installed (registryImage pack s.client.view.records) _ = _
+  rw [installedImage,reg]
+  rfl
+end
+end v13_kernel

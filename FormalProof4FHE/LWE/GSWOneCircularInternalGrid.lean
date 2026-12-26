@@ -40,11 +40,11 @@ theorem trial_delta (hn : 1*r^2 ≤ b) (i : ℕ) (hi : i ≤ 2*r) (j : ℕ) (hj 
   rw [trial, ite_eq_right he, dite_eq_left (ok i hi), dite_eq_left (ok j hj),
     ite_eq_right he, sub_zero, uniform_delta, layers]
   unfold mean
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x / _) ?_
   refine Finset.sum_congr rfl fun S hs ↦ ?_
   dsimp only
   rw [uniform_delta, mean]
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x / _) ?_
   refine Finset.sum_congr rfl fun T ht ↦ ?_
   apply Internal.test_delta
   simp only [← Finset.card_pos]

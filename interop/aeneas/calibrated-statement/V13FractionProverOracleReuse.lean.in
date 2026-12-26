@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+/-- A single incremental state supplies both comparisons, their veils,
+the gate challenges and the entire proof stage. -/
+def WhirDriver.Refines.reusing (registration : Packet) :
+    RegisteredStages RecordedOracle OutputWords Published :=
+  incrementalDriver tmp dst
+    (law.source t p registration.1.2.2.1 registration.1.2.2.2 v built cpu registration.2 tmp)
+    (publishStored w tmp idx salt) w e
+
+theorem WhirDriver.Refines.reusingEq (fft : e.fft = tmp.mask) (registration : Packet) :
+    law.reusing t p v built cpu tmp dst idx salt registration =
+      reuseDriver t p v built cpu w tmp dst idx salt registration := by
+  unfold reusing reuseDriver
+  rw [incrementalExact law tmp dst _ _ fft,law.initial]
+
+theorem WhirDriver.Refines.attempt (fft : e.fft = tmp.mask) (registration : Packet) :
+    control.attempt (law.reusing t p v built cpu tmp dst idx salt registration)
+        (packetEvents t p v w registration) =
+      packetAttempt t p v built cpu w tmp dst idx salt registration := by
+  rw [law.reusingEq t p v built cpu tmp dst idx salt fft]
+  exact reusePacketExact _ _ _ _ _ _ _ _ _ _ _
+
+end
+end v13_kernel

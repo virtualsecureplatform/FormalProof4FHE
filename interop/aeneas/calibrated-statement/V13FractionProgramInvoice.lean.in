@@ -1,0 +1,66 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+open work (ServiceWork RemoteWork)
+variable {key : Trusted} {streams : Streams P} {out : Device T} {input : Slice U8}
+    {offered calls base : ℕ} {book : Ledger S} {q : CappedResources}
+    {w : ServiceWork} {remote : RemoteWork} {events : List PayloadStep} {receipt : Measurement}
+    {rates : ResourceWeights} {fee : U32} {extra : U128} {bill : ExecutionCost}
+    {live : ProgramHandle S P}
+
+/-- The program price charges the machine trace, measurement
+corrections and entered grants. The weighted session replaces the
+admission debits with one reserve for the whole service. -/
+structure ProgramInvoice (base calls : ℕ) (w : ServiceWork) (receipt : Measurement)
+    (events : List PayloadStep) (q : CappedResources)
+    (rates : ResourceWeights) (fee : U32) (extra : U128) (bill : ExecutionCost) : Prop where
+  count : bill.grants.val = calls
+  overhead : bill.overhead.units = extra.val + calls * fee.val
+  fits : bill.overhead.units < 2^160
+  program : bill.program.units = base + measurementExtra w receipt events + bill.overhead.units
+  limit : bill.program.units < 2^198
+  reconciliation : bill.program.units = bill.session.controller.units + receipt.prepaid.val
+  reserve : bill.session.service.units = q.counts.price rates
+  total : bill.session.total.units = bill.session.controller.units + bill.session.service.units
+  bounded : bill.session.total.units < 2^231
+  covers : ∀ outside, outside ≤ extra.val + calls * fee.val →
+    base + outside ≤ bill.program.units ∧
+    ∀ actual, q.counts.Covers actual →
+      base + measurementExtra w receipt events + outside + actual.price rates ≤
+        bill.session.total.units + receipt.prepaid.val
+
+theorem HostSurcharge.programInvoice {cost : WeightedCost} {service : SessionCost}
+    (paid : HostSurcharge calls fee extra cost service bill)
+    (charged : cost.units = base + (0#u128).val + measurementExtra w receipt events)
+    (price : PricedSession input 0#u128 q rates base w receipt events service) :
+    ProgramInvoice base calls w receipt events q rates fee extra bill := by
+  have zero : (0#u128).val = 0 := rfl
+  have ctl := paid.controller
+  have pre := price.controller
+  have total := paid.total
+  have exactCost := paid.program
+  refine ⟨paid.count,paid.overhead,paid.fits,?_,paid.small,?_,?_,?_,paid.bounded,?_⟩
+  · omega
+  · omega
+  · rw [paid.work,price.reserve]
+  · rw [total,price.exactTotal,ctl,paid.work]
+    omega
+  intro outside fit
+  have := paid.overhead
+  refine ⟨by omega,?_⟩
+  intro actual covered
+  have bound := price.covers actual covered
+  omega
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+open WhirMultiProof (Quartic)
+variable {W : Usize} (v : Fin W.val → Quartic)
+
+theorem extWrites (init : ExtBuffer) (start : Usize)
+    (room : start.val + W.val * 40 ≤ 336) :
+    ∃ b i, leaf_hash.extension_loop (extBlock v) init start 0#usize = ok (b,i) ∧
+      WriterLoop (extBody v) (init,start,0#usize) (b,i) W.val ∧
+      i.val = start.val + W.val*40 ∧
+      octets (b.val.take i.val) =
+        octets (init.val.take start.val) ++ WhirMultiProof.array extensionBytes v := by
+  suffices h : ∀ (buf : ExtBuffer) (pos j : Usize), j.val ≤ W.val →
+      pos.val = start.val + j.val * 40 →
+      octets (buf.val.take pos.val) = octets (init.val.take start.val) ++
+        ((List.ofFn v).take j.val).flatMap extensionBytes →
+      ∃ b i, WriterLoop (extBody v) (buf,pos,j) (b,i) (W.val-j.val) ∧
+        i.val = start.val + W.val * 40 ∧
+        octets (b.val.take i.val) = octets (init.val.take start.val) ++
+          (List.ofFn v).flatMap extensionBytes by
+    obtain ⟨b,i,path,after⟩ := h init start 0#usize (Nat.zero_le _)
+      (by change _ = _ + 0 * 40; simp)
+      (by change _ = _ ++ ((List.ofFn v).take 0).flatMap extensionBytes; simp)
+    exact ⟨b,i,path.run,path,after⟩
+  intro buf pos j le offset text
+  induction rem : W.val-j.val generalizing buf pos j with
+  | zero =>
+    have eq : j.val = W.val := by omega
+    rw [eq,List.take_of_length_le (l := List.ofFn v) (by rw [List.length_ofFn])] at text
+    have last : ¬ j < W := Nat.not_lt.mpr eq.ge
+    refine ⟨buf,pos,.stop ?_,by rwa [eq] at offset,text⟩
+    simp only [extBody,leaf_hash.extension_loop.body,ite_eq_right last]
+  | succ m ih =>
+    have lt : j.val < W.val := by omega
+    obtain ⟨k,move,next⟩ := writerSucc j (lt.trans_le (by scalar_tac))
+    obtain ⟨b,i,run,count,part⟩ := extStep v buf pos j k lt move (by omega)
+    have elt : j.val < (List.ofFn v).length := by rwa [List.length_ofFn]
+    have total : octets (b.val.take i.val) = octets (init.val.take start.val) ++
+        ((List.ofFn v).take k.val).flatMap extensionBytes := by
+      rw [part,text,next,List.take_succ_eq_append_getElem elt,List.flatMap_append,
+        List.getElem_ofFn,List.flatMap_cons,List.flatMap_nil,List.append_nil,List.append_assoc]
+    obtain ⟨last,p,path,final⟩ := ih b i k (by omega) (by omega) total (by omega)
+    exact ⟨last,p,.more run path,final⟩
+
+end
+end v13_kernel

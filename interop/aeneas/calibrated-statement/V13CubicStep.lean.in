@@ -1,0 +1,121 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Circuit)
+open WhirGateCubic (Vec)
+open WhirGateSteps (Msg horner)
+open WhirGateMessages (message claim)
+open lift_budget
+noncomputable section
+
+def gatePositive (q : Msg) :=
+  Array.make 3#usize [bankCell (q 1),bankCell (q 2),bankCell (q 3)]
+
+private theorem readPositive (q : Msg) (u : Usize) (j : Fin 3) (eq : u.val = j.val) :
+    Array.index_usize (gatePositive q) u = ok (bankCell (q j.succ)) := by
+  obtain ⟨x,run,vx⟩ := WP.spec_imp_exists (Array.index_usize_spec (gatePositive q) u
+    (by rw [Array.length,Array.length_eq,eq]; exact j.isLt))
+  rw [run,vx]
+  simp only [eq]
+  fin_cases j <;> rfl
+
+private theorem gateShift (round : Usize) (i : Fin 11) (idx : round.val = i.val) :
+    ∃ s, 1024#u64 >>> round = ok s ∧ (s.val : K) = 2^(10-i.val) := by
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists
+    (U64.ShiftRight_spec (x := 1024#u64) (y := round) (by omega))
+  have val : s.val = 2^(10-i.val) := by
+    change s.bv.toNat = _
+    rw [show s.bv = (1024#u64).bv >>> round.val from vs.2,BitVec.toNat_ushiftRight,
+      Nat.shiftRight_eq_div_pow,idx]
+    fin_cases i <;> rfl
+  exact ⟨s,es,by rw [val,Nat.cast_pow,Nat.cast_ofNat]⟩
+
+variable {n m : ℕ} (c : Circuit n m 11) (a g : Memory) (r : Vec 11)
+    (rho : K) (z : Vec 11) (i : Fin 11)
+
+private theorem gateConstant :
+    let p := message c a g r rho z i
+    ((9223372034707292161#u64).val : K) * (claim c a g r rho z i.val - p 1 - p 2 - p 3) =
+      p 0 := by
+  intro p
+  have eq : claim c a g r rho z i.val - p 1 - p 2 - p 3 = 2 * p 0 := by
+    rw [← WhirGateMessages.before,WhirGateSteps.boolean]
+    unfold p
+    ring
+  rw [eq,← mul_assoc,gateHalf,one_mul]
+
+theorem gateMessageExact (aux : AuxWords) (gm round : Usize)
+    (valid : HistogramRow aux a) (base : gm.val = c.gm) (idx : round.val = i.val) :
+    lanes.gate_message aux gm round (bankCell rho) (bankCell (claim c a g r rho z i.val))
+      (gatePositive (message c a g r 0 z i)) = ok (some (sentWords (message c a g r rho z i))) := by
+  have cap : c.gm + 136 ≤ 32264 := c.allocation
+  have room : 32768 ≤ Usize.max := by scalar_tac
+  have good : ¬ gm > 32128#usize := by change ¬ gm.val > 32128; omega
+  have small : ¬ round ≥ 11#usize := by change ¬ round.val ≥ 11; omega
+  obtain ⟨u,eu,vu⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := gm) (y := 4#usize) (by change gm.val+4 ≤ _; omega))
+  change u.val = gm.val+4 at vu
+  obtain ⟨v,ev,vv⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 12#usize) (y := round) (by change 12*round.val ≤ _; omega))
+  change v.val = 12*round.val at vv
+  obtain ⟨x,ex,vx⟩ := WP.spec_imp_exists (Usize.add_spec (x := u) (y := v) (by omega))
+  obtain ⟨y,ey,vy⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := x) (y := 4#usize) (by change x.val+4 ≤ _; omega))
+  obtain ⟨w,ew,vw⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := x) (y := 8#usize) (by change x.val+8 ≤ _; omega))
+  change y.val = x.val+4 at vy
+  change w.val = x.val+8 at vw
+  obtain ⟨s,es,vs⟩ := gateShift round i idx
+  obtain ⟨b,eb,vb⟩ := padReadExact aux a valid x (by omega)
+  obtain ⟨d,ed,vd⟩ := padReadExact aux a valid y (by omega)
+  obtain ⟨e,ee,ve⟩ := padReadExact aux a valid w (by omega)
+  have pos := positiveMask c a g r rho z i
+  let q := message c a g r 0 z i
+  let p := message c a g r rho z i
+  have first : lanes.gate_product (bankCell (gateScale rho i)) b (bankCell (q 1)) =
+      ok (bankCell (p 1)) := by
+    rw [gateProductExact,decodeGateWord,decodeGateWord,vb,vx,vu,vv,base,idx]
+    exact congrArg (fun t => ok (bankCell t)) pos.1.symm
+  have second : lanes.gate_product (bankCell (gateScale rho i)) d (bankCell (q 2)) =
+      ok (bankCell (p 2)) := by
+    rw [gateProductExact,decodeGateWord,decodeGateWord,vd,vy,vx,vu,vv,base,idx]
+    exact congrArg (fun t => ok (bankCell t)) pos.2.1.symm
+  have third : lanes.gate_product (bankCell (gateScale rho i)) e (bankCell (q 3)) =
+      ok (bankCell (p 3)) := by
+    rw [gateProductExact,decodeGateWord,decodeGateWord,ve,vw,vx,vu,vv,base,idx]
+    exact congrArg (fun t => ok (bankCell t)) pos.2.2.symm
+  have scale : lanes.gate_scale (bankCell rho) s = ok (bankCell (gateScale rho i)) := by
+    rw [gateScaleExact,decodeGateWord,vs,gateScale]
+  have one : Array.index_usize (gatePositive q) 0#usize = ok (bankCell (q 1)) :=
+    readPositive q _ 0 rfl
+  have two : Array.index_usize (gatePositive q) 1#usize = ok (bankCell (q 2)) :=
+    readPositive q _ 1 rfl
+  have three : Array.index_usize (gatePositive q) 2#usize = ok (bankCell (q 3)) :=
+    readPositive q _ 2 rfl
+  change lanes.gate_message aux gm round _ _ (gatePositive q) = ok (some (sentWords p))
+  simp only [lanes.gate_message,ite_eq_right good,ite_eq_right small,eu,ev,ex,ey,ew,
+    es,scale,eb,ed,ee,one,two,three,first,second,third,bind_tc_ok,gateDifferenceExact]
+  rw [gateScaleExact,decodeGateWord]
+  simp only [p,gateConstant,bind_tc_ok,sentWords]
+
+theorem gateNextExact :
+    lanes.gate_next (sentWords (message c a g r rho z i)) (bankCell (z i)) =
+      ok (bankCell (claim c a g r rho z (i.val+1))) := by
+  let p := message c a g r rho z i
+  have h := bankHornerExact (bankCell (z i)) (fun j => bankCell (p j)) emptyColumn
+  have value : lanes.horner (bankCell (z i)) (bankCell (p 0)) (bankCell (p 1))
+      (bankCell (p 2)) (bankCell (p 3)) emptyColumn =
+      ok (bankCell (horner p (z i))) := by
+    rw [h,gateZero,zero_add,decodeGateWord]
+    simp only [otpHorner,Function.comp_apply,decodeGateWord,horner]
+    congr 2
+    ring
+  unfold emptyColumn at value
+  rw [← WhirGateMessages.after]
+  change lanes.gate_next (sentWords p) _ = ok (bankCell (horner p (z i)))
+  simp only [lanes.gate_next,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,bind_tc_ok,value]
+
+end
+end v13_kernel

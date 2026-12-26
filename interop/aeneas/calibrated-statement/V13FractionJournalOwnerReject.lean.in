@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open batch_client (BatchState)
+open ledger (Ledger RunStatus)
+open journal
+open resources (CappedResources ResourceWeights)
+noncomputable section
+
+variable {S : Type} (advice : Slice U8) (book : Ledger S)
+    (amount : U128) (snapshot : CappedResources) (rates : ResourceWeights)
+
+theorem journalBatchNone (bank : Option Usize) :
+    JournalABatchState.batch advice bank = ok none ↔ ¬∃ width, BatchWidthOK advice bank width := by
+  have total : ∃ z, JournalABatchState.batch advice bank = ok z := by
+    rw [JournalABatchState.batch,batchWidthExact]
+    cases batchWidth advice with
+    | none => exact ⟨_,rfl⟩
+    | some k =>
+      cases bank with
+      | none => exact ⟨_,rfl⟩
+      | some b =>
+        simp only [bind_tc_ok]
+        split <;> exact ⟨_,rfl⟩
+  constructor
+  · rintro denied ⟨width,yes⟩
+    have openBatch := (journalBatch advice bank width _).mpr ⟨yes,rfl⟩
+    rw [denied] at openBatch
+    cases Result.ok.inj openBatch
+  intro denied
+  obtain ⟨_|⟨width,j⟩,eq⟩ := total
+  · exact eq
+  exact (denied ⟨_,((journalBatch advice bank width j).mp eq).1⟩).elim
+
+theorem journalClosed :
+    let empty : Journal S := ⟨advice,none⟩
+    empty.status = ok .Interrupted ∧ empty.state = ok none ∧ empty.into_state = ok none ∧
+    empty.measurement = ok none ∧ empty.program amount = ok none ∧
+    empty.session snapshot rates amount = ok none := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem journalClosedBatch :
+    let empty : Journal BatchState := ⟨advice,none⟩
+    JournalABatchState.reserve empty = ok none ∧
+    JournalABatchState.batch_program empty = ok none ∧
+    JournalABatchState.batch_session empty snapshot rates = ok none := ⟨rfl,rfl,rfl⟩
+end
+end v13_kernel

@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+open WhirSharedSumcheck (eqTerm)
+open WhirFinalWeights (propagate expand expanded)
+variable (p z : K) (base : Bool) (legit : BasePoint base z)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (indexAt)
+open WhirFinalWeights (Saved)
+open WhirFinalWeights renaming accumulate → addDeferred
+open WhirCosetEvaluation renaming domain → evalDomain
+variable {T : Usize} (bits : Usize) (r : WhirSaved T)
+    (j : Usize) (zs : List K)
+local notation "Order" => WhirSaved.ordered r
+local notation "RawGamma" => WhirSaved.gamma r
+
+structure SavedPoint (z : K) : Prop where
+  witness : ∃ pos x, Array.index_usize Order j = ok pos ∧
+    PointWork bits pos x ∧ algebraMap Goldilocks K (laneField x) = z
+
+def SavedPoints :=
+  j.val+zs.length = T.val ∧
+    ∀ (m : ℕ) (lt : m < zs.length) (u : Usize), u.val = j.val+m →
+      SavedPoint bits r u zs[m]
+
+theorem savedNext (h : SavedPoints bits r j (z::zs)) :
+    ∃ k, j.val < T.val ∧ SavedPoint bits r j z ∧
+      j+1#usize = ok k ∧ SavedPoints bits r k zs := by
+  obtain ⟨size,data⟩ := h
+  rw [List.length_cons] at size
+  have max : T.val ≤ Usize.max := by scalar_tac
+  obtain ⟨k,inc,iv⟩ := openInc j (by omega)
+  refine ⟨k,by omega,data 0 (by simp) j rfl,inc,by omega,?_⟩
+  intro m lt u eq
+  exact data (m+1) (Nat.succ_lt_succ lt) u (by omega)
+
+structure SavedRead (s : Saved K) : Prop where
+  gamma : RawGamma = bankCell s.gamma
+  points : ∃ z zs, r.point = bankCell z ∧ s.points = z::zs ∧ SavedPoints bits r 0#usize zs
+
+def saveReply (u : WhirReply T) : WhirSaved T := ⟨u.ordered,u.point,u.gamma⟩
+
+variable (rep : WhirProofRounds.Reply)
+local notation "DrawAt" => indexAt (UScalar.val bits) (UScalar.val T)
+  (Queries.ordered (WhirProofRounds.Reply.queries rep))
+
+def savedLocations :=
+  List.ofFn fun l => evalDomain (generator bits.val) bits.val (DrawAt l)
+
+def savedReply : Saved K := ⟨rep.z :: savedLocations (T := T) bits rep,rep.gamma⟩
+
+end
+end v13_kernel

@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+
+open MiningEvent (tests commands absorbed squeezed spongeRate)
+open mining (MiningWork)
+variable {calls : SearchCalls} {left : Searches} {log : List MiningEvent}
+
+def visibleTests (sizes : List (ℕ × ℕ)) := (sizes.map Prod.snd).sum
+def visibleInput (sizes : List (ℕ × ℕ)) :=
+  (sizes.map fun t => t.1 + 83 + 93 * t.2).sum
+def visibleBlocks (sizes : List (ℕ × ℕ)) :=
+  (sizes.map fun t => 1 + (t.1 + 83) / 136 + t.2).sum
+
+structure SearchAmounts (sizes : List (ℕ × ℕ)) (log : List MiningEvent) : Prop where
+  observed : log.map MiningEvent.measure = sizes
+  searches : log.length = sizes.length
+  nonces : miningTotal tests log = visibleTests sizes
+  calls : miningTotal commands log = 2 * sizes.length + visibleTests sizes
+  input : miningTotal absorbed log = visibleInput sizes
+  output : miningTotal squeezed log = 32 * sizes.length + 64 * visibleTests sizes
+  blocks : miningTotal spongeRate log = visibleBlocks sizes
+
+theorem observedAmounts {sizes : List (ℕ × ℕ)}
+    (eq : log.map MiningEvent.measure = sizes) (valid : ∀ z ∈ log, MiningEvent.Valid z) :
+    SearchAmounts sizes log := by
+  subst sizes
+  induction log with
+  | nil => constructor <;> rfl
+  | cons z l ih =>
+    obtain ⟨_,_,price⟩ := valid z (by simp)
+    obtain ⟨_,count,checked,cmds,bytes,sent,blocks⟩ :=
+      ih (fun y h => valid y (List.mem_cons_of_mem _ h))
+    have add (f : MiningEvent → ℕ) :
+        miningTotal f (z :: l) = f z + miningTotal f l := by simp [miningTotal]
+    constructor
+    · rfl
+    · simp
+    all_goals
+      simp only [add,List.map_cons,List.length_cons,checked,cmds,bytes,sent,blocks,
+        visibleTests,visibleInput,visibleBlocks,MiningEvent.measure,commands,absorbed,squeezed,
+        spongeRate,tests,price,List.sum_cons]
+    all_goals omega
+
+end
+end v13_kernel

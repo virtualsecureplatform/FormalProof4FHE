@@ -1,0 +1,248 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirStageWire (Shape rows crosses Codec)
+open StagePlan.Insts (V13_kernelDrawPlan)
+open Aeneas.Std.alloc.vec (Vec)
+open TranscriptFrame (littleEndian)
+noncomputable section
+
+private theorem stageWord16 (x : U16) :
+    octets (core.num.U16.to_le_bytes x).val = littleEndian 2 x.val := by
+  unfold core.num.U16.to_le_bytes octets
+  rw [List.map_map]
+  change x.bv.toLEBytes.map BitVec.toFin = _
+  have h := congrArg BitVec.toNat (BitVec.fromLEBytes_toLEBytes (by decide) x.bv)
+  rw [BitVec.toNat_cast] at h
+  have r := TranscriptFrame.littleEndian_fromLittleEndian (x.bv.toLEBytes.map BitVec.toFin)
+  rw [List.length_map,BitVec.toLEBytes_length,decode,h] at r
+  exact r.symm
+
+private def Emits (r : Vec U8 → Result (Vec U8)) (bs : Input) := Writes r bs.length bs
+
+private theorem Writes.emits {r n bs} (h : Writes r n bs) : Emits r bs := by
+  unfold Emits
+  rwa [h.1]
+
+theorem stageLengthExact (n : U64) (v : NativeUsizeMessage.Usize) (eq : n.val = v.val) :
+    Writes (fun out => stage_length out n) (NativeUsizeMessage.encode v).length
+      (NativeUsizeMessage.encode v) := by
+  change Emits _ _
+  by_cases a : n.val < 251
+  · have e := (emitBlockExact (Array.make 1#usize [UScalar.cast .U8 n])).emits
+    have byte : octets (Array.make 1#usize [UScalar.cast .U8 n]).val =
+        NativeUsizeMessage.encode v := by
+      rw [NativeUsizeMessage.encode,dite_eq_left (by omega)]
+      change [(UScalar.cast .U8 n).bv.toFin] = _
+      congr 1
+      apply Fin.ext
+      change (UScalar.cast .U8 n).val = v.val
+      rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (by change n.val < 256; omega),eq]
+    rw [byte] at e
+    simp only [stage_length,ite_eq_left (show n < 251#u64 from a)]
+    exact e
+  have ha : ¬ n < 251#u64 := a
+  simp only [stage_length,ite_eq_right ha]
+  by_cases b : n.val < 65536
+  · have e := ((emitBlockExact (Array.make 1#usize [251#u8])).seq
+      (emitBlockExact (core.num.U16.to_le_bytes (UScalar.cast .U16 n)))).emits
+    rw [stageWord16,UScalar.cast_val_eq,Nat.mod_eq_of_lt (show n.val < 2^UScalarTy.U16.numBits from b),eq] at e
+    rw [NativeUsizeMessage.encode,dite_eq_right (by omega),ite_eq_left (by omega)]
+    simp only [ite_eq_left (show n < 65536#u64 from b)]
+    exact e
+  simp only [ite_eq_right (show ¬ n < 65536#u64 from b)]
+  by_cases c : n.val < 4294967296
+  · have e := ((emitBlockExact (Array.make 1#usize [252#u8])).seq
+      (emitBlockExact (core.num.U32.to_le_bytes (UScalar.cast .U32 n)))).emits
+    rw [word32,UScalar.cast_val_eq,Nat.mod_eq_of_lt (show n.val < 2^UScalarTy.U32.numBits from c),eq] at e
+    rw [NativeUsizeMessage.encode,dite_eq_right (by omega),ite_eq_right (by omega),ite_eq_left (by omega)]
+    simp only [ite_eq_left (show n < 4294967296#u64 from c)]
+    exact e
+  have e := ((emitBlockExact (Array.make 1#usize [253#u8])).seq
+    (emitBlockExact (core.num.U64.to_le_bytes n))).emits
+  rw [word,eq] at e
+  rw [NativeUsizeMessage.encode,dite_eq_right (by omega),ite_eq_right (by omega),ite_eq_right (by omega)]
+  simp only [ite_eq_right (show ¬ n < 4294967296#u64 from c)]
+  exact e
+
+variable {T : Type}
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+
+private theorem stageLoop (m : StageWrite T) (v : Vec T) (chunks : List Input)
+    (len : chunks.length = v.val.length)
+    (entries : ∀ (i : ℕ) (hi : i < v.val.length),
+      Emits (m.write_stage v.val[i]) (chunks[i]'(by omega)))
+    (i : Usize) (le : i.val ≤ v.val.length) :
+    Emits (fun out => V13_kernelStageWrite.write_stage_loop m v out i)
+      (chunks.drop i.val).flatten := by
+  by_cases lt : i.val < v.val.length
+  · have lim : v.val.length ≤ Usize.max := v.property
+    obtain ⟨j,add,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by change i.val + 1 ≤ _; omega))
+    change j.val = i.val + 1 at hj
+    obtain ⟨x,idx,hx⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    have first := entries i.val lt
+    have rest := stageLoop m v chunks len entries j (by omega)
+    unfold Emits at first rest
+    have both := first.seq rest
+    rw [List.drop_eq_getElem_cons (by omega : i.val < chunks.length),
+      List.flatten_cons,← hj]
+    unfold Emits
+    rw [List.length_append]
+    refine ⟨both.1,?_⟩
+    intro out cap
+    obtain ⟨w,hw,ew⟩ := both.2 out cap
+    obtain ⟨z,hz,_⟩ := first.2 out (by omega)
+    simp only [hz,bind_tc_ok] at hw
+    refine ⟨w,?_,ew⟩
+    dsimp only
+    unfold V13_kernelStageWrite.write_stage_loop
+    rw [loop]
+    simp only [V13_kernelStageWrite.write_stage_loop.body,ite_eq_left (show i < v.len from lt),
+      Vec.index_slice_index,idx,bind_tc_ok,hx,hz,add]
+    exact hw
+  · rw [List.drop_eq_nil_of_le (by omega : chunks.length ≤ i.val),List.flatten_nil]
+    refine ⟨rfl,fun out _ => ⟨out,?_,(List.append_nil _).symm⟩⟩
+    dsimp only
+    unfold V13_kernelStageWrite.write_stage_loop
+    rw [loop]
+    simp only [V13_kernelStageWrite.write_stage_loop.body,ite_eq_right (show ¬ i < v.len from lt)]
+termination_by v.val.length - i.val
+decreasing_by omega
+
+def StageVec (n : NativeUsizeMessage.Usize) (v : Vec T) (P : Fin n.val → T → Prop) :=
+  ∃ h : v.val.length = n.val, ∀ i : Fin n.val, P i (v.val[i.val]'(by rw [h]; exact i.isLt))
+
+private theorem vectorWriter (m : StageWrite T) (v : Vec T) (n : NativeUsizeMessage.Usize)
+    (c : Fin n.val → Codec) (x : ∀ i, (c i).Val)
+    (entries : StageVec n v fun i t => Emits (m.write_stage t) ((c i).write (x i))) :
+    Emits ((V13_kernelStageWrite m).write_stage v) ((WhirStageWire.vec n c).write x) := by
+  obtain ⟨len,each⟩ := entries
+  have val : (UScalar.cast .U64 v.len).val = n.val := by
+    rw [UScalar.cast_val_eq]
+    change v.val.length % (2^64) = n.val
+    rw [len,Nat.mod_eq_of_lt n.isLt]
+  have header := stageLengthExact _ _ val
+  have rest := stageLoop m v (List.ofFn fun i => (c i).write (x i))
+    (by rw [List.length_ofFn,len]) (by
+      intro i hi
+      rw [List.getElem_ofFn]
+      exact each ⟨i,by omega⟩) 0#usize (Nat.zero_le _)
+  unfold Emits at rest
+  exact (header.seq rest).emits
+
+private theorem baseWriter (w : U64) (x : WhirMultiProof.Raw) (eq : w.val = x.val) :
+    Emits (U64.Insts.V13_kernelStageWrite.write_stage w) (WhirMultiProof.raw x) := by
+  have h := (emitBlockExact (core.num.U64.to_le_bytes w)).emits
+  rw [word,eq] at h
+  exact h
+
+private theorem extWriter (w : Array U64 4#usize) (x : WhirMultiProof.Quartic)
+    (eq : w.val.map UScalar.val = List.ofFn fun i => (x i).val) :
+    Emits (ArrayU644.Insts.V13_kernelStageWrite.write_stage w) (WhirGateWire.scalar x) := by
+  have h := ((emitBlockExact (Array.make 1#usize [4#u8])).seq
+    (emitWordsExact w 0#usize 4#usize (by decide) (by decide))).emits
+  have bytes : w.val.flatMap encodedWord = WhirMultiProof.array WhirMultiProof.raw x := by
+    change w.val.flatMap (fun y => littleEndian 8 y.val) = _
+    rw [← List.flatMap_map (f := UScalar.val) (g := littleEndian 8),eq]
+    change (List.ofFn (Fin.val ∘ x)).flatMap (littleEndian 8) = _
+    rw [← List.map_ofFn, List.flatMap_map]
+    rfl
+  rw [List.take_of_length_le (by rw [Array.length_eq]),show (0#usize).val = 0 by rfl,List.drop_zero,bytes] at h
+  exact h
+
+abbrev StageRows := Vec (Vec (Vec (Vec U64)))
+abbrev StageCrosses := Vec (Vec (Array U64 4#usize))
+
+def RowValues {sh : Shape} (v : StageRows) (x : (rows sh).Val) :=
+  StageVec sh.stages v fun i stage =>
+    StageVec (sh.tables i) stage fun j table =>
+      StageVec (sh.queries i) table fun k query =>
+        StageVec (sh.cells i j) query fun l word => word.val = (x i j k l).val
+
+def CrossValues {sh : Shape} (v : StageCrosses) (x : (crosses sh).Val) :=
+  StageVec sh.missing v fun i table =>
+    StageVec (sh.counts i) table fun j words =>
+      words.val.map UScalar.val = List.ofFn fun k => (x i j k).val
+
+abbrev rowWriter := V13_kernelStageWrite (V13_kernelStageWrite (V13_kernelStageWrite
+  (V13_kernelStageWrite U64.Insts.V13_kernelStageWrite)))
+abbrev crossWriter := V13_kernelStageWrite (V13_kernelStageWrite ArrayU644.Insts.V13_kernelStageWrite)
+
+theorem rowPayloadExact {sh : Shape} (v : StageRows) (x : (rows sh).Val) (h : RowValues v x) :
+    Writes (rowWriter.write_stage v) ((rows sh).write x).length ((rows sh).write x) := by
+  change Emits _ _
+  unfold rowWriter rows
+  refine vectorWriter _ _ _ _ _ ?_
+  obtain ⟨l,s⟩ := h
+  refine ⟨l,fun i => ?_⟩
+  obtain ⟨lt,t⟩ := s i
+  refine vectorWriter _ _ _ _ _ ⟨lt,fun j => ?_⟩
+  obtain ⟨lq,q⟩ := t j
+  refine vectorWriter _ _ _ _ _ ⟨lq,fun k => ?_⟩
+  obtain ⟨lc,c⟩ := q k
+  refine vectorWriter _ _ _ _ _ ⟨lc,fun p => ?_⟩
+  exact baseWriter _ (x i j k p) (c p)
+
+theorem crossPayloadExact {sh : Shape} (v : StageCrosses) (x : (crosses sh).Val)
+    (h : CrossValues v x) :
+    Writes (crossWriter.write_stage v) ((crosses sh).write x).length ((crosses sh).write x) := by
+  change Emits _ _
+  unfold crossWriter crosses
+  refine vectorWriter _ _ _ _ _ ?_
+  obtain ⟨l,t⟩ := h
+  refine ⟨l,fun i => ?_⟩
+  obtain ⟨lc,c⟩ := t i
+  refine vectorWriter _ _ _ _ _ ⟨lc,fun j => ?_⟩
+  exact extWriter _ (x i j) (c j)
+
+theorem typedStageReplay {B : Type} {sh : Shape} (pr : Digest) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (v : Vec U8) (fuel : Usize)
+    (row : StageRows) (cross : StageCrosses) (middle tail : Vec U8) (k : Usize)
+    (values : (rows sh).Val) (data : (crosses sh).Val)
+    (rowEq : RowValues row values)
+    (crossEq : CrossValues cross data)
+    (fit : v.val.length + (((rows sh).write values).length + ((crosses sh).write data).length + middle.val.length +
+      tail.val.length + 5514 + 1356*k.val) ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max)
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B) (b : U64) :
+    let p := OracleProgram.bind (WhirStageExecution.run (sh := sh) pr fuel.val (octets v.val)
+      values data (octets middle.val) (octets tail.val) k.val) stageAnswer
+    let bytes := ((rows sh).write values).length + ((crosses sh).write data).length + middle.val.length +
+      tail.val.length + 5514 + 1356*k.val
+    ∃ plan r out left, typed_stage_plan row cross middle tail k = ok plan ∧
+      scalar_chain V13_kernelDrawPlan descriptor v fuel plan = ok r ∧
+      replay_payload (chainCollector V13_kernelDrawPlan) alloc suffix buf r b = ok (out,left) ∧
+      (∀ x, out = some x → FoldShape (v.val.length + bytes,k.val+4) x) ∧
+      left.val ≤ b.val ∧ b.val - left.val ≤ (k.val+4) * (fuel.val + 3) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map foldAnswer,left) ∧
+        left.val = b.val - replayWork p bs) := by
+  obtain ⟨a,ra,ea⟩ := (rowPayloadExact row values rowEq).2 (Vec.new U8)
+    (by change 0 + _ ≤ _; omega)
+  obtain ⟨c,rc,ec⟩ := (crossPayloadExact cross data crossEq).2 (Vec.new U8)
+    (by change 0 + _ ≤ _; omega)
+  change octets a.val = (rows sh).write values at ea
+  change octets c.val = (crosses sh).write data at ec
+  have la := congrArg List.length ea
+  have lc := congrArg List.length ec
+  rw [octets,List.length_map] at la lc
+  have h := framedStageReplay pr descriptor prefixEq v fuel (Vec.deref a) (Vec.deref c)
+    middle tail k values data ea ec (by rw [← la,← lc] at fit; exact fit)
+    space alloc reliable mem s pub suffix roots rs bs opened buf b
+  obtain ⟨plan,r,out,left,make,rest⟩ := h
+  refine ⟨plan,r,out,left,?_,?_⟩
+  · change V13_kernelStageWrite.write_stage (V13_kernelStageWrite
+      (V13_kernelStageWrite (V13_kernelStageWrite U64.Insts.V13_kernelStageWrite))) row
+      (Vec.new U8) = ok a at ra
+    change V13_kernelStageWrite.write_stage (V13_kernelStageWrite
+      ArrayU644.Insts.V13_kernelStageWrite) cross (Vec.new U8) = ok c at rc
+    simp only [typed_stage_plan,ra,rc,bind_tc_ok,make]
+  · rw [← la,← lc]
+    exact rest
+
+end
+end v13_kernel

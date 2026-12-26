@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run parts done join pure_run)
+open WhirConcreteV13Profile (profile)
+open WhirForkExecution (next scalar gate Check)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced y)
+open WhirHonestGate (generate)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Memory)
+open WhirNativeFractionGateTraffic renaming gate → gateFee, root → rootFee
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+open WhirForkVerifier (beginChild)
+open WhirHonestSource (Rows)
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirConcreteV13Profile (aux)
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestFourRoots (Roots)
+variable {w : World} {p : Parent} {v : Vec U8} {obs ls : SeedLog}
+variable (g : OracleProgram.Program Roots) (c s : ReplyTape) (u : Rows) (n : ℕ)
+
+structure GateCharge (w : World) (g : OracleProgram.Program Roots) (c s : ReplyTape)
+    (u : Rows) (obs ls : SeedLog) (n : ℕ) (out : Option GatePackage) : Prop where
+  calls : cost g w + c.commands.val + s.commands.val +
+    cost (selector standalone aux (baseBlocks u) 3) w + obs.length + ls.length ≤ 334788
+  output : meter w (fun _ => 64) g + c.bytes.val.length + s.bytes.val.length +
+    meter w (fun _ => 64) (selector standalone aux (baseBlocks u) 3) +
+    (obs.map liveOutput).sum + (ls.map liveOutput).sum ≤ 21052152
+  success : ∀ o, out = some o →
+    let t := o.body.trials.val
+    (100 ≤ t ∧ t ≤ 225) ∧
+    cost g w + c.commands.val + s.commands.val +
+      cost (selector standalone aux (baseBlocks u) 3) w + obs.length + ls.length = 329469 + n + t ∧
+    meter w id g + c.absorbed.val + s.absorbed.val +
+      meter w id (selector standalone aux (baseBlocks u) 3) + (obs.map forkAbsorb).sum +
+      absorbed ls ≤ 137370184 + 8*(n+t) ∧
+    meter w (fun _ => 64) g + c.bytes.val.length + s.bytes.val.length +
+      meter w (fun _ => 64) (selector standalone aux (baseBlocks u) 3) +
+      (obs.map liveOutput).sum + (ls.map liveOutput).sum = 21009600 + 8*(n+t) ∧
+    meter w (fun n => 1+(42+n)/136) g + c.blocks.val + s.blocks.val +
+      meter w (fun n => 1+(42+n)/136) (selector standalone aux (baseBlocks u) 3) +
+      WhirNativeFractionMeter.blocks obs + WhirNativeFractionMeter.blocks ls ≤ 1361308
+
+theorem gateCharge {q : WhirAuxWire.Pair} {out : Option GatePackage}
+    {i : Circuit equations gates 11} {a : Memory} {l r : FracResponse}
+    (base : SenderCharge (w := w) g c s u obs n)
+    (run : Run w (beginChild profile p) ⟨octets v.val,profile⟩ obs)
+    (bound : (obs.map forkAbsorb).sum ≤ 236936)
+    (result : SenderGate i a l r p q w obs out ls) :
+    GateCharge w g c s u obs ls n out := by
+  have trials := base.trials.2
+  have used := base.total
+  have budget := base.received
+  cases result with
+  | stop _ calls output =>
+    refine ⟨by omega,by omega,?_⟩
+    intro _ bad
+    cases bad
+  | success _ _ _ bill words =>
+    have count := bill.commands
+    have high := bill.high
+    have low := bill.low
+    refine ⟨by omega,by omega,?_⟩
+    intro o eq
+    cases eq
+    have a := base.calls
+    have i := base.absorbed
+    have j := bill.hashed
+    have b := base.beforeFork
+    have f := claimForkBlocks run bound
+    have cap := blockBound ls
+    rw [bill.opened,j] at cap
+    exact ⟨⟨low,high⟩,by omega,by omega,by omega,by omega⟩
+
+end
+end v13_kernel

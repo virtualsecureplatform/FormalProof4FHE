@@ -47,6 +47,7 @@ theorem amplify_membership (hk : 3 ≤ k) (J L P : Polynomial ℕ) (b : ℕ)
     intro A _
     split <;> norm_num
 
+attribute [local irreducible] maskLoss in
 theorem amplify_fraction (hk : 3 ≤ k) (J L P : Polynomial ℕ) (b : ℕ)
     (hb : (4*(2*boostRadius k b L)+2)*2 ≤ radixSize k)
     (hp : P.eval k < radixSize k) (F : System k → Bool)
@@ -69,6 +70,7 @@ theorem amplify_fraction (hk : 3 ≤ k) (J L P : Polynomial ℕ) (b : ℕ)
   have hc : 2*U ≤ (((L.eval k : ℕ):ℝ)+1)*p := by
     linarith only [mul_le_mul_of_nonneg_left ha hu,mul_le_mul_of_nonneg_right hl hn]
   have hm : 0 ≤ maskLoss k G b := by
+    rw [maskLoss]
     apply Finset.expect_nonneg
     intro A _
     split <;> norm_num

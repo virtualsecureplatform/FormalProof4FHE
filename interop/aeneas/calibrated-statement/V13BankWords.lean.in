@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativeBook (Allocation)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open scoped Classical
+noncomputable section
+
+def bankCell (x : K) : Four :=
+  ⟨List.ofFn fun j => encodeWord (basis.equivFun x j),by rw [List.length_ofFn]; rfl⟩
+
+private theorem bankCellField (x : K) : cellField (bankCell x) = basis.equivFun x := by
+  funext j
+  simp only [cellField,item4,bankCell,List.getElem_ofFn,laneField,encodeWord,
+    U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+private theorem bankCellWire (x : K) :
+    (bankCell x).val.map UScalar.val =
+      List.ofFn fun i => (WhirClaimWords.encode x (fun _ => false) i).val := by
+  simp [bankCell,encodeWord,WhirClaimWords.encode,WhirClaimWords.word]
+
+variable {N : Usize} (a : Allocation N.val) (coins : Pads)
+
+def bankMemory (mem : WhirOtp.Memory) (size : Usize) : Array U64 size :=
+  ⟨List.ofFn fun i : Fin size.val => encodeWord (mem i.val),List.length_ofFn⟩
+
+private theorem bankMemoryExact (mem : WhirOtp.Memory) (size : Usize) :
+    ∀ i < size.val, laneField (laneAt (bankMemory mem size) i) = mem i := by
+  intro i hi
+  simp only [laneAt,bankMemory,List.getElem?_ofFn,dite_eq_left hi,Option.getD_some,
+    laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+def bankWeights (ts : Fin N.val → K) : Array Four N :=
+  ⟨List.ofFn fun i => bankCell (ts i),List.length_ofFn⟩
+
+private theorem bankWeightsExact (ts : Fin N.val → K) :
+    ∀ j : Fin N.val, cellField ((bankWeights (N := N) ts).val[j.val]'(by
+      rw [Array.length_eq]; exact j.isLt)) = basis.equivFun (ts j) := by
+  intro j
+  simp only [bankWeights,List.getElem_ofFn,bankCellField]
+
+def otpIndex (j : Fin 4) : Usize :=
+  Usize.ofNatCore (a.off+j.val) (by
+    have fit := a.fits.trans (show WhirStageWeights.usable ≤ 32768 by decide +kernel)
+    have cap : 32768 < 2 ^ UScalarTy.Usize.numBits := (32768#usize).bv.toFin.isLt
+    omega)
+
+def switchIndex (i : Fin 228) := Usize.ofNatCore i.val (by
+  have cap : 228 < 2 ^ UScalarTy.Usize.numBits := (228#usize).bv.toFin.isLt
+  omega)
+
+end
+end v13_kernel

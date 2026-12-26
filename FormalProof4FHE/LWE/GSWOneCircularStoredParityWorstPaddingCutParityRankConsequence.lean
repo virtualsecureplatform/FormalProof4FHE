@@ -65,6 +65,8 @@ namespace Blur
 
 open ProbeSpan (form plus)
 
+attribute [local irreducible] coarseLoss missingRate rareRate
+
 theorem circular_of_parity_gap (hl : Hard dimension)
     (h : ∀ J : Polynomial ℕ, ∃ A R : Polynomial ℕ, ∀ᶠ i in atTop,
       ∀ g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Secret i,

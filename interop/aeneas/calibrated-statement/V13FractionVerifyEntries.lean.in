@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open NativeNTTRoots (goldilocksTop)
+open WhirMainInner (generator)
+open ConcreteNTTBitReverse renaming word → reversedWord
+open WhirNativeFractionVerifyCoset (reciprocalRoot)
+
+open WhirProofRounds (compareAt compareAll)
+open WhirMultiProof (extValue)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirProofProgram (ensure each)
+open WhirNativeFractionVerifyTerminal (terminalChecks)
+open scoped Classical
+variable (p : body.Final) (alpha : Fin 1 → K) (js : List ℕ) (ids : Ids)
+local notation "DecF" => Representation.read finalRep p
+local notation "PointTest" => compareAt DecF (generator 14) alpha js
+local notation "AllTests" => compareAll DecF (generator 14) alpha js
+local notation "OpenF" => WhirProofRounds.Final.opening DecF
+local notation "RawF" => body.Opening.blocks (body.Final.opening p)
+local notation "AlphaF" => bankCell (alpha 0)
+
+open WhirNativeFractionAuthPrice renaming verdict → passedUnit
+variable (read : LastRead p ids js) (i : Usize)
+local notation "CompareStep" => whir_compare_loop.body whirField verifyScale whirDomain () p AlphaF ids
+local notation "Compare" => whir_compare whirField verifyScale whirDomain () p AlphaF ids
+local notation "Tail" => each AllTests
+
+include read in
+theorem finalPairRead (lt : i.val < js.length) :
+    ∃ x pair, Vec.index_usize ids i = ok x ∧ Vec.index_usize RawF i = ok pair ∧
+      x.val = js[i.val] ∧ x.val < 2^13 ∧
+      WhirProofRounds.values OpenF js x.val = decodePair pair := by
+  have size : ids.val.length = js.length := by rw [← read.indices,locationsOf,List.length_map]
+  have len := read.blocks
+  have hot : i.val < ids.val.length := by omega
+  have cold : i.val < p.opening.blocks.val.length := by omega
+  have same : (ids.val[i.val]).val = js[i.val] := by
+    have h := read.indices
+    subst js
+    exact (List.getElem_map ..).symm
+  refine ⟨ids.val[i.val],p.opening.blocks.val[i.val],
+    (fracVecIndex ids i (List.getElem?_eq_getElem hot)).1,
+    (fracVecIndex RawF i (List.getElem?_eq_getElem cold)).1,same,?_,?_⟩
+  · rw [same]
+    exact read.sched.shape.2.2.2 _ (List.getElem_mem ..)
+  · rw [same]
+    exact ordinalBlock js RawF (widthRep 1 2#usize rfl).read 0
+      (read.sched.shape.2.2.1.imp (fun h => Nat.ne_of_lt h)) i.val cold lt
+
+include read in
+theorem compareEntry (lt : i.val < js.length) :
+    ∃ (j : Usize) (yes : Bool), j.val = i.val+1 ∧ CompareStep i = ok (if yes then cont j else done false) ∧
+      AllTests js[i.val] = .pure (passedUnit yes) := by
+  obtain ⟨x,v,xr,vr,eq,small,rep⟩ := finalPairRead p js ids read i lt
+  have size : ids.val.length = js.length := by rw [← read.indices,locationsOf,List.length_map]
+  have go : i < Vec.len ids := show i.val < ids.val.length by omega
+  have mx : 34 ≤ Usize.max := by scalar_tac
+  have len := read.sched.len
+  obtain ⟨j,inc,iv⟩ := openInc i (by omega)
+  have test := pairResult p alpha js x v small rep
+  unfold comparedPair at test
+  refine ⟨j,decide (PointTest ⟨x.val,small⟩),iv,?_,?_⟩
+  · simp only [whir_compare_loop.body,ite_eq_left go,Vec.index_slice_index,
+      xr,vr,bind_tc_ok,test,inc]
+    split <;> rfl
+  · rw [← eq,compareAll,dite_eq_left small]
+    by_cases e : PointTest ⟨x.val,small⟩
+    · rw [ensure,ite_eq_left e,decide_eq_true e];rfl
+    · rw [ensure,ite_eq_right e,decide_eq_false e];rfl
+
+end
+end v13_kernel

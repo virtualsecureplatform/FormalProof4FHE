@@ -1,0 +1,30 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {N A C : Usize} {D : Type} (fork : ForkOracle D) (domain : D)
+    (parent : Vec U8) (frames : ForkParts A C)
+    {buf out : Vec U8} {arr : Array U8 N}
+
+theorem returnedEmitSize (eq : emit_block buf arr = ok out) :
+    out.val.length = buf.val.length + N.val := by
+  have space : buf.val.length + N.val ≤ Usize.max := by
+    change Vec.extend_from_slice core.clone.CloneU8 buf arr.to_slice = _ at eq
+    unfold Vec.extend_from_slice at eq
+    split at eq
+    · rename_i fits
+      change buf.val.length + arr.val.length ≤ Usize.max at fits
+      rwa [Array.length_eq] at fits
+    · cases eq
+  obtain ⟨v,call,h⟩ := (emitBlockExact arr).2 buf space
+  dsimp only at call
+  rw [eq] at call
+  cases call
+  simpa only [octets,List.length_map,List.length_append,Array.length_eq]
+    using congrArg List.length h
+
+end
+end v13_kernel

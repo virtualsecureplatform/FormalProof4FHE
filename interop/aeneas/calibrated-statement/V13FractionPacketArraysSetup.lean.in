@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+
+variable (t : Trusted) (p : Pair)
+def savedGroups : commitments.BoundKey := ⟨groupHeaders,publishedGroups t⟩
+
+def savedSession (w : World) : commitments.SessionRoots AuthHash :=
+  let roots := framedTrees t p w
+  ⟨baseArray (roots .Witness),baseArray (roots .Flags),
+    baseArray (roots .Coefficients),baseArray (roots .Borrows)⟩
+
+include access in
+theorem savedGroupsExact (a : WhirConcreteV13Key.Coins) :
+    let key := WhirConcreteV13Setup.setup a w
+    let b := liftRoot w config.lc (WhirHonestNativeRegistry.evaluationKey key)
+    let s := plainRoot w config.rc (WhirHonestNativeKeys.evaluationKey key)
+    commitments.bind ops domain groupHeaders (baseArray b) (baseArray s) =
+      ok (some (savedGroups key)) := by
+  have call := bindKeyExact access a
+  simp only [bindKey,groupHeaderBytes,bind_tc_ok] at call
+  simp only [commitments.bind,call,bind_tc_ok,savedGroups]
+
+include access in
+theorem savedPacketExact :
+    (savedGroups t).packet ops digestArrays domain (savedSession t p w) =
+      ok (some (rawPacket (cachedPacket t p w))) := by
+  have call := (jobWorkExact access t p).built
+  unfold groupRoot groupHeaders at call
+  let k := publishedGroups t
+  let z := builtJob t p w
+  let raw : PacketWords := ⟨k.blind,k.switch,z.rotation,z.switching,z.plan⟩
+  have eq : raw = rawPacket (cachedPacket t p w) := by
+    apply viewPacketInjective
+    rw [rawPacketExact]
+    exact packetFromGroupsExact t p _ (publishedGroupsBound t)
+  rw [← eq]
+  simp only [commitments.BoundKey.packet,digestArrays,savedGroups,savedSession,groupHeaders,
+    rootsExact,call,bind_tc_ok]
+  rfl
+end
+end v13_kernel

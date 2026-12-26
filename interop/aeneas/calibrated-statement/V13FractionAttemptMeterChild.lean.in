@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {N A C : Usize} {D : Type} (fork : ForkOracle D) (domain : D)
+    (parent : Vec U8) (frames : ForkParts A C)
+    {buf out : Vec U8} {arr : Array U8 N}
+
+def chargedChild : Charged (unitLimit .child) (Vec U8) :=
+  Charged.single .child (detached_child fork domain parent frames)
+    (fun _ => .child parent.val.length) (fun _ _ => ⟨parent.property,rfl⟩)
+
+theorem chargedChildRecord (call : detached_child fork domain parent frames = ok out) :
+    (chargedChild fork domain parent frames).record = ok (out,[.child parent.val.length]) ∧
+      ChildCallbacks (A := A) (C := C) fork domain parent.val.length := by
+  exact ⟨by simp only [chargedChild,Charged.single,call,bind_tc_ok],
+    childCallbacks fork domain parent frames call⟩
+
+def chargedLookupChild (a b : Array U8 64#usize) (f : LookupFrames) :
+    Charged (unitLimit .child) (Vec U8) :=
+  Charged.after (lookup_parent a b f) fun buf => chargedChild fork domain buf f.fork
+
+theorem chargedLookupChildRun (a b : Array U8 64#usize) (f : LookupFrames) :
+    (chargedLookupChild fork domain a b f).run = lookup_child fork domain a b f := rfl
+
+def chargedGateChild (finish : ForkFinish) (f : ForkParts 112#usize 349#usize) :
+    Charged (unitLimit .child) (Vec U8) :=
+  Charged.after (fork_finish parent finish) fun buf => chargedChild fork domain buf f
+
+theorem chargedGateChildRun (finish : ForkFinish) (f : ForkParts 112#usize 349#usize) :
+    (chargedGateChild fork domain parent finish f).run = fork_child fork domain parent finish f :=
+  rfl
+
+end
+end v13_kernel

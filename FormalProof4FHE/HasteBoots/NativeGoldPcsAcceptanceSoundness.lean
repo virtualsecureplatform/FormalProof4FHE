@@ -34,7 +34,7 @@ theorem prepared_no_finish_error (tables : Tables) (parameters : Parameters Stor
   simp only [NativeGoldPcsClaim.verify,read]
   split <;> intro impossible <;> cases impossible
 
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 /-- The original checked query discharges the suffix semantics premise. The
 claim being enforced is the original raw claimed row bound by that prefix. -/

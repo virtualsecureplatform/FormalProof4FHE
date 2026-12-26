@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+open traffic (Measurement Transfers)
+variable (first second : Measurement) (decoded paid : U128)
+theorem measuredJoinOverflow :
+    first.checked_sum second = ok none ↔ ¬ MeasurementFits first second := by
+  constructor
+  · intro h valid
+    obtain ⟨_,v,_⟩ := measuredJoin first second valid
+    rw [v] at h
+    cases h
+  intro full
+  unfold Measurement.checked_sum
+  by_cases cap : TickCapacity first.ticks second.ticks
+  · obtain ⟨_,t,_⟩ := tickSum _ _ cap
+    rw [t,bind_tc_ok]
+    by_cases hd : first.decoded.val + second.decoded.val ≤ U128.max
+    · obtain ⟨_,d,_⟩ := tickWord _ _ hd
+      by_cases hp : first.prepaid.val + second.prepaid.val ≤ U128.max
+      · obtain ⟨_,p,_⟩ := tickWord _ _ hp
+        have fail : ¬ ∀ x y, first.payload = some x → second.payload = some y →
+            x.sent.units + y.sent.units < 2^256 ∧ x.received.units + y.received.units < 2^256 :=
+          fun h => full ⟨cap,hd,hp,h⟩
+        push Not at fail
+        obtain ⟨x,y,a,b,bad⟩ := fail
+        have ex := (transferExceeded x y).mpr (by omega)
+        simp only [d,p,a,b,ex,lift,bind_tc_ok]
+      simp only [d,tickOverflow _ _ hp,lift,bind_tc_ok]
+    simp only [tickOverflow _ _ hd,lift,bind_tc_ok]
+  rw [(tickSumOverflow _ _).mpr cap]
+  rfl
+end
+end v13_kernel

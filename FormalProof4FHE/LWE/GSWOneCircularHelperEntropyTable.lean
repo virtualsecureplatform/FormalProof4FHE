@@ -263,7 +263,9 @@ def packagePair : ((Part) × (Part)) ≃ (Cmat × Bits n) where
     let A := (Rectangle.join L).symm (Matrix.of.symm z.1)
     ((S.1,A.1),(S.2,A.2))
   left_inv p := by simp
-  right_inv z := by simp
+  right_inv z := by
+    simp
+    rfl
 
 omit [NeZero v] in
 theorem package_image (A B : Fin r → (G)) (x y z t : Key) (a b : Bool) :

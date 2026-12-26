@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+structure ArrayMachine (S Q A : Type) where
+  code : S → clock.Instruction S Q (clock.Request A)
+  read : Q → Trusted → S
+  resume : ArrayResume A S
+  valid : ∀ s, availableInstruction (code s)
+
+def ArrayMachine.view (p : ArrayMachine S Q A) : RustMachine S Q A :=
+  ⟨p.code,p.read,p.resume.view,p.valid⟩
+
+structure ArrayProgram (S Q A : Type) where
+  publicCoins : WhirConcreteV13Key.Coins
+  machine : ArrayMachine S Q A
+  advice : Slice U8
+  load : Slice U8 → S
+
+def ArrayProgram.view (p : ArrayProgram S Q A) : RustProgram S Q A :=
+  ⟨p.publicCoins,p.machine.view,p.advice,p.load⟩
+
+def ArrayProgram.initial (p : ArrayProgram S Q A) := p.load p.advice
+
+def ServiceConfig.arrayIssue (p : ArrayMachine S Q A) (req : clock.Request A) (d : ArrayService T) :=
+  clock.dispatch p.resume.callbacks (c.arrayEndpoint ops arr) d req
+
+include spec matchPort in
+theorem ServiceConfig.arrayIssueExact (p : ArrayMachine S Q A) :
+    IssuesMatch DirectService.arrays (c.rustIssue ops port p.view) (c.arrayIssue ops arr p) :=
+  fun req d => c.compactDispatch ops spec port d arr matchPort p.resume req
+
+def ServiceConfig.runArrays (p : ArrayMachine S Q A) := do
+  let cache ← Prepared.new StoredRecord width (some limit)
+  let client ← Client.new retained.Pair PacketWords entropy width balance
+  clock.run (instructionSource p.code) (accessDevice key p.read (c.arrayIssue ops arr p))
+    ⟨client,cache,prover⟩ state budget
+end
+end v13_kernel

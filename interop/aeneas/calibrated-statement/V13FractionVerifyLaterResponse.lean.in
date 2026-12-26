@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+variable (js : List ℕ) (j pos : Usize)
+    (lt : j.val < js.length)
+
+variable {b : ℕ} (bits : Usize) (p : Fin (2^b))
+    (op : body.Opening 8#usize) (xs : Fin 3 → K) (a : Array Four 3#usize)
+local notation "Op" => Representation.read (openingRep 3 8#usize rfl) op
+local notation "Decoded" => WhirProofRounds.values Op js
+
+def extResponse (i : Fin (2^b)) :=
+  WhirCosetFold.fold (inverses (generator (b+3)) 3 i) 3
+    (fun r => extValue (Decoded i.val r)) xs
+
+def fromOctet (v : Array Four 8#usize) (i : Fin (2^3)) :=
+  extValue ((widthRep 3 8#usize rfl).read v i)
+
+theorem rawOctet (v : Array Four 8#usize) :
+    CellRange v (atBlock (d := 3) (fromOctet v)) 0 8 := by
+  intro i _ hi
+  refine ⟨_,verifyAccess i v hi,?_⟩
+  rw [atBlock,dite_eq_left (show i.val < 2^3 from hi)]
+  rfl
+
+include lt in
+theorem laterResponse (form : Shape b js) (proper : op.blocks.val.length = js.length)
+    (height : b ≤ 15) (depth : bits.val = b) (hit : p.val = js[j.val]) (atPos : pos.val = p.val)
+    (data : a.val = List.ofFn (fun i => bankCell (xs i))) :
+    let out := bankCell (extResponse js op xs p)
+    ∃ v, Vec.index_usize op.blocks j = ok v ∧
+      whir_fold whirField verifyScale whirDomain () v bits pos a = ok (some out) ∧
+      FoldCharges bits pos a (v,8#usize,0#usize) out 3 7 := by
+  have good : j.val < op.blocks.val.length := by rw [proper]; exact lt
+  let v := op.blocks.val[j.val]
+  have rep : Decoded p.val = (widthRep 3 8#usize rfl).read v := by
+    rw [hit]
+    exact ordinalBlock js op.blocks (widthRep 3 8#usize rfl).read 0
+      (form.2.2.1.imp (fun h => Nat.ne_of_lt h)) j.val good lt
+  simp only [extResponse,rep]
+  exact ⟨v,(fracVecIndex op.blocks j (List.getElem?_eq_getElem good)).1,
+    foldBlock p bits pos a v rfl (by decide) depth height atPos
+      (fromOctet v) xs (rawOctet v) (by decide) data⟩
+
+end
+end v13_kernel

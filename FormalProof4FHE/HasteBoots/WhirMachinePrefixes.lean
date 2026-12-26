@@ -162,7 +162,7 @@ theorem flip_bound {ε : ENNReal} (rate : Rate step good init Q ε)
   calc
     μ e = μ (⋃ h, e ∩ c h) := by rw [← Set.inter_iUnion, partition, Set.inter_univ]
     _ ≤ ∑' h, μ (e ∩ c h) := measure_iUnion_le _
-    _ ≤ ∑' h, μ (c h) * ε := ENNReal.tsum_le_tsum (cell_bound step good init coins rate i)
+    _ ≤ ∑' h, μ (c h) * ε := tsum_le_tsum (cell_bound step good init coins rate i)
     _ = ε := by rw [ENNReal.tsum_mul_right, total, one_mul]
 
 open WhirRomSecurity WhirSoundness

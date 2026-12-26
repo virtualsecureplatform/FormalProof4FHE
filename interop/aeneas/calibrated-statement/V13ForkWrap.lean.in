@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open WhirHonestBatch (batch)
+open WhirHonestLoop (Frames rest draw)
+open WhirGateTransfer (zTag)
+open WhirSharedMachine (shared)
+open WhirForkExecution (next scalar Series)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirAuxWire (multFrame)
+open WhirAuxBatch (linTag)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (beginChild)
+
+def forkGateExecution {D S : Type} (fork : ForkOracle D) (ops : LiveXof D S) (d : D)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (descriptor : Array U8 1158#usize) (fuel : Usize) (x y : Four)
+    (aux : AuxWords) (gates : Slice lanes.Gate) (ledger : Slice lanes.GateExpr)
+    (gm : Usize) (row : AuxWords) (weights : EqWords) (table : CoreTable) :
+    Result (Option (Four × Four × GateSeeds × GateTrace × Usize)) := do
+  let child ← fork_child fork d v f frames
+  linearGateExecution ops d descriptor fuel child x y aux gates ledger gm row weights table
+
+/-- Registered prover and verifier prefixes, including the parent checkpoint
+and the zero-count extension request, use the same shared observation log. -/
+theorem forkGateExecutionExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
+    {d : D} {w : World} (access : ForkSpec fork d (shared w))
+    (spec : StreamSpec ops d (shared w)) (pr : Digest) (p : Parent) (v : Vec U8)
+    (f : ForkFinish) (frames : ForkFrames)
+    (prior : octets v.val = TranscriptFrame.encodeMany p.prior)
+    (fields : FinishMatch f p.fields) (profile : FrameMatch frames pr)
+    (fit : v.val.length + 578 ≤ Usize.max)
+    (descriptor : Array U8 1158#usize) (prefixEq : octets descriptor.val = scalarPrefix)
+    (fuel : Usize) (space : 34+8*fuel.val ≤ Usize.max) (budget : 24*fuel.val ≤ Usize.max)
+    {m k : ℕ} (c : Circuit m k 11) (a : Memory)
+    (gs : GateSizes c) (ls : LedgerSizes c) (gm : Usize) (off : gm.val = c.gm)
+    (row : AuxWords) (weights : EqWords) (table : CoreTable) (x y : Four) :
+    ∃ out log, forkGateExecution fork ops d v f frames descriptor fuel x y
+        (bankMemory a 32768#usize) (circuitWords c gs) (ledgerWords c ls) gm row weights table
+        = ok out ∧
+      let linDraw := fun (child : NativeTranscript.Transcript) =>
+        scalar pr fuel.val linTag (child.input ++ multFrame (linearClaims x y))
+      let full := (OracleProgram.run (next (beginChild pr p) fun child =>
+        next (linDraw child) fun l => WhirHonestGate.generate pr fuel.val c a l.2 l.1)
+        (shared w)).run
+      match out with
+      | none => full = (none,log) ∧ log.length ≤ 7 + 24*(fuel.val+3) ∧
+          (log.map liveOutput).sum ≤ 192 + 24*(8*fuel.val+64)
+      | some (lin,claim,s,t,total) => ∃ (b : WhirGateLoop.Batch 11) (z : K),
+          full = (some (octets t.post.val,b),log) ∧ lin = bankCell z ∧
+          gateRep.read ⟨claim,t.polys,t.sent⟩ = WhirHonestGate.proof b ∧
+          WhirHonestLoop.Run w (next (beginChild pr p) fun child =>
+            next (linDraw child) fun l => WhirForkExecution.gate pr fuel.val
+              (gateRep.read ⟨claim,t.polys,t.sent⟩) l.1)
+            (octets t.post.val,b) log ∧
+          s.point = gatePoints b.rs ∧ s.rho = bankCell b.rho ∧ t.z = gatePoints b.zs ∧
+          b.rho ≠ 0 ∧ t.post.val.length = 36269 ∧
+          total.val ≤ 24*fuel.val ∧ log.length = total.val + 79 ∧
+          (log.map liveOutput).sum = 8*total.val + 1728 := by
+  obtain ⟨child,l,init,h,len,cmds,bytes,_⟩ :=
+    forkChildExact access pr p v f frames prior fields profile fit
+  obtain ⟨out,r,run,rel⟩ := linearGateExecutionExact spec descriptor prefixEq fuel pr
+    c a gs ls gm off row weights table child x y (by rw [len]; scalar_tac) space budget
+  refine ⟨out,l ++ r,by simp only [forkGateExecution,init,bind_tc_ok,run],?_⟩
+  rcases out with _ | ⟨lin,claim,s,t,total⟩
+  · obtain ⟨fail,limit,cost⟩ := rel
+    refine ⟨seedJoin h fail,?_,?_⟩
+    · rw [List.length_append]; omega
+    · rw [List.map_append,List.sum_append]; omega
+  obtain ⟨b,z,pre,first,rest,gen,split,scalarEq,draw,proof,verify,point,mask,fold,nz,
+    width,limit,count,cost⟩ := rel
+  refine ⟨b,z,seedJoin h gen,scalarEq,proof,?_,point,mask,fold,nz,by omega,limit,?_,?_⟩
+  · rw [split]
+    apply WhirHonestLoop.join h
+    exact WhirHonestLoop.join draw verify
+  · rw [List.length_append]; omega
+  · rw [List.map_append,List.sum_append]; omega
+
+end
+end v13_kernel

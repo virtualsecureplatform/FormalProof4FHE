@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def readTransfer (prior s : Slice U8) : Result (Option body.Body) := do
+  let o ← U64.Insts.V13_kernelTransportDecode.take boundedStore s
+  match o with
+  | none => ok none
+  | some p =>
+    let (n,rest) := p
+    let count ← lift (UScalar.cast .U64 (Slice.len prior))
+    if n != count then ok none else readInstalled prior rest
+
+theorem wireFramed (prior s : Slice U8) :
+    Recognizes (readTransfer prior s) (fun b => octets s.val = registeredWire prior b) := by
+  obtain ⟨y,e,q⟩ := (wireU64 boundedStore).total s
+  let size := UScalar.cast .U64 (Slice.len prior)
+  have len : size.val = prior.val.length := wireSizeCast _
+  have eq (b : body.Body) : octets s.val = registeredWire prior b ↔
+      ∃ t : Slice U8, y = some (size,t) ∧
+        octets t.val = octets prior.val ++ bodyBytes (bodyRep.read b) := by
+    rw [registeredWire,List.append_assoc]
+    constructor
+    · intro h
+      obtain ⟨t,ht⟩ := wireSuffix h
+      exact ⟨t,(q size t).mpr (by rw [len,ht,h]),ht⟩
+    · rintro ⟨t,hy,ht⟩
+      rw [(q size t).mp hy,len,ht]
+  simp only [readTransfer,e,lift,bind_tc_ok]
+  cases y with
+  | none =>
+    apply Recognizes.no
+    intro b h
+    obtain ⟨t,no,_⟩ := (eq b).mp h
+    cases no
+  | some v =>
+    obtain ⟨n,t⟩ := v
+    by_cases same : n = size
+    · have hn : n = UScalar.cast .U64 (Slice.len prior) := same
+      simp only [hn,bne_self_eq_false,Bool.false_eq_true,↓reduceIte]
+      apply (wireRemainder prior t).congr
+      intro b
+      rw [eq]
+      constructor
+      · exact fun h => ⟨t,by rw [same],h⟩
+      · rintro ⟨u,h,hu⟩
+        cases h
+        exact hu
+    · have neq : n ≠ UScalar.cast .U64 (Slice.len prior) := same
+      simp only [bne_iff_ne.mpr neq,ite_true]
+      apply Recognizes.no
+      intro b h
+      obtain ⟨u,bad,_⟩ := (eq b).mp h
+      exact same (Prod.mk.inj (Option.some.inj bad)).1
+
+end
+end v13_kernel

@@ -73,6 +73,7 @@ theorem choose_uniform (G : Obs → Bool) :
   change (𝔼 X, flag (flipTest k (fun _ ↦ G) (fun _ ↦ false) X = true)) = _
   simp only [flip_flag,Finset.expect_sub_distrib,Finset.expect_const Finset.univ_nonempty]
 
+attribute [local irreducible] fixed uniformRate in
 theorem absolute (hl : Hard dimension) (P : Polynomial ℕ) :
     ∃ ε : ℕ → ℝ, negligible (fun i ↦ ENNReal.ofReal (ε i)) ∧
       ∀ᶠ i in atTop, ∀ (L : Type) [Fintype L], 2 * Fintype.card L ≤ budget i →

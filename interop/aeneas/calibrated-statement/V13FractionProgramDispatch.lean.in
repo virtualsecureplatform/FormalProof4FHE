@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open resources (ResourceWeights)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+    (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {state last : S} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n S)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (retry : U64)
+    (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+variable {P : Type} {coins : WhirConcreteV13Key.Coins}
+    (generated : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (linked : CorrespondingSource source arr)
+    (factory : Trusted → ArrayKey P) (pack : T → runner.Streams P)
+    (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted source (sources x y))
+    (restore : c.packsProgram ops p (dispatchedEngine c.built c.cpu) fft scratch factory pack sources)
+open resources (CappedResources)
+open journal (Journal)
+open ledger (Ledger)
+
+variable (width : Usize) (size : width.val = n) (extra : List Bytes32)
+    (asks : List U128) (requested : sessionHorizon (requestedFuel asks) = budget)
+    (all : TotalDevice p c seq ops source b prv state)
+
+include linked generated valid concrete restore all requested size in
+theorem LedgerReturn.program
+    (run : LedgerReturn key p c maker state last y b rem prv final history closed w slots seq rest
+      tmp dst m which first embed report ops spec retry dest ending i j budget input arr source
+      blind switch fft scratch) :
+    ProgramReturn key p c maker state last y b rem prv final history closed w slots seq rest
+      tmp dst m which first embed report ops spec retry ending i j budget input source
+      blind switch fft scratch factory pack width extra asks := by
+  obtain ⟨q,⟨snapshot,slotEq,remote,⟨events,finish,checks,fin,audit,usage⟩,
+    receipt,⟨_,ticks,⟨payload,⟨port,measured,quotes⟩,_⟩,sessions⟩,_⟩,_⟩ :=
+    run.reached key p c maker slots seq rest tmp dst m which first embed ops spec retry dest
+      budget input arr source blind switch fft scratch width size extra
+  obtain ⟨book,⟨issued,answer,same,cap,_⟩,_⟩ := sessions asks requested
+  subst receipt
+  have ready := c.programExact ops spec state retry prv (saltStream seq ++ extra) b width
+    arr source linked p input (Ntt) fft scratch asks generated blind switch valid factory pack sources
+    concrete restore (all retry width size extra) (final := final) issued rfl
+  have views := returnedProgramViews asks.length input c.trusted _ (pack final) cap snapshot
+  refine ⟨_,⟨ready,book,rfl,answer,cap,ticks,q,snapshot,slotEq,remote,payload,port,measured,
+    views.asReceipt measured port.report quotes,events,finish,checks,fin,audit,usage,?_⟩,?_⟩
+  · intro rates outside lengths
+    obtain ⟨quote,paid,unique⟩ := (quotes rates outside).2 lengths
+    refine ⟨quote,⟨?_,paid,usage.dispatch c tmp dst m which ops spec q paid⟩,fun _ h =>
+      unique _ h.2.1⟩
+    exact (views.session rates outside).trans paid.issued
+  intro other h
+  exact key_setup.Admission.Ready.inj (Result.ok.inj (h.1.symm.trans ready))
+end
+end v13_kernel

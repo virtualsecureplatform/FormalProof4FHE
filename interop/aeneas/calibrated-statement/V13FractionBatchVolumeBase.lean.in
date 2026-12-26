@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {well : Prop} {mid : E} {x : BatchState}
+local notation "Trace" => PayloadTrace batchResume endpoint key (client)
+variable {pos : BatchPosition} {msg : WireRequest} {buf : Vec U8} {words : Inputs}
+    {r₀ : control.Response PacketWords} {phase : Phase}
+/-- Bytes through the current phase, excluding proofs already submitted.
+Received traffic includes any proof still held in the continuation. -/
+def batchSentBase (s : BatchState) :=
+  29160*s.«at».slot.val + match s.phase with
+    | .Prepare | .Submit _ => 11664
+    | _ => 0
+
+def batchReceivedBase (s : BatchState) :=
+  11945*s.«at».slot.val + match s.phase with
+    | .Prepare => 6112
+    | .Submit m => 11944 + (fieldsBytes m.proof).length
+    | _ => 0
+
+/-- Each submitted encoding is charged once as a received preparation
+and once as part of the subsequent wire submission. -/
+def BatchFlow (s t : BatchState) (tx rx : ℕ) : Prop :=
+  ∃ proofBytes, 100140 * t.«at».slot.val ≤ 100140 * s.«at».slot.val + proofBytes ∧
+    532009 * s.«at».slot.val + proofBytes ≤ 532009 * t.«at».slot.val ∧
+    batchSentBase s + tx = batchSentBase t + proofBytes ∧
+    batchReceivedBase s + rx = batchReceivedBase t + proofBytes
+
+theorem BatchFlow.idle (s : BatchState) : BatchFlow s s 0 0 :=
+  ⟨0,le_rfl,le_rfl,rfl,rfl⟩
+
+theorem BatchFlow.join {tx rx tx' rx' : ℕ} (one : BatchFlow s t tx rx)
+    (two : BatchFlow t x tx' rx') : BatchFlow s x (tx + tx') (rx + rx') := by
+  obtain ⟨i,_,_,_,_⟩ := one
+  obtain ⟨j,_,_,_,_⟩ := two
+  refine ⟨i+j,?_⟩
+  omega
+
+theorem BatchFlow.register (p : BatchPosition) :
+    BatchFlow (batchStep p .Register) (batchStep p .Prepare) 11664 6112 := by
+  refine ⟨0,le_rfl,le_rfl,?_,?_⟩ <;>
+    simp only [batchSentBase,batchReceivedBase,batchStep,Nat.add_zero]
+
+theorem BatchFlow.prepare (p : BatchPosition) (q : WireRequest) :
+    BatchFlow (batchStep p .Prepare) (batchStep p (.Submit q)) 0
+      (8*729 + (fieldsBytes q.proof).length) := by
+  refine ⟨0,le_rfl,le_rfl,rfl,?_⟩
+  simp only [batchReceivedBase,batchStep]
+  omega
+end
+end v13_kernel

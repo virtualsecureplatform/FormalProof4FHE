@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirMultiProof (Quartic quartic header ext)
+open WhirGoldFour (basis)
+open WhirCosetEvaluation (value domain addr)
+open WhirClaimWords (encode)
+
+open WhirNativeFractionExtension (lane project)
+open WhirNativeFractionExtensionCode (code commit fee measure)
+open WhirHonestRootProgram (computed)
+open WhirHonestAdaptivePlan (cost)
+open WhirNativeFractionRootMeter (meter)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) (w : World)
+
+open WhirHonestLoop (Run)
+open WhirProofRounds (request)
+open WhirSharedMachine (shared)
+open OracleProgram (Program)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (challenges advance)
+open WhirNativeFractionQuadReplay (resultingRow)
+open WhirHonestChain (Setup state0 row0)
+open WhirOodBinding (put)
+open WhirHonestPostChain (root finalRoot)
+open WhirHonestCompleteResponse (config)
+open WhirLogSelection (Case)
+
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k)
+    (st : Setup) (ctx : st.inst.commitments.ctx = aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+open WhirNativeFractionExtensionCode (schedules)
+variable {s : State K} {pre : Input} {trials t : ℕ} {ls : SeedLog}
+
+include ctx in
+theorem QuadReceipt.commit1 {p : QuadPacket 2} {o : WhirHonestExecute.Result 2}
+    (h : QuadReceipt w 0 0 s pre trials p o ls t) (len : s.size = 32768) :
+    let src := folds (List.ofFn (challenges o.2)) s.row
+    ExtensionCommitment fft 13 3 13 1#u8 (by decide) (by decide) src w p.dst.coeff
+      (root st (A).second 1 src) := by
+  intro src
+  have read := h.cells w
+  rw [len] at read
+  exact extensionCommitment _ _ _ _ _ _ _ _ _ (by decide) read
+    (WhirNativeFractionExtensionCode.schedules c ref st ctx src).1
+
+include ctx in
+theorem QuadReceipt.commit2 {p : QuadPacket 3} {o : WhirHonestExecute.Result 3}
+    (h : QuadReceipt w 1 0 s pre trials p o ls t) (len : s.size = 8192) :
+    let src := folds (List.ofFn (challenges o.2)) s.row
+    ExtensionCommitment fft 12 3 10 2#u8 (by decide) (by decide) src w p.dst.coeff
+      (root st (A).third 2 src) := by
+  intro src
+  have read := h.cells w
+  rw [len] at read
+  exact extensionCommitment _ _ _ _ _ _ _ _ _ (by decide) read
+    (WhirNativeFractionExtensionCode.schedules c ref st ctx src).2.1
+
+include ctx in
+theorem QuadReceipt.commit3 {p : QuadPacket 3} {o : WhirHonestExecute.Result 3}
+    (h : QuadReceipt w 2 0 s pre trials p o ls t) (len : s.size = 1024) :
+    let src := folds (List.ofFn (challenges o.2)) s.row
+    ExtensionCommitment fft 13 1 7 3#u8 (by decide) (by decide) src w p.dst.coeff
+      (finalRoot A st src) := by
+  intro src
+  have read := h.cells w
+  rw [len] at read
+  exact extensionCommitment _ _ _ _ _ _ _ _ _ (by decide) read
+    (WhirNativeFractionExtensionCode.schedules c ref st ctx src).2.2
+
+end
+end v13_kernel

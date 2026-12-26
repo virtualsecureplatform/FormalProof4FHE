@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+variable {pairs : List Pair} {ns : List ℕ} {r : TransformWork} {a b : ℕ}
+
+def DispatchAllowance (c : ServiceConfig n)
+    (e : ProductEngine c.built c.cpu) (bs sw : Slice ProductPair) (r : TransformWork)
+    (pairs : List Pair) :=
+  ∃ costs, MeasuredEvaluations c e bs sw pairs costs ∧
+    pairs.length ≤ r.evaluations.val ∧
+    (invocationCost costs).1 ≤ r.digit_forwards.val ∧
+    (invocationCost costs).2.1 ≤ r.inverses.val ∧
+    (invocationCost costs).2.2 ≤ r.multiply_adds.val
+
+theorem HandlesTransforms.dispatch (ready : Loaded) (h : HandlesTransforms r a b)
+    (len : pairs.length ≤ a + b) : DispatchAllowance c e bs sw r pairs := by
+  obtain ⟨ns,run⟩ := c.measure e ready pairs
+  refine ⟨ns,run,len.trans h.traces,?_⟩
+  rw [run.cost c e]
+  exact ⟨(Nat.mul_le_mul_left 11661 len).trans h.digits,
+    (Nat.mul_le_mul_left 1458 len).trans h.inverses,
+    (Nat.mul_le_mul_left 23881728 len).trans h.products⟩
+
+theorem HostExecution.pbs (h : Registered) (ready : Loaded) :
+    ∃ r, TransformReport finish retry r ∧
+      ∀ tail : List Pair, tail.length ≤ retry.val →
+        DispatchAllowance c e bs sw r (calculations t ++ tail) := by
+  obtain ⟨r,run,paid⟩ := (h.transformLedger c maker host finish retry).result
+  refine ⟨r,run,fun tail le => (paid _ le).dispatch c e ready ?_⟩
+  rw [List.length_append,calculationCount,Nat.add_assoc]
+
+open control (Capped)
+variable {mem : HostMemory (Capped T)} {js : List (LocalTry n)}
+
+theorem LocalCharges.pbs (h : LocalCharges c maker balance retry prv mem js)
+    (ready : Loaded) :
+    ∃ r, TransformReport mem.client.account.work retry r ∧
+      ∀ fresh : List Pair, fresh.length ≤ mem.client.account.work.installations.val →
+        DispatchAllowance c e bs sw r (fresh ++ js.map LocalTry.pair) := by
+  obtain ⟨r,run,paid⟩ := h.estimates.transforms
+  refine ⟨r,run,fun fresh le => paid.dispatch c e ready ?_⟩
+  rw [List.length_append,List.length_map]
+  exact Nat.add_le_add_right le _
+
+end
+end v13_kernel

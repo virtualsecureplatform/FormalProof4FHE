@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed blocks)
+variable {S : Type} {ops : PrefixState S} {domain : S} {feed : S → U8 → S}
+
+/-- Ordinary streaming API laws. No property of the resulting digests is needed. -/
+structure PrefixLaw (ops : PrefixState S) (domain : S) (feed : S → U8 → S) : Prop where
+  reset : ∀ x, ops.reset_to x domain = ok domain
+  extend : ∀ x s, ops.extend x s = ok (s.val.foldl feed x)
+
+def PrefixReady (domain : S) (feed : S → U8 → S) (c : PrefixCache S) : Prop :=
+  c.saved = c.input.val.foldl feed domain
+
+theorem prefixReset (law : PrefixLaw ops domain feed) (c : PrefixCache S)
+    (ready : PrefixReady domain feed c) (msg : Slice U8) (k : Usize)
+    (part : k ≠ 0#usize → msg.val.take k.val = c.input.val) :
+    ∃ x v,
+      (if k = 0#usize then do
+         let s ← ops.reset_to c.saved domain
+         let z ← Vec.resize core.clone.CloneU8 c.input 0#usize 0#u8
+         ok (s,z)
+       else ok (c.saved,c.input)) = ok (x,v) ∧
+      v.val = msg.val.take k.val ∧ x = v.val.foldl feed domain := by
+  by_cases h : k = 0#usize
+  · obtain ⟨v,hv,eq⟩ := WP.spec_imp_exists
+      (Vec.resize_spec core.clone.CloneU8 c.input 0#usize 0#u8 rfl)
+    have e : v.val = [] := by
+      rw [eq]
+      change c.input.val.resize 0 _ = []
+      simp [List.resize]
+    refine ⟨domain,v,?_,?_,?_⟩
+    · simp only [ite_eq_left h,law.reset,hv,bind_tc_ok]
+    · rw [e,h]; exact List.take_zero.symm
+    · rw [e]; rfl
+  · refine ⟨c.saved,c.input,?_,(part h).symm,ready⟩
+    rw [ite_eq_right h]
+
+theorem prefixCompare (c : PrefixCache S) (msg : Slice U8)
+    (cap : c.compared.val + msg.val.length ≤ Usize.max) :
+    ∃ d, (if Vec.len c.input ≤ Slice.len msg then c.compared + Vec.len c.input
+          else ok c.compared) = ok d ∧
+      d.val = c.compared.val + comparedBytes c.input.val msg.val := by
+  by_cases h : Vec.len c.input ≤ Slice.len msg
+  · have le : c.input.val.length ≤ msg.val.length := h
+    obtain ⟨d,eq,hd⟩ := WP.spec_imp_exists (Usize.add_spec
+      (x := c.compared) (y := Vec.len c.input) (le_trans (Nat.add_le_add_left le _) cap))
+    exact ⟨d,by rwa [ite_eq_left h],by rw [comparedBytes,ite_eq_left le]; exact hd⟩
+  · have gt : ¬ c.input.val.length ≤ msg.val.length := h
+    exact ⟨c.compared,by rw [ite_eq_right h],by rw [comparedBytes,ite_eq_right gt,Nat.add_zero]⟩
+
+end
+end v13_kernel

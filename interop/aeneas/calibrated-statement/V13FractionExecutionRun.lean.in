@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicScript (Salt)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open lift_budget
+open scoped Classical
+open batch_client (BatchState)
+open device.Port.Insts (V13_kernelClockEndpoint)
+open resources (ResourceWeights)
+noncomputable section
+
+variable {T : Type} {n : ℕ}
+    (key : Trusted) (Q : Type) (inspect : Q → Trusted → BatchState)
+    (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {last : BatchState} {y : Sessions n} {b rem : U128} {prv final : T}
+    {history : List (MachineEntry n BatchState)} {closed : Bool} {w : ServiceWork}
+    (slots seq : Fin n → Salt) (rest : List Bytes32)
+    {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    (first : K → R) (embed : (K → R) → T) {report : RemoteWork}
+    {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (dest : DirectPort T)
+    (budget : U128) (input : Slice U8) (arr : ArrayPort T)
+    (source : device.Source T DeviceOwner)
+    (blind switch : Slice ProductPair) (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Fresh" => fun _ => SessionState.vacant
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Start" => batchBegin input
+open journal (Journal)
+open ledger (Ledger)
+variable (feed : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → device.Source T DeviceOwner)
+    (wire : {A B : Type} → (f : xof.Sponge A B) → SpongeSpec f c.x.2 → ArrayPort T)
+    (sources : ∀ {A B : Type} (f : xof.Sponge A B) (spec : SpongeSpec f c.x.2),
+      CorrespondingSource (feed f spec) (wire f spec))
+    {coins : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (width : Usize) (size : width.val = n) (encoded : batch_client.width input = ok (some width))
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (extra : List Bytes32)
+local notation "Coverage" => BatchCoverage key Q inspect c maker seq tmp dst m which first embed
+  input feed b prv
+local notation "Entropy" => saltStream seq ++ extra
+local notation "Initial" => freshDevice 0#u64 prv (Entropy) b width
+local notation "Port" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  (feed ops spec) (spongeRaw ops)
+local notation "Well" => CanonicalBatch n input ∧ batchDebitPerPair * n ≤ b.val
+local notation "Client" => liftInstruction (batchDecode Q) inspect
+
+open journal
+variable {bank : Option Usize} {asks : List U128}
+local notation "Horizon" => sessionHorizon (requestedFuel asks)
+
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open resources (CappedResources)
+variable (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted (feed ops spec) (sources x y))
+local notation "Group" => savedGroups (ServiceConfig.trusted c)
+local notation "Returned" => bindPort (Group) (ServiceConfig.trusted c)
+
+variable {P : Type} (factory : Trusted → ArrayKey P) (pack : T → runner.Streams P)
+    (restore : c.packsSource ops (dispatchedEngine c.built c.cpu) fft scratch inspect factory pack sources)
+local notation "Bank" => batchBankWidth (pack prv)
+
+/-- One history accounts for the work of both the host and the registered service. -/
+def ExecutionBatchRun (b : U128) (prv : T) (asks : List U128) : Prop :=
+  let fuel := sessionHorizon (requestedFuel asks)
+  ∃ salts rest, ∃ h : List (MachineEntry n BatchState), ∃ s z r last stopped u events issues remote,
+    let d := c.forSalts salts
+    HostExecution d maker (clockedSchedule key Impl fuel.val) b prv h.length Start
+      (machineEvents h) s z r last stopped u events issues ∧
+    ClientBatchReceipt d input (machineEvents h) z s ∧ DeliveryTotals events ∧
+    (s.complete = ok true → ∀ j : Fin n,
+      ∃ req : Submitted, BatchMatches input j.val req ∧ d.wireCanonical z j req) ∧
+    MachineInvoice h b r u remote ∧ TimeReceipt key Impl Bytes fuel.val h s stopped u remote s 0 0 ∧
+    LaunchWork c salts 0#u64 blind switch u events ∧
+    (CanonicalBatch n input ∧ batchDebitPerPair*n ≤ b.val →
+      (s.complete = ok true ↔ 3*n ≤ requestedFuel asks)) ∧
+    PricedBatch key Q inspect c maker salts seq rest tmp dst m which first embed ops spec
+      fuel input source blind switch fft scratch s z b r prv last h stopped u remote
+      width extra (batchBankWidth (pack prv)) asks ∧
+    ExecutionBatchResult Q inspect c seq ops input blind switch fft scratch width extra factory pack
+      s b r prv last stopped u remote asks
+
+theorem OwnedRun.execution
+    (run : OwnedRun key Q inspect c maker seq tmp dst m which first embed ops spec input
+      source blind switch fft scratch width extra factory pack b prv asks) :
+    ExecutionBatchRun key Q inspect c maker seq tmp dst m which first embed ops spec input
+      source blind switch fft scratch width extra factory pack b prv asks := by
+  obtain ⟨salts,tail,h,s,z,r,last,stop,u,events,issues,remote,host,receipt,totals,complete,
+    billed,time,launch,enough,priced,returned⟩ := run
+  exact ⟨salts,tail,h,s,z,r,last,stop,u,events,issues,remote,host,receipt,totals,complete,
+    billed,time,launch,enough,priced,returned.execution Q inspect c seq ops input blind switch
+      fft scratch width extra factory pack⟩
+end
+end v13_kernel

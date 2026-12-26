@@ -29,7 +29,7 @@ theorem mulMod_formula (state : State) (correct : Correct state) (left right : L
 theorem loop_formula (state : State) (correct : Correct state) (exponent : ℕ) (x y : Limb) :
     (loop state exponent x y).val = ConcreteNTTModularPower.loop state.divisor.val exponent x.val y.val := by
   induction exponent using Nat.strong_induction_on generalizing x y with
-  | h exponent ih =>
+  | ind exponent ih =>
     rw [loop,ConcreteNTTModularPower.loop]
     split
     · exact mulMod_formula state correct x y

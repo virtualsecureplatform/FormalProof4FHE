@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirMultiProof (raw)
+open batch_client (Phase BatchState)
+open batch_client renaming Position → BatchPosition
+noncomputable section
+
+variable (data : Slice U8) (pos : BatchPosition)
+
+open WhirHonestNativePublic (Trusted)
+open control (Response)
+local notation "MachineFn" =>
+    batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" =>
+    batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "Instruction" =>
+    clock.Instruction BatchState Q (clock.Request BatchPosition)
+
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+def batchAnswer := onCommand (batchResume.view.response pos)
+def batchDelivery (q : Option ServiceRequest) :=
+  batchResume.prepared pos (q.map ServiceRequest.publicFields)
+
+def batchSubmitted (words : Inputs) (msg : WireRequest) (bytes : Vec U8) : Submitted :=
+  ⟨words,msg.output,bytes.deref⟩
+
+inductive BatchMove : Phase → ServiceMove BatchState → Prop where
+  | register (words : Inputs) (rest : Slice U8)
+      (input : batchRecord pos.rest = some (words,rest)) (legal : validWords words) :
+      BatchMove .Register (.execute pos.slot (.Register (unpack words)) (batchAnswer pos))
+  | prepare : BatchMove .Prepare (.prepare pos.slot (batchDelivery pos))
+  | submit (words : Inputs) (rest : Slice U8) (msg : WireRequest) (bytes : Vec U8)
+      (input : batchRecord pos.rest = some (words,rest))
+      (proof : batchEncode msg.proof = some bytes) :
+      BatchMove (.Submit msg) (.execute pos.slot (.Submit (.encoded (batchSubmitted words msg bytes)))
+        (batchAnswer pos))
+
+theorem batchMoveOrHalt (s : BatchState) :
+    (BCode) s = .halt ∨
+    ∃ move, (BCode) s = .issue move ∧ BatchMove s.«at» s.phase move := by
+  let p := (batchMachine Q inspect).view
+  have known : ∀ i : Instruction, batchDecode Q s = i → ∃ valid : availableInstruction i,
+      (BCode) s = (p.translate i valid).project := by
+    rintro _ rfl
+    exact ⟨batchCodeValid Q s,rfl⟩
+  obtain ⟨atPos,phase⟩ := s
+  cases phase with
+  | Failed =>
+    obtain ⟨_,eq⟩ := known .Halt rfl
+    exact Or.inl eq
+  | Prepare =>
+    obtain ⟨_,eq⟩ := known (.Issue (.Prepare atPos atPos.slot)) rfl
+    exact Or.inr ⟨_,eq,.prepare⟩
+  | Register =>
+    generalize x : batchDecode Q (batchStep atPos .Register) = i
+    obtain ⟨valid,h⟩ := known i x
+    simp only [batchStep,batchDecode,batchRegister] at x
+    by_cases short : atPos.rest.val.length < 11664
+    · simp only [short,ite_true] at x
+      subst i; exact Or.inl h
+    simp only [short,ite_false] at x
+    cases hr : batchRecord atPos.rest with
+    | none => rw [hr] at x; subst i; exact Or.inl h
+    | some pair =>
+      obtain ⟨words,rest⟩ := pair
+      simp only [hr] at x
+      by_cases legal : flag (validWords words) = true
+      · simp only [legal,ite_true] at x
+        subst i
+        have ok : validWords words := by
+          by_contra no
+          rw [flagNo no] at legal
+          contradiction
+        exact Or.inr ⟨_,h,.register words rest hr ok⟩
+      simp only [legal] at x
+      subst i
+      exact Or.inl h
+  | Submit msg =>
+    generalize x : batchDecode Q (batchStep atPos (.Submit msg)) = i
+    obtain ⟨valid,h⟩ := known i x
+    simp only [batchStep,batchDecode,batchSubmit] at x
+    cases hr : batchRecord atPos.rest with
+    | none => rw [hr] at x; subst i; exact Or.inl h
+    | some pair =>
+      obtain ⟨words,rest⟩ := pair
+      simp only [hr] at x
+      cases hw : batchEncode msg.proof with
+      | none => rw [hw] at x; subst i; exact Or.inl h
+      | some bytes =>
+        rw [hw] at x
+        subst i
+        exact Or.inr ⟨_,h,.submit words rest msg bytes hr hw⟩
+end
+end v13_kernel

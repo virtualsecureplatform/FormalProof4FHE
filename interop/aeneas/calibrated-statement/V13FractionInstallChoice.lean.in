@@ -1,0 +1,108 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+
+open WhirNativeFractionActivationGame (View Schedule)
+
+variable (p : Pair) (req : ServiceRequest) (frozen : FrozenJob)
+    (plan : PlanMessage) (code : body.Fields)
+local notation "BoundAt" => LocalSpec TrustedAt p Coins Current (ServiceConfig.built c)
+    (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) frozen plan code
+local notation "CheckView" => decisionView TrustedAt p Coins (ServiceConfig.built c)
+    (ServiceConfig.cpu c) req
+
+open control (Account Installer)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (state after : T) (acct : Account)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) Db
+local notation "Apply" => control.prepare maker acct Image Cache j state
+local notation "Updated" => Function.update z i (SessionState.ready p frozen plan code)
+local notation "Installed" => LocalJob.mk (ServiceConfig.id c i) SaltAt frozen
+
+variable (idx : U64) (recorded : Bytes32) (packet : Packet) (out : ServiceRequest × LocalJob)
+
+/-- A relational interface for the proof-producing callback. The entry
+carries both pieces of the domain in addition to its frozen verifier. -/
+def ServiceConfig.productAt :=
+  ∃ k : Fin n, ∃ job q fields, idx = c.id k ∧ recorded = saltBytes (c.slot k).1 ∧
+    packet = c.packetAt k p ∧
+    LocalSpec TrustedAt p (c.pads k) (c.slot k) c.built c.cpu c.ha c.hg job q fields ∧
+    out = (c.published p fields,⟨idx,recorded,job⟩)
+
+/-- A single coherent choice for every callback on the given tapes.
+This is a specification witness, with no extra sampling or work charge. -/
+def ServiceConfig.products : Installer Unit Pair Packet ServiceRequest LocalJob where
+  make _ id pair salt pkt :=
+    if h : ∃ result, c.productAt pair id salt pkt result then
+      ok (some h.choose,())
+    else ok (none,())
+
+theorem ServiceConfig.productive : c.produces c.products := by
+  intro state k pair yes
+  obtain ⟨f,q,msg,good⟩ := c.availableOn k pair yes ServiceScratch.cold
+  have ex : ∃ result, c.productAt pair (c.id k) (saltBytes (c.slot k).1) (c.packetAt k pair) result :=
+    ⟨_,k,f,q,msg,rfl,rfl,rfl,good,rfl⟩
+  obtain ⟨m,g,r,code,eq,_,_,localOk,out⟩ := ex.choose_spec
+  have same : k = m := Fin.ext ((c.idVal k).symm.trans
+    ((congrArg UScalar.val eq).trans (c.idVal m)))
+  subst m
+  refine ⟨g,r,code,(),localOk,?_⟩
+  simp only [ServiceConfig.products,dite_eq_left ex,out]
+
+theorem ServiceConfig.sameRequest (job' : FrozenJob) (q : PlanMessage) (fields : body.Fields)
+    (one : BoundAt)
+    (two : LocalSpec TrustedAt p Coins Current c.built c.cpu c.ha c.hg job' q fields) :
+    plan = q ∧ code = fields ∧ c.published p code = c.published p fields := by
+  cases Option.some.inj (one.sent.symm.trans two.sent)
+  cases uniqueDecoded _ _ _ one.decoded two.decoded
+  exact ⟨rfl,rfl,rfl⟩
+
+end
+end v13_kernel

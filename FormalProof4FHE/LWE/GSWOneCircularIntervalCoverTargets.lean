@@ -34,7 +34,7 @@ theorem depth_bounds (k : ℕ) :
     simp only [d,span,Polynomial.eval_add,Polynomial.eval_mul,Polynomial.eval_ofNat,square_eval]
   have hp : 1 < d := by omega
   have hu : 2^Nat.clog 2 d ≤ 2*d := by
-    have hh := Nat.pow_pred_clog_lt_self (by decide : 1 < 2) hp
+    have hh := Nat.pow_pred_clog_lt_self 2 hp
     have hl := Nat.clog_pos (by decide : 1 < 2) hp
     conv_lhs => rw [← Nat.succ_pred_eq_of_pos hl,pow_succ']
     exact Nat.mul_le_mul_left _ hh.le

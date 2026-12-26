@@ -192,7 +192,7 @@ theorem stage (q : VectorP F D A m B J) (h : ∀ j, Weight j.1.val Z (q j)) (d i
   simp only [headEq,WhirCounting.jet,finsetSum_coeff,map_sum,Finset.sum_apply]
   apply sum_congr rfl
   intro j _
-  simp only [term,coeff_monomial,Coeff]
+  simp only [term, coeff_monomial, Finsupp.single_apply, Coeff]
   split
   · rw [hasseDeriv_monomial]
     simp only [Pi.mul_apply,Pi.pow_apply,eval₂_at_apply,

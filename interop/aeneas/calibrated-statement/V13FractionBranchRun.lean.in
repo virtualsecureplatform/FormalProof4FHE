@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+variable {D S T : Type} {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory)
+  (p : Plan s r) (aux : AuxWords) (e : FracEngine D S) (fit : slots s.keys ≤ Usize.max)
+  (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+structure ProvenComparison where
+  response : FracResponse
+  head : Vec U8
+
+variable (stageRead : lanes.StageRead T) (pre : Vec U8)
+
+def runComparison : Result (Option ProvenComparison) := do
+  let some (cur,pairs,groups) ← readComparisons e rot pre | ok none
+  let some started ← runTop aux e fit readers tr rot groups cur | ok none
+  let (z,mu,rho) := started.layers
+  let some (words,stage) ← deliverTerminal aux tr stageRead mu rho | ok none
+  let some (frame,delta,finish) ← finalComparison aux e s words z.cursor | ok none
+  return some ⟨⟨finish,pairs,groups,started.top,frame,delta,z.writer.first,
+    z.writer.zk,z.writer.layers,stage⟩,started.head⟩
+
+def TerminalAt (s : Setup) (deliver : FracDelivery) :=
+  ∀ mu rho vs stage, deliver mu rho vs stage → rho.val.length = s.layers →
+    deliverTerminal aux tr stageRead mu rho = ok (some (vs,stage))
+
+theorem comparisonReturned (out : FracResponse) (head : Vec U8) (cur : FracCursor)
+    (z : FracOnline s) (mu : Four) (rho vs : Vec Four)
+    (loaded : readComparisons e rot pre = ok (some (cur,out.pairs,out.groups)))
+    (steps : runTop aux e fit readers tr rot out.groups cur = ok (some ⟨out.top,head,z,mu,rho⟩))
+    (sent : deliverTerminal aux tr stageRead mu rho = ok (some (vs,out.stage)))
+    (done : finalComparison aux e s vs z.cursor = ok (some (out.frame,out.delta,out.finish)))
+    (first : out.fst = z.writer.first) (mask : out.zk = z.writer.zk)
+    (layers : out.layers = z.writer.layers) :
+    runComparison aux e fit readers tr rot stageRead pre = ok (some ⟨out,head⟩) := by
+  simp only [runComparison,loaded,steps,sent,done,bind_tc_ok]
+  rw [← first,← mask,← layers]
+  rfl
+
+end
+end v13_kernel

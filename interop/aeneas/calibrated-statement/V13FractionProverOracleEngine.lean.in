@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+include law in
+theorem WhirDriver.Refines.descriptor : e.desc = gameDescriptor :=
+  wireRecovery _ _ (law.layout.trans gameDescriptorExact.symm)
+
+include law in
+theorem WhirDriver.Refines.checks :
+    checkPacked (b := b) (k := k) (d := d) (t := t) e = checkPacked Model := by
+  funext
+  unfold checkPacked
+  rw [oracleCheckedRounds law.stream,law.descriptor]
+  rfl
+
+include law in
+theorem WhirDriver.Refines.point : pointPacked e shape = pointPacked Model shape := by
+  funext
+  unfold pointPacked samplePoint
+  rw [oracleWhirPoint law.stream,law.descriptor]
+  rfl
+
+include law in
+theorem WhirDriver.Refines.seek : guardedSeek e = guardedSeek Model := by
+  funext
+  simp only [guardedSeek,gameDriver,oracleSearch law.bytes law.access]
+
+include law in
+theorem WhirDriver.Refines.nonce :
+    guardedNonce (k := k) e = guardedNonce Model := by
+  funext
+  simp only [guardedNonce,law.seek]
+
+include law in
+theorem WhirDriver.Refines.indices : packedIndices e = packedIndices Model := by
+  funext
+  simp only [packedIndices,gameDriver,oracleWhirQueries law.bytes]
+
+include law in
+theorem WhirDriver.Refines.reply : replyPacked e shape = replyPacked Model shape := by
+  funext
+  unfold replyPacked drawGamma
+  rw [law.indices,oracleWhirGamma law.stream,law.descriptor]
+  rfl
+
+theorem driverShift : shiftPacked e shape = shiftPacked (gameDriver w e.fft) shape := rfl
+
+end
+end v13_kernel

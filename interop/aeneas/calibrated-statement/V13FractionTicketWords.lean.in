@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+
+def readTape (items : List (K × List PrivateChunk)) :=
+  items.flatMap Prod.snd
+
+def singleTape (items : List (K × List PrivateChunk)) (idx : K) :=
+  items.flatMap fun t => if idx = t.1 then t.2 else []
+
+theorem StreamReads.sequence (h : StreamReads m which start jobs chunks finish) :
+    chunks.map Prod.fst = jobs.map (fun a => which a.index) ∧
+    2334052 * jobs.countP LocalTry.done ≤ (readTape chunks).length ∧
+    (readTape chunks).length ≤ 14004312 * jobs.length := by
+  induction h with
+  | empty => simp [readTape]
+  | @next js log mid item ys t _ step ih =>
+    obtain ⟨same,lo,hi⟩ := ih
+    obtain ⟨_,cost,max⟩ := step.count m
+    have tape : readTape (log ++ [(which item.index,ys)]) = readTape log ++ ys := by
+      simp [readTape]
+    rw [tape,List.length_append,List.countP_append,List.countP_singleton,List.length_append,
+      List.length_singleton]
+    refine ⟨by simp [same],?_,by omega⟩
+    cases eq : item.done <;> rw [eq] at cost <;> simp only [Bool.toNat_false,
+      Bool.toNat_true,Bool.false_eq_true,ite_false,ite_true] at cost ⊢ <;> omega
+
+theorem StreamReads.stream (idx : K) (h : StreamReads m which start jobs chunks finish) :
+    PrivateDraws m (start idx) (singleTape chunks idx) (finish idx) := by
+  induction h with
+  | empty => exact .nil _
+  | @next js log mid item ys t _ step ih =>
+    by_cases hit : idx = which item.index
+    · subst idx
+      rw [Function.update_self]
+      have both : singleTape (log ++ [(which item.index,ys)]) (which item.index) =
+          singleTape log (which item.index) ++ ys := by simp [singleTape]
+      rw [both]
+      exact PrivateDraws.join m ih (step.count m).1
+    · rw [Function.update_of_ne hit]
+      simpa [singleTape,hit] using ih
+
+end
+end v13_kernel

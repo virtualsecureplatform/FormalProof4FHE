@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+/-- Zero takes the same fixed chain. Accepted gate outputs have
+nonzero rho, but the arithmetic operation itself is total. -/
+theorem verifierInverse (x : K) :
+    lanes.lookup_inverse (bankCell x) = ok (bankCell x⁻¹) := by
+  by_cases nz : x = 0
+  · subst x
+    have step (n : Usize) :
+        lanes.lookup_shift (bankCell 0) n (bankCell 0) = ok (bankCell 0) := by
+      have h := lookupShiftPower 0 1 1 n
+      rw [pow_one,zero_pow (Nat.succ_ne_zero _)] at h
+      exact h
+    simp only [lanes.lookup_inverse,step,bind_tc_ok,inv_zero]
+  · exact lookupInverseExact x nz
+
+theorem gatePointAt (r : ReadChallenge) (i : Usize) (j : Fin 11) (h : i.val = j.val) :
+    Array.index_usize (gatePoints r) i = ok (bankCell (r j)) := by
+  obtain ⟨x,run,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec (gatePoints r) i
+    (by rw [Array.length,Array.length_eq,h];exact j.isLt))
+  rw [run]
+  simp only [gatePoints,bankWeights,List.getElem_ofFn,h]
+  rfl
+
+end
+end v13_kernel

@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork Volume)
+noncomputable section
+
+variable {b left : U128} {w : ServiceWork} {calls charge : U128}
+
+/-- Split an addition into two 64-bit carries and one high limb. -/
+theorem remoteDigits (a b c d u v low mid high out : ℕ)
+    (lo : low = u + a + b + v % 2^64)
+    (md : mid = low / 2^64 + v / 2^64 + c % 2^64 + d % 2^64)
+    (hi : high = mid / 2^64 + c / 2^64 + d / 2^64)
+    (val : out = mid % 2^64 * 2^64 + low % 2^64) :
+    high * 2^128 + out = u + v + (c * 2^64 + a) + (d * 2^64 + b) := by
+  have := Nat.mod_add_div low (2^64)
+  have := Nat.mod_add_div mid (2^64)
+  have := Nat.mod_add_div v (2^64)
+  have := Nat.mod_add_div c (2^64)
+  have := Nat.mod_add_div d (2^64)
+  omega
+
+theorem remoteBottom (x y : U128) :
+    ∃ a z, lowPart x <<< 64#i32 = ok a ∧ a + lowPart y = ok z ∧
+      z.val = x.val % 2^64 * 2^64 + y.val % 2^64 := by
+  obtain ⟨a,shift,ea⟩ := raiseWord x
+  have max : U128.max = 2^128 - 1 := by scalar_tac
+  have lx := lowBound x
+  have ly := lowBound y
+  rw [lowValue] at lx ly
+  obtain ⟨z,add,ez⟩ := workSum a (lowPart y) (by rw [lowValue];omega)
+  exact ⟨a,z,shift,add,by rw [ez,ea,lowValue]⟩
+
+end
+end v13_kernel

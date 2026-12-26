@@ -1,0 +1,23 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+def clockLines : List ResourceLine :=
+  [.count (UScalar.cast .U128 advice.len) 1#u32,
+   .count extra 1#u32,
+   .count r.steps 1#u32,
+   .count r.keys 1#u32,
+   .count r.calls 1#u32,
+   .count remote.prepaid 1#u32,
+   .bytes w.raw_input 1#u32,
+   .bytes w.raw_output 1#u32,
+   .bytes w.offered 1#u32]
+
+def declaredUnits := advice.val.length + extra.val + r.toCounts.total +
+  remote.prepaid.val + volumeNat w.raw_input + volumeNat w.raw_output + volumeNat w.offered
+end
+end v13_kernel

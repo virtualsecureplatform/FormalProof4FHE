@@ -86,6 +86,7 @@ theorem quiet_bound (f : (Tr) → Bool) (h : Quiet k a f) (δ : ℝ)
   unfold SliceScore.densityLoss
   linarith only [hb,hh,ht]
 
+attribute [local irreducible] SliceScore.densityLoss density genuineReject rate in
 theorem circular_of_stable (hl : Hard dimension) (hs : Stable) : Circular := by
   apply circular_of_weak_density hl
   intro J
@@ -94,9 +95,9 @@ theorem circular_of_stable (hl : Hard dimension) (hs : Stable) : Circular := by
   filter_upwards [h,hs J,eventually_small (scaled 4 hε)] with i hi' hh he
   intro f hf
   simp only [Polynomial.eval_ofNat,Nat.cast_ofNat] at he ⊢
-  change 1 ≤ 4 * SliceScore.densityLoss i f
+  rw [← SliceScore.densityLoss]
   by_contra! hn
-  obtain ⟨P,hp,hq⟩ := hh f hf (by linarith)
+  obtain ⟨P,hp,hq⟩ := hh f hf (by linarith only [hn])
   have ht := hi' _ (canonical i P) (fun _ ↦ f) hp (fun _ ↦ hf)
   simp only [outerDensity,Finset.expect_const Finset.univ_nonempty] at ht
   linarith only [hn,he,quiet_bound i (canonical i P) f hq _ ht]

@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+
+open TranscriptFrame (Frame Valid encodeMany decodeAll)
+
+theorem framedStreamFits {frames : List Frame}
+    (bound : (encodeMany frames).length < TranscriptFrame.lengthLimit) :
+    ∀ f ∈ frames, Valid f := by
+  induction frames with
+  | nil => simp
+  | cons top rest ih =>
+    rw [encodeMany,List.length_append,TranscriptFrame.encode_length] at bound
+    intro f h
+    rcases List.mem_cons.mp h with rfl | tail
+    · exact ⟨by omega,by omega⟩
+    exact ih (by omega) f tail
+
+def IsFramed (v : Vec U8) := ∃ frames, octets v.val = encodeMany frames
+
+theorem IsFramed.decodes {pre : Vec U8} (good : IsFramed pre)
+    (bound : pre.val.length ≤ 117143) :
+    (decodeAll (octets pre.val)).isSome = true := by
+  obtain ⟨frames,encoded⟩ := good
+  have small : (encodeMany frames).length < TranscriptFrame.lengthLimit := by
+    rw [← encoded,octets,List.length_map,TranscriptFrame.lengthLimit_eq]
+    omega
+  have h : decodeAll (octets pre.val) = some frames :=
+    (TranscriptFrame.decodeAll_eq_some_iff ..).mpr ⟨framedStreamFits small,encoded⟩
+  rw [h]
+  rfl
+end
+end v13_kernel

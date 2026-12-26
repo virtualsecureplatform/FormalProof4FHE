@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirHonestLoop (Run parts done join pure_run)
+open WhirConcreteV13Profile (profile)
+open WhirForkExecution (next scalar gate Check)
+open WhirNativeFractionMeter (Traffic starts absorbed blocks blockBound)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirGateLoop (Batch)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced y)
+open WhirHonestGate (generate)
+open WhirHonestNativeAllocation (equations gates)
+open WhirOtp (Memory)
+open WhirNativeFractionGateTraffic renaming gate → gateFee, root → rootFee
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirGateBalance (balanced)
+variable (c : Circuit equations gates 11) (a : Memory)
+    (l r : FracResponse) (p : Parent) (q : WhirAuxWire.Pair) (fork : SeedLog)
+
+include spec layout in
+theorem installedGateExact (gs : Slice lanes.Gate) (rep : GatesRep c gs)
+    (row : Memory) (correct : row = balanced c a)
+    (ledger : SenderLedger c a l r) {start : LiveResult} {ls : SeedLog}
+    (lin : SenderLinear p q w fork start ls)
+    (weights : EqWords) (table : CoreTable) :
+    ∃ out log, installedGate ops d desc (bankMemory a 32768#usize) gs
+      (bankMemory row 32768#usize) l r start weights table = ok out ∧
+      SenderGate c a l r p q w fork out log := by
+  subst row
+  cases lin with
+  | failure fail calls words =>
+    refine ⟨none,_,rfl,.stop ?_ (le_trans calls (by decide)) (le_trans words (by decide))⟩
+    rw [rootPrefix]
+    rw [senderStart] at fail
+    exact rootAbort fail _
+  | @success ls v z k first size calls words bill _ =>
+    obtain ⟨plan,valid,ready,all⟩ := ledger.derivation
+    obtain ⟨col,work⟩ := all z
+    obtain ⟨o,log,step,done⟩ := installedRoundsExact spec layout c a gs rep ledger.start z v k
+      size bill.high weights table
+    simp only [installedGate,work.built,bind_tc_ok,work.claim,step]
+    cases done with
+    | stop fail cap cost =>
+      refine ⟨none,ls ++ log,rfl,.stop ?_ ?_ ?_⟩
+      · rw [← List.append_assoc]
+        exact gateJoin p q first fail
+      · rw [List.length_append]
+        have := bill.high
+        omega
+      · rw [List.map_append,List.sum_append]
+        have := bill.high
+        omega
+    | @success o b g _ t gen verify complete used paid output =>
+      have paidAll := WhirNativeFractionMeter.append bill paid
+      rw [← used] at paidAll
+      refine ⟨_,ls ++ log,rfl,.success (b := b) (z := z) (g := g) ?_ ?_
+        ⟨rfl,⟨plan,valid,ready,work⟩,complete⟩ paidAll ?_⟩
+      · rw [← List.append_assoc]
+        exact gateJoin p q first gen
+      · rw [← List.append_assoc]
+        exact gateJoin p q first verify
+      · change _ = 8*o.trials.val+1600
+        rw [List.map_append,List.sum_append]
+        omega
+
+end
+end v13_kernel

@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+variable (n w : Usize) (f a : ℕ → K) (z : K) (base : Bool)
+  (small : n.val ≤ 8192) (bound : w.val ≤ 4096) (legit : BasePoint base z)
+
+variable (p : K) (d : ℕ)
+
+def shiftTerm (p z : K) (d j : ℕ) := p * table z d j
+
+structure ShiftTable (v : PackedWords) : Prop where
+  active : sumCells v f n.val
+  scaled : portion v (shiftTerm p z d) 8192 0 (2^d)
+
+theorem shiftGrow (size : w.val = 2^d) (v : PackedWords)
+    (full : Growing n w f (shiftTerm p z d) (z^(2^d)) v w.val) :
+    ShiftTable n f z p (d+1) v := by
+  refine ⟨full.active,?_⟩
+  intro j lo hi
+  rw [pow_succ] at hi
+  by_cases h : j.val-8192 < 2^d
+  · have step := full.low j lo (by omega)
+    rw [step]
+    simp only [shiftTerm,table,WhirBooleanRows.left h]
+    rw [mul_sub,mul_one,mul_assoc,mul_sub]
+  · have step := full.high j (by omega) (by omega)
+    rw [step]
+    simp only [shiftTerm,table,WhirBooleanRows.join,ite_eq_right h,
+      show j.val-(8192+w.val) = j.val-8192-2^d by omega,mul_assoc]
+
+structure ExtendWork (v y : PackedWords) : Prop where
+  steps : WriterLoop (extendBody w (z^(2^d)) base) (v,0#usize) y (2^d)
+  run : lanes.opening.extend_weights v w (bankCell (z^(2^d))) base = ok y
+  result : ShiftTable n f z p (d+1) y
+
+include small bound legit in
+theorem extendWeights (size : w.val = 2^d) (v : PackedWords)
+    (ready : ShiftTable n f z p d v) :
+    ∃ y, ExtendWork n w f z base p d v y := by
+  have start : Growing n w f (shiftTerm p z d) (z^(2^d)) v (0#usize).val := by
+    rw [show (0#usize).val = 0 by rfl]
+    refine ⟨ready.active,?_,?_,?_⟩
+    · rw [size]; exact ready.scaled
+    · intro j h lt; omega
+    · intro j h lt; omega
+  obtain ⟨y,run,result⟩ := expandWeightsLoop n w f _ _ base small bound (legit.pow _)
+    (2^d) v 0#usize (by change 0+2^d = w.val; omega) start
+  exact ⟨y,run,run.run,shiftGrow n w f z p d size y result⟩
+
+end
+end v13_kernel

@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (program : S → DirectAction S)
+    {src : ProvingPort T} {dest : DirectPort T}
+    (law : DirectPort.Refines src dest)
+    (len : s.cache.entries.val.length = n)
+
+variable (retry : U64)
+    {here : S} {atStep now : DirectService T}
+    {owner : OwnedService T}
+
+variable {loc : OwnedService T} {final : DirectService T}
+    (j : Usize) (i : Fin n) (pair : Pair) (salt : Bytes32)
+    (packet : Packet) (job : LocalJob) (msg : Offered) (bit : Bool)
+    (k : control.Response Packet → S)
+    (received : Client (List Bytes32) retained.Pair Packet)
+def DirectHistory (dest : DirectPort T) (out : DirectService T) : Prop :=
+  ∀ {here atStep j msg k bit received},
+    DirectReach c ops fuel state initial entropy balance width program retry dest here atStep →
+    program here = .remote (.execute j msg.call msg.okCall k) →
+    DirectDecision c ops j msg bit received atStep →
+    c.directStep ops (program here) atStep dest =
+      ok (some (k (.Decision bit)),⟨received,atStep.cache,atStep.prover⟩) ∧
+    DecisionDebit msg.size atStep.client.account received.account ∧
+    (bit = true → ∃ i p salt packet record fields,
+      DirectAcceptance c atStep out j msg i p salt packet record fields)
+
+include law in
+theorem DecisionHistory.direct
+    (slots : width.val = n)
+    (history : DecisionHistory c ops (projectHost program) retry src width balance initial
+      entropy fuel state owner) :
+    DirectHistory c ops fuel state initial entropy balance width program retry dest owner.direct := by
+  intro here atStep j msg k bit received seen chosen sent
+  refine ⟨sent.continues c ops program j msg bit k received dest chosen,?_⟩
+  obtain ⟨loc,rfl,len,path⟩ :=
+    seen.translate c ops fuel state initial entropy balance width program law retry slots
+  obtain ⟨x,rfl,hit⟩ := c.decisionRaw ops loc len j msg bit received sent
+  have step : projectHost program here =
+      .client (.execute j (.Submit msg.message) (onCommand k)) := by
+    rw [projectHost,chosen,DirectAction.project,RemoteAction.project,msg.project]
+  obtain ⟨_,price,valid⟩ := history path step hit
+  rw [msg.charge] at price
+  refine ⟨price,?_⟩
+  intro yes
+  obtain ⟨i,p,s,d,v,r,accepted⟩ := valid yes
+  exact ⟨i,p,s,d,v.store,r.fields,accepted.direct c j i p s d v msg⟩
+end
+end v13_kernel

@@ -75,6 +75,8 @@ theorem circular_of_stable (hl : Hard dimension) (hs : Stable) : Circular := by
   rw [average] at hx
   linarith only [hb l g hg,hx]
 
+attribute [local irreducible] trimGap affineAccept response level stepTolerance
+
 theorem obstruction (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ (j : Edge i)
       (f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),
@@ -90,7 +92,8 @@ theorem obstruction (hl : Hard dimension) (hn : ¬Circular) :
   have hx := telescope i l σ g (coarseUnit i) (rootRadius i)
   have hy := hb l g hg
   rw [start] at hx hy
-  rw [div_lt_iff₀ (by positivity)]
+  have hp' : (0 : ℝ) < Fintype.card (Edge i) := Nat.cast_pos.mpr hp
+  rw [div_lt_iff₀ (mul_pos (by norm_num) hp')]
   linarith only [hx,hy,hh]
 
 end Pivot

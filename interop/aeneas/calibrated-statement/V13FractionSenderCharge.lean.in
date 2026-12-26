@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirHonestAdaptivePlan (cost)
+open WhirHonestFourRoots (Roots)
+open WhirHonestSource (Rows)
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirConcreteV13Profile (aux profile)
+open WhirNativeFractionRootMeter (meter)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open Aeneas.Std.alloc.vec (Vec)
+open TranscriptFrame (encodeMany)
+open WhirHonestLoop (Run)
+
+variable {D : Type} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w))
+    (p : Parent) (z : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+
+variable (g : OracleProgram.Program Roots) (c s : ReplyTape)
+    (u : Rows) (obs : SeedLog)
+local notation "T" => selector standalone aux (baseBlocks u) 3
+
+/-- Logical traffic of the record, the added tree and the gate fork.
+The cached permutations are a separate implementation credit. -/
+structure SenderCharge (n : ℕ) : Prop where
+  trials : 2264 ≤ n ∧ n ≤ 5094
+  calls : cost g w + c.commands.val + s.commands.val + cost T w + obs.length = 329394 + n
+  total : cost g w + c.commands.val + s.commands.val + cost T w + obs.length ≤ 334488
+  absorbed : meter w id g + c.absorbed.val + s.absorbed.val + meter w id T +
+    (obs.map forkAbsorb).sum ≤ 136873300 + 8*n
+  received : meter w (fun _ => 64) g + c.bytes.val.length + s.bytes.val.length +
+    meter w (fun _ => 64) T + (obs.map liveOutput).sum = 21008000 + 8*n
+  beforeFork : meter w (fun n => 1+(42+n)/136) g + c.blocks.val + s.blocks.val +
+    meter w (fun n => 1+(42+n)/136) T ≤ 1355829
+
+theorem senderCharge {n : ℕ} {backend : FFTBackend} {dst : Vec U8}
+    (base : RecordTraffic w g c s n)
+    (tree : InstalledMeter w backend u)
+    (child : SenderChild fork domain w p z f frames dst obs) :
+    SenderCharge (w := w) g c s u obs n := by
+  have calls := base.commands
+  have lim := base.trials.2
+  have sent := base.sent
+  have cap := child.bound
+  refine ⟨base.trials,?_,?_,?_,?_,?_⟩
+  · rw [tree.commands,child.commands,calls]
+    omega
+  · rw [tree.commands,child.commands,calls]
+    omega
+  · rw [tree.sent,sent]
+    omega
+  · rw [tree.received,child.received,base.received]
+    omega
+  · rw [tree.blocks]
+    exact (Nat.add_le_add_right base.blocks _).trans (by decide)
+
+end
+end v13_kernel

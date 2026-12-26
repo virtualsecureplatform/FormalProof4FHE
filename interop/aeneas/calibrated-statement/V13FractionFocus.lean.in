@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+variable (fit : slots s.keys ≤ Usize.max) (j : Index s)
+    (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+
+open lanes.chain.Writer.Insts
+
+variable (i : Fin (j.val+1)) (w : FracWriter s)
+
+theorem fracFocus {nr np : ℕ} (pre : FracDuring c a p aux f j nr np w) :
+    let d := Vec.len w.layers
+    d.val = j.val+1 ∧ d ≠ 0#usize ∧ decide (d = w.depth) = fracLeafMode j ∧
+    ∃ k l, d - 1#usize = ok k ∧ k.val = j.val ∧
+      Vec.index_mut_usize w.layers k = ok (l,Vec.set w.layers k) ∧ FracRecord c a p j nr np l := by
+  obtain ⟨l,read,rep⟩ := pre.frame
+  have h : (Vec.len w.layers).val = j.val+1 := pre.count
+  obtain ⟨nz,k,sub,hk,_,atPos⟩ :=
+    fracLastIndex w.layers (Vec.len w.layers) rfl (by omega) read
+  exact ⟨h,nz,fracDepthMode j pre.fixed.layers h,k,l,sub,by omega,atPos,rep⟩
+
+theorem fracFocusWeight {nr np : ℕ} (pre : FracDuring c a p aux f j nr np w)
+    (k round : Usize) (hk : k.val = j.val) (idx : round.val = i.val) :
+    ∃ b ws, k - round = ok b ∧ Vec.index_usize w.weights b = ok ws ∧
+      ws.val = fracWeightList (point c j) i ∧ ws.val.length = pairs j.val i.val := by
+  obtain ⟨cap,stack⟩ := pre.weights
+  obtain ⟨b,sub,hb,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := k) (y := round) (by omega))
+  obtain ⟨ws,read,eq⟩ := stack.item i.val (Nat.zero_le _) i.isLt
+  obtain ⟨l,hl,row⟩ := eq
+  cases Fin.ext hl
+  rw [show j.val+1-1-i.val = b.val by omega] at read
+  refine ⟨b,ws,sub,(fracVecIndex _ b read).1,?_,?_⟩
+  · exact congrArg Subtype.val row
+  · change (Vec.deref ws).val.length = _
+    rw [row,(fractionStackLayout _ _ _).1]
+
+theorem fracRecordLengths {nr np : ℕ} {l : LayerProof} (rep : FracRecord c a p j nr np l)
+    (hr : nr ≤ j.val+1) (hp : np ≤ j.val+1) :
+    (Vec.len l.rho).val = nr ∧ (Vec.len l.polys).val = np := by
+  change l.rho.val.length = _ ∧ l.polys.val.length = _
+  rw [rep.rho,rep.polys,fracRhos,fracPolys,List.length_take,List.length_take,
+    List.length_ofFn,List.length_ofFn,min_eq_left hr,min_eq_left hp]
+  exact ⟨rfl,rfl⟩
+
+end
+end v13_kernel

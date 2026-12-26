@@ -110,7 +110,7 @@ theorem diagonal : PublicBit.gap k D =
   rw [abs_sub_comm]
   change |Sketch.accept (real (native k) N (publicSamples k) (fresh k) >>= PublicBit.changed k D) - Sketch.accept (real (native k) N (publicSamples k) (fresh k) >>= D)| = _
   rw [Conditional.average,Conditional.average,← Finset.expect_sub_distrib]
-  congr 1
+  refine congrArg abs ?_
   refine Finset.expect_congr rfl fun s _ ↦ ?_
   simp_rw [response]
   rw [redraw k (fun x ↦ change k D (Conditional.draw k s x))]

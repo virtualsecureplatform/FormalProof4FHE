@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+variable (law : spec.holds state pre)
+local notation "DomainWorld" => leafDomain w pre
+def baseMapper :=
+  retained_tree.Base.Insts.V13_kernelRetained_treeSourceDArrayU644 Extend Fork fieldWord
+
+def maskMapper :=
+  retained_tree.Mask.Insts.V13_kernelRetained_treeSourceDArrayU6416 Extend Fork fieldWord
+
+def foldMapper (W : Usize) :=
+  retained_tree.Extension.Insts.V13_kernelRetained_treeSourceDArrayArrayU644W W Extend Fork fieldWord
+
+def baseInput (backend : FFTBackend) (a : Memory) : retained_tree.Base Goldilocks :=
+  ⟨encodedRow (fftCapacity (by decide : 17 ≤ 20)) (baseRowOut backend a)⟩
+
+def maskInput (fft : MaskFFT) (a : Memory) : retained_tree.Mask Goldilocks :=
+  ⟨⟨(maskSymbols fft a).val,(maskSymbols fft a).property⟩⟩
+
+def heldExtensionInput {b k d t : ℕ} (shape : RoundShape b k d t)
+    (fft : MaskFFT) (a : ℕ → K) : retained_tree.Extension Goldilocks :=
+  let lanes := extensionSymbols shape.fit shape.span fft a
+  ⟨shape.tag,⟨lanes.val,lanes.property⟩⟩
+end
+end v13_kernel

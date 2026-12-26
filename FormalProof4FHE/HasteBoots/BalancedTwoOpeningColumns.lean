@@ -6,6 +6,8 @@ public import FormalProof4FHE.HasteBoots.NativeFields
 public import FormalProof4FHE.HasteBoots.RectangularMatrixOpeningKernel
 @[expose] public section
 
+set_option linter.concreteInstances false
+
 /-! A two-opening budget uses code distance jointly, without a decoder radius.
 These finite uniform-column bounds still require a native freshness and
 response-consistency bridge before they apply to the actual verifier. -/

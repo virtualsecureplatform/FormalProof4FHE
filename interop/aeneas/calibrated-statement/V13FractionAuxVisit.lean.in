@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+variable (rep : LedgerData c u) (zk : u.zk = bankCell c.zk) (top width : Usize) (z : K)
+    (first : top.val = WhirTopFraction.start s) (len : width.val = slots s.keys)
+
+structure AuxVisit (x y : SparseWords) (prev off i dest last : Usize) (j : Index s) : Prop where
+  address : i.val = j.val ∧ prev.val = old j ∧ off.val = maskBase s j ∧
+    dest.val = fresh j ∧ last.val = auxMaskBase s (j.val+1)
+  equality : j.val = 0 ∨ ∃ rho pre w, WriterLoop (ledgerEqBody i rho pre)
+    (bankCell w,0#usize) (bankCell (eqValue c j)) j.val
+  paths : ∃ l w mid k, Slice.index_usize V i = ok l ∧ l.rho.val = fracRhos c j ∧
+    WriterLoop (auxPairBody prev dest width (c.layers j).alpha (point c j 0)
+      (z*eqValue c j)) (x,bankCell (-(auxLayerPow c z j.val)),0#usize) w (slots s.keys) ∧
+    lanes.append_block w off (bankCell (auxLayerPow c z j.val*c.zk*
+      (((2:K)^j.val+2^j.val)+z))) = ok mid ∧
+    WriterLoop (auxBlindBody off l.rho (auxLayerPow c z j.val*c.zk) z (2^j.val))
+      (mid,0#usize) (y,k) (j.val+1)
+  terms : LedgerEmit x y (auxLayerRows c z j) (slots s.keys * 28 + (4+(j.val+1)*12))
+
+inductive AuxTrace : SparseWords → Usize → Usize → Usize → SparseWords → ℕ → Prop
+  | stop (x prev off i) : AuxTrace x prev off i x 0
+  | more {x y v prev off i dest last j r} {k : Usize}
+      (body : AuxVisit c u width z x y prev off i dest last j)
+      (advance : k.val = i.val+1)
+      (rest : AuxTrace y dest last k v r) : AuxTrace x prev off i v (r+1)
+
+end
+end v13_kernel

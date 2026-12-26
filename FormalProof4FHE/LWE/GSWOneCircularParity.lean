@@ -68,7 +68,7 @@ theorem coordinate (i : Fin d) (a : Bool) (A B : ZMod q) :
       embedBit a * A + embedBit (b i) * B := by
   cases hu : u i <;> cases hv : v i <;> cases hb : b i <;> cases a <;>
     simp [embedBit, left, right, maskedBit, offset, maskSign, hv, hb]
-  all_goals ring
+  ring
 
 omit [NeZero q] in
 theorem phase (a : Bits d) (A B : Masks q d m) :

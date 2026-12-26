@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : ChargedLayers T) (depth : Usize) (last : Bool)
+    (source : T) (retained : Vec Four) (i : Usize) (mu : Four)
+
+abbrev RoundCursor (T : Type) := T × Vec Four × Usize
+
+def chargedRoundBody (s : RoundCursor T) :
+    Charged (unitLimit .scalar) (ControlFlow (RoundCursor T) (Option (Vec Four) × T)) :=
+  let (src,values,j) := s
+  Charged.branch (j < depth)
+    ((steps.rho src depth j).endWith fun pair => do
+      let (out,post) := pair
+      match out with
+      | none => ok (done (none,post))
+      | some x =>
+        let next ← if last then Vec.push values x else ok values
+        let k ← j + 1#usize
+        ok (cont (post,next,k)))
+    (Charged.liftRun (ok (done (some values,src))) _)
+
+theorem chargedRoundBodyRun :
+    (chargedRoundBody steps depth last (source,retained,i)).run =
+      lanes.collect_rounds_loop.body steps.erase depth last source retained i := rfl
+
+end
+end v13_kernel

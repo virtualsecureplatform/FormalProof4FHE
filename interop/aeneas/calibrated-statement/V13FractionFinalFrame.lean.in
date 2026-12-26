@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+variable (poly : Array Four 64#usize)
+
+structure FinalFrame (tr : Transcript) (v out : Vec U8) (p : Final) : Prop where
+  run : whir_final v poly = ok out
+  ledger : ∃ data, FinalWrite poly data
+  len : out.val.length = v.val.length + 2148
+  bytes : octets out.val = (WhirProofRounds.commit p tr).input
+
+theorem finalFrame (tr : Transcript) (v : Vec U8) (p : Final)
+    (pre : octets v.val = tr.input) (space : v.val.length + 2148 ≤ Usize.max)
+    (rep : finalRead poly = p.poly) :
+    ∃ out, FinalFrame poly tr v out p := by
+  obtain ⟨data,W⟩ := finalPayload poly
+  obtain ⟨start,emit,run⟩ := W.loop
+  have loop : whir_final_loop poly start 0#usize = ok data := run.run
+  obtain ⟨msg,frame,bytes,len⟩ := stageFrameExact lastLabel data.deref (by
+    change 17+18+data.val.length ≤ _
+    rw [W.width]; scalar_tac)
+  change msg.val.length = 17+18+data.val.length at len
+  rw [W.width] at len
+  obtain ⟨out,append,ext⟩ := appendCursor v msg.deref (by
+    change v.val.length + msg.val.length ≤ _
+    omega)
+  change out.val = v.val ++ msg.val at ext
+  refine ⟨out,?_,⟨data,W⟩,by rw [ext,List.length_append,len],?_⟩
+  · unfold whir_final
+    rw [emit]
+    simp only [bind_tc_ok,loop]
+    change (do let b ← stage_frame lastLabel data.deref
+               Vec.extend_from_slice core.clone.CloneU8 v b.deref) = _
+    rw [frame]
+    exact append
+  · rw [ext,show octets (v.val ++ msg.val) = octets v.val ++ octets msg.val from List.map_append,
+      pre,bytes,show octets lastLabel.val = utf8 "WHIR final poly v1" by decide +kernel]
+    change tr.input ++ TranscriptFrame.encode ⟨1,utf8 "WHIR final poly v1",octets data.val⟩ = _
+    rw [W.content,rep]
+    rfl
+
+end
+end v13_kernel

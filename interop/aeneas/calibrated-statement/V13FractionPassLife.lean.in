@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+abbrev FirstLive := PackedShift 2 shape1.T
+abbrev SecondLive := PackedShift 3 shape2.T
+abbrev ThirdLive := PackedShift 3 shape3.T
+
+structure RetainedShifts where
+  first : FirstLive
+  second : SecondLive
+  third : ThirdLive
+
+structure RetainedFinal where
+  rounds : RetainedShifts
+  last : PackedFinal
+
+def remainingPacked (a : FirstLive) : Result (Option RetainedShifts) := do
+  let some x ← middlePacked e w a.state shape2 | ok none
+  let some y ← middlePacked e w x.state shape3 | ok none
+  return some ⟨a,x,y⟩
+
+def finishPacked (a : RetainedShifts) : Result (Option RetainedFinal) := do
+  let some out ← finalPacked e a.third.state | ok none
+  return some ⟨a,out⟩
+
+/-- Static environment and public frames carried across the Rust state changes. -/
+def carryPacked {A B : Type} (step : A → Result (Option B)) (val : SharedColumn × A) :
+    Result (Option (SharedColumn × B)) := do
+  let some next ← step val.2 | ok none
+  return some (val.1,next)
+
+theorem carryPackedRun {A B : Type} (step : A → Result (Option B)) (x : SharedColumn) (a : A)
+    (b : B) (h : step a = ok (some b)) :
+    carryPacked step (x,a) = ok (some (x,b)) := by
+  simp only [carryPacked,h,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

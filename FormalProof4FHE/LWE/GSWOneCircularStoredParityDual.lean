@@ -57,7 +57,7 @@ theorem half (z : V) (hz : z ≠ 0) (B : ℕ) (hb : 8*B < q) :
     apply Span.mono_E
     intro y
     unfold close
-    split <;> split <;> try norm_num
+    split <;> split <;> norm_num
     rename_i ha hc
     have h := (centeredRepr_sub_natAbs_le _ _).trans (Nat.add_le_add hc ha)
     rw [add_dotProduct,add_sub_cancel_left] at h

@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit book)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirConcreteV13Protocol (Pair)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirDeltaExecution (Built)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (PublicSide)
+variable (p : Pair) (l r : FracResponse) (pl pr : SampledStage) (x y : Built)
+    (u : Array Usize 18#usize × Usize) (v : Array Usize 25#usize × Usize)
+    (angles : PbsAngles) (lin : K)
+local notation "BR" => shortWeights (Prod.fst x) 1534#usize
+local notation "KS" => shortWeights (Prod.fst y) 255#usize
+local notation "Lin" => bankCell lin
+
+open WhirNativeFractionVerifyLedger (entries increasing)
+open WhirMultiplicity (Lookup publicData circuit)
+open WhirConcreteV13Profile (aux profile)
+open WhirOtp (Memory)
+variable (look : Parent → Lookup equations gates 11) (par : Parent)
+    (gs : Slice lanes.Gate) (a b e : Memory) (rows : Fin 4 → AuxWords)
+local notation "At" => look par
+local notation "Pub" => publicData aux look
+local notation "C" => circuit At
+local notation "CS" => constantWords (entries C) (increasing C le_rfl)
+local notation "Loaded" => OpeningInputs p l r pl pr x y u v At a b e gs rows
+
+open WhirSharedMachine (shared)
+open InputIndexedOracle (World)
+open WhirHonestParentReplay (respond)
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {sha : ChallengeOracle D} (hashes : ChallengeSpec sha domain (shared w))
+    (pre : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+    (bl dr : Four) (pkt : body.Body) (ha hg : PackedWords) (q : ℕ)
+local notation "W" => bodyWire pkt (linearClaims bl dr)
+local notation "Response" => respond true profile Pub q 9 par W
+local notation "Builder" => replayCircuit l r pl pr x y u v
+local notation "Start" => whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix replayBuilder domain () desc frames pre f pkt bl dr BR KS
+
+include access spec layout hashes in
+theorem alignedRegistered (given : Loaded) (ledger : SenderLedger C a l r)
+    (encoded : octets pre.val = TranscriptFrame.encodeMany par.prior)
+    (h : FinishMatch f par.fields) (shape : FrameMatch frames profile)
+    (room : pre.val.length ≤ 117143) :
+    ∃ z, ledger_angles (pack p) = ok z ∧
+      Aligned w (installedResponse par f bl dr pkt Pub q)
+        (reportResult (Start (Builder z gs CS) ha hg)) (reportRead par bl dr pkt) responseCap := by
+  obtain ⟨z,d,data⟩ := recoverCircuit p l r pl pr x y u v look par gs a b e rows given ledger
+  have cols := reconstructedColumns p l r pl pr x y u v z gs CS d Pub par bl dr pkt ha hg data
+  exact ⟨z,data.shifts,alignedResponse access spec layout par pre f frames bl dr pkt Pub q x.1 y.1
+    hashes replayBuilder (Builder z gs CS) ha hg rfl encoded h shape room data.short cols⟩
+
+end
+end v13_kernel

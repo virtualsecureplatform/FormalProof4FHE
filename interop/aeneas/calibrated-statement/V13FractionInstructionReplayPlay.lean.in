@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+
+variable (ticks : Ticks) (start finish : ServiceWork) (tail : List Bytes32)
+local notation "Run" => runClock key (ServiceInstruction.decode ∘ prog) (ServiceConfig.hostCall c maker)
+local notation "Begin" => ServiceConfig.liveMemory c a prv
+    (ServiceConfig.consumedSalts c (machineEvents history) ++ tail)
+    (control.Account.mk b false start)
+local notation "End" => ServiceConfig.liveMemory c y final tail (control.Account.mk rem closed finish)
+theorem ScheduledRun.executed (known : c.consistent a) (run : Running)
+    (bill : applyCounters start (machineEvents history) = ok finish)
+    (enough : instructionCount history ≤ clock)
+    (ends : MachineStop key prog clock history last closed ending i j) :
+    (Run) clock state ticks Begin =
+      ok (resumeAt closed ending,billTicks ticks history i j, End) := by
+  induction run generalizing clock ticks start with
+  | pause | quiet =>
+    change ok start = _ at bill
+    cases Result.ok.inj bill
+    exact silentRun key prog c maker clock ticks ends _
+  | close first chosen stop =>
+    change ok start = _ at bill
+    cases Result.ok.inj bill
+    obtain ⟨_,rfl,rfl⟩ : _ = ending ∧ i = 0 ∧ j = 0 := ends
+    rw [first.advance key prog clock ticks _ _ (countCons enough).1,chosen]
+    simp only [machineEvents,List.filterMap_cons,MachineEntry.event,List.filterMap_nil,
+      ServiceConfig.consumedSalts,List.foldr_nil,List.nil_append,
+      ClientClosed.hosted c _ _ maker _ _ _ _ known stop,bind_tc_ok]
+    rfl
+  | paid first chosen call _ ih =>
+    obtain ⟨u,debit,rest⟩ := meterStep start finish _ _ bill
+    rw [first.advance key prog clock ticks _ _ (countCons enough).1,chosen,billTicksCons]
+    simp only [machineEvents,List.filterMap_cons,MachineEntry.event,c.saltCons,
+      ClientCall.hosted c _ _ _ maker _ start u _ _ known call debit,bind_tc_ok]
+    exact ih _ _ u (ClientCall.keeps c _ _ _ known call) rest (countRemaining clock enough)
+      (ends.tail key prog clock)
+  | skip first chosen no _ ih =>
+    rw [first.advance key prog clock ticks _ _ (countCons enough).1,chosen,billTicksCons]
+    simp only [machineEvents,List.filterMap_cons,MachineEntry.event,
+      ServiceConfig.hostSkip c _ _ _ maker _ _ start _ no,bind_tc_ok]
+    exact ih _ _ start known bill (countRemaining clock enough) (ends.tail key prog clock)
+  | prepare first chosen eq prep made _ ih =>
+    rw [first.advance key prog clock ticks _ _ (countCons enough).1,chosen,billTicksCons]
+    simp only [machineEvents,List.filterMap_cons,MachineEntry.event,
+      Preparation.hosted c _ _ _ eq _ _ maker _ _ start _ _ _ _ _ known prep made,bind_tc_ok]
+    exact ih _ _ start (Preparation.install c _ _ _ _ _ _ prep known).1 bill
+      (countRemaining clock enough) (ends.tail key prog clock)
+end
+end v13_kernel

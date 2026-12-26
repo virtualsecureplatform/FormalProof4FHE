@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+variable (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (c : ServiceConfig n)
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13Key (Coins)
+variable (fft : FFTDispatch) (i : Fin n) (p : Pair)
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+local notation "Fresh" => Domain.Setup (ServiceConfig.id c i)
+  (saltBytes (Prod.fst (ServiceConfig.slot c i)))
+local notation "JobTape" => tape (Prod.snd (ServiceConfig.x c)) Fresh
+local notation "T" => ServiceConfig.trusted c
+local notation "Last" => accumulator T (Prod.fst p) (Prod.snd p)
+
+structure ServiceConfig.SpongePacket (base slot : H) (buf : List SavedRound) : Prop where
+  trace : blind_rounds (recorder c.built c.cpu) (c.trusted.key,p)
+    (startAcc (p.1.body + p.2.body),[]) = ok (Last,buf)
+  roots : ∀ k, TransformedTree fft k (treeValues c.built c.cpu T Last buf k)
+    Fork Extend (treeState base slot k) (treeContext k) (trees T p (c.treeTape i k) k)
+  binding : JobWork Fork slot T p JobTape
+  packet : ∀ db, (spongeRegistry ops c.ha c.hg c.small db c.x.2).packet_for T Fresh p =
+    ok (c.packetAt i p)
+
+theorem ServiceConfig.spongePacket {base slot : H}
+    {law : SpongeSpec ops c.x.2}
+    (one : law.Frame ops .Key base) (two : law.Frame ops Fresh slot) :
+    ∃ buf, c.SpongePacket ops fft i p base slot buf ∧ c.PacketBuild fft i p buf := by
+  obtain ⟨buf,run,exactRoots⟩ := allTreesExact c.built c.cpu fft T p
+  refine ⟨buf,⟨run,?_,jobWorkExact two.reader _ _,?_⟩,⟨run,?_,
+    (c.groupPacket (fun _ => none) i p).2,fun db => (c.groupPacket db i p).1⟩⟩
+  · intro k
+    obtain ⟨read,extend⟩ := c.treeStateLaws ops i one two k
+    rw [← exactRoots]
+    exact sixTreeBuilds read extend c.built c.cpu fft T Last buf k
+  · intro db
+    rw [law.registry ops]
+    exact (c.groupPacket db i p).1
+  · intro k
+    rw [← exactRoots]
+    exact sixTreeBuilds (gameForkExact _) (gamePrefixExact _) c.built c.cpu fft T Last buf k
+
+end
+end v13_kernel

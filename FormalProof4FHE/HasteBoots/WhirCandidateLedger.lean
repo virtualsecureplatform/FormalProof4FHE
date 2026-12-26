@@ -401,7 +401,7 @@ theorem local_remaining {n : ℕ} (checks : Fin n → Checkpoint S Bool) {fuel :
   calc
     law e = law (⋃ h, e ∩ OracleHistoryCharge.fiber past h) := by rw [← Set.inter_iUnion, fibers_cover, Set.inter_univ]
     _ ≤ ∑' h, law (e ∩ OracleHistoryCharge.fiber past h) := measure_iUnion_le _
-    _ ≤ ∑' h, law (OracleHistoryCharge.fiber past h) * allowance eps fuel := ENNReal.tsum_le_tsum rate
+    _ ≤ ∑' h, law (OracleHistoryCharge.fiber past h) * allowance eps fuel := tsum_le_tsum rate
     _ = _ := by rw [ENNReal.tsum_mul_right, ← measure_iUnion (fibers_disjoint past)
                     (OracleHistoryCharge.fiber_measurable rep), fibers_cover, measure_univ, one_mul]
 

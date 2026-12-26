@@ -1,0 +1,145 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+noncomputable section
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base)
+open lift_budget
+open WhirForkExecution (Check next scalar)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+open WhirHonestMatrix (dot)
+open WhirGateBalance (balanced)
+open WhirAuxFork (Parent)
+
+private theorem liveClaimWord (x : Four) (z : K)
+    (eq : scalarRep.read x = WhirClaimWords.encode z (fun _ => false)) :
+    x = bankCell z := by
+  rw [← bankCellClaims] at eq
+  have same (a b : WhirMultiProof.Quartic) (ha : scalarRep.fits a)
+      (hb : scalarRep.fits b) (h : a = b) : scalarRep.write a ha = scalarRep.write b hb := by
+    subst b
+    rfl
+  exact (scalarRep.encode x).symm.trans
+    ((same _ _ _ _ eq).trans (scalarRep.encode _))
+
+private theorem liveStageLimit (a b : ℕ) : a + 25*b ≤ a + 26*b := by omega
+
+/-- Starting from the fork and the two completed multiplicity rows,
+the canonical diagonal words determine every subsequent challenge.
+The successful verifier reads the emitted proof in the same oracle world. -/
+theorem liveStageExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
+    {d : D} {w : World} (access : ForkSpec fork d (shared w))
+    (spec : StreamSpec ops d (shared w)) (pr : Digest) (p : Parent) (v : Vec U8)
+    (f : ForkFinish) (frames : ForkFrames)
+    (prior : octets v.val = TranscriptFrame.encodeMany p.prior)
+    (fields : FinishMatch f p.fields) (profile : FrameMatch frames pr)
+    (fit : v.val.length + 578 ≤ Usize.max)
+    (descriptor : Array U8 1158#usize) (prefixEq : octets descriptor.val = scalarPrefix)
+    (fuel : Usize) (space : 34+8*fuel.val ≤ Usize.max) (budget : 26*fuel.val ≤ Usize.max)
+    {n m : ℕ} (template : Lookup n m 11) (a b e : Memory)
+    (rotation switching : AuxWords) (hb : HistogramRow rotation b) (he : HistogramRow switching e)
+    (hl : template.br.length = 1534) (hr : template.ks.length = 255)
+    (brTables : TableBatch template.br) (ksTables : TableBatch template.ks)
+    (brDelta ksDelta : Four) (bd : fromColumn brDelta = template.br.delta)
+    (kd : fromColumn ksDelta = template.ks.delta)
+    (brScratch : Array Four 1534#usize) (ksScratch : Array Four 255#usize)
+    (gm : Usize) (row : AuxWords) (weights : EqWords) (table : CoreTable)
+    (left right : PackedWords) (seed : WhirForkVerifier.Wire 11) :
+    let l := liveLookup template b e
+    let c := circuit l
+    ∀ (gs : GateSizes c) (sizes : ∀ lin, LedgerColumnSizes c lin),
+    (∀ z, FactorRoom c z) → gm.val = c.gm →
+    let honest := fun (u : Batch 11) (z g : K) =>
+      (WhirHonestWire.wire l a b e z u.rs u.rho u.zs g seed).cross
+    let run := fun gate cross => (OracleProgram.run (stagePrefix pr fuel.val
+      (rootPrefix pr p fuel.val l.claims gate) cross) (shared w)).run
+    let full := run (WhirHonestGate.generate pr fuel.val c a) honest
+    TablesBuilt template.br brTables ∧ TablesBuilt template.ks ksTables ∧
+    ∃ br ks out trace, groupedColumns (tableGroups template.br brTables)
+      (tableGroups template.ks ksTables) brDelta ksDelta brScratch ksScratch = ok (some (br,ks)) ∧
+      LiveStagePath fork ops d v f frames descriptor fuel (bankMemory a 32768#usize)
+        rotation switching br ks
+        (circuitWords c gs) (ledgerWords c (sizes 0).toLedgerSizes) (ledgerAuxWords c 0 (sizes 0))
+        gm row weights table left right out ∧
+      match out with
+      | none => full = (none,trace) ∧ trace.length ≤ 7 + 26*(fuel.val+3) ∧
+          (trace.map liveOutput).sum ≤ 192 + 26*(8*fuel.val+64)
+      | some o => ∃ (u : Batch 11) (lin root beta : K),
+          linearClaims o.claims.1 o.claims.2 = l.claims ∧
+          full = (some (octets o.post.val,beta),trace) ∧
+          o.lin = bankCell lin ∧ o.root = bankCell root ∧ o.beta = bankCell beta ∧
+          u = WhirHonestBatch.batch c a lin u.rs u.rho u.zs ∧
+          gateRep.read o.proof = WhirHonestGate.proof u ∧
+          o.point = gatePoints u.rs ∧ o.rho = bankCell u.rho ∧ o.z = gatePoints u.zs ∧
+          u.rho ≠ 0 ∧ (arrayRep 12#usize scalarRep).read o.cross = honest u lin root ∧
+          run (fun _ => WhirForkExecution.gate pr fuel.val (gateRep.read o.proof))
+            (fun _ _ _ => (arrayRep 12#usize scalarRep).read o.cross) = full ∧
+          o.post.val.length = 39406 ∧ o.trials.val ≤ 26*fuel.val ∧
+          trace.length = o.trials.val + 85 ∧ (trace.map liveOutput).sum = 8*o.trials.val + 1856 := by
+  intro l c gs sizes room off honest run full
+  have bw : template.br.length ≤ Usize.max := by rw [hl]; scalar_tac
+  have kw : template.ks.length ≤ Usize.max := by rw [hr]; scalar_tac
+  refine ⟨tablesBuiltExact _ brTables bw,tablesBuiltExact _ ksTables kw,?_⟩
+  obtain ⟨brInput,brReady⟩ := tableGroupsExact _ brTables bw brDelta bd
+  obtain ⟨ksInput,ksReady⟩ := tableGroupsExact _ ksTables kw ksDelta kd
+  have columns := groupedColumnsExact template.br template.ks _ _ brDelta ksDelta brInput ksInput
+    hl hr brScratch ksScratch
+  rw [ite_eq_right (not_or.mpr ⟨brReady,ksReady⟩)] at columns
+  let x := bankCell (dot b (vector template.br 1))
+  let y := bankCell (dot e (vector template.ks 2))
+  obtain ⟨draw,claims,_,_⟩ := liveDiagonalsExact template b e rotation switching hb he hl hr
+  change linearClaims x y = l.claims at claims
+  obtain ⟨result,log,exec,h⟩ := rootExecutionExact access spec pr p v f frames prior fields profile
+    fit descriptor prefixEq fuel space (by omega) c a gs (sizes 0).toLedgerSizes gm off row
+    weights table x y
+  rw [claims] at h
+  rcases result with _ | ⟨lin,claim,s,t,pre,root,spent⟩
+  · obtain ⟨fail,count,bytes⟩ := h
+    refine ⟨_,_,none,log,columns,⟨x,y,none,draw,exec,rfl⟩,?_,
+      count.trans (liveStageLimit _ _),bytes.trans (liveStageLimit _ _)⟩
+    unfold full run stagePrefix
+    exact seedStop fail
+  obtain ⟨u,z,g,gen,elin,eroot,batch,proof,verify,point,rho,zs,nz,len,limit,count,bytes⟩ := h
+  let balancedRow := bankMemory (balanced c a) 32768#usize
+  let rows : Fin 4 → AuxWords := ![bankMemory a 32768#usize,rotation,switching,balancedRow]
+  have valid : ∀ i, HistogramRow (rows i) (base c a b e i) := by
+    intro i
+    fin_cases i
+    · exact histogramMemory a
+    · exact hb
+    · exact he
+    · exact histogramMemory (balanced c a)
+  have value : claim = bankCell (WhirGateBalance.y c a z) := by
+    apply liveClaimWord
+    have eq := congrArg WhirForkExecution.Gate.y proof
+    rw [batch] at eq
+    exact eq
+  have gate := gateClaimExact c a z gs (sizes 0).toLedgerSizes row
+  obtain ⟨_,start,init,_,_,_⟩ := gateWeightsExact u.rs weights
+  obtain ⟨_,last,terminal,_,_,_⟩ := gateWeightsExact u.zs start
+  obtain ⟨finish,trace,openRun,rel⟩ := stageExecutionExact spec descriptor prefixEq fuel pr
+    pre spent len limit space budget l a b e z g u seed rows (circuitWords c gs) start last
+    (circuitWordsExact c gs) (room _) terminal gm off (sizes z) left right hl hr valid p
+    (gateRep.read ⟨claim,t.polys,t.sent⟩) log count bytes gen verify
+  refine ⟨_,_,_,trace,columns,⟨x,y,some (lin,claim,s,t,pre,root,spent),draw,exec,
+    balancedRow,start,last,finish,?_,?_,?_,?_,rfl⟩,?_⟩
+  · rw [elin,value]; exact gate
+  · rw [point]; exact init
+  · rw [zs]; exact terminal
+  · rw [zs,elin,eroot]; exact openRun
+  rcases finish with _ | ⟨cross,post,beta,total⟩
+  · exact rel
+  obtain ⟨k,done,ek,ec,check,width,cap,commands,output⟩ := rel
+  exact ⟨u,z,g,k,claims,done,elin,eroot,ek,batch,proof,point,rho,zs,nz,ec,check,
+    width,cap,commands,output⟩
+
+end
+end v13_kernel

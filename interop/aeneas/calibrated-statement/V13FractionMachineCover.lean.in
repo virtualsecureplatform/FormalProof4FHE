@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+/-- The same machine trace and remote invoice for all retry allowances,
+including the bounded evaluation of the host with arbitrary salt tails. -/
+def MachineCoverage (w : ServiceWork) (fuel : ℕ) (state last : S) (y : Sessions n)
+    (b rem : U128) (prv final : T) (l : List (ClientEvent n)) (closed : Bool)
+    (t : List (SessionEvent n)) (count : ℕ) :=
+  ∃ log report,
+    ScheduledRun key prog D maker fuel state Fresh b prv log last y rem final closed ∧
+    machineEvents log = l ∧ MachineInvoice log b rem w report ∧
+    ∀ retry : U64,
+      ScheduledRun key prog D (limited maker) fuel state Fresh b
+        (tickets c.small (fun _ => false) retry prv) log last y rem
+        (tickets c.small (tried y) retry final) closed ∧
+      ∀ k, instructionCount log ≤ k →
+        CappedPrefix c maker (clockedSchedule key prog k) w fuel state last y b rem prv final
+          l closed t count retry slots seq rest bill
+
+theorem HostExecution.machineCoverage (h : Base)
+    (caps : ∀ retry : U64, CappedPrefix c maker Schedule w fuel state last y b rem prv final
+      l closed t count retry slots seq rest bill) :
+    MachineCoverage key prog c maker slots seq rest bill w fuel state last y b rem prv final
+      l closed t count := by
+  obtain ⟨log,r,run,events,invoice⟩ := h.machine key prog D maker
+  refine ⟨log,r,run,events,invoice,fun retry =>
+    ⟨run.capped key prog D maker retry (ServiceConfig.initial D),fun k enough => ?_⟩⟩
+  have finite := h.clocked key prog D maker run events enough
+  exact HostExecution.prefixReport c maker _ w retry seq finite
+    (caps retry).paid (caps retry).salt (caps retry).supply
+
+end
+end v13_kernel

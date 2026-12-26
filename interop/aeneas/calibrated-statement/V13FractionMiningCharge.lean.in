@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+
+open mining (Searches MiningWork)
+open work (ServiceWork)
+variable (tr : Transcript) (v : Vec U8) (q : Searches)
+local notation "InputFor" => octets (Subtype.val v)
+
+variable {answer : SearchResult} {left : Searches} {history : List MiningEvent}
+local notation "Observed" => ObservedSearch ops fork domain w
+
+theorem ObservedSearch.exact (h : Observed q v answer left history) :
+    Searches.run ops fork q domain v = ok (answer,left) ∧
+    left.remaining.val + history.length = q.remaining.val ∧ ∀ e ∈ history, MiningEvent.Valid e := by
+  rcases h with ⟨blocked,rfl,rfl,rfl⟩ | ⟨ready,t,post,seed,out,ls,eq,p,rfl,n,rfl⟩
+  · exact ⟨miningDeclined v _ blocked,rfl,by simp⟩
+  obtain ⟨z,call,paid⟩ := PowRun.limited t v q ready p
+  have same : z.remaining = left.remaining := UScalar.eq_of_val_eq (by omega)
+  have equal : z = left := by cases z; cases left; exact congrArg Searches.mk same
+  rw [equal] at call
+  refine ⟨call,n,?_⟩
+  intro e member
+  rw [List.mem_singleton] at member
+  subst e
+  refine ⟨?_,p.bound seed t v,p.price⟩
+  change t.input.length ≤ 68672
+  rw [← eq,octets,List.length_map]
+  exact ready.2
+
+include access spec in
+theorem searchTraceExact :
+    Searches.run ops fork q domain v = ok (answer,left) ↔
+      ∃ history, Observed q v answer left history := by
+  constructor
+  · intro run
+    obtain ⟨a,b,log,call,trace⟩ := observeSearch access spec v q
+    rw [run] at call
+    cases call
+    exact ⟨log,trace⟩
+  rintro ⟨log,trace⟩
+  exact (ObservedSearch.exact v q trace).1
+
+theorem searchExhausted (h : Observed q v none left history) (paid : CanSearch q v) :
+    left.remaining.val + 1 = q.remaining.val ∧
+    ∃ e, history = [e] ∧ e.nonces.length = 69992448 ∧ ¬ WhirHonestMining.Good 18 267 w := by
+  rcases h with fail | ⟨_,t,p,s,out,ls,_,hit,ans,n,rfl⟩
+  · exact False.elim (fail.1 paid)
+  have nil : out = none := by cases out <;> first | rfl | cases ans
+  exact ⟨n,_,rfl,(hit.outcome s t v).1 nil⟩
+
+end
+end v13_kernel

@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirHonestSiblings (Shape)
+open WhirMainInner (generator)
+open WhirCosetEvaluation (inverses)
+open WhirProofLoop (challenges)
+open WhirProofProgram (ensured)
+open WhirForkExecution (Passed)
+open WhirProofRounds (Opening values authenticate)
+
+open WhirSharedSumcheck (folds)
+open WhirFinalWeights (compact)
+
+variable (a : AlphaWords) (xs : List K) (i : Usize) (f : ℕ → K)
+    (v : PackedWords) (s : Usize)
+
+open WhirSharedSumcheck (eqTerm)
+open WhirFinalWeights (propagate expand expanded)
+variable (p z : K) (base : Bool) (legit : BasePoint base z)
+
+open WhirProofRounds (Queries)
+open WhirProofLoop (indexAt)
+open WhirFinalWeights (Saved)
+open WhirFinalWeights renaming accumulate → addDeferred
+open WhirCosetEvaluation renaming domain → evalDomain
+variable {T : Usize} (bits : Usize) (r : WhirSaved T)
+    (j : Usize) (zs : List K)
+local notation "Order" => WhirSaved.ordered r
+local notation "RawGamma" => WhirSaved.gamma r
+
+open WhirOodBinding (Edge)
+open WhirSharedSumcheck (State)
+open WhirProofLoop (Stage)
+open WhirNativeFractionSubdomain (reduce)
+variable {S R : Type} {q k d : ℕ}
+    (edge : Edge S R q bits.val k d T.val 18) (s : State K)
+    (st : Stage k) (out : WhirProofLoop.Output k)
+    (response : Fin (2^bits.val) → K)
+
+theorem registeredSaved (root : edge.w = generator (bits.val+k)) (height : bits.val+k ≤ 32) :
+    WhirProofLoop.saved q edge s st out response =
+      savedReply (T := T) bits out.reply := by
+  simp only [WhirProofLoop.saved,WhirProofLoop.shift,WhirProofLoop.update,
+    WhirFinalWeights.save,root,reduce height,List.ofFn_succ]
+  rfl
+
+end
+end v13_kernel

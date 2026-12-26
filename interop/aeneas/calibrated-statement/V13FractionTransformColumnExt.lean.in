@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirNativeFractionMaskTransform (strided)
+open WhirNativeFractionExtension (lane)
+
+variable (l : Fin 4)
+theorem columnBankLane (x : K) :
+    ∃ z, Array.index_usize (bankCell x) (laneNumber l) = ok z ∧
+      laneField z = WhirGoldFour.basis.equivFun x l := by
+  obtain ⟨z,get,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec (bankCell x) (laneNumber l)
+    (by
+      change (laneNumber l).val < (bankCell x).val.length
+      rw [laneNumberVal,(bankCell x).property]
+      exact l.isLt))
+  refine ⟨_,get,?_⟩
+  simp only [bankCell,List.getElem_ofFn,laneNumberVal]
+  exact nativeWord _
+
+theorem extensionColumnReads (p : PackedWords) (a : ℕ → K)
+    (fit : n.val ≤ 32768) (input : sumCells p a n.val) :
+    ColumnReads extensionColumns (columnPrefix p n) (laneNumber l)
+      (WhirNativeFractionExtension.lane a l) n := by
+  refine ⟨congrArg ok (columnLength p fit),?_⟩
+  intro i lt
+  obtain ⟨z,get,same⟩ := columnBankLane l (a i.val)
+  refine ⟨z,?_,same⟩
+  simp only [transform_input.Extension.Insts.V13_kernelTransform_inputColumns.at,
+    readColumnPrefix p fit i lt,input i lt,bind_tc_ok,get]
+end
+end v13_kernel

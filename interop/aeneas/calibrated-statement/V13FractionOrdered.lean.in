@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open WhirHonestNativeDigits (bit bound)
+open WhirNativeTableLayout (rotationKey switchingKey rotationSize switchingSize)
+
+open WhirLookupRetry (Rows)
+open WhirLookupLayout (Key count rows baseAt)
+open WhirNativeFractionGroups (Layout draws rowInfo)
+
+/-- The exact Rust row vectors are the inputs to ordered retries. -/
+def FracLiveTable {n : ℕ} (t : Rows n) (rot : Bool) (g : Usize) (live : LiveRows t) :=
+  ∃ (height : Usize) (v : Vec (Vec U64)), height.val = t.rows ∧
+    comparison_table rot g = ok (some (live.start,v)) ∧ Vec.deref v = live.rows ∧
+    WriterLoop (fracRowBody rot g height) (Vec.new _,0#usize) v t.rows
+
+private theorem fracLiveTable {n : ℕ} (t : Rows n) (rot : Bool) (g : Usize)
+    (h : FracTable rot g t.start (List.ofFn t.data)) :
+    ∃ live : LiveRows t, FracLiveTable t rot g live := by
+  obtain ⟨k,height,v,sk,sn,run,values,path⟩ := h
+  rw [List.length_ofFn] at sn path
+  have len := congrArg List.length values
+  rw [fracRowValues,List.length_map,List.length_ofFn] at len
+  have data (i : Fin t.rows) (h : i.val < v.val.length) :
+      (v.val[i.val]).val.map laneField = t.data i := by
+    have val := congrArg (fun a => a[i.val]?) values
+    simp only [fracRowValues,List.getElem?_map,List.getElem?_eq_getElem h,Option.map_some,
+      List.getElem?_ofFn,dite_eq_left i.isLt] at val
+    exact Option.some.inj val
+  exact ⟨⟨k,Vec.deref v,sk,len,data⟩,height,v,sn,run,rfl,path⟩
+
+def FracOrdered (rot : Bool) (xs : List Key) (a : OrderedRows (rows xs)) :=
+  ∀ (i : Fin (count xs)) (g : Usize), g.val = i.val → FracLiveTable (rows xs i) rot g (a i)
+
+private theorem fracOrdered {m : ℕ} (rot : Bool) {xs : List Key}
+    {key : Fin m → Key} {size : Fin m → ℕ} (h : Layout xs key size) (small : m ≤ 5)
+    (tables : ∀ (g : Fin m) (tag : Usize), tag.val = g.val →
+      FracTable rot tag (baseAt size g) (key g).table) :
+    ∃ a, FracOrdered rot xs a := by
+  have each (i : Fin (count xs)) : ∃ live : LiveRows (rows xs i),
+      FracLiveTable (rows xs i) rot (counter i.val) live := by
+    apply fracLiveTable
+    let g := finCongr (draws h) i
+    have e := rowInfo h i g rfl
+    have bound : count xs ≤ 5 := (draws h).le.trans small
+    rw [e.1,e.2]
+    exact tables g _ (counterVal (by omega))
+  choose a ha using each
+  refine ⟨a,?_⟩
+  intro i tag ht
+  have bound : count xs ≤ 5 := (draws h).le.trans small
+  have eq : (counter i.val).val = i.val := counterVal (by omega)
+  rw [show tag = counter i.val by scalar_tac]
+  exact ha i
+
+theorem fractionRotationTables : ∃ a, FracOrdered true RotationSetup.keys a :=
+  fracOrdered true WhirNativeFractionGroups.rotation (by decide) fracRotationTable
+
+theorem fractionSwitchingTables : ∃ a, FracOrdered false SwitchingSetup.keys a :=
+  fracOrdered false WhirNativeFractionGroups.switching (by decide) fracSwitchingTable
+
+end
+end v13_kernel

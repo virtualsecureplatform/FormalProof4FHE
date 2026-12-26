@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check next scalar)
+open WhirGoldFour (K)
+open WhirLookupRetry (Rows label retry attach)
+open WhirLookupWeights (accepts)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+private def hashBytes := Array.make 30#usize [101#u8,120#u8,116#u8,101#u8,110#u8,115#u8,105#u8,111#u8,110#u8,32#u8,116#u8,117#u8,112#u8,108#u8,101#u8,32#u8,104#u8,97#u8,115#u8,104#u8,32#u8,99#u8,104#u8,97#u8,108#u8,108#u8,101#u8,110#u8,103#u8,101#u8]
+private def recipBytes := Array.make 36#usize [101#u8,120#u8,116#u8,101#u8,110#u8,115#u8,105#u8,111#u8,110#u8,32#u8,116#u8,117#u8,112#u8,108#u8,101#u8,32#u8,114#u8,101#u8,99#u8,105#u8,112#u8,114#u8,111#u8,99#u8,97#u8,108#u8,32#u8,99#u8,104#u8,97#u8,108#u8,108#u8,101#u8,110#u8,103#u8,101#u8]
+
+set_option maxRecDepth 8192 in
+private theorem reciprocalStride (pr : Digest) :
+    WhirRowReplay.stride pr (label false) = 1368 := by
+  change WhirRowReplay.stride (fun _ => 0) (label false) = _
+  decide +kernel
+
+set_option maxRecDepth 8192 in
+private theorem tupleStride (pr : Digest) :
+    WhirRowReplay.stride pr (label true) = 1356 := by
+  change WhirRowReplay.stride (fun _ => 0) (label true) = _
+  decide +kernel
+
+abbrev RetryTable := Usize × TableRows
+
+def shiftTest : ShiftTest RetryTable lanes.LookupGroup where
+  candidate t y z := do
+    let a ← lanes.lookup_try t.1 t.2 y z
+    ok (a.map Prod.snd)
+
+variable {n : ℕ} (s : TableData n)
+
+theorem shiftTestExact (width : n ≤ Usize.max) (z : K) :
+    shiftTest.candidate (s.start,s.rows) s.y (bankCell z) =
+      if accepts s.table z then ok (some (shiftOutput s (bankCell z))) else ok none := by
+  simp only [shiftTest,lookupTryExact s width,decodeGateWord]
+  split <;> rfl
+
+abbrev RetryResult := Option (Vec U8 × Four × lanes.LookupGroup × Usize)
+
+inductive RetryMatch (pr : Digest) (fuel : Usize) (w : World) (v : Vec U8)
+    (left : ℕ) (spent : Usize) : RetryResult → SeedLog → Prop
+  | stop {log}
+      (run : SeedRun w (retry pr fuel.val s.table left (octets v.val)) none log)
+      (cost : seedLimit fuel left log) : RetryMatch pr fuel w v left spent none log
+  | hit {log} {post : Vec U8} {z : K} {total : Usize} (count : ℕ)
+      (run : SeedRun w (retry pr fuel.val s.table left (octets v.val)) (some (octets post.val,z)) log)
+      (good : accepts s.table z = true)
+      (lo : 0 < count) (hi : count ≤ left)
+      (size : post.val.length = v.val.length + count*1368)
+      (lower : spent.val ≤ total.val) (upper : total.val ≤ spent.val + count*fuel.val)
+      (commands : log.length + spent.val = total.val + 3*count)
+      (bytes : (log.map liveOutput).sum + 8*spent.val = 8*total.val + 64*count) :
+      RetryMatch pr fuel w v left spent
+        (some (post,bankCell z,shiftOutput s (bankCell z),total)) log
+
+end
+end v13_kernel

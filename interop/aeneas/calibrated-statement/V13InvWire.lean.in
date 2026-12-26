@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Item items)
+open WhirMultiplicity (Registration weight)
+open scoped Classical
+
+def lookupMeaning (t : lanes.LookupTerm) : Item :=
+  ⟨t.position.val,fromColumn t.factor,fromColumn t.denominator⟩
+
+def lookupScaled (d : K) (t : Item) : Item := ⟨t.pos,t.factor*d,t.d⟩
+
+variable (r : Registration) (ts : LookupTerms)
+
+def LookupInput := ts.val.map lookupMeaning = (items r).map (lookupScaled r.delta)
+
+private theorem lookupPositions (rep : LookupInput r ts) : LookupFits ts r.length := by
+  intro i lt
+  have mem := List.mem_map_of_mem (f := lookupMeaning) (List.getElem_mem (l := ts.val) lt)
+  rw [show ts.val.map lookupMeaning = _ from rep] at mem
+  obtain ⟨t,h,eq⟩ := List.mem_map.mp mem
+  have pos : t.pos = ts.val[i].position.val := congrArg Item.pos eq
+  rw [← pos]
+  obtain ⟨group,hg,ht⟩ := List.mem_flatten.mp h
+  obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hg
+  obtain ⟨k,rfl⟩ := List.mem_ofFn.mp ht
+  exact (Nat.add_lt_add_left k.isLt _).trans_le (r.groups j).fits
+
+private theorem lookupZeroIff (rep : LookupInput r ts) :
+    lookupProd ts ts.val.length = 0 ↔ WhirLookupWeights.build r = none := by
+  have ds := congrArg (List.map Item.d) (show ts.val.map lookupMeaning = _ from rep)
+  simp only [List.map_map,Function.comp_def,lookupMeaning,lookupScaled] at ds
+  rw [WhirLookupWeights.rejected,← WhirLookupWeights.has_zero,← ds,
+    lookupProd,Finset.prod_eq_zero_iff]
+  constructor
+  · rintro ⟨i,hi,h⟩
+    have lt := Finset.mem_range.mp hi
+    rw [lookupDen,dite_eq_left lt] at h
+    exact List.mem_map.mpr ⟨_,List.getElem_mem lt,h⟩
+  · intro h
+    obtain ⟨t,mem,eq⟩ := List.mem_map.mp h
+    obtain ⟨i,lt,rfl⟩ := List.mem_iff_getElem.mp mem
+    exact ⟨i,Finset.mem_range.mpr lt,by rw [lookupDen,dite_eq_left lt]; exact eq⟩
+
+private theorem lookupValue (rep : LookupInput r ts) (j : Fin r.length) :
+    lookupSum ts ts.val.length j.val = weight r j := by
+  have all : lookupSum ts ts.val.length j.val =
+      ((ts.val.map lookupMeaning).map (WhirLookupWeights.contribution j.val)).sum := by
+    rw [lookupSum,← Fin.sum_univ_eq_sum_range,List.map_map]
+    conv_rhs => rw [← List.ofFn_get ts.val,List.map_ofFn,List.sum_ofFn]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [dite_eq_left i.isLt]
+    rfl
+  rw [all,show ts.val.map lookupMeaning = _ from rep,← WhirLookupWeights.total]
+  generalize items r = xs
+  induction xs with
+  | nil => simp
+  | cons a xs ih =>
+    rw [List.map_cons,List.map_cons,List.sum_cons,ih,List.map_cons,List.sum_cons,add_mul]
+    simp only [WhirLookupWeights.contribution,lookupScaled]
+    rw [ite_mul,zero_mul,mul_right_comm a.factor a.d⁻¹ r.delta]
+    rfl
+
+/-- Includes the final delta factor from the registered vector and
+preserves the exact rejection predicate, even for repeated positions. -/
+theorem registeredWeightsExact (rep : LookupInput r ts) {N : Usize} (width : r.length = N.val)
+    (scratch : Array Four N) :
+    lanes.lookup_weights ts scratch =
+      if WhirLookupWeights.build r = none then ok (false,scratch)
+      else ok (true,shortWeights r N) := by
+  have fits := lookupPositions r ts rep
+  rw [width] at fits
+  obtain ⟨_,_,h⟩ := lookupWeightsExact ts scratch fits
+  split
+  · rename_i zero
+    rw [ite_eq_left ((lookupZeroIff r ts rep).mpr zero)] at h
+    exact h
+  rename_i nz
+  rw [ite_eq_right (mt (lookupZeroIff r ts rep).mp nz)] at h
+  rw [h.1]
+  have eq : (fun i : Fin N.val => lookupSum ts ts.val.length i.val) =
+      (fun i : Fin N.val => prefixWeight r i.val) := by
+    funext i
+    have lt : i.val < r.length := by rw [width]; exact i.isLt
+    rw [prefixWeight,dite_eq_left lt]
+    exact lookupValue r ts rep ⟨i.val,lt⟩
+  rw [indexedWeights,shortWeights,eq]
+
+end
+end v13_kernel

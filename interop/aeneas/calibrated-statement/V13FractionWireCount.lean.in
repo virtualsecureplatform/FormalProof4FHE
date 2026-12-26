@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open TranscriptFrame (lengthLimit takeBytes takeBytes_append sized readSized readSized_sized
+  readSized_sound Frame Valid encodeMany decodeAll decode_progress)
+
+theorem wireCountNone (s : Slice U8)
+    (empty : U64.Insts.V13_kernelTransportDecode.take boundedStore s = ok none) :
+    readSized (octets s.val) = none := by
+  obtain ⟨y,e,q⟩ := (wireU64 boundedStore).total s
+  rw [empty] at e
+  cases Result.ok.inj e
+  cases h : readSized (octets s.val) with
+  | none => rfl
+  | some z =>
+    obtain ⟨msg,tail⟩ := z
+    obtain ⟨fit,eq⟩ := readSized_sound _ _ _ h
+    rw [sized,List.append_assoc] at eq
+    obtain ⟨t,ht⟩ := wireSuffix eq
+    let n := U64.ofNatCore msg.length fit
+    have val : n.val = msg.length := U64.ofNatCore_val_eq _
+    cases (q n t).mpr (by rw [eq,ht,val])
+
+theorem wireCountSome (s t : Slice U8) (n : U64)
+    (hit : U64.Insts.V13_kernelTransportDecode.take boundedStore s = ok (some (n,t))) :
+    readSized (octets s.val) = takeBytes n.val (octets t.val) := by
+  obtain ⟨y,e,q⟩ := (wireU64 boundedStore).total s
+  rw [hit] at e
+  cases Result.ok.inj e
+  have head : takeBytes 8 (littleEndian 8 n.val ++ octets t.val) =
+      some (littleEndian 8 n.val,octets t.val) := by
+    simpa only [littleEndian_length] using takeBytes_append (littleEndian 8 n.val) (octets t.val)
+  rw [readSized,(q n t).mp rfl,head]
+  simp only [Option.bind_eq_bind,Option.bind_some,
+    TranscriptFrame.fromLittleEndian_littleEndian 8 n.val (show n.val < 256^8 from n.bv.isLt)]
+
+end
+end v13_kernel

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N) (base : Usize)
+  (z : K) (k : ℕ) (size : N.val = b.size) (off : base.val = b.off)
+  (small : b.size ≤ 25) (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+aliasRows b i))
+
+include size off roots small in
+theorem aliasRun (t : SparseWords) (i : Usize) (n : ℕ) (eq : i.val+n = b.size)
+    (room : (sparseTerms t).length+n*8 ≤ Usize.max) :
+    ∃ y r, AliasPath v base z t (P i.val) i y (P b.size) n r ∧
+      aliasRows b i.val + r = aliasRows b b.size ∧
+      sparseTerms y = sparseTerms t ++ factorSuffix (equalities b z k) i.val ∧
+      (sparseTerms y).length = (sparseTerms t).length + 2*r := by
+  induction n generalizing i t with
+  | zero =>
+    have no : ¬ i < N := by change ¬ i.val < N.val; omega
+    have endAt : i.val = b.size := eq
+    rw [endAt,factorStop,List.append_nil]
+    exact ⟨t,0,.stop (by
+      simp only [aliasBody,lanes.ledger.alias_rows_loop.body,ite_eq_right no]),rfl,rfl,rfl⟩
+  | succ n ih =>
+    have lt : i.val < b.size := by omega
+    let x : SourceId b := ⟨i.val,lt⟩
+    obtain ⟨u,j,step,pos,part,paid⟩ := aliasVisit b v base z k size off small roots x i rfl t
+      (by omega)
+    change j.val = i.val+1 at pos
+    have length : (sparseTerms u).length =
+        (sparseTerms t).length + 2 * WhirUsedSources.arity b x := by
+      rw [part,List.length_append,aliasLengths]
+    obtain ⟨w,r,tail,charge,terms,len⟩ := ih u j (by omega)
+      (by have := aliasSmall b x; omega)
+    rw [pos] at tail charge terms
+    refine ⟨w,_,.more step paid tail,?_,?_,by omega⟩
+    · rw [← Nat.add_assoc,← show aliasRows b (i.val+1) =
+        aliasRows b i.val + WhirUsedSources.arity b x from aliasVisits b x]
+      exact charge
+    · rw [terms,part,List.append_assoc,factorStep _ lt]
+
+end
+end v13_kernel

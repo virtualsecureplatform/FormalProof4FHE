@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+def squeezed (w : World) (key : Input) (off : ℕ) (dst : Slice U8) : Slice U8 :=
+  (inspectedBytes (bytes w key off dst.val.length)
+    (by rw [InputIndexedOracle.bytes_length]; exact dst.property)).deref
+
+theorem squeezedBytes :
+    octets (squeezed w key off dst).val = bytes w key off dst.val.length :=
+  inspectedOctets _ (by rw [InputIndexedOracle.bytes_length]; exact dst.property)
+
+/-- Only incremental XOF operations cross the primitive boundary.
+Lengths are logical byte lengths, including the prefix already
+absorbed when a domain is copied. -/
+structure SpongeSpec (ops : xof.Sponge H R) (w : World) where
+  holds : H → Input → Prop
+  position : R → Input → ℕ → Prop
+  start : ∃ a, ops.empty = ok a ∧ holds a []
+  copy : ∀ {a p}, holds a p → ∃ b, ops.snapshot a = ok b ∧ holds b p
+  append : ∀ {a p}, holds a p → ∀ v, ∃ b, ops.push a v = ok b ∧ holds b (p ++ octets v.val)
+  finish : ∀ {a p}, holds a p → ∃ r, ops.reader a = ok r ∧ position r p 0
+  read : ∀ {r p j}, position r p j → ∀ v, ∃ t,
+    ops.read r v = ok (t,squeezed w p j v) ∧ position t p (j+v.val.length)
+
+/-- A functional implementation for every byte table. No assumption
+about randomness or independence of the table is required. -/
+def byteSponge (w : World) : xof.Sponge Input (Input × ℕ) where
+  empty := ok []
+  snapshot p := ok p
+  push p v := ok (p ++ octets v.val)
+  reader p := ok (p,0)
+  read s v := ok ((s.1,s.2+v.val.length),squeezed w s.1 s.2 v)
+
+def byteSpongeSpec (w : World) : SpongeSpec (byteSponge w) w where
+  holds x p := x = p
+  position r p j := r = (p,j)
+  start := ⟨[],rfl,rfl⟩
+  copy := by rintro _ _ rfl; exact ⟨_,rfl,rfl⟩
+  append := by rintro _ _ rfl _; exact ⟨_,rfl,rfl⟩
+  finish := by rintro _ _ rfl; exact ⟨_,rfl,rfl⟩
+  read := by rintro _ _ _ rfl _; exact ⟨_,rfl,rfl⟩
+
+end
+end v13_kernel

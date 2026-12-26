@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirOtp (Memory)
+noncomputable section
+
+def binCount (xs : List ℕ) (k : ℕ) : Goldilocks :=
+  (xs.map fun j => if j = k then (1 : Goldilocks) else 0).sum
+
+def addBins (f : Memory) (xs : List ℕ) : Memory := fun k => f k + binCount xs k
+
+private theorem binIncrement (a : Goldilocks) :
+    masked_word (encodeWord a) 1#u64 = ok (encodeWord (a + 1)) := by
+  obtain ⟨z,run,val⟩ := maskedWordExact (encodeWord a) 1#u64
+  rw [run]
+  apply congrArg Result.ok
+  apply UScalar.eq_of_val_eq
+  have one : laneField 1#u64 = 1 := by change ((1 : ℕ) : Goldilocks) = 1; simp
+  rw [val,one,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,
+    encodeWord,U64.ofNatCore_val_eq]
+
+private theorem histogramAdd (width : Usize) (bins : Slice U16) (bound : width.val ≤ 32768)
+    (xs : List ℕ) (row : AuxWords) (f : Memory) (i : Usize)
+    (pending : (bins.val.drop i.val).map UScalar.val = xs)
+    (inv : HistogramRow row f) :
+    ∃ out good n, HistogramPath (histogram_batch_loop.body width bins) row i (good,out) n ∧
+      n ≤ xs.length ∧ (good = true ↔ ∀ k ∈ xs, k < width.val) ∧
+      (good = true → n = xs.length ∧ HistogramRow out (addBins f xs)) := by
+  induction xs generalizing i row f with
+  | nil =>
+    have len := congrArg List.length pending
+    rw [List.length_map,List.length_drop,List.length_nil] at len
+    have stop : ¬ i < bins.len := by change ¬ i.val < bins.val.length; omega
+    refine ⟨row,true,0,.stop ?_,le_rfl,by simp,?_⟩
+    · simp only [histogram_batch_loop.body,ite_eq_right stop]
+    rw [show addBins f [] = f by funext k; simp [addBins,binCount]]
+    exact fun _ => ⟨rfl,inv⟩
+  | cons k xs ih =>
+    have len := congrArg List.length pending
+    rw [List.length_map,List.length_drop,List.length_cons] at len
+    have lt : i.val < bins.val.length := by omega
+    obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Slice.index_usize_spec bins i lt)
+    rw [List.drop_eq_getElem_cons lt,List.map_cons,← hx,List.cons.injEq] at pending
+    obtain ⟨rfl,rest⟩ := pending
+    let j := UScalar.cast .Usize x
+    have vj : j.val = x.val := by
+      have cap : 65536 ≤ Usize.max := by scalar_tac
+      have small : x.val < 65536 := x.bv.toFin.isLt
+      simp only [Usize.max,Usize.numBits] at cap
+      rw [show j = UScalar.cast .Usize x from rfl,UScalar.cast_val_eq,Nat.mod_eq_of_lt (by omega)]
+    have go : i < bins.len := lt
+    by_cases bad : j ≥ width
+    · have ge : width.val ≤ x.val := vj ▸ (show width.val ≤ j.val from bad)
+      refine ⟨row,false,0,.stop ?_,Nat.zero_le _,?_,by simp⟩
+      · unfold j at bad
+        simp only [histogram_batch_loop.body,ite_eq_left go,ex,bind_tc_ok,lift,ite_eq_left bad]
+      simp [Nat.not_lt.mpr ge]
+    have hit : j.val < width.val := Nat.lt_of_not_ge bad
+    let g : Memory := fun k => f k + if j.val = k then 1 else 0
+    obtain ⟨u,eu,vu⟩ := histogramWrite inv j (by omega) g (by
+      intro k ne; simp only [g,ite_eq_right ne,add_zero])
+    have atj : g j.val = f j.val + 1 := by simp [g]
+    rw [atj] at eu
+    have cap : bins.val.length ≤ Usize.max := bins.property
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change p.val = i.val + 1 at vp
+    rw [← vp] at rest
+    obtain ⟨out,b,n,path,cost,okb,post⟩ := ih u g p rest vu
+    refine ⟨out,b,n+1,.more ?_ path,by rw [List.length_cons]; omega,?_,?_⟩
+    · have read := histogramRead inv j (by omega)
+      unfold j at bad read eu
+      simp only [histogram_batch_loop.body,ite_eq_left go,ex,bind_tc_ok,lift,ite_eq_right bad,
+        read,binIncrement,eu,ep]
+    · simp [okb,show x.val < width.val by omega]
+    intro yes
+    obtain ⟨eq,val⟩ := post yes
+    have same : addBins f (x.val :: xs) = addBins g xs := by
+      funext k
+      simp only [addBins,binCount,List.map_cons,List.sum_cons,g,vj,add_assoc]
+    rw [same,List.length_cons,eq]
+    exact ⟨rfl,val⟩
+
+theorem histogramBatchExact (width : Usize) (bins : Slice U16) (bound : width.val ≤ 32768)
+    (row : AuxWords) (f : Memory) (inv : HistogramRow row f) :
+    let xs := bins.val.map UScalar.val
+    ∃ out good n, histogram_batch row width bins = ok (good,out) ∧
+      HistogramPath (histogram_batch_loop.body width bins) row 0#usize (good,out) n ∧
+      n ≤ xs.length ∧ (good = true ↔ ∀ k ∈ xs, k < width.val) ∧
+      (good = true → n = xs.length ∧ HistogramRow out (addBins f xs)) := by
+  obtain ⟨out,b,n,path,post⟩ := histogramAdd width bins bound _ row f 0#usize rfl inv
+  exact ⟨out,b,n,histogramRun path,path,post⟩
+
+end
+end v13_kernel

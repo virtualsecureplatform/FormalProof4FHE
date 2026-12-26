@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+def evaluatedBill (v : RoundEvaluation e p w src) :=
+  (checkedBill e p w src v.checked).join (SenderBill.draws v.log)
+
+def selectedBill (m : RoundNonce e p w src) :=
+  let s := WhirGroundQueries.answer (WhirGroundQueries.seedProgram (preSearch m.eval.u)) w
+  ((evaluatedBill e p w src m.eval).join (mineBill (preSearch m.eval.u) m.attempts)).join
+    (cosetBill s m.id t)
+
+def roundBill (y : RoundResult e p w src) :=
+  (selectedBill e p w src y.received.mined).join (SenderBill.draws y.received.log)
+
+inductive RoundStopped : SenderBill → Prop
+  | alpha {work log}
+      (run : checkedRounds e.live e.domain e.desc R k 0 src = ok none)
+      (cost : QuadLedger k Row src none work)
+      (path : QuadRun w R 0 Row Pre StartN k none log) : RoundStopped (SenderBill.draws log)
+  | point (f : RoundChecks e p w src) {ls : SeedLog} (path : pointPacket e p w src f none ls) :
+      RoundStopped ((checkedBill e p w src f).join (SenderBill.draws ls))
+  | nonce (v : RoundEvaluation e p w src) {endAt seed log}
+      (path : minedPacket e p w src v endAt seed none log) :
+      RoundStopped ((evaluatedBill e p w src v).join (mineBill (preSearch v.u) log))
+  | gamma (m : RoundNonce e p w src) {locs cursor ls}
+      (path : replyPacket e p w src m locs cursor none ls) :
+      RoundStopped ((selectedBill e p w src m).join (SenderBill.draws ls))
+
+def roundOutcome :=
+  (∃ fee, RoundStopped e p w src fee) ∨ Nonempty (RoundResult e p w src)
+
+end
+end v13_kernel

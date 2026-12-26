@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+theorem sampledCell (x : Four) (can : ∀ a ∈ x.val, a.val < NativeFields.goldilocksModulus) :
+    ∃ row, Vec.extend_from_slice core.clone.CloneU64 (Vec.new U64) (Array.to_slice x) = ok row ∧
+      row.val = x.val ∧ rowValid row := by
+  let s := Array.to_slice x
+  have clone : Slice.clone core.clone.CloneU64.clone s = ok s := by
+    obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists
+      (Slice.clone_spec (s := s) (clone := core.clone.CloneU64.clone) (fun _ _ => rfl))
+    exact run
+  have h : (Vec.new U64).val.length + s.val.length ≤ Usize.max := by
+    change 0 + x.val.length ≤ _
+    rw [Array.length_eq]
+    scalar_tac
+  unfold Vec.extend_from_slice
+  rw [dite_eq_left h]
+  split <;> rename_i eq <;> rw [clone] at eq <;> cases eq
+  exact ⟨_,rfl,rfl,Array.length_eq _,can⟩
+
+theorem stageCopy (a : Vec U8) : stage_copy (Vec.deref a) = ok a := by
+  obtain ⟨b,run,e⟩ := appendCursor (Vec.new U8) (Vec.deref a) (by
+    change 0 + a.val.length ≤ _
+    simpa using a.property)
+  have eq : b = a := Subtype.ext e
+  subst b
+  exact run
+
+end
+end v13_kernel

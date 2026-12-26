@@ -64,6 +64,8 @@ def stableAt (j : Edge k) (v : Secret k) (g : (Tr) → Bool) (a : Fin N) : Prop 
 noncomputable def stableSet (j : Edge k) (v : Secret k) (g : (Tr) → Bool) :=
   Finset.univ.filter (stableAt k j v g)
 
+attribute [local irreducible] strideHit copyHit
+
 theorem few_stable (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ j : Edge i, ∀ v : Secret i, (∃ a, v a = true) →
       ∃ g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

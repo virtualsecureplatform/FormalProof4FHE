@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+open control (Account)
+variable {b : U128} {flags : Fin n → Bool} {x x' : ClientMemory}
+    {db : Fin n → Option LocalJob} {answer : Option S}
+
+
+variable {first before after : T} {left : U64}
+    {p : Pair} {s : Bytes32} {d : Packet} {i : Fin n}
+    {out : Option (ServiceRequest × LocalJob)}
+
+variable {jobs : List (LocalTry n)} {slotMap : Fin n → Stored} {next : U64}
+local notation "Running" => Reserve c maker b retry first x db flags left before jobs
+local notation "StoredRows" => verifierSlots (ServiceConfig.small c) slotMap
+local notation "Entries" => verifierSlots (ServiceConfig.small c) db
+local notation "Current" => tickets (ServiceConfig.small c) flags left before
+local notation "Limited" => ProtectedRun c maker retry b first
+local notation "Add" => LocalTry.mk i p s d out
+local notation "Ready" => Function.update flags i true
+
+variable {mem finalMem : HostMemory (Capped T)}
+local notation "Start" => tickets (ServiceConfig.small c) (fun _ => false) retry first
+
+theorem ProtectedRun.step (action : HostAction S)
+    (h : Limited mem) (run : c.hostCall (limited maker) action mem = ok (answer,finalMem)) :
+    Limited finalMem := by
+  obtain ⟨src,entries,⟨used,rem,t⟩⟩ := mem
+  obtain ⟨db,flags,jobs,hdb,bits,res⟩ := h
+  change entries = _ at hdb
+  change used = _ at bits
+  subst entries used
+  cases action with
+  | client cmd =>
+    unfold ServiceConfig.hostCall at run
+    obtain ⟨⟨ans,x'⟩,paid,done⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj done
+    exact ⟨db,flags,jobs,rfl,rfl,{res with paid := c.interactBook cmd res.paid paid}⟩
+  | prepare idx f =>
+    unfold ServiceConfig.hostCall at run
+    obtain ⟨⟨req,y,tail⟩,call,done⟩ := (returnedBind ..).mp run
+    cases Result.ok.inj done
+    obtain ⟨_,_,db',flags',cache,mask,more⟩ := res.recordPreparation c maker retry idx call
+    exact ⟨db',flags',_,cache,mask,more⟩
+
+theorem ProtectedRun.preserve (h : Limited mem)
+    (run : c.runHost (limited maker) host fuel state mem = ok (last,finalMem)) :
+    Limited finalMem := by
+  induction fuel generalizing state mem with
+  | zero =>
+    cases Result.ok.inj run
+    exact h
+  | succ k ih =>
+    rw [ServiceConfig.runHost] at run
+    obtain ⟨⟨ans,next⟩,step,done⟩ := (returnedBind ..).mp run
+    have more := h.step c maker retry _ step
+    cases ans
+    · cases Result.ok.inj done
+      exact more
+    · exact ih more done
+
+end
+end v13_kernel

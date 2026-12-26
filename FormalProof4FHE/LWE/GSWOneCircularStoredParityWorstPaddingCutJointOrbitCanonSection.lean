@@ -106,7 +106,7 @@ def SectionMap (A : (Tr) → (Tr)) :=
 theorem section_map (hk : 1 ≤ k) (n : ℕ) (h : Fintype.card K ≤ 2^n) :
     ∃ A, SectionMap k K A ∧ Builds Src (pull A Src) (n * stepCost k) := by
   induction n using Nat.strong_induction_on generalizing K with
-  | h n ih =>
+  | ind n ih =>
     by_cases hn : ∃ v ∈ K, v ≠ 0
     · obtain ⟨p⟩ := pivot k K hk hn
       have ht := halves k K p hk

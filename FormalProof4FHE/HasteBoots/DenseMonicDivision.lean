@@ -97,7 +97,7 @@ theorem divide_value (right : Vector F n) (monic : (polynomial right).Monic) (le
       ExecutablePolynomialDivision.monicAux (polynomial left) monic := by
   generalize sizeEq : (effectiveLength left).value = size
   induction size using Nat.strong_induction_on generalizing left with
-  | h size ih =>
+  | ind size ih =>
     rw [divide]
     by_cases active : (inspect left).value.2 ≠ 0 ∧ (inspect right).value.1 ≤ (inspect left).value.1
     · rw [dite_eq_left active]
@@ -160,7 +160,7 @@ theorem divide_cost_by_length (right : Vector F n) (monic : (polynomial right).M
     (divide right monic left).cost ≤ ((effectiveLength left).value+1)*(50*n+50) := by
   generalize sizeEq : (effectiveLength left).value = size
   induction size using Nat.strong_induction_on generalizing left with
-  | h size ih =>
+  | ind size ih =>
     rw [divide]
     by_cases active : (inspect left).value.2 ≠ 0 ∧ (inspect right).value.1 ≤ (inspect left).value.1
     · rw [dite_eq_left active]

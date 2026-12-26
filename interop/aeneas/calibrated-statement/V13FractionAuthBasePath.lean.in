@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirConcreteV13Profile (aux)
+open WhirOpeningRows (lanes)
+open WhirGroupSlots (Table Row Accepted)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionAuthBase (row mask chain)
+open WhirCacheAgreement (Commitments)
+open WhirMultiProof (Raw plain)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+variable (ids : Ids) (roots : RootArray) (mr : AuthHash) (b : body.Base) (j : Row)
+local notation "Indices" => locationsOf ids
+local notation "Decoded" => Representation.read baseRep b
+local notation "MaskCells" => body.Base.masks b
+local notation "MaskAt" => lanes (WhirProofProgram.Base.mask Decoded Indices)
+local notation "RowAt" => (fun i (_ : Fin 1) => WhirProofProgram.Base.blocks Decoded Indices j i)
+local notation "RowCells" => getArray id (body.Base.rows b) j
+local notation "PlainAt" => (fun i => plain aux i (m := 1) (n := 4))
+local notation "MaskForm" => (fun i => plain aux i (m := 4) (n := 4))
+local notation "RootAt" => getArray id roots j
+local notation "MaskPath" => body.Base.mask_path b
+
+local notation "BaseCommit" => Commitments.mk aux (Representation.read (arrayRep 4#usize hashRep) roots)
+local notation "RowTest" => row BaseCommit Indices Decoded
+local notation "MaskTest" => mask BaseCommit (hashRep.read mr) Indices Decoded
+local notation "Price" => (List.length (Subtype.val ids) + visits 15 Indices)
+variable (path : AuthLayer) (k : Usize)
+
+abbrev BaseMaskRun (ops : ForkOracle D) (domain : D) (yes : Bool) (calls : ℕ) :=
+  CheckedOpening w (plainCodec 16#usize) 0#u8 ids MaskCells MaskForm MaskAt mr
+    15#usize MaskPath ops domain yes calls
+
+theorem maskProgram :
+    verifyOpening ids MaskCells MaskForm MaskAt mr 15#usize MaskPath = MaskTest := by
+  have eq : (Decoded).masks.length = (MaskCells).val.length := List.length_map (arrayRep 16#usize rawRep).read
+  unfold verifyOpening mask
+  rw [eq,locationsOf,List.length_map]
+  rfl
+
+abbrev RowPathRun (ops : ForkOracle D) (domain : D) (yes : Bool) (calls : ℕ) :=
+  PathReceipt w (plainCodec 4#usize) 0#u8 ids RowCells PlainAt RowAt RootAt
+    15#usize path ops domain yes calls
+
+theorem rowProgram (pos : b.paths.val[j.val]? = some path) :
+    WhirProofProgram.verify PlainAt RowAt (hashRep.read RootAt) 15 Indices
+      (restHashes path 0#usize) = RowTest j := by
+  have eq : (Decoded).paths[j.val]? = some (restHashes path 0#usize) := by
+    change (b.paths.val.map (vectorRep hashRep).read)[j.val]? = _
+    rw [List.getElem?_map,pos]
+    rfl
+  rw [row,eq]
+  rfl
+
+end
+end v13_kernel

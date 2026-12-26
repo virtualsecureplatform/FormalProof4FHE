@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open WhirForkCache (commits)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirConcreteV13Profile (aux)
+open WhirAuxFork (Parent)
+open WhirHonestCommitPlan (Gap)
+open TranscriptFrame (encodeMany)
+open WhirForkVerifier (Wire)
+open WhirHonestCompleteBody renaming body → strip
+
+open WhirHonestStreamDesign (Request)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativeSeed (Recipe setup)
+open WhirHonestNativeDispatch (fill)
+open WhirHonestHeader (Header)
+open WhirHonestNativeMaskSend (submit)
+open InputIndexedOracle (World)
+
+open WhirConcreteV13Protocol (Pads job prove)
+open WhirDynamicScript (Slot)
+variable (t : Trusted) (p : Pair) (v : Pads) (slot : Slot)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend)
+open WhirHonestStreamDesign renaming Request → SentRequest
+local notation "OutAt" => nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p
+
+open WhirConcreteV13Profile (config)
+open WhirConcreteV13Protocol (register plan)
+open WhirHonestStreamPrice (cap)
+open WhirHonestAdaptivePlan (cost)
+local notation "Reg" => register t v p slot
+local notation "Job" => job v p
+local notation "DecoderAt" => WhirDynamicLocal.decoder t config Job (Prod.fst Reg)
+local notation "SlotW" => Prod.snd (Prod.snd slot (Prod.fst slot))
+local notation "Usable" => WhirDynamicLifetime.valid t config slot none (WhirDynamicScript.Op.register Job (plan v))
+
+def ExactRequest (q : SentRequest) (code : body.Fields) :=
+  ∃ x r, readPlanRequest x = some r ∧ x.fields = code ∧ x.output = claimWords OutAt ∧
+    stripClaim (freeze q) = some r ∧ restoreClaim t p r = freeze q ∧
+    expand (restoreClaim t p r) = q ∧
+    ∃ rem, interpret verifier stream SlotW
+        (WhirHonestParentChecked.verify (DecoderAt).profile (DecoderAt).parse 9 q)
+        110580000000000#u64 = ok (true,rem) ∧
+      rem.val + cost (WhirMultiFeedback.check (DecoderAt).profile (DecoderAt).parse q) SlotW = cap
+
+theorem provedChecked (q : SentRequest) (code : body.Fields)
+    (good : Usable) (sent : prove t v p slot = some q)
+    (decodes : DecodedAt code q) : ExactRequest t p v slot built cpu q code := by
+  obtain ⟨x,r,read,enc,out,strip,undo⟩ :=
+    packRequest t p v built cpu (freeze q) code (provedOutput t p v slot built cpu q sent) decodes
+  have eq := honestRoundtrip t v p slot q sent
+  obtain ⟨s,first,_,accept⟩ := staticChecked t v p slot good
+  rw [sent] at first
+  have same : freeze q = s := Option.some.inj first
+  rw [← same,eq] at accept
+  exact ⟨x,r,read,enc,out,strip,undo,by rw [undo,eq],accept⟩
+
+end
+end v13_kernel

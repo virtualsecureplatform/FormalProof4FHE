@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+variable {b k d t : ℕ} (shape : RoundShape b k d t) (fft : MaskFFT) (a : ℕ → K)
+
+def foldCell (i : ℕ) :=
+  packQuartic shape.slots (extensionCells fft shape.height shape.step d shape.fit shape.span a i)
+
+theorem SpongeSpec.packedFoldPass (ready : spec.holds state pre)
+    (width : shape.W.val ≤ 8) (height : shape.height ≤ 15) :
+    PairedLeaves (leaf_hash.extension_seed Extend state shape.tag)
+      (fun s => leaf_pack.extension shape.W Fork fieldWord s
+        (extensionSymbols shape.fit shape.span fft a))
+      (foldCell shape fft a)
+      (v13_kernel.extensionLeaves fft shape.height shape.step d shape.tag shape.fit shape.span a
+        (leafDomain w pre)) height := by
+  have tree := spec.extensionPass ops shape fft a ready width
+  unfold ExtensionPass at tree
+  apply tree.paired ops
+  intro s j lt law
+  exact (packedExtension shape.slots (packedQuartics shape.fit shape.span fft a lt) law).1
+end
+end v13_kernel

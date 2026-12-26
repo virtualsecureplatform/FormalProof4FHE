@@ -46,16 +46,16 @@ theorem bounds (c : Fixed D A m B J → F) (nz : c ≠ 0) :
     apply sum_eq_zero
     intro i _
     have := i.2.1.1.isLt
-    rw [coeff_monomial, ite_eq_right (by omega)]
+    simp only [coeff_monomial, Finsupp.single_apply, show (i.2.1.1 : ℕ) ≠ d by omega, ↓reduceIte]
   · intro d
     apply natDegree_le_iff_coeff_eq_zero.mpr
     intro r hr
     rw [jet,finsetSum_coeff,finsetSum_coeff]
     apply sum_eq_zero
     intro i _
-    rw [coeff_monomial]
+    rw [coeff_monomial, Finsupp.single_apply]
     split
-    · rw [coeff_monomial,ite_eq_right (by omega)]
+    · rw [coeff_monomial, Finsupp.single_apply, ite_eq_right (by omega)]
     · simp
 
 def plug (q : F[X][X][X]) (p : F[X]) := (q.map (evalRingHom p)).eval p.derivative

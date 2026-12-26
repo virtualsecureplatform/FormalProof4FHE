@@ -187,7 +187,8 @@ theorem quotientOf_surjective {q degree : ℕ} [Nontrivial (ZMod q)]
         (LatticeCrypto.Poly.toPi representative coefficient)) =
       remainder
     simp_rw [hcoeff]
-    apply Polynomial.ext
+    apply AddMonoidAlgebra.ext
+    apply Finsupp.ext
     intro coefficient
     rw [Polynomial.finsetSum_coeff]
     by_cases hcoefficient : coefficient < degree
@@ -195,7 +196,7 @@ theorem quotientOf_surjective {q degree : ℕ} [Nontrivial (ZMod q)]
       rw [Finset.sum_eq_single index]
       · simp [index]
       · intro other _ hother
-        simp only [Polynomial.coeff_monomial]
+        simp only [Polynomial.coeff_monomial, Finsupp.single_apply]
         rw [ite_eq_right]
         intro heq
         apply hother

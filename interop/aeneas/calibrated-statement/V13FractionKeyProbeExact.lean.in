@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NTTButterfly (reverseIndex nodes)
+open WhirHonestNativePhysical (ntt)
+variable (e : ProductEngine built cpu)
+
+variable {step expect : U64} (byTwo : laneField step = probeRoot^2)
+    (read : ProductRow input p) (atI : laneField expect = oddProbe i.val)
+include read in
+/-- Acceptance compares every cell of the probe vector. The map on
+other inputs still requires the full transform contract. -/
+theorem probeAgreement :
+    ∃ answer, key_setup.agrees productWord probePermutation input = ok answer ∧
+      (answer = true ↔ p = ntt probePolynomial) ∧
+      (answer = true → ∃ step, laneField step = probeRoot^2 ∧
+        WriterLoop (probeCheck input step) (455906449640507599#u64,0#usize) true 1024) := by
+  obtain ⟨s,call,val⟩ := probeStep
+  obtain ⟨b,m,path,_,all,steps⟩ := probeScan (i := 0#usize) val read probeInitial 1024 rfl
+  refine ⟨b,?_,all.trans probeAll,fun yes => ⟨s,val,?_⟩⟩
+  · simp only [key_setup.agrees,productWord,bind_tc_ok,call]
+    exact path.run
+  rwa [steps yes,yes] at path
+
+def probeVector : Slice U64 := (packProduct 0).set 1#usize 1#u64
+
+theorem probeMonomial : ProductRow probeVector probePolynomial := by
+  have zero := packedProduct 0
+  refine ⟨by rw [probeVector,Slice.set_val_eq,List.length_set,zero.length],fun j => ?_⟩
+  by_cases eq : j = 1
+  · refine ⟨1#u64,?_,?_⟩
+    · subst j
+      rw [probeVector,Slice.set_val_eq]
+      exact List.getElem?_set_self (by rw [zero.length];decide)
+    rw [probePolynomial,ite_eq_left eq]
+    exact Nat.cast_one
+  obtain ⟨v,get,h⟩ := zero.cells j
+  refine ⟨v,?_,?_⟩
+  · rw [probeVector,Slice.set_val_eq,List.getElem?_set_ne _]
+    · exact get
+    exact fun le => eq (Fin.ext le.symm)
+  rw [h,probePolynomial,ite_eq_right eq]
+  rfl
+
+end
+end v13_kernel

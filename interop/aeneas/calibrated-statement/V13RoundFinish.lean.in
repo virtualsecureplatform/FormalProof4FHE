@@ -1,0 +1,118 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open WhirHonestBatch (batch)
+open WhirHonestLoop (Frames rest draw)
+open WhirGateTransfer (zTag)
+open WhirSharedMachine (shared)
+open WhirForkExecution (next scalar Series)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+private def roundZ := Array.make 20#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,104#u8,
+  32#u8,103#u8,97#u8,116#u8,101#u8,32#u8,115#u8,99#u8,32#u8,122#u8]
+
+set_option maxRecDepth 8192 in
+private theorem roundStride (pr : Digest) : WhirRowReplay.stride pr zTag = 1336 := by
+  change WhirRowReplay.stride (fun _ => 0) zTag = _
+  decide +kernel
+
+private theorem roundAppend (v frame : Vec U8) (bs : Input)
+    (eq : octets frame.val = bs) (width : bs.length = 176)
+    (fit : v.val.length + 176 ≤ Usize.max) :
+    ∃ post, Vec.extend_from_slice core.clone.CloneU8 v (Vec.deref frame) = ok post ∧
+      octets post.val = octets v.val ++ bs ∧ post.val.length = v.val.length + 176 := by
+  have len := congrArg List.length eq
+  rw [octets,List.length_map,width] at len
+  obtain ⟨post,run,h⟩ := appendCursor v (Vec.deref frame)
+    (by change v.val.length + frame.val.length ≤ _; omega)
+  change post.val = v.val ++ frame.val at h
+  exact ⟨post,run,by rw [← eq,h,octets,List.map_append]; rfl,by rw [h,List.length_append,len]⟩
+
+variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
+    (r : Fin 11 → K) (rho : K)
+
+private def RoundFields (z : Fin 11 → K) (post : Input) (trace : GateTrace) :=
+  let b := batch c a lin r rho z
+  trace.z = gatePoints z ∧ (arrayRep 11#usize fourRep).read trace.polys = b.polys ∧
+  fourRep.read trace.sent = b.sent ∧ octets trace.post.val = post ++ WhirGateWire.endFrame b.sent
+
+private inductive RoundMatch (pr : Digest) (fuel : Usize) (w : World) {n : ℕ}
+    (f : Frames n) (g : RoundMap n) (v : Vec U8) (sum : Usize) :
+    Option GateTrace → SeedLog → Prop
+  | stop {log} (run : SeedRun w (draw pr fuel.val zTag n f (octets v.val)) none log)
+      (limit : seedLimit fuel n log) : RoundMatch pr fuel w f g v sum none log
+  | ok {trace : GateTrace} {log : SeedLog} {xs : Fin n → K} {post : Input}
+      (run : SeedRun w (draw pr fuel.val zTag n f (octets v.val)) (some ⟨post,xs⟩) log)
+      (fields : RoundFields c a lin r rho (g xs) post trace)
+      (len : trace.post.val.length = v.val.length + n*1512 + 176)
+      (limit : trace.trials.val ≤ 23*fuel.val)
+      (commands : sum.val + log.length = trace.trials.val + n*3)
+      (output : 8*sum.val + (log.map liveOutput).sum = 8*trace.trials.val + n*64) :
+      RoundMatch pr fuel w f g v sum (some trace) log
+
+/-- Successful terminal calls leave the equality table at the sampled
+point in the reusable scratch buffer. -/
+def RoundWeights (out : Option GateTrace) (s : RoundState) :=
+  ∀ trace, out = some trace → ∀ z, trace.z = gatePoints z → EqTableRep z s.2
+
+variable (gs : Slice lanes.Gate) (rep : GatesRep c gs) (gm : Usize)
+    {D S : Type} (ops : LiveXof D S) (d : D) (w : World)
+    (descriptor : Array U8 1158#usize) (fuel : Usize) (pr : Digest)
+
+include rep in
+private theorem roundFinish {f : Frames 0} {g : RoundMap 0} {s claim ps z i}
+    (ready : RoundReady c a lin r rho f g s claim ps z i)
+    (v : Vec U8) (sum : Usize) (fit : v.val.length + 176 ≤ Usize.max)
+    (cap : sum.val ≤ 23*fuel.val) :
+    ∃ trace t, gate_rounds_loop.body ops (registeredEngine c a rho gs gm) d descriptor fuel
+      s v claim sum ps z i = ok (done (some trace,t)) ∧
+      RoundMatch c a lin r rho pr fuel w f g v sum (some trace) [] ∧
+      RoundWeights (some trace) t := by
+  have idx : i.val = 11 := ready.size
+  let u : Fin 0 → K := Fin.elim0
+  have ze : z = gatePoints (g u) := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · rw [Array.length_eq,Array.length_eq]
+    intro j hj _
+    have lt : j < 11 := by rw [Array.length_eq] at hj; exact hj
+    have val := ready.prefixZ u ⟨j,lt⟩ (by dsimp; omega)
+    rw [List.getElem?_eq_getElem hj,Option.some.injEq] at val
+    simp only [gatePoints,bankWeights,List.getElem_ofFn,val]
+    rfl
+  have pe : (arrayRep 11#usize fourRep).read ps = (batch c a lin r rho (g u)).polys := by
+    funext j
+    obtain ⟨p,get,read⟩ := ready.prefixP u j (by rw [idx]; exact j.isLt)
+    have lt : j.val < ps.val.length := by rw [Array.length_eq]; exact j.isLt
+    rw [List.getElem?_eq_getElem lt,Option.some.injEq] at get
+    change fourRep.read ps.val[j.val] = _
+    rw [get,read]
+  obtain ⟨weights,sent,expand,eval,read,_⟩ := gateBatchSentRep c a (g u) gs rep s.2 lin r rho
+  obtain ⟨frame,encode,bytes⟩ := gateEndFrameExact sent
+  rw [read] at bytes
+  obtain ⟨post,append,eq,len⟩ := roundAppend v frame _ bytes
+    ((WhirGateWire.sizes 0 (by decide) (batch c a lin r rho (g u)).y _).2.2) fit
+  refine ⟨⟨post,ps,z,sent,sum⟩,(s.1,weights),?_,.ok (xs := u) (post := octets v.val) rfl
+    ⟨ze,pe,read,eq⟩ len cap (by simp) (by simp),?_⟩
+  swap
+  · intro trace h point valid
+    cases h
+    change z = gatePoints point at valid
+    rw [← ze,valid] at expand
+    obtain ⟨_,_,run,_,_,good⟩ := gateWeightsExact point s.2
+    rw [expand,Result.ok.injEq] at run
+    exact run.symm ▸ good
+  have stop : ¬ i < 11#usize := Nat.not_lt.mpr idx.ge
+  simp only [gate_rounds_loop.body,ite_eq_right stop,registeredEngine,roundEngine,ze,
+    expand,eval,bind_tc_ok,encode,append]
+
+end
+end v13_kernel

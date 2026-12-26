@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirHonestNativeProjection (Projection data)
+open WhirHonestNativePacked (Words Storage Consistent branch address)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestRegisteredPlan (Member plan)
+open WhirHonestTerminalWriter (table)
+open WhirLiftSource (original)
+open WhirNativeFractionAddress (stable)
+open WhirNativeFractionAddress renaming count → fracBlocks
+variable {s : WhirLookupRegistration.Setup} {r : ℕ} (p : Projection s r)
+    (c saved : WhirGkrLayout.Chain s equations gates)
+    (cols : WhirLookupLayout.Req s.keys → WhirGkrTerminal.Column (Fin p.slots))
+    (x : Words p saved) (v : Storage p saved x) (same : Consistent p saved x)
+    (tail : WhirOtp.Memory) (ok : Member (branch p saved cols x v) v.values)
+
+include same in
+theorem fractionFreshValues {N : Usize} (bank : Array U64 N)
+    (folded : FoldedLanes (WhirHonestNativeProjection.query p c) v.values bank)
+    (vs : Aeneas.Std.alloc.vec.Vec Four) (size : vs.val.length = p.slots)
+    (values : ∀ i : Fin p.slots, cellField (topVector id vs size i) =
+      let high := (original c (data p)).toList.drop p.depth
+      MatrixFold.foldAll high (WhirLiftSource.expand high
+        (fun u => v.location i ((FlatMatrixFold.index _ u).cast (fracBlocks p c saved)))
+        (fun k => cellField (foldedCell bank k)))) :
+    TerminalValues vs (WhirHonestNativePacked.installed p cols) rfl size (plan (branch p saved cols x v) v.values tail ok) c := by
+  intro i j
+  have keyFold := (fractionReroute p c saved cols x v same tail ok i).trans
+    (routedBankExact p.depth (original c (data p)).toList v.values
+      (fun u => v.location i ((FlatMatrixFold.index _ u).cast (fracBlocks p c saved)))
+      (WhirHonestNativeProjection.query p c) bank rfl folded)
+  have val := (values i).trans keyFold.symm
+  have read (f : Four) (k : Fin 4) : laneField (laneAt f k.val) = cellField f k := by
+    have lt : k.val < f.val.length := by rw [Array.length_eq]; exact k.isLt
+    rw [laneAt,List.getElem?_eq_getElem lt,Option.getD_some]
+    rfl
+  exact (read (topVector id vs size i) j).trans (congrFun val j)
+
+end
+end v13_kernel

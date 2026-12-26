@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Key" => WhirHonestNativePublic.Trusted.key Trusted
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+local notation "BeginAt" => tickets (ServiceConfig.small c) (fun _ => false) retry
+local notation "Memory" => ServiceConfig.liveMemory c (fun _ => SessionState.vacant)
+local notation "Open" => control.Account.mk balance false emptyMeter
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+
+local notation "Serial" => ServiceConfig.framedSerial tmp dst m c ops spec
+local notation "Indexed" => ServiceConfig.framedIndexed tmp dst m c ops spec
+
+
+open work (WorkBound OracleWork)
+variable {T : Type} {maker : Installer T Pair Packet ServiceRequest LocalJob}
+    {prv final : T} {l : List (ClientEvent n)} {y : Sessions n} {rem : U128}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Delivered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed w t count
+
+
+variable {proof : ServiceRequest} {entry : LocalJob} {marks : List RequestMark}
+    {rows : List (List RequestMark)}
+
+
+variable {slots : Fin n → Stored} {returned : HostMemory (Capped T)}
+    {events : List (Sum Pair (LocalTry n))}
+
+
+variable {checks : List (CheckTicket n)} {before : control.Account}
+
+
+open work (RemoteWork TransformWork NativeNttWork)
+open retry (RetryLimit)
+
+variable {width : Usize}
+variable {recorded : HostMemory (T × Option RetryLimit)}
+local notation "Meter" => control.Account.work (ClientMemory.account (HostMemory.client returned))
+local notation "First" => Memory (BeginAt prv) entropy Open
+
+
+open resources (CappedResources)
+variable {snapshot : CappedResources} {policy : Option RetryLimit}
+
+theorem SavedInvoice.collected
+    (h : SavedInvoice c tmp dst m which retry ops spec maker host balance prv entropy fuel state last
+      returned events start finish recorded) :
+    ∃! q, ∃ checks, c.auditHost maker host fuel state First = ok ((last,returned),checks) ∧
+      CheckStep c Open recorded.client.account checks ∧
+      ResourcePath c tmp dst m which retry ops spec checks start finish events balance recorded q := by
+  obtain ⟨v,stable⟩ := h.bindings
+  have size : recorded.client.records.len.val = n := by
+    rw [h.storage]
+    change returned.client.records.len.val = n
+    rw [stable.result.exactSlots]
+    exact List.length_ofFn
+  have cap : v13_kernel.retry.allowance recorded.prover.2 = ok (some retry) := by
+    rw [h.storage]
+    rfl
+  obtain ⟨checks,⟨audit,prices,_,usage⟩,_⟩ := h.receipt
+  obtain ⟨q,paid,_⟩ := usage.collected c tmp dst m which retry ops spec size cap
+  refine ⟨q,⟨checks,audit,prices,paid⟩,?_⟩
+  rintro a ⟨_,_,_,other⟩
+  exact other.1.unique paid.1
+end
+end v13_kernel

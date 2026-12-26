@@ -54,7 +54,8 @@ theorem menu_union (hk : 3 ≤ k) (r : Slots k) (p : Fin n → Pivot k) (L : Fin
   · obtain ⟨u,hu⟩ := h
     refine le_trans ?_ (Finset.single_le_sum hn (Finset.mem_univ u))
     simp [flag,hu,show ∃ u, P u from ⟨u,hu⟩]
-  simp [flag,h]
+  rw [show flag (∃ u, P u) = 0 by simp [flag,h]]
+  exact Finset.sum_nonneg hn
 
 theorem menu_hint_hard (hl : Hard dimension) (P J M W : Polynomial ℕ) :
     ∃ ε : ℕ → ℝ, negligible (fun i ↦ ENNReal.ofReal (ε i)) ∧

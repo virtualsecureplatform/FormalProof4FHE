@@ -76,6 +76,8 @@ theorem genuine (f : (PairRows) → Bool) (d b : ℕ) :
   rw [Finset.expect_comm]
   exact Finset.expect_congr rfl fun _ _ ↦ Finset.expect_comm _ _ _
 
+attribute [local irreducible] genuineReject
+
 theorem good (p : Pairing k) (hp : 4 * Amplify.dim k ≤ p.left.card)
     (f : (PairRows) → Bool) (d b : ℕ) (r : ℝ) (hr : r ≤ 1)
     (h : genuineReject k f d b + Real.exp (-(k+1:ℝ)) < r) :

@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+open WhirMultiProof (raw array array_len raw_len)
+variable {S : Type} {store : transport.Storage S}
+
+theorem emitWirePutFinal :
+    EmitsWire body.Final.Insts.V13_kernelTransportEmit
+      (fun x => wireEndBytes (finalRep.read x)) := by
+  intro x
+  have emitted := (emitWireScalars 64#usize x.poly).thenWrite
+      ((emitWireU64 x.nonce).thenWrite
+      (emitWirePutOpening2 x.opening))
+  simp only [wireEndBytes,finalRep]
+  exact emitted
+
+theorem emitWirePutProof :
+    EmitsWire body.Proof.Insts.V13_kernelTransportEmit
+      (fun x => wireProof (proofRep.read x)) := by
+  intro x
+  have emitted := (emitWirePutStage2 x.initial).thenWrite
+      ((emitWirePutStage3 x.second).thenWrite
+      ((emitWirePutStage3 x.third).thenWrite
+      ((emitWireScalars 3#usize x.terminal).thenWrite
+      ((emitWirePutBase x.first_path).thenWrite
+      ((emitWirePutOpening8 x.second_path).thenWrite
+      ((emitWirePutOpening8 x.third_path).thenWrite
+      (emitWirePutFinal x.last)))))))
+  simp only [wireProof,proofRep,List.append_assoc]
+  exact emitted
+
+theorem emitWirePutBody :
+    EmitsWire body.Body.Insts.V13_kernelTransportEmit
+      (fun x => bodyBytes (bodyRep.read x)) := by
+  intro x
+  have emitted := (emitWirePutGate x.gates).thenWrite
+      ((emitWireScalars 12#usize x.cross).thenWrite
+      ((emitWireGroups x.groups).thenWrite
+      ((emitWireU16 x.flags).thenWrite
+      ((emitWireDigest x.root).thenWrite
+      ((emitWireWords 4#usize x.mask).thenWrite
+      (emitWirePutProof x.proof))))))
+  simp only [bodyBytes,bodyRep,List.append_assoc,flagsRep,fixedRep,flagsRepack]
+  exact emitted
+
+end
+end v13_kernel

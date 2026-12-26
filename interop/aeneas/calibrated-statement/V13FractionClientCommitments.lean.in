@@ -1,0 +1,118 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (client : S → ClientAction S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {t : List (SessionEvent n)} {closed : Bool}
+local notation "Mixed" => ClientRun c client fuel state a balance l last y rem closed
+local notation "Partner" => Dialogue c (typedClient client) fuel state a balance t last y rem closed
+
+open work (Volume ServiceWork)
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+local notation "Counts" => clientCounters l
+local notation "Reports" => List.flatMap SessionEvent.responses t
+
+theorem issuedCorrespondence {e : ClientEvent n} {f : SessionEvent n} (h : Corresponds e f) :
+    e.paid.charge .installations = f.issued := by
+  cases h with
+  | prefixRead => rfl
+  | remote _ act rep =>
+    cases act with
+    | Register => cases rep <;> rfl
+    | Submit req => cases req <;> rfl
+
+theorem Paired.installations (pair : Paired l t) :
+    Counts .installations = sessionSum SessionEvent.issued t := by
+  induction pair with
+  | nil => rfl
+  | cons h _ ih =>
+    rw [clientCountersCons,Pi.add_apply,sessionCons,issuedCorrespondence h,ih]
+
+theorem ClientRun.occupancy (known : c.consistent a) (h : Mixed) :
+    v13_kernel.occupancy SessionState.issued y =
+      v13_kernel.occupancy SessionState.issued a + Counts .installations ∧
+    v13_kernel.occupancy SessionState.proved y = v13_kernel.occupancy SessionState.proved a ∧
+    Counts .installations ≤ n := by
+  obtain ⟨t,k,pair,hist,_,none⟩ := ClientRun.history c client known h
+  obtain ⟨issued,prepared⟩ := SessionHistory.tally c hist
+  rw [none,Nat.add_zero] at prepared
+  rw [← Paired.installations pair] at issued
+  exact ⟨issued,prepared,le_trans (Nat.le_add_left _ _) (issued.ge.trans (capacityAt y).2)⟩
+
+/-- Include one key, each freshly issued registration, raw reads and the
+online verifier. Local proof generation has its own delivery ledger. -/
+def publicCommands (m : Meters) (ls : SeedLog) :=
+  keyCost oneHash + installCost oneHash * m .installations + m .reads + ls.length
+
+def publicRateBlocks (m : Meters) (ls : SeedLog) :=
+  keyCost v13_kernel.blocks + installCost v13_kernel.blocks * m .installations +
+    m .rawBlocks + rateBlocks ls
+
+theorem ServiceLimits.total {credit remaining k : ℕ} {m : Meters} {ls : SeedLog}
+    (b : ServiceLimits credit remaining m k ls) :
+    publicCommands m ls ≤ 1052699 + (credit - remaining) + 2105388 * m .installations ∧
+    publicRateBlocks m ls ≤ 6826040 + 8939612 * m .installations +
+      m .rawBlocks + 29446 * m .submissions ∧
+    136 * publicRateBlocks m ls ≤
+      136 * (6826040 + 8939612 * m .installations + m .reads + 29446 * m .submissions) +
+        m .rawInput + m .rawOutput := by
+  obtain ⟨hk,hi,bk,bi⟩ := commitmentCosts
+  rw [publicCommands,publicRateBlocks,hk,hi,bk,bi]
+  have debit := b.debit
+  have installed := b.installed
+  have raw := b.raw
+  have active := b.active
+  have calls := b.calls
+  have vol := b.blocks
+  omega
+
+end
+end v13_kernel

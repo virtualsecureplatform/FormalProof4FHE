@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory block scaled)
+open WhirGateLayout (Circuit Gate Expr)
+open WhirNativeFractionGateShape (Addresses addresses)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index ordinal)
+open WhirHonestNativeAllocation (equations gates)
+open lanes.installed (Branch)
+open lanes.chain (LayerProof)
+
+open WhirMultiProof (extValue)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestGkrFrames (wires)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m)
+
+def installedView (r : FracResponse) : Branch :=
+  ⟨r.top.evals.deref,r.top.sums.deref,r.top.dens.deref,r.top.invs.deref,r.layers.deref⟩
+
+structure InstalledData (out : FracResponse) : Prop where
+  header : ∃ h : TopShape out.top (slots s.keys), topMeaning out.top h = c.stage.top
+  count : out.layers.val.length = s.layers
+  layers : ∀ j : Index s, ∃ l, out.layers.val[j.val]? = some l ∧
+    ∃ len : l.children.val.length = slots s.keys, ∀ i : Row s,
+      (arrayRep 4#usize scalarRep).read (topVector id l.children len i) = (c.layers j).children i
+
+theorem installedData (a : Memory) (p : Plan s r) (aux : AuxWords)
+    (valid : HistogramRow aux a) (out : FracResponse)
+    (header : ∃ h : TopShape out.top (slots s.keys),
+      topMeaning out.top h = (fracWrite c a p (fracFlags s)).stage.top)
+    (count : out.layers.val.length = s.layers)
+    (history : FracHistory c a p aux s.layers out.layers) :
+    InstalledData (fracWrite c a p (fracFlags s)) out := by
+  refine ⟨header,count,?_⟩
+  intro j
+  obtain ⟨l,h,_,⟨len,kids⟩,_⟩ := history j j.isLt
+  refine ⟨l,h,len,?_⟩
+  intro i
+  obtain ⟨off,loc,run⟩ := kids i
+  obtain ⟨v,eq,post⟩ := fractionChildWritten c a p j aux valid i off loc
+  rw [Result.ok.inj (run.symm.trans eq)]
+  exact post
+
+theorem installedValue (x : Four) : fromColumn x = extValue (scalarRep.read x) := by
+  rfl
+
+theorem installedItem (x : Square) (j : Fin 4) :
+    fromColumn (item4 x j) = extValue ((arrayRep 4#usize scalarRep).read x j) :=
+  installedValue _
+
+end
+end v13_kernel

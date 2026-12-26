@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+theorem clockCountLine (x : U128) (ls : List ResourceLine) :
+    (((ResourceLine.count x 1#u32) :: ls).map ResourceLine.amount).sum =
+    x.val + (ls.map ResourceLine.amount).sum := by
+  rw [List.map_cons,List.sum_cons]
+  exact congrArg (fun a => a + (ls.map ResourceLine.amount).sum) (Nat.mul_one x.val)
+
+theorem clockByteLine (v : work.Volume) (ls : List ResourceLine) :
+    (((ResourceLine.bytes v 1#u32) :: ls).map ResourceLine.amount).sum =
+    volumeNat v + (ls.map ResourceLine.amount).sum := by
+  rw [List.map_cons,List.sum_cons]
+  exact congrArg (fun a => a + (ls.map ResourceLine.amount).sum) (Nat.mul_one (volumeNat v))
+
+set_option maxHeartbeats 45000 in
+theorem clockUnits :
+    ((clockLines r advice extra w remote).map ResourceLine.amount).sum =
+      declaredUnits r advice extra w remote := by
+  have len : (UScalar.cast .U128 advice.len).val = advice.val.length := workWide advice.len
+  rw [clockLines,clockCountLine,clockCountLine,clockCountLine,clockCountLine,clockCountLine,
+    clockCountLine,clockByteLine,clockByteLine,clockByteLine,List.map_nil,List.sum_nil,
+    Nat.add_zero,len,declaredUnits]
+  simp only [clock.Ticks.toCounts,ticksOf,Ticks.total,Nat.add_assoc]
+end
+end v13_kernel

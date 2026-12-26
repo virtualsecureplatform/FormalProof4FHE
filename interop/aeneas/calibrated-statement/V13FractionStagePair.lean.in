@@ -1,0 +1,146 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "TPL" => template C A0
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+local notation "Readers" => lookupReads t p built cpu
+
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestNativeReplies (replies)
+variable {D E : Type} {ops : LiveXof D E} {domain : D}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "Head" => baseArray (roots 0)
+local notation "LeftKey" => baseArray (roots 1)
+local notation "RightKey" => baseArray (roots 2)
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+local notation "Eng" => comparisonEngine spec layout
+local notation "Lp" => registered (roots 0) (roots 1)
+local notation "Rp" => registered (roots 0) (roots 2)
+
+open WhirHonestNativeProjection renaming query → projectStage
+open WhirHonestNativeBanks renaming left → stageBankL, right → stageBankR
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeAnchor renaming head → branchHead
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestNativeBook renaming left → bookL, right → bookR
+open WhirStageExecution (Trace)
+local notation "LeftQ" => projectStage (stageBankL br a) lc
+local notation "RightQ" => projectStage (stageBankR ks b) rc
+local notation "RowsL" => WhirHonestNativePhysical.rows t (Prod.fst p) (Prod.snd p)
+local notation "RowsR" => WhirHonestNativeRegistry.smallRows t (Prod.fst p) (Prod.snd p)
+local notation "LeftWritten" => fracWrite lc (v 0) (fracRotationPlan t p a b bd v) (fracFlags RotationSetup)
+local notation "RightWritten" => fracWrite rc (v 0) (fracSwitchingPlan t p a b bd v) (fracFlags SwitchingSetup)
+local notation "LeftHead" => branchHead profile 9 1 Lp w LeftWritten
+local notation "RightHead" => branchHead profile 9 1 Rp w RightWritten
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => WhirMultiComplete.Job.u (WhirConcreteV13Protocol.job v p)
+variable (l r : FracResponse) (lh rh : Vec U8)
+
+open WhirHonestStagePair (both)
+open WhirHonestStageSampler (generate)
+open WhirStageReader (Message)
+local notation "CfgL" => veilCfg bookL LeftQ (octets lh.val)
+local notation "CfgR" => veilCfg bookR RightQ (octets rh.val)
+local notation "LInput" => veilInput bookL LeftQ RowsL BlL (octets lh.val)
+local notation "RInput" => veilInput bookR RightQ RowsR BlR (octets rh.val)
+local notation "Messages" => Message CfgL × Message CfgR
+local notation "Two" => both profile 9 (v 0) LInput RInput
+local notation "Resolved" => StageSources t p a b bd v roots w spec layout lc rc l r lh rh
+
+def registeredStages (heads : Input × Input) :=
+  both profile 9 (v 0) (veilInput bookL LeftQ RowsL BlL heads.1)
+    (veilInput bookR RightQ RowsR BlR heads.2)
+
+def RegisteredStageWork (v : Pads) (l r : SampledStage)
+    (x : Trace 186) (y : Trace 25) :=
+  ∃ sl sr ml mr,
+    BankLoopWork (N := 186#usize) bookL v 29000#usize 4 none
+      (stageUsed 186 l.2) x.gamma.2 x.fold.xs sl ml ∧
+    BankLoopWork (N := 25#usize) bookR v 30000#usize 6
+      (some (bankMemory (v 7) 5700#usize)) (stageUsed 25 r.2) y.gamma.2 y.fold.xs sr mr ∧
+      sl+sr = 7211 ∧ ml+mr = 26176
+
+structure StagePair (msgs : Messages) (pl pr : SampledStage) (log : SeedLog) (tape : ReplyTape) : Prop where
+  together : Run w Two msgs log
+  sources : Resolved
+  paths : ∃ ls rs, log = ls ++ rs ∧
+    StageSuccess profile rotationSource v bookL LeftQ RowsL (v 0) BlL lh ops domain desc
+      l.stage 6005 w msgs.1 pl ls ∧
+    StageSuccess profile switchingSource v bookR RightQ RowsR (v 0) BlR rh ops domain desc
+      r.stage 851 w msgs.2 pr rs
+  record : ∃ trials, StageRecording log trials tape
+  work : RegisteredStageWork v pl pr msgs.1.out msgs.2.out
+  rotation : pl.1.val.length = 285460 ∧ pl.2.val.length = 190
+  switching : pr.1.val.length = 66283 ∧ pr.2.val.length = 29
+
+def RetainedStages (pl pr : SampledStage) (s : ReplyTape) :=
+  ∃ lh rh msgs log, StagePair t p a b bd v roots w spec layout lc rc l r lh rh msgs pl pr log s
+
+end
+end v13_kernel

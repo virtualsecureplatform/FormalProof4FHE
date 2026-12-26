@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Engine" => dispatchedEngine built cpu
+local notation "Plan" => ProductEngine.plan Engine
+local notation "Driver" => tableCallbacks tab cpu
+variable {x y d u : Slice U64}
+
+inductive TableCall where
+  | forward (input output : Slice U64)
+  | inverse (input output : Slice U64)
+
+def TableCall.backward : TableCall → ℕ
+  | .forward .. => 0
+  | .inverse .. => 1
+
+/-- Input and intermediate buffers of a particular call to the table
+adapter. The rows and output come from the calling operation. -/
+def NativeVisit : TableCall → Prop
+  | .forward a b => ∃ p, ProductRow a p ∧ TableInput a p ∧
+      (Plan).forward () a = ok b ∧ b = packProduct (forwardMap p) ∧
+      ∃ v, forwardLevels (tab.plan.twiddle.toList.map storedWord) 10
+          (tableWords (packProduct p)) = (v,5120) ∧ v.length = 1024 ∧
+        (Driver).fwd () (packProduct p) = ok b ∧ b = tableBuffer v
+  | .inverse a b => ∃ p, ProductRow a p ∧ TableInput a p ∧
+      (Plan).inverse () a = ok b ∧ b = packProduct (WhirVirtualNTT.baseInverse (l:=10) tab p) ∧
+      ∃ v u, inverseLevels (NativeGoldNttInverse.stored tab) 10
+          (tableWords (packProduct p)) = (v,5120) ∧ v.length = 1024 ∧
+        (Driver).inv () (packProduct p) = ok (tableBuffer v) ∧
+        tableScale tab cpu.inverse v = u ∧ u.length = 1024 ∧
+        (Driver).normalize () (tableBuffer v) = ok b ∧ b = tableBuffer u
+
+theorem forwardVisit (len : x.val.length = 1024)
+    (called : (Plan).forward () x = ok y) :
+    NativeVisit built cpu (.forward x y) := by
+  have h := productRowOfLength len
+  obtain ⟨norm,v,work,size,raw,run,out⟩ := h.dispatchedForward built cpu
+  cases Result.ok.inj (called.symm.trans run)
+  exact ⟨_,h,norm,called,out,v,work,size,raw,rfl⟩
+
+theorem inverseVisit (len : x.val.length = 1024)
+    (called : (Plan).inverse () x = ok y) :
+    NativeVisit built cpu (.inverse x y) := by
+  have h := productRowOfLength len
+  obtain ⟨norm,v,u,work,size,raw,scale,width,finish,run,out⟩ := h.dispatchedInverse built cpu
+  cases Result.ok.inj (called.symm.trans run)
+  exact ⟨_,h,norm,called,out,v,u,work,size,raw,scale,width,finish,rfl⟩
+
+end
+end v13_kernel

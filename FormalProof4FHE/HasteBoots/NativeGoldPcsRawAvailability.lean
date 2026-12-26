@@ -40,7 +40,7 @@ theorem prepare_complete {Cfg : Type} (height : Cfg → ℕ) (tag : Cfg)
   simpa only [matchesHeight] using facts
 
 noncomputable section
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 /-- The real pool output discharges both raw availability replay and native
 coordinate checks for each computed request. No replay certificate is input. -/

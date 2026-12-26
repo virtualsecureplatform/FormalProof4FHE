@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+abbrev Ids := Vec Usize
+
+def locationsOf (v : Ids) := v.val.map UScalar.val
+
+def insertBody (s : Ids × Usize × Usize) := whir_insert_loop.body s.1 s.2.1 s.2.2
+
+theorem openRead {A : Type} (v : Vec A) (i : Usize) {front back : List A} {x : A}
+    (rep : v.val = front ++ x :: back) (pos : i.val = front.length) :
+    i < Vec.len v ∧ Vec.index_usize v i = ok x := by
+  have lt : i.val < v.val.length := by rw [rep,List.length_append,List.length_cons]; omega
+  obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+  refine ⟨lt,?_⟩
+  rw [get]
+  simp only [rep,pos]
+  rw [List.getElem_append_right le_rfl]
+  simp only [Nat.sub_self,List.getElem_cons_zero]
+
+theorem openInc (i : Usize) (lt : i.val < Usize.max) :
+    ∃ j, i + 1#usize = ok j ∧ j.val = i.val+1 :=
+  WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) lt)
+
+variable (v : Ids) (x i : Usize) (a : List Usize) (y : Usize) (b : List Usize)
+    (rep : v.val = a ++ y :: b) (pos : i.val = a.length)
+
+include rep pos in
+theorem insertHit : insertBody (v,y,i) = ok (done v) := by
+  obtain ⟨lt,r⟩ := openRead v i rep pos
+  simp only [insertBody,whir_insert_loop.body,ite_eq_left lt,Vec.index_slice_index,r,
+    bind_tc_ok,ite_true]
+
+end
+end v13_kernel

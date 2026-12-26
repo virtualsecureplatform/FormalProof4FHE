@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork OracleWork Volume WorkBound)
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (w : ServiceWork) (retry : U64) (fees : OracleWork)
+    {v : Volume} {x y : U128}
+
+theorem BudgetFits.oracle (h : BudgetFits w) :
+    ∃ report, OracleReport w retry report := by
+  obtain ⟨a,add,num,size⟩ := h.localStarts w retry
+  obtain ⟨c,cmd,cost⟩ := oracleProduct 280411292#u128 a (by decide) size
+  obtain ⟨i,rin,nin⟩ := oracleProduct 26426908934#u128 a (by decide) size
+  obtain ⟨o,rout,nout⟩ := oracleProduct 17945938888#u128 a (by decide) size
+  obtain ⟨b,rbl,nbl⟩ := oracleProduct 283138884#u128 a (by decide) size
+  obtain ⟨u,tst,nt⟩ := oracleProduct 279969792#u128 a (by decide) size
+  obtain ⟨r,dr,nr⟩ := oracleProduct 5472#u128 a (by decide) size
+  refine ⟨⟨a,c,i,o,b,u,r⟩,?_,num,cost,nin,nout,nbl,nt,nr⟩
+  simp only [ServiceWork.oracle_bound,lift,bind_tc_ok,add,cmd,rin,rout,rbl,tst,dr]
+
+theorem OracleReport.size (h : BudgetFits w) (bill : OracleReport w retry fees) :
+    fees.commands.val < 2^118 ∧ fees.input_bytes.val < 2^118 ∧
+    fees.output_bytes.val < 2^118 ∧ fees.rate_blocks.val < 2^118 := by
+  obtain ⟨_,_,eq,len⟩ := h.localStarts w retry
+  rw [bill.commands,bill.input,bill.output,bill.blocks,bill.starts]
+  omega
+
+theorem costCarry (space : v.high.val < 2^127)
+    (first : x.val < 2^118) (second : y.val < 2^118) :
+    ∃ t out, x + y = ok t ∧ v.increased t = ok out ∧
+      volumeNat out = volumeNat v + (x.val + y.val) := by
+  have full := U128.max_eq
+  obtain ⟨t,add,num⟩ := workSum x y (by omega)
+  obtain ⟨out,inc,more⟩ := volumeIncreased v t space (by omega)
+  exact ⟨t,out,add,inc,by rw [more,num]⟩
+end
+end v13_kernel

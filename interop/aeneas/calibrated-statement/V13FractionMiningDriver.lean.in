@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork)
+open mining (MiningWork Searches)
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (counter : ServiceWork) (retry : U64) (m : MiningWork)
+
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Installer Capped)
+variable {n : ℕ} {S T A : Type}
+    (c : ServiceConfig n) (job : LocalTry n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob) (host : S → HostAction S)
+    {fuel : ℕ} {state last : S} {b : U128} {first : T} {mem : HostMemory (Capped T)}
+    {jobs : List (LocalTry n)}
+local notation "Public" => control.Account.work (ClientMemory.account (HostMemory.client mem))
+
+
+def miningTape :=
+  tape c.x.2 (.Online (c.id job.index) job.salt)
+
+theorem miningAtSlot :
+    miningTape c job = ((WhirConcreteV13ClassicalDomain.session c.fit c.x job.index).2
+      (decodeSalt job.salt)).2 := by
+  have same := onlineTape c.fit c.x job.index (c.id job.index) rfl (decodeSalt job.salt)
+  rw [bytesRoundtrip] at same
+  exact same
+
+inductive SearchAction (A : Type) where
+  | stop
+  | request (v : Vec U8) (next : SearchResult → A)
+
+abbrev SearchDriver (n : ℕ) (A : Type) := LocalTry n → A → SearchAction A
+variable (step : SearchDriver n A)
+
+def trySearch : ℕ → A → Searches → Result (A × Searches × SearchCalls)
+  | 0,s,q => ok (s,q,[])
+  | k+1,s,q =>
+    match step job s with
+    | .stop => ok (s,q,[])
+    | .request v next => do
+      let (answer,t) ← Searches.run gameChallenge gameFork q (shared (miningTape c job)) v
+      let (u,left,ls) ← trySearch k (next answer) t
+      ok (u,left,(v,answer)::ls)
+
+theorem trySearchTotal (k : ℕ) (s : A) (q : Searches) :
+    ∃ u left ls, trySearch c job step k s q = ok (u,left,ls) ∧
+      SearchReplay gameChallenge gameFork (shared (miningTape c job)) q ls left := by
+  induction k generalizing s q with
+  | zero => exact ⟨s,q,[],rfl,rfl⟩
+  | succ k ih =>
+    rw [trySearch]
+    cases step job s with
+    | stop => exact ⟨s,q,[],rfl,rfl⟩
+    | request v next =>
+      obtain ⟨a,t,_,hit,_⟩ := observeSearch (w := miningTape c job)
+        (gameForkExact _) (gameChallengeExact _) v q
+      obtain ⟨u,left,ls,run,history⟩ := ih (next a) t
+      exact ⟨u,left,(v,a)::ls,by simp only [hit,bind_tc_ok,run],t,hit,history⟩
+
+end
+end v13_kernel

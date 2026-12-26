@@ -38,7 +38,7 @@ theorem active_square : (active k)^2 ≤ factor * (k+1)^7 := by
     _ ≤ 8*(36*(k+1))^7 + 18*(k+1)^7 := by
       have hx := HelperEntropy.root_upper k
       gcongr
-      all_goals omega
+      omega
     _ = _ := by ring
 
 def stages (d p : ℕ) := 2*(d+2)*(p+1)

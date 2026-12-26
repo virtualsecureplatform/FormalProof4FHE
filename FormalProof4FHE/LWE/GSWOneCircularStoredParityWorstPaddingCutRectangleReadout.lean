@@ -91,6 +91,8 @@ theorem readout_gates (hk : 1 ≤ k) (J : Polynomial ℕ) (f : (Tr) → Bool)
   rw [Polynomial.eval_add,Polynomial.eval_one]
   exact combine hh (Builds.constant _ a) (fun x y ↦ x == y)
 
+attribute [local irreducible] success value
+
 theorem predict (hk : 1 ≤ k) (J : Polynomial ℕ) (f : (Tr) → Bool)
     (hf : Builds Src {f} (J.eval k)) (p : Pairing k) (d b : ℕ) (L S : Cells)
     (h : sensitive k p f d b L S) (j : Index) (hj : j ∈ L) (hs : j ∉ S) :

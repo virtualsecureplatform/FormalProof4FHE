@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open WhirConcreteV13ClassicalMachine (Receipt Machine)
+open WhirConcreteV13ClassicalCost (total)
+open WhirConcreteV13ClassicalResources (traffic)
+open WhirConcreteV13RustCost (bill price resources)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirConcreteV13Protocol (Pair Pads)
+open InputIndexedOracle (World bytes bytes_length bytes_append Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {b r cap : U128} {w u : ServiceWork} {x : World}
+    {msg data : Input} {off len : ℕ}
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13ClassicalHybrid (Seed plug HashBound pool audit)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalResources (time)
+
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+    (y : Ω × Raw n) (T : ℕ) (db : Fin n → Cell)
+local notation "Run" => output fit F y T
+local notation "Log" => WhirConcreteV13ClassicalMachine.Output.trace Run
+local notation "Pk" => configuredKey (Family.key F (Prod.fst y)) (Prod.snd (Prod.snd y))
+local notation "Dials" => Family.pads F (Prod.fst y)
+local notation "Service" => modelService fit small F y
+
+def FamilyReplay (b r : U128) (u : ServiceWork) :=
+  MeasuredReplay y.2 Pk small Dials b emptyMeter (fun _ => none) Log r u db
+
+def FamilyCertificate (b r : U128) (u : ServiceWork) :=
+  (Run).registry = registry Dials db ∧
+  ∃ report, MachineReport Log b r u report ∧
+    WhirConcreteV13ClassicalCost.work Log ≤ report.prepaid.val ∧
+    time Log + total skipCost Log ≤ report.total + total internalOps Log
+
+theorem familyReport (done : FamilyReplay fit small F y T db b r u) :
+    FamilyCertificate fit F y T db b r u :=
+  machineFinal fit y.2 Pk small Dials (fun _ => none) db (F.code y.1) T (F.initial y.1) done
+
+theorem familyFeasible :
+    (∃ r u db, FamilyReplay fit small F y T db b r u) ↔
+      bill Log ≤ b.val ∧ (∀ e ∈ Log, bufferFits e) :=
+  measuredMachine fit y.2 Pk small Dials (fun _ => none) (F.code y.1) T (F.initial y.1)
+
+/-- A completed funded prefix with a game violation, an unusable
+resulting registry, or missing cost evidence for its actual meter. -/
+def measuredViolation (b : U128) :=
+  ∃ r u db, FamilyReplay fit small F y T db b r u ∧
+    ((Run).bad ∨ ¬ (Service).runnable (registry Dials db) ∨
+      ¬ FamilyCertificate fit F y T db b r u)
+
+theorem measuredViolationExact :
+    measuredViolation fit small F y T b ↔
+      (Run).bad ∧ bill Log ≤ b.val ∧ (∀ e ∈ Log, bufferFits e) := by
+  constructor
+  · rintro ⟨r,u,other,done,bad⟩
+    refine ⟨?_,(familyFeasible fit small F y T).mp ⟨r,u,other,done⟩⟩
+    have receipt := familyReport fit small F y T other done
+    apply (clientFailureExact fit small F y T).mp
+    rw [← receipt.1] at bad
+    exact bad.imp_right (fun h => h.resolve_right (fun contradicts => contradicts receipt))
+  · rintro ⟨bad,ready⟩
+    obtain ⟨r,u,other,done⟩ := (familyFeasible fit small F y T).mpr ready
+    exact ⟨r,u,other,done,Or.inl bad⟩
+
+end
+end v13_kernel

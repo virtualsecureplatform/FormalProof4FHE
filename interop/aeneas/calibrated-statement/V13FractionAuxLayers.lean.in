@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+variable (rep : LedgerData c u) (zk : u.zk = bankCell c.zk) (top width : Usize) (z : K)
+    (first : top.val = WhirTopFraction.start s) (len : width.val = slots s.keys)
+
+theorem auxLayerMono (s : Setup) : Monotone (auxLayerCost s) := by
+  apply monotone_nat_of_le_succ
+  intro i
+  rw [auxLayerNext]
+  omega
+
+theorem auxCostZero (s : Setup) : auxLayerCost s 0 = 0 := by
+  simp only [auxLayerCost,Nat.zero_mul,WhirLookupTop.masks,
+    Finset.range_zero,Finset.sum_empty,Nat.add_zero]
+
+include rep zk first len in
+theorem auxLayers (x : SparseWords) (off : Usize) (addr : off.val = auxMaskBase s 0)
+    (room : (sparseTerms x).length + auxLayerCost s s.layers ≤ Usize.max) :
+    ∃ y, WriterLoop (auxLayerBody u top width z) (auxLayerState c z x top off 0#usize)
+        (true,y) s.layers ∧ AuxTrace c u width z x top off 0#usize y s.layers ∧
+      LedgerEmit x y (layerPart z c) (auxLayerCost s s.layers) := by
+  have run (r : ℕ) (v : SparseWords) (b a i : Usize)
+      (eq : i.val+r = s.layers) (prev : b.val = auxBefore s i.val)
+      (mask : a.val = auxMaskBase s i.val)
+      (size : (sparseTerms v).length + auxLayerCost s s.layers ≤ Usize.max + auxLayerCost s i.val) :
+      ∃ y, WriterLoop (auxLayerBody u top width z) (auxLayerState c z v b a i)
+          (true,y) r ∧ AuxTrace c u width z v b a i y r ∧
+        LedgerEmit v y (factorSuffix (auxLayerRows c z) i.val)
+          (auxLayerCost s s.layers - auxLayerCost s i.val) := by
+    induction r generalizing v b a i with
+    | zero =>
+      have fin : i.val = s.layers := by omega
+      refine ⟨v,.stop ?_,.stop _ _ _ _,?_⟩
+      · have no : ¬ i < Slice.len V := by
+          change ¬ i.val < u.layers.val.length
+          rw [rep.count,fin]
+          exact lt_irrefl _
+        simp only [auxLayerBody,auxLayerState,lanes.ledger.aux_branch_loop.body,no,ite_false]
+      · rw [fin,factorStop,Nat.sub_self]
+        exact .empty _
+    | succ r ih =>
+      have lt : i.val < s.layers := by omega
+      have inc := auxLayerNext s i.val
+      have le := auxLayerMono s (show i.val+1 ≤ s.layers from lt)
+      obtain ⟨w,d,e,k,step,pos,visit⟩ := auxStep c u rep zk top width z first len v b a i
+        lt prev mask (by omega)
+      have before : d.val = auxBefore s k.val := by
+        rw [pos]
+        exact visit.address.2.2.2.1
+      have after : e.val = auxMaskBase s k.val := by
+        rw [pos]
+        exact visit.address.2.2.2.2
+      have length : (sparseTerms w).length = (sparseTerms v).length +
+          (slots s.keys*28 + (4+(i.val+1)*12)) := visit.terms.length
+      obtain ⟨y,path,trace,rest⟩ := ih w d e k (by omega) before after
+        (by rw [pos,length]; omega)
+      rw [pos] at rest
+      refine ⟨y,.more step path,.more visit pos trace,?_⟩
+      rw [factorStep _ lt]
+      rw [show auxLayerCost s s.layers - auxLayerCost s i.val =
+        (slots s.keys*28 + (4+(i.val+1)*12)) + (auxLayerCost s s.layers - auxLayerCost s (i.val+1))
+        by omega]
+      exact visit.terms.append rest
+  have zero : (0#usize).val = 0 := rfl
+  obtain ⟨y,path,trace,done⟩ := run s.layers x top off 0#usize (Nat.zero_add _) first addr
+    (by rw [zero,auxCostZero,Nat.add_zero]; exact room)
+  rw [zero,auxCostZero,Nat.sub_zero,factorStart] at done
+  exact ⟨y,path,trace,done⟩
+
+end
+end v13_kernel

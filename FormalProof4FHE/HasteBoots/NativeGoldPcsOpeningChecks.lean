@@ -67,7 +67,7 @@ theorem original_draws {Cfg : Type} (height : Cfg → ℕ) (tag : Cfg)
   exact List.mem_map.mpr ⟨draw index,List.mem_ofFn.mpr ⟨index,rfl⟩,rfl⟩
 
 noncomputable section
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 /-- The input checked native execution supplies the draw vector and complete
 coverage. The actual raw pool flag supplies both response check families on

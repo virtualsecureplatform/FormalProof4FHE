@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork OracleWork Volume WorkBound)
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable (w : ServiceWork) (retry : U64) (fees : OracleWork)
+    {v : Volume} {x y : U128}
+
+def cappedBudget (m : Meters) (tries : ℕ) : ModelWork where
+  commands := m .reads + ratedAt m 1052699 2105390 0 7336 + 280411292 * tries
+  input := m .rawInput + (ratedAt m 921957270 1074661582 0 3357949 + 26426908934 * tries)
+  output := m .rawOutput + (ratedAt m 67372736 134744960 0 443928 + 17945938888 * tries)
+  blocks := m .rawBlocks + (ratedAt m 6826040 8939612 0 29446 + 283138884 * tries)
+  tests := 279969792 * tries
+  trials := 5472 * tries
+  payload := 532009 * m .installations
+  salts := 32 * m .installations
+
+structure CappedReport (b : WorkBound) : Prop where
+  returned : w.capped_bound retry = ok b
+  exactCost : b.model = cappedBudget (observedWork w) (allowedAttempts w retry)
+
+theorem checkerDomain :
+    42#u128 * 7336#u128 = ok 308112#u128 ∧
+    3049837#u128 + 308112#u128 = ok 3357949#u128 := ⟨rfl,rfl⟩
+
+theorem cappedBudget.covers (m : Meters) (tries : ℕ) (le : m .installations ≤ tries) :
+    (cappedBudget m tries).Covers (serviceBudget m) := by
+  simp only [ModelWork.Covers,cappedBudget,serviceBudget,onlineBound,ratedAt,and_true]
+  omega
+end
+end v13_kernel

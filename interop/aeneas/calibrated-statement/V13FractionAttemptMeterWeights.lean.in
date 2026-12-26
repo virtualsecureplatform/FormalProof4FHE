@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {k : RequestClass} {mark : RequestMark} {peak : ℕ}
+def priceByClass (p : RequestClass → ℕ) (a : OracleLimits) :=
+  a .scalar * p .scalar + a .child * p .child + a .coset * p .coset +
+  a .primary * p .primary + a .mask * p .mask +
+  a .fold1 * p .fold1 + a .fold2 * p .fold2 + a .fold3 * p .fold3 + a .search * p .search
+
+theorem pricedOne (p : RequestClass → ℕ) (k : RequestClass) :
+    priceByClass p (unitLimit k) = p k := by
+  cases k <;> simp [priceByClass,unitLimit]
+
+theorem pricedSum (p : RequestClass → ℕ) :
+    priceByClass p (a+b) = priceByClass p a + priceByClass p b := by
+  simp only [priceByClass,Pi.add_apply,Nat.add_mul]
+  omega
+
+theorem grantedPrice (p : RequestClass → ℕ) (log : List RequestMark) :
+    (log.map (fun m => p m.kind)).sum = priceByClass p (granted log) := by
+  induction log with
+  | nil => simp [priceByClass,granted]
+  | cons v log ih =>
+    rw [show v::log = [v]++log from rfl,grantedAppend,pricedSum,List.map_append,
+      List.sum_append,ih]
+    simp [granted,pricedOne]
+
+theorem Within.price (h : Within a x) (p : RequestClass → ℕ) :
+    (x.map (fun m => p m.kind)).sum ≤ priceByClass p a := by
+  rw [grantedPrice]
+  unfold priceByClass
+  gcongr <;> apply h.used
+end
+end v13_kernel

@@ -152,7 +152,7 @@ theorem clean_relations_paid (coins : Measure Tape) (dummy : Digest)
         (fun _ _ _ eq ⟨pos,h⟩ => ⟨pos,trace_blind_linear eq _ _ _ _ h⟩)).trans (relax _ (by decide))
   apply ((measure_mono cover).trans (measure_union_le extraction (⋃ i, kept i))).trans
   apply (add_le_add (clean_extraction_paid ctx key initial a profile single batch small coins dummy)
-    ((measure_iUnion_le kept).trans (ENNReal.tsum_le_tsum bounds))).trans
+    ((measure_iUnion_le kept).trans (tsum_le_tsum bounds))).trans
   rw [tsum_fintype,Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul,←mul_assoc,←add_mul]
   apply mul_le_mul_of_nonneg_right _ (by positivity)
   apply (ENNReal.toReal_le_toReal (by finiteness) (by finiteness)).mp

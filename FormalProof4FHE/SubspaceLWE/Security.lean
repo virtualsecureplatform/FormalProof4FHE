@@ -82,7 +82,7 @@ theorem run'_simulateQ_appendInputLog_eq
       simp [QueryImpl.appendInputLog, QueryImpl.preInsert, monad_norm]
       apply bind_congr
       intro response
-      simpa [QueryImpl.appendInputLog_eq_preInsert,
+      simpa [QueryImpl.appendInputLog_eq_preInsert, QueryImpl.preInsert,
         map_eq_bind_pure_comp] using ih response (initial ++ [index])
 
 /-- Discarding the bad flag recovers the underlying stateless simulation. -/
@@ -443,6 +443,7 @@ noncomputable def simulatedQueryImpl {F : Type}
     (valueSampler : (Fin dimension → F) → ProbComp F) :
     QueryImpl (Query F ambient →ₒ Response F ambient) ProbComp := by
   classical
+  refine ⟨?_⟩
   intro query
   exact if hadmissible : query.IsAdmissible threshold then
     if hfull : (query.overlap * hidden).rank = dimension then
@@ -475,9 +476,7 @@ theorem evalDist_source_compose_simulatorReduction {F : Type}
       evalDist (simulatedFullImpl threshold hidden blinding valueSampler index) := by
   classical
   rcases index with uniformIndex | query
-  · simp [QueryImpl.apply_compose, simulatorReduction, sourceImpl,
-      simulatedFullImpl]
-    exact OracleComp.evalDist_query_uniform uniformIndex
+  · simp [simulatorReduction, sourceImpl, simulatedFullImpl]
   · by_cases hadmissible : query.IsAdmissible threshold
     · by_cases hfull : (query.overlap * hidden).rank = dimension
       · change evalDist (simulateQ (sourceImpl (pairSamplerFromValue valueSampler))
@@ -497,9 +496,9 @@ theorem evalDist_source_compose_simulatorReduction {F : Type}
           _ = evalDist (simulatedQueryImpl threshold hidden blinding
               valueSampler query) := by
                 simp [simulatedQueryImpl, hadmissible, hfull]
-      · simp [QueryImpl.apply_compose, simulatorReduction, sourceImpl,
+      · simp [simulatorReduction, sourceImpl,
           simulatedFullImpl, simulatedQueryImpl, hadmissible, hfull]
-    · simp [QueryImpl.apply_compose, simulatorReduction, sourceImpl,
+    · simp [simulatorReduction, sourceImpl,
         simulatedFullImpl, simulatedQueryImpl, hadmissible]
 
 /-- Whole-program form of the concrete source-composition equality. -/

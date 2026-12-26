@@ -1,0 +1,100 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+def auxTopRows (first masks : Usize) (z : K) (e : ℕ) {n : ℕ} (i : Fin n) :=
+  let p := ledgerTopPow z e i.val
+  topRow (first.val + 28*i.val) (masks.val + 20*i.val) p (p*z) (p*z*z)
+
+def auxTopBody (first width masks : Usize) (z : K) := fun (v : LedgerState) =>
+  lanes.ledger.aux_top_loop.body first width (bankCell z) masks v.1 v.2.1 v.2.2
+
+theorem auxTopStep (first width masks : Usize) (z : K) (e : ℕ) (n : ℕ)
+    (len : width.val = n) (fits : first.val+28*n ≤ 32264) (fit : masks.val+20*n ≤ 32264)
+    (x : SparseWords) (i : Usize) (lt : i.val < n)
+    (room : (sparseTerms x).length + 24 ≤ Usize.max) :
+    ∃ y j, auxTopBody first width masks z (x,bankCell (ledgerTopPow z e i.val),i) =
+      ok (cont (y,bankCell (ledgerTopPow z e (i.val+1)),j)) ∧ j.val = i.val+1 ∧
+      LedgerEmit x y (auxTopRows first masks z e (n := n) ⟨i.val,lt⟩) 24 := by
+  let p := ledgerTopPow z e i.val
+  have test : i < width := by change i.val < width.val; omega
+  obtain ⟨a,t,ea,et,vt⟩ := fracScaledAdd first 28#usize i
+    (by change first.val + 28*i.val ≤ _; omega)
+  obtain ⟨b,u,eb,eu,vu⟩ := fracScaledAdd masks 20#usize i
+    (by change masks.val + 20*i.val ≤ _; omega)
+  change t.val = first.val + 28*i.val at vt
+  change u.val = masks.val + 20*i.val at vu
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  obtain ⟨o1,x1,e1,r1,h1⟩ := auxAppend x t 20#usize p
+    (by change t.val+20+4 ≤ _; omega) (by omega)
+  obtain ⟨o2,x2,e2,r2,h2⟩ := auxAppend x1 u 8#usize (-p)
+    (by change u.val+8+4 ≤ _; omega) (by rw [h1.length]; omega)
+  obtain ⟨o3,x3,e3,r3,h3⟩ := auxAppend x2 u 12#usize (-(p*z))
+    (by change u.val+12+4 ≤ _; omega) (by rw [h2.length,h1.length]; omega)
+  obtain ⟨o4,x4,e4,r4,h4⟩ := auxAppend x3 u 16#usize (-(p*z*z))
+    (by change u.val+16+4 ≤ _; omega) (by rw [h3.length,h2.length,h1.length]; omega)
+  obtain ⟨x5,r5,h5⟩ := auxPush x4 u (p*z*z)
+    (by omega) (by rw [h4.length,h3.length,h2.length,h1.length]; omega)
+  obtain ⟨o6,x6,e6,r6,h6⟩ := auxAppend x5 u 4#usize (p*z*z)
+    (by change u.val+4+4 ≤ _; omega) (by rw [h5.length,h4.length,h3.length,h2.length,h1.length]; omega)
+  have power : p*z*z*z = ledgerTopPow z e (i.val+1) := by
+    unfold p ledgerTopPow
+    ring
+  refine ⟨x6,j,?_,vj,?_⟩
+  · change lanes.ledger.aux_top_loop.body first width (bankCell z) masks x (bankCell p) i = _
+    simp only [lanes.ledger.aux_top_loop.body,test,ite_true,ea,et,eb,eu,ledgerTimes,bind_tc_ok,
+      auxMinus,e1,r1,e2,r2,e3,r3,e4,r4,r5,e6,r6,ej,power]
+  · have h := (((((h1.append h2).append h3).append h4).append h5).append h6)
+    rw [vt,vu] at h
+    exact h
+
+theorem auxTopExact (first width : Usize) (z : K) (e n : ℕ) (len : width.val = n)
+    (fit : first.val+48*n ≤ 32264) (x : SparseWords)
+    (room : (sparseTerms x).length + n*24 ≤ Usize.max) :
+    ∃ y, ∃ masks : Usize, masks.val = first.val + 28*n ∧
+      lanes.ledger.aux_top x first width (bankCell z) (bankCell (z^(e+1))) =
+        ok (bankCell (ledgerTopPow z e n),y) ∧
+      WriterLoop (auxTopBody first width masks z) (x,bankCell (z^(e+1)),0#usize)
+        (bankCell (ledgerTopPow z e n),y) n ∧
+      LedgerEmit x y (joined (auxTopRows first masks z e (n := n))) (n*24) := by
+  obtain ⟨t,b,et,eb,vb⟩ := fracScaledAdd first 28#usize width
+    (by change first.val+28*width.val ≤ _; omega)
+  change b.val = first.val+28*width.val at vb
+  rw [len] at vb
+  have stop (v : SparseWords) (i : Usize) (h : i.val = n) :
+      auxTopBody first width b z (v,bankCell (ledgerTopPow z e i.val),i) =
+        ok (done (bankCell (ledgerTopPow z e n),v)) := by
+    have no : ¬ i < width := by change ¬ i.val < width.val; omega
+    simp only [auxTopBody,lanes.ledger.aux_top_loop.body,no,ite_false,h]
+  obtain ⟨y,path,done⟩ := ledgerTable (auxTopBody first width b z)
+    (fun v => (bankCell (ledgerTopPow z e n),v)) n 24 (ledgerTopPow z e)
+    (auxTopRows first b z e) stop (auxTopStep first width b z e n len (by omega) (by omega))
+    x room
+  have init : ledgerTopPow z e 0 = (z^(e+1)) := by simp [ledgerTopPow]
+  rw [init] at path
+  refine ⟨y,b,vb,?_,path,done⟩
+  rw [lanes.ledger.aux_top,et,bind_tc_ok,eb,bind_tc_ok]
+  exact path.run
+
+end
+end v13_kernel

@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+/-- Private instructions after the latest interaction, including a
+cut in a silent loop. No more public operations take place here. -/
+inductive SilentTail (key : Trusted) (prog : ServiceMachine S) :
+    ℕ → S → S → ℕ → ℕ → Prop where
+  | expire (s : S) : SilentTail key prog 0 s s 0 0
+  | halt {k s} (stop : prog s = .halt) : SilentTail key prog (k+1) s s 0 0
+  | step {k s t last i j} (move : prog s = .localStep t)
+      (tail : SilentTail key prog k t last i j) : SilentTail key prog (k+1) s last (i+1) j
+  | lookup {k s f last i j} (get : prog s = .publicKey f)
+      (tail : SilentTail key prog k (f key) last i j) : SilentTail key prog (k+1) s last i (j+1)
+
+variable {k i j : ℕ} {last : S}
+
+theorem pollService_none :
+    pollService key prog k s = none ↔ ∃ last i j, SilentTail key prog k s last i j := by
+  constructor
+  · induction k generalizing s with
+    | zero => exact fun _ => ⟨_,_,_,.expire s⟩
+    | succ k ih =>
+      rw [pollService]
+      cases h : prog s with
+      | halt => exact fun _ => ⟨_,_,_,.halt h⟩
+      | issue => simp
+      | localStep t =>
+        simp only [Option.map_eq_none_iff]
+        intro quiet
+        obtain ⟨_,_,_,rest⟩ := ih quiet
+        exact ⟨_,_,_,.step h rest⟩
+      | publicKey f =>
+        simp only [Option.map_eq_none_iff]
+        intro quiet
+        obtain ⟨_,_,_,rest⟩ := ih quiet
+        exact ⟨_,_,_,.lookup h rest⟩
+  · rintro ⟨last,i,j,path⟩
+    induction path with
+    | expire => rfl
+    | halt h => simp [pollService,h]
+    | step h _ ih | lookup h _ ih => simp [pollService,h,ih]
+
+theorem SilentTail.time (tail : SilentTail key prog k s last i j) :
+    i+j ≤ k ∧ (i+j = k ∨ prog last = .halt) := by
+  induction tail with
+  | expire => simp
+  | halt stop => exact ⟨Nat.zero_le _,Or.inr stop⟩
+  | step _ _ ih | lookup _ _ ih => rcases ih with ⟨_,eq|done⟩ <;> simp_all <;> omega
+
+end
+end v13_kernel

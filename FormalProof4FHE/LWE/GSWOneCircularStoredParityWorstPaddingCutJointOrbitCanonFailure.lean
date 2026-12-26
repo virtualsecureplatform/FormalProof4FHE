@@ -84,6 +84,8 @@ def Family (M P L R : Polynomial ℕ) :=
         (∀ X, ∀ a ∈ K, B (upperTranslate k X a) = B X) ∧
         (Fintype.card H : ℝ) < (Fintype.card K : ℝ) * ((L.eval k : ℕ):ℝ) * win k B
 
+attribute [local irreducible] avg shifted win SliceScore.densityLoss
+
 theorem extract (hk : 1 ≤ k) (hp : ∃ p : Pairing k, 4 * Amplify.dim k ≤ p.left.card)
     (M J R : Polynomial ℕ) (f : (Tr) → Bool) (ho : Robust k J R M f) :
     Family k M (budgetOf (price J)) lossFactor R := by

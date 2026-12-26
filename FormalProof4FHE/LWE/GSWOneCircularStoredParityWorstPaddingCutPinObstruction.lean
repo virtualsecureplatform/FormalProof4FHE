@@ -59,6 +59,7 @@ local notation "Src" => carryWires k (carryMod k) (lowLength k) (upperLength k)
 local notation "Pad" => Edge k → Fin N → Z
 local notation "Pins" => Fin N → Bool
 
+attribute [local irreducible] genuineReject density in
 theorem clique_obstruction {dim : ℕ → ℕ} (hfit : ∀ i, dim i ≤ dimension i)
     (hl : Hard dim) (hn : ¬Circular) :
     ∃ L : Polynomial ℕ, ∀ M J R : Polynomial ℕ, ∃ᶠ i in atTop,

@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestFourRoots (Roots)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+variable {D E : Type} {ops : LiveXof D E} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+local notation "Eng" => comparisonEngine spec layout
+local notation "Lp" => registered (roots 0) (roots 1)
+local notation "Rp" => registered (roots 0) (roots 2)
+
+variable {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (aux : AuxWords) (valid : HistogramRow aux (v 0))
+    (header br ks : Array U8 64#usize)
+    (headEq : octets header.val = List.ofFn (roots 0))
+    (brEq : octets br.val = List.ofFn (roots 1)) (ksEq : octets ks.val = List.ofFn (roots 2))
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "G" => fracCompare t p a b bd v roots
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGkrLayout (Chain)
+variable (buf : List SavedRound)
+local notation "T" => traceRead built cpu t p
+local notation "R" => lookupReads t p built cpu
+
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestNativeAnchor renaming head → branchHead
+open WhirHonestNativeResult (accumulator)
+local notation "LeftWritten" => fracWrite lc (v 0) (fracRotationPlan t p a b bd v) (fracFlags RotationSetup)
+local notation "RightWritten" => fracWrite rc (v 0) (fracSwitchingPlan t p a b bd v) (fracFlags SwitchingSetup)
+local notation "LeftHead" => branchHead profile 9 1 Lp w LeftWritten
+local notation "RightHead" => branchHead profile 9 1 Rp w RightWritten
+variable (l r : FracResponse) (lh rh : Vec U8)
+local notation "Computed" => FracComparisons t p a b bd v roots spec layout built cpu aux
+  (baseArray (roots 0)) (baseArray (roots 1)) (baseArray (roots 2)) lc rc x y obs fork f l r
+
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 185000 in
+theorem FracComparisons.executed (h : Computed)
+    (left : octets lh.val = LeftHead) (right : octets rh.val = RightHead) :
+    ∃ buf, blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body+p.2.body),[]) = ok (accumulator t p.1 p.2,buf) ∧
+      (∀ i : Fin 728, buf[i.val]? = some (savedAt t p i)) ∧
+      proveComparisons t p roots spec layout built cpu aux buf fork f =
+        ok (some (⟨l,lh⟩,⟨r,rh⟩)) := by
+  obtain ⟨buf,u,z,_,_,_,_,first,second,both,_⟩ := h.path
+  have pathL := both.left
+  have pathR := both.right
+  unfold FracLeft at pathL
+  unfold FracRight at pathR
+  have wl : WhirLookupLayout.length RotationSetup.keys ≤ Usize.max :=
+    WhirNativeTableLayout.rotationLength.le.trans (by scalar_tac)
+  have wr : WhirLookupLayout.length SwitchingSetup.keys ≤ Usize.max :=
+    WhirNativeTableLayout.switchingLength.le.trans (by scalar_tac)
+  obtain ⟨i,lRun,lBytes⟩ := FracProduction.returned (rot := true) (s := RotationSetup) T wl fractionRotationDimensions.2.symm
+    fractionRotationDimensions.1 (fractionRotationRoom Eng rfl u first.width) first
+    (terminalRotationRun t p a v built cpu aux buf) pathL
+  obtain ⟨j,rRun,rBytes⟩ := FracProduction.returned (rot := false) (s := SwitchingSetup) T wr fractionSwitchingDimensions.2.symm
+    fractionSwitchingDimensions.1 (fractionSwitchingRoom Eng rfl z second.width) second
+    (terminalSwitchingRun t p b v built cpu aux buf) pathR
+  have eqL : lh = i := Subtype.ext (octetsInj (left.trans lBytes.symm))
+  have eqR : rh = j := Subtype.ext (octetsInj (right.trans rBytes.symm))
+  subst lh rh
+  refine ⟨buf,both.capture,both.saved,?_⟩
+  simp only [proveComparisons,first.derive,lRun,second.derive,rRun,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

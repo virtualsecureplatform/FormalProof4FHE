@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+theorem positionAccess (j : Usize) (u : ℕ) (eq : j.val = u) (hi : u < N.val) :
+    Array.index_usize a j = ok (a.val[u]'(by rw [Array.length_eq]; exact hi)) := by
+  obtain ⟨x,run,h⟩ := WP.spec_imp_exists (Array.index_usize_spec a j
+    (by change j.val < a.val.length; rw [Array.length_eq,eq]; exact hi))
+  rw [run,h]
+  simp only [eq]
+
+theorem positionOffset (j d : Usize) (u : ℕ) (eq : j.val = u) (hi : u+d.val < N.val) :
+    ∃ t, j + d = ok t ∧ Array.index_usize a t =
+      ok (a.val[u+d.val]'(by rw [Array.length_eq]; exact hi)) := by
+  have cap : N.val ≤ Usize.max := by scalar_tac
+  obtain ⟨t,add,v⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := d) (by omega))
+  exact ⟨t,add,positionAccess _ _ _ (by omega) hi⟩
+
+def positionValue (i : ℕ) :=
+  NativeIndexRequest.word (2^b) (((octets a.val).drop (8*i)).take 8)
+
+def positionWord (i : ℕ) (h : 8*i+8 ≤ N.val) :=
+  UScalar.cast .Usize (core.num.U64.from_le_bytes (indexBytes a (8*i) h) &&& mask)
+
+include bits field in
+theorem positionCorrect (i : ℕ) (h : 8*i+8 ≤ N.val) :
+    (positionWord a mask i h).val = positionValue a b i := by
+  rw [positionWord,queryMask mask b bits field,indexRead,indexSpelling]
+  rfl
+
+end
+end v13_kernel

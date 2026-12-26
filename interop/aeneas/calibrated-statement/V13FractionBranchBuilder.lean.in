@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+variable {D S T : Type} {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory)
+  (p : Plan s r) (aux : AuxWords) (e : FracEngine D S) (fit : slots s.keys ≤ Usize.max)
+  (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+def builtWriter (groups : LookupGroups) : Result (Option (FracWriter s × LookupTop)) := do
+  let some workers ← buildWorkers readers tr rot s groups | ok none
+  let hdr ← lanes.fractions.header_base (fracBase s) (fracSteps s) (fracLimit rot)
+  let some top ← buildTop aux fit workers hdr | ok none
+  let writer ← lanes.chain.Writer.new aux workers (fracLimit rot) (fracSlots rot) (fracBase s) hdr
+  return some (writer,top)
+
+variable {c a p aux readers tr rot} {f : FracForest s} {groups : LookupGroups}
+    {top : LookupTop} {shape : TopShape top (slots s.keys)}
+    (h : FracConstruction c a p aux f readers tr rot groups top shape)
+
+
+include h in
+theorem FracConstruction.topRun (hdr : Usize) (offset : hdr.val = WhirTopFraction.start s) :
+    buildTop aux fit (fracReadyPool f) hdr = ok (some top) := by
+  have each (i : Row s) :
+      headerAt aux (fracReadyPool f) hdr i = ok (some (fracTopRow (s := s) top shape i)) := by
+    obtain ⟨o,x,loc,r,put⟩ := h.header hdr offset i
+    simp only [headerAt,loc,r,bind_tc_ok,put]
+  have collect := collectChoicesExact (f := headerAt aux (fracReadyPool f) hdr)
+    (fracTopRow (s := s) top shape) each
+  simp only [buildTop,collect,bind_tc_ok,bundleTopExact]
+  rfl
+
+include h in
+theorem FracConstruction.built (hdr : Usize) (writer : FracWriter s)
+    (head : lanes.fractions.header_base (fracBase s) (fracSteps s) (fracLimit rot) = ok hdr)
+    (offset : hdr.val = WhirTopFraction.start s)
+    (init : lanes.chain.Writer.new aux (fracReadyPool f) (fracLimit rot) (fracSlots rot)
+      (fracBase s) hdr = ok writer) :
+    builtWriter aux fit readers tr rot groups = ok (some (writer,top)) := by
+  simp only [builtWriter,h.pool,head,bind_tc_ok,FracConstruction.topRun fit h hdr offset,init]
+  rfl
+
+end
+end v13_kernel

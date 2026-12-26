@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open NativeFields (Goldilocks)
+open WhirFoldTransfer (layout address)
+
+def fieldWord : merkle.Word Goldilocks where
+  canonical x := ok (encodeWord x)
+
+def encodedRow {n : ℕ} (cap : n ≤ Usize.max) (f : Fin n → Goldilocks) : Vec Goldilocks :=
+  ⟨List.ofFn f,by rwa [List.length_ofFn]⟩
+
+def encodedMatrix {n : ℕ} (small : rows ≤ Usize.max) (cap : n ≤ Usize.max)
+    (f : Fin rows → Fin n → Goldilocks) : Slice (Vec Goldilocks) :=
+  ⟨List.ofFn (fun j => encodedRow cap (f j)),by rwa [List.length_ofFn]⟩
+
+def columnData {h k : ℕ} (f : Fin rows → Fin (2^(h+k)) → Goldilocks)
+    (i : ℕ) (j : Fin rows) (a : Fin (2^k)) : Raw :=
+  WhirClaimWords.word (f j (layout h k (Fin.ofNat _ i,a))) false
+
+theorem columnRoom {h k i : ℕ} (lt : i < 2^h) :
+    i*2^k + 2^k ≤ 2^(h+k) := by
+  rw [pow_add,← Nat.succ_mul]
+  exact Nat.mul_le_mul_right _ lt
+
+theorem columnAlignment {h k : ℕ} (small : rows ≤ Usize.max) (bits : h+k ≤ 20)
+    (f : Fin rows → Fin (2^(h+k)) → Goldilocks) (i : ℕ) (lt : i < 2^h) :
+    LeafColumn fieldWord (encodedMatrix small (fftCapacity bits) f)
+      (i * 2^k) (columnData (h := h) (k := k) f i) := by
+  refine ⟨List.length_ofFn,?_⟩
+  intro j
+  simp only [encodedMatrix,List.getElem_ofFn]
+  dsimp only [encodedRow]
+  have room := columnRoom (k := k) lt
+  refine ⟨by rwa [List.length_ofFn],?_⟩
+  intro a
+  let ix := layout h k (Fin.ofNat _ i,a)
+  have offset : ix.val = i*2^k + a.val := by
+    dsimp only [ix]
+    rw [address]
+    change (Fin.ofNat (2^h) i).val * 2^k + a.val = _
+    rw [Fin.val_ofNat,Nat.mod_eq_of_lt lt]
+  have eq : (⟨i*2^k+a.val,by omega⟩ : Fin (2^(h+k))) = ix := Fin.ext offset.symm
+  exact ⟨encodeWord (f j ix),by erw [List.getElem_ofFn,eq]; rfl,by
+    rw [encodeWord,U64.ofNatCore_val_eq]
+    rfl⟩
+
+end
+end v13_kernel

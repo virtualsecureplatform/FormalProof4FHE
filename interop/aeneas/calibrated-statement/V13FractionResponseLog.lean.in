@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log Valid Allowed starts input absorbed blocks answers Traffic)
+open WhirHonestLoop (Run)
+open WhirSharedMachine (shared)
+open WhirNativeFractionFork (registered)
+noncomputable section
+
+open WhirNativeFractionMeter (start rate)
+open WhirHonestNativeReplies (bytesOf)
+
+/-- Exact callback order, with one method invocation per observable
+operation. Read payloads include the words rejected by field sampling. -/
+inductive FracTapePath : ReplyTape → Log → ReplyTape → Prop
+  | empty (x) : FracTapePath x [] x
+  | request {x y z : ReplyTape} {l : Log} {msg : Input} (n : Usize)
+      (size : n.val = msg.length) (call : x.request n = ok y) (rest : FracTapePath y l z) :
+      FracTapePath x (.start msg :: l) z
+  | read {x y z : ReplyTape} {l : Log} {msg : Input} {off} {b : Input}
+      {N : Usize} (data : Array U8 N) (shape : N.val = 8 ∨ N.val = 64)
+      (bytes : octets data.val = b) (call : x.read data = ok y) (rest : FracTapePath y l z) :
+      FracTapePath x (.output msg off b :: l) z
+
+structure FracRecorded (x : ReplyTape) (l : Log) (y : ReplyTape) : Prop where
+  path : FracTapePath x l y
+  commands : y.commands.val = x.commands.val + l.length
+  opened : y.starts.val = x.starts.val + starts l
+  sent : y.absorbed.val = x.absorbed.val + absorbed l
+  padded : y.blocks.val = x.blocks.val + WhirNativeFractionMeter.blocks l
+  written : octets y.bytes.val = octets x.bytes.val ++ answers l
+
+theorem fractionRecordCons {x y z : ReplyTape} {e : Observation} {l : Log}
+    (one : FracStep x e y) (tail : FracRecorded y l z)
+    (path : FracTapePath x (e::l) z) : FracRecorded x (e::l) z := by
+  refine ⟨path,?_,?_,?_,?_,?_⟩
+  · rw [tail.commands,one.commands,List.length_cons]
+    omega
+  · change _ = x.starts.val + (start e + starts l)
+    rw [tail.opened,one.opened,Nat.add_assoc]
+  · change _ = x.absorbed.val + (input e + absorbed l)
+    rw [tail.sent,one.sent,Nat.add_assoc]
+  · change _ = x.blocks.val + (rate e + WhirNativeFractionMeter.blocks l)
+    rw [tail.padded,one.padded,Nat.add_assoc]
+  · rw [tail.written,one.written,List.append_assoc]
+    rfl
+
+private theorem fracReadWords (bs : Input) {N : Usize} (h : bs.length = N.val) :
+    ∃ a : Array U8 N, octets a.val = bs := by
+  refine ⟨⟨bs.map (fun b => (⟨⟨b⟩⟩ : U8)),by rw [List.length_map,h]⟩,?_⟩
+  simp only [octets,List.map_map]
+  exact List.map_id _
+
+end
+end v13_kernel

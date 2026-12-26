@@ -1,0 +1,136 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open WhirHonestBatch (batch)
+open WhirHonestLoop (Frames rest draw)
+open WhirGateTransfer (zTag)
+open WhirSharedMachine (shared)
+open WhirForkExecution (next scalar Series)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+abbrev RoundState := CoreTable × EqWords
+abbrev RoundPolys := Array Square 11#usize
+abbrev RoundMap (n : ℕ) := (Fin n → K) → Fin 11 → K
+
+/-- Arithmetic adapter for the extracted scheduler. Both scratch tables are
+threaded through the updates, including the terminal equality expansion. -/
+def roundEngine (aux : AuxWords) (gates : Slice lanes.Gate) (row : AuxWords)
+    (gm : Usize) (rho : Four) : GateEngine RoundState where
+  message s i claim := lanes.gate_round aux gm s.1 i rho claim
+  advance s i p x := do
+    let claim ← lanes.gate_next p x
+    let (valid,t) ← lanes.gate_bind s.1 i x
+    pure (if valid then some claim else none,(t,s.2))
+  terminal s z := do
+    let weights ← lanes.gate_weights z s.2
+    let sent ← lanes.gate_sent aux gates row weights
+    ok (sent,(s.1,weights))
+
+variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
+    (r : Fin 11 → K) (rho : K)
+
+def registeredEngine (gs : Slice lanes.Gate) (gm : Usize) :=
+  roundEngine (bankMemory a 32768#usize) gs
+    (bankMemory (balanced c a) 32768#usize) gm (bankCell rho)
+
+/-- Quantify over every continuation of the sampled prefix. This permits
+choosing the polynomial before the next challenge exists. -/
+private structure RoundReady {n : ℕ} (f : Frames n) (g : RoundMap n)
+    (s : RoundState) (claim : Four) (ps : RoundPolys) (z : SeedWords) (i : Usize) : Prop where
+  size : i.val+n = 11
+  core : ∀ u, CoreRep c a r (g u) i.val s.1
+  running : ∀ u, claim = runningGateClaim c a r rho (g u) i.val
+  prefixZ : ∀ u (j : Fin 11), j.val < i.val → z.val[j.val]? = some (bankCell (g u j))
+  prefixP : ∀ u (j : Fin 11), j.val < i.val →
+    ∃ p, ps.val[j.val]? = some p ∧ fourRep.read p = (batch c a lin r rho (g u)).polys j
+  future : ∀ u (j : Fin n) (idx : Fin 11), idx.val = i.val+j.val →
+    g u idx = u j ∧ (f u j).extra =
+      WhirGateWire.polyFrame idx.val ((batch c a lin r rho (g u)).polys idx)
+
+variable (gs : Slice lanes.Gate) (gm : Usize) (off : gm.val = c.gm)
+
+include off in
+private theorem roundAt {n : ℕ} {f : Frames (n+1)} {g : RoundMap (n+1)}
+    {s claim ps z i} (ready : RoundReady c a lin r rho f g s claim ps z i)
+    (u : Fin (n+1) → K) (idx : Fin 11) (eq : idx.val = i.val) :
+    ∃ p t, (registeredEngine c a rho gs gm).message s i claim = ok (some p) ∧
+      fourRep.read p = (batch c a lin r rho (g u)).polys idx ∧
+      (registeredEngine c a rho gs gm).advance s i p (bankCell (g u idx)) =
+        ok (some (runningGateClaim c a r rho (g u) (i.val+1)),(t,s.2)) ∧
+      CoreRep c a r (g u) (i.val+1) t := by
+  obtain ⟨base,vb,_,_,step⟩ := coreBatch c a r rho (g u) lin
+  obtain ⟨j,p,t,vj,msg,read,advance,bind,rep⟩ :=
+    step idx s.1 (by rw [eq]; exact ready.core u)
+  have b : base = gm := UScalar.eq_of_val_eq (vb.trans off.symm)
+  have e : j = i := UScalar.eq_of_val_eq (vj.trans eq)
+  rw [b,e,eq,← ready.running u] at msg
+  rw [e] at bind
+  rw [eq] at advance rep
+  refine ⟨p,t,msg,read,?_,rep⟩
+  simp only [registeredEngine,roundEngine,advance,bind,bind_tc_ok,ite_true]
+  rfl
+
+include off in
+private theorem roundReadyStep {n : ℕ} {f : Frames (n+1)} {g : RoundMap (n+1)}
+    {s claim ps z i} (ready : RoundReady c a lin r rho f g s claim ps z i)
+    (p : Square) (msg : (registeredEngine c a rho gs gm).message s i claim = ok (some p))
+    (x : K) (j : Usize) (vj : j.val = i.val+1) :
+    ∃ next t, (registeredEngine c a rho gs gm).advance s i p (bankCell x) = ok (some next,t) ∧
+      RoundReady c a lin r rho (rest f x) (fun u => g (Fin.cons x u)) t next
+        (ps.set i p) (z.set i (bankCell x)) j := by
+  have size := ready.size
+  let idx : Fin 11 := ⟨i.val,by omega⟩
+  have every (u : Fin n → K) :
+      ∃ t, fourRep.read p = (batch c a lin r rho (g (Fin.cons x u))).polys idx ∧
+        (registeredEngine c a rho gs gm).advance s i p (bankCell x) =
+          ok (some (runningGateClaim c a r rho (g (Fin.cons x u)) (i.val+1)),(t,s.2)) ∧
+        CoreRep c a r (g (Fin.cons x u)) (i.val+1) t := by
+    obtain ⟨q,t,step,read,adv,rep⟩ := roundAt c a lin r rho gs gm off ready (Fin.cons x u) idx rfl
+    rw [msg,Result.ok.injEq,Option.some.injEq] at step
+    subst q
+    rw [(ready.future (Fin.cons x u) 0 idx rfl).1,Fin.cons_zero] at adv
+    exact ⟨t,read,adv,rep⟩
+  obtain ⟨t,_,adv,_⟩ := every 0
+  refine ⟨_,_,adv,by omega,?_,?_,?_,?_,?_⟩
+  · intro u
+    obtain ⟨t',_,e,h⟩ := every u
+    rw [adv,Result.ok.injEq,Prod.mk.injEq,Prod.mk.injEq] at e
+    rw [vj]
+    exact e.2.1.symm ▸ h
+  · intro u
+    obtain ⟨_,_,e,_⟩ := every u
+    rw [adv,Result.ok.injEq,Prod.mk.injEq,Option.some.injEq] at e
+    rw [vj]
+    exact e.1
+  · intro u l lt
+    rw [Array.set_val_eq,List.getElem?_set]
+    by_cases same : i.val = l.val
+    · have iden : l = idx := Fin.ext same.symm
+      subst l
+      rw [ite_eq_left rfl,ite_eq_left (by rw [Array.length_eq]; exact idx.isLt),
+        (ready.future (Fin.cons x u) 0 idx rfl).1,Fin.cons_zero]
+    rw [ite_eq_right same]
+    exact ready.prefixZ _ l (by omega)
+  · intro u l lt
+    rw [Array.set_val_eq,List.getElem?_set]
+    by_cases same : i.val = l.val
+    · have iden : l = idx := Fin.ext same.symm
+      subst l
+      rw [ite_eq_left rfl,ite_eq_left (by rw [Array.length_eq]; exact idx.isLt)]
+      exact ⟨p,rfl,(every u).choose_spec.1⟩
+    rw [ite_eq_right same]
+    exact ready.prefixP _ l (by omega)
+  · intro u l h eq
+    have next := ready.future (Fin.cons x u) l.succ h (by rw [Fin.val_succ]; omega)
+    rw [Fin.cons_succ] at next
+    exact next
+
+end
+end v13_kernel

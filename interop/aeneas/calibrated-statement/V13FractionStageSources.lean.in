@@ -1,0 +1,139 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestNativePairedSetup (mask)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirNativeFractionFork (registered)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirHonestFixedSampling (bl dr)
+open WhirFixedAssignment (compiled)
+open WhirHonestNativeRecord (start)
+local notation "V" => fracRecipe t p a b bd v
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+local notation "V0" => bankMemory (v 0) 32768#usize
+local notation "C" => baseCase t p a b bd v
+local notation "A0" => baseTree w (fft 0) (v 0)
+local notation "BR" => baseRotation t p a b bd v
+local notation "KS" => baseSwitching t p a b bd v
+local notation "TPL" => template C A0
+local notation "Inputs" => baseDigests w fft C (v 0) BR KS
+local notation "Readers" => lookupReads t p built cpu
+
+open WhirNativeFractionRootMeter (meter)
+open WhirHonestNativeReplies (replies)
+variable {D E : Type} {ops : LiveXof D E} {domain : D}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    {f : LookupFrames} (shape : LookupFrameMatch f profile)
+    (lc : FracL) (rc : FracR) (x y : Built) (obs : SeedLog)
+local notation "Head" => baseArray (roots 0)
+local notation "LeftKey" => baseArray (roots 1)
+local notation "RightKey" => baseArray (roots 2)
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+local notation "Eng" => comparisonEngine spec layout
+local notation "Lp" => registered (roots 0) (roots 1)
+local notation "Rp" => registered (roots 0) (roots 2)
+
+open WhirHonestNativeProjection renaming query → projectStage
+open WhirHonestNativeBanks renaming left → stageBankL, right → stageBankR
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeAnchor renaming head → branchHead
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestNativeBook renaming left → bookL, right → bookR
+open WhirStageExecution (Trace)
+local notation "LeftQ" => projectStage (stageBankL br a) lc
+local notation "RightQ" => projectStage (stageBankR ks b) rc
+local notation "RowsL" => WhirHonestNativePhysical.rows t (Prod.fst p) (Prod.snd p)
+local notation "RowsR" => WhirHonestNativeRegistry.smallRows t (Prod.fst p) (Prod.snd p)
+local notation "LeftWritten" => fracWrite lc (v 0) (fracRotationPlan t p a b bd v) (fracFlags RotationSetup)
+local notation "RightWritten" => fracWrite rc (v 0) (fracSwitchingPlan t p a b bd v) (fracFlags SwitchingSetup)
+local notation "LeftHead" => branchHead profile 9 1 Lp w LeftWritten
+local notation "RightHead" => branchHead profile 9 1 Rp w RightWritten
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => WhirMultiComplete.Job.u (WhirConcreteV13Protocol.job v p)
+variable (l r : FracResponse) (lh rh : Vec U8)
+
+structure StageSources : Prop where
+  left : ∃ u, octets u.val = (WhirDeltaParent.child profile Lp w).input ∧ SavedHead Eng u true l lh
+  right : ∃ u, octets u.val = (WhirDeltaParent.child profile Rp w).input ∧ SavedHead Eng u false r rh
+  first : octets lh.val = LeftHead
+  second : octets rh.val = RightHead
+  rotationSize : lh.val.length = 14108
+  switchingSize : rh.val.length = 18401
+  rotationPlan : FracPlan bookL LeftQ RowsL (v 0) (ok l.stage) 186#usize 6005
+  switchingPlan : FracPlan bookR RightQ RowsR (v 0) (ok r.stage) 25#usize 851
+
+theorem savedStageSources
+    (branches : FracComparisons t p a b bd v roots spec layout built cpu V0 Head LeftKey RightKey
+      lc rc x y obs fork f l r) :
+    ∃ hl hr, StageSources t p a b bd v roots w spec layout lc rc l r hl hr := by
+  obtain ⟨buf,u,z,_,_,ls,rs,L0,R0,both,_⟩ := branches.path
+  have wl : WhirLookupLayout.length RotationSetup.keys ≤ Usize.max :=
+    WhirNativeTableLayout.rotationLength.le.trans (by scalar_tac)
+  have wr : WhirLookupLayout.length SwitchingSetup.keys ≤ Usize.max :=
+    WhirNativeTableLayout.switchingLength.le.trans (by scalar_tac)
+  obtain ⟨hl,head1,b1,len1,i,g,mu,rho,vs,eq1,data1⟩ := savedBranchHead (rot := true) wl
+    fractionRotationDimensions.2.symm (fractionRotationRoom Eng rfl u L0.width) L0 both.left
+  obtain ⟨hr,head2,b2,len2,j,h,nu,tau,ys,eq2,data2⟩ := savedBranchHead (rot := false) wr
+    fractionSwitchingDimensions.2.symm (fractionSwitchingRoom Eng rfl z R0.width) R0 both.right
+  rw [fractionRotationDimensions.1,fractionRotationDimensions.2] at len1
+  rw [fractionSwitchingDimensions.1,fractionSwitchingDimensions.2] at len2
+  refine ⟨hl,hr,⟨u,L0.prefixEq,head1⟩,⟨z,R0.prefixEq,head2⟩,b1,b2,len1,len2,?_,?_⟩
+  · subst lc
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,plan,_⟩ := data1
+    exact plan
+  · subst rc
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,plan,_⟩ := data2
+    exact plan
+
+end
+end v13_kernel

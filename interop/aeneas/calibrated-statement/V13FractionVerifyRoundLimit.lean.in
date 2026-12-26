@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+theorem VerifyCap.refl (s : VerifyCap) : s.Leq s := ⟨le_rfl,le_rfl,le_rfl,le_rfl⟩
+
+theorem VerifyCap.combine {s t u v : VerifyCap} (a : s.Leq t) (b : u.Leq v) :
+    (s.plus u).Leq (t.plus v) :=
+  ⟨Nat.add_le_add a.1 b.1,Nat.add_le_add a.2.1 b.2.1,
+   Nat.add_le_add a.2.2.1 b.2.2.1,Nat.add_le_add a.2.2.2 b.2.2.2⟩
+
+theorem scalarCapMono {m n : ℕ} (le : m ≤ n) : (scalarCap m).Leq (scalarCap n) :=
+  ⟨le_rfl,Nat.add_le_add_right le _,le_rfl,Nat.add_le_add_right le _⟩
+
+theorem checksCapMono {m n : ℕ} (le : m ≤ n) (h : ℕ) :
+    (checksCap h m).Leq (checksCap h n) := by
+  induction h generalizing m n with
+  | zero => exact VerifyCap.refl _
+  | succ h ih =>
+    rw [checksCap,checksCap]
+    exact VerifyCap.combine (scalarCapMono (Nat.add_le_add_right le _))
+      (ih (Nat.add_le_add_right le _))
+
+theorem phaseCapMono {m n : ℕ} (le : m ≤ n) (h z : ℕ) :
+    (phaseCap h m z).Leq (phaseCap h n z) := by
+  refine VerifyCap.combine (checksCapMono le h) (VerifyCap.combine ?_ (VerifyCap.refl _))
+  simp only [VerifyCap.Leq,exchangeCap]
+  omega
+
+theorem firstRoundMono {m n : ℕ} (le : m ≤ n) : (firstRoundCap m).Leq (firstRoundCap n) :=
+  VerifyCap.combine (phaseCapMono le _ _) (VerifyCap.refl _)
+
+theorem laterRoundMono {m n : ℕ} (le : m ≤ n) (b t : ℕ) :
+    (laterRoundCap m b t).Leq (laterRoundCap n b t) :=
+  VerifyCap.combine (phaseCapMono le _ _) (VerifyCap.refl _)
+
+def threeShifts :=
+  (firstRoundCap 41668).plus ((laterRoundCap 48538 13 78).plus (laterRoundCap 56663 12 47))
+
+theorem shiftCharges : threeShifts = ⟨6653,1984505,418120,2882938⟩ := by
+  unfold threeShifts firstRoundCap laterRoundCap hashCap baseFee branchFee
+  rw [WhirNativeFractionPath.sizes.1.1,WhirNativeFractionPath.sizes.2.1.1,
+    WhirNativeFractionPath.sizes.2.2.1.1]
+  rfl
+
+end
+end v13_kernel

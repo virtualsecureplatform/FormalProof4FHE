@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+local notation "Drive" => ServiceConfig.indexedMaker c tmp dst m
+
+/-- A private source changes only at the first local installation,
+which need not occur in registration order. -/
+def ServiceConfig.streams : Fin n → R := fun k =>
+  if (c.verifiers z k).isSome then out k else start k
+
+def ServiceConfig.bank := rngBank c.small (c.streams start out z)
+
+theorem ServiceConfig.emptyBank :
+    c.bank start out (fun _ => .vacant) = rngBank c.small start := rfl
+
+theorem ClientCall.preserveBank {state : S} {e y b r} {op : ClientAction S}
+    (known : c.consistent z) (call : ClientCall c z b op e state y r) :
+    c.bank start out y = c.bank start out z := by
+  unfold ServiceConfig.bank
+  apply congrArg
+  funext j
+  rw [ServiceConfig.streams,ClientCall.sameVerifiers c z b r known call]
+  rfl
+
+variable (job : FrozenJob) (q : PlanMessage) (code : body.Fields)
+local notation "Update" => Function.update z i (SessionState.ready p job q code)
+
+theorem Preparation.selected (prep : Preparation c z i p job q code) :
+    c.streams start out z i = start i := by
+  simp only [ServiceConfig.streams,ServiceConfig.verifiers,prep.waiting]
+  rfl
+
+theorem Preparation.advanceBank (known : c.consistent z) (prep : Preparation c z i p job q code) :
+    c.bank start out Update = rngBank c.small
+      (Function.update (c.streams start out z) i (out i)) := by
+  obtain ⟨_,_,next,_⟩ := prep.install c z i p job q code known
+  unfold ServiceConfig.bank
+  apply congrArg
+  funext j
+  by_cases h : j = i
+  · subst j
+    simp [ServiceConfig.streams,next]
+  · simp only [ServiceConfig.streams,next,Function.update_of_ne h]
+
+end
+end v13_kernel

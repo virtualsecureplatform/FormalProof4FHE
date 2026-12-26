@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+
+variable (x y : WeightedCost)
+
+open traffic (Transfers)
+variable (first second : Transfers)
+def transferPair (a b : U128) : Transfers :=
+  ⟨⟨a,0#u128⟩,⟨b,0#u128⟩⟩
+
+theorem transferSingle : Transfers.single a b = ok (transferPair a b) := rfl
+
+theorem transferPairUnits :
+    (transferPair a b).sent.units = a.val ∧ (transferPair a b).received.units = b.val := by
+  change 0 * 2^128 + a.val = a.val ∧ 0 * 2^128 + b.val = b.val
+  omega
+
+theorem transferSum (sent : first.sent.units + second.sent.units < 2^256)
+    (received : first.received.units + second.received.units < 2^256) :
+    ∃ out, first.checked_sum second = ok (some out) ∧
+      out.sent.units = first.sent.units + second.sent.units ∧
+      out.received.units = first.received.units + second.received.units := by
+  obtain ⟨l,el,x⟩ := wideCheckedSum _ _ sent
+  obtain ⟨r,er,y⟩ := wideCheckedSum _ _ received
+  refine ⟨⟨l,r⟩,?_,x,y⟩
+  simp only [Transfers.checked_sum,el,er,bind_tc_ok]
+
+theorem transferExceeded :
+    first.checked_sum second = ok none ↔
+      2^256 ≤ first.sent.units + second.sent.units ∨
+      2^256 ≤ first.received.units + second.received.units := by
+  by_cases sent : 2^256 ≤ first.sent.units + second.sent.units
+  · rw [Transfers.checked_sum,(wideExceeded _ _).2 sent,or_iff_left_iff_imp.mpr (fun _ => sent)]
+    exact iff_of_true rfl sent
+  obtain ⟨l,el,_⟩ := wideCheckedSum _ _ (Nat.lt_of_not_ge sent)
+  simp only [Transfers.checked_sum,el,bind_tc_ok,sent,false_or]
+  by_cases rx : 2^256 ≤ first.received.units + second.received.units
+  · rw [(wideExceeded _ _).2 rx]
+    exact iff_of_true rfl rx
+  obtain ⟨r,er,_⟩ := wideCheckedSum _ _ (Nat.lt_of_not_ge rx)
+  rw [er,bind_tc_ok]
+  exact iff_of_false (by intro e; cases e) rx
+end
+end v13_kernel

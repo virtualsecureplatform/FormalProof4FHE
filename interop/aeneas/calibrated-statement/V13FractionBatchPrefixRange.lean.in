@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+theorem batchInputSize (words : Inputs) : (batchInputBytes words).length = 11664 := by
+  simp only [batchInputBytes,WhirMultiProof.array,List.length_flatMap,WhirMultiProof.raw,
+    TranscriptFrame.littleEndian_length,List.map_const',List.length_ofFn,List.sum_replicate,
+    smul_eq_mul]
+  rfl
+
+def BatchMatches (data : Slice U8) (slot : ℕ) (msg : Submitted) :=
+  batchInputBytes msg.inputs = (octets (data.val.drop (11664 * slot))).take 11664
+
+theorem BatchSuffix.input (h : BatchSuffix data pos) {words : Inputs}
+    {tail : Slice U8} (read : batchRecord pos.rest = some (words,tail)) :
+    11664 ≤ pos.rest.val.length ∧
+    batchInputBytes words = (octets (data.val.drop (11664 * pos.slot.val))).take 11664 := by
+  have parsed := (batchRecordExact pos.rest).2 words tail |>.mp read
+  constructor
+  · have length := congrArg List.length parsed
+    rw [List.length_append,batchInputSize] at length
+    simp only [octets,List.length_map] at length
+    omega
+  rw [← h.suffix,parsed,← batchInputSize words,List.take_left]
+
+def affirmativeBytes : ClientEvent n → Option (Fin n × Submitted)
+  | .remote i (.Submit (.encoded msg)) (.Decision true) => some (i,msg)
+  | _ => none
+
+def acceptedWires (events : List (ClientEvent n)) := events.filterMap affirmativeBytes
+
+theorem acceptedMember :
+    (i,req) ∈ acceptedWires xs ↔
+      ClientEvent.remote i (.Submit (.encoded req)) (.Decision true) ∈ xs := by
+  rw [acceptedWires,List.mem_filterMap]
+  refine ⟨?_,fun m => ⟨_,m,rfl⟩⟩
+  rintro ⟨ev,mem,eq⟩
+  unfold affirmativeBytes at eq
+  split at eq
+  · cases eq
+    exact mem
+  contradiction
+
+structure BatchPass (data : Slice U8) (first last : BatchPosition)
+    (events : List (ClientEvent n)) : Prop where
+  suffix : BatchSuffix data last
+  count : first.slot.val + (acceptedWires events).length = last.slot.val
+  order : (acceptedWires events).map (fun a => a.1.val) =
+    List.range' first.slot.val (acceptedWires events).length
+  input : ∀ x ∈ acceptedWires events, BatchMatches data x.1.val x.2
+end
+end v13_kernel

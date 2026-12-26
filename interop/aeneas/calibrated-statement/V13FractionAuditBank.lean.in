@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : HostHashBound b fit (stoppedPool μ n) (freshPlan plan) H δH)
+
+variable (ν : Measure (Seed (Ω × (Fin n → R)) n))
+    (rng : WordSamplerBound b fit small m plan μ H ν δR)
+
+def Interaction.checkedIndexed (x : Raw n) :=
+  ∃ xs after, Supplied m start g.pads xs after ∧
+    ∀ tmp dst fuel,
+      let t := configuredKey g.key x.2
+      (g.service fit small x).indexedChecked tmp dst m start xs after (g.host t)
+        b x.1 fuel (g.start t)
+
+def indexedAudit := {x : Seed (Ω × (Fin n → R)) n |
+  ¬(wordPlan m plan x.1).checkedIndexed b fit small m x.1.2 (x.2,H)}
+
+include total
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+theorem indexedAuditSubset :
+    indexedAudit b fit small m plan H ⊆ plug H ⁻¹' nativeRngFailure b fit small m plan := by
+  rintro x no ⟨xs,after,supply,ok⟩
+  refine no ⟨xs,after,supply,fun tmp dst fuel => ?_⟩
+  exact ServiceConfig.checkIndexed _ tmp dst m _ xs after _ b _ fuel _ total (ok tmp dst fuel)
+
+include hash rng in
+/-- All stopping points, initial buffers and shared retry limits
+for an independent bank of private streams under one public key. -/
+theorem registeredIndexed :
+    ServiceRates n b δH δR (ν (indexedAudit b fit small m plan H)) := by
+  apply ServiceRates.certify b fit
+  exact (measure_mono (indexedAuditSubset b fit small m plan H total)).trans
+    (sampledHybrid b fit small m plan μ H ν total hash rng)
+
+end
+end v13_kernel

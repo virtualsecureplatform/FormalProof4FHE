@@ -1,0 +1,438 @@
+#!/usr/bin/env python3
+"""Check registered SHAKE initialization, clone, update, finalization and read against a release dependency."""
+
+import argparse
+from collections import deque
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+FINALIZER = "ccf3f8496484c829bd446af561ed356808810025a8b66b1ba095c85ea76ce64d"
+UPDATE = "7a62a613b4a8ee2cff56502da6333f232dd4bebe4252fa375089026119cb569f"
+READ = "8f9fca1685b5ca03e50bfb41b6d3b2559857774c002ef72c22bb4a1bd7c6f256"
+AUDITED_KECCAK_SYMBOL = "_RNvCs4qUEuTGnMxr_6keccak5p1600"
+AUDITED_KECCAK_MEMBER = "0deb9c817032b32bb70f616c5a87fb4b059779c65b3dcf712e2b879ae631ce10"
+LINKED_CALLBACKS = {
+    "typed_registry_checks": "d6f74444d7f0bb4398fc3c464c948ba3e50bcd2496cb8e7e9fcb9d562eedbf2e",
+    "wire_registry_checks": "76a7950d0335901849994c60a5d864872a60bb0a14722a68a43553a8bbea54df",
+    "domain_init_and_copies": "b0bdbe30df9cf0e1f2927b4dc5e3b434c6a246c93f814c2e22aac8ca2e1efe77",
+    "update": "c3747b456342159a132566f86015f235066247ab666fece6721cedc8070c5856",
+    "read": "c742f5a71f99cc627e645292c659b35cf8f157851eb21b4787272c16111b70df",
+    "finalize": "3b406b3e03bb77d0094362138a884865509c9d54198f7714ae05968163d458bf",
+    "absorb_blocks": "07b3b11798e04ecfc3de8476bc9b3cfa935f96b5436e23ee62d747579f4e6d76",
+}
+START = [
+    "zero %_0 200",
+    "%0 = offset %_0 208",
+    "zero %0 137",
+    "%_1.sroa.4.0._0.sroa_idx.i = offset %_0 200",
+    "store i64 24 %_1.sroa.4.0._0.sroa_idx.i",
+    "ret void",
+]
+CLONE = [
+    "%_6.i.i = offset %state 208",
+    "%0 = offset %_0 208",
+    "copy %0 %_6.i.i 136",
+    "%1 = offset %state 344",
+    "%_7.i.i = load i8 %1",
+    "copy %_0 %state 208",
+    "%_4.sroa.4.0..sroa_idx.i.i = offset %_0 344",
+    "store i8 %_7.i.i %_4.sroa.4.0..sroa_idx.i.i",
+    "ret void",
+]
+VALUE = r"%[\w.]+"
+POINTER = rf"ptr [^,%]*({VALUE})"
+PATTERNS = [
+    (rf"({VALUE}) = getelementptr inbounds nuw i8, ptr ({VALUE}), i64 (\d+)", "{} = offset {} {}"),
+    (rf"tail call void @llvm.memset\.p0\.i64\({POINTER}, i8 0, i64 (\d+), i1 false\)", "zero {} {}"),
+    (rf"tail call void @llvm.memcpy\.p0\.p0\.i64\({POINTER}, {POINTER}, i64 (\d+), i1 false\)", "copy {} {} {}"),
+    (rf"({VALUE}) = load i8, ptr ({VALUE}), align 8", "{} = load i8 {}"),
+    (rf"store (i8|i64) ({VALUE}|\d+), ptr ({VALUE}), align 8", "store {} {} {}"),
+]
+
+
+def callback_body(ir, name, *, state_result=True):
+    header = re.search(rf"^define (?:internal fastcc )?void @{re.escape(name)}\(([^\n]+)\) [^\n]*\{{\nstart:\n(.*?)^}}",
+                       ir, re.MULTILINE | re.DOTALL)
+    if header is None or (state_result and "sret([352 x i8])" not in header[1]):
+        raise ValueError(f"Unexpected state layout for {name}")
+    return header[2]
+
+
+def instructions(ir, name):
+    result = []
+    for raw in callback_body(ir, name).splitlines():
+        line = re.split(r", !", raw.strip(), maxsplit=1)[0]
+        if not line or re.fullmatch(r"tail call void @llvm\.experimental\.noalias\.scope\.decl\(metadata !\d+\)", line):
+            continue
+        if line == "ret void":
+            result.append(line)
+            continue
+        for pattern, operation in PATTERNS:
+            match = re.fullmatch(pattern, line)
+            if match:
+                result.append(operation.format(*match.groups()))
+                break
+        else:
+            raise ValueError(f"Unexpected instruction in {name}: {line}")
+    return result
+
+
+
+def finalizer_fingerprint(ir):
+    shim = callback_body(ir, "verifier_shake_finalize")
+    calls = re.findall(r"^\s*tail call void @(\w+Sponge6reader)\(", shim, re.MULTILINE)
+    if len(calls) != 1:
+        raise ValueError("The finalization shim must call the registered Sponge reader")
+    body = callback_body(ir, calls[0])
+    return operations_fingerprint(shim + body, {calls[0]: "registered_sponge_reader"})
+
+
+def operations_fingerprint(body, symbols):
+    # Strip source/debug annotations, preserving operations and operands.
+    normalized = []
+    for line in body.splitlines():
+        line = line.split(";", 1)[0].strip()
+        if not line:
+            continue
+        line = re.split(r", !", line, maxsplit=1)[0]
+        line = re.sub(r"(metadata !)\d+", r"\g<1>0", line)
+        for symbol, role in symbols.items():
+            line = line.replace(symbol, role)
+        line = re.sub(r"@\w+_6keccak5p1600\(", "@keccak_p1600(", line)
+        normalized.append(line)
+    return hashlib.sha256("\n".join(normalized).encode()).hexdigest()
+
+
+def update_fingerprint(ir):
+    update = callback_body(ir, "verifier_shake_update", state_result=False)
+    calls = re.findall(r"^\s*call fastcc void @(\w+6Update6update0\w+)\(", update, re.MULTILINE)
+    if len(calls) != 2 or calls[0] != calls[1]:
+        raise ValueError("Expected both update paths to call the same absorber loop")
+    absorb = callback_body(ir, calls[0], state_result=False)
+    return operations_fingerprint(update + absorb, {calls[0]: "registered_absorb_blocks"})
+
+
+def check_keccak(ir, archive):
+    symbols = set(re.findall(r"call void @(\w+_6keccak5p1600)\(", ir))
+    if symbols != {AUDITED_KECCAK_SYMBOL}:
+        raise ValueError(f"The callbacks use a different Keccak symbol: {sorted(symbols)}")
+    members = subprocess.check_output(["ar", "t", str(archive)], text=True).splitlines()
+    code = [member for member in members if member.endswith(".rcgu.o")]
+    if len(code) != 1:
+        raise ValueError("Expected one Keccak code-generation member")
+    member = subprocess.check_output(["ar", "p", str(archive), code[0]])
+    digest = hashlib.sha256(member).hexdigest()
+    if digest != AUDITED_KECCAK_MEMBER:
+        raise ValueError(f"Keccak code-generation member differs from the audited permutation: {digest}")
+    return {"archive": str(archive), "member": code[0], "member_sha256": digest,
+            "symbol": AUDITED_KECCAK_SYMBOL}
+
+
+
+def linked_domain_operations(body):
+    # This build folds empty() and all four online prefix updates into
+    # one sequence, then materializes four copies of the framed domain.
+    init, = re.findall(r"^(bb29:.*?)^\s*%_23 = getelementptr", body, re.M | re.S)
+    ops = [re.split(r", !", line.strip(), maxsplit=1)[0] for line in body.splitlines()]
+    clones = []
+    for i, line in enumerate(ops):
+        if line.startswith("call void @llvm.memcpy") and "%_14, i64 208, i1 false)" in line:
+            clones.append("\n".join(ops[i-2:i+3]))
+    if len(clones) != 4:
+        raise ValueError("Expected four inlined copies of the registered domain")
+    return operations_fingerprint(init + "\n" + "\n".join(clones), {})
+
+
+def direct_callees(body):
+    code = re.sub(r";[^\n]*", "", body)
+    return re.findall(r"\b(?:call|invoke)\b[^\n]*?@([\w.]+)\(", code)
+
+
+def linked_graph(ir):
+    functions = dict(re.findall(r"^define [^\n]*?@(\w+)\([^\n]+\{\n(.*?)^}", ir, re.M | re.S))
+    entry, = [name for name in functions if "RegisteredVerifier" in name and "StoredBody5check" in name]
+
+    previous = {entry: None}
+    remaining = deque([entry])
+    while remaining:
+        caller = remaining.popleft()
+        for callee in direct_callees(functions[caller]):
+            if callee in functions and callee not in previous:
+                previous[callee] = caller
+                remaining.append(callee)
+
+    return functions, entry, previous
+
+
+def linked_callbacks(ir):
+    functions, entry, previous = linked_graph(ir)
+    callees = direct_callees
+    symbols = {}
+    for role, method in (("update", "4push"), ("read", "4read"), ("finalize", "6reader")):
+        symbol, = [name for name in functions if name.endswith("Sponge" + method)]
+        symbols[role] = symbol
+    update = functions[symbols["update"]]
+    absorber, = set(name for name in callees(update) if "Update6update0" in name)
+    symbols["absorb_blocks"] = absorber
+    for role, count in (("update", 0), ("read", 2), ("finalize", 1), ("absorb_blocks", 1)):
+        calls = [name for name in callees(functions[symbols[role]]) if name.endswith("_6keccak5p1600")]
+        if calls != [AUDITED_KECCAK_SYMBOL] * count:
+            raise ValueError(f"The linked {role} callback calls a different permutation")
+    symbols["permutation"] = AUDITED_KECCAK_SYMBOL
+    paths = {}
+    for role, symbol in symbols.items():
+        if symbol not in previous:
+            raise ValueError(f"The linked verifier check does not reach {role}")
+        path = []
+        while symbol is not None:
+            path.append(symbol)
+            symbol = previous[symbol]
+        paths[role] = path[::-1]
+
+    fingerprints = {
+        role: operations_fingerprint(functions[symbol], {absorber: "registered_absorb_blocks"})
+        for role, symbol in symbols.items() if role != "permutation"
+    }
+    fingerprints["domain_init_and_copies"] = linked_domain_operations(functions[entry])
+    for route, guard in linked_registry_checks(functions, entry).items():
+        fingerprints[route + "_registry_checks"] = guard["fingerprint"]
+    return fingerprints, paths
+
+
+def linked_registry_checks(functions, check):
+    paths = {}
+    for route, marker in (("wire", "EE6submit"), ("typed", "EE7execute")):
+        name, = [symbol for symbol, body in functions.items()
+                 if marker in symbol and check in direct_callees(body)]
+        body = re.sub(r";[^\n]*", "", functions[name])
+        blocks = {}
+        current = "<entry>"
+        for line in body.splitlines():
+            label = re.fullmatch(r"([\w.$-]+):", line.strip())
+            if label:
+                current = label[1]
+            elif line.strip():
+                blocks.setdefault(current, []).append(line)
+        graph = {label: re.findall(r"label %([\w.$-]+)", "\n".join(lines))
+                 for label, lines in blocks.items()}
+        start, = [label for label, code in blocks.items()
+                  if any("%_7.not.i.i.i.i.i = icmp ult i64 %index," in line for line in code)]
+        finish, = [label for label, code in blocks.items() if check in direct_callees("\n".join(code))]
+        def reaches_check(removed=()):
+            reachable = set()
+            queue = deque([next(iter(blocks))])
+            while queue:
+                label = queue.popleft()
+                if label in reachable:
+                    continue
+                if label == finish:
+                    return True
+                reachable.add(label)
+                queue.extend(target for arm, target in enumerate(graph[label]) if (label, arm) not in removed)
+            return False
+
+        if not reaches_check():
+            raise ValueError(f"Cannot locate a linked {route} path to the retained verifier")
+        cursor = start
+        guards = []
+        for gate, arm in (("index", 0), ("entry", 1), ("slot", 0), ("salt", 0)):
+            if len(graph[cursor]) != 2 or not blocks[cursor][-1].strip().startswith("br i1 "):
+                raise ValueError(f"Unexpected branch for the linked {route} {gate} check")
+            # Keep both normal and unwind edges. Removing a successful
+            # branch must disconnect every path to the invocation.
+            if reaches_check(((cursor, arm),)):
+                raise ValueError(f"The linked {route} verifier can bypass its {gate} check")
+            guards.append(gate)
+            cursor = graph[cursor][arm]
+        if route == "wire":
+            if reaches_check(((cursor, 1),)):
+                raise ValueError("The wire verifier can bypass a successful response decode")
+            guards.append("decoded_response")
+        else:
+            for envelope, edges in (("prefix_length", ((cursor, 0),)),
+                                     ("expected_output", (("1118", 0),)),
+                                     ("prefix_bytes", (("1119", 0), ("1122", 0)))):
+                if any(len(graph[label]) != 2 or graph[label][arm] not in blocks for label, arm in edges):
+                    raise ValueError(f"Unexpected linked typed envelope branch for {envelope}")
+                if reaches_check(edges):
+                    raise ValueError(f"The typed verifier can bypass its {envelope} check")
+                guards.append(envelope)
+        worker = body.index(f"@{check}(")
+        section_start = body.index("%_7.not.i.i.i.i.i = icmp ult i64 %index,")
+        section_end = body.index("\n", worker)
+        fingerprint = operations_fingerprint(body[section_start:section_end], {check: "retained_check"})
+        paths[route] = {"symbol": name, "guards": guards, "fingerprint": fingerprint}
+    return paths
+
+
+def check_linked_callbacks(ir_path, permutation_audit):
+    ir = ir_path.read_bytes()
+    sha256 = hashlib.sha256(ir).hexdigest()
+    audit = json.loads(permutation_audit.read_text())
+    linked = audit.get("verifier_linked_permutation", {})
+    if (audit.get("status"), linked.get("sha256"), linked.get("symbol")) != (
+            "passed", sha256, AUDITED_KECCAK_SYMBOL):
+        raise ValueError("The permutation audit must cover this linked LLVM module")
+    fingerprints, paths = linked_callbacks(ir.decode())
+    if fingerprints != LINKED_CALLBACKS:
+        raise ValueError(f"Linked verifier callbacks differ from the inspected operations: {fingerprints}")
+    return {"llvm_sha256": sha256, "fingerprints": fingerprints, "paths": paths}
+
+def llvm_byte_arrays(ir):
+    arrays = {}
+    for name, count, literal in re.findall(
+            r'^@([\w.]+) = [^\n]*?constant \[(1158|1771) x i8\] c"([^"\n]*)"', ir, re.MULTILINE):
+        data = re.sub(rb"\\(\\|[0-9a-fA-F]{2})",
+                      lambda match: match[1] if len(match[1]) == 1 else bytes.fromhex(match[1].decode()),
+                      literal.encode("ascii"))
+        if len(data) != int(count):
+            raise ValueError(f"Malformed byte array {name}")
+        arrays[name] = data
+    return arrays
+
+
+def frame_copies(body, symbol):
+    return [(int(offset or 0), int(length)) for offset, length in re.findall(
+        rf"@llvm\.memcpy[^\n]*?@{re.escape(symbol)}"
+        r"(?:, i64 (\d+)\))?, i64 (\d+), i1 false\)", body)]
+
+
+def check_linked_frames(ir, fixtures):
+    functions, entry, previous = linked_graph(ir)
+    arrays = llvm_byte_arrays(ir)
+    fork, = [name for name in arrays if name.endswith("4gate4FORK")]
+    expected = (("ask", 0, 112), ("reply", 1328, 37), ("checkpoint", 112, 34),
+                ("child", 1365, 349), ("identity", 146, 1182), ("receipt", 1714, 57))
+    if frame_copies(functions[entry], fork) != [(offset, width) for _, offset, width in expected]:
+        raise ValueError("The linked verifier's fork frame copies differ from the registered sequence")
+    compared = {}
+    for frame, offset, width in expected:
+        fixture = (fixtures / (frame + ".bin")).read_bytes()
+        if len(fixture) != width or arrays[fork][offset:offset + width] != fixture:
+            raise ValueError(f"The linked verifier uses different {frame} bytes")
+        compared[frame] = hashlib.sha256(fixture).hexdigest()
+    scalar = (fixtures / "scalar.bin").read_bytes()
+    descriptor, = [name for name, data in arrays.items() if len(data) == 1158 and data == scalar]
+    users = [name for name in previous if "11live_scalar" in name and
+             frame_copies(functions[name], descriptor) == [(0, 1158)]]
+    if len(users) != 1:
+        raise ValueError("No unique reachable scalar decoder copies the Lean descriptor")
+    compared["scalar"] = hashlib.sha256(scalar).hexdigest()
+    return {"fixture_sha256": compared, "fork_global": fork, "descriptor_user": users[0]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path, help="HasteBoots checkout or source snapshot")
+    parser.add_argument("sha3_rlib", type=Path, help="SHAKE dependency from the release build")
+    parser.add_argument("--keccak-rlib", type=Path,
+                        help="Bind callback calls to the audited Keccak archive member")
+    parser.add_argument("--linked-ir", type=Path, help="Linked registered verifier LLVM module")
+    parser.add_argument("--permutation-audit", type=Path,
+                        help="Passed extract-hasteboots-keccak manifest for the linked module")
+    parser.add_argument("--service-fixtures", type=Path,
+                        help="Compare linked frame and descriptor copies with Lean-generated fixtures")
+    parser.add_argument("--rustc", default="rustc")
+    args = parser.parse_args()
+    if (args.linked_ir is None) != (args.permutation_audit is None):
+        parser.error("--linked-ir and --permutation-audit must be supplied together")
+    if args.service_fixtures is not None and args.linked_ir is None:
+        parser.error("--service-fixtures requires --linked-ir")
+    sha3 = args.sha3_rlib.resolve(strict=True)
+    adapter = (args.source / "pcs/src/v13.rs").read_text().split(
+        "impl kernel::xof::Sponge for Shake256", 1)[1].split("\nimpl Domain", 1)[0]
+    trait = (args.source / "pcs/src/v13/xof.rs").read_text().split(
+        "pub(crate) trait Sponge", 1)[1].split("\npub(crate) fn framed", 1)[0]
+    root = Path(__file__).resolve().parents[1]
+    output = Path(tempfile.mkdtemp(prefix="v13-shake-absorber-", dir=root / "build"))
+    source = output / "callbacks.rs"
+    source.write_text(
+        "#![allow(dead_code)]\nuse sha3::{Shake256, Shake256Reader, digest::{ExtendableOutput, Update, XofReader}};\n"
+        "mod kernel { pub mod xof { pub(crate) trait Sponge" + trait + "}}\n"
+        "impl kernel::xof::Sponge for Shake256" + adapter + """
+#[unsafe(no_mangle)]
+pub fn verifier_shake_start() -> Shake256 {
+    <Shake256 as kernel::xof::Sponge>::empty()
+}
+#[unsafe(no_mangle)]
+pub fn verifier_shake_clone(state: &Shake256) -> Shake256 {
+    <Shake256 as kernel::xof::Sponge>::snapshot(state)
+}
+#[unsafe(no_mangle)]
+pub fn verifier_shake_finalize(state: Shake256) -> Shake256Reader {
+    <Shake256 as kernel::xof::Sponge>::reader(state)
+}
+#[unsafe(no_mangle)]
+pub fn verifier_shake_update(state: &mut Shake256, input: &[u8]) {
+    <Shake256 as kernel::xof::Sponge>::push(state, input)
+}
+#[unsafe(no_mangle)]
+pub fn verifier_shake_read(state: &mut Shake256Reader, output: &mut [u8]) {
+    <Shake256 as kernel::xof::Sponge>::read(state, output)
+}
+""")
+    ir_path = output / "callbacks.ll"
+    subprocess.run([args.rustc, "--edition=2024", "--crate-type", "lib", "-C", "opt-level=3",
+                    "--target", "x86_64-unknown-linux-gnu", "-L", f"dependency={sha3.parent}",
+                    "--extern", f"sha3={sha3}", "--emit=llvm-ir", str(source), "-o", str(ir_path)],
+                   check=True)
+    ir = ir_path.read_text()
+    alias = re.search(r"^@verifier_shake_start = .*alias void \(ptr\), ptr @(\w+)$", ir, re.MULTILINE)
+    start = instructions(ir, alias[1] if alias else "verifier_shake_start")
+    clone = instructions(ir, "verifier_shake_clone")
+    read = operations_fingerprint(callback_body(ir, "verifier_shake_read", state_result=False), {})
+    if read != READ:
+        raise SystemExit(f"SHAKE read differs from the inspected LLVM body. Inspect {ir_path}")
+    keccak = None
+    if args.keccak_rlib is not None:
+        keccak = check_keccak(ir, args.keccak_rlib.resolve(strict=True))
+    updated = update_fingerprint(ir)
+    if updated != UPDATE:
+        raise SystemExit(f"SHAKE update differs from the inspected LLVM body. Inspect {ir_path}")
+    finalized = finalizer_fingerprint(ir)
+    if finalized != FINALIZER:
+        raise SystemExit(f"SHAKE finalizer differs from the inspected LLVM body. Inspect {ir_path}")
+    if start != START or clone != CLONE:
+        raise SystemExit(f"SHAKE initialization or clone differs from the checked layout. Inspect {ir_path}")
+    linked = None
+    if args.linked_ir is not None:
+        linked = check_linked_callbacks(args.linked_ir, args.permutation_audit)
+        if args.service_fixtures is not None:
+            linked["frames"] = check_linked_frames(args.linked_ir.read_text(), args.service_fixtures)
+    proof = "interop/aeneas/sampler-callback/VerifierShakeAbsorberMemory.lean"
+    checked = subprocess.run(
+        [str(root / "scripts/in-container"), "lake", "env", "lean", "-DwarningAsError=true", "/workspace/" + proof],
+        cwd=root, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    audit = checked.stdout
+    if checked.returncode:
+        raise SystemExit(audit)
+    for name in ("initialize_exact", "clone_exact", "final_block_exact", "linked_finalizer_mix_exact",
+                 "online_init_fields", "online_clone_exact", "online_pending_bytes_exact", "online_core_zero",
+                 "linked_equality_mask_exact", "linked_registry_guard_exact", "linked_typed_envelope_exact"):
+        found = re.search(rf"'VerifierShakeAbsorberMemory\.{name}' depends on axioms: \[([^\]]*)\]", audit)
+        if found is None or set(found[1].replace(",", " ").split()) - {
+                "propext", "Classical.choice", "Quot.sound"}:
+            raise SystemExit(f"Unexpected Lean dependencies for {name}.\n{audit}")
+    (output / "manifest.json").write_text(json.dumps({
+        "start": start,
+        "clone": clone,
+        "finalizer_fingerprint": finalized,
+        "update_fingerprint": updated,
+        "read_fingerprint": read,
+        "audited_keccak": keccak,
+        "linked_verifier": linked,
+        "sha3_artifact": str(sha3),
+        "sha3_sha256": hashlib.sha256(sha3.read_bytes()).hexdigest(),
+        "ir_sha256": hashlib.sha256(ir_path.read_bytes()).hexdigest(),
+        "lean_proof_sha256": hashlib.sha256((root / proof).read_bytes()).hexdigest(),
+        "lean_audit": audit,
+    }, indent=2) + "\n")
+    print(f"Checked SHAKE initialization, clone, update, finalization and read operations in {ir_path}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+abbrev AttemptRecord := RecordedRows × OutputWords
+
+variable (dst : AuxWords)
+
+/-- An immutable snapshot of the output accompanies the record across
+the moves of the private Rust job. -/
+def runAttempt (recorded : Result (Option AttemptRecord)) : Result (Option Published) :=
+  control.attempt (guardedDriver w tmp dst id (publishRegistered w tmp idx salt)) recorded
+
+theorem runAttemptSuccess (v : RecordedRows) (out : OutputWords) (x : SharedColumn)
+    (src : SumState) (final : RetainedFinal) (issued : Published)
+    (mix : ThroughMix w tmp dst v (x,src))
+    (steps : ThroughRounds (gameDriver w tmp.mask) w src final)
+    (fees : FourSearches (gameDriver w tmp.mask) w final)
+    (sent : publishRegistered w tmp idx salt (x,final) out = ok (some issued)) :
+    runAttempt w tmp idx salt dst (ok (some (v,out))) = ok (some issued) :=
+  guardedAttemptFour w src tmp dst id (publishRegistered w tmp idx salt)
+    (ok (some (v,out))) out v x final issued rfl mix steps fees sent
+
+theorem runAttemptNone : runAttempt w tmp idx salt dst (ok none) = ok none := rfl
+
+end
+end v13_kernel

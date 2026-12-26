@@ -1,0 +1,221 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+
+theorem samePrefixExact (s pub : Slice U8) :
+    same_prefix s pub = ok (flag (s.val.take pub.val.length = pub.val)) := by
+  unfold same_prefix
+  by_cases size : pub.val.length ≤ s.val.length
+  · rw [ite_eq_right (show ¬ Slice.len pub > Slice.len s from Nat.not_lt.mpr size)]
+    let P := fun j : Fin pub.val.length => s.val[j.val]'(j.isLt.trans_le size) = pub.val[j.val]
+    have eq : s.val.take pub.val.length = pub.val ↔
+        ∀ j : Fin pub.val.length, (0#usize).val ≤ j.val → P j := by
+      constructor
+      · intro h j _
+        unfold P
+        have he := congrArg (fun l => l[j.val]?) h
+        simpa only [List.getElem?_take,ite_eq_left j.isLt,
+          List.getElem?_eq_getElem (j.isLt.trans_le size),List.getElem?_eq_getElem j.isLt,
+          Option.some.injEq] using he
+      · intro h
+        apply List.ext_getElem
+        · rw [List.length_take,Nat.min_eq_left size]
+        · intro i _ hi
+          rw [List.getElem_take]
+          exact h ⟨i,hi⟩ (Nat.zero_le _)
+    rw [eq]
+    refine walk pub.val.length (same_prefix_loop.body s pub) P ?_ ?_ ?_ 0#usize
+    · intro i h
+      simp only [same_prefix_loop.body,ite_eq_right (show ¬ i < Slice.len pub from h)]
+    · intro i h yes
+      obtain ⟨z,add,hz⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+        (by have lim := h.trans_le pub.property; change i.val + 1 ≤ _; omega))
+      unfold P at yes
+      exact ⟨z,hz,by simp only [same_prefix_loop.body,ite_eq_left (show i < Slice.len pub from h),
+        sliceAt s i (h.trans_le size),sliceAt pub i h,bind_tc_ok,yes,bne_self_eq_false,
+        Bool.false_eq_true,↓reduceIte,add]⟩
+    · intro i h no
+      unfold P at no
+      simp only [same_prefix_loop.body,ite_eq_left (show i < Slice.len pub from h),
+        sliceAt s i (h.trans_le size),sliceAt pub i h,bind_tc_ok,bne_iff_ne.mpr no,↓reduceIte]
+  · have bad : s.val.take pub.val.length ≠ pub.val := by
+      intro h
+      have len := congrArg List.length h
+      rw [List.length_take] at len
+      omega
+    rw [ite_eq_left (show Slice.len pub > Slice.len s from Nat.lt_of_not_ge size),flagNo bad]
+
+abbrev RootArray := Array (Array U8 64#usize) 4#usize
+
+theorem replayDigestExact (s : Slice U8) (size : s.val.length = 64) :
+    ∃ v, replay_digest s = ok v ∧ v.val = s.val := by
+  let h := Array.repeat 64#usize 0#u8
+  have eq : Slice.len (Array.to_slice h) = Slice.len s := by
+    apply UScalar.eq_of_val_eq
+    change h.val.length = s.val.length
+    rw [Array.length_eq,size]
+    rfl
+  refine ⟨Array.from_slice h s,?_,Array.from_slice_val h s size⟩
+  unfold h at eq ⊢
+  simp only [replay_digest,Array.to_slice_mut,lift,bind_tc_ok,core.slice.Slice.copy_from_slice,
+    ite_eq_left eq]
+
+private theorem splitDigest (s : Slice U8) (d : Digest) (tail : Input)
+    (wire : octets s.val = List.ofFn d ++ tail) :
+    ∃ a rest, core.slice.Slice.split_at s 64#usize = ok (a,rest) ∧
+      octets a.val = List.ofFn d ∧ octets rest.val = tail := by
+  have size := congrArg List.length wire
+  rw [octets,List.length_map,List.length_append,List.length_ofFn] at size
+  obtain ⟨a,r,cut,left,right⟩ := splitCursor s 64#usize (by change 64 ≤ _; omega)
+  refine ⟨a,r,cut,?_,?_⟩
+  · rw [left,octets,List.map_take]
+    change (octets s.val).take 64 = _
+    rw [wire]
+    simpa only [List.length_ofFn] using (List.take_left (l₁ := List.ofFn d) (l₂ := tail))
+  · rw [right,octets,List.map_drop]
+    change (octets s.val).drop 64 = _
+    rw [wire]
+    simpa only [List.length_ofFn] using (List.drop_left (l₁ := List.ofFn d) (l₂ := tail))
+
+private theorem copyDigest (s : Slice U8) (d : Digest) (wire : octets s.val = List.ofFn d) :
+    ∃ v, replay_digest s = ok v ∧ octets v.val = List.ofFn d := by
+  have size := congrArg List.length wire
+  rw [octets,List.length_map,List.length_ofFn] at size
+  obtain ⟨v,hit,eq⟩ := replayDigestExact s size
+  exact ⟨v,hit,by rw [eq,wire]⟩
+
+def rootOrder (v : RootArray) (rs : Roots) : Prop :=
+  v.val.map (fun x => octets x.val) =
+    [List.ofFn (rs 0),List.ofFn (rs 1),List.ofFn (rs 2),List.ofFn (rs 3)]
+
+private theorem openBlock (s pub suffix block : Slice U8) (rs : Roots)
+    (same : same_prefix s pub = ok true)
+    (cut : ∃ pre, core.slice.Slice.split_at s (Slice.len pub) = ok (pre,suffix))
+    (hit : replay_roots suffix = ok (some block)) (wire : octets block.val = rootBlock rs) :
+    ∃ v, open_replay s pub = ok (some (suffix,v)) ∧ rootOrder v rs := by
+  obtain ⟨pre,split⟩ := cut
+  obtain ⟨a,x,e0,h0,r0⟩ := splitDigest block (rs 0)
+    (List.ofFn (rs 1) ++ (List.ofFn (rs 2) ++ List.ofFn (rs 3))) wire
+  obtain ⟨b,y,e1,h1,r1⟩ := splitDigest x (rs 1) _ r0
+  obtain ⟨c,d,e2,h2,h3⟩ := splitDigest y (rs 2) _ r1
+  obtain ⟨v0,u0,g0⟩ := copyDigest a (rs 0) h0
+  obtain ⟨v1,u1,g1⟩ := copyDigest b (rs 1) h1
+  obtain ⟨v2,u2,g2⟩ := copyDigest c (rs 2) h2
+  obtain ⟨v3,u3,g3⟩ := copyDigest d (rs 3) h3
+  refine ⟨⟨[v0,v1,v2,v3],rfl⟩,?_,?_⟩
+  · simp only [open_replay,same,bind_tc_ok,ite_true,split,hit,e0,e1,e2,u0,u1,u2,u3]
+    rfl
+  · change [octets v0.val,octets v1.val,octets v2.val,octets v3.val] = _
+    rw [g0,g1,g2,g3]
+
+private theorem prefixCut (s pub : Slice U8) (same : s.val.take pub.val.length = pub.val) :
+    ∃ pre suffix, core.slice.Slice.split_at s (Slice.len pub) = ok (pre,suffix) ∧
+      octets s.val = octets pub.val ++ octets suffix.val := by
+  have len := congrArg List.length same
+  rw [List.length_take] at len
+  obtain ⟨pre,suffix,cut,_,eq⟩ := splitCursor s (Slice.len pub)
+    (by change pub.val.length ≤ _; omega)
+  refine ⟨pre,suffix,cut,?_⟩
+  have cat := List.take_append_drop pub.val.length s.val
+  rw [same] at cat
+  rw [eq,octets,octets,octets,← List.map_append]
+  exact congrArg _ cat.symm
+
+private theorem rootsTotal (s : Slice U8) : ∃ h, replay_roots s = ok h := by
+  by_cases h : Slice.len s < 301#usize
+  · exact ⟨none,by simp only [replay_roots,ite_eq_left h]⟩
+  have len : 301 ≤ s.val.length := Nat.le_of_not_lt h
+  obtain ⟨_,rest,e,_,r⟩ := splitCursor s 45#usize (by change 45 ≤ _; omega)
+  obtain ⟨a,_,f,_,_⟩ := splitCursor rest 256#usize (by rw [r,List.length_drop]; change 256 ≤ _ - 45; omega)
+  simp only [replay_roots,ite_eq_right h,validReplayExact,bind_tc_ok,e,f]
+  cases flag (∃ bs, octets s.val = TranscriptFrame.encodeMany (WhirHonestNativeFrames.splitBytes bs)) <;>
+    exact ⟨_,rfl⟩
+
+def Opened (s pub suffix : Slice U8) (v : RootArray) (rs : Roots) (bs : Input) :=
+  octets s.val = octets pub.val ++ octets suffix.val ∧
+  octets suffix.val = replayWire (rootBlock rs ++ bs) ∧ rootOrder v rs ∧
+  CursorValid suffix 301 (min (suffix.val.length - 45) 65536 - 256)
+    (suffix.val.length - 45 * ((suffix.val.length + 65580) / 65581) - 256) bs
+
+theorem openReplayTotal (s pub : Slice U8) :
+    open_replay s pub = ok none ∨
+      ∃ suffix v rs bs, open_replay s pub = ok (some (suffix,v)) ∧ Opened s pub suffix v rs bs := by
+  by_cases same : s.val.take pub.val.length = pub.val
+  · have yes := (samePrefixExact s pub).trans (congrArg Result.ok (flagYes same))
+    obtain ⟨pre,suffix,cut,cat⟩ := prefixCut s pub same
+    obtain ⟨_|head,hit⟩ := rootsTotal suffix
+    · left
+      simp only [open_replay,yes,bind_tc_ok,ite_true,cut,hit]
+    obtain ⟨rs,bs,wire,block,inv⟩ := replayRootsSound _ _ hit
+    obtain ⟨v,run,order⟩ := openBlock s pub suffix head rs yes ⟨pre,cut⟩ hit block
+    exact .inr ⟨suffix,v,rs,bs,run,cat,wire,order,inv⟩
+  · have no := (samePrefixExact s pub).trans (congrArg Result.ok (flagNo same))
+    left
+    simp only [open_replay,no,bind_tc_ok,Bool.false_eq_true,↓reduceIte]
+
+theorem openReplayComplete (s pub : Slice U8) (rs : Roots) (bs : Input)
+    (wire : octets s.val = octets pub.val ++ replayWire (rootBlock rs ++ bs)) :
+    ∃ suffix v, open_replay s pub = ok (some (suffix,v)) ∧ Opened s pub suffix v rs bs := by
+  have same : s.val.take pub.val.length = pub.val := by
+    have take := congrArg (List.take (octets pub.val).length) wire
+    rw [List.take_left,octets,octets,List.length_map,← List.map_take] at take
+    have h := congrArg (List.map replayByte) take
+    rw [List.map_map,List.map_map] at h
+    change List.map id _ = List.map id _ at h
+    simpa using h
+  have yes := (samePrefixExact s pub).trans (congrArg Result.ok (flagYes same))
+  obtain ⟨pre,suffix,cut,cat⟩ := prefixCut s pub same
+  have bytes := List.append_cancel_left (cat.symm.trans wire)
+  obtain ⟨head,hit,block⟩ := replayRootsComplete suffix rs bs bytes
+  obtain ⟨v,run,order⟩ := openBlock s pub suffix head rs yes ⟨pre,cut⟩ hit block
+  refine ⟨suffix,v,run,cat,bytes,order,cursorStart rs bs suffix ?_⟩
+  unfold replayWire rootBlock at bytes
+  rw [← bytes,octets,List.map_map]
+  change suffix.val = List.map id suffix.val
+  rw [List.map_id]
+
+open WhirHonestCompleteBinding (frames Envelope)
+open WhirHonestDecoderPublic (Plan TripleFor bound)
+open WhirAuxFork (Parent)
+open TranscriptFrame (encodeMany)
+open WhirHonestNativeFrames (splitBytes)
+
+theorem openBoundSound (p : Plan) (t : TripleFor p) (e : Envelope p t) (z : Parent)
+    (s pub suffix : Slice U8) (v : RootArray)
+    (input : octets s.val = encodeMany z.prior)
+    (expected : octets pub.val = encodeMany (frames p t e.src))
+    (accept : open_replay s pub = ok (some (suffix,v))) :
+    bound p z t ∧ ∃ rs bs, Opened s pub suffix v rs bs ∧
+      z.prior = frames p t e.src ++ splitBytes (rootBlock rs ++ bs) := by
+  rcases openReplayTotal s pub with reject|⟨r,w,rs,bs,hit,opened⟩
+  · rw [reject] at accept
+    cases accept
+  have eq := Option.some.inj (Result.ok.inj (accept.symm.trans hit))
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj eq
+  have prior : z.prior = frames p t e.src ++ splitBytes (rootBlock rs ++ bs) := by
+    apply TranscriptFrame.encodeMany_injective _ _ z.valid
+    · intro f mem
+      exact (List.mem_append.mp mem).elim (e.fits f) (WhirHonestNativeFrames.valid _ f)
+    · rw [WhirAuxFork.concat,← input,opened.1,expected,opened.2.1]
+      rfl
+  refine ⟨?_,rs,bs,opened,prior⟩
+  refine ⟨e.src,splitBytes (rootBlock rs ++ bs),e.count,?_⟩
+  rw [prior]
+  simp only [frames,List.append_assoc,List.singleton_append,WhirHonestCompleteBinding.body]
+
+theorem openBoundComplete (p : Plan) (t : TripleFor p) (e : Envelope p t) (z : Parent)
+    (s pub : Slice U8) (rs : Roots) (bs : Input)
+    (input : octets s.val = encodeMany z.prior)
+    (expected : octets pub.val = encodeMany (frames p t e.src))
+    (prior : z.prior = frames p t e.src ++ splitBytes (rootBlock rs ++ bs)) :
+    ∃ suffix v, open_replay s pub = ok (some (suffix,v)) ∧ Opened s pub suffix v rs bs := by
+  apply openReplayComplete
+  rw [input,expected,prior,WhirAuxFork.concat]
+  rfl
+
+end
+end v13_kernel

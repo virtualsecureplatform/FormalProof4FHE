@@ -38,8 +38,9 @@ measure limit. In particular no finite mean or bounded cost is assumed. -/
 theorem integral (approximants : ℕ → Measure A) (limit : Measure A) (grows : Monotone approximants)
     (sets : ∀ event, limit event = ⨆ n, approximants n event) (cost : A → ENNReal) :
     (∫⁻ outcome, cost outcome ∂limit) = ⨆ n, ∫⁻ outcome, cost outcome ∂approximants n := by
-  simp only [MeasureTheory.lintegral, simple approximants limit grows sets]
-  simp_rw [iSup_comm (ι := ℕ)]
+  have hm : Measurable cost := fun _ _ => trivial
+  simp only [MeasureTheory.lintegral_eq_iSup_eapprox_lintegral hm, simple approximants limit grows sets]
+  rw [iSup_comm]
 
 /-- Applied to actual completed approximants measures, this identifies the mean of
 the retained work observable in the countably additive unbounded law. -/

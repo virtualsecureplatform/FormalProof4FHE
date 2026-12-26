@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open WhirDynamicLocal (Packet)
+
+def bindPacket (ops : ForkOracle D) (domain : D) (t : Trusted) (p : Pair)
+    (w : World) : Result Packet := do
+  let roots := framedTrees t p w
+  let (lc,rc) ← profile_contexts
+  let some z ← groups.job ops domain ⟨lc,rc⟩ (baseArray (roots .Witness))
+    (baseArray (roots .Flags)) (baseArray (roots .Coefficients)) (baseArray (roots .Borrows))
+    | fail .panic
+  ok (packetFromGroups (publishedGroups t) z)
+
+include access in
+theorem bindPacketExact (t : Trusted) (p : Pair) :
+    bindPacket ops domain t p w = ok (cachedPacket t p w) := by
+  have call := (jobWorkExact access t p).built
+  unfold groupRoot groupHeaders at call
+  simp only [bindPacket,groupHeaderBytes,groupHeaders,rootsExact,call,bind_tc_ok,
+    packetFromGroupsExact t p _ (publishedGroupsBound t)]
+
+variable (w : World) (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob)
+
+def boundRegistry : retained.Registry Trusted Pair Packet LocalJob where
+  StoredBodyInst := recordBody w ha hg true true
+  packet_for t d p := bindPacket gameFork (tape w d) t p (tape w d)
+  pair_words p := ok (pack p)
+  entries _ := ok (verifierSlots small db)
+
+theorem boundRegistryExact :
+    boundRegistry w ha hg small db = immutableRegistry w ha hg small db := by
+  unfold boundRegistry immutableRegistry
+  congr 1
+  funext t d p
+  exact bindPacketExact (gameForkExact _) t p
+
+def boundTyped := Backend.Blanket offerView (boundRegistry w ha hg small db)
+def boundBytes := BackendTPDSubmitted.Blanket (boundRegistry w ha hg small db)
+
+theorem boundTypedExact :
+    boundTyped w ha hg small db = preparedBackend w ha hg small db := by
+  rw [boundTyped,boundRegistryExact]
+  exact typedBackendExact w ha hg small db
+
+theorem boundBytesExact :
+    boundBytes w ha hg small db = wireBackend w ha hg small db := by
+  rw [boundBytes,boundRegistryExact]
+  exact wireBackendExact w ha hg small db
+
+end
+end v13_kernel

@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeTranscript (utf8)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirAuxFork (Parent)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux profile)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirInstanceFrame (payload)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar)
+open WhirSharedSumcheck (etaTag)
+
+variable (par : Parent) (f : ForkFinish)
+local notation "Commit" => commits aux par
+local notation "Rows" => groups Commit
+local notation "Vals" => (arrayRep 4#usize scalarRep)
+private def instanceLabel := Array.make 34#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,115#u8,104#u8,97#u8,114#u8,101#u8,
+  100#u8,32#u8,109#u8,117#u8,108#u8,116#u8,105#u8,45#u8,114#u8,111#u8,
+  111#u8,116#u8,32#u8,105#u8,110#u8,115#u8,116#u8,97#u8,110#u8,99#u8,
+  101#u8,32#u8,118#u8,50#u8]
+private def hiddenLabel := Array.make 22#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,115#u8,104#u8,97#u8,114#u8,101#u8,
+  100#u8,32#u8,90#u8,75#u8,32#u8,109#u8,97#u8,115#u8,107#u8,32#u8,
+  118#u8,49#u8]
+private def instanceEtaLabel := Array.make 29#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,115#u8,104#u8,97#u8,114#u8,101#u8,
+  100#u8,32#u8,109#u8,117#u8,108#u8,116#u8,105#u8,45#u8,114#u8,111#u8,
+  111#u8,116#u8,32#u8,101#u8,116#u8,97#u8,32#u8,118#u8,49#u8]
+
+def framedInstance (x : Square) (root : Digest) (q : Four) : WhirSharedPath.Instance :=
+  ⟨Commit,Rows,(Vals).read x,root,scalarRep.read q⟩
+
+theorem instanceFrames (x : Square) (root : Digest) (q : Four)
+    (h : FinishMatch f par.fields) :
+    ∃ p frame init hidden mask,
+      instance_payload f x = ok p ∧
+      stage_frame instanceLabel (Vec.deref p) = ok frame ∧
+      emit_block (Vec.new U8) (baseArray root) = ok init ∧
+      ArrayU644.Insts.V13_kernelStageWrite.write_stage q init = ok hidden ∧
+      stage_frame hiddenLabel (Vec.deref hidden) = ok mask ∧
+      frame.val.length = 772 ∧ mask.val.length = 136 ∧
+      octets frame.val ++ octets mask.val =
+        WhirSharedPath.suffix (framedInstance par x root q) := by
+  obtain ⟨p,exec,eq,len⟩ := instancePayloadExact par f x h
+  obtain ⟨frame,make,data,size⟩ := stageFrameExact instanceLabel (Vec.deref p)
+    (by change 17 + 34 + p.val.length ≤ _; rw [len]; scalar_tac)
+  change frame.val.length = 17+34+p.val.length at size
+  obtain ⟨init,made,prior⟩ := (emitBlockExact (baseArray root)).2 (Vec.new U8)
+    (by change 0 + 64 ≤ _; scalar_tac)
+  change octets init.val = octets (baseArray root).val at prior
+  rw [baseArrayExact] at prior
+  have width := congrArg List.length prior
+  rw [octets,List.length_map,List.length_ofFn] at width
+  obtain ⟨hidden,write,claim⟩ := (gateScalarBytes q).2 init (by rw [width]; scalar_tac)
+  have n := congrArg List.length claim
+  rw [octets,List.length_map,List.length_append,prior,List.length_ofFn] at n
+  erw [(gateScalarBytes q).1] at n
+  obtain ⟨mask,drawn,last,sm⟩ := stageFrameExact hiddenLabel (Vec.deref hidden)
+    (by change 17 + 22 + hidden.val.length ≤ _; rw [n]; scalar_tac)
+  change mask.val.length = 17+22+hidden.val.length at sm
+  refine ⟨p,frame,init,hidden,mask,exec,make,made,write,drawn,by omega,by omega,?_⟩
+  rw [data,last]
+  change TranscriptFrame.encode ⟨1,_,octets p.val⟩ ++
+    TranscriptFrame.encode ⟨1,_,octets hidden.val⟩ = _
+  rw [eq,claim,prior]
+  rfl
+
+end
+end v13_kernel

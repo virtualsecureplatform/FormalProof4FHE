@@ -1,0 +1,538 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open WhirMultiProof (Quartic)
+open WhirGateWire (scalar scalar_size)
+open WhirMainStages (tailCodec tailTag)
+open WhirVeilOffsets (otpTag)
+open Aeneas.Std.alloc.vec (Vec)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+noncomputable section
+
+def VeilValues (w : VeilWords) (otp : Quartic) (tail : Fin 228 → Quartic) :=
+  w.otp.val.map UScalar.val = List.ofFn (fun i => (otp i).val) ∧
+  StageVec 228 w.tail fun i row => row.val.map UScalar.val = List.ofFn (fun j => (tail i j).val)
+
+theorem veilWordsChecked (otp : Four) (tail : Vec Four) :
+    VeilWords.new otp tail = ok (if tail.val.length = 228 then some ⟨otp,tail⟩ else none) := by
+  have eq : tail.len = 228#usize ↔ tail.val.length = 228 :=
+    ⟨fun h => congrArg (fun x : Usize => x.val) h, fun h => UScalar.eq_of_val_eq h⟩
+  simp only [VeilWords.new,bne_iff_ne,ne_eq,eq,ite_not]
+  split <;> rfl
+
+private def veilOtpLabel := Array.make 38#usize [
+  76#u8,105#u8,102#u8,116#u8,87#u8,72#u8,73#u8,82#u8,32#u8,86#u8,
+  69#u8,73#u8,76#u8,32#u8,90#u8,75#u8,32#u8,98#u8,108#u8,105#u8,
+  110#u8,100#u8,101#u8,100#u8,32#u8,121#u8,95#u8,101#u8,118#u8,97#u8,
+  108#u8,95#u8,111#u8,116#u8,112#u8,32#u8,118#u8,49#u8]
+
+private def veilTailLabel := Array.make 33#usize [
+  76#u8,105#u8,102#u8,116#u8,87#u8,72#u8,73#u8,82#u8,32#u8,86#u8,
+  69#u8,73#u8,76#u8,32#u8,90#u8,75#u8,32#u8,99#u8,111#u8,109#u8,
+  98#u8,105#u8,110#u8,101#u8,100#u8,32#u8,116#u8,97#u8,105#u8,108#u8,
+  32#u8,118#u8,49#u8]
+
+private theorem veilTailSize (x : Fin 228 → Quartic) : (tailCodec.write x).length = 7525 := by
+  change (NativeUsizeMessage.encode 228 ++ (List.ofFn (scalar ∘ x)).flatten).length = _
+  rw [List.length_append,← List.map_ofFn (f := x) (g := scalar),← List.flatMap_def]
+  have size := WhirMultiProof.array_len scalar scalar_size x
+  rw [WhirMultiProof.array] at size
+  rw [size]
+  rfl
+
+theorem veilSuffixExact (w : VeilWords) (otp : Quartic) (tail : Fin 228 → Quartic)
+    (values : VeilValues w otp tail) :
+    ∃ out, VeilWords.suffix w = ok out ∧ octets out.val = WhirVeilOffsets.suffix otp tail ∧
+      out.val.length = 7663 := by
+  obtain ⟨ho,len,each⟩ := values
+  have write : Emits ((V13_kernelStageWrite ArrayU644.Insts.V13_kernelStageWrite).write_stage
+      w.tail) (tailCodec.write tail) :=
+    vectorWriter _ _ 228 (fun _ => WhirStageWire.ext) tail ⟨len,fun i => extWriter _ _ (each i)⟩
+  have enough : 7663 ≤ Usize.max := by scalar_tac
+  obtain ⟨x,rx,bx⟩ := (extWriter w.otp otp ho).2 (Vec.new U8)
+    (by rw [scalar_size]; change 0 + 33 ≤ _; omega)
+  obtain ⟨y,ry,by'⟩ := write.2 (Vec.new U8)
+    (by rw [veilTailSize]; change 0 + 7525 ≤ _; omega)
+  change V13_kernelStageWrite.write_stage ArrayU644.Insts.V13_kernelStageWrite w.tail
+    (Vec.new U8) = ok y at ry
+  change octets x.val = scalar otp at bx
+  change octets y.val = tailCodec.write tail at by'
+  have lx := congrArg List.length bx
+  have ly := congrArg List.length by'
+  rw [octets,List.length_map,scalar_size] at lx
+  rw [octets,List.length_map,veilTailSize] at ly
+  obtain ⟨a,ra,ea,la⟩ := stageFrameExact veilOtpLabel (Vec.deref x)
+    (by change 17 + 38 + x.val.length ≤ _; omega)
+  obtain ⟨b,rb,eb,lb⟩ := stageFrameExact veilTailLabel (Vec.deref y)
+    (by change 17 + 33 + y.val.length ≤ _; omega)
+  change a.val.length = 17 + 38 + x.val.length at la
+  change b.val.length = 17 + 33 + y.val.length at lb
+  obtain ⟨out,add,joined⟩ := appendCursor a (Vec.deref b)
+    (by change a.val.length + b.val.length ≤ _; omega)
+  change out.val = a.val ++ b.val at joined
+  refine ⟨out,?_,?_,by rw [joined,List.length_append]; omega⟩
+  · unfold veilOtpLabel at ra
+    unfold veilTailLabel at rb
+    simp only [VeilWords.suffix,rx,ry,bind_tc_ok,ra,rb,add]
+  · change octets a.val = TranscriptFrame.encode ⟨1,octets veilOtpLabel.val,octets x.val⟩ at ea
+    change octets b.val = TranscriptFrame.encode ⟨1,octets veilTailLabel.val,octets y.val⟩ at eb
+    rw [bx,show octets veilOtpLabel.val = otpTag by decide +kernel] at ea
+    rw [by',show octets veilTailLabel.val = tailTag by decide +kernel] at eb
+    rw [joined,octets,List.map_append]
+    exact congrArg₂ (· ++ ·) ea eb
+
+open WhirGoldFour (K)
+open WhirGamma (firstTag secondTag)
+open WhirRowSearch (multiLabel)
+open WhirLiftPhysical (tag)
+open WhirStageTrial (betaTag)
+open StagePlan.Insts (V13_kernelDrawPlan)
+
+abbrev VeilFunction := List K → Quartic × (Fin 228 → Quartic)
+def veilBytes (f : VeilFunction) (xs : List K) :=
+  WhirVeilOffsets.suffix (f xs).1 (f xs).2
+
+def veilRows (f : VeilFunction) : ℕ → Input → List K → DrawTree
+  | 0, middle, xs => .ask (middle ++ veilBytes f xs) firstTag (fun _ =>
+      .ask [] secondTag (fun _ => .done))
+  | n+1, middle, xs => .ask middle multiLabel (fun z => veilRows f n [] (xs ++ [z]))
+
+def veilTree (f : VeilFunction) (row cross middle : Input) (n : ℕ) : DrawTree :=
+  .ask row tag (fun x => .ask cross betaTag (fun y => veilRows f n middle [x,y]))
+
+theorem veilDepth (f : VeilFunction) (row cross middle : Input) (n : ℕ) :
+    DrawDepth (veilTree f row cross middle n) (n+4) := by
+  suffices h : ∀ xs, DrawDepth (veilRows f n middle xs) (n+2) from
+    .ask fun x => .ask fun y => h [x,y]
+  induction n generalizing middle with
+  | zero => exact fun _ => .ask fun _ => .ask fun _ => .done
+  | succ n ih => exact fun _ => .ask fun _ => ih [] _
+
+variable {S : Type} (m : VeilSource S) (s : S) (f : VeilFunction)
+
+def VeilComputation (n : ℕ) :=
+  ∀ xs : Vec (Vec U64), xs.val.length = n+2 → (∀ row ∈ xs.val, rowValid row) →
+    ∃ w, m.finish s (Vec.deref xs) = ok w ∧
+      VeilValues w (f (foldWords xs)).1 (f (foldWords xs)).2
+
+local notation "machine" => VeilPlan.Insts.V13_kernelDrawPlan m
+
+private theorem veilAsk (before chosen after : StagePlan) (xs : Vec (Vec U64))
+    (extra : Vec U8) (label : Input) (tail : K → DrawTree) (n bytes : ℕ)
+    (issue : ∃ v, V13_kernelDrawPlan.next chosen (Vec.deref xs) = ok (some (after,extra,v)) ∧
+      octets v.val = label)
+    (route : ∀ v, V13_kernelDrawPlan.next chosen (Vec.deref xs) = ok (some (after,extra,v)) →
+      (machine).next ⟨before,s⟩ (Vec.deref xs) = ok (some (⟨after,s⟩,extra,v)))
+    (go : ∀ row : Vec U64, rowValid row → ∀ ys : Vec (Vec U64), ys.val = xs.val ++ [row] →
+      DrawModel machine ⟨after,s⟩ ys (tail (coordinates row)) n bytes) :
+    DrawModel machine ⟨before,s⟩ xs (.ask (octets extra.val) label tail) (n+1)
+      (extra.val.length + 1296 + 2 * label.length + bytes) := by
+  obtain ⟨v,run,rfl⟩ := issue
+  rw [show (octets v.val).length = v.val.length by rw [octets,List.length_map]]
+  exact .ask (route v run) go
+
+private theorem veilSecond (xs : Vec (Vec U64)) :
+    DrawModel machine ⟨.Second,s⟩ xs (.ask [] secondTag (fun _ => .done)) 1 1362 := by
+  have len : secondTag.length = 33 := by decide +kernel
+  rw [show 1362 = (Vec.new U8).val.length + 1296 + 2 * secondTag.length + 0 by rw [len]; rfl]
+  refine veilAsk m s .Second .Second .Done xs (Vec.new U8) secondTag _ 0 0 ?_ ?_
+    (fun _ _ _ _ => .done rfl)
+  · simp only [V13_kernelDrawPlan.next]
+    apply emitTag
+    decide +kernel
+  · intro v h
+    simp only [VeilPlan.Insts.V13_kernelDrawPlan.next,
+      bind_tc_ok,h]
+
+private theorem veilRowsModel {r : ℕ} (compute : VeilComputation m s f r)
+    (middle : Vec U8) (space : middle.val.length + 7663 ≤ Usize.max)
+    (n : ℕ) (k : Usize) (eq : k.val = n) (xs : Vec (Vec U64))
+    (count : xs.val.length+n = r+2) (valid : ∀ row ∈ xs.val, rowValid row) :
+    DrawModel machine ⟨.Rows middle (Vec.new U8) k,s⟩ xs
+      (veilRows f n (octets middle.val) (foldWords xs)) (n+2)
+      (middle.val.length + 7663 + 2708 + 1356*n) := by
+  induction n generalizing k xs middle with
+  | zero =>
+    have zero : k = 0#usize := UScalar.eq_of_val_eq eq
+    subst k
+    obtain ⟨w,finish,values⟩ := compute xs count valid
+    obtain ⟨suffix,run,bytes,len⟩ := veilSuffixExact w _ _ values
+    change octets suffix.val = veilBytes f (foldWords xs) at bytes
+    obtain ⟨v,add,join⟩ := appendCursor middle (Vec.deref suffix)
+      (by change middle.val.length + suffix.val.length ≤ _; omega)
+    change v.val = middle.val ++ suffix.val at join
+    have append : octets v.val = octets middle.val ++ veilBytes f (foldWords xs) := by
+      rw [join,← bytes]; exact List.map_append
+    rw [veilRows,← append,show middle.val.length + 7663 + 2708 + 1356*0 =
+      v.val.length + 1296 + 2 * firstTag.length + 1362 by
+        rw [join,List.length_append,len,show firstTag.length = 25 by decide +kernel]]
+    refine veilAsk m s _ (.Rows middle suffix 0#usize) .Second xs v firstTag _ 1 1362 ?_ ?_
+      (fun _ _ ys _ => veilSecond m s ys)
+    · simp only [V13_kernelDrawPlan.next,↓reduceIte,add,bind_tc_ok]
+      apply emitTag
+      decide +kernel
+    · intro z h
+      simp only [VeilPlan.Insts.V13_kernelDrawPlan.next,
+        show (0#usize).val = 0 by rfl,finish,bind_tc_ok,run,h]
+  | succ n ih =>
+    have ne : k ≠ 0#usize := fun h => by rw [h] at eq; change 0 = _ at eq; omega
+    obtain ⟨d,dec,sub,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := k) (y := 1#usize)
+      (by change 1 ≤ k.val; omega))
+    change d.val = k.val - 1 at sub
+    let empty := Vec.new U8
+    have len : empty.val.length = 0 := rfl
+    rw [veilRows,show middle.val.length + 7663 + 2708 + 1356*(n+1) =
+      middle.val.length + 1296 + 2 * multiLabel.length +
+        (empty.val.length + 7663 + 2708 + 1356*n) by
+          rw [len,show multiLabel.length = 30 by decide +kernel]; omega]
+    refine veilAsk m s _ (.Rows middle empty k) (.Rows empty empty d) xs middle multiLabel _
+      (n+2) _ ?_ ?_ ?_
+    · simp only [V13_kernelDrawPlan.next,ne,↓reduceIte,dec,bind_tc_ok]
+      apply emitTag
+      decide +kernel
+    · intro z h
+      dsimp only [empty] at h ⊢
+      simp only [VeilPlan.Insts.V13_kernelDrawPlan.next,eq,
+        bind_tc_ok,h]
+    · intro x hx ys hy
+      have step : foldWords ys = foldWords xs ++ [coordinates x] := by
+        simp only [foldWords,hy,List.map_append,List.map_singleton,coordinates]
+      rw [← step]
+      refine ih empty (by omega) d (by omega) ys
+        (by rw [hy,List.length_append,List.length_singleton]; omega) ?_
+      intro row hr
+      rw [hy,List.mem_append,List.mem_singleton] at hr
+      exact hr.elim (valid row) (fun e => e.symm ▸ hx)
+
+theorem veilModel (row cross middle : Vec U8) (k : Usize)
+    (space : middle.val.length + 7663 ≤ Usize.max) (compute : VeilComputation m s f k.val) :
+    DrawModel machine ⟨.Gamma row cross middle (Vec.new U8) k,s⟩ (Vec.new _)
+      (veilTree f (octets row.val) (octets cross.val) (octets middle.val) k.val)
+      (k.val+4)
+      (row.val.length + cross.val.length + middle.val.length + 13081 + 1356*k.val) := by
+  let empty := Vec.new U8
+  unfold veilTree
+  rw [show row.val.length + cross.val.length + middle.val.length + 13081 + 1356*k.val =
+    row.val.length + 1296 + 2 * tag.length +
+      (cross.val.length + 1296 + 2 * betaTag.length +
+        (middle.val.length + 7663 + 2708 + 1356*k.val)) by
+          rw [show tag.length = 28 by decide +kernel,show betaTag.length = 31 by decide +kernel]
+          omega]
+  refine veilAsk m s _ (.Gamma row cross middle empty k) (.Beta cross middle empty k)
+    _ row tag _ (k.val+3) _ ?_ ?_ ?_
+  · simp only [V13_kernelDrawPlan.next]
+    apply emitTag
+    decide +kernel
+  · intro v h
+    dsimp only [empty] at h ⊢
+    simp only [VeilPlan.Insts.V13_kernelDrawPlan.next,
+      bind_tc_ok,h]
+  intro x hx ys hy
+  refine veilAsk m s _ (.Beta cross middle empty k) (.Rows middle empty k)
+    ys cross betaTag _ (k.val+2) _ ?_ ?_ ?_
+  · simp only [V13_kernelDrawPlan.next]
+    apply emitTag
+    decide +kernel
+  · intro v h
+    dsimp only [empty] at h ⊢
+    simp only [VeilPlan.Insts.V13_kernelDrawPlan.next,
+      bind_tc_ok,h]
+  intro y hy' zs hz
+  have pair : zs.val = [x,y] := by rw [hz,hy]; rfl
+  have history : foldWords zs = [coordinates x,coordinates y] := by rw [foldWords,pair]; rfl
+  rw [← history]
+  refine veilRowsModel m s f compute middle space _ k rfl zs (by rw [pair]; simp [Nat.add_comm]) ?_
+  intro a ha
+  simp only [pair,List.mem_cons,List.not_mem_nil,or_false] at ha
+  rcases ha with rfl|rfl
+  · exact hx
+  · exact hy'
+
+open NativeRootMessage (Digest)
+open WhirForkExecution (Series)
+open WhirStageExecution (coefficients)
+
+private def veilResult (pr : Digest) (fuel : ℕ) (f : VeilFunction) (xs : List K)
+    {n : ℕ} : Option (Series n) → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some t => OracleProgram.bind (WhirForkExecution.scalar pr fuel firstTag (t.post ++ veilBytes f (xs ++ List.ofFn t.xs))) fun
+    | none => .pure none
+    | some x => OracleProgram.bind (WhirForkExecution.scalar pr fuel secondTag x.1) fun
+      | none => .pure none
+      | some y => .pure (some (y.1,xs ++ List.ofFn t.xs ++ [x.2,y.2]))
+
+private theorem veilRowsExact (pr : Digest) (fuel n : ℕ) (f : VeilFunction) (middle pre : Input) (xs : List K) :
+    OracleProgram.bind (coefficients pr fuel n (pre ++ middle)) (veilResult pr fuel f xs) =
+      drawProgram pr fuel (veilRows f n middle xs) pre xs := by
+  induction n generalizing middle pre xs with
+  | zero =>
+    simp only [coefficients,veilRows,drawProgram,OracleProgram.bind,veilResult,
+      List.append_assoc,List.append_nil,List.ofFn_zero,List.singleton_append]
+    congr 1
+    funext a
+    cases a with
+    | none => rfl
+    | some x =>
+      dsimp only
+      congr 1
+      funext y
+      cases y <;> rfl
+  | succ n ih =>
+    rw [coefficients,WhirForkExecution.next,seqAssoc,veilRows,drawProgram]
+    congr 1
+    funext a
+    cases a with
+    | none => rfl
+    | some x =>
+      dsimp only
+      have h := ih [] x.1 (xs ++ [x.2])
+      rw [List.append_nil] at h
+      rw [WhirForkExecution.next,seqAssoc,← h]
+      congr 1
+      funext t
+      cases t with
+      | none => rfl
+      | some t =>
+        simp only [OracleProgram.bind,veilResult,List.ofFn_succ,Fin.cons_zero,Fin.cons_succ,
+          List.append_assoc,List.singleton_append]
+
+
+
+open WhirHonestNativeBook (Allocation shape cfg input)
+open WhirHonestStageSampler (generate Plan rhs)
+open WhirHonestNativeBlinding (Blinding tails)
+open WhirJointSource (Values)
+open WhirOtp (Memory)
+variable {r : ℕ} (a : Allocation r) (q : WhirStageRows.Query 0) (src : Values r)
+    (mem : Memory) (blind : Blinding r) (head : Input)
+
+def veilCfg := {cfg a q with headBytes := head.length}
+
+def veilInput : Plan (veilCfg a q head) :=
+  ⟨(input a q src).src,head,fun _ _ => [],WhirHonestNativeBlinding.suffix blind,
+    rfl,fun _ _ => rfl⟩
+
+def veilAnswer : Option (WhirStageReader.Message (veilCfg a q head)) → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some msg => stageAnswer (some msg.out)
+
+def installedVeil : VeilFunction
+  | x :: y :: zs =>
+    let t : Series r := ⟨[],fun i => zs[i.val]?.getD 0⟩
+    let z := rhs (veilCfg a q head) mem (veilInput a q src blind head) x y t
+    (WhirClaimWords.encode z (fun _ => false),
+      WhirHonestNativeVeil.wire t.xs blind.tail (tails blind))
+  | _ => (0,0)
+
+theorem installedVeilExact (x y : K) (t : Series r) :
+    veilBytes (installedVeil a q src mem blind head) (x :: y :: List.ofFn t.xs) =
+      WhirHonestNativeBlinding.suffix blind x y t
+        (rhs (veilCfg a q head) mem (veilInput a q src blind head) x y t) := by
+  have eq : (fun i : Fin r => (List.ofFn t.xs)[i.val]?.getD 0) = t.xs := by
+    funext i
+    rw [List.getElem?_ofFn,dite_eq_left i.isLt,Option.getD_some]
+  simp only [veilBytes,installedVeil,eq]
+  rfl
+
+theorem veilProgramExact (pr : Digest) (fuel : ℕ) :
+    OracleProgram.bind (generate (veilCfg a q head) pr fuel mem (veilInput a q src blind head))
+      (veilAnswer a q head) =
+    drawProgram pr fuel (veilTree (installedVeil a q src mem blind head)
+      (WhirStageWire.rowFrame (shape a) (nativeValues a q src mem))
+      (WhirStageWire.crossFrame (shape a) (nativeCross a)) [] r) head [] := by
+  rw [generate,WhirForkExecution.next,seqAssoc,veilTree,drawProgram]
+  congr 1
+  funext x
+  cases x with
+  | none => rfl
+  | some x =>
+    dsimp only
+    have e := uniqueCross a (WhirHonestPayload.cross (veilCfg a q head).book
+      (veilInput a q src blind head).src mem x.2)
+    erw [e]
+    rw [WhirForkExecution.next,seqAssoc,drawProgram]
+    congr 1
+    funext y
+    cases y with
+    | none => rfl
+    | some y =>
+      dsimp only
+      simp only [List.nil_append,List.singleton_append]
+      rw [WhirForkExecution.next,seqAssoc,← veilRowsExact]
+      congr 1
+      funext t
+      cases t with
+      | none => rfl
+      | some t =>
+        dsimp only
+        rw [WhirForkExecution.next,seqAssoc,veilResult]
+        simp only [List.nil_append,List.cons_append,installedVeilExact]
+        congr 1
+        funext z
+        cases z with
+        | none => rfl
+        | some z =>
+          dsimp only
+          rw [WhirForkExecution.next,seqAssoc]
+          congr 1
+          funext last
+          cases last <;> rfl
+
+def VeilReplay (v : Vec U8) (run : Result StagePlan) (bytes : ℕ) : Prop :=
+  ∀ (B : Type) (pr : Digest) (descriptor : Array U8 1158#usize),
+    octets descriptor.val = scalarPrefix →
+    ∀ fuel : Usize, 34 + 8 * fuel.val ≤ Usize.max →
+    ∀ (alloc : AnswerBuffer B) (reliable : Bool), Reservations alloc reliable →
+    ∀ (wire pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+      (bs : Input), Opened wire pub suffix roots rs bs → ∀ (buf : B) (b : U64),
+    let p := OracleProgram.bind (generate (veilCfg a q (octets v.val)) pr fuel.val mem
+      (veilInput a q src blind (octets v.val))) (veilAnswer a q (octets v.val))
+    ∃ base plan cursor out left, run = ok base ∧ VeilPlan.new m base s = ok (some plan) ∧
+      scalar_chain machine descriptor v fuel plan = ok cursor ∧
+      replay_payload (chainCollector machine) alloc suffix buf cursor b = ok (out,left) ∧
+      (∃ (payload : Payload B) (vs : List (Vec U8)), payload.Valid bs ∧
+        ReplayCopies (chainCollector machine) alloc cursor payload b out left vs ∧
+        vs.length ≤ b.val - left.val ∧
+        (vs.map fun v => v.val.length).sum + vs.length ≤ bs.length + (r+4) * (fuel.val + 3) ∧
+        (out ≠ none → (vs.map fun v => v.val.length).sum = bs.length ∧
+          vs.length = b.val - left.val)) ∧
+      (∀ x, out = some x → FoldShape (v.val.length+bytes,r+4) x) ∧
+      left.val ≤ b.val ∧ b.val - left.val ≤ (r+4) * (fuel.val + 3) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map foldAnswer,left) ∧
+        left.val = b.val - replayWork p bs)
+
+
+private theorem veilNativeReplay {N H : Usize} (v : Vec U8) (w : Array U64 N)
+    (words : NativeWords a w (nativeValues a q src mem)) (header : Array U8 H) (k : Usize)
+    (count : k.val = r) (hdr : octets header.val = nativeHeader a)
+    (bytes : ℕ) (size : H.val + N.val*8 + 50 + 13081 + 1356*r = bytes)
+    (fit : v.val.length + bytes ≤ Usize.max)
+    (compute : VeilComputation m s (installedVeil a q src mem blind (octets v.val)) r) :
+    VeilReplay m s a q src mem blind v (native_stage w header k) bytes := by
+  obtain ⟨row,cross,plan,er,ec,lr,lc⟩ :=
+    nativePlan a w _ words header k hdr (by omega)
+  intro B pr descriptor desc fuel space alloc reliable reservations wire pub suffix roots rs bs opened buf b
+  have total : row.val.length + cross.val.length + (Vec.new U8).val.length +
+      13081 + 1356*k.val = bytes := by
+    rw [show (Vec.new U8).val.length = 0 by rfl]
+    omega
+  have model := veilModel m s (installedVeil a q src mem blind (octets v.val)) row cross (Vec.new U8) k
+    (by change 0+7663 ≤ Usize.max; scalar_tac) (by rw [count]; exact compute)
+  rw [total,er,ec,count] at model
+  have h := drawReplay (m := machine) pr descriptor desc v fuel _ _ _ _ model (veilDepth _ _ _ _ _)
+    fit (by omega) space alloc reliable reservations wire pub suffix roots rs bs opened buf b
+  dsimp only at h ⊢
+  rw [veilProgramExact]
+  obtain ⟨cursor,out,left,init,run,shapeOk,le,cost,exactRun⟩ := h
+  obtain ⟨payload,vs,valid,copies,limit,num,_,full⟩ :=
+    openedCopyBudget _ alloc reliable reservations wire pub suffix roots rs bs opened buf cursor b
+      out left run
+  exact ⟨_,_,cursor,out,left,plan,rfl,init,run,⟨payload,vs,valid,copies,num,
+    Nat.add_le_add limit (num.trans cost),full⟩,shapeOk,le,cost,exactRun⟩
+
+theorem veilRotationReplay (q : WhirStageRows.Query 0) (src : Values 186)
+    (mem : Memory) (blind : Blinding 186) (v : Vec U8)
+    (folded pads : Array U64 744#usize)
+    (lanes : FoldedLanes q src folded) (otp : StagePads WhirHonestNativeBook.left mem pads)
+    (fit : v.val.length + 271352 ≤ Usize.max)
+    (compute : VeilComputation m s (installedVeil WhirHonestNativeBook.left q src mem blind
+      (octets v.val)) 186) :
+    VeilReplay m s WhirHonestNativeBook.left q src mem blind v
+      (masked_rotation_stage folded pads) 271352 := by
+  obtain ⟨w,run,_,words⟩ :=
+    maskedNativeWords WhirHonestNativeBook.left q src mem folded pads rfl lanes otp
+  simp only [masked_rotation_stage,run,bind_tc_ok]
+  unfold rotation_stage
+  exact veilNativeReplay m s _ q src mem blind v w words _ _ rfl (by decide +kernel) _ rfl fit compute
+
+theorem veilSwitchingReplay (q : WhirStageRows.Query 0) (src : Values 25)
+    (mem : Memory) (blind : Blinding 25) (v : Vec U8)
+    (folded pads : Array U64 100#usize)
+    (lanes : FoldedLanes q src folded) (otp : StagePads WhirHonestNativeBook.right mem pads)
+    (fit : v.val.length + 47882 ≤ Usize.max)
+    (compute : VeilComputation m s (installedVeil WhirHonestNativeBook.right q src mem blind
+      (octets v.val)) 25) :
+    VeilReplay m s WhirHonestNativeBook.right q src mem blind v
+      (masked_switching_stage folded pads) 47882 := by
+  obtain ⟨w,run,_,words⟩ :=
+    maskedNativeWords WhirHonestNativeBook.right q src mem folded pads rfl lanes otp
+  simp only [masked_switching_stage,run,bind_tc_ok]
+  unfold switching_stage
+  exact veilNativeReplay m s _ q src mem blind v w words _ _ rfl (by decide +kernel) _ rfl fit compute
+
+
+def veilRowPad (gamma : K) (i : Fin r) :=
+  ∑ j : Fin 4, mem (a.off + i.val*4+j.val) • gamma^j.val
+
+def veilOtp (gamma : K) (t : Fin r → K) :=
+  WhirOtp.pad mem (a.off+r*4) + ∑ i, t i * veilRowPad a mem gamma i
+
+theorem veilRhsExact (x y : K) (t : Series r) :
+    rhs (veilCfg a q head) mem (veilInput a q src blind head) x y t = veilOtp a mem x t.xs := by
+  simp only [rhs,WhirStageAllocation.mask,WhirOtp.eval_wire,veilOtp]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro i _
+  congr 1
+  simp only [WhirOtp.rowPad,dite_eq_left i.isLt]
+  simp only [veilCfg,WhirHonestNativeBook.cfg,WhirHonestNativeBook.book,WhirStageWire.claim,
+    Sum.elim_inl,WhirStageRows.queried,WhirOtp.eval_joined,veilRowPad]
+  erw [Fin.sum_univ_one,Fin.val_zero,pow_zero,one_mul]
+  apply Finset.sum_congr rfl
+  intro j _
+  simp only [WhirOtp.eval,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil,add_zero]
+  fin_cases j <;> rfl
+
+theorem installedVeilFormula (x y : K) (t : Fin r → K) :
+    installedVeil a q src mem blind head (x :: y :: List.ofFn t) =
+      (WhirClaimWords.encode (veilOtp a mem x t) (fun _ => false),
+        WhirHonestNativeVeil.wire t blind.tail (tails blind)) := by
+  have eq : (fun i : Fin r => (List.ofFn t)[i.val]?.getD 0) = t := by
+    funext i
+    rw [List.getElem?_ofFn,dite_eq_left i.isLt,Option.getD_some]
+  simp only [installedVeil,eq,veilRhsExact]
+
+
+open WhirConcreteV13Protocol (Pads Pair job)
+
+theorem veilRotationTail (coins : Pads) (xy : Pair) (t : Fin 186 → K) (k : Fin 228) :
+    let b := WhirHonestNativePairedSetup.mask (job coins xy).m (job coins xy).tail
+    WhirHonestNativeVeil.wire t b.tail (tails b) k =
+      WhirClaimWords.encode (WhirOtp.pad (coins 4) (4*k.val)) (fun _ => false) := by
+  simp [WhirHonestNativeVeil.wire,WhirHonestNativeVeil.coeff,tails,
+    WhirHonestNativePairedSetup.mask,WhirPulled.lift,job]
+
+theorem veilSwitchingTail (coins : Pads) (xy : Pair) (t : Fin 25 → K) (k : Fin 228) :
+    WhirHonestNativeVeil.wire t (job coins xy).u.tail (tails (job coins xy).u) k =
+      WhirClaimWords.encode (WhirOtp.pad (coins 6) (4*k.val) +
+        ∑ j, t j * WhirPulled.lift (coins 7 (j.val*228+k.val))) (fun _ => false) := rfl
+
+
+/-- Reduce the callback obligation to the two arithmetic outputs on exactly
+one gamma, one beta and r row challenges. -/
+theorem veilFromArithmetic (tail : (Fin r → K) → Fin 228 → Quartic)
+    (tailSpec : ∀ t k, WhirHonestNativeVeil.wire t blind.tail (tails blind) k = tail t k)
+    (run : ∀ xs : Vec (Vec U64), (∀ row ∈ xs.val, rowValid row) →
+      ∀ (x y : K) (t : Fin r → K), foldWords xs = x :: y :: List.ofFn t →
+        ∃ w, m.finish s (Vec.deref xs) = ok w ∧
+          VeilValues w (WhirClaimWords.encode (veilOtp a mem x t) (fun _ => false)) (tail t)) :
+    VeilComputation m s (installedVeil a q src mem blind head) r := by
+  intro xs len valid
+  have size : (foldWords xs).length = r+2 := by rw [foldWords,List.length_map,len]
+  obtain ⟨x,y,t,h⟩ : ∃ (x y : K) (t : Fin r → K), foldWords xs = x :: y :: List.ofFn t := by
+    cases e : foldWords xs with
+    | nil => simp [e] at size
+    | cons x rest =>
+      cases rest with
+      | nil => simp [e] at size
+      | cons y zs =>
+        rw [e,List.length_cons,List.length_cons] at size
+        have eq : zs.length = r := by omega
+        subst r
+        exact ⟨x,y,zs.get,by rw [List.ofFn_get]⟩
+  rw [h,installedVeilFormula,funext (tailSpec t)]
+  exact run xs valid x y t h
+
+end
+end v13_kernel

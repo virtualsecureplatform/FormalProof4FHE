@@ -35,6 +35,8 @@ def Universal : Prop :=
     (∀ j, Fits j (F j) (B.eval j)) ∧
       ∃ᶠ j : ℕ in atTop, ∀ t, 1 < ((j:ℝ)+1)^d * score j (F j) t
 
+attribute [local irreducible] score
+
 theorem failure_of_universal (h : Universal) : ¬OneWay := by
   rintro ho
   obtain ⟨B,F,d,hf,hu⟩ := h

@@ -91,7 +91,8 @@ theorem covered_conditional_le {A : Type} (program : Program A) (position : ℕ)
       ext other
       rw [same]
     rw [fiberEq] at bounded
-    exact included.trans ((measure_union_le _ _).trans (add_le_add le_rfl bounded))
+    exact included.trans ((measure_union_le {other | Bad program position dummy other}
+      {other | occurs packet dummy radius other}).trans (add_le_add le_rfl bounded))
   · have included := FactorPosteriorMismatch.conditional_mono replay world
       (fun other => other ∈ event) (Bad program position dummy)
       (fun other fiber occurred => allBad ⟨fiber,occurred⟩)

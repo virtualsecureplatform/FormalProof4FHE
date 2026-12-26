@@ -66,7 +66,7 @@ noncomputable def lamp {α : Type} (P : α → Prop) := fun x ↦ decide (P x)
 noncomputable def gaps (X : starts m q) (f : Family) (Y : Batch l) :=
   gap k m q (accepts k f Y) X
 
-def state (X : starts m q) (f : Family) (t : ℕ) : Signals (Batch l) :=
+noncomputable def state (X : starts m q) (f : Family) (t : ℕ) : Signals (Batch l) :=
   raw ∪ Set.range fun i : Fin (m+1) ↦ lamp (fun Y ↦ carry (gaps k X f Y) t = i.val)
 
 def transition {β : Type} [CommSemiring β] (d v a : β) :=

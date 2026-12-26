@@ -72,15 +72,15 @@ abbrev babyBearCubic : Polynomial BabyBear := X ^ 3 - C 31
 abbrev babyBearPolynomial : Polynomial BabyBear := X ^ 6 - C 31
 
 theorem goldilocks_irreducible : Irreducible goldilocksPolynomial :=
-  X_pow_sub_C_irreducible_of_prime (by decide : Nat.Prime 3) goldilocks_seven_not_cube
+  irreducible_X_pow_sub_C_of_prime (by decide : Nat.Prime 3) goldilocks_seven_not_cube
 
 theorem babyBear_cubic_irreducible : Irreducible babyBearCubic :=
-  X_pow_sub_C_irreducible_of_prime (by decide : Nat.Prime 3) babyBear_thirtyOne_not_cube
+  irreducible_X_pow_sub_C_of_prime (by decide : Nat.Prime 3) babyBear_thirtyOne_not_cube
 
 theorem babyBear_irreducible : Irreducible babyBearPolynomial := by
   let : Fact (Irreducible babyBearCubic) := ⟨babyBear_cubic_irreducible⟩
   have quadratic : Irreducible (X ^ 2 - C (AdjoinRoot.root babyBearCubic)) := by
-    apply X_pow_sub_C_irreducible_of_prime Nat.prime_two
+    apply irreducible_X_pow_sub_C_of_prime Nat.prime_two
     intro b equal
     apply babyBear_thirtyOne_not_square (Algebra.norm BabyBear b)
     rw [← map_pow, equal]
@@ -88,7 +88,7 @@ theorem babyBear_irreducible : Irreducible babyBearPolynomial := by
     rw [norm_root_X_pow_sub_C (by decide : (3 : ℕ) ≠ 0)]
     norm_num
   change Irreducible (X ^ (2 * 3) - C (31 : BabyBear))
-  exact X_pow_mul_sub_C_irreducible babyBear_cubic_irreducible quadratic
+  exact irreducible_X_pow_mul_sub_C babyBear_cubic_irreducible quadratic
 
 instance : Fact (Irreducible goldilocksPolynomial) := ⟨goldilocks_irreducible⟩
 instance : Fact (Irreducible babyBearPolynomial) := ⟨babyBear_irreducible⟩

@@ -1,0 +1,213 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirHonestMatrix (dot base slots)
+open WhirMultiplicity (Registration vector Lookup circuit)
+open WhirGateCubic (Vec)
+open lift_budget
+noncomputable section
+
+def crossArray (x : Fin 4 → Fin 4 → K) :=
+  Array.make 12#usize [
+    bankCell (x 0 1),
+    bankCell (x 0 2),
+    bankCell (x 0 3),
+    bankCell (x 1 0),
+    bankCell (x 1 2),
+    bankCell (x 1 3),
+    bankCell (x 2 0),
+    bankCell (x 2 1),
+    bankCell (x 2 3),
+    bankCell (x 3 0),
+    bankCell (x 3 1),
+    bankCell (x 3 2)]
+
+theorem crossWire (x : Fin 4 → Fin 4 → K) :
+    (arrayRep 12#usize scalarRep).read (crossArray x) =
+      fun i : Fin 12 => WhirClaimWords.encode (slots x i) (fun _ => false) := by
+  funext i
+  change Fin 12 at i
+  fin_cases i <;> exact bankCellClaims _
+
+variable (rows : Fin 4 → AuxWords) (mem : Fin 4 → Memory)
+    (br ks : Registration) (u v : ℕ → K)
+
+def matrixValues (i j : Fin 4) := dot (mem i) (![u,vector br 1,vector ks 2,v] j)
+
+def crossRun := lanes.matrix_cross (rows 0) (rows 1) (rows 2) (rows 3)
+  (lookupWeights u) (shortWeights br 1534#usize) (shortWeights ks 255#usize) (lookupWeights v)
+
+structure MatrixWork : Prop where
+  aux : ∀ i : Fin 4, i ≠ 0 → DotWork (rows i) u (dot (mem i) u)
+  rotation : ∀ i, ShortWork (rows i) br 1534#usize 32268#usize (dot (mem i) (vector br 1))
+  switching : ∀ i, ShortWork (rows i) ks 255#usize 32272#usize (dot (mem i) (vector ks 2))
+  gate : ∀ i : Fin 4, i ≠ 3 → DotWork (rows i) v (dot (mem i) v)
+
+theorem matrixWorkExact (valid : ∀ i, HistogramRow (rows i) (mem i))
+    (hl : br.length = 1534) (hr : ks.length = 255) : MatrixWork rows mem br ks u v :=
+  ⟨fun i _ => multiplicityDotExact _ _ (valid i) u,
+   fun i => lookupDotExact _ _ (valid i) br 1 _ _ hl.symm (by decide),
+   fun i => lookupDotExact _ _ (valid i) ks 2 _ _ hr.symm (by decide),
+   fun i _ => multiplicityDotExact _ _ (valid i) v⟩
+
+theorem matrixCrossExact (work : MatrixWork rows mem br ks u v) :
+    crossRun rows br ks u v = ok (crossArray (matrixValues mem br ks u v)) := by
+  simp only [crossRun,lanes.matrix_cross,bind_tc_ok,
+    (work.rotation 0).1,
+    (work.switching 0).1,
+    (work.gate 0 (by decide)).1,
+    (work.aux 1 (by decide)).1,
+    (work.switching 1).1,
+    (work.gate 1 (by decide)).1,
+    (work.aux 2 (by decide)).1,
+    (work.rotation 2).1,
+    (work.gate 2 (by decide)).1,
+    (work.aux 3 (by decide)).1,
+    (work.rotation 3).1,
+    (work.switching 3).1]
+  rfl
+
+theorem lookupClaimsExact (work : MatrixWork rows mem br ks u v) :
+    lanes.lookup_claims (rows 1) (rows 2) (shortWeights br 1534#usize)
+        (shortWeights ks 255#usize) =
+      ok (Array.make 2#usize [bankCell (dot (mem 1) (vector br 1)),
+        bankCell (dot (mem 2) (vector ks 2))]) := by
+  simp only [lanes.lookup_claims,(work.rotation 1).1,(work.switching 2).1,bind_tc_ok]
+
+theorem registeredCross {n m k : ℕ} [NeZero k] (l : Lookup n m k) (a b d : Memory)
+    (lin : K) (r : Vec k) (rho : K) (z : Vec k) (fold : K) (w : WhirForkVerifier.Wire k)
+    (hl : l.br.length = 1534) (hr : l.ks.length = 255)
+    (valid : ∀ i, HistogramRow (rows i) (base (circuit l) a b d i)) :
+    let ws := WhirStageWeights.weights (WhirGateLayout.book (circuit l))
+      (WhirHonestBatch.endData (circuit l) a lin r rho z)
+      (WhirHonestMatrix.diagonal b d (vector l.br 1) (vector l.ks 2)) lin fold
+    ∃ out, crossRun rows l.br l.ks (ws 0) (ws 3) = ok out ∧
+      (arrayRep 12#usize scalarRep).read out =
+        (WhirHonestWire.wire l a b d lin r rho z fold w).cross ∧
+      MatrixWork rows (base (circuit l) a b d) l.br l.ks (ws 0) (ws 3) := by
+  intro ws
+  have work := matrixWorkExact rows _ _ _ (ws 0) (ws 3) valid hl hr
+  exact ⟨_,matrixCrossExact _ _ _ _ _ _ work,crossWire _,work⟩
+
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13Protocol (Pads Pair)
+open NativeRootMessage (Digest)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : WhirHonestNativeSources.Bound t p.1 p.2 a b) (v0 : Pads)
+
+local notation "L" => rotationEntries t p a b bd v0
+local notation "R" => switchingEntries t p a b bd v0
+
+abbrev NativeMatrixDesign (n m : ℕ) := WhirTopCircuit.Design
+  (WhirHonestNativeLookup.br WhirHonestNativeComparisons.br)
+  (WhirHonestNativeLookup.ks WhirHonestNativeComparisons.ks) n m 11
+
+/-- Histogram masks come from the pads. The gate row is built from
+the circuit, the completed auxiliary memory and an arbitrary scratch row. -/
+theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memory)
+    (lin : K) (r : Vec 11) (rho : K) (z : Vec 11) (fold : K) (w : WhirForkVerifier.Wire 11) :
+    let l := WhirTopCircuit.spec design
+    let x := WhirHonestEntries.row L (v0 0)
+    let y := WhirHonestEntries.row R (v0 0)
+    let c := circuit l
+    let ws := WhirStageWeights.weights (WhirGateLayout.book c)
+      (WhirHonestBatch.endData c aux lin r rho z)
+      (WhirHonestMatrix.diagonal x y (vector l.br 1) (vector l.ks 2)) lin fold
+    ∃ (buf : List SavedRound) (left right : AuxWords),
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+      (∃ init, histogram_init (bankMemory (L).tail 32768#usize) (bankMemory (v0 0) 32768#usize)
+          0#usize 1534#usize = ok init ∧
+        lookup_histogram (lookupReads t p built cpu) buf true init = ok (true,left)) ∧
+      (∃ init, histogram_init (bankMemory (R).tail 32768#usize) (bankMemory (v0 0) 32768#usize)
+          21504#usize 255#usize = ok init ∧
+        lookup_histogram (lookupReads t p built cpu) buf false init = ok (true,right)) ∧
+      (∀ (sizes : GateSizes c) (scratch : AuxWords),
+        lanes.raw_gates (bankMemory aux 32768#usize) (circuitWords c sizes) scratch =
+          ok (true,bankMemory (WhirPbsWord.memory c aux) 32768#usize)) ∧
+      (∃ off last : Usize, off.val = (WhirGateLayout.book c).j4Mask ∧ last.val = m ∧
+        lanes.balance_gate (bankMemory aux 32768#usize)
+          (bankMemory (WhirPbsWord.memory c aux) 32768#usize) off last =
+            ok (true,bankMemory (WhirGateBalance.balanced c aux) 32768#usize) ∧
+        HistogramPath (lanes.balance_gate_loop.body (bankMemory aux 32768#usize) off last)
+          (bankMemory (WhirPbsWord.memory c aux) 32768#usize) 0#usize
+          (bankMemory (WhirGateBalance.balanced c aux) 32768#usize) 4) ∧
+      (∀ (gs : GateSizes c) (ls : LedgerSizes c) (scratch : AuxWords),
+        ∃ cell, lanes.gate_claim (bankMemory aux 32768#usize) (circuitWords c gs)
+          (ledgerWords c ls) (bankCell lin) scratch =
+            ok (some cell,bankMemory (WhirGateBalance.balanced c aux) 32768#usize) ∧
+          scalarRep.read cell = (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.y) ∧
+      CubicWire c aux r rho z (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.polys ∧
+      CoreWire c aux r rho z (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.polys ∧
+      (∀ (gs : GateSizes c) (scratch : EqWords),
+        ∃ weights out, lanes.gate_weights (gatePoints z) scratch = ok weights ∧
+          lanes.gate_sent (bankMemory aux 32768#usize) (circuitWords c gs)
+            (bankMemory (WhirGateBalance.balanced c aux) 32768#usize) weights = ok (some out) ∧
+          (arrayRep 4#usize scalarRep).read out =
+            (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.sent) ∧
+      let input := ![bankMemory aux 32768#usize,left,right,
+        bankMemory (WhirGateBalance.balanced c aux) 32768#usize]
+      ∃ out, crossRun input l.br l.ks (ws 0) (ws 3) = ok out ∧
+        (arrayRep 12#usize scalarRep).read out =
+          (WhirHonestWire.wire l aux x y lin r rho z fold w).cross ∧
+        MatrixWork input (base c aux x y) l.br l.ks (ws 0) (ws 3) := by
+  intro l x y c ws
+  obtain ⟨buf,run,len,left,right⟩ := capturedLookupWork t p a b bd v0 built cpu
+  obtain ⟨li,ll,el,_,hl,_,vl⟩ := left
+  obtain ⟨ri,rr,er,_,hr,_,vr⟩ := right
+  refine ⟨buf,ll,rr,run,len,⟨li,el,hl⟩,⟨ri,er,hr⟩,
+    fun sizes => rawGatesBank c aux _ (circuitWordsExact c sizes),balanceGateBank c aux,
+    fun gs ls scratch => gateBatchClaim c aux lin gs ls scratch r rho z,
+    cubicBatch c aux r rho z lin,coreBatch c aux r rho z lin,
+    fun gs scratch => gateBatchSent c aux z gs scratch lin r rho,?_⟩
+  intro input
+  apply registeredCross input l aux x y lin r rho z fold w
+    WhirNativeTableLayout.rotationLength WhirNativeTableLayout.switchingLength
+  intro i
+  fin_cases i
+  · exact histogramMemory aux
+  · exact vl
+  · exact vr
+  · exact histogramMemory (WhirGateBalance.balanced c aux)
+
+private theorem diagonalRead (x y : K) (i : Fin 2) :
+    WhirMultiProof.extValue ((arrayRep 2#usize scalarRep).read
+      (Array.make 2#usize [bankCell x,bankCell y]) i) = ![x,y] i := by
+  have read (z : K) : WhirMultiProof.extValue (scalarRep.read (bankCell z)) = z := by
+    rw [bankCellClaims,WhirClaimWords.decoded]
+  fin_cases i
+  · exact read x
+  · exact read y
+
+/-- The precommitted words may use a different representative. Compare
+their decoded values with the canonical Rust output. -/
+theorem registeredDiagonals {n m k : ℕ} [NeZero k] (l : Lookup n m k) (x y z : Memory)
+    (work : MatrixWork rows (base (circuit l) x y z) l.br l.ks u v)
+    (valid : WhirRadixRows.Valid (circuit l) x (WhirPbsWord.memory (circuit l) x))
+    (left : WhirDeltaGroups.Separated l.br 1 x y)
+    (right : WhirDeltaGroups.Separated l.ks 2 x z) :
+    ∃ out, lanes.lookup_claims (rows 1) (rows 2) (shortWeights l.br 1534#usize)
+        (shortWeights l.ks 255#usize) = ok out ∧
+      ∀ i : Fin 2, WhirMultiProof.extValue ((arrayRep 2#usize scalarRep).read out i) =
+        WhirMultiProof.extValue (l.claims i) := by
+  have h := valid.1 l.brIndex
+  have t := valid.1 l.ksIndex
+  change (WhirMultiplicity.equations l _).value _ _ = 0 at h t
+  rw [WhirMultiplicity.equations,ite_eq_left rfl] at h
+  rw [WhirMultiplicity.equations,ite_eq_right l.distinct.symm,ite_eq_left rfl] at t
+  refine ⟨_,lookupClaimsExact _ _ _ _ _ _ work,?_⟩
+  intro i
+  have one : base (circuit l) x y z 1 = y := rfl
+  have two : base (circuit l) x y z 2 = z := rfl
+  rw [diagonalRead,one,two]
+  have lval := WhirHonestWire.diagonal _ _ _ _ _ _ left h
+  have rval := WhirHonestWire.diagonal _ _ _ _ _ _ right t
+  rw [lval,rval]
+  fin_cases i <;> rfl
+
+end
+end v13_kernel

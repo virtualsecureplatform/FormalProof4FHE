@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+
+open mining (Searches)
+open NativeTranscript (Transcript)
+
+variable {u : World} {q z : Searches} {msg post : Vec U8} {tr : Transcript}
+    {seed : Array U8 32#usize} {answer : Option U64} {ls : SeedLog}
+    {ans : SearchResult} {log : List MiningEvent} {calls : SearchCalls}
+
+include readLaw forkLaw in
+theorem PowRun.transferQueries
+    (h : PowRun (ops := gameChallenge) (fork := gameFork) (domain := w) (w := u)
+      tr msg post seed answer ls) :
+    PowRun (ops := sha) (fork := fork) (domain := d) (w := u)
+      tr msg post seed answer ls := by
+  refine ⟨⟨?_,h.start.bytes,h.start.cursor,h.start.size,h.start.issued⟩,
+    ?_,?_,h.log,h.issued,h.price⟩
+  · rw [oracleWhirSeed readLaw]
+    exact h.start.draw
+  · rw [oracleWhirMine forkLaw]
+    exact h.execute
+  · rw [oracleWhirMineLoopBody forkLaw]
+    exact h.checked
+
+include readLaw forkLaw in
+theorem ObservedSearch.transferQueries
+    (h : ObservedSearch gameChallenge gameFork w u q msg ans z log) :
+    ObservedSearch sha fork d u q msg ans z log := by
+  rcases h with skip|⟨allow,t,p,k,a,l,eq,run,rest⟩
+  · exact .inl skip
+  · exact .inr ⟨allow,t,p,k,a,l,eq,run.transferQueries readLaw forkLaw,rest⟩
+
+end
+end v13_kernel

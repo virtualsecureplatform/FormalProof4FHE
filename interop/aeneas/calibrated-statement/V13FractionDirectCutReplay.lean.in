@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (code : DirectMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode code)
+local notation "Running" => ScheduledRun key (projectedCode code) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode code) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+
+variable (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (law : DirectPort.Refines (installerPort maker widthOf) dest)
+    (fixed : BankInvariant maker widthOf)
+    (enough : ∀ x, widthOf prv = some x → n ≤ x.val)
+local notation "Program" => directSchedule key k code
+include law fixed enough in
+theorem TimeReceipt.raw
+    (run : ScheduledRun key (projectedCode code) D maker history.length state Fresh b prv
+      history last y rem final closed)
+    (bound : HostExecution D maker Clock b prv history.length state (machineEvents history)
+      last y rem final closed w t count)
+    (supply : saltStream seq = (D).consumedSalts (machineEvents history) ++ rest)
+    (time : TimeReceipt key (projectedCode code) advice k history last closed w report ending i j)
+    (h : OwnedReturn c maker history.length state last y b rem prv final closed w slots seq rest
+      tmp dst m which widthOf first embed report ops spec Clock retry) :
+    DirectReturn key code c maker state last y b rem prv final history closed w slots seq rest
+      tmp dst m which first embed k report ops spec retry dest ending i j := by
+  intro width size extra
+  have fits : ∀ x, widthOf prv = some x → width ≤ x := by
+    intro x e
+    exact show width.val ≤ x.val from size.le.trans (enough x e)
+  obtain ⟨beg,q,⟨len,remote,quote,events,finish,eq,receipt⟩,_⟩ := h width size extra
+  have raw := time.executed key (projectedCode code) c maker k seq slots rest extra retry
+    run bound supply
+  refine ⟨c.replayProgram ops maker widthOf retry spec key code k law fixed size fits raw,?_,?_,
+    q,⟨len,remote,quote.direct,events,finish,eq,receipt.direct c tmp dst m which Clock retry _
+      ops spec⟩,fun _ other => other.2.2.1.unique quote.direct⟩
+  · rw [c.directBeginExact ops _ _ _ _ _ _ _ Program law size,
+      c.portBeginExact ops _ _ _ _ _ _ _ _ maker widthOf rfl,directScheduleExact,beg]
+    rfl
+  · apply DecisionHistory.direct c ops _ _ _ _ _ _ Program law retry size
+    rw [directScheduleExact]
+    exact receipt.decisions c ops _ maker widthOf retry spec tmp dst m which rfl fixed size fits
+end
+end v13_kernel

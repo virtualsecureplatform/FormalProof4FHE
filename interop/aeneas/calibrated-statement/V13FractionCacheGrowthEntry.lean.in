@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V W K : Type} (store : V → W)
+    {src : Installer T P D Q V} {dst : Installer T P D Q W}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable (maker : Installer T P D Q V) {after : Slice (Option V)}
+    {next : T} {request : Option Q} {limit : Option RetryLimit}
+    {final : Prepared V}
+theorem serialGrowth (key : ProvingKey K T P D Q V) (k : K)
+    (run : Prepared.serial key cache client j k prover = ok ((request,next),final)) :
+    CacheGrowth cache.entries.deref final.entries.deref := by
+  rw [serialEntry] at run
+  exact cachedGrowth _ _ _ _ _ _ run
+
+theorem indexedGrowth (key : ProvingKey K T P D Q V) (k : K)
+    (bank tail : Slice T)
+    (run : Prepared.bank (control.callerBank T) key cache client j k bank =
+      ok ((request,tail),final)) :
+    CacheGrowth cache.entries.deref final.entries.deref := by
+  rw [bankEntry] at run
+  exact cachedGrowth _ _ _ _ _ _ run
+
+theorem openedWidth (budget : Option U64) (made : Prepared.new V j budget = ok cache) :
+    cache.entries.val.length = j.val := by
+  have small : j.val ≤ Usize.max := by scalar_tac
+  cases budget with
+  | none =>
+    simp only [Prepared.new,openCache V j small rfl,bind_tc_ok] at made
+    cases Result.ok.inj made
+    exact List.length_ofFn
+  | some cap =>
+    simp only [Prepared.new,limitedCache V j small cap rfl,bind_tc_ok] at made
+    cases Result.ok.inj made
+    exact List.length_ofFn
+end
+end v13_kernel

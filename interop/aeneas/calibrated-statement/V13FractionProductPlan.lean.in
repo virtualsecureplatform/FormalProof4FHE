@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+theorem productOfFn {n : ℕ} (small : n ≤ Usize.max) (f : Fin n → U64) :
+    (rngBank small f).val.length = n ∧ ∀ k : Fin n,
+      (rngBank small f).val[k.val]? = some (f k) := by
+  change (List.ofFn f).length = n ∧ ∀ k : Fin n, (List.ofFn f)[k.val]? = some (f k)
+  exact ⟨List.length_ofFn,fun _ => by simp⟩
+
+def packProduct (p : Polynomial) : Slice U64 :=
+  rngBank (n := 1024) (by scalar_tac) (fun i => encodeWord (p i))
+
+theorem packedProduct (p : Polynomial) : ProductRow (packProduct p) p := by
+  obtain ⟨len,read⟩ := productOfFn (n := 1024) (by scalar_tac) (fun i => encodeWord (p i))
+  refine ⟨len,fun k => ⟨encodeWord (p k),read k,?_⟩⟩
+  rw [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+/-- Only field values cross a transform boundary. This permits
+different residues for the same canonical coefficient. -/
+structure ProductEngine where
+  plan : product.Plan Unit U64
+  forward : ∀ {x a}, ProductRow a x → ∃ b, plan.forward () a = ok b ∧
+    ProductRow b (planForward built cpu.digit x)
+  inverse : ∀ {x a}, ProductRow a x → ∃ b, plan.inverse () a = ok b ∧
+    ProductRow b (planInverse built cpu.inverse x)
+
+/-- Instantiate both transforms with the registered dispatch and
+a concrete representative for each field output. -/
+def productEngine : ProductEngine built cpu where
+  plan := {
+    forward := fun _ a => ok (packProduct (planForward built cpu.digit (rowValue a)))
+    inverse := fun _ a => ok (packProduct (planInverse built cpu.inverse (rowValue a))) }
+  forward := by
+    intro x a read
+    exact ⟨_,rfl,by rw [read.value]; exact packedProduct _⟩
+  inverse := by
+    intro x a read
+    exact ⟨_,rfl,by rw [read.value]; exact packedProduct _⟩
+
+end
+end v13_kernel

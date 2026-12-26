@@ -81,6 +81,8 @@ variable (v : Edge k → ZMod (radixSize k)) (f : ShortRows k (carryMod k) × Sh
 
 abbrev widthOfList := labels k (N*N)
 
+attribute [local irreducible] avg rateAt value shifted
+
 theorem hidden (hs : Sharp H (value k f (coarseUnit k) (rootRadius k)) (bits k))
     (hn : v ∉ H) (hd : v+v ∈ H) :
     ∃ z : Seeds k (widthOfList k), ∃ g,

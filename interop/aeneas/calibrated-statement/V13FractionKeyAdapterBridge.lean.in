@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped Prepared ProvingKey Client)
+open retry (RetryLimit)
+noncomputable section
+
+variable {T U P D Q V S R K : Type}
+    {small : Installer T P D Q V} {large : Installer U P D Q V} {wrap : T → U}
+    (slot : U64) (pair : P) (salt : Bytes32) (packet : D)
+    (prover : T) (account : control.Account)
+    (slots : Slice (Option (P × Bytes32 × D))) (entries : Slice (Option V)) (index : Usize)
+    (policy : Option RetryLimit) (width : Option Usize)
+    (cache : Prepared V) (client : Client S P D)
+
+theorem InstallerWrap.cached (law : InstallerWrap small large wrap) :
+    Prepared.prepare large cache client index width (wrap prover) =
+      (do let ((out,next),s) ← Prepared.prepare small cache client index width prover
+          ok ((out,wrap next),s)) := by
+  simp only [Prepared.prepare,law.invoke,wrapAssoc,bind_tc_ok]
+
+/-- A mutable borrow of the original slice provides both the width and
+the writeback for the updated stream. -/
+def control.callerBank (R : Type) : control.StreamSlice (Slice R) R where
+  view := control.reborrow
+
+variable (key : ProvingKey K R P D Q V) (k : K)
+
+def singleInstaller : Installer R P D Q V where
+  make := key.produce k
+
+def bankInstaller : Installer (Slice R) P D Q V where
+  make streams i p s d := control.indexed key k streams i p s d
+
+theorem singleWrap : InstallerWrap (singleInstaller key k)
+    (control.Single.Insts.V13_kernelControlInstaller key) (control.Single.mk k) := by
+  intro t i p s d
+  rfl
+
+theorem bankWrap : InstallerWrap (bankInstaller key k)
+    (control.Bank.Insts.V13_kernelControlInstaller (control.callerBank R) key)
+    (control.Bank.mk k) := by
+  intro t i p s d
+  rfl
+end
+end v13_kernel

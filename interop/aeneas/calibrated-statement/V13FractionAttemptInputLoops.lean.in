@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+variable {P : A → Prop} {Q : B → Prop} {limit : ℕ}
+variable (budget : I → OracleLimits) (body : ∀ i, Charged (budget i) (ControlFlow I A))
+    (rank : I → ℕ) {Inv : I → Prop} {start : I} {out : A}
+theorem InputSpec.variable {available : I → OracleLimits}
+    (policy : VariableCount budget body rank available)
+    (step : ∀ i, Inv i → InputSpec (body i) limit (ContinueSpec Inv P))
+    (ready : Inv start) :
+    InputSpec (Charged.variableLoop budget body rank available policy start) limit P where
+  check := by
+    intro out h
+    obtain ⟨log,eq,bound,post⟩ := inputsIteration budget body rank
+      (fun i j r => (policy.step i j r).1) step ready h
+    exact ⟨log,eq [],bound,post⟩
+
+theorem InputSpec.iterate (ops : I → Charged a (ControlFlow I A))
+    (policy : CountDown ops rank)
+    (step : ∀ i, Inv i → InputSpec (ops i) limit (ContinueSpec Inv P))
+    (ready : Inv start) :
+    InputSpec (Charged.repeatLoop ops rank policy start) limit P where
+  check := by
+    intro out h
+    obtain ⟨log,eq,bound,post⟩ :=
+      inputsIteration (fun _ => a) ops rank policy.less step ready h
+    exact ⟨log,eq [],bound,post⟩
+end
+end v13_kernel

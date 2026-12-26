@@ -85,6 +85,8 @@ def Recoverable (f : (Tr) → Bool) :=
         recovery k (parity k m) (scaledOffset k (pulse k p j 1) (2^i)) c
           2 w f (parityMenu k m) (coarseUnit k) (rootRadius k) r
 
+attribute [local irreducible] recovery SliceScore.densityLoss progress
+
 theorem necessary (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop,
       ∃ f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

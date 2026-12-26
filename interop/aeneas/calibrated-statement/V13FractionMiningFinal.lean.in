@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+def TerminalSearch (z : PackedFinal) (pre post : Vec U8) (seed : Array U8 32#usize)
+    (price : MiningEvent) :=
+  whir_final z.packet.dst.post (first64 z.packet.dst.coeff) = ok pre ∧
+  PaidSearch e w 1#u8 0#u8 (pre,some (post,seed,z.id)) price ∧
+  packedIndices e 272#usize 34#usize 8191#u64 post z.id = ok (some (z.after,z.selected))
+
+theorem FinalReply.mining (s : State K) (pre : Input) (u : FinalReply e w s pre src)
+    (room : u.cursor.val.length ≤ 68672) :
+    ∃ start post seed price, TerminalSearch e w (FinalReply.packed e w src s pre u)
+      start post seed price := by
+  let t := lastTranscript s pre u.checks.o
+  have bytes : octets u.checks.cursor.val = t.input := u.checks.frame.bytes
+  have size := congrArg List.length bytes
+  rw [octets,List.length_map] at size
+  have active : CanSearch ⟨1#u8⟩ u.checks.cursor := by
+    refine ⟨by decide,?_⟩
+    have outer := (finalPrice e w s pre src u).len
+    have len : t.input.length = pre.length + 3627 := finalCommittedSize e w s pre src u.checks
+    omega
+  exact ⟨u.checks.cursor,u.after,u.seed,_,u.checks.frame.run,
+    .inr ⟨active,t,u.after,u.seed,some u.id,u.attempts,bytes,u.search,rfl,rfl,rfl⟩,
+    packedIndicesExact e w u.cosets⟩
+
+def allSearchCalls (f : RetainedFinal) (pre post : Vec U8) (seed : Array U8 32#usize) : SearchCalls :=
+  [shiftQuery f.rounds.first,shiftQuery f.rounds.second,shiftQuery f.rounds.third,
+    (pre,some (post,seed,f.last.id))]
+
+def FourSearches (f : RetainedFinal) :=
+  ∃ start post seed price log, TerminalSearch e w f.last start post seed price ∧
+    SearchHistory e.challenge e.fork e.domain w ⟨4#u8⟩ (allSearchCalls f start post seed)
+      ⟨0#u8⟩ (log ++ [price])
+
+end
+end v13_kernel

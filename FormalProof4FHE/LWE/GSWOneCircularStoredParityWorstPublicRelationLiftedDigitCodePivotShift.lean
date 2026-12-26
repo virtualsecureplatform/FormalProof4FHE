@@ -95,7 +95,7 @@ theorem translated_mean (v : Y) (J : Panel k) (j : Fin N) :
 theorem translated_power (v : Y) (J : Panel k) (j : Fin N) :
     powerOf k (translated k v J j) = powerOf k J := by
   unfold powerOf
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x / Q) ?_
   exact mean_perm (Equiv.subRight (adjust k (blank k) j v)) _ _ (fun _ ↦ rfl)
 
 theorem response_power (f : Guess k) (v : Y) :

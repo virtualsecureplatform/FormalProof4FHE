@@ -84,6 +84,8 @@ def Escapes :=
     ∃ j ∈ B ×ˢ B, j.1 < j.2 ∧ ∃ i < upperLength k,
       boundary k H (scaledOffset k (pulse k p j 1) (2^i))
 
+attribute [local irreducible] avg value rate
+
 theorem escape (hk : 1 ≤ k) (d b : ℕ) (δ : ℝ)
     (ha : δ < avg H (value k f d b) 0)
     (hu : ∀ p : Pairing k, 4 * Amplify.dim k ≤ p.left.card →
@@ -119,7 +121,8 @@ theorem escape (hk : 1 ≤ k) (d b : ℕ) (δ : ℝ)
   have he (r : Tape) : (𝔼 h : H, value k f d b (shift k q (draw k r) + h.val)) =
       avg H (value k f d b) 0 := by
     rw [← invariant H (value k f d b) 0 _ (hs (draw k r)),zero_add]
-    exact Finset.expect_congr rfl (fun h _ ↦ congrArg _ (add_comm _ _))
+    unfold avg
+    exact Finset.expect_congr rfl (fun h _ ↦ congrArg (value k f d b) (add_comm _ _))
   have hx := Finset.expect_le Finset.univ_nonempty (fun (h : H) _ ↦ hu q hc h.val)
   simp only [← full] at hx
   rw [Finset.expect_comm] at hx

@@ -46,7 +46,7 @@ theorem polynomial (k : ℕ) :
     Polynomial.eval_mul,Polynomial.eval_ofNat,Polynomial.eval_mul,Polynomial.eval_ofNat]
   apply Nat.mul_le_mul (Nat.pow_le_pow_left (factor_bounds k).2 _)
   have hp : 1 < (allowance P B).eval k := by rw [allowance_eval]; omega
-  have hh := Nat.pow_pred_clog_lt_self (by decide : 1 < 2) hp
+  have hh := Nat.pow_pred_clog_lt_self 2 hp
   have hl := Nat.clog_pos (by decide : 1 < 2) hp
   unfold extra
   conv_lhs => rw [← Nat.succ_pred_eq_of_pos hl,pow_succ']

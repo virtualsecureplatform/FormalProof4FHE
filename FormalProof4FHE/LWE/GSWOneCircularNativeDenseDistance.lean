@@ -36,7 +36,7 @@ theorem seed_code {s t : Bits n} (h : seed ι s = seed ι t) : code ι s = code 
     cases x with
     | none => rfl
     | some j => exact congrFun (congrFun h i) j
-  unfold code parity
+  unfold NativeXor.code parity
   simp_rw [ha]
 
 theorem unique : Function.Injective (extract ι) := by

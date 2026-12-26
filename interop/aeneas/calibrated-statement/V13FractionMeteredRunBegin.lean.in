@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (store : ArrayService T) (source : device.Source T (ArrayClient × Prepared StoredRecord))
+    (client : ArrayClient) (cache : Prepared StoredRecord)
+
+open device.Port.Insts (V13_kernelClockEndpoint V13_kernelClockAccessSQRequest)
+variable (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+local notation "Bound" => V13_kernelClockEndpoint (ServiceConfig.deviceStorage c ops)
+  source (spongeRaw ops)
+local notation "Model" => ServiceConfig.arrayEndpoint c ops arr
+
+open traffic (Transfers Meter)
+variable (meter : Meter (Device T)) (log : Option Transfers)
+def emptyTransfer := transferPair 0#u128 0#u128
+
+theorem emptyTransferUnits : transferUnits (some emptyTransfer) = some (0,0) := rfl
+
+theorem freshMeter {E : Type} (initial : E) :
+    Meter.new initial = ok ⟨initial,some emptyTransfer⟩ := rfl
+
+def ServiceConfig.runMeasured := do
+  let cache ← Prepared.new StoredRecord width (some limit)
+  let client ← Client.new retained.Pair PacketWords entropy width balance
+  let d ← device.Port.new (client,cache) prover ()
+  let u ← Meter.new d
+  clock.run (instructionSource p.code) (c.meterAccess ops source p) u state budget
+
+theorem ServiceConfig.runMeasuredExact :
+    c.runDevice ops state limit budget prover entropy balance width source p =
+      carryResult (mapRun Meter.inner)
+        (c.runMeasured ops state limit budget prover entropy balance width source p) := by
+  unfold runDevice runMeasured
+  apply carrySame
+  intro ca
+  apply carrySame
+  intro cl
+  apply carrySame
+  intro d
+  rw [freshMeter,bind_tc_ok]
+  exact c.measureSame ops state budget source p ⟨d,some emptyTransfer⟩
+
+theorem meterReturned {E : Type} (res : Result ((Option S × clock.Ticks) × Meter E))
+    (r : clock.Ticks) (d : E) :
+    carryResult (mapRun Meter.inner) res = ok ((answer,r),d) ↔
+      ∃! bill, res = ok ((answer,r),⟨d,bill⟩) := by
+  constructor
+  · cases res with
+    | fail | div => intro h; contradiction
+    | ok z =>
+      obtain ⟨⟨a,b⟩,w,seen⟩ := z
+      intro eq
+      change ok ((a,b),w) = ok ((answer,r),d) at eq
+      cases Result.ok.inj eq
+      refine ⟨seen,rfl,?_⟩
+      intro other h
+      cases Result.ok.inj h
+      rfl
+  · rintro ⟨seen,e,_⟩
+    rw [e]
+    rfl
+
+theorem ServiceConfig.measureIff (r : clock.Ticks) (d : Device T) :
+    c.runDevice ops state limit budget prover entropy balance width source p =
+      ok ((answer,r),d) ↔
+    ∃! bill, c.runMeasured ops state limit budget prover entropy balance width source p =
+      ok ((answer,r),⟨d,bill⟩) := by
+  rw [runMeasuredExact,meterReturned]
+end
+end v13_kernel

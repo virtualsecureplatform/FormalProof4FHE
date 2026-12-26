@@ -199,7 +199,7 @@ theorem randomizedView_tvDist_freshWideView_le
   have hzero : tvDist (compiler.transportedWideView secret) compiler.freshWideView = 0 := by
     unfold tvDist
     rw [heq]
-    exact MeasureTheory.Measure.tvDist_self _
+    exact MeasureTheory.Measure.statDist_self _
   calc
     tvDist (compiler.randomizedView secret) compiler.freshWideView ≤
         tvDist (compiler.randomizedView secret) (compiler.transportedWideView secret) +

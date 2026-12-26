@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+theorem auxPush (x : SparseWords) (o : Usize) (w : K)
+    (fit : o.val + 4 ≤ 32264) (room : (sparseTerms x).length + 4 ≤ Usize.max) :
+    ∃ y, lanes.append_block x o (bankCell w) = ok y ∧ LedgerEmit x y (limb o.val w) 4 := by
+  have zero : (0#usize).val = 0 := rfl
+  obtain ⟨y,run,terms⟩ := emitBlock o w fit x 0#usize (by decide)
+    (by simpa only [zero,Nat.sub_zero])
+  simp only [zero,Nat.sub_zero,List.drop_zero] at terms run
+  exact ⟨y,emitStepsRun run,terms,fits_scaled _ (fits_block fit),
+    by rw [limb,scaled,List.length_map,block,List.length_ofFn],.block run⟩
+
+theorem auxAppend (x : SparseWords) (base d : Usize) (w : K)
+    (fit : base.val + d.val + 4 ≤ 32264)
+    (room : (sparseTerms x).length + 4 ≤ Usize.max) :
+    ∃ o y, base + d = ok o ∧ lanes.append_block x o (bankCell w) = ok y ∧
+      LedgerEmit x y (limb (base.val + d.val) w) 4 := by
+  obtain ⟨o,eo,vo⟩ := fracOffset base d (by omega)
+  obtain ⟨y,run,h⟩ := auxPush x o w (by omega) room
+  rw [vo] at h
+  exact ⟨o,y,eo,run,h⟩
+
+theorem auxMinus (p : K) :
+    lanes.gate_difference (Array.repeat 4#usize 0#u64) (bankCell p) =
+      ok (bankCell (-p)) := by
+  have h := gateDifferenceExact 0 p
+  rw [coreZero,zero_sub] at h
+  exact h
+
+end
+end v13_kernel

@@ -60,6 +60,8 @@ def CriticalGraph (j : Edge k) (v : Secret k) (g : (Tr) → Bool) (L : Edges) (Y
     charges k L Y v g ∧ ∀ l ∈ L, ∀ a b : Bool,
       edgePrice k ≤ mixedHit k L Y v g - cornerHit k L Y v g l a b
 
+attribute [local irreducible] strideHit mixedHit
+
 theorem critical_obstruction (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ j : Edge i, ∀ v : Secret i,
       ∃ g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

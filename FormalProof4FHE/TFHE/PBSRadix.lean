@@ -106,8 +106,8 @@ open Engine
 
 variable (f : Arithmetic)
 
-theorem four_error (w : ℤ) (x : Vec 4) (m : Fin 4) :
-    ‖f.four w x m - dft w x m‖ ≤ 3*u*total x := by
+theorem four_tight (w : ℤ) (x : Vec 4) (m : Fin 4) :
+    ‖f.four w x m - dft w x m‖ ≤ twoRounds*total x := by
   let r := turn (w*m.val)
   have hr : ‖r‖ = 1 := norm_turn _
   have h (a b : ℂ) : ‖a + r^2*b‖ ≤ ‖a‖ + ‖b‖ := by
@@ -119,58 +119,59 @@ theorem four_error (w : ℤ) (x : Vec 4) (m : Fin 4) :
     simp [total, Fin.sum_univ_succ]
     ring
   rw [split_four, ht]
-  refine f.pair_tree _ _ _ _ (h _ _) ?_ (hp _ _) ?_
+  refine f.pair_tree_tight _ _ _ _ (h _ _) ?_ (hp _ _) ?_
   · rw [norm_mul, norm_turn, one_mul]
     exact h _ _
   · rw [← mul_sub, norm_mul, norm_turn, one_mul]
     exact hp _ _
 
-theorem radix4_ok (w : ℤ) (x : Vec (4*q)) : Stage butterflyTol w x (f.radix4 w x) := by
+theorem radix4_at {δ : ℝ} (hd : stageTol ≤ δ) (w : ℤ) (x : Vec (4*q)) : Stage δ w x (f.radix4 w x) := by
   intro m j
-  have h := f.four_error (w*q) (block x j) m
+  have h := f.four_tight (w*q) (block x j) m
   unfold radix4 pass
   dsimp only
   split
   · rename_i ha
     have hk : w*m.val*j.val = 0 := by rcases ha with h|⟨h,_⟩ <;> simp [h]
     rw [hk, turn_zero, mul_one]
-    exact h.trans (mul_le_mul_of_nonneg_right (by norm_num [u,butterflyTol]) (total_nonneg _))
-  · exact f.butterfly_error _ _ _ (dft_le _ _ _) h
+    exact h.trans (mul_le_mul_of_nonneg_right (le_trans (by norm_num [twoRounds,u,stageTol]) hd) (total_nonneg _))
+  · exact (f.butterfly_tight _ _ _ (dft_le _ _ _) h).trans
+      (mul_le_mul_of_nonneg_right hd (total_nonneg _))
 
-theorem radix2_ok (w : ℤ) (x : Vec (2*1)) : Stage butterflyTol w x (f.radix2 w x) := by
+theorem radix2_at {δ : ℝ} (hd : stageTol ≤ δ) (w : ℤ) (x : Vec (2*1)) : Stage δ w x (f.radix2 w x) := by
   intro m j
   have hj : j.val = 0 := by omega
   rw [pass, hj, Nat.cast_zero, mul_zero, turn_zero, mul_one, Nat.cast_one, mul_one]
   have h := f.pair_error (dft w (block x j) m)
-  refine le_trans ?_ (mul_le_mul (show u ≤ butterflyTol by norm_num [u,butterflyTol])
-    (dft_le w (block x j) m) (norm_nonneg _) δ_nonneg)
+  refine le_trans ?_ (mul_le_mul (show u ≤ δ from le_trans (by norm_num [u,stageTol]) hd)
+    (dft_le w (block x j) m) (norm_nonneg _) ((by norm_num [stageTol] : 0 ≤ stageTol).trans hd))
   simpa only [split_two, radix2] using h
 
-theorem layer_ok {d : ℕ} {next : ℤ → Vec q → Vec q}
-    (h : ∀ w x, Network butterflyTol d w x (next w x)) (w : ℤ) (x : Vec (4*q)) :
-    Network butterflyTol (d+1) w x (f.layer next w x) := by
-  refine Network.step _ (.inl rfl) (f.radix4_ok w x) ?_
+theorem layer_at {δ : ℝ} (hd : stageTol ≤ δ) {d : ℕ} {next : ℤ → Vec q → Vec q}
+    (h : ∀ w x, Network δ d w x (next w x)) (w : ℤ) (x : Vec (4*q)) :
+    Network δ (d+1) w x (f.layer next w x) := by
+  refine Network.step _ (.inl rfl) (f.radix4_at hd w x) ?_
   intro m
   simpa only [layer, Equiv.symm_apply_apply, Nat.cast_ofNat] using h (w*4) (f.radix4 w x m)
 
-theorem last_ok (w : ℤ) (x : Vec (2*1)) : Network butterflyTol 1 w x (f.last w x) := by
-  refine Network.step _ (.inr rfl) (f.radix2_ok w x) ?_
+theorem last_at {δ : ℝ} (hd : stageTol ≤ δ) (w : ℤ) (x : Vec (2*1)) : Network δ 1 w x (f.last w x) := by
+  refine Network.step _ (.inr rfl) (f.radix2_at hd w x) ?_
   intro m
   simpa only [last, Equiv.symm_apply_apply, Nat.cast_ofNat] using
-    Network.done (δ := butterflyTol) (w*2) (f.radix2 w x m)
+    Network.done (δ := δ) (w*2) (f.radix2 w x m)
 
-theorem passes_ok (w : ℤ) (x : Packed) : Network butterflyTol 5 w x (f.passes w x) :=
-  f.layer_ok (f.layer_ok (f.layer_ok (f.layer_ok f.last_ok))) w x
+theorem passes_at {δ : ℝ} (hd : stageTol ≤ δ) (w : ℤ) (x : Packed) : Network δ 5 w x (f.passes w x) :=
+  f.layer_at hd (f.layer_at hd (f.layer_at hd (f.layer_at hd (f.last_at hd)))) w x
 
-def encode_ok (a : Poly) : Encode butterflyTol a (f.encode a) where
+def encode_at {δ : ℝ} (hd : stageTol ≤ δ) (a : Poly) : Encode δ a (f.encode a) where
   twisted i := f.cmul (pack a i) (f.coeff i.val)
   initial i := (f.twist_error _ _).trans (mul_le_mul_of_nonneg_right
-    (by norm_num [butterflyTol,dotTol]) (norm_nonneg _))
-  passes := f.passes_ok _ _
+    (le_trans (by norm_num [stageTol,dotTol]) hd) (norm_nonneg _))
+  passes := f.passes_at hd _ _
 
-def decode_ok (z : Packed) (j : Index) : Decode butterflyTol z j (f.decode z j) where
+def decode_at {δ : ℝ} (hd : stageTol ≤ δ) (z : Packed) (j : Index) : Decode δ z j (f.decode z j) where
   raw := f.passes (-4) z
-  passes := f.passes_ok _ _
+  passes := f.passes_at hd _ _
   final_twist := by
     have hu (v : ℂ) : unpack j v / 512 = unpack j (v / 512) := by
       unfold unpack
@@ -178,7 +179,37 @@ def decode_ok (z : Packed) (j : Index) : Decode butterflyTol z j (f.decode z j) 
     rw [hu]
     exact (unpack_sub _ _ _).trans ((f.scaled_error _ _).trans
       (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right
-        (by norm_num [dotTol,butterflyTol]) (norm_nonneg _)) (by norm_num)))
+        (le_trans (by norm_num [stageTol,dotTol]) hd) (norm_nonneg _)) (by norm_num)))
+
+theorem stage_le : stageTol ≤ butterflyTol := by norm_num [stageTol, butterflyTol]
+
+-- Specialize the sharper network estimate to the original public tolerance.
+theorem four_error (w : ℤ) (x : Vec 4) (m : Fin 4) :
+    ‖f.four w x m - dft w x m‖ ≤ 3*u*total x :=
+  (f.four_tight w x m).trans (mul_le_mul_of_nonneg_right
+    (by norm_num [twoRounds,u]) (total_nonneg _))
+
+theorem radix4_ok (w : ℤ) (x : Vec (4*q)) : Stage butterflyTol w x (f.radix4 w x) :=
+  f.radix4_at stage_le w x
+
+theorem radix2_ok (w : ℤ) (x : Vec (2*1)) : Stage butterflyTol w x (f.radix2 w x) :=
+  f.radix2_at stage_le w x
+
+theorem layer_ok {d : ℕ} {next : ℤ → Vec q → Vec q}
+    (h : ∀ w x, Network butterflyTol d w x (next w x)) (w : ℤ) (x : Vec (4*q)) :
+    Network butterflyTol (d+1) w x (f.layer next w x) :=
+  f.layer_at stage_le h w x
+
+theorem last_ok (w : ℤ) (x : Vec (2*1)) : Network butterflyTol 1 w x (f.last w x) :=
+  f.last_at stage_le w x
+
+theorem passes_ok (w : ℤ) (x : Packed) : Network butterflyTol 5 w x (f.passes w x) :=
+  f.passes_at stage_le w x
+
+def encode_ok (a : Poly) : Encode butterflyTol a (f.encode a) := f.encode_at stage_le a
+
+def decode_ok (z : Packed) (j : Index) : Decode butterflyTol z j (f.decode z j) :=
+  f.decode_at stage_le z j
 
 end Arithmetic
 

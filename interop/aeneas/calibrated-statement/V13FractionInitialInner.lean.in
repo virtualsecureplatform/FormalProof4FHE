@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionGateShape (Addresses top addresses entry)
+open WhirNativeFractionGateProduct (bounded)
+open WhirGateLayout (Circuit book)
+open WhirOtp (Memory pad)
+open WhirPbsWord (memory)
+open WhirGateBalance (balanced)
+
+theorem initialInnerExact (start i j : Usize)
+    (fit : start.val + 28*i.val + 28 ≤ 32768) (hj : j.val < 3) :
+    lanes.initial_inner start i j = ok (initialTriple
+      (WhirNativeFractionGateShape.inner start.val i.val j.val)) := by
+  let r := if j = 1#usize then 2#usize else 3#usize
+  have vr : r.val = if j.val = 1 then 2 else 3 := by unfold r; split_ifs <;> scalar_tac
+  have hr : r.val ≤ 3 := by rw [vr]; split <;> omega
+  obtain ⟨u,x,eu,ex,vx⟩ := fracScaledAdd start 28#usize i
+    (by change start.val+28*i.val ≤ _; omega)
+  change x.val = start.val+28*i.val at vx
+  obtain ⟨v,a,ev,ea,va⟩ := fracScaledAdd x 4#usize j (by change x.val+4*j.val ≤ _; omega)
+  obtain ⟨w,b,ew,eb,vb⟩ := fracScaledAdd x 4#usize r (by change x.val+4*r.val ≤ _; omega)
+  obtain ⟨y,ey,vy⟩ := fracOffset x 16#usize (by change x.val+16 ≤ _; omega)
+  change y.val = x.val+16 at vy
+  obtain ⟨k,c,ek,ec,vc⟩ := fracScaledAdd y 4#usize j (by change y.val+4*j.val ≤ _; omega)
+  have same : k = v := Result.ok.inj (ek.symm.trans ev)
+  subst k
+  simp only [lanes.initial_inner,eu,ex,ev,ea,ey,ec,bind_tc_ok]
+  suffices final : (a,b,c) = initialTriple
+      (WhirNativeFractionGateShape.inner start.val i.val j.val) by
+    unfold r at ew
+    split_ifs at ew ⊢ <;> simp only [ew,eb,final,bind_tc_ok]
+  apply initialTripleEq
+  · rw [va,vx]; rfl
+  · rw [vb,vx,vr]; rfl
+  · rw [vc,vy,vx]; rfl
+  · simp only [WhirNativeFractionGateShape.inner,← vr]
+    omega
+
+end
+end v13_kernel

@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {well : Prop} {mid : E} {x : BatchState}
+local notation "Trace" => PayloadTrace batchResume endpoint key (client)
+variable {pos : BatchPosition} {msg : WireRequest} {buf : Vec U8} {words : Inputs}
+    {r₀ : control.Response PacketWords} {phase : Phase}
+structure BatchVolumeLimit (events : List PayloadStep) : Prop where
+  available : LengthsAvailable events
+  outgoing : sentBytes events ≤ 549505 * events.length
+  incoming : receivedBytesCount events ≤ 537841 * events.length
+
+theorem BatchVolumeLimit.empty : BatchVolumeLimit [] := by
+  exact ⟨by simp [LengthsAvailable],le_rfl,le_rfl⟩
+
+theorem BatchVolumeLimit.add (rest : BatchVolumeLimit events)
+    (ok : u.available) (tx : u.sent.getD 0 ≤ 549505) (rx : u.received.getD 0 ≤ 537841) :
+    BatchVolumeLimit (u::events) := by
+  obtain ⟨avail,sent,received⟩ := rest
+  refine ⟨?_,?_ ,?_⟩
+  · intro v h
+    rcases List.mem_cons.mp h with rfl|mem
+    · exact ok
+    exact avail _ mem
+  · simp only [sentBytes,List.map_cons,List.sum_cons,List.length_cons] at sent ⊢
+    omega
+  simp only [receivedBytesCount,List.map_cons,List.sum_cons,List.length_cons] at received ⊢
+  omega
+
+theorem batchDenied (send : (client) s = .contact req)
+    (run : payloadContact batchResume endpoint req d = ok ((none,next),u))
+    (before : BatchCheckpoint well s r) :
+    BatchVolumeLimit [u] := by
+  obtain ⟨⟨_|⟨st,amount⟩,final⟩,_,h⟩ := (returnedBind _ _ _).mp run
+  · cases Result.ok.inj h
+    obtain ⟨known,le⟩ := (batchSent Q inspect send).outgoing before.size
+    exact BatchVolumeLimit.empty.add ⟨known,by simp⟩ le (Nat.zero_le _)
+  cases Result.ok.inj h
+
+theorem batchObservedStep (send : (client) s = .contact req)
+    (run : payloadContact batchResume endpoint req d = ok ((some t,next),u))
+    (before : BatchCheckpoint well s r)
+    (after : BatchCheckpoint well t (r.add 0 0 1)) :
+    u.available ∧ u.sent.getD 0 ≤ 549505 ∧ u.received.getD 0 ≤ 537841 ∧
+    (well → BatchFlow s t (u.sent.getD 0) (u.received.getD 0)) := by
+  obtain ⟨⟨_|⟨st,amount⟩,final⟩,step,h⟩ := (returnedBind _ _ _).mp run
+  · cases Result.ok.inj h
+  cases Result.ok.inj h
+  have shape := batchSent Q inspect send
+  obtain ⟨known,le⟩ := shape.outgoing before.size
+  obtain ⟨counted,rx,exactFlow⟩ := shape.observed step before after
+  exact ⟨⟨known,counted⟩,le,rx,exactFlow⟩
+end
+end v13_kernel

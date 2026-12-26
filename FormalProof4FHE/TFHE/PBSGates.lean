@@ -150,8 +150,32 @@ private theorem dot_merge {ι : Type*} [Fintype ι] (key x y : ι → ℤ) :
     Int.emod_emod _ _
   exact (h.mul_left (key i)).trans (by ring_nf; exact Int.ModEq.refl _)
 
+def bodyWord (s : Setup p) (m : Mask p) (a : Bool) (e : ℤ) :=
+  ((withMask s m).input (encodeWord a) (fun _ => e)).body
+
 def body (s : Setup p) (m : Mask p) (a : Bool) (z : ℝ) :=
-  ((withMask s m).input (encodeWord a) (fun _ => sampleWord 32 z)).body
+  bodyWord s m a (sampleWord 32 z)
+
+/-- Combining two encrypted words commutes with forming the signed
+input error. This is deterministic, including wraparound and the offset. -/
+theorem combined_body_word (s : Setup p) (x y : Mask p) (a b : Bool) (l r : ℤ)
+    (t : Errors p) (ht : t none ≡ g.form.left*l + g.form.right*r [ZMOD 2^32]) :
+    ((withMask s (g.merge x y)).input (g.center a b) t).body =
+      (g.form.left * bodyWord s x a l + g.form.right * bodyWord s y b r +
+        g.form.offset * 2^29) % 2^32 := by
+  let plain (m : Mask p) (v : Bool) (e : ℤ) := encodeWord v + e +
+    (∑ i, s.suffixKey i * m.rest i) + (∑ i, s.prefixKey i * m.front i)
+  have hx : bodyWord s x a l ≡ plain x a l [ZMOD 2^32] := Int.emod_emod _ _
+  have hy : bodyWord s y b r ≡ plain y b r [ZMOD 2^32] := Int.emod_emod _ _
+  have h := ((hx.mul_left g.form.left).add (hy.mul_left g.form.right)).add_right
+    (g.form.offset * 2^29)
+  have he := ((ht.add_left (g.center a b)).add
+    (g.dot_merge s.suffixKey x.rest y.rest)).add (g.dot_merge s.prefixKey x.front y.front)
+  rw [Setup.input]
+  refine he.trans (Int.ModEq.trans ?_ h.symm)
+  unfold plain center
+  ring_nf
+  exact Int.ModEq.refl _
 
 /-- The componentwise signed sum of two encrypted TLWEs, including the
 body-only offset, equals the input used in the proof. The two original
@@ -161,20 +185,9 @@ theorem combined_body (s : Setup p) (x y : Mask p) (a b : Bool) (z : ℝ × ℝ)
     ((withMask s (g.merge x y)).input (g.center a b) (words t)).body =
       (g.form.left * body s x a z.1 + g.form.right * body s y b z.2 +
         g.form.offset * 2^29) % 2^32 := by
-  let plain (m : Mask p) (v : Bool) (e : ℝ) := encodeWord v + sampleWord 32 e +
-    (∑ i, s.suffixKey i * m.rest i) + (∑ i, s.prefixKey i * m.front i)
-  have hx : body s x a z.1 ≡ plain x a z.1 [ZMOD 2^32] := Int.emod_emod _ _
-  have hy : body s y b z.2 ≡ plain y b z.2 [ZMOD 2^32] := Int.emod_emod _ _
-  have h := ((hx.mul_left g.form.left).add (hy.mul_left g.form.right)).add_right
-    (g.form.offset * 2^29)
-  have hw : words t none = sampleWord 32 (g.combine z) := congrArg (sampleWord 32) ht
-  have he := (((g.combined_word z).add_left (g.center a b)).add
-    (g.dot_merge s.suffixKey x.rest y.rest)).add (g.dot_merge s.prefixKey x.front y.front)
-  rw [Setup.input, hw]
-  refine he.trans (Int.ModEq.trans ?_ h.symm)
-  unfold plain center
-  ring_nf
-  exact Int.ModEq.refl _
+  apply g.combined_body_word s x y a b (sampleWord 32 z.1) (sampleWord 32 z.2)
+  rw [show words t none = sampleWord 32 (g.combine z) from congrArg (sampleWord 32) ht]
+  exact g.combined_word z
 
 /-- All secrets and masks are fixed, including the combined mask. The
 only randomness is the fresh pair and the independent key table errors. -/

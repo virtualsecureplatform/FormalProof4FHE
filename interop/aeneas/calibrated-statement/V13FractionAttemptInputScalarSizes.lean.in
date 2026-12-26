@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+variable {v buf z : Vec U8} {xs : Slice U8} {n : Usize}
+    {arr : Array U8 n}
+theorem returnedPendingSize (eq : gold_pending v xs n = ok z) :
+    z.val.length = v.val.length + xs.val.length + 41 := by
+  simp only [gold_pending,lift,bind_tc_ok] at eq
+  obtain ⟨one,h1,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨two,h2,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨three,h3,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨four,h4,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨five,h5,eq⟩ := (returnedBind ..).mp eq
+  rw [returnedEmitSize eq,returnedEmitSize h5,returnedEmitSize h4,returnedExtendSize h3,
+    returnedEmitSize h2,returnedEmitSize h1]
+  change v.val.length + 1 + 8 + xs.val.length + 8 + 16 + 8 = _
+  omega
+
+theorem returnedFinishSize (digest : Slice U8) (size : digest.val.length = 64)
+    (eq : gold_finish v xs n digest = ok z) :
+    z.val.length = v.val.length + xs.val.length + 97 := by
+  simp only [gold_finish,lift,bind_tc_ok] at eq
+  obtain ⟨one,h1,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨two,h2,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨three,h3,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨four,h4,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨five,h5,eq⟩ := (returnedBind ..).mp eq
+  rw [returnedExtendSize eq,returnedEmitSize h5,returnedEmitSize h4,returnedExtendSize h3,
+    returnedEmitSize h2,returnedEmitSize h1,size]
+  change v.val.length + 1 + 8 + xs.val.length + 8 + 16 + 64 = _
+  omega
+end
+end v13_kernel

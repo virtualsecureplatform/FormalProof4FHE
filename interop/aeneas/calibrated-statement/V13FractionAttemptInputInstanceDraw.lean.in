@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable {limit : ℕ} (lab : Slice U8)
+theorem inputMaskDraw (f : ForkFinish) (values : Square) (mask : Array U8 64#usize)
+    (value : Four) (start : input.val.length = 39406) :
+    InputSpec (chargedInstanceEta live d desc fuel cap input f values mask value) 80000
+      (OnValue (fun o => o.1.val.length = 41668)) := by
+  unfold chargedInstanceEta
+  apply InputSpec.after
+  intro payload data
+  apply InputSpec.after
+  intro frame made
+  apply InputSpec.after
+  intro first append
+  apply InputSpec.after
+  intro root send
+  apply InputSpec.after
+  intro hidden hide
+  apply InputSpec.after
+  intro terminal last
+  apply InputSpec.after
+  intro buf final
+  have n : root.val.length = 64 := returnedEmitSize send
+  have size : buf.val.length = 40314 := by
+    rw [returnedAppendSize final,returnedStageSize last,
+      returnedFourSize hide (by rw [n]; scalar_tac),n,returnedAppendSize append,
+      returnedStageSize made,instancePayloadSize data,start]
+    rfl
+  refine InputSpec.onSome (inputTagged live d desc fuel cap buf _ ?_) ?_
+  · rw [size]
+    decide
+  intro val _ h
+  rw [h,size]
+  rfl
+
+theorem inputBetaDraw (cross : MatrixCells) (start : input.val.length = 37623) :
+    InputSpec (chargedGateBeta live d desc fuel cap input (matrixVec cross)) 80000
+      (OnValue (fun o => o.1.val.length = 39406)) := by
+  unfold chargedGateBeta
+  apply InputSpec.after
+  intro payload data
+  apply InputSpec.after
+  intro frame made
+  apply InputSpec.after
+  intro buf append
+  obtain ⟨out,written,size,_⟩ := matrixPayload cross
+  rw [written] at data
+  cases data
+  have length : buf.val.length = 38062 := by
+    rw [returnedAppendSize append,returnedStageSize made,size,start]
+    rfl
+  refine InputSpec.onSome (inputTagged live d desc fuel cap buf _ ?_) ?_
+  · rw [length]
+    decide
+  intro val _ h
+  rw [h,length]
+  rfl
+end
+end v13_kernel

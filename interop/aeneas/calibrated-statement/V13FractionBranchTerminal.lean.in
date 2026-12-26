@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+variable {D S T : Type} {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory)
+  (p : Plan s r) (aux : AuxWords) (e : FracEngine D S) (fit : slots s.keys ≤ Usize.max)
+  (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+variable (stageRead : lanes.StageRead T)
+
+def deliverTerminal (mu : Four) (rho : Vec Four) : Result (Option (Vec Four × StagePlan)) := do
+  if rho.val.length = 20 then
+    let (q,x,y) ← lanes.rotation_query mu (Vec.deref rho)
+    let some bank ← lanes.rotation_bank stageRead tr (Vec.deref q) | ok none
+    let values ← lanes.rotation_values bank x y
+    let pads ← lanes.rotation_pads aux
+    let stage ← masked_rotation_stage bank pads
+    return some (values,stage)
+  else if rho.val.length = 10 then
+    let q ← lanes.switching_query mu (Vec.deref rho)
+    let some bank ← lanes.switching_bank stageRead tr (Vec.deref q) | ok none
+    let values ← lanes.switching_values bank
+    let pads ← lanes.switching_pads aux
+    let stage ← masked_switching_stage bank pads
+    return some (values,stage)
+  else
+    return none
+
+def finalComparison (s : Setup) (values : Vec Four) (cur : FracCursor) :
+    Result (Option (Vec U8 × Four × FracCursor)) := do
+  let rows ← terminal_rows values aux (fracTerminalStart s)
+  let frame ← gkr_terminal rows
+  let before ← Vec.extend_from_slice core.clone.CloneU8 cur.1 (Vec.deref frame)
+  let some (post,delta,k) ← live_delta e.ops e.domain before e.descriptor e.fuel cur.2 | ok none
+  return some (frame,delta,post,k)
+
+variable {c a p aux e} {d : WhirGkrTerminal.Data s} {vs : Vec Four} {cur : FracCursor}
+    {fr : Vec U8} {finish : FracCursor} {delta : K} {post : Input} {log : SeedLog}
+
+theorem FracFinal.finishRun (h : FracFinal c a p aux e d vs cur fr finish delta post log) :
+    finalComparison aux e s vs cur = ok (some (fr,bankCell delta,finish)) := by
+  obtain ⟨before,suffix,draw⟩ := h.operation
+  obtain ⟨table,pack,_,frame⟩ := suffix.rows
+  simp only [finalComparison,pack,frame,suffix.append,draw,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

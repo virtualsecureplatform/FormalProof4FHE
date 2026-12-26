@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open WhirNativeFractionSearch (Search passed test)
+open WhirNativeFractionMining (seeds mined found exhausted hashes)
+open WhirHonestDraw (Valid)
+variable (s : Seed) (seed : Array U8 32#usize)
+    (shape : octets seed.val = s.1) (limit : U64)
+
+variable (tr : Transcript) (v : Vec U8)
+local notation "Limit" => 69992448#u64
+local notation "Label" => utf8 "WHIR PoW seed v1"
+local notation "Phase" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+
+variable {ls : SeedLog} {p : Vec U8} {out : Option U64}
+local notation "Mined" => PowRun (ops := ops) (domain := domain) (w := w) (fork := fork) tr v p seed out ls
+
+theorem PowRun.outcome (h : Mined) :
+    (out = none → ls.length = 69992448 ∧ ¬WhirHonestMining.Good 18 267 w) ∧
+    (∀ id, out = some id → id.val < 69992448 ∧ ls.length = id.val+1 ∧
+      WhirHonestDraw.Valid w tr (nonceOf id) 18 ∧
+      ∀ j < id.val, ¬ passed w (seedPhase tr w).run.1 j) := by
+  constructor
+  · intro e
+    subst out
+    exact WhirNativeFractionMining.exhausted (tr := tr) h.log
+  · intro id e
+    subst out
+    exact WhirNativeFractionMining.found (tr := tr) (n := nonceOf id) h.log
+
+theorem PowRun.bound (h : Mined) : ls.length ≤ 69992448 := by
+  cases out with
+  | none => exact (h.outcome seed tr v).1 rfl |>.1.le
+  | some id =>
+    obtain ⟨lt,eq,_⟩ := (h.outcome seed tr v).2 id rfl
+    omega
+
+include access in
+theorem PowRun.test (h : Mined) {id : U64} (found : out = some id) :
+    pow_valid fork domain seed id = ok true := by
+  have valid := ((h.outcome seed tr v).2 id found).2.2.1
+  obtain ⟨b,read,rule⟩ := powValid access Phase seed h.start.bytes id
+  have pass : powPass (2^(24-18)) (sha512 (shared w) (cycle Phase id.val)) := by
+    change powPass _ (sha512 (shared w) (powInput Phase (WhirGroundQueries.nonce id.val)))
+    rw [← nonceOfEq]
+    exact valid
+  rw [read,rule.mpr pass]
+
+end
+end v13_kernel

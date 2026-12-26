@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+
+open Aeneas.Std.alloc.vec (Vec)
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+variable {n : ℕ} (small : n ≤ Usize.max) (db : Fin n → Option LocalJob) (idx : U64)
+    (salt : Bytes32)
+local notation "RawV" => wireVerifier w ha hg
+local notation "TypedV" => localVerifier w ha hg
+local notation "MsgAt" => ServiceRequest.mk (Submitted.inputs req) (Submitted.output req) v
+local notation "Entries" => verifierSlots small db
+local notation "Online" => Domain.Online idx salt
+
+theorem wireChoose (wire : ProperTransfer req.fields v) :
+    chooseEntry RawV req idx salt job = chooseEntry TypedV MsgAt idx salt job := by
+  have eq : (RawV).binding job = (TypedV).binding job := rfl
+  simp only [chooseEntry,eq,wireAcceptsTyped _ _ _ _ _ v wire]
+
+theorem wireChooseMalformed (bad : ¬ ∃ a, ProperTransfer req.fields a) :
+    chooseEntry RawV req idx salt job = ok false := by
+  have eq : (RawV).binding job = ok (job.idx,job.salt) := rfl
+  simp only [chooseEntry,eq,bind_tc_ok,wireAcceptsMalformed _ _ _ _ _ bad,ite_self]
+
+theorem wireInstalled (wire : ProperTransfer req.fields v) :
+    verify_installed RawV Online Entries req = verify_installed TypedV Online Entries MsgAt := by
+  by_cases h : idx.val < n
+  · let i : Fin n := ⟨idx.val,h⟩
+    rw [verifierSelect _ _ _ small db idx i rfl,verifierSelect _ _ _ small db idx i rfl]
+    cases db i with
+    | none => rfl
+    | some a => exact wireChoose w ha hg a req v idx salt wire
+  · rw [verifierOutside _ _ _ small db idx (Nat.le_of_not_lt h),
+      verifierOutside _ _ _ small db idx (Nat.le_of_not_lt h)]
+
+theorem wireInstalledMalformed (bad : ¬ ∃ a, ProperTransfer req.fields a) :
+    verify_installed RawV Online Entries req = ok false := by
+  by_cases h : idx.val < n
+  · let i : Fin n := ⟨idx.val,h⟩
+    rw [verifierSelect _ _ _ small db idx i rfl]
+    cases db i with
+    | none => rfl
+    | some a => exact wireChooseMalformed w ha hg a req idx salt bad
+  · exact verifierOutside _ _ _ small db idx (Nat.le_of_not_lt h)
+
+def wireBackend : Backend Trusted Pair Packet Submitted where
+  packet key d p := ok (cachedPacket key p (tape w d))
+  matches_pair _ p msg := matches_submitted (pack p) msg
+  verify _ d _ _ msg := verify_installed RawV d Entries msg
+
+end
+end v13_kernel

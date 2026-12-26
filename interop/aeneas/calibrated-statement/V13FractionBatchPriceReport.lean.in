@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement Transfers SessionCost)
+open work (ServiceWork RemoteWork)
+open lift_budget
+noncomputable section
+
+variable {receipt : Measurement} {payload : Transfers} (advice : Slice U8)
+    {snapshot : CappedResources} {rates : ResourceWeights} {base : ℕ}
+    {w : ServiceWork} {events : List PayloadStep}
+    {T : Type} {start finish : Device T}
+/-- All three client accessors on one measured execution. The per-step
+receipt aggregates exactly once across any list of fuel grants. -/
+structure BatchBilling (advice : Slice U8) (receipt : Measurement) (events : List PayloadStep)
+    (snapshot : CappedResources) (rates : ResourceWeights) : Prop where
+  unavailable : ¬ LengthsAvailable events →
+    batch_price.reserve receipt = ok none ∧ batch_price.program receipt advice = ok none ∧
+    batch_price.session receipt snapshot rates advice = ok none
+  available : LengthsAvailable events →
+    (∃! extra, batch_price.reserve receipt = ok (some extra) ∧
+      extra.units = batchAllowance receipt.decoded.val (receivedBytesCount events) ∧
+      extra.units < 2^195) ∧
+    (∃! amount, batch_price.program receipt advice = ok (some amount) ∧
+      amount.units = batchControllerCost advice receipt events + receipt.prepaid.val ∧
+      amount.units < 2^197) ∧
+    ∃! price, BatchSessionPrice advice receipt events snapshot rates price
+
+theorem BilledTrace.batch {budget : U128}
+    (path : BilledTrace budget start finish receipt events)
+    (cal : CalibratedMeasurement advice base w snapshot.remote receipt events)
+    (rates : ResourceWeights) :
+    BatchBilling advice receipt events snapshot rates := by
+  refine ⟨path.traffic.batchUnavailable advice,?_⟩
+  intro available
+  obtain ⟨payload,yes,_,reads⟩ := (payloadReport _ _ path.traffic.units).2 available
+  obtain ⟨quote,paid,_⟩ := path.charge budget advice 0#u128 snapshot rates base cal available
+  refine ⟨?_,path.traffic.batchProgram advice available,paid.batch advice cal path available⟩
+  rw [← reads]
+  exact batchReserveExact yes (reads.trans_lt path.traffic.received)
+end
+end v13_kernel

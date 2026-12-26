@@ -1,0 +1,99 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (ServiceWork)
+open control (Account)
+variable (w : ServiceWork) (msg buf : Slice U8) (v : World)
+local notation "Credit" => control.Account.mk b false w
+local notation "Closed" => control.Account.mk b true w
+
+variable (tail : List Bytes32) (x : Cmd ClientRequest) (rep : Reply)
+local notation "SlotsAfter" => image (ServiceConfig.small c)
+  (ServiceConfig.slots c (remoteUpdate z i (clientCommand x)))
+local notation "SaltArg" => ServiceConfig.usedSalt c z i unusedSalt (clientCommand x)
+local notation "Live" => ServiceConfig.clientDispatch c z j b SaltArg x
+local notation "Fee" => ClientEvent.paid (ClientEvent.remote i x rep)
+
+variable (db : Fin n → Option LocalJob) (size : Usize)
+
+include hj in
+theorem ServiceConfig.paidObservation (known : c.consistent z)
+    (call : Live = ok (some rep,r,SlotsAfter)) :
+    c.observation z i (clientCommand x) rep := by
+  rw [c.clientExact] at call
+  by_cases le : (reserve (clientCommand x)).val ≤ b.val
+  · obtain ⟨left,pay,_⟩ := debit b (reserve (clientCommand x)) le
+    obtain ⟨q,run,obs⟩ := c.funded z i j hj b left unusedSalt (clientCommand x) known pay
+    rw [run] at call
+    cases Result.ok.inj call
+    exact obs
+  · rw [dispatchUnpaid c.small Slots i j hj Driver TrustedAt b _ _ (Nat.lt_of_not_ge le)] at call
+    cases congrArg Prod.fst (Result.ok.inj call)
+
+set_option maxHeartbeats 50000 in
+theorem ClientCall.invoked (op : ClientAction S) {e y last}
+    (known : c.consistent z) (h : ClientCall c z b op e last y r)
+    (u : ServiceWork) (counted : PaidCall.update w e.paid = ok u) :
+    c.interact Db op (c.memory z (c.supplyFor e tail) Credit) =
+      ok (some last,c.memory y tail ⟨r,false,u⟩) := by
+  cases h with
+  | ask input amount k left paid =>
+    exact clientQueried c z b r w input tail Db amount k paid u counted
+  | execute num idx eq act k left out run =>
+    have obs := c.paidObservation z idx num eq b r act out known run
+    have done := c.clientPaid z idx num eq b r w tail act out known run u counted
+    obtain ⟨reply,fetch,valid⟩ := controlResponse c _ idx num eq out
+      (c.installedAfter z idx (clientCommand act) out obs)
+    simp only [ServiceConfig.interact,ServiceConfig.supplyFor,invokeCall,done,bind_tc_ok,
+      fetch,Option.map_some,valid]
+    rfl
+
+end
+end v13_kernel

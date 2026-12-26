@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+variable (pkg : GatePackage) (u v : PackedWords) (matrix : Result MatrixCells)
+    (rows : Fin 4 → AuxWords) (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+def chargedInstanceEta (f : ForkFinish) (claims : Square) (mask : Array U8 64#usize) (value : Four) : Charged (unitLimit .scalar) LiveResult :=
+  .after (instance_payload f claims) fun payload =>
+  let s := Vec.deref payload
+  .after (stage_frame
+        (Array.make 34#usize [
+          87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 115#u8, 104#u8, 97#u8, 114#u8,
+          101#u8, 100#u8, 32#u8, 109#u8, 117#u8, 108#u8, 116#u8, 105#u8, 45#u8,
+          114#u8, 111#u8, 111#u8, 116#u8, 32#u8, 105#u8, 110#u8, 115#u8, 116#u8,
+          97#u8, 110#u8, 99#u8, 101#u8, 32#u8, 118#u8, 50#u8
+          ]) s) fun v =>
+  let s1 := Vec.deref v
+  .after (Vec.extend_from_slice core.clone.CloneU8 input s1) fun post1 =>
+  .after (emit_block (Vec.new U8) mask) fun v1 =>
+  .after (ArrayU644.Insts.V13_kernelStageWrite.write_stage value v1) fun hidden =>
+  let s2 := Vec.deref hidden
+  .after (stage_frame
+        (Array.make 22#usize [
+          87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 115#u8, 104#u8, 97#u8, 114#u8,
+          101#u8, 100#u8, 32#u8, 90#u8, 75#u8, 32#u8, 109#u8, 97#u8, 115#u8,
+          107#u8, 32#u8, 118#u8, 49#u8
+          ]) s2) fun v2 =>
+  let s3 := Vec.deref v2
+  .after (Vec.extend_from_slice core.clone.CloneU8 post1 s3) fun post2 =>
+  .after (lift (Array.to_slice
+        (Array.make 29#usize [
+          87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 115#u8, 104#u8, 97#u8, 114#u8,
+          101#u8, 100#u8, 32#u8, 109#u8, 117#u8, 108#u8, 116#u8, 105#u8, 45#u8,
+          114#u8, 111#u8, 111#u8, 116#u8, 32#u8, 101#u8, 116#u8, 97#u8, 32#u8,
+          118#u8, 49#u8
+          ]))) fun s4 =>
+  chargedScalar live d s4 fuel post2 desc cap
+
+theorem chargedInstanceEtaRun (f : ForkFinish) (claims : Square) (mask : Array U8 64#usize) (value : Four) :
+    (chargedInstanceEta live d desc fuel cap input f claims mask value).run =
+      instance_eta live d input desc fuel f claims mask value := rfl
+
+def chargedAlphaStep (round variable1 : U8) (poly : Array Four 3#usize) : Charged (unitLimit .scalar) LiveResult :=
+  .branch (round >= 4#u8) (.liftRun (ok none) _)
+    (.branch (variable1 >= 3#u8) (.liftRun (ok none) _) (
+      .after (emit_block (Vec.new U8)
+            (Array.make 2#usize [ round, variable1 ])) fun data =>
+      .after (Array.index_usize poly 0#usize) fun a =>
+      .after (ArrayU644.Insts.V13_kernelStageWrite.write_stage a data) fun data1 =>
+      .after (Array.index_usize poly 1#usize) fun a1 =>
+      .after (ArrayU644.Insts.V13_kernelStageWrite.write_stage a1 data1) fun data2 =>
+      .after (Array.index_usize poly 2#usize) fun a2 =>
+      .after (ArrayU644.Insts.V13_kernelStageWrite.write_stage a2 data2) fun data3 =>
+      let s := Vec.deref data3
+      .after (stage_frame
+            (Array.make 21#usize [
+              87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 115#u8, 117#u8, 109#u8, 99#u8,
+              104#u8, 101#u8, 99#u8, 107#u8, 32#u8, 112#u8, 111#u8, 108#u8,
+              121#u8, 32#u8, 118#u8, 49#u8
+              ]) s) fun v =>
+      let s1 := Vec.deref v
+      .after (Vec.extend_from_slice core.clone.CloneU8 input s1) fun post1 =>
+      .after (lift (Array.to_slice
+            (Array.make 22#usize [
+              87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 115#u8, 117#u8, 109#u8, 99#u8,
+              104#u8, 101#u8, 99#u8, 107#u8, 32#u8, 97#u8, 108#u8, 112#u8,
+              104#u8, 97#u8, 32#u8, 118#u8, 49#u8
+              ]))) fun s2 =>
+      chargedScalar live d s2 fuel post1 desc cap))
+
+theorem chargedAlphaStepRun (round variable1 : U8) (poly : Array Four 3#usize) :
+    (chargedAlphaStep live d desc fuel cap input round variable1 poly).run =
+      quadratic_alpha live d input desc fuel round variable1 poly := rfl
+end
+end v13_kernel

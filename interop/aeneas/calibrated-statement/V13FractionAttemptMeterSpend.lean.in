@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+def trialUse (fuel : Usize) : LiveResult → ℕ
+  | none => fuel.val
+  | some (_,_,n) => n.val
+
+def requestScalar : Result LiveResult := do
+  let start ← ops.open d (Vec.deref pending) receiptTag
+  live_scalar_loop ops d label fuel pending start (Array.repeat 4#usize 0#u64)
+    0#usize 0#usize
+
+theorem requestScalarUsage (call : requestScalar ops d label fuel pending = ok out) :
+    let n := trialUse fuel out
+    n ≤ fuel.val ∧ ∃ log,
+      LiveAbsorption ops d label fuel out log n (pending.val.length + 34 + 8*n) ∧
+      log.length = 1+n+(if out.isSome then 2 else 0) ∧
+      (log.map liveOutput).sum = 8*n + (if out.isSome then 64 else 0) := by
+  obtain ⟨st,beginAt,run⟩ := (returnedBind ..).mp call
+  obtain ⟨ls,n,path⟩ := realizedScalarLoop ops d label fuel pending (octets receiptTag.val)
+    (by simp : (0#usize).val ≤ fuel.val) run
+  have le := livePathBound path
+  obtain ⟨exactN,sz,bytes⟩ := livePathCost ops d label fuel pending path
+  have eq : trialUse fuel out = n := by
+    cases out <;> simpa [trialUse] using exactN.symm
+  dsimp only
+  rw [eq]
+  refine ⟨by simpa using le,_,⟨pending,st,ls,beginAt,path,rfl,?_⟩,?_,?_⟩
+  · simp only [Array.length_eq]
+    rfl
+  · rw [List.length_cons,sz]; omega
+  · simpa [liveOutput] using bytes
+
+end
+end v13_kernel

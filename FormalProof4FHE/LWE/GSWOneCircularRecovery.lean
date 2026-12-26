@@ -35,7 +35,7 @@ theorem form_basis (s : Bits d) (i : Fin d) : form s (basis i) = code (s i) := b
 theorem form_label (s u : Bits d) : form s (vectors d u) = code (label s u) := by
   change dotProduct (binaryEmbed s) (binaryEmbed u) = (code (label s u) : ZMod 2)
   rw [inner, ← ZMod.natCast_zmod_val ((overlap s u : ℕ) : ZMod 2), ZMod.val_natCast]
-  rcases Nat.mod_two_eq_zero_or_one (overlap s u) with h|h <;> simp [h, code, label]
+  rcases Nat.mod_two_eq_zero_or_one (overlap s u) with h|h <;> simp [h, Span.code, label]
 
 variable (a : ℕ) (χ : ProbComp (ZMod q))
   (K : BatchTranscript (ZMod q) d (d.choose 2) → ProbComp Bool) (h L : ℕ) [NeZero L]

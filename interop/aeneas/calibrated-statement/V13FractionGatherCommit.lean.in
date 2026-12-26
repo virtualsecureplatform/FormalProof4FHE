@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+open WhirJointSource (Values)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+variable (worker : RowWorker) (batch : RowBatch) (k : Tree) (v : Values (dimensions k).2.1)
+    (w : World) (ctx root : Digest)
+
+theorem RowWorker.commit (g : worker.matchesTree k v)
+    (input : ∀ j, batch.input k j.val = v j)
+    (built : ChargedTree gameFork gamePrefix w batch k ctx root) :
+    FilledTree worker batch k w ctx root := by
+  obtain ⟨kind,l,run,shape,_,ready⟩ := g
+  refine ⟨kind,⟨l,run,shape,?_⟩,built⟩
+  intro j
+  obtain ⟨i,out,eq,words⟩ := ready j
+  rw [← input j] at words
+  refine ⟨i,out,eq,words,?_⟩
+  rw [shape.2.2.2.1] at words
+  exact words.transform _ _ _ _ _ _ _ _
+
+theorem gatherGeometry {l : row_access.Layout} {h r s tag}
+    (layout : gatherShape k = ok l) (sizes : geometry k = ok (h,r,s,tag)) :
+    l.depth = h ∧ l.rows = r ∧ l.width = s ∧ l.tag = tag := by
+  simp only [gatherShape,sizes,bind_tc_ok,returnedBind] at layout
+  obtain ⟨m,_,n,_,u,_,eq⟩ := layout
+  cases Result.ok.inj eq
+  exact ⟨rfl,rfl,rfl,rfl⟩
+
+end
+end v13_kernel

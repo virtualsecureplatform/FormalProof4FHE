@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirConcreteV13Profile (aux)
+open WhirHonestLayout (standalone)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeSources (Bound job)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeBlinding (install)
+open WhirHonestLoop (Run parts done)
+open WhirDeltaExecution (Built)
+open WhirConcreteV13Profile (config profile)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads) (roots : Roots)
+
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans)
+open WhirFixedAssignment (compiled)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (buf : List SavedRound) (w : World) (fft : Row → FFTBackend)
+
+open WhirHonestNativeStagePair renaming rotation → recRotation, switching → recSwitching
+open WhirNativeFractionSentEvent (ReadyAt readyBound)
+open WhirHonestChain (Nonces)
+open WhirConcreteV13Protocol (register prove)
+open WhirDynamicScript (Slot)
+open WhirHonestNativeMaskProtocol renaming send → givenPads
+open WhirMultiComplete renaming Job → NativeJob
+local notation "Full" => WhirConcreteV13Protocol.job v p
+local notation "BlL" => rotationBlind v p
+local notation "BlR" => NativeJob.u Full
+local notation "Ro" => recRotation t (Prod.fst p) (Prod.snd p) a b bd
+local notation "Sw" => recSwitching t (Prod.fst p) (Prod.snd p) a b bd
+local notation "P" => baseStart t p a b bd v
+local notation "Q" => fracGuard t p a b bd v roots
+local notation "S" => selectedHeaders t p a b bd v
+local notation "Selected" => value S w
+local notation "Prep" => ReadyAt t (Prod.fst p) (Prod.snd p) config (blind a) (switchBank b)
+  Ro Sw (v 0) (v 1) (v 2) BlL BlR
+
+def ProverReady := Prep w
+
+theorem proverReadyBound :
+    InputIndexedOracle.law {world | ¬ ProverReady t p a b bd v world} ≤ 1 / 2^128 :=
+  readyBound t p.1 p.2 config (blind a) (switchBank b) Ro Sw (v 0) (v 1) (v 2) BlL BlR
+
+set_option maxHeartbeats 119000 in
+theorem proverReady (prepared : ProverReady t p a b bd v w) (issued : value P w = roots) :
+    WhirHonestMining.Good 18 267 w ∧
+    ∃ lc rc x y obs, Run w Q ((lc,x),(rc,y)) obs ∧ stageAccept t p a b v w lc rc Selected := by
+  refine ⟨prepared.2,?_⟩
+  exact WhirNativeFractionSentLive.live t p.1 p.2 a b bd (v 0) BlL BlR Selected
+    config (v 1) (v 2) w roots issued prepared.1
+
+end
+end v13_kernel

@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirDeltaParent (Parent deltaTag child)
+open WhirForkExecution (scalar)
+variable (d : Data s) (width : d.shape.extra = 0)
+local notation "U" => suffix a p d (terminal d) c
+
+structure FracFinal (vs : Vec Four) (cur : FracCursor) (fr : Vec U8)
+    (out : FracCursor) (delta : K) (post : Input) (log : SeedLog) : Prop where
+  operation : ∃ before, FracSuffix c a p aux d vs cur fr before ∧
+    live_delta e.ops e.domain before e.descriptor e.fuel cur.2 =
+      ok (some (out.1,bankCell delta,out.2))
+  history : octets out.1.val = post
+  size : out.1.val.length = cur.1.val.length + terminalSize d.bank.size + 1378
+  low : cur.2.val ≤ out.2.val
+  cap : out.2.val ≤ cur.2.val + e.fuel.val
+  commands : log.length + cur.2.val = out.2.val + 3
+  bytes : (log.map liveOutput).sum + 8*cur.2.val = 8*out.2.val + 64
+
+include valid in
+theorem fractionFinal (vs : Vec Four) (size : vs.val.length = d.bank.size)
+    (values : TerminalValues vs d width size p c) (cur : FracCursor)
+    (cap : cur.1.val.length + terminalSize d.bank.size + 1378 ≤ Usize.max)
+    (budget : cur.2.val + e.fuel.val ≤ Usize.max) {post delta log}
+    (path : Run e.w (scalar e.pr e.fuel.val deltaTag (octets cur.1.val ++ U)) (post,delta) log) :
+    ∃ fr out, FracFinal c a p aux e d vs cur fr out delta post log := by
+  obtain ⟨fr,before,writer⟩ := fractionSuffix c a p aux valid d width vs size values cur cap
+  have len := writer.length
+  rw [← writer.input] at path
+  obtain ⟨ans,trace,exec,meaning⟩ := liveDeltaExact e.spec e.descriptor e.prefixEq
+    e.fuel e.pr before cur.2 (by omega) budget e.space
+  unfold Run at path
+  rcases ans with _ | ⟨u,v,total⟩
+  · obtain ⟨stop,_⟩ := meaning
+    unfold SeedRun at stop
+    rw [path] at stop
+    cases stop
+  obtain ⟨x,rfl,run,eq,lo,hi,cmd,bytes⟩ := meaning
+  unfold SeedRun at run
+  rw [path] at run
+  obtain ⟨pair,rfl⟩ := Prod.mk.inj run
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj pair)
+  rw [len] at eq
+  exact ⟨fr,(u,total),⟨before,writer,exec⟩,rfl,eq,lo,hi,cmd,bytes⟩
+
+end
+end v13_kernel

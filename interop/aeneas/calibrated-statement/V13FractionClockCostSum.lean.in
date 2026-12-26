@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork)
+open resources (WeightedCost)
+noncomputable section
+
+variable (a b : U128) (r s : clock.Ticks) (advice : Slice U8) (extra : U128)
+    (w : ServiceWork) (remote : RemoteWork)
+def Ticks.join (left right : Ticks) : Ticks := left.add right.steps right.keys right.calls
+
+theorem Ticks.joinTotal (left right : Ticks) :
+    (left.join right).total = left.total + right.total := by
+  simp only [join,add,total]
+  omega
+
+theorem tickSum (fit : TickCapacity r s) :
+    ∃ out, r.checked_sum s = ok (some out) ∧
+      out.toCounts = r.toCounts.join s.toCounts ∧
+      out.toCounts.total = r.toCounts.total + s.toCounts.total := by
+  obtain ⟨x,u,h⟩ := tickWord _ _ fit.1
+  obtain ⟨y,v,g⟩ := tickWord _ _ fit.2.1
+  obtain ⟨z,t,d⟩ := tickWord _ _ fit.2.2
+  have eq : (clock.Ticks.mk x y z).toCounts = r.toCounts.join s.toCounts := by
+    simp only [clock.Ticks.toCounts,ticksOf,Ticks.join,Ticks.add,h,g,d]
+  refine ⟨⟨x,y,z⟩,?_,eq,by rw [eq,Ticks.joinTotal]⟩
+  simp only [clock.Ticks.checked_sum,u,v,t,lift,bind_tc_ok]
+
+theorem tickSumOverflow :
+    r.checked_sum s = ok none ↔ ¬ TickCapacity r s := by
+  by_cases fit : TickCapacity r s
+  · obtain ⟨_,done,_⟩ := tickSum r s fit
+    simp [done,fit]
+  refine ⟨fun _ => fit,fun _ => ?_⟩
+  unfold clock.Ticks.checked_sum
+  by_cases x : r.steps.val + s.steps.val ≤ U128.max
+  · obtain ⟨_,h,_⟩ := tickWord _ _ x
+    by_cases y : r.keys.val + s.keys.val ≤ U128.max
+    · obtain ⟨_,g,_⟩ := tickWord _ _ y
+      rw [h,g,tickOverflow _ _ (fun z => fit ⟨x,y,z⟩)]
+      rfl
+    rw [h,tickOverflow _ _ y]
+    rfl
+  rw [tickOverflow _ _ x]
+  rfl
+end
+end v13_kernel

@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key prog k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+theorem InvoicedPrefix.priced
+    (charge : RemoteReport w report)
+    (h : InvoicedPrefix c maker slots seq rest bill tmp dst m which widthOf first embed
+      host w fuel state last y b rem prv final l closed t count retry) :
+    PricedReturn c maker fuel state last y b rem prv final closed w slots seq rest
+      tmp dst m which widthOf first embed report ops spec host retry := by
+  intro width size extra
+  obtain ⟨run,events,⟨ending,value,invoice⟩,_⟩ := h.2 ops spec width size extra
+  obtain ⟨q,⟨checks,_,_,usage,prices⟩,_⟩ := invoice.weighted c tmp dst m which host retry _ ops spec
+  have exactSlots : q.slots = width := UScalar.eq_of_val_eq (usage.2.1.trans size.symm)
+  have remote : q.remote = report := Result.ok.inj (usage.1.remote.reported.symm.trans charge.reported)
+  refine ⟨run,q,⟨exactSlots,remote,events,ending,checks,value,invoice,usage,prices,fun p =>
+    weightedPrice p q⟩,?_⟩
+  rintro z ⟨_,_,_,_,_,_,_,other,_⟩
+  exact other.1.unique usage.1
+end
+end v13_kernel

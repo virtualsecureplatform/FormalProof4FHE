@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeTranscript (utf8)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirAuxFork (Parent)
+open WhirForkCache (commits)
+open WhirConcreteV13Profile (aux profile)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirInstanceFrame (payload)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar)
+open WhirSharedSumcheck (etaTag)
+
+variable (par : Parent) (f : ForkFinish)
+local notation "Commit" => commits aux par
+local notation "Rows" => groups Commit
+local notation "Vals" => (arrayRep 4#usize scalarRep)
+
+theorem instanceRootsExact (h : FinishMatch f par.fields) :
+    Writes (fun z => instance_roots z f) 257
+      (WhirInstanceFrame.vector List.ofFn (Commit).roots) := by
+  have w := (emitBlockExact (Array.make 1#usize [4#u8])).seq
+    ((emitBlockExact f.aux).seq ((emitBlockExact f.rotation).seq
+      ((emitBlockExact f.switching).seq (emitBlockExact f.gate_c))))
+  rw [h.aux,h.rotation,h.switching,h.gate_c] at w
+  rw [WhirNativeFractionInstanceBytes.digest]
+  exact w
+
+theorem instancePayloadExact (x : Square) (h : FinishMatch f par.fields) :
+    ∃ z, instance_payload f x = ok z ∧ octets z.val = WhirInstanceFrame.payload Commit Rows ((Vals).read x) ∧
+      z.val.length = 721 := by
+  obtain ⟨tag,ctx,round,run,_,oct,_⟩ := baseHeaderExact
+  have roots := instanceRootsExact par f h
+  have codes := (emitBlockExact (Array.make 5#usize [4#u8,0#u8,0#u8,0#u8,0#u8])).seq
+    ((emitBlockExact (Array.make 5#usize [4#u8,1#u8,1#u8,1#u8,1#u8])).seq
+      ((emitBlockExact (Array.make 1#usize [4#u8])).seq (gateFourBytes x)))
+  have write := (emitBlockExact ctx).seq (roots.seq (roots.seq codes))
+  obtain ⟨z,exec,eq⟩ := write.2 (Vec.new U8) (by change 0 + 721 ≤ _; scalar_tac)
+  have len := congrArg List.length eq
+  rw [octets,List.length_map,List.length_append,write.1] at len
+  refine ⟨z,?_,?_,len⟩
+  · simp only [instance_payload,run,bind_tc_ok]
+    exact exec
+  · rw [eq,oct]
+    rfl
+
+end
+end v13_kernel

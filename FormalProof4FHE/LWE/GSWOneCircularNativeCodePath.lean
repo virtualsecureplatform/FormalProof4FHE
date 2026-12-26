@@ -66,10 +66,6 @@ theorem gate (i : Fin u) (b : Bool) {f : Fn} (hf : Expanded t f) :
     simp [evalPath,e,Fin.prod_univ_succ]
   simp only [he]
   by_cases h : x i = b <;> simp [e,ite_mul,step,h,ha]
-  apply Finset.sum_congr rfl
-  intro p _
-  rw [show Fin.tail ((Fin.consEquiv (fun _ : Fin (t+1) ↦ ChoiceAt u)) (some (i,b),p)) = p by
-    exact Fin.tail_cons _ _]
 
 theorem expanded_short {f : Bits u → Bool} (h : Short t f) :
     Expanded t (bitValue ∘ f) := by

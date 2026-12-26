@@ -1,0 +1,83 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+open WhirGroupSlots (Row)
+open WhirMultiProof (Raw extValue)
+open WhirInstanceFrame (weighted)
+open WhirNativeFractionVerifyMix (mixedBlock oneFold)
+open WhirNativeFractionVerifyBlock renaming flat → atBlock
+open Aeneas.Std.alloc.vec (Vec)
+variable (eta : K)
+
+variable (a : Row → Four) (m : Array U64 16#usize) (j : Usize)
+local notation "DecodedRows" => (fun r : Row => Representation.read scalarRep (a r))
+local notation "RowBlock" => mixedBlock eta DecodedRows (authMaskWords m)
+local notation "ReadColumn" => whir_column whirField whirMix () (mixPowers eta)
+
+def mixedBody (s : Square × Usize) :=
+  whir_block_loop.body whirField whirMix () (mixPowers eta)
+    (a 0) (a 1) (a 2) (a 3) m s.1 s.2
+
+variable (v : Square)
+theorem mixedStep (lt : j.val < 4) (h : EncodedRange v (atBlock (d := 2) RowBlock) j.val) :
+    ∃ out i, mixedBody eta a m (v,j) = ok (cont (out,i)) ∧ i.val = j.val+1 ∧
+      EncodedRange out (atBlock (d := 2) RowBlock) i.val := by
+  let t : Fin 4 := ⟨j.val,lt⟩
+  have cap : 4 ≤ Usize.max := by scalar_tac
+  obtain ⟨i,inc,iv⟩ := openInc j (by omega)
+  obtain ⟨out,write,hit,rest⟩ := overwriteFour v j lt (bankCell (RowBlock t))
+  refine ⟨out,i,?_,iv,?_⟩
+  · let next := fun mask => do
+      let z ← ReadColumn (item4 (a 0) t) (item4 (a 1) t) (item4 (a 2) t) (item4 (a 3) t) mask
+      let u ← Array.update v j z
+      let k ← j + 1#usize
+      ok (cont (u,k) : ControlFlow (Square × Usize) Square)
+    have eq := congrArg (fun input => input >>= next) (loadMask m j t rfl)
+    simp only [columnInput,next,bind_assoc,bind_tc_ok,mixedRow,write,inc] at eq
+    simp only [mixedBody,whir_block_loop.body,ite_eq_left (show j < 4#usize from lt),
+      read4 _ j t rfl,inc,bind_tc_ok]
+    exact eq
+  · intro r hi
+    by_cases same : j.val = r.val
+    · have eq := UScalar.eq_of_val_eq same
+      rw [← eq,atBlock,dite_eq_left (show j.val < 2^2 from lt)]
+      exact hit
+    exact rest r (by change r.val < 4;omega) same _ (h r (by omega))
+
+theorem mixedLoop (k : ℕ) (remaining : j.val+k=4)
+    (h : EncodedRange v (atBlock (d := 2) RowBlock) j.val) :
+    ∃ out, WriterLoop (mixedBody eta a m) (v,j) out k ∧
+      EncodedRange out (atBlock (d := 2) RowBlock) 4 := by
+  induction k generalizing v j with
+  | zero =>
+    have stop : ¬ j < 4#usize := Nat.not_lt.mpr (show 4 ≤ j.val by omega)
+    refine ⟨v,.stop ?_,by rw [show j.val = 4 from remaining] at h;exact h⟩
+    simp only [mixedBody,whir_block_loop.body,ite_eq_right stop]
+  | succ k ih =>
+    obtain ⟨row,i,step,eq,pass⟩ := mixedStep eta a m j v (by omega) h
+    obtain ⟨out,loop,data⟩ := ih i row (by omega) pass
+    exact ⟨out,.more step loop,data⟩
+
+end
+end v13_kernel

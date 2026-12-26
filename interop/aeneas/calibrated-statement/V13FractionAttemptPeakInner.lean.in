@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+variable {start : ℕ}
+variable (last : Bool) (retained : Vec Four) (i : Usize) (mu : Four)
+local notation "Steps" => layerCharges e cap writer
+def roundSpace (start : ℕ) (depth : Usize) (s : RoundCursor (OnlineLayers FracCursor W)) :=
+  s.2.2.val ≤ depth.val ∧ LayerSpace s.1 (start + 1600*s.2.2.val)
+
+theorem roundInputStep (room : start + 1600*depth.val ≤ 480000)
+    (s : RoundCursor (OnlineLayers FracCursor W)) (ok : roundSpace start depth s) :
+    InputSpec (chargedRoundBody Steps depth last s) 500000
+      (ContinueSpec (roundSpace start depth)
+        (fun res => LayerSpace res.2 (start + 1600*depth.val))) := by
+  obtain ⟨src,vs,j⟩ := s
+  obtain ⟨le,ready⟩ := ok
+  dsimp only at le ready
+  unfold chargedRoundBody
+  apply InputSpec.branch
+  · intro lt
+    have next : j.val + 1 ≤ depth.val := lt
+    apply InputSpec.finish (inputRhoLayer e cap writer src depth j ready (by omega))
+    rintro ⟨_|x,t⟩ _ paid out run
+    · cases run
+      exact ⟨paid.1.trans (by omega),paid.2⟩
+    obtain ⟨k,inc,hk⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := 1#usize)
+      (by scalar_tac))
+    have step : k.val = j.val+1 := hk
+    dsimp only at run
+    split at run <;>
+      obtain ⟨xs,_,run⟩ := (returnedBind ..).mp run <;>
+      rw [inc,bind_tc_ok] at run <;> cases run <;>
+      exact ⟨step.le.trans next,⟨paid.1.trans
+        (show start + 1600*j.val + 1600 ≤ start + 1600*k.val by omega),paid.2⟩⟩
+  intro _
+  apply InputSpec.free
+  intro out ret
+  cases ret
+  exact ⟨ready.1.trans (by omega),ready.2⟩
+
+theorem inputInner (initial : LayerSpace src start) (room : start + 1600*depth.val ≤ 480000) :
+    InputSpec (chargedLayerRounds Steps depth last src retained) 500000
+      (fun res => LayerSpace res.2 (start + 1600*depth.val)) := by
+  unfold chargedLayerRounds
+  exact InputSpec.iterate _ _ _ (roundInputStep e cap writer depth last room)
+    ⟨Nat.zero_le _,initial⟩
+end
+end v13_kernel

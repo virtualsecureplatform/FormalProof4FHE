@@ -188,7 +188,9 @@ theorem target_bound (i : Fin N) (D : Observer k) (s : Ks) (h : V) :
     |target k i D s h| ≤ 1 := by
   have hs : |sign k i h| = 1 := by unfold sign; split <;> norm_num
   rw [target,abs_mul,hs,one_mul,NativeHints.as_message,score,abs_of_nonneg ENNReal.toReal_nonneg]
-  exact ENNReal.toReal_mono ENNReal.one_ne_top probOutput_le_one
+  apply ENNReal.toReal_le_of_le_ofReal (by norm_num)
+  rw [ENNReal.ofReal_one]
+  exact probOutput_le_one
 
 theorem response_bound (hk : scaleOK) (hk' : 4 ≤ k) (i : Fin N) (D : Observer k)
     (s : Ks) (t : Kp) (C : Cmat) :

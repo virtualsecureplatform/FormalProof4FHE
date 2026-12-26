@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+variable {s : Setup} (src : Level s (s.layers+1)) (u : Row s) (v : FracTree)
+  (rep : FracStored src u v)
+
+include rep
+
+theorem fractionTreeRoot (two : 2 ≤ s.layers) : (fracReady v).root = ok v.first := by
+  obtain ⟨row,read,level,_⟩ := rep.2.pop (by omega)
+  have size : (Vec.len row).val = 1 := (fractionLevelData src u _ rep.1 _ _ level).1
+  have n := rep.2.len
+  have pos : 0 < (Vec.len v.levels).val := by change 0 < v.levels.val.length; omega
+  obtain ⟨nz,i,sub,vi,atPos,_⟩ := fracLastIndex v.levels _ rfl pos read
+  have focus := fractionStoredTop src u v rep two
+  simp only [FracTree.first,read] at focus
+  have entry : row.val[0]? = some (sentWords (atRow (tree src 1 (by omega)) u 0)) := focus
+  have get := (fracVecIndex row 0#usize entry).1
+  have one : Vec.len row ≠ 0#usize := by scalar_tac
+  simp only [fracReady,lanes.chain.Tree.root,ite_eq_right nz,sub,Vec.index_slice_index,
+    atPos,one,ite_false,bind_tc_ok,get,FracTree.first,read]
+  exact congrArg ok entry.symm
+
+theorem fractionTreeLoad (j : Index s) (depth : Usize) (loc : depth.val = j.val+1)
+    (t : lanes.chain.Tree) (kept : FracRetained v j.val t) :
+    let leaf := decide (j.val+1 = s.layers)
+    ∃ out, t.load depth leaf = ok (true,out) ∧ FracRetained v (j.val+1) out ∧
+      v.pull j = some (fracBlock out leaf) := by
+  have len := rep.2.len
+  have eq := kept.size
+  have pairs := kept.pairs (by omega)
+  dsimp only
+  by_cases last : j.val+1 = s.layers
+  · rw [decide_eq_true last]
+    refine ⟨{t with rows := Vec.new _},rfl,⟨fun _ => pairs,eq,fun i hi =>
+      kept.row i (by omega)⟩,?_⟩
+    simp only [FracTree.pull,ite_eq_left last,fracBlock,ite_true,pairs]
+  rw [decide_eq_false last]
+  have nz : depth ≠ 0#usize := by scalar_tac
+  have size : (Vec.len t.levels).val = v.levels.val.length := eq
+  have le : depth.val ≤ (Vec.len t.levels).val := by omega
+  obtain ⟨i,sub,vi,_⟩ := WP.spec_imp_exists (Usize.sub_spec le)
+  obtain ⟨row,read,level⟩ := rep.2.item j.val (Nat.zero_le _) (by omega)
+  have idx : i.val = s.layers-1-1-j.val := by omega
+  have access : t.levels.val[i.val]? = some row := by
+    rw [kept.row _ (by omega),idx,read]
+  obtain ⟨get,set⟩ := fracVecIndex t.levels i access
+  have rowSize : (Vec.len row).val = 2^j.val :=
+    (fractionLevelData src u _ rep.1 j row level).1
+  have live : Vec.len row ≠ 0#usize := by
+    have pos : 0 < 2^j.val := by positivity
+    scalar_tac
+  let out := {t with levels := Vec.set t.levels i (Vec.new _),rows := row}
+  refine ⟨out,?_,⟨fun _ => pairs,?_,?_⟩,?_⟩
+  · simp only [lanes.chain.Tree.load,Bool.false_eq_true,ite_false,ite_eq_right nz,
+      ite_eq_right (show ¬ depth > Vec.len t.levels from Nat.not_lt.mpr le),
+      sub,Vec.index_slice_index,get,ite_eq_right live,Vec.index_mut_slice_index,set,
+      core.mem.replace,bind_tc_ok,out]
+  · simp only [out,Vec.set_val_eq,List.length_set,eq]
+  · intro k lt
+    simp only [out,Vec.set_val_eq,List.getElem?_set_ne (show i.val ≠ k by omega),
+      kept.row k (by omega)]
+  · rw [FracTree.pull,ite_eq_right last,List.getLast?_eq_getElem?,writerRemain,
+      List.length_take,min_eq_left (Nat.sub_le _ _),List.getElem?_take_of_lt (by omega),
+      show v.levels.val.length-j.val-1 = s.layers-1-1-j.val by omega,read]
+    rfl
+
+end
+end v13_kernel

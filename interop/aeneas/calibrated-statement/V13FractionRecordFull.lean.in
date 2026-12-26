@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log Valid Allowed starts input absorbed blocks answers Traffic)
+open WhirHonestLoop (Run)
+open WhirSharedMachine (shared)
+open WhirNativeFractionFork (registered)
+noncomputable section
+
+open WhirNativeFractionMeter (start rate)
+open WhirHonestNativeReplies (bytesOf)
+
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+theorem fractionRecordFull (l : Log) (valid : Valid l) (x : ReplyTape)
+    (room : x.commands.val + l.length ≤ Usize.max)
+    (count : x.starts.val + starts l ≤ Usize.max)
+    (space : x.absorbed.val + absorbed l + 42 ≤ Usize.max)
+    (cap : x.blocks.val + rateBlocks l ≤ Usize.max)
+    (out : x.bytes.val.length + (answers l).length ≤ Usize.max) :
+    ∃ z, FracRecorded x l z := by
+  induction l generalizing x with
+  | nil =>
+    exact ⟨x,.empty _,rfl,rfl,rfl,rfl,(List.append_nil _).symm⟩
+  | cons e l ih =>
+    have ok := valid e List.mem_cons_self
+    have tail : Valid l := fun i mem => valid i (List.mem_cons_of_mem e mem)
+    rw [List.length_cons] at room
+    change x.starts.val + (start e + starts l) ≤ _ at count
+    change x.absorbed.val + (input e + absorbed l) + 42 ≤ _ at space
+    change x.blocks.val + (rate e + rateBlocks l) ≤ _ at cap
+    change x.bytes.val.length + (bytesOf e ++ answers l).length ≤ _ at out
+    rw [List.length_append] at out
+    have more {y : ReplyTape} (one : FracStep x e y) : ∃ z, FracRecorded y l z := by
+      have written := congrArg List.length one.written
+      simp only [octets,List.length_map,List.length_append] at written
+      exact ih tail y (by rw [one.commands]; omega) (by rw [one.opened]; omega)
+        (by rw [one.sent]; omega) (by rw [one.padded]; omega) (by omega)
+    have hi : Usize.max < 2 ^ UScalarTy.Usize.numBits := core.num.Usize.MAX.bv.toFin.isLt
+    cases e with
+    | hash => exact False.elim ok
+    | start msg =>
+      simp only [input] at space
+      let n := Usize.ofNatCore msg.length (by omega)
+      have size : n.val = msg.length := Usize.ofNatCore_val_eq ..
+      obtain ⟨y,run,one⟩ := fractionRequest x msg n size (by omega)
+        (by change x.starts.val + (1 + _) ≤ _ at count; omega) (by omega)
+        (by change x.blocks.val + (1+(42+msg.length)/136 + _) ≤ _ at cap; omega)
+      obtain ⟨z,rest⟩ := more one
+      exact ⟨z,fractionRecordCons one rest (.request n size run rest.path)⟩
+    | output msg off b =>
+      change b.length = 8 ∨ b.length = 64 at ok
+      change x.bytes.val.length + (b.length + _) ≤ _ at out
+      let n := Usize.ofNatCore b.length (by omega)
+      have size : n.val = b.length := Usize.ofNatCore_val_eq ..
+      obtain ⟨data,eq⟩ := fracReadWords b size.symm
+      obtain ⟨y,run,one⟩ := fractionRead x msg off data (by omega) (by omega)
+      rw [eq] at one
+      obtain ⟨z,rest⟩ := more one
+      exact ⟨z,fractionRecordCons one rest (.read data (by omega) eq run rest.path)⟩
+
+end
+end v13_kernel

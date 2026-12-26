@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+variable (e : ProductEngine built cpu) {raw final : ProductPair} {v : Acc}
+
+open WhirConcreteV13Key (Key)
+variable {n : ℕ} {original : Fin n → Acc} {pk : Key}
+    {rows blind switch : Slice ProductPair} (small : n ≤ Usize.max)
+    (outputs : Fin n → ProductPair) (todo : List (Fin n)) (j : Fin n)
+
+theorem PrepareRun.unique {initial x y : Slice ProductPair}
+    (a : PrepareRun built cpu e original todo initial x)
+    (b : PrepareRun built cpu e original todo initial y) : x = y := by
+  induction a with
+  | done => cases b; rfl
+  | @step i pos raw z v w rest atI get both tail ih =>
+    cases b with
+    | @step _ p other u _ _ _ atJ first next more =>
+      have addr : pos = p := UScalar.eq_of_val_eq (atI.trans atJ.symm)
+      subst p
+      have r : raw = other := Result.ok.inj (get.symm.trans first)
+      subst other
+      have st : z = u := Result.ok.inj (both.execute.symm.trans next.execute)
+      subst u
+      exact ih more
+
+structure PreparedMatrix (original : Fin n → Acc) (rows result : Slice ProductPair) : Prop where
+  start : CoefficientRows original rows
+  stored : PreparedRows built cpu original result
+  order : ∀ tasks : List (Fin n), tasks.Perm (List.finRange n) → PrepareRun built cpu e original tasks rows result
+
+theorem CoefficientRows.prepare (known : CoefficientRows original rows) :
+    ∃ result, PreparedMatrix built cpu e original rows result := by
+  have small : n ≤ Usize.max := known.length ▸ rows.property
+  have complete : ∀ i, ∃ z, RowPreparation built cpu e (coefficientCell rows i.val) (original i) z := by
+    intro i
+    obtain ⟨x,get,read⟩ := known.cells i
+    rw [coefficientCell,get,Option.getD_some]
+    exact prepareRow built cpu e read
+  choose result ready using complete
+  refine ⟨rngBank small result,known,⟨bankLength ..,fun i => ?_⟩,fun tasks all => ?_⟩
+  · exact ⟨result i,by simp only [rngBank,List.getElem?_ofFn,dite_eq_left i.isLt],(ready i).stored⟩
+  have once := all.symm.nodup (List.nodup_finRange n)
+  have run := pendingRun built cpu e small result tasks ready once
+  rw [pendingStart small result tasks known all] at run
+  exact run
+
+theorem PreparedMatrix.same {actual result : Slice ProductPair}
+    (known : PreparedMatrix built cpu e original rows result) (all : todo.Perm (List.finRange n))
+    (run : PrepareRun built cpu e original todo rows actual) :
+    actual = result :=
+  PrepareRun.unique built cpu e todo run (known.order todo all)
+
+end
+end v13_kernel

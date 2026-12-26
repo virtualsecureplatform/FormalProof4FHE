@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+include stream layout in
+theorem liveChainPath {plan : P} {xs : StageWords} {tree : DrawTree} {n bytes : ℕ}
+    (model : DrawModel m plan xs tree n bytes) (v : Vec U8)
+    (fit : v.val.length + bytes ≤ Usize.max)
+    (room : xs.val.length + n ≤ Usize.max) (valid : canonicalRows xs) :
+    ∃ out log k,
+      WriterLoop (liveBody ops m d desc) (v,plan,xs) out k ∧ k ≤ n ∧
+      (out.isSome → k = n) ∧ FoldShape (v.val.length + bytes,xs.val.length+n) out ∧
+      SeedRun w (drawProgram pr 9 tree (octets v.val) (foldWords xs)) (foldAnswer out) log := by
+  induction model generalizing v with
+  | @done plan xs stop =>
+    refine ⟨some (v,xs),[],0,.stop ?_,le_rfl,fun _ => rfl,⟨rfl,rfl,valid⟩,?_⟩
+    · simp only [liveBody,live_chain_loop.body,stop,bind_tc_ok]
+    · rw [drawProgram]; rfl
+  | @ask plan t xs extra label tail n bytes step go ih =>
+    obtain ⟨input,out,l,extend,draw,path⟩ := liveChainStep stream layout pr v extra label xs
+      (by omega) (by omega)
+    rw [drawProgram]
+    cases path with
+    | stop fail run =>
+      subst out
+      refine ⟨none,l,0,.stop ?_,Nat.zero_le _,by simp,True.intro,?_⟩
+      · simp only [liveBody,live_chain_loop.body,step,extend,draw,bind_tc_ok]
+      · unfold SeedRun at *
+        simp only [OracleProgram.run_bind,ObservationReplay.run_bind,run,OracleProgram.run,
+          CanonicalTranscriptSampler.run_pure,List.append_nil,foldAnswer]
+    | ok post cell used row ys live append good push added run size =>
+      subst out
+      have len : ys.val.length = xs.val.length + 1 := by rw [added,List.length_append]; rfl
+      obtain ⟨result,r,k,rest,le,eq,shape,finish⟩ :=
+        ih row good ys added post (by omega) (by omega) (by
+          intro a h
+          rw [added] at h
+          rcases List.mem_append.mp h with old|new
+          · exact valid a old
+          · obtain rfl := List.mem_singleton.mp new
+            exact good)
+      refine ⟨result,l ++ r,k+1,.more ?_ rest,by omega,fun h => congrArg Nat.succ (eq h),?_,?_⟩
+      · simp only [liveBody,live_chain_loop.body,step,extend,draw,bind_tc_ok]
+        simp only [lift,bind_tc_ok,append,push]
+      · have a : post.val.length + bytes =
+            v.val.length + (extra.val.length + 1296 + 2 * label.val.length + bytes) := by omega
+        have b : ys.val.length + n = xs.val.length + (n+1) := by omega
+        rwa [a,b] at shape
+      · have h : foldWords ys = foldWords xs ++ [coordinates row] := by
+          simp only [foldWords,added,List.map_append,List.map_cons,List.map_nil,coordinates]
+        rw [h] at finish
+        unfold Run at run
+        unfold SeedRun at *
+        simp only [OracleProgram.run_bind,ObservationReplay.run_bind,run,finish]
+
+end
+end v13_kernel

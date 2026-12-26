@@ -1,0 +1,105 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionBounds (scalarStride)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirOodBinding (pointTag)
+open WhirSharedSumcheck (gammaTag)
+open WhirProofRounds (afterPoint Reply Message exchange Queries)
+open WhirProofRounds renaming key → roundKey
+open NativeTranscript (Transcript)
+open WhirJointQueries (Nonce)
+open NativeRootMessage (Digest)
+
+variable {D S : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+    (spec : ChallengeSpec ops domain (shared w))
+    {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    {N T H : Usize} (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+    (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (v : Vec U8) (st : body.Stage H)
+local notation "MsgAt" => WhirProofLoop.Stage.msg (Representation.read (stageRep H) st)
+local notation "RootAt" => body.Stage.next_root st
+local notation "ValueAt" => body.Stage.ood st
+local notation "NonceAt" => body.Stage.nonce st
+local notation "PointAt" => roundKey r MsgAt (octets (Subtype.val v))
+local notation "OnePoint" => whir_point live domain v desc 9#usize i RootAt
+local notation "StageX" => whir_exchange N T live ops fork domain v desc i st mask
+local notation "ExchangeAt" => exchange profile r 9 b (UScalar.val T) 18 MsgAt (octets (Subtype.val v))
+
+theorem Aligned.observe {A X : Type} {p : Check A} {call : Result (Option X)}
+    {rel other : X → A → Prop} {s : VerifyCap} (h : Aligned w p call rel s)
+    (use : ∀ x a log, rel x a → WhirForkExecution.Passed w log p a → other x a) :
+    Aligned w p call other s := by
+  obtain ⟨x,a,ls,run,eq,corr,limit⟩ := h
+  refine ⟨x,a,ls,run,eq,?_,limit⟩
+  cases corr with
+  | none => exact .none
+  | @some x a pass =>
+    refine .some (use x a ls pass ?_)
+    unfold WhirForkExecution.Passed
+    rw [show (OracleProgram.run p (shared w)).run = (some a,ls) from eq]
+    exact ⟨rfl,List.Sublist.refl _⟩
+
+def verifierPositions (N T : Usize) (ops : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (mask : U64) (i : U8) (st : body.Stage H) (x : LiveTriple) := do
+  let cursor ← whir_evaluation x.1 i st.ood
+  whir_draw N T ops fork domain cursor st.nonce mask
+
+def verifierReply (x : LiveTriple) (z : QueryPair T) (u : LiveTriple) :
+    Result (Option (WhirReply T)) := do
+  let trials ← x.2.2 + u.2.2
+  ok (some ⟨u.1,x.2.1,z.2,u.2.1,trials⟩)
+
+def afterPositions (live : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (x : LiveTriple) (z : QueryPair T) :=
+  onSuccess (whir_gamma live domain z.1 desc 9#usize) (verifierReply x z)
+
+def afterChallenge (N T : Usize) (live : LiveXof D S) (ops : ChallengeOracle D)
+    (fork : ForkOracle D) (domain : D) (desc : Array U8 1158#usize)
+    (mask : U64) (i : U8) (st : body.Stage H) (x : LiveTriple) :=
+  onSuccess (verifierPositions N T ops fork domain mask i st x) (afterPositions live domain desc x)
+
+theorem exchangeSteps :
+    StageX = onSuccess OnePoint (afterChallenge N T live ops fork domain desc mask i st) := by
+  simp only [whir_exchange,afterChallenge,onSuccess,verifierPositions,afterPositions,
+    verifierReply,bind_assoc]
+  congr 1
+  funext o
+  cases o with
+  | none => rfl
+  | some x =>
+    dsimp only
+    congr 1
+    funext c
+    congr 1
+    funext result
+    cases result with
+    | none => rfl
+    | some u =>
+      dsimp only
+      congr 1
+      funext last
+      cases last <;> rfl
+
+end
+end v13_kernel

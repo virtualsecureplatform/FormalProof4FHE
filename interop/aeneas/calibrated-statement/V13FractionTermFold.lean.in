@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+theorem terminalFold (x : SparseWords) (o : Usize) (p z w : K)
+    (fit : o.val+16 ≤ 32264) (room : (sparseTerms x).length+16 ≤ Usize.max) :
+    ∃ y, lanes.ledger.terminal_fold x o (bankCell (1-w)) (bankCell w)
+      (bankCell p) (bankCell (p*z)) = ok y ∧
+      LedgerEmit x y (childTerms o.val w p z) 16 := by
+  obtain ⟨x1,r1,h1⟩ := auxPush x o (-p*(1-w))
+    (by omega) (by omega)
+  obtain ⟨o2,x2,e2,r2,h2⟩ := auxAppend x1 o 4#usize (-p*w)
+    (by change o.val+4+4 ≤ _; omega) (by rw [h1.length]; omega)
+  obtain ⟨o3,x3,e3,r3,h3⟩ := auxAppend x2 o 8#usize (-(p*z)*(1-w))
+    (by change o.val+8+4 ≤ _; omega) (by rw [h2.length,h1.length]; omega)
+  obtain ⟨o4,x4,e4,r4,h4⟩ := auxAppend x3 o 12#usize (-(p*z)*w)
+    (by change o.val+12+4 ≤ _; omega) (by rw [h3.length,h2.length,h1.length]; omega)
+  refine ⟨x4,?_,((h1.append h2).append h3).append h4⟩
+  simp only [lanes.ledger.terminal_fold,auxMinus,ledgerTimes,r1,e2,r2,e3,r3,e4,r4,bind_tc_ok]
+
+def terminalWidth (rot : Bool) (i : ℕ) : ℕ :=
+  if rot then if i%9 < 8 then (if i%9 < 4 then 8 else 4) else 20
+  else if i = 0 then 8 else if i = 12 then 8 else 12
+
+theorem terminalWidthLe (rot : Bool) (i : ℕ) : terminalWidth rot i ≤ 20 := by
+  unfold terminalWidth
+  split_ifs <;> decide
+
+end
+end v13_kernel

@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirJointQueries (seedPhase)
+open WhirNativeFractionSearch (Search)
+open WhirProofRounds (request afterPoint)
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirSharedSumcheck (State folds)
+open WhirOodBinding (Edge put)
+open WhirCosetEvaluation (value)
+open WhirClaimWords (encode)
+open WhirProofLoop (post challenges advance)
+open WhirNativeFractionQuadReplay (Replay resultingRow)
+open WhirHonestLoop (Run)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionExchangeReady (Completed)
+open WhirHonestMining (cap)
+variable {U V : Type} {q b k d t g : ℕ} (edge : Edge U V q b k d t g)
+    (grind : g = 18) (pr : edge.profile = profile) (w : World) (r : ℕ) (s : State K)
+    (a : ℕ → K) (pre : Input) (root : (ℕ → K) → OracleProgram.Program Digest)
+    (commit : (ℕ → K) → Digest) (o : WhirHonestExecute.Result k) (digest : Digest)
+    (u : OodPacket) (id : U64) {T : Usize} (locs : Array Usize T) (gamma : Gamma)
+    (height : ℕ) (quads points attempts shifts : SeedLog)
+local notation "Source" => folds (List.ofFn (challenges (Prod.snd o))) a
+local notation "Next" => advance k (Prod.fst o) (Prod.snd o) (put s a)
+local notation "Start" => post k (Prod.snd o) pre
+local notation "X" => nonceOf id
+local notation "E" => preSearch u
+local notation "Q" => queries w E X b t
+
+local notation "Gen" => WhirHonestPostStage.program edge r 9 267 s a pre root
+variable {hashes : SeedLog}
+
+include pr in
+theorem stoppedChecks (stop : SeedRun w (WhirHonestQuadratic.program profile r 9 k (put s a) 0 pre)
+    none quads) : SeedRun w Gen none quads := by
+  rw [WhirHonestPostStage.program,pr]
+  exact seedStop stop
+
+include pr in
+theorem stoppedPoint (p : SumState) (ready : Replay w r (put s a) 0 pre o quads)
+    (issued : Run w (WhirProofRounds.request (root Source)) digest hashes)
+    (path : PointPath w r digest Next p d Start p.trials.val none points) :
+    SeedRun w Gen none (quads ++ (hashes ++ points)) := by
+  cases path with
+  | stop fail _ =>
+    rw [WhirHonestPostStage.program,pr]
+    exact seedJoin ready.generated (seedJoin issued (seedStop fail))
+
+set_option maxHeartbeats 80000 in
+include pr grind in
+theorem stoppedShift (p : SumState) (ready : Replay w r (put s a) 0 pre o quads)
+    (issued : Run w (WhirProofRounds.request (root Source)) digest hashes)
+    (path : PointPath w r digest Next p d Start p.trials.val (some u) points)
+    (generation : Run w (WhirHonestMining.program 18 267 E b t)
+      (X,Q) (prover w E X t attempts))
+    (shift : GammaPath w (Q).post.input u.dst.trials.val none shifts) :
+    SeedRun w Gen none (quads ++ (hashes ++ (points ++ (prover w E X t attempts ++ shifts)))) := by
+  subst g
+  cases path with
+  | @full _ _ z afterZ _ draw _ _ _ data =>
+    have row : (Next).row = Source := resultingRow (put s a) o
+    have same : E = evaluated r digest d Source z afterZ := by
+      rw [preSearch,data.active.afterDraw,row]
+      rfl
+    rw [same] at generation shift ⊢
+    cases shift with
+    | stop fail _ =>
+      rw [WhirHonestPostStage.program,pr]
+      exact seedJoin ready.generated (seedJoin issued (seedJoin draw (seedJoin generation
+        (seedStop fail))))
+
+end
+end v13_kernel

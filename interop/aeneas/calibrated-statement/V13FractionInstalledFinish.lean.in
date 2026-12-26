@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirHonestLayout (standalone)
+open WhirHonestSource (Rows)
+open WhirHonestParent (before describe descriptors)
+open WhirHonestTemplate (sources template)
+open WhirHonestFourRoots (Roots)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (aux)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestRound (commitments)
+open WhirLogSelection (Case)
+open WhirHonestHeader (finish)
+open WhirOodBinding (Auxiliary)
+open Aeneas.Std.alloc.vec (Vec)
+variable {S T : Type} {n m : ℕ} (A : Auxiliary S T n m) (w : World) (fft : Row → FFTBackend)
+    (c : Case) (ctx : c.ctx = aux) (root : A.first.w = generator 17) (a b d : Memory)
+local notation "A0" => baseTree w (fft 0) a
+local notation "R" => descriptors A standalone w c a b d
+
+def installedFinish (rs : Roots) (z : Digest) : ForkFinish :=
+  ⟨15#u64,0#u64,1745#u64,baseArray (rs 0),baseArray (rs 1),baseArray (rs 2),baseArray z⟩
+
+theorem registeredFinishExact (rs : Roots) (z : Digest) :
+    registered_finish (recordArray rs) (baseArray z) = ok (installedFinish rs z) := by
+  simp only [registered_finish,installedSquare _ 0#usize (by decide),
+    installedSquare _ 1#usize (by decide),installedSquare _ 2#usize (by decide),bind_tc_ok]
+  rfl
+
+include ctx root
+theorem installedMatch (h : WhirHonestHeader.Header)
+    (nums : h.padding.val = 15 ∧ h.cursor.val = 0 ∧ h.gateCount.val = 1745)
+    (rs : Roots) (one : rs 0 = A0) (two : rs 1 = baseTree w (fft 1) b)
+    (three : rs 2 = baseTree w (fft 2) d)
+    (z : Digest) (four : z = baseTree w (fft 3) (balanced (template c A0) a)) :
+    FinishMatch (installedFinish rs z) (finish A standalone w c h a b d).fields := by
+  rw [installedFields A w fft c ctx root a b d h]
+  refine ⟨nums.1.symm,nums.2.1.symm,nums.2.2.symm,?_,?_,?_,?_⟩
+  · rw [installedFinish]; simp only [baseArrayExact,one]; rfl
+  · rw [installedFinish]; simp only [baseArrayExact,two]; rfl
+  · rw [installedFinish]; simp only [baseArrayExact,three]; rfl
+  · rw [installedFinish]; simp only [baseArrayExact,four]; rfl
+
+end
+end v13_kernel

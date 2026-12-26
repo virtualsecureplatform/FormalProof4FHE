@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirNativeFractionMaskMeter (commit)
+open WhirHonestSource (Rows)
+open WhirHonestFourRoots (Roots)
+
+/-- Exact call and output counts, with upper bounds for the two measures
+of absorbed input. The trial count is the sum across all completed draws. -/
+structure PrefixPrice (bill : SenderBill) (n calls sent received padded : ℕ) : Prop where
+  issued : bill.calls = calls + n
+  absorbed : bill.sent ≤ sent + 8*n
+  output : bill.received = received + 8*n
+  sponge : bill.padded ≤ padded
+
+variable {w : World} {g : OracleProgram.Program Roots} {c s : ReplyTape} {u : Rows}
+    {obs ls : SeedLog} {n : ℕ} {out : Option OpenResult}
+
+theorem PrefixPrice.extra {b a : SenderBill} {j k l p x y z f : ℕ}
+    (h : PrefixPrice b n j k l p) (fee : a = ⟨x,y,z,f⟩) :
+    PrefixPrice (b.join a) n (j+x) (k+y) (l+z) (p+f) := by
+  subst a
+  obtain ⟨a,b,c,d⟩ := h
+  constructor <;> simp only [SenderBill.join] <;> omega
+
+set_option maxHeartbeats 30000 in
+theorem openedPrice (h : OpenCharge w g c s u obs ls n out)
+    {o : OpenResult} (hit : out = some o) :
+    PrefixPrice (SenderBill.opened w g c s u obs ls) (n+o.trials.val)
+      329472 137409503 21009664 1361601 := by
+  obtain ⟨_,calls,sent,received,padded⟩ := h.success o hit
+  constructor <;> simp only [SenderBill.opened,SenderBill.join,SenderBill.draws,SenderBill.trees,
+    SenderBill.tape,SenderBill.child]
+  · exact calls.trans (Nat.add_assoc 329472 n o.trials.val)
+  · exact sent
+  · exact received
+  · exact padded
+
+set_option maxHeartbeats 30000 in
+theorem maskedPrice (h : OpenCharge w g c s u obs ls n out)
+    {o : OpenResult} (hit : out = some o) (m : Memory) (fft : MaskFFT) :
+    PrefixPrice (SenderBill.masked w g c s u obs ls m) (n+o.trials.val)
+      395007 148747097 25203904 1492671 :=
+  (openedPrice h hit).extra (maskCommitment w fft m).work
+
+end
+end v13_kernel

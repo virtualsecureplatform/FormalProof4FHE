@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+variable (a p : Bool) (stop : a = false ∨ p = false)
+local notation "Chosen" => recordBody w ha hg a p
+include stop
+
+theorem sealedTypedStop :
+    verify_response Chosen job out v = ok none := by
+  obtain ⟨_,expected,prior⟩ := storedBinding w ha hg job a p
+  simp only [verify_response,expected,prior,bind_tc_ok,whirMatchesExact,
+    storedStop w ha hg job a p stop,ite_self]
+
+/-- Allocation errors reported through Option reject even if the
+input matches the correct result and all prefix bytes. -/
+theorem sealedWireStop :
+    verify_bytes Chosen job out s = ok none := by
+  obtain ⟨_,expected,prior⟩ := storedBinding w ha hg job a p
+  simp only [verify_bytes,expected,prior,bind_tc_ok]
+  by_cases h : ∃ fields, ProperTransfer s fields
+  · obtain ⟨fields,valid⟩ := h
+    rw [wireTyped _ _ _ _ fields valid]
+    split <;> simp only [bind_tc_ok,storedStop w ha hg job a p stop]
+  · rw [wireMalformed _ _ _ _ h,bind_tc_ok]
+
+end
+end v13_kernel

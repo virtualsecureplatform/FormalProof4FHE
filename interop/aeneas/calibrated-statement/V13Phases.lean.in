@@ -1,0 +1,248 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open Phases.Insts (V13_kernelCollectorUsizeVecU8Pair)
+open WhirHonestPhaseReplay (collect Log)
+noncomputable section
+variable {X Y P Q F : Type}
+
+private theorem collectorBind (p : OracleProgram.Program X) (n : ℕ)
+    (next : Input → OracleProgram.Program X) (k : X → OracleProgram.Program Y)
+    (ask : collector.step p = ok (.Need p n))
+    (back : ∀ a, collector.resume p a = ok (next a)) :
+    collector.step (OracleProgram.bind p k) = ok (.Need (OracleProgram.bind p k) n) ∧
+    ∀ a, collector.resume (OracleProgram.bind p k) a = ok (OracleProgram.bind (next a) k) := by
+  cases p with
+  | pure x => cases ask
+  | start | read | hash =>
+    simp only [collector,Result.ok.injEq,ReplayStep.Need.injEq,true_and] at ask
+    subst n
+    refine ⟨rfl,fun a => ?_⟩
+    rw [← Result.ok.inj (back a)]
+    rfl
+
+/-- Project only the completed log. Pending states and their transitions
+are the ones of the extracted collector. -/
+def projectLog {S L X : Type} (c : Collector S Usize (Vec U8) L) (repr : L → X) :
+    Collector S Usize (Vec U8) X where
+  step s := do
+    match ← c.step s with
+    | .Done xs => ok (.Done (repr xs))
+    | .Need p n => ok (.Need p n)
+    | .Reject => ok .Reject
+  resume := c.resume
+
+variable {U V : Type}
+
+private theorem projectDone {c : Collector P Usize (Vec U8) U} {repr : U → X}
+    {s : P} {x : X} (hit : (projectLog c repr).step s = ok (.Done x)) :
+    ∃ u, c.step s = ok (.Done u) ∧ repr u = x := by
+  cases step : c.step s with
+  | fail e | div => simp [projectLog,step] at hit
+  | ok cmd => cases cmd <;> simp [projectLog,step] at hit ⊢; exact hit
+
+private theorem projectNeed {c : Collector P Usize (Vec U8) U} {repr : U → X}
+    {s p : P} {n : Usize} (hit : (projectLog c repr).step s = ok (.Need p n)) :
+    c.step s = ok (.Need p n) := by
+  cases step : c.step s with
+  | fail e | div => simp [projectLog,step] at hit
+  | ok cmd => cases cmd <;> simp [projectLog,step] at hit ⊢; exact hit
+
+section
+variable (first : Collector P Usize (Vec U8) U) (second : Collector Q Usize (Vec U8) V)
+    (factory : Sampler F U Q) (left : U → X) (right : V → Y)
+    (frontRel : P → OracleProgram.Program X → Prop)
+    (backRel : Q → OracleProgram.Program Y → Prop)
+    (f : F) (make : X → OracleProgram.Program Y)
+
+/-- Retain the concrete first log while the second phase runs. Only the
+logical result is projected to the transcript observation type. -/
+inductive MappedPhases : Phases P F U Q → OracleProgram.Program (X × Y) → Prop
+  | producer {state p} (sim : frontRel state p) : MappedPhases (.Producer state f) (collect p make)
+  | sampler (x : U) {state p} (sim : backRel state p) :
+      MappedPhases (.Sampling x state) (OracleProgram.bind p fun y => .pure (left x,y))
+
+private theorem mappedSampler (view : CollectorView (projectLog second right) backRel)
+    (x : U) (s : Q) (p : OracleProgram.Program Y) (rep : backRel s p)
+    (state : Phases P F U Q)
+    (step : (V13_kernelCollectorUsizeVecU8Pair first second factory).step state =
+      (V13_kernelCollectorUsizeVecU8Pair first second factory).step (.Sampling x s)) :
+    CollectorStep (projectLog (V13_kernelCollectorUsizeVecU8Pair first second factory) (Prod.map left right))
+      (MappedPhases left frontRel backRel f make) state (OracleProgram.bind p fun y => .pure (left x,y)) := by
+  change V13_kernelCollectorUsizeVecU8Pair.step first second factory state =
+    V13_kernelCollectorUsizeVecU8Pair.step first second factory (.Sampling x s) at step
+  rcases view s p rep with ⟨y,rfl,done⟩|⟨u,n,next,need,ask,back,resume⟩
+  · obtain ⟨raw,hit,rfl⟩ := projectDone done
+    refine .inl ⟨(left x,right raw),rfl,?_⟩
+    dsimp only [projectLog]
+    rw [step]
+    simp only [V13_kernelCollectorUsizeVecU8Pair.step,hit,bind_tc_ok,Prod.map_apply]
+  · obtain ⟨a,b⟩ := collectorBind p _ next (fun y => OracleProgram.Program.pure (left x,y)) ask back
+    refine .inr ⟨.Sampling x u,n,_,?_,a,b,?_⟩
+    · dsimp only [projectLog]
+      rw [step]
+      simp only [V13_kernelCollectorUsizeVecU8Pair.step,projectNeed need,bind_tc_ok]
+    · intro v len
+      obtain ⟨t,go,rel⟩ := resume v len
+      change second.resume u v = ok t at go
+      refine ⟨.Sampling x t,?_,.sampler x rel⟩
+      simp only [projectLog,V13_kernelCollectorUsizeVecU8Pair.resume,go,bind_tc_ok]
+
+theorem mappedCollector (producerView : CollectorView (projectLog first left) frontRel)
+    (samplerView : CollectorView (projectLog second right) backRel)
+    (derive : ∀ x, ∃ q, factory.start f x = ok q ∧ backRel q (make (left x))) :
+    CollectorView (projectLog (V13_kernelCollectorUsizeVecU8Pair first second factory) (Prod.map left right))
+      (MappedPhases left frontRel backRel f make) := by
+  intro state program related
+  cases related with
+  | sampler x sim => exact mappedSampler _ _ _ _ _ _ _ _ _ samplerView x _ _ sim _ rfl
+  | @producer s p sim =>
+    rcases producerView s p sim with ⟨x,rfl,done⟩|⟨u,n,next,need,ask,back,resume⟩
+    · obtain ⟨raw,hit,rfl⟩ := projectDone done
+      obtain ⟨q,start,rep⟩ := derive raw
+      apply mappedSampler first second factory left right frontRel backRel f make samplerView raw q _ rep
+      simp only [V13_kernelCollectorUsizeVecU8Pair.step,hit,start,bind_tc_ok]
+    · obtain ⟨a,b⟩ := collectorBind p _ next
+        (fun x => OracleProgram.bind (make x) fun y => .pure (x,y)) ask back
+      refine .inr ⟨.Producer u f,n,fun bs => collect (next bs) make,?_,a,b,?_⟩
+      · simp only [projectLog,V13_kernelCollectorUsizeVecU8Pair.step,projectNeed need,bind_tc_ok]
+      · intro v len
+        obtain ⟨t,go,rel⟩ := resume v len
+        change first.resume u v = ok t at go
+        refine ⟨.Producer t f,?_,.producer rel⟩
+        simp only [projectLog,V13_kernelCollectorUsizeVecU8Pair.resume,go,bind_tc_ok]
+
+end
+
+private theorem projectIdentity (c : Collector P Usize (Vec U8) X) : projectLog c id = c := by
+  cases c with
+  | mk step resume =>
+    unfold projectLog
+    congr 1
+    funext s
+    dsimp only
+    cases step s with
+    | fail e | div => rfl
+    | ok cmd => cases cmd <;> rfl
+
+variable (first : Collector P Usize (Vec U8) X) (second : Collector Q Usize (Vec U8) Y)
+    (factory : Sampler F X Q)
+    (frontRel : P → OracleProgram.Program X → Prop)
+    (backRel : Q → OracleProgram.Program Y → Prop)
+    (f : F) (make : X → OracleProgram.Program Y)
+
+abbrev PhaseRel := MappedPhases (U := X) id frontRel backRel f make
+
+theorem phaseCollector (producerView : CollectorView first frontRel)
+    (samplerView : CollectorView second backRel)
+    (derive : ∀ x, ∃ q, factory.start f x = ok q ∧ backRel q (make x)) :
+    CollectorView (V13_kernelCollectorUsizeVecU8Pair first second factory)
+      (PhaseRel frontRel backRel f make) := by
+  have a : CollectorView (projectLog first id) frontRel := by rw [projectIdentity]; exact producerView
+  have b : CollectorView (projectLog second id) backRel := by rw [projectIdentity]; exact samplerView
+  have h := mappedCollector first second factory id id frontRel backRel f make a b derive
+  rw [show Prod.map (@id X) (@id Y) = id by funext x; cases x; rfl,projectIdentity] at h
+  exact h
+
+open WhirHonestFourRoots (Roots)
+open WhirHonestNativePublic (Trusted)
+open WhirPbsRows (Ciphertext)
+open WhirHonestCompleteCollect (base)
+open WhirHonestQueryInputs (fixed plans space)
+open WhirHonestAdaptivePlan (cost value)
+open WhirHonestNativeSeed (setup ready)
+open WhirHonestStreamDesign (Request)
+
+section
+variable (r : Request) (h : r.table.ready = true) (rs : Roots)
+local notation "u" => fixed (base r h)
+local notation "jobs" => plans (base r h)
+local notation "room" => space (base r h)
+local notation "task" => WhirHonestQueryPhases.task u jobs r.fields rs
+def producerProgram :=
+  let profile := fixed (base r h)
+  WhirHonestJointHistory.produce profile.base.d profile.base.fuel task
+
+def producerLog := WhirHonestPhaseReplay.log (producerProgram r h rs)
+
+def samplerProgram (xs : Log) :=
+  let build := WhirHonestQuerySchedule.build u jobs room task
+  WhirHonestQuerySchedule.stage u
+    (WhirHonestQueryPhases.derive u (producerProgram r h rs) build xs)
+
+def samplerLog (xs : Log) := WhirHonestPhaseReplay.log (samplerProgram r h rs xs)
+
+theorem phasesRest : collect (producerLog r h rs) (samplerLog r h rs) =
+    WhirHonestNativeRecord.rest r h rs := by
+  unfold samplerLog
+  simp only [WhirHonestNativeRecord.rest, WhirHonestQueryPhases.trace,
+    WhirHonestQueryPhases.capture, producerLog, samplerProgram, producerProgram]
+
+end
+
+variable {B : Type}
+
+/-- The sampler starts from the job derived by replaying the producer
+log. Neither producer completion nor sampler initialization costs an
+additional oracle command. -/
+theorem profilePhases (producer : Collector P Usize (Vec U8) Log)
+    (sampler : Collector Q Usize (Vec U8) Log) (build : Sampler F Log Q)
+    (rp : P → OracleProgram.Program Log → Prop) (rq : Q → OracleProgram.Program Log → Prop)
+    (vp : CollectorView producer rp) (vq : CollectorView sampler rq)
+    (alloc : AnswerBuffer B) (available : Reservations alloc true) (buf : B)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : Roots) (bs : Input)
+    (opened : Opened s pub suffix roots rs bs)
+    (t : Trusted) (x y : Ciphertext 728) (v : WhirHonestNativeSeed.Recipe)
+    (w : InputIndexedOracle.World)
+    (honest : rootBlock rs ++ bs =
+      value (WhirHonestNativeRecord.issue (setup t x y v) (ready t x y v)) w)
+    (initial : P) (init : rp initial (producerLog (setup t x y v) (ready t x y v) rs))
+    (derive : ∀ xs, ∃ q, build.start f xs = ok q ∧
+      rq q (samplerLog (setup t x y v) (ready t x y v) rs xs)) :
+    let q := setup t x y v
+    let h := ready t x y v
+    let i := base q h
+    ∃ budget left result, replay_limit = ok budget ∧ budget.val = 2^45 ∧
+      replay_payload (V13_kernelCollectorUsizeVecU8Pair producer sampler build) alloc
+        suffix buf (.Producer initial f) budget = ok (some result,left) ∧
+      WhirHonestQueryPhases.read (fixed i) (plans i) (space i) q.fields (rs,result) =
+        value (WhirHonestNativeCoverage.replay q h) w ∧
+      left.val + cost (WhirHonestNativeCoverage.replay q h) w =
+        budget.val + cost (WhirHonestNativeRecord.start q h) w := by
+  have steps := phaseCollector producer sampler build rp rq f
+    (samplerLog (setup t x y v) (ready t x y v) rs) vp vq derive
+  apply profilePayload alloc s pub suffix roots rs bs opened buf (.Producer initial f)
+    _ _ steps available t x y v w honest
+  rw [← phasesRest]
+  exact .producer init
+
+/-- Successful replay of arbitrary answers agrees with the registered parser.
+This conclusion requires neither honest answers nor reliable allocation. -/
+theorem phasesSound (producer : Collector P Usize (Vec U8) Log)
+    (sampler : Collector Q Usize (Vec U8) Log) (build : Sampler F Log Q)
+    (rp : P → OracleProgram.Program Log → Prop) (rq : Q → OracleProgram.Program Log → Prop)
+    (vp : CollectorView producer rp) (vq : CollectorView sampler rq)
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable) (buf : B)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : Roots) (bs : Input)
+    (opened : Opened s pub suffix roots rs bs)
+    (q : Request) (h : q.table.ready = true)
+    (initial : P) (init : rp initial (producerLog q h rs))
+    (derive : ∀ xs, ∃ state, build.start f xs = ok state ∧ rq state (samplerLog q h rs xs))
+    (budget left : U64) (result : Log × Log)
+    (hit : replay_payload (V13_kernelCollectorUsizeVecU8Pair producer sampler build) alloc
+      suffix buf (.Producer initial f) budget = ok (some result,left)) :
+    let i := base q h
+    WhirHonestNativeRecord.parse q h (rootBlock rs ++ bs) =
+      some (WhirHonestQueryPhases.read (fixed i) (plans i) (space i) q.fields (rs,result)) ∧
+    left.val = budget.val - replayWork (WhirHonestNativeRecord.rest q h rs) bs := by
+  have steps := phaseCollector producer sampler build rp rq f (samplerLog q h rs) vp vq derive
+  let i := base q h
+  refine payloadSound _ alloc _ steps reliable mem s pub suffix roots rs bs opened buf
+    (.Producer initial f) budget (WhirHonestNativeRecord.rest q h)
+    (WhirHonestQueryPhases.read (fixed i) (plans i) (space i) q.fields) ?_ result left hit
+  rw [← phasesRest]
+  exact .producer init
+
+end
+end v13_kernel

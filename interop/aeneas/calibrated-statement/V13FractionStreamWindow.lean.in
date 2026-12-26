@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirNativeFractionSaltPublic (sequential preserved ordered)
+open WhirConcreteV13ClassicalRandom (ideal mix)
+variable (g : Interaction n S)
+
+variable (x : Raw n) (fuel : ℕ)
+
+def Interaction.driven :=
+  let t := configuredKey g.key x.2
+  (g.service fit small x).streamed b (g.host t) x.1 fuel (g.start t)
+
+def failedStream : Set (Raw n) := {z | ¬ g.driven b fit small z fuel}
+
+theorem Interaction.drivenBy (h : g.supported b fit small x fuel) :
+    g.driven b fit small (sequential fit g.key (g.tree fit fuel) x) fuel :=
+  (g.service fit small x).orderedRun b (g.host (configuredKey g.key x.2))
+    (state := g.start (configuredKey g.key x.2))
+    _ (ordered fit x g.key (g.tree fit fuel)) h
+
+theorem streamWindow :
+    experiment n (failedStream b fit small g fuel) ≤ (b.val : ENNReal) / 2^128 := by
+  rw [← (WhirNativeFractionSaltPublic.preserved fit g.key (g.tree fit fuel)).measure_preimage_emb
+    (sequential fit g.key (g.tree fit fuel)).measurableEmbedding (failedStream b fit small g fuel)]
+  refine (measure_mono ?_).trans (interactionSecurity b fit small g fuel)
+  intro z bad ok
+  exact bad (g.drivenBy b fit small z fuel ok)
+
+end
+end v13_kernel

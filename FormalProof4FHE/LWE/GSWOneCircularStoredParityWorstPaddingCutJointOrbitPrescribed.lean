@@ -89,6 +89,8 @@ def Prescribed (J M R : Polynomial ℕ) :=
     Thin k H (((R.eval k : ℕ):ℝ)+1) ∧ Escapes k H ∧
     ∀ v, ∀ hv : boundary k H v, Works k H v g L hv
 
+attribute [local irreducible] SliceScore.densityLoss value
+
 theorem prescribed_failure (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∀ M R : Polynomial ℕ, ∃ᶠ i in atTop,
       ∃ f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

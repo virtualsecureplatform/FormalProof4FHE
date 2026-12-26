@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable {f : ArrayResume A S} {endpoint : clock.Endpoint E PacketWords}
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable {key : Trusted} {code : S → Instruction S (clock.Request A)}
+    {fuel : ℕ} {state : S} {ticks : Ticks} {d : E}
+    {reply : Option S} {next : E} (amount : PayloadStep)
+
+variable {used : Ticks} (after : Meter E) {entries : List PayloadStep}
+
+variable (trace : PayloadTrace f endpoint key code fuel state ticks d reply used next entries)
+
+open scoped Classical
+/-- A deterministic projection of a run, independent of the starting
+ticks. It records the quantities determined by the actual replies. -/
+def payloadHistory (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (key : Trusted) (code : S → Instruction S (clock.Request A)) :
+    ℕ → S → E → Result (List PayloadStep)
+  | 0,_,_ => ok []
+  | k+1,s,d =>
+    match code s with
+    | .halt => ok []
+    | .step t => payloadHistory f endpoint key code k t d
+    | .lookup g => payloadHistory f endpoint key code k (g key) d
+    | .contact q => do
+      let ((answer,mid),item) ← payloadContact f endpoint q d
+      match answer with
+      | none => ok [item]
+      | some t => do
+        let tail ← payloadHistory f endpoint key code k t mid
+        ok (item::tail)
+
+include trace in
+theorem PayloadTrace.history :
+    payloadHistory f endpoint key code fuel state d = ok entries := by
+  induction trace with
+  | exhausted => rfl
+  | halt stop => rw [payloadHistory,stop]
+  | step step _ ih | lookup step _ ih =>
+    rw [payloadHistory,step]
+    exact ih
+  | denied step denied =>
+    simp only [payloadHistory,step,denied,bind_tc_ok]
+  | contact step h _ ih =>
+    simp only [payloadHistory,step,h,bind_tc_ok,ih]
+
+theorem stayingHalted (more : ℕ) (stop : code state = .halt) :
+    payloadHistory f endpoint key code more state d = ok [] := by
+  cases more with
+  | zero => rfl
+  | succ => rw [payloadHistory,stop]
+end
+end v13_kernel

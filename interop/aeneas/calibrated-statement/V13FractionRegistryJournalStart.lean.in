@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open ledger (Ledger RunStatus)
+open journal (Journal)
+open batch_client (BatchState)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prover : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A)
+    (advice : Slice U8) (finish : Device T) (book : Ledger S) (offered : ℕ)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+    (loaded : PbsKey c.built c.cpu c.trusted.key bs sw)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+local notation "First" => freshDevice limit prover entropy balance width
+local notation "All" => ServiceConfig.allMeasurements c ops state source p (First)
+local notation "Known" => ServiceConfig.consistentLedger c ops state source p (First)
+
+variable (inspect : Q → Trusted → BatchState) (bank : Option Usize)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+local notation "Machine" => batchMachine Q inspect
+local notation "Begin" => batchBegin advice
+
+variable (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted source (sources x y))
+    (initial : Journal S)
+local notation "Binding" => savedGroups (ServiceConfig.trusted c)
+local notation "Mounted" => bindPort (Binding) (ServiceConfig.trusted c)
+
+def ServiceConfig.ownerOpen :=
+  c.withKey engine blind switch fun x y => do
+    let port ← openOwner ops x y fft scratch c.trusted limit entropy balance width prover
+    ownerRequests (Journal.advance (c.ownerStorage ops x y engine fft scratch)
+      (sources x y) (spongeRaw ops) (instructionSource p.code) p.inspector p.resume.callbacks)
+      asks port initial
+
+def ServiceConfig.ownerPlay := do
+  let entry ← Journal.new advice state
+  c.ownerOpen ops limit prover entropy balance width p engine fft scratch asks blind switch
+    sources entry
+
+def bindAdmission (key : Trusted) :
+    key_setup.Admission (Option (Journal S × Device T)) → key_setup.Admission (Option (Journal S × OwnerPort T))
+  | .Dimensions => .Dimensions
+  | .Transform => .Transform
+  | .Ready out => .Ready (out.map (bindJournal (savedGroups key) key))
+
+theorem bindReady (key : Trusted) (m : Result (Option (Journal S × Device T))) :
+    carryResult key_setup.Admission.Ready (carryResult (Option.map (bindJournal (savedGroups key) key)) m) =
+      carryResult (bindAdmission key) (carryResult key_setup.Admission.Ready m) := by
+  cases m <;> rfl
+end
+end v13_kernel

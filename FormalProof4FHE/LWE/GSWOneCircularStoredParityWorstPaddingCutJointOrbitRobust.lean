@@ -88,6 +88,8 @@ def Robust (L R M : Polynomial ℕ) (f : (Tr) → Bool) :=
         readers k (widthOfList k) v 0 z.1 f z.2 g (upperTranslate k X a) =
         readers k (widthOfList k) v 0 z.1 f z.2 g X
 
+attribute [local irreducible] SliceScore.densityLoss value
+
 theorem robust_failure (hl : Hard dimension) (hn : ¬Circular) (M : Polynomial ℕ) :
     ∃ L : Polynomial ℕ, ∀ R : Polynomial ℕ, ∃ᶠ i in atTop,
       ∃ f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

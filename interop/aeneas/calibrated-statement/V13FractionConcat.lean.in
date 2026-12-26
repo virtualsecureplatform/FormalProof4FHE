@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+open WhirGkrExecution (Wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirNativeFractionReplay (Event Replay)
+open WhirNativeFractionBounds (scalarStride finish fixedBytes after)
+
+variable {D S : Type} {e : FracEngine D S}
+    {x y z : FracCursor} {xs ys : List Event} {mid post : Input} {h t log : SeedLog}
+
+theorem fractionConcat (a : FracCharge e x y xs mid h) (b : FracCharge e y z ys post t) :
+    FracCharge e x z (xs++ys) post (h++t) := by
+  have lo := a.mono
+  have hi := b.mono
+  have delta : z.2.val - x.2.val = y.2.val - x.2.val + (z.2.val - y.2.val) := by omega
+  have path := b.replay
+  have live := b.live
+  rw [a.result] at path live
+  refine ⟨b.result,lo.trans hi,?_,?_,?_,WhirNativeFractionReplay.concat a.replay path,?_,?_⟩
+  · rw [List.length_append,Nat.add_mul]
+    have := a.cap
+    have := b.cap
+    omega
+  · rw [List.length_append,List.length_append]
+    have l := a.commands
+    have r := b.commands
+    omega
+  · rw [List.map_append,List.sum_append,List.length_append]
+    have l := a.bytes
+    have r := b.bytes
+    omega
+  · rw [List.length_append,delta,fracEvents,List.map_append]
+    exact a.live.seq live
+  · have len := WhirNativeFractionBounds.finishReplay a.replay
+    rw [← a.result] at len
+    simp only [octets,List.length_map] at len
+    rw [WhirNativeFractionBounds.fixedAppend,len,delta,Nat.mul_add,
+      show ∀ i j k l : ℕ, i+j+(k+l) = i+k+(j+l) by intros; omega]
+    exact a.inputs.seq b.inputs
+
+theorem fractionSplit (tape : FracTape e x (xs++ys) post log) :
+    ∃ mid h t, log = h++t ∧ FracTape e x xs mid h ∧
+      ∀ y, FracCharge e x y xs mid h → FracTape e y ys post t := by
+  obtain ⟨mid,h,t,a,b,eq⟩ := WhirNativeFractionReplay.splitAt tape.replay
+  have budget := tape.budget
+  rw [eq,List.length_append,List.length_append] at budget
+  have bound := (fractionCommandBound e b tape.fit).1
+  refine ⟨mid,h,t,eq,⟨a,(WhirNativeFractionReplay.monotone b).trans tape.fit,by omega⟩,
+    fun y charge => ⟨by rw [charge.result]; exact b,tape.fit,?_⟩⟩
+  have cmd := charge.commands
+  omega
+
+end
+end v13_kernel

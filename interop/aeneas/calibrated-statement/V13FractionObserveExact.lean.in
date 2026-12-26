@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+theorem observeAttempt {out : Option B} (done : control.attempt Protected a = ok out) :
+    ∃ calls left log, ObservedAttempt w tmp dst initial publish a out calls left log := by
+  obtain ⟨calls,left,step,path,full,bound⟩ := (inspectAttempt w tmp dst initial publish a).valid
+    ((inspectAttemptRun w tmp dst initial publish a).trans done)
+  obtain ⟨log,history⟩ := (searchSequence (w := w) (gameForkExact _) (gameChallengeExact _)
+    _ calls).mp path
+  obtain ⟨_,spent,okLog⟩ := searchConserved _ history
+  have size := SearchHistory.recorded Engine w history
+  change calls.length + 0 ≤ 4 at bound
+  change left.remaining.val + log.length = 4 at spent
+  refine ⟨calls,left,log,done,step,miningFresh,history,path,⟨size,bound⟩,spent,?_,
+    okLog,searchCharges _ okLog⟩
+  intro published
+  rw [full published] at spent
+  change 0+log.length = 4 at spent
+  omega
+
+theorem ObservedAttempt.unique
+    {out out' : Option B} {calls calls' : SearchCalls} {left left' : Searches}
+    {log log' : List MiningEvent}
+    (one : ObservedAttempt w tmp dst initial publish a out calls left log)
+    (two : ObservedAttempt w tmp dst initial publish a out' calls' left' log') :
+    out = out' ∧ calls = calls' ∧ left = left' ∧ log.length = log'.length := by
+  cases Result.ok.inj (one.counted.symm.trans two.counted)
+  have x := one.spent
+  have y := two.spent
+  exact ⟨rfl,rfl,rfl,by omega⟩
+
+end
+end v13_kernel

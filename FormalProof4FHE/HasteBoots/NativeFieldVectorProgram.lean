@@ -39,7 +39,7 @@ theorem run_program (p fuel count : ℕ) (phase : FieldPhase) (world : World) :
         CanonicalTranscriptSampler.completed,CanonicalTranscriptSampler.prepend,CanonicalTranscriptSampler.paused,
         accepted,raw,ite_true,ite_false,List.append_nil,OracleProgram.run_bind,WriterT.run_mk,WriterT.run_pure,
         ih,nextPhase]
-      all_goals simp [Pure.pure]
+      simp [Pure.pure]
 
 /-- The projected program uses exactly the actual collector's ordered log. -/
 theorem collect_projection (p fuel count : ℕ) (phase : FieldPhase) (world : World) :

@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+open WhirHonestMultiplicity (prepare setBlind)
+open WhirHonestEntries (row)
+open WhirGroupSlots (Row)
+open WhirLookupRegistration (Setup)
+
+variable (w : World) (fft : Row → FFTBackend) (v : Pads)
+
+variable {T : Type} (reader : LookupTrace T) (tr : T)
+
+/-- Initialize a single multiplicity and run the indexed histogram
+over the saved evaluation. Balancing is done after both histograms. -/
+def countInputs (rot : Bool) (mem tail : Memory) (off width : Usize) :
+    Result (Option AuxWords) := do
+  let init ← histogram_init (bankMemory tail 32768#usize) (bankMemory mem 32768#usize) off width
+  let (true,raw) ← lookup_histogram reader tr rot init | ok none
+  return some raw
+
+theorem BaseRowPath.counted {reader : LookupTrace T} {tr : T} {rot : Bool}
+    {mem tail result : Memory} {off width : Usize} {writes updates : ℕ}
+    (h : BaseRowPath reader tr rot mem tail result off width writes updates) :
+    ∃ work, countInputs reader tr rot mem tail off width = ok (some work) ∧
+      lanes.balance_lookup (bankMemory mem 32768#usize) work rot =
+        ok (bankMemory result 32768#usize) := by
+  obtain ⟨_,work,made,_,live,_,finish,_⟩ := h.path
+  refine ⟨work,?_,finish⟩
+  simp only [countInputs,made,live,bind_tc_ok]
+  rfl
+
+def histogramPair : Result (Option (AuxWords × AuxWords)) := do
+  let some br ← countInputs reader tr true (v 0) (v 1) 0#usize 1534#usize | ok none
+  let some ks ← countInputs reader tr false (v 0) (v 2) 21504#usize 255#usize | ok none
+  let first ← lanes.balance_lookup (bankMemory (v 0) 32768#usize) br true
+  let second ← lanes.balance_lookup (bankMemory (v 0) 32768#usize) ks false
+  return some (first,second)
+
+end
+end v13_kernel

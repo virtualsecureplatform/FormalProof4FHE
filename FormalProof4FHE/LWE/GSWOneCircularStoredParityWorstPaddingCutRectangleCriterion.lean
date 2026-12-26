@@ -84,6 +84,7 @@ def Sparse : Prop :=
         sensitive i p f (coarseUnit i) (rootRadius i) L S →
         ∃ B ⊆ p.left, 4 * Amplify.dim i ≤ B.card ∧ B ×ˢ B ⊆ S
 
+attribute [local irreducible] SliceScore.densityLoss density genuineReject progress in
 theorem circular_of_sparse (hl : Hard dimension) (hs : Sparse) : Circular := by
   apply circular_of_weak_density hl
   intro J
@@ -92,9 +93,9 @@ theorem circular_of_sparse (hl : Hard dimension) (hs : Sparse) : Circular := by
   filter_upwards [h,hs J,eventually_small (scaled 4 hε)] with i hw hh he
   intro f hf
   simp only [Polynomial.eval_ofNat,Nat.cast_ofNat] at he ⊢
-  change 1 ≤ 4 * SliceScore.densityLoss i f
+  rw [← SliceScore.densityLoss]
   by_contra! hn
-  obtain ⟨p,L,ha⟩ := hh f hf (by linarith)
+  obtain ⟨p,L,ha⟩ := hh f hf (by linarith only [hn])
   obtain ⟨S,hS,hz,hj⟩ := maximize i p f (coarseUnit i) (rootRadius i) L
   have hd : 0 ≤ density f := by
     unfold density

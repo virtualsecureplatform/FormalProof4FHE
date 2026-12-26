@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+local notation "Executions" => SearchPath c tmp dst m which start jobs chunks finish batch log
+
+structure MeasuredSearches (w : ServiceWork) (retry : U64)
+    (jobs : List (LocalTry n)) (batch : List SearchCalls) (log : List MiningEvent)
+    (bill : MiningWork) : Prop where
+  returned : MiningReport w retry bill
+  order : batch.length = jobs.length
+  counters : SearchAmounts (batch.flatten.filterMap visibleSearch) log
+  completed : 4 * jobs.countP LocalTry.done ≤ log.length
+  started : log.length ≤ batch.flatten.length
+  invocations : batch.flatten.length ≤ 4 * jobs.length
+  exactBound : VisibleLimits (batch.flatten.filterMap visibleSearch) bill
+  covered : SearchWithin log bill
+
+theorem SearchPath.charge (path : Executions)
+    (estimates : AttemptReports w retry jobs.length) :
+    ∃ bill, MeasuredSearches w retry jobs batch log bill := by
+  obtain ⟨receipt,info⟩ := estimates.fits.mining w retry
+  obtain ⟨count,eq,lo,sent,hi,valid⟩ := path.bounds c tmp dst m which
+  have exactPrice := observedAmounts eq valid
+  have paid := info.within _ _ _ log valid
+    (sent.trans (hi.trans (Nat.mul_le_mul_left 4 estimates.limit)))
+  exact ⟨receipt,info,count,exactPrice,lo,sent,hi,exactPrice.fits.mpr paid,paid⟩
+
+end
+end v13_kernel

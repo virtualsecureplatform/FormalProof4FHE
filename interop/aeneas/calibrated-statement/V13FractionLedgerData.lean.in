@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+
+structure LedgerData : Prop where
+  first : u.fst = bankCell c.mu
+  count : u.layers.val.length = s.layers
+  small : s.layers ≤ 20
+  read : ∀ j : Index s, ∀ i : Usize, i.val = j.val →
+    ∃ l, Slice.index_usize V i = ok l ∧ l.alpha = bankCell (c.layers j).alpha ∧
+      l.mu = bankCell (c.layers j).mu ∧ l.rho.val = fracRhos c j
+
+set_option maxHeartbeats 80000 in
+theorem ledgerData {r : ℕ} (a : Memory) (p : WhirHonestPointers.Plan s r) (aux : AuxWords)
+    (first : u.fst = bankCell c.mu) (count : u.layers.val.length = s.layers)
+    (small : s.layers ≤ 20) (h : FracHistory c a p aux s.layers u.layers) :
+    LedgerData c u ∧ LedgerData (fracWrite c a p (fracFlags s)) u := by
+  have data : LedgerData c u := by
+    refine ⟨first,count,small,?_⟩
+    intro j i pos
+    obtain ⟨l,get,rep,_,mu⟩ := h j j.isLt
+    have rho := rep.rho
+    rw [List.take_of_length_le (by rw [fracRhos,List.length_ofFn])] at rho
+    refine ⟨l,?_,rep.alpha,mu,rho⟩
+    rw [List.getElem?_eq_getElem (by rw [count]; exact j.isLt)] at get
+    rw [← Option.some.inj get]
+    exact installedSlice u.layers count j i pos
+  exact ⟨data,⟨first,count,small,data.read⟩⟩
+
+theorem ledgerRhoLen (j : Index s) (v : Vec Four) (ok : v.val = fracRhos c j) :
+    (Vec.len v).val = j.val + 1 := by
+  change v.val.length = _
+  rw [ok,fracRhos,List.length_ofFn]
+
+end
+end v13_kernel

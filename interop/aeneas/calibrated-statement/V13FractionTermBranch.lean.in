@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open WhirNativeFractionAliasIndex (prior lane sourceOff equalities laneFits equalitiesFit)
+open WhirNativeFractionAliasTerms (aliasTerms)
+open scoped Classical
+
+open WhirNativeFractionTermLayout (top bottom slot slotTerms side)
+open WhirNativeFractionTermPackage (identities column)
+open WhirNativeFractionTermSplit (power)
+open WhirNativeFractionTermColumns (rotation switching operands)
+open WhirNativeFractionTermFold (childTerms)
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirGkrTerminal (point challenge)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirLookupLayout (slots)
+open NativeRootMessage (Digest)
+open lanes.chain (LayerProof)
+
+open WhirLookupLayout (assignment)
+open WhirNativeFractionMultiTag (topGroup bottomGroup)
+open WhirNativeFractionTermNative (topFirst bottomFirst)
+variable {m n : ℕ} {s : Setup} (c : Chain s n m) (d : WhirGkrTerminal.Data s)
+    (rot : Bool) (f w : Usize) (z : K) (draws : OrderedPairs)
+
+structure TermBranch (start count : ℕ) (x y : SparseWords) : Prop where
+  run : lanes.ledger.terminal_slots x (rot,w,f) draws.deref (bankCell (point c 0))
+    (bankCell z) (bankCell (z^(start+WhirUsedSources.count d.bank))) = ok y
+  path : WriterLoop (terminalBody c rot f w z draws)
+    (x,bankCell (z^(start+WhirUsedSources.count d.bank)),0#usize) y w.val
+  words : LedgerEmit x y (side z c d rot f.val) count
+
+theorem termBranch (start count : ℕ) (data : TermData c rot f w draws)
+    (pos : WhirTerminalCircuit.beginAt c + 1 = start)
+    (cost : terminalCost rot 0 w.val = count) (x : SparseWords)
+    (room : (sparseTerms x).length + w.val*36 ≤ Usize.max) :
+    ∃ y, TermBranch c d rot f w z draws start count x y := by
+  obtain ⟨y,run,path,words⟩ := terminalRun c d rot f w z draws data x room
+  have init : termPower c d z 0 = z^(start+WhirUsedSources.count d.bank) := by
+    rw [termPower,pos,Nat.mul_zero,Nat.add_zero]
+  rw [init] at run path
+  rw [cost] at words
+  exact ⟨y,run,path,words⟩
+
+theorem termCosts : terminalCost true 0 (18#usize).val = 424 ∧
+    terminalCost false 0 (13#usize).val = 356 := by decide +kernel
+
+theorem terminalPairs (ds : draws.val = orderedPairs c.stage.draws)
+    (k : Usize) (size : WhirLookupLayout.count s.keys = k.val) :
+    Slice.len draws.deref = k := by
+  apply UScalar.eq_of_val_eq
+  change draws.val.length = _
+  rw [ds,orderedPairs,List.length_ofFn,size]
+
+end
+end v13_kernel

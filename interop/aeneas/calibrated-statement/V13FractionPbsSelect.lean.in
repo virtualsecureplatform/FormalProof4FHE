@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+theorem sliceAtCell {X : Type} {s : Slice X} {v : X} (yes : s.val[i.val]? = some v) :
+    Slice.index_usize s i = ok v := by
+  unfold Slice.index_usize
+  rw [Slice.getElem?_Usize_eq,yes]
+
+/-- The Rust range selects exactly one control's sixteen consecutive
+key rows. This lemma does not prescribe their representatives. -/
+theorem pbsSelected (shape : bs.val.length = 11648) (pos : i.val = t.val) :
+    ∃ block, Selected i = ok block ∧ block.len.val = 16 ∧
+      ∀ j : Usize, j.val < 16 → ∀ row,
+        bs.val[16 * t.val + j.val]? = some row → Slice.index_usize block j = ok row := by
+  obtain ⟨a,mul,lo⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 16#usize) (y := i) (by scalar_tac))
+  change a.val = 16 * i.val at lo
+  obtain ⟨b,add,hi⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := a) (y := 16#usize) (by scalar_tac))
+  change b.val = a.val + 16 at hi
+  have range : a ≤ b ∧ b.val ≤ bs.length := by
+    change a.val ≤ b.val ∧ b.val ≤ bs.val.length
+    omega
+  simp only [pbs.selected,mul,add,bind_tc_ok,core.slice.index.Slice.index,
+    core.slice.index.SliceIndexRangeUsizeSlice.index,
+    ite_eq_left range]
+  refine ⟨_,rfl,?_,?_⟩
+  · change (List.slice a.val b.val bs.val).length = 16
+    rw [List.slice_length]
+    omega
+  · intro j lt row read
+    have cell := List.getElem?_slice a.val b.val j.val bs.val (by omega)
+    rw [show a.val + j.val = 16 * t.val + j.val by omega,read] at cell
+    apply sliceAtCell
+    exact cell
+
+end
+end v13_kernel

@@ -121,6 +121,8 @@ theorem free_negligible (hs : UniformSIS) (P : Polynomial ℕ) (G : ∀ j, Radix
 def encodable (labels : Secret k → (b₀)) : Prop :=
   withinCapacity k (Finset.univ.image labels)
 
+attribute [local irreducible] freeRate
+
 theorem code_bound (labels : Secret k → (b₀)) (hc : encodable k labels) :
     suppliedRate k g z A labels ≤
       freeMax k g + (1/2:ℝ)^k + (1/2:ℝ)^k + (1/2:ℝ)^k := by
@@ -132,7 +134,9 @@ theorem code_bound (labels : Secret k → (b₀)) (hc : encodable k labels) :
   have hl := free_le k g z A (labels t)
   by_cases h : t ∈ exceptions k g z A T
   · rw [ite_eq_left h]
-    have hn : 0 ≤ freeMax k g := ENNReal.toReal_nonneg
+    have hn : 0 ≤ freeMax k g := by
+      unfold freeMax freeRate
+      exact ENNReal.toReal_nonneg
     refine le_trans ?_ (le_add_of_nonneg_left (by positivity))
     exact (event_range blocks (fun Y ↦
       g (supply k z A (labels t) (directMatrix k t Y 0)) = t)).2

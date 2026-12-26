@@ -58,7 +58,7 @@ theorem walk_offsets (F : (Offsets) → ℝ) (δ : ℝ)
     (z : Offsets) : F 0 ≤ F z + ((∑ j, z j : ℕ) : ℝ)*δ := by
   generalize ht : (∑ j, z j) = t
   induction t using Nat.strong_induction_on generalizing z with
-  | h t ih =>
+  | ind t ih =>
     by_cases hz : z = 0
     · subst z
       simp at ht

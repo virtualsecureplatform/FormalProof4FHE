@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+/-- Factor a final callback out of the extracted attempt. The shape
+is that of control.attempt, with its three preceding calls abstracted. -/
+def threeCalls {G W F M R B : Type}
+    (gate : Result (Option (G × W))) (fold : G → W → Result (Option (F × M)))
+    (rounds : F → Result (Option R)) (emit : R → M → Result (Option B)) :
+    Result (Option B) := do
+  let o ← gate
+  match o with
+  | none => ok none
+  | some p =>
+    let (g,w) := p
+    let t ← fold g w
+    match t with
+    | none => ok none
+    | some pair =>
+      let (f,m) := pair
+      let s ← rounds f
+      match s with
+      | none => ok none
+      | some r => emit r m
+
+theorem threeCallsSplit {G W F M R B : Type}
+    (gate : Result (Option (G × W))) (fold : G → W → Result (Option (F × M)))
+    (rounds : F → Result (Option R)) (emit : R → M → Result (Option B)) :
+    threeCalls gate fold rounds emit =
+      emitAfter emit (threeCalls gate fold rounds beforeEmit) := by
+  rcases gate with (_|⟨g,w⟩)|_|_ <;> try rfl
+  simp only [threeCalls,bind_tc_ok]
+  rcases h : fold g w with (_|⟨f,m⟩)|_|_ <;> try rfl
+  simp only [bind_tc_ok]
+  rcases rounds f with (_|r)|_|_ <;> rfl
+
+end
+end v13_kernel

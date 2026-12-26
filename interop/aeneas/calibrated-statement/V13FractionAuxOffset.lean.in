@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+theorem auxInnerOffset (top width a : Usize) (j : Index s)
+    (pos : j.val = a.val) (first : top.val = WhirTopFraction.start s)
+    (len : width.val = slots s.keys) (cap : fresh j + 28*slots s.keys ≤ 32264) :
+    ∃ h u v w o, 48#usize*width = ok h ∧ top+h = ok u ∧ a*width = ok v ∧
+      28#usize*v = ok w ∧ u+w = ok o ∧ o.val = fresh j := by
+  have eq : fresh j = top.val + 48*width.val + 28*(a.val*width.val) := by
+    rw [first,len,fresh,WhirNativeFractionAuxInner.inner,WhirTopFraction.masks,pos]
+    omega
+  obtain ⟨h,t,eh,et,vt⟩ := fracScaledAdd top 48#usize width
+    (by change top.val+48*width.val ≤ _; omega)
+  change t.val = top.val + 48*width.val at vt
+  have size : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨v,ev,vv⟩ := WP.spec_imp_exists (Usize.mul_spec (x := a) (y := width) (by omega))
+  obtain ⟨w,o,ew,eo,vo⟩ := fracScaledAdd t 28#usize v (by change t.val+28*v.val ≤ _; omega)
+  change o.val = t.val + 28*v.val at vo
+  exact ⟨h,t,v,w,o,eh,et,ev,ew,eo,by omega⟩
+
+theorem auxPairLayout (j : Index s) (p z : K) (l r : Usize)
+    (before : l.val = old j) (after : r.val = fresh j) :
+    joined (auxPairRows l r (c.layers j).alpha p (point c j 0)
+      (z*eqValue c j) (n := slots s.keys)) = pairs z c j p := by
+  unfold pairs
+  apply congrArg joined
+  funext i
+  simp only [auxPairRows,ledgerInnerPow,before,after]
+
+theorem auxMaskFit (j : Index s) :
+    maskBase s j + 4 + 12*(j.val+1) ≤ 32264 := by
+  have h : maskBase s j + (1+3*(j.val+1))*4 ≤ 32264 := WhirGkrLayout.maskFits s j
+  omega
+
+theorem auxMaskNext (j : Index s) :
+    maskBase s j + 4 + 12*(j.val+1) = auxMaskBase s (j.val+1) := by
+  rw [maskBase,auxMaskBase,WhirGkrLayout.step]
+  omega
+
+theorem auxLayerAdvance (z : K) (k : ℕ) :
+    auxLayerPow c z k * (z*z) = auxLayerPow c z (k+1) := by
+  unfold auxLayerPow
+  rw [← pow_two,← pow_add]
+  congr 1
+
+end
+end v13_kernel

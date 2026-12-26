@@ -1,0 +1,98 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable (ts : LookupTerms) (ps : LookupProducts) {N : Usize}
+
+inductive LookupReverse : Array Four N → Four → Usize → Array Four N → ℕ → Prop
+  | stop {a p i} (halt : lanes.lookup_weights_loop.body ts ps a p i = ok (done (true,a))) :
+      LookupReverse a p i a 0
+  | more {a p i b q j out n}
+      (step : lanes.lookup_weights_loop.body ts ps a p i = ok (cont (b,q,j)))
+      (tail : LookupReverse b q j out n) : LookupReverse a p i out (n+1)
+
+theorem lookupReverseRun {a : Array Four N} {p i out n}
+    (path : LookupReverse ts ps a p i out n) :
+    lanes.lookup_weights_loop ts a ps p i = ok (true,out) := by
+  unfold lanes.lookup_weights_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+def lookupAddend (t : lanes.LookupTerm) (k : ℕ) :=
+  if t.position.val = k then fromColumn t.factor * (fromColumn t.denominator)⁻¹ else 0
+
+def lookupSum (n k : ℕ) :=
+  ∑ i ∈ Finset.range n, if h : i < ts.val.length then lookupAddend ts.val[i] k else 0
+
+def LookupFits (width : ℕ) := ∀ i (lt : i < ts.val.length), ts.val[i].position.val < width
+
+private theorem lookupReverseLoop (fit : LookupFits ts N.val)
+    (saved : ps.val = lookupList ts ts.val.length) (i : Usize)
+    (le : i.val ≤ ts.val.length) (nz : lookupProd ts i.val ≠ 0) (f : ℕ → K) :
+    LookupReverse ts ps (indexedWeights N f) (bankCell (lookupProd ts i.val)⁻¹) i
+      (indexedWeights N (fun k => f k + lookupSum ts i.val k)) i.val := by
+  induction rem : i.val generalizing i f with
+  | zero =>
+    have stop : ¬ i > 0#usize := by change ¬ i.val > 0; omega
+    simp only [lookupSum,Finset.range_zero,Finset.sum_empty,add_zero]
+    exact .stop (by simp only [lanes.lookup_weights_loop.body,ite_eq_right stop])
+  | succ n ih =>
+    obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i) (y := 1#usize)
+      (by change 1 ≤ i.val; omega))
+    change j.val = i.val-1 at vj
+    have lt : j.val < ts.val.length := by omega
+    have back : j.val+1 = i.val := by omega
+    let t := ts.val[j.val]
+    have bound := fit j.val lt
+    have safe : ¬ t.position ≥ N := Nat.not_le.mpr bound
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec ts j lt)
+    have plen : j.val < ps.val.length := by rw [saved,lookupList,List.length_ofFn]; exact lt
+    obtain ⟨_,get,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec ps j plen)
+    have val : ps.val[j.val] = bankCell (lookupProd ts j.val * fromColumn t.factor) := by
+      simp only [saved,lookupList,List.getElem_ofFn,lookupSaved,dite_eq_left lt,t]
+    rw [val] at get
+    have prod : lookupProd ts i.val = lookupProd ts j.val * fromColumn t.denominator := by
+      rw [← back,lookupProdStep ts lt]
+    rw [prod,mul_ne_zero_iff] at nz
+    let g := fun k => f k + lookupAddend t k
+    have write := indexedWrite N f g t.position bound (by
+      intro k ne
+      simp only [g,lookupAddend,ite_eq_right ne,add_zero])
+    have here : g t.position.val = lookupProd ts j.val * fromColumn t.factor *
+        (lookupProd ts i.val)⁻¹ + f t.position.val := by
+      simp only [g,lookupAddend,ite_true,prod]
+      have h := nz.1
+      have d := nz.2
+      field_simp
+      ring
+    rw [here] at write
+    have prev : (lookupProd ts i.val)⁻¹ * fromColumn t.denominator = (lookupProd ts j.val)⁻¹ := by
+      rw [prod,mul_inv]
+      have h := nz.2
+      field_simp
+    have tail := ih j lt.le nz.1 g (by omega)
+    have sum : (fun k => f k + lookupSum ts (n+1) k) =
+        (fun k => g k + lookupSum ts n k) := by
+      funext k
+      rw [show n = j.val by omega,lookupSum,Finset.sum_range_succ,dite_eq_left lt]
+      change _ = f k + lookupAddend t k + _
+      rw [lookupSum,add_assoc,add_comm (lookupAddend t k)]
+    rw [sum]
+    refine .more ?_ tail
+    have pos : i > 0#usize := by change i.val > 0; omega
+    have atPos := indexedRead N f t.position bound
+    rw [rem] at write prev
+    rw [show j.val = n by omega] at prev
+    unfold t at safe atPos write prev get
+    simp only [lanes.lookup_weights_loop.body,ite_eq_left pos,ej,read,ite_eq_right safe,
+      Vec.index_slice_index,get,atPos,gateProductExact,decodeGateWord,emitZero,add_zero,
+      write,prev,bind_tc_ok]
+
+end
+end v13_kernel

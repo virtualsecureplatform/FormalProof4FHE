@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+def tableCallbacks (t : Table) (cpu : PBSBackend) : table_adapter.Plan Unit U64 where
+  fwd _ x := ok (tableBuffer (tableForward t cpu.digit (tableWords x)))
+  inv _ x := ok (tableBuffer (tableInverse t cpu.inverse (tableWords x)))
+  normalize _ x := ok (tableBuffer (tableScale t cpu.inverse (tableWords x)))
+
+def tableObject (t : Table) : ConcreteTable U64 Unit :=
+  ⟨U64.ofNatCore t.root.val t.root.isLt,()⟩
+
+def tablePlan (t : Table) (cpu : PBSBackend) : product.Plan Unit U64 where
+  forward _ x :=
+    ConcreteTable.transform_slice tableField (tableCallbacks t cpu) (tableObject t) x
+  inverse _ x :=
+    ConcreteTable.inverse_transform_slice tableField (tableCallbacks t cpu) (tableObject t) x
+
+theorem tableView (x : Slice U64) :
+    tableField.peel_slice_mut x = ok (x,id) := rfl
+
+theorem tablePrepared (p : Polynomial) :
+    ∀ i : Fin 1024, ∃ x,
+      (packProduct p).val[i.val]? = some x ∧ x.val < NativeFields.goldilocksModulus := by
+  intro i
+  refine ⟨encodeWord (p i),(productOfFn (n:=1024) (by scalar_tac)
+    (fun j => encodeWord (p j))).2 i,?_⟩
+  rw [encodeWord,U64.ofNatCore_val_eq]
+  exact ZMod.val_lt _
+
+theorem transformSlice (read : ProductRow input p) :
+    (tablePlan tab cpu).forward () input =
+      ok (tableBuffer (tableForward tab cpu.digit (encode (n:=10) p))) := by
+  simp only [tablePlan,ConcreteTable.transform_slice,tableNormalized read,bind_tc_ok,
+    tableView,tableCallbacks,tableWords_pack,id_eq]
+
+include built in
+theorem inverseSlice (read : ProductRow input p) :
+    (tablePlan tab cpu).inverse () input =
+      ok (tableBuffer (tableScale tab cpu.inverse
+        (tableInverse tab cpu.inverse (encode (n:=10) p)))) := by
+  simp only [tablePlan,ConcreteTable.inverse_transform_slice,tableNormalized read,bind_tc_ok,
+    tableView,tableCallbacks,tableWords_pack,id_eq,tableWords_buffer _
+      (tableInverse_size built cpu.inverse p)]
+
+end
+end v13_kernel

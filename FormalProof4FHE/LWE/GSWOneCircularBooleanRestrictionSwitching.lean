@@ -124,7 +124,7 @@ local notation "State" => Rho n L
 theorem switching (hl : 0 < L) (hw : 8 * w ≤ L) (t : ℕ)
     (T : Finset (Term n)) (ht : HasWidth w T) : cost L t (disjunction T) := by
   induction t using Nat.strong_induction_on generalizing T with
-  | h t ih =>
+  | ind t ih =>
     by_cases hp : t = 0
     · subst t
       intro H _

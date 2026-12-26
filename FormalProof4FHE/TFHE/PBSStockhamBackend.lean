@@ -93,20 +93,29 @@ theorem Call.range (q : Call a b j integer conv)
       mul_le_mul_of_nonneg_right (by exact_mod_cast hl) (by positivity)
     _ ≤ _ := by norm_num [target]
 
-def Call.approx (q : Call a b j integer conv) {d : ℕ}
-    (hd : d ≤ 45) (he : d ≤ 44 ∨ Fintype.card ι ≤ 31)
+def Call.approx_of (q : Call a b j integer conv) {δ ε : ℝ}
+    (hd : 0 ≤ δ) (hl' : ∀ i, Encode δ (a i) (q.x i))
+    (hr' : ∀ i, Encode δ (b i) (q.y i)) (hi : Decode δ q.z j q.result)
+    (hf : transformError δ ≤ ε) (hdot : dotError dotTol (Fintype.card ι) ≤ ε)
     (ha : ∀ i k, |(a i k:ℝ)| ≤ L) (hb : ∀ i k, |(b i k:ℝ)| ≤ 2^31)
     (hn : Fintype.card ι ≤ 62) (hl : Fintype.card ι * L ≤ 1023) :
-    Approx a b L (2^31) (1/2^d) j integer conv where
+    Approx a b L (2^31) ε j integer conv where
   left := expand ∘ q.x
   right := expand ∘ q.y
   combined := expand q.z
   result := q.result
-  left_ok i := (q.left i).forward δ_nonneg (butterfly_tight hd) (ha i)
-  right_ok i := (q.right i).forward δ_nonneg (butterfly_tight hd) (hb i)
-  dot_ok := expanded_dot q.accumulate (by unfold dotTol; positivity) (dot_tight hd he hn)
-  inverse_ok := q.inverse.error δ_nonneg (butterfly_tight hd)
+  left_ok i := (hl' i).forward hd hf (ha i)
+  right_ok i := (hr' i).forward hd hf (hb i)
+  dot_ok := expanded_dot q.accumulate (by unfold dotTol; positivity) hdot
+  inverse_ok := hi.error hd hf
   conversion := q.convert (q.range ha hb hn hl)
+
+def Call.approx (q : Call a b j integer conv) {d : ℕ}
+    (hd : d ≤ 45) (he : d ≤ 44 ∨ Fintype.card ι ≤ 31)
+    (ha : ∀ i k, |(a i k:ℝ)| ≤ L) (hb : ∀ i k, |(b i k:ℝ)| ≤ 2^31)
+    (hn : Fintype.card ι ≤ 62) (hl : Fintype.card ι * L ≤ 1023) :
+    Approx a b L (2^31) (1/2^d) j integer conv :=
+  q.approx_of δ_nonneg q.left q.right q.inverse (butterfly_tight hd) (dot_tight hd he hn) ha hb hn hl
 
 variable {p : Params} {d : ℕ}
 

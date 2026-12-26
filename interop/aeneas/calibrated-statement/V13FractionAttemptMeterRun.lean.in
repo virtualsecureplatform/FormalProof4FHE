@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {A M B : Type} (dst : AuxWords)
+    (initial : A → Result (Option (RecordedRows × M)))
+    (publish : FinishedProof → M → Result (Option B))
+    (folded : SharedColumn × QuadPacket 2)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+local notation "Game" => gameDriver w (ServiceScratch.mask tmp)
+theorem SearchProjection.erase {A : Type} {a : OracleLimits} {lo hi : U8}
+    {x : Charged a (Option A)} {y : WithSearches e lo hi A}
+    (h : SearchProjection x y) (plain : Result (Option A)) (eq : y.run = plain) :
+    SearchProjection x (WithSearches.eraseTo e y plain eq) :=
+  ⟨h.run.trans eq,h.trace⟩
+
+def chargedFirstRoot (w : World) :
+    Charged (unitLimit .fold1) (SharedColumn × PackedRoot 2) :=
+  (chargedRoot shape1 eng w .first folded.2).endWith fun r => ok (folded.1,r)
+
+def roundsLimit : OracleLimits :=
+  unitLimit .fold1 + (unitLimit .scalar + (unitLimit .search +
+    ((unitLimit .coset + unitLimit .scalar) + (0 + (shiftsLimit + terminalLimit)))))
+
+def chargedRounds (w : World) : Charged roundsLimit (Option FinishedProof) :=
+  (chargedFirstRoot eng folded w).step fun root =>
+    (chargedCarry (chargedPoint shape1 eng) root).next fun point =>
+      (chargedCarry (chargedNonce eng 4#u8 3#u8) point).next fun nonce =>
+        (chargedCarry (chargedReply shape1 eng (by decide)) nonce).next fun reply =>
+          (Charged.liftRun (carryPacked (shiftPacked eng shape1) reply)).next fun first =>
+            (chargedCarry (chargedRemaining eng w) first).next (chargedCarry (chargedLast eng))
+end
+end v13_kernel

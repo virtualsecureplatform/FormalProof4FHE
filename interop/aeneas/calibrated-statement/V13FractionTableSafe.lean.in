@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork TransformWork NativeNttWork)
+noncomputable section
+
+variable {w : ServiceWork} {retry : U64} (r : TransformWork) (bill : NativeNttWork)
+
+theorem nativeReportExact :
+    r.native_ntt_work = ok none ↔ U128.max < 5120 * transformCount r := by
+  refine ⟨fun no => ?_,nativeReportOverflow r⟩
+  by_contra! fits
+  obtain ⟨_,bill⟩ := nativeReport r fits
+  rw [bill.run] at no
+  cases no
+
+theorem TransformReport.native (reported : TransformReport w retry r) :
+    ∃ bill, NativeReport r bill ∧ bill.butterflies.val < 2^99 ∧
+      bill.canonicalizations.val = 1024 * (23323 + 13119 * r.evaluations.val) ∧
+      bill.butterflies.val = 5120 * (23323 + 13119 * r.evaluations.val) ∧
+      bill.scalings.val = 1024 * (1458 * r.evaluations.val) := by
+  have rounds : transformCount r = 23323 + 13119 * r.evaluations.val := by
+    rw [transformCount,reported.key,reported.forward,reported.inverse]
+    omega
+  have room : 5120 * transformCount r < 2^99 := by
+    have cap := reported.fits
+    have work := reported.butterflies
+    rw [rounds,reported.jobs]
+    omega
+  have big : U128.max = 2^128 - 1 := by scalar_tac
+  obtain ⟨x,run⟩ := nativeReport r (by omega)
+  exact ⟨x,run,run.pairs.trans_lt room,by rw [run.canonical,rounds],
+    by rw [run.pairs,rounds],by rw [run.scale,reported.inverse]⟩
+
+theorem NativeReport.bounds (fits : BudgetFits w) (reported : TransformReport w retry r)
+    (charge : NativeReport r bill) :
+    bill.canonicalizations.val < 2^90 ∧ bill.butterflies.val < 2^92 ∧
+    bill.scalings.val < 2^87 := by
+  have slots := fits.fresh
+  have extra := U64.le_max retry
+  rw [charge.canonical,charge.pairs,charge.scale,transformCount,
+    reported.key,reported.forward,reported.inverse,reported.jobs,allowedAttempts]
+  omega
+
+end
+end v13_kernel

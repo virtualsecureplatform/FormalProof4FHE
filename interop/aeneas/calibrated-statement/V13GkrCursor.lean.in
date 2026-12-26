@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirGkrExecution (Wires alphaTag rhoTag muTag zkTag maskFrame)
+open WhirGkrLayout (Index)
+open WhirLookupRegistration (Setup)
+open WhirForkExecution (scalar)
+open WhirSharedMachine (shared)
+open WhirGoldFour (K)
+noncomputable section
+
+variable {s : Setup} (wire : Wires s)
+
+inductive GkrMessage : GkrRequest → Input → Input → Prop
+  | first : GkrMessage .First [] muTag
+  | mask (o : Usize) (pos : o.val = s.off + WhirLookupLayout.length s.keys + 4) :
+      GkrMessage (.Mask o) (maskFrame s) zkTag
+  | alpha : GkrMessage .Alpha [] alphaTag
+  | rho (j : Index s) (depth round : Usize) (i : Fin (j.val+1)) (p : Square)
+      (hd : depth.val = j.val+1) (hr : round.val = i.val)
+      (hp : (arrayRep 4#usize scalarRep).read p = (wire j).poly i) :
+      GkrMessage (.Rho depth round p) (WhirGkrExecution.step wire j i).extra rhoTag
+  | mu (j : Index s) (depth : Usize) (hd : depth.val = j.val+1)
+      (v : Vec Square) (len : v.val.length = WhirLookupLayout.slots s.keys)
+      (hv : topVector (arrayRep 4#usize scalarRep).read v len = (wire j).children)
+      (fit : 64 + 132*v.val.length ≤ Usize.max) :
+      GkrMessage (.Mu depth v) (WhirGkrExecution.frame wire j) muTag
+
+private def cursorMu := Array.to_slice (Array.make 23#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,108#u8,97#u8,121#u8,101#u8,114#u8,32#u8,102#u8,111#u8,108#u8,100#u8,32#u8,109#u8,117#u8])
+private def cursorMask := Array.to_slice (Array.make 32#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,72#u8,121#u8,112#u8,101#u8,114#u8,80#u8,108#u8,111#u8,110#u8,107#u8,32#u8,90#u8,75#u8,32#u8,109#u8,97#u8,115#u8,107#u8,32#u8,114#u8,104#u8,111#u8])
+private def cursorAlpha := Array.to_slice (Array.make 27#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,108#u8,97#u8,121#u8,101#u8,114#u8,32#u8,98#u8,97#u8,116#u8,99#u8,104#u8,32#u8,97#u8,108#u8,112#u8,104#u8,97#u8])
+private def cursorRho := Array.to_slice (Array.make 22#usize [76#u8,111#u8,103#u8,85#u8,112#u8,45#u8,71#u8,75#u8,82#u8,32#u8,115#u8,117#u8,109#u8,99#u8,104#u8,101#u8,99#u8,107#u8,32#u8,114#u8,104#u8,111#u8])
+
+private theorem cursorAppend (v frame : Vec U8) (extra : Input)
+    (msg : octets frame.val = extra) (room : v.val.length + extra.length ≤ Usize.max) :
+    ∃ u, Vec.extend_from_slice core.clone.CloneU8 v (Vec.deref frame) = ok u ∧
+      octets u.val = octets v.val ++ extra := by
+  subst extra
+  rw [octets,List.length_map] at room
+  obtain ⟨u,run,eq⟩ := appendCursor v (Vec.deref frame) room
+  change u.val = v.val ++ frame.val at eq
+  exact ⟨u,run,by rw [eq,octets,List.map_append]; rfl⟩
+
+variable {D S : Type} (ops : LiveXof D S) (domain : D)
+    (descriptor : Array U8 1158#usize) (fuel : Usize) (v : Vec U8)
+
+theorem gkrPendingExact {request extra tag} (message : GkrMessage wire request extra tag)
+    (room : v.val.length + extra.length ≤ Usize.max) :
+    ∃ u : Vec U8, ∃ label : Slice U8, octets u.val = octets v.val ++ extra ∧
+      octets label.val = tag ∧ gkr_scalar ops domain v descriptor request fuel =
+        live_scalar ops domain u descriptor label fuel := by
+  cases message with
+  | first => exact ⟨v,cursorMu,(List.append_nil _).symm,by decide +kernel,rfl⟩
+  | alpha => exact ⟨v,cursorAlpha,(List.append_nil _).symm,by decide +kernel,rfl⟩
+  | mask o pos =>
+    obtain ⟨frame,run,msg⟩ := gkrMasksExact (s := s) o pos
+    obtain ⟨u,append,eq⟩ := cursorAppend v frame _ msg room
+    refine ⟨u,cursorMask,eq,by decide +kernel,?_⟩
+    simp only [gkr_scalar,run,append,lift,bind_tc_ok,cursorMask]
+  | rho j depth round i p hd hr hp =>
+    obtain ⟨frame,run,msg⟩ := gkrPolyExact wire j depth hd round i hr p hp
+    obtain ⟨u,append,eq⟩ := cursorAppend v frame _ msg room
+    refine ⟨u,cursorRho,eq,by decide +kernel,?_⟩
+    simp only [gkr_scalar,run,append,lift,bind_tc_ok,cursorRho]
+  | mu j depth hd children len hv fit =>
+    obtain ⟨frame,run,msg⟩ := gkrChildrenExact wire j depth hd children len hv fit
+    obtain ⟨u,append,eq⟩ := cursorAppend v frame _ msg room
+    refine ⟨u,cursorMu,eq,by decide +kernel,?_⟩
+    simp only [gkr_scalar,run,append,lift,bind_tc_ok,cursorMu]
+
+end
+end v13_kernel

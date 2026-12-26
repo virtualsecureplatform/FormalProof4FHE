@@ -1,0 +1,96 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+inductive EmitSteps {B : Type} (body : SparseWords → Usize →
+    Result (ControlFlow (SparseWords × Usize) B)) : SparseWords → Usize → B → ℕ → Prop
+  | stop {row i out} (halt : body row i = ok (done out)) : EmitSteps body row i out 0
+  | more {row i next j out n} (step : body row i = ok (cont (next,j)))
+      (tail : EmitSteps body next j out n) : EmitSteps body row i out (n+1)
+
+theorem emitStepsRun {B : Type}
+    {body : SparseWords → Usize → Result (ControlFlow (SparseWords × Usize) B)}
+    {row i out n} (path : EmitSteps body row i out n) :
+    loop (fun (a,b) => body a b) (row,i) = ok out := by
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem emitZero : fromColumn (Array.repeat 4#usize 0#u64) = 0 := by
+  change fromColumn emptyColumn = _
+  rw [← coreZero,decodeGateWord]
+
+private theorem emitOne (out : SparseWords) (index : Usize) (x : K)
+    (room : out.val.length+1 ≤ Usize.max) :
+    ∃ u, Vec.push out (index,bankCell x) = ok u ∧
+      sparseTerms u = sparseTerms out ++ [(index.val,x)] := by
+  obtain ⟨u,h,hu⟩ := WP.spec_imp_exists (Vec.push_spec out (index,bankCell x) (by omega))
+  exact ⟨u,h,by simp [sparseTerms,hu,gateTerm,decodeGateWord]⟩
+
+private theorem emitScaled (v : SparseWords) (p : K) (ts : Terms)
+    (out : SparseWords) (i : Usize) (pending : (v.val.drop i.val).map gateTerm = ts)
+    (room : (sparseTerms out).length+ts.length ≤ Usize.max) :
+    ∃ u, EmitSteps (lanes.append_scaled_loop.body v (bankCell p)) out i u ts.length ∧
+      sparseTerms u = sparseTerms out ++ scaled p ts := by
+  induction ts generalizing out i with
+  | nil =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,List.length_nil] at len
+    have stop : ¬ i < Vec.len v := by change ¬ i.val < v.val.length; omega
+    exact ⟨out,.stop (by simp only [lanes.append_scaled_loop.body,ite_eq_right stop]),by simp [scaled]⟩
+  | cons e ts ih =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,List.length_cons] at len
+    have lt : i.val < v.val.length := by omega
+    have cap : v.val.length ≤ Usize.max := v.property
+    obtain ⟨⟨index,w⟩,ew,vw⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    rw [List.drop_eq_getElem_cons lt,List.map_cons,← vw,List.cons.injEq] at pending
+    obtain ⟨rfl,tail⟩ := pending
+    rw [List.length_cons] at room
+    obtain ⟨u,push,hu⟩ := emitOne out index (p * fromColumn w)
+      (by simp only [sparseTerms,List.length_map] at room; omega)
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    obtain ⟨r,path,hr⟩ := ih u j (vj ▸ tail)
+      (by rw [hu,List.length_append]; simp only [List.length_singleton]; omega)
+    refine ⟨r,.more ?_ path,by simp [hr,hu,scaled,gateTerm]⟩
+    simp only [lanes.append_scaled_loop.body,ite_eq_left (show i < Vec.len v from lt),
+      Vec.index_slice_index,ew,gateProductExact,decodeGateWord,emitZero,add_zero,push,ej,bind_tc_ok]
+
+private theorem emitBlock (off : Usize) (p : K) (cap : off.val+4 ≤ 32264)
+    (out : SparseWords) (j : Usize) (le : j.val ≤ 4)
+    (room : (sparseTerms out).length+(4-j.val) ≤ Usize.max) :
+    ∃ u, EmitSteps (lanes.append_block_loop.body off (bankCell p)) out j u (4-j.val) ∧
+      sparseTerms u = sparseTerms out ++ scaled p ((block off.val).drop j.val) := by
+  induction rem : 4-j.val generalizing out j with
+  | zero =>
+    have eq : j.val = 4 := by omega
+    refine ⟨out,.stop ?_,?_⟩
+    · simp only [lanes.append_block_loop.body,ite_eq_right (show ¬ j < 4#usize from Nat.not_lt.mpr eq.ge)]
+    · rw [List.drop_eq_nil_of_le (by simp [block,eq])]
+      simp [scaled]
+  | succ n ih =>
+    have lt : j.val < 4 := by omega
+    have size : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := 1#usize)
+      (by change j.val+1 ≤ _; omega))
+    change k.val = j.val+1 at vk
+    obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := j) (by omega))
+    change i.val = off.val+j.val at vi
+    obtain ⟨u,push,hu⟩ := emitOne out i (p * basis ⟨j.val,lt⟩)
+      (by simp only [sparseTerms,List.length_map] at room; omega)
+    obtain ⟨r,path,hr⟩ := ih u k (by omega)
+      (by rw [hu,List.length_append,List.length_singleton]; omega) (by omega)
+    refine ⟨r,.more ?_ path,?_⟩
+    · simp only [lanes.append_block_loop.body,ite_eq_left (show j < 4#usize from lt),
+        packUnit j lt,gateProductExact,decodeGateWord,emitZero,add_zero,ei,push,ek,bind_tc_ok]
+    rw [List.drop_eq_getElem_cons (show j.val < (block off.val).length by simpa [block])]
+    simp only [hr,hu,vi,vk,scaled,block,List.getElem_ofFn,List.map_cons,List.append_assoc,List.singleton_append]
+
+end
+end v13_kernel

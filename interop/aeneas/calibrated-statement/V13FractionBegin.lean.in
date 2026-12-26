@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+variable (fit : slots s.keys ≤ Usize.max) (j : Index s)
+    (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+
+open lanes.chain.Writer.Insts
+
+theorem fracDepthMode {depth level : Usize} (max : depth.val = s.layers) (atLayer : level.val = j.val+1) :
+    decide (level = depth) = fracLeafMode j := by
+  have h : level = depth ↔ j.val+1 = s.layers := by
+    constructor
+    · intro e; subst level; omega
+    · intro e; scalar_tac
+  simp only [fracLeafMode,h]
+
+include valid stored in
+theorem fractionBegin (w : FracWriter s) (pre : FracBefore c a p aux f j.val w)
+    (d : Usize) (hd : d.val = j.val+1) :
+    ∃ out, (fracWriter fit).«begin» w d (bankCell (c.layers j).alpha) = ok (some (),out) ∧
+      FracDuring c a p aux f j 0 0 out ∧ FracWeightPath (Vec.deref w.point) j.val out.weights ∧
+      out.point = w.point := by
+  have small := pre.fixed.small
+  have room : 2^j.val ≤ Usize.max :=
+    (Nat.pow_le_pow_right (by decide) (le_trans j.isLt.le small)).trans
+      (show 2^20 ≤ Usize.max by scalar_tac)
+  have loc : FracPoint (point c j) (Vec.deref w.point) :=
+    pre.vector.trans (fracPointAtIndex c j)
+  have len : (Vec.len w.layers).val = j.val := pre.count
+  have width : (Vec.len w.point).val = j.val+1 := by
+    change w.point.val.length = _
+    rw [pre.vector,fracPointAtIndex,List.length_ofFn]
+  have same : d = Vec.len w.point := by scalar_tac
+  have depth := pre.fixed.layers
+  have enough : ¬ d > w.depth := Nat.not_lt.mpr (by omega)
+  have safe : j.val < Usize.max := by scalar_tac
+  obtain ⟨k,add,val⟩ := writerSucc (Vec.len w.layers) (by omega)
+  have diff : d = k := by scalar_tac
+  subst k
+  obtain ⟨ts,load,save,live⟩ := fractionPoolLoad c p f j fit stored w.workers pre.kept d hd
+  let record : LayerProof := ⟨bankCell (c.layers j).alpha,Vec.with_capacity _ d,
+    Vec.with_capacity _ d,Vec.new _,Array.repeat 4#usize 0#u64⟩
+  obtain ⟨layers,push,post⟩ := WP.spec_imp_exists
+    (Vec.push_spec w.layers record (pre.count ▸ safe))
+  obtain ⟨past,size,last⟩ := fracHistoryPush c a p aux record pre.past pre.count post
+  obtain ⟨start,eq⟩ := fractionStartExact c a j aux valid w.base pre.base
+  obtain ⟨ws,weights,path,stack⟩ := fractionWeightsExact _ room _ loc
+  let out := {w with layers,workers := ts,weights := ws,state := fracState c a j 0}
+  refine ⟨out,?_,⟨⟨pre.fixed.memory,pre.fixed.layers,pre.fixed.count,pre.fixed.first,pre.fixed.mask,pre.fixed.small⟩,
+    pre.base,pre.child,loc,size,past,save,live,rfl,
+    ⟨room,stack⟩,record,last,⟨rfl,rfl,rfl⟩⟩,path,rfl⟩
+  change Lift_budgetLanesGkrWriter.begin (fracWorkers fit) _ _ _ = _
+  unfold record at push
+  simp only [Lift_budgetLanesGkrWriter.begin,add,bind_tc_ok,bne_self_eq_false,
+    Bool.false_eq_true,ite_false,show (d != Vec.len w.point) = false by rw [same,bne_self_eq_false],
+    ite_eq_right enough,fracDepthMode j depth hd,load,ite_true,push,pre.fixed.memory,
+    start,weights,gateOne,out,fracState,eq]
+
+end
+end v13_kernel

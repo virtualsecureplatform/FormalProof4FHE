@@ -1,0 +1,168 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis basis_power)
+open WhirGateCubic (Vec)
+open WhirGateLayout (eqTable)
+open lift_budget
+noncomputable section
+
+abbrev EqWords := Array Four 2048#usize
+
+private theorem gateZero : fromColumn emptyColumn = 0 := by
+  have init : cellField emptyColumn = 0 := by
+    funext j
+    have zero : laneField 0#u64 = 0 := by change ((0 : ℕ) : NativeFields.Goldilocks) = 0; simp
+    fin_cases j <;> exact zero
+  rw [fromColumn,init,map_zero]
+
+private theorem gateOne : Array.make 4#usize [1#u64,0#u64,0#u64,0#u64] = bankCell 1 := by
+  have one : basis 0 = 1 := by rw [basis_power,Fin.val_zero,pow_zero]
+  rw [← one]
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro i hi _
+  rw [Array.length_eq] at hi
+  change i < 4 at hi
+  simp only [bankCell,List.getElem_ofFn,Module.Basis.equivFun_self]
+  interval_cases i <;> rfl
+
+theorem gateDifferenceExact (x y : K) :
+    lanes.gate_difference (bankCell x) (bankCell y) = ok (bankCell (x-y)) := by
+  let limb (i : Fin 4) := laneMacExact (item4 (bankCell x) i) (item4 (bankCell y) i)
+    18446744069414584320#u64
+  obtain ⟨a,ea,va⟩ := limb 0
+  obtain ⟨b,eb,vb⟩ := limb 1
+  obtain ⟨c,ec,vc⟩ := limb 2
+  obtain ⟨d,ed,vd⟩ := limb 3
+  simp only [lanes.gate_difference,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,ea,eb,ec,ed,bind_tc_ok,canonicalCellExact]
+  apply congrArg Result.ok
+  apply canonicalDot
+  rw [map_sub,← bankCellField,← bankCellField]
+  simp only [gateMinusOne,mul_neg,mul_one,← sub_eq_add_neg] at va vb vc vd
+  funext i
+  fin_cases i
+  · exact va
+  · exact vb
+  · exact vc
+  · exact vd
+
+variable (z : Vec 11)
+
+private def eqPrefix (i j : ℕ) : K :=
+  ∏ k ∈ Finset.range i, if h : k < 11 then
+    (if j.testBit k then z ⟨k,h⟩ else 1-z ⟨k,h⟩) else 0
+
+private theorem eqFinish (j : ℕ) : eqPrefix z 11 j = eqTable z j := by
+  rw [eqPrefix,← Fin.prod_univ_eq_prod_range]
+  exact Finset.prod_congr rfl fun i _ => by simp only [dite_eq_left i.isLt]
+
+private theorem eqLeft (i : Fin 11) (j : ℕ) (lt : j < 2^i.val) :
+    eqPrefix z (i.val+1) j = eqPrefix z i.val j - eqPrefix z i.val j * z i := by
+  rw [eqPrefix,Finset.prod_range_succ,dite_eq_left i.isLt,Nat.testBit_eq_false_of_lt lt]
+  simp only [Bool.false_eq_true,ite_false,mul_sub,mul_one,eqPrefix]
+
+private theorem eqRight (i : Fin 11) (j : ℕ) (lt : j < 2^i.val) :
+    eqPrefix z (i.val+1) (2^i.val+j) = eqPrefix z i.val j * z i := by
+  have high : (2^i.val+j).testBit i.val = true := by
+    rw [Nat.testBit_eq_decide_div_mod_eq,Nat.add_div_left _ (by positivity),Nat.div_eq_of_lt lt]
+    decide
+  rw [eqPrefix,Finset.prod_range_succ,dite_eq_left i.isLt,high,ite_eq_left rfl]
+  apply congrArg (· * z i)
+  apply Finset.prod_congr rfl
+  intro k hk
+  have low := Nat.testBit_mod_two_pow (2^i.val+j) i.val k
+  rw [Nat.add_mod_left,Nat.mod_eq_of_lt lt] at low
+  have bit : (2^i.val+j).testBit k = j.testBit k := by
+    simpa only [Finset.mem_range.mp hk,decide_true,Bool.true_and] using low.symm
+  rw [bit]
+
+inductive ExpandPath (width : Usize) (x : Four) : EqWords → Usize → EqWords → ℕ → Prop
+  | stop {v j} (halt : lanes.gate_expand_loop.body width x v j = ok (done v)) :
+      ExpandPath width x v j v 0
+  | more {v j w k out n}
+      (step : lanes.gate_expand_loop.body width x v j = ok (cont (w,k)))
+      (tail : ExpandPath width x w k out n) : ExpandPath width x v j out (n+1)
+
+theorem expandRun {width x v j out n} (path : ExpandPath width x v j out n) :
+    lanes.gate_expand_loop v width x j = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_expand_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.gate_expand_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+private def EqProgress (i j : ℕ) (table : EqWords) :=
+  ∀ p < 2^i+j, table.val[p]? = some (bankCell
+    (if p < j ∨ 2^i ≤ p then eqPrefix z (i+1) p else eqPrefix z i p))
+
+private theorem expandLoop (i : Fin 11) (width : Usize) (size : width.val = 2^i.val)
+    (table : EqWords) (j : Usize) (le : j.val ≤ width.val)
+    (inv : EqProgress z i.val j.val table) :
+    ∃ out, ExpandPath width (bankCell (z i)) table j out (width.val-j.val) ∧
+      ∀ p < 2^(i.val+1), out.val[p]? = some (bankCell (eqPrefix z (i.val+1) p)) := by
+  have bound : 2^i.val ≤ 1024 := Nat.pow_le_pow_right (by decide) (show i.val ≤ 10 by omega)
+  induction rem : width.val-j.val generalizing j table with
+  | zero =>
+    have eq : j.val = width.val := by omega
+    refine ⟨table,.stop ?_,?_⟩
+    · simp only [lanes.gate_expand_loop.body,ite_eq_right (show ¬ j < width from Nat.not_lt.mpr eq.ge)]
+    · intro p hp
+      rw [pow_succ] at hp
+      rw [inv p (by omega),ite_eq_left (by omega)]
+  | succ n ih =>
+    have lt : j.val < width.val := by omega
+    have cap : 2048 ≤ Usize.max := by scalar_tac
+    have len : table.val.length = 2048 := Array.length_eq _
+    have fit : j.val < table.val.length := by omega
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Array.index_usize_spec table j fit)
+    have cur := inv j.val (by omega)
+    rw [List.getElem?_eq_getElem fit,Option.some.injEq,ite_eq_right (by omega),← va] at cur
+    rw [cur] at ea
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists (Usize.add_spec (x := width) (y := j) (by omega))
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change k.val = j.val + 1 at vk
+    let l := bankCell (eqPrefix z (i.val+1) j.val)
+    let r := bankCell (eqPrefix z (i.val+1) p.val)
+    obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Array.update_spec table j l fit)
+    have len' : (table.set j l).val.length = 2048 := Array.length_eq _
+    have right : p.val < (table.set j l).val.length := by omega
+    obtain ⟨v,ev,rfl⟩ := WP.spec_imp_exists (Array.update_spec (table.set j l) p r right)
+    have next : EqProgress z i.val k.val ((table.set j l).set p r) := by
+      intro q hq
+      rw [Array.set_val_eq,List.getElem?_set]
+      by_cases e : p.val = q
+      · subst q
+        rw [ite_eq_left rfl,ite_eq_left right,ite_eq_left (by omega)]
+      rw [ite_eq_right e,Array.set_val_eq,List.getElem?_set]
+      by_cases f : j.val = q
+      · subst q
+        rw [ite_eq_left rfl,ite_eq_left fit,ite_eq_left (by omega)]
+      rw [ite_eq_right f,inv q (by omega)]
+      simp only [show (q < k.val ∨ 2^i.val ≤ q) = (q < j.val ∨ 2^i.val ≤ q) by
+        apply propext; omega]
+    obtain ⟨out,path,post⟩ := ih _ k (by omega) next (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    have jl : j.val < 2^i.val := by omega
+    have lhs : l = bankCell (eqPrefix z i.val j.val - eqPrefix z i.val j.val * z i) := by
+      simp only [l,eqLeft z i _ jl]
+    have rhs : r = bankCell (eqPrefix z i.val j.val * z i) := by
+      simp only [r,vp,size,eqRight z i _ jl]
+    have prod : lanes.gate_product (bankCell (eqPrefix z i.val j.val)) (bankCell (z i))
+        (Array.repeat 4#usize 0#u64) = ok r := by
+      rw [gateProductExact,decodeGateWord,decodeGateWord,rhs]
+      simp only [show fromColumn (Array.repeat 4#usize 0#u64) = 0 from gateZero,add_zero]
+    have diff : lanes.gate_difference (bankCell (eqPrefix z i.val j.val)) r = ok l := by
+      rw [rhs,lhs,gateDifferenceExact]
+    simp only [lanes.gate_expand_loop.body,ite_eq_left (show j < width from lt),
+      ea,bind_tc_ok,prod,diff,eu,ep,ev,ek]
+
+end
+end v13_kernel

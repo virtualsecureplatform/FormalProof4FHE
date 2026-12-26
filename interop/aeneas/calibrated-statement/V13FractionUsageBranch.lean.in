@@ -1,0 +1,92 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log Valid Allowed starts input absorbed blocks answers Traffic)
+open WhirHonestLoop (Run)
+open WhirSharedMachine (shared)
+open WhirNativeFractionFork (registered)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirLookupLayout (count slots rows)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirGkrTerminal (Data)
+open WhirHonestNativeJob (terminal)
+open WhirHonestTerminalWriter (suffix)
+open WhirHonestBranchProducer (produce)
+open WhirDeltaParent (child deltaTag)
+open WhirDeltaExecution (Built)
+open WhirOtp (Memory)
+open WhirNativeFractionWidths (spent headSize topWidth tailWidth)
+open WhirNativeFractionSchedule (sizes lengths last bytesIn schedule)
+open WhirNativeFractionBounds (finishReplay)
+open WhirNativeFractionTraffic (tables)
+open WhirNativeFractionScalar (requests)
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionProgram (program)
+open WhirGkrExecution (draws)
+open WhirHonestChainWriter renaming canonical → fracFlags
+
+variable {s : Setup} {n m r : ℕ} {c result : Chain s n m} {a : Memory} {p : Plan s r}
+    {d : Data s} (width : d.shape.extra = 0) {z : Built} {log : SeedLog}
+    {D : Type} {fork : ForkOracle D} {domain : D} {f : LookupFrames}
+    {pr : Digest} {w : World} {u v : Array U8 64#usize} {x y : Digest}
+    {pre : Vec U8} {h : SeedLog}
+    (start : FracChild fork domain f pr w u v x y pre h)
+local notation "N" => count s.keys
+local notation "S" => slots s.keys
+local notation "M" => s.off + WhirLookupLayout.length s.keys + 4
+local notation "P" => registered x y
+local notation "B" => produce pr 9 1 P c a p (fracFlags s) d (terminal d)
+local notation "F" => fracDrawCount s N
+
+def fracSpent (s : Setup) (k : ℕ) :=
+  2620 + spent (count s.keys) s.layers (slots s.keys)
+    (s.off + WhirLookupLayout.length s.keys + 4) k
+
+include width start in
+theorem fractionUsageBranch (prod : Run w B (result,z) log) :
+    ∃ t, 4*F ≤ t ∧ t ≤ 9*F ∧ log.length = 7 + t + 3*F ∧
+      FracUsage log (4 + 2*F) (fracSpent s d.bank.size + 8*t) (192 + 8*t + 64*F) := by
+  obtain ⟨base,q,_,gen,_⟩ :=
+    (WhirHonestBranchProducer.exact_run _ _ _ _ _ _ _ _ _ _).mp prod
+  obtain ⟨first,mid,post,l0,l1,l2,l3,beg,ts,ds,_,fin,eq⟩ :=
+    WhirHonestDeltaSampler.recorded _ _ _ _ _ _ _ _ _ gen
+  have same : l0 = h := congrArg Prod.snd (beg.symm.trans start.begin)
+  have prior : (child pr P w).input.length = 1730 := by
+    rw [← start.prefixEq,octets,List.length_map,start.width]
+  obtain ⟨step1,i,tablesUsed⟩ := tables ts
+  rw [prior] at step1 tablesUsed
+  have body := WhirNativeFractionProgram.fromWriter (c := base) ds
+  obtain ⟨j,layersUsed⟩ := WhirNativeFractionTraffic.replay body
+  have step2 := finishReplay body
+  have dims := lengths (headSize N S) (program (wires base a p (fracFlags s)) (draws base))
+  rw [sizes] at dims
+  rw [List.length_append,topWidth,step1] at layersUsed step2
+  unfold headSize at dims
+  rw [dims.2,fractionEventsCount] at layersUsed
+  rw [dims.1] at step2
+  obtain ⟨k,deltaUsed⟩ := requests fin
+  rw [List.length_append,tailWidth base a p d width,← step2,
+    show deltaTag.length = 41 by decide +kernel] at deltaUsed
+  have all := WhirNativeFractionMeter.append
+    (WhirNativeFractionMeter.append tablesUsed layersUsed) deltaUsed
+  have nm : 2*N + (2+2*s.layers+s.layers*(s.layers+1)/2) + 1 = F := by
+    unfold fracDrawCount layerDraws
+    omega
+  rw [nm] at all
+  have use := fractionUnion (fractionUsageFork start) (fractionUsage all)
+  rw [same,List.append_nil,List.append_assoc] at eq
+  refine ⟨i+j+k,all.low,all.high,?_,?_⟩
+  · rw [eq,List.length_append,start.events,all.commands,Nat.add_assoc 7]
+  · rw [eq,show 192 + 8*(i+j+k) + 64*F = 192 + (8*(i+j+k) + 64*F) from Nat.add_assoc ..,
+      fracSpent,Nat.add_assoc 2620]
+    exact use
+
+end
+end v13_kernel

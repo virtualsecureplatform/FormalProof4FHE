@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+
+variable {H L : Type} (ops : xof.Sponge H L)
+    (spec : SpongeSpec ops c.x.2)
+local notation "Online" => Domain.Online (ServiceConfig.id c (LocalTry.index job)) (LocalTry.salt job)
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Fork" => ForkOracle.Blanket ops
+
+theorem JobSearches.incremental
+    (run : JobSearches c tmp dst job v calls left log) :
+    ∃ framed, SpongeTry c tmp dst ops spec job v calls left log framed := by
+  obtain ⟨st,h⟩ := spec.frame ops Online
+  have access := h.online tmp.mask
+  refine ⟨st,h,?_,?_,?_,run.amounts _ _ _ _ _ _,run⟩
+  · rw [h.reuse]
+    exact run.actual
+  · exact SearchHistory.transferQueries access.bytes access.access run.history
+  · exact SearchReplay.transferQueries access.bytes access.access run.replay
+
+end
+end v13_kernel

@@ -1,0 +1,145 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Circuit book)
+open WhirGateBalance (balanced correction)
+open WhirPbsWord (memory)
+open lift_budget
+noncomputable section
+
+private theorem gateMinusOne : laneField 18446744069414584320#u64 = -1 := by
+  change ((18446744069414584320 : ℕ) : NativeFields.Goldilocks) = -1
+  rw [eq_neg_iff_add_eq_zero,← Nat.cast_succ]
+  exact ZMod.natCast_self _
+
+private def gatePrefix (a g : Memory) (off last count j : ℕ) :=
+  if 32276 ≤ j ∧ j < 32276 + count then
+    a (off + (j-32276)) - a (32264 + (j-32276)) - g (4*last + (j-32276))
+  else g j
+
+private theorem gateLoop (aux : AuxWords) (a g : Memory) (valid : HistogramRow aux a)
+    (off last : Usize) (ho : off.val ≤ 32260) (hl : last.val < 8066)
+    (gate : AuxWords) (i : Usize) (le : i.val ≤ 4)
+    (inv : HistogramRow gate (gatePrefix a g off.val last.val i.val)) :
+    ∃ out, HistogramPath (lanes.balance_gate_loop.body aux off last) gate i out (4-i.val) ∧
+      HistogramRow out (gatePrefix a g off.val last.val 4) := by
+  induction rem : 4-i.val generalizing i gate with
+  | zero =>
+    have eq : i.val = 4 := by omega
+    rw [eq] at inv
+    refine ⟨gate,.stop ?_,inv⟩
+    simp only [lanes.balance_gate_loop.body,ite_eq_right (show ¬ i < 4#usize from Nat.not_lt.mpr eq.ge)]
+  | succ n ih =>
+    have lt : i.val < 4 := by omega
+    have cap : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := i) (by omega))
+    obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := 32264#usize) (y := i) (by change 32264+i.val ≤ _; omega))
+    change q.val = 32264+i.val at vq
+    obtain ⟨t,et,vt⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := last) (by change 4*last.val ≤ _; omega))
+    change t.val = 4*last.val at vt
+    obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.add_spec (x := t) (y := i) (by omega))
+    obtain ⟨s,es,vs⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := 32276#usize) (y := i) (by change 32276+i.val ≤ _; omega))
+    change s.val = 32276+i.val at vs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have rp := histogramRead valid p (by omega)
+    have rq := histogramRead valid q (by omega)
+    have rr := histogramRead inv r (by omega)
+    rw [gatePrefix,ite_eq_right (show ¬ (32276 ≤ r.val ∧ r.val < 32276+i.val) by omega)] at rr
+    obtain ⟨d,ed,vd⟩ := laneMacExact (encodeWord (a p.val)) (encodeWord (a q.val)) 18446744069414584320#u64
+    obtain ⟨z,ez,vz⟩ := laneMacExact d (encodeWord (g r.val)) 18446744069414584320#u64
+    obtain ⟨u,eu,vu⟩ := histogramWrite inv s (by omega) (gatePrefix a g off.val last.val j.val)
+      (by intro k ne; unfold gatePrefix
+          simp only [show (32276 ≤ k ∧ k < 32276+j.val) = (32276 ≤ k ∧ k < 32276+i.val) by
+            apply propext; omega])
+    have val : laneField z = gatePrefix a g off.val last.val j.val s.val := by
+      rw [vz,vd,gateMinusOne,gatePrefix,ite_eq_left (by omega)]
+      simp only [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,
+        vp,vq,vr,vt,vs,Nat.add_sub_cancel_left,mul_neg,mul_one,sub_eq_add_neg]
+    obtain ⟨out,path,post⟩ := ih u j (by omega) vu (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [lanes.balance_gate_loop.body,ite_eq_left (show i < 4#usize from lt),
+      ep,rp,eq,rq,ed,et,er,rr,ez,canonicalLane,val,es,eu,ej,bind_tc_ok]
+
+theorem balanceGateReject (aux gate : AuxWords) (off last : Usize)
+    (bad : 32260 < off.val ∨ 8066 ≤ last.val) :
+    lanes.balance_gate aux gate off last = ok (false,gate) := by
+  by_cases h : off > 32260#usize
+  · simp only [lanes.balance_gate,ite_eq_left h]
+  have high : last ≥ 8066#usize := bad.resolve_left h
+  simp only [lanes.balance_gate,ite_eq_right h,ite_eq_left high]
+
+variable {n m k : ℕ} (c : Circuit n m k) (a : Memory)
+
+private theorem gateComplete :
+    gatePrefix a (memory c a) (book c).j4Mask m 4 = balanced c a := by
+  funext j
+  have b3 : WhirStageWeights.blind 3 = 32276 := by decide
+  have b0 : WhirStageWeights.blind 0 = 32264 := by decide
+  unfold gatePrefix balanced
+  split_ifs with h t
+  · simp only [correction,pad,b0,b3,map_sub,Pi.sub_apply,LinearEquiv.apply_symm_apply,
+      Nat.mul_comm m 4]
+  · omega
+  · omega
+  · rfl
+
+theorem balanceGateExact (aux gate : AuxWords) (off last : Usize)
+    (valid : HistogramRow aux a) (raw : HistogramRow gate (memory c a))
+    (ho : off.val = (book c).j4Mask) (hl : last.val = m) :
+    ∃ out, lanes.balance_gate aux gate off last = ok (true,out) ∧
+      HistogramPath (lanes.balance_gate_loop.body aux off last) gate 0#usize out 4 ∧
+      HistogramRow out (balanced c a) := by
+  have mask : (book c).j4Mask + 4 ≤ 32264 := c.mask (Fin.last m)
+  have cap : 2^k * 4 ≤ 32264 := c.capacity
+  have padded := c.padded
+  have small : off.val ≤ 32260 := by omega
+  have low : last.val < 8066 := by omega
+  have init : gatePrefix a (memory c a) off.val last.val (0#usize).val = memory c a := by
+    funext j
+    exact ite_eq_right (by change ¬ (32276 ≤ j ∧ j < 32276 + 0); omega)
+  obtain ⟨out,path,post⟩ := gateLoop aux a (memory c a) valid off last small low gate 0#usize
+    (by decide) (by rw [init]; exact raw)
+  rw [ho,hl,gateComplete] at post
+  refine ⟨out,?_,path,post⟩
+  have run : lanes.balance_gate_loop aux gate off last 0#usize = ok out := histogramRun path
+  simp only [lanes.balance_gate,ite_eq_right (show ¬ off > 32260#usize from Nat.not_lt.mpr small),
+    ite_eq_right (show ¬ last ≥ 8066#usize from Nat.not_le.mpr low),run,bind_tc_ok]
+
+/-- Construct precisely the fourth row consumed by capturedCross. -/
+theorem balanceGateBank :
+    let aux := bankMemory a 32768#usize
+    let gate := bankMemory (memory c a) 32768#usize
+    let out := bankMemory (balanced c a) 32768#usize
+    ∃ off last : Usize, off.val = (book c).j4Mask ∧ last.val = m ∧
+      lanes.balance_gate aux gate off last = ok (true,out) ∧
+      HistogramPath (lanes.balance_gate_loop.body aux off last) gate 0#usize out 4 := by
+  intro aux gate out
+  have mask : (book c).j4Mask + 4 ≤ 32264 := c.mask (Fin.last m)
+  have cap : 2^k * 4 ≤ 32264 := c.capacity
+  have padded := c.padded
+  have lim : 32768 < 2 ^ UScalarTy.Usize.numBits := (32768#usize).bv.toFin.isLt
+  let off := Usize.ofNatCore (book c).j4Mask (by omega)
+  let last := Usize.ofNatCore m (by omega)
+  have h : off.val = (book c).j4Mask := by simp only [off,Usize.ofNatCore_val_eq]
+  have t : last.val = m := by simp only [last,Usize.ofNatCore_val_eq]
+  obtain ⟨v,run,path,row⟩ := balanceGateExact c a aux gate off last
+    (histogramMemory _) (histogramMemory _) h t
+  have eq : v = out := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · rw [Array.length_eq,Array.length_eq]
+    intro j hj ht
+    have lt : j < 32768 := by rw [Array.length_eq] at hj; exact hj
+    have same : laneAt v j = laneAt out j := (row j lt).trans ((histogramMemory _ j lt).symm)
+    simpa only [laneAt,List.getElem?_eq_getElem hj,List.getElem?_eq_getElem ht,Option.getD_some] using same
+  rw [eq] at run path
+  exact ⟨off,last,h,t,run,path⟩
+
+end
+end v13_kernel

@@ -41,7 +41,7 @@ theorem encode_eq_eval (domain : Position → F) (input : Fin m → Fin b → F)
 theorem coeff_polynomial (input : Fin m → Fin b → F) (lane : Fin b) (j : Fin m) :
     (polynomial input lane).coeff (j : ℕ) = input j lane := by
   classical
-  simp [polynomial, Polynomial.finsetSum_coeff, Fin.val_inj]
+  simp [polynomial, Fin.val_inj]
 
 /-- Distinct coefficient tables cannot have the same word on a sufficiently large domain. -/
 theorem encode_injective [Fintype Position] (domain : Position ↪ F)

@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+open WhirProofRounds (Queries)
+open WhirHonestTree (layer proof)
+open WhirConcreteV13Profile (aux)
+open WhirMultiProof (Raw Quartic plain ext)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirOpeningRows (lanes Flat)
+variable {T : Usize} {data : Array Usize T} {q : Queries} {v : Ids} {p : NodePlan}
+    (w : World)
+
+open WhirNativeFractionExtensionCode (code)
+open WhirMultiProof (extValue)
+open WhirClaimWords (decoded)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) {W : Usize} (slots : W.val = 2^k)
+
+theorem widthRead (c : Array Four W) (j : Fin (2^k)) :
+    (widthRep k W slots).read c j =
+      scalarRep.read (c.val[j.val]'(by rw [Array.length_eq,slots]; exact j.isLt)) := by
+  unfold widthRep
+  generalize 2^k = n at slots j ⊢
+  subst n
+  rfl
+
+def symbolsAt (i : ℕ) : Array Four W :=
+  ⟨List.ofFn (fun j : Fin (2^k) => bankCell
+    (extValue (extensionCells fft b k d fit bits a i j))), by rw [List.length_ofFn,slots]⟩
+
+theorem symbolsSlice (height : b ≤ 15) :
+    (storedVector (2^b) (symbolsAt fft b k d fit bits a slots) (layerFits b height)).val =
+    (codeSlice fft b k d fit bits a slots).val := by
+  apply List.ext_getElem
+  · simp only [storedVector,List.length_map,List.length_range,codeSlice,List.length_ofFn]
+  intro i hi hj
+  simp only [storedVector,List.getElem_map,List.getElem_range,codeSlice,List.getElem_ofFn]
+  rfl
+
+theorem symbolsRead (i : ℕ) (hi : i < 2^b) :
+    (widthRep k W slots).read (symbolsAt fft b k d fit bits a slots i) = code b k d a i := by
+  funext j
+  rw [widthRead]
+  simp only [symbolsAt,List.getElem_ofFn,extensionCellsExact,code,dite_eq_left hi,decoded,
+    bankCellClaims]
+
+end
+end v13_kernel

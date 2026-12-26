@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirCosetEvaluation (value split_value)
+variable (off n : Usize) (a : ℕ → K) (z : K) (orig : PackedWords)
+
+structure OodWork (d : ℕ) (v out : PackedWords) : Prop where
+  execute : lanes.opening.ood v n (bankCell z) = ok (some (bankCell (value d a z)),out)
+  steps : OodSteps (v,n,bankCell z,0#usize) out (bankCell (value d a z)) (2^d - 1) (d-1)
+  safe : preserved v out
+  active : sumCells out a n.val
+
+theorem oodExact (d : ℕ) (pos : 0 < d) (width : n.val = 2^d)
+    (fit : n.val ≤ 8192) (v : PackedWords) (live : sumCells v a n.val) :
+    ∃ out, OodWork n a z d v out := by
+  cases d with
+  | zero => omega
+  | succ d =>
+    have h : portion v a 0 0 n.val := by
+      intro i _ hi
+      exact live i (by omega)
+    obtain ⟨out,w,safe⟩ := oodEval 0#usize n a z v d width fit (.inl rfl) v
+      (fun _ _ _ read => read) h
+    have run : lanes.opening.ood_loop v n (bankCell z) 0#usize =
+        ok (some (bankCell (value (d+1) a z)),out) := w.path.run
+    refine ⟨out,?_,?_,safe,fun i lt => safe i (by omega) _ (live i lt)⟩
+    · rw [lanes.opening.ood,ite_eq_right (show ¬ n > 8192#usize from Nat.not_lt.mpr fit)]
+      exact run
+    · rw [width] at w
+      exact w
+
+end
+end v13_kernel

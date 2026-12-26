@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+
+def fracCopyBody (d : Vec Four) (st : Vec Four × Usize) :=
+  lanes.fractions.denominators_loop0_loop0.body d st.1 st.2
+
+def fracFlatBody (qs : LookupGroups) (width : Usize) (st : Vec Four × Usize) :=
+  lanes.fractions.denominators_loop0.body qs width st.1 st.2
+
+private theorem fracCopy (v : Vec Four) (a : Vec Four) (i : Usize)
+    (le : i.val ≤ v.val.length) (fit : a.val.length + (v.val.length-i.val) ≤ Usize.max) :
+    ∃ b, WriterLoop (fracCopyBody v) (a,i) b (v.val.length-i.val) ∧
+      b.val = a.val ++ v.val.drop i.val := by
+  induction rem : v.val.length-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = v.val.length := by omega
+    have stop : ¬ i < Vec.len v := Nat.not_lt.mpr eq.ge
+    refine ⟨a,.stop ?_,by rw [eq,List.drop_length,List.append_nil]⟩
+    simp only [fracCopyBody,lanes.fractions.denominators_loop0_loop0.body,ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < v.val.length := by omega
+    have cap : v.val.length ≤ Usize.max := v.property
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    obtain ⟨u,push,hu⟩ := WP.spec_imp_exists (Vec.push_spec a v.val[i.val] (by omega))
+    obtain ⟨j,ej,vj⟩ := writerSucc i (by omega)
+    obtain ⟨b,path,post⟩ := ih u j (by omega)
+      (by rw [hu,List.length_append,List.length_singleton]; omega) (by omega)
+    refine ⟨b,.more ?_ path,?_⟩
+    · simp only [fracCopyBody,lanes.fractions.denominators_loop0_loop0.body,
+        ite_eq_left (show i < Vec.len v from lt),Vec.index_slice_index,read,push,ej,bind_tc_ok]
+    · rw [post,hu,vj,List.append_assoc,List.singleton_append,List.drop_eq_getElem_cons lt]
+
+variable (qs : LookupGroups) (width : Usize)
+
+/-- Counts both loops, including an empty inner copy. Every step in
+the outer loop carries its actual inner-loop run. -/
+inductive FracCopyPath : Vec Four → Usize → Vec Four → ℕ → ℕ → Prop
+  | stop {a i} (halt : fracFlatBody qs width (a,i) = ok (done (some a))) :
+      FracCopyPath a i a 0 0
+  | more {a i d b j c n m}
+      (read : Slice.index_usize qs i = ok d)
+      (copy : WriterLoop (fracCopyBody d.denominators) (a,0#usize) b d.denominators.val.length)
+      (step : fracFlatBody qs width (a,i) = ok (cont (b,j)))
+      (remaining : FracCopyPath b j c n m) :
+      FracCopyPath a i c (n+1) (d.denominators.val.length+m)
+
+theorem FracCopyPath.outer {a i out n m} (path : FracCopyPath qs width a i out n m) :
+    WriterLoop (fracFlatBody qs width) (a,i) (some out) n := by
+  induction path with
+  | stop halt => exact .stop halt
+  | more _ _ step _ ih => exact .more step ih
+
+end
+end v13_kernel

@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+variable {j : Usize} {msg : ClientRequest} {delivered : Registry}
+    {k : WhirDynamicScript.Reply → S}
+    {i : Fin n} {p : Pair} {salt : Bytes32} {packet : Packet}
+    {job : LocalJob} {request : ServiceRequest}
+
+theorem ServiceConfig.openAtDecision {x : ClientMemory} {db : Fin n → Option LocalJob}
+    {r a y} (yes : c.invoke j (.Submit msg) db x = ok (some (.Decision true),r,a,y)) :
+    x.account.stopped = false := by
+  cases stop : x.account.stopped with
+  | false => rfl
+  | true =>
+    cases msg <;>
+      simp only [invoke,control.execute,control.submit,control.issue,stop,ite_true] at yes <;>
+      cases yes
+
+theorem CacheAt.publicSlot
+    (h : CacheAt c live v) (atIndex : j.val = i.val) (record : v i = some (p,salt,packet)) :
+    installed live.client.records j = ok (some (c.id i,p,salt,packet)) := by
+  have same : UScalar.cast .U64 j = c.id i := by
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_eq,c.idVal,atIndex]
+    exact Nat.mod_eq_of_lt (i.isLt.trans_le (c.fit.trans (by scalar_tac)))
+  simp only [h.exactSlots,installed,ite_eq_right (cacheInside c.small v i j atIndex),
+    cacheRead c.small v i j atIndex,record,bind_tc_ok,lift,same]
+end
+end v13_kernel

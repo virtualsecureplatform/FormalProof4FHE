@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+local notation "Path" => privatePath b fit small plan tmp dst H fuel
+local notation "Test" => seriesAlarm b fit small plan tmp dst H fuel
+local notation "Bad" => unorderedAlarm b fit small plan H fuel
+local notation "Law" => stoppedPool μ n
+local notation "P" => freshPlan plan
+
+variable [MeasurableSpace R] (ν : Measure (Seed (Ω × R) n)) {δH δR : ENNReal}
+local notation "Fault" => serialFailure b fit small m plan tmp dst H
+
+/-- Only the optional chronological job sequence, host/key inputs
+and salt sequence enter the prover-generator comparison. -/
+def SerialSamplerBound (δ : ENNReal) :=
+  ∀ k, ν (serialView m ⁻¹' seriesAlarm b fit small plan tmp dst H k) ≤
+    pool Law n (chronological ⁻¹' seriesAlarm b fit small plan tmp dst H k) + δ
+
+/-- One private generator, a separate salt sequence and a single
+hash provider. The event includes all finite stopping points. -/
+theorem serialHybrid (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : HostHashBound b fit Law P H δH)
+    (rng : SerialSamplerBound b fit small m plan tmp dst μ H ν δR) :
+    ν Fault ≤ sampledRisk n b.val + δH + δR := by
+  rw [serialFailure,(serialAttemptMono b fit small m plan tmp dst H total).measure_iUnion]
+  refine iSup_le fun k => (measure_mono (serialTest b fit small m plan tmp dst H k total)).trans ?_
+  exact (rng k).trans (add_le_add (orderedRisk b fit small plan tmp dst μ H k hash) le_rfl)
+
+omit [IsProbabilityMeasure μ] in
+theorem serialCoupling [Countable R] [MeasurableSingletonClass R]
+    (κ : Measure (Seed (Ω × R) n × Seed (Ω × PadBank n) n))
+    (fst : MeasurePreserving Prod.fst κ ν)
+    (snd : MeasurePreserving Prod.snd κ (pool Law n))
+    (loss : κ {z | serialView m z.1 ≠ chronological z.2} ≤ δR) :
+    SerialSamplerBound b fit small m plan tmp dst μ H ν δR := by
+  intro k
+  let test := seriesAlarm b fit small plan tmp dst H k
+  have first : MeasurableSet (serialView m ⁻¹' test) := (Set.to_countable _).measurableSet
+  have second : MeasurableSet (chronological ⁻¹' test) := (Set.to_countable _).measurableSet
+  rw [← fst.measure_preimage first.nullMeasurableSet,
+    ← snd.measure_preimage second.nullMeasurableSet]
+  refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add le_rfl loss))
+  intro z known
+  by_cases eq : serialView m z.1 = chronological z.2
+  · exact Or.inl (show chronological z.2 ∈ test from eq ▸ (show serialView m z.1 ∈ test from known))
+  · exact Or.inr eq
+
+end
+end v13_kernel

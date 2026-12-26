@@ -32,7 +32,7 @@ theorem even_part (b : Bool) :
   rw [hc]
   refine ⟨(↑(overlap s u / 2) : ZMod q) + bit (label s u && b), ?_⟩
   cases label s u <;> cases b <;> simp [bit]
-  all_goals ring
+  ring
 
 variable (a h j k : ℕ)
 local notation "N" => d.choose 2

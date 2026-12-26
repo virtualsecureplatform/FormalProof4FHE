@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open WhirHonestNativeDigits (bit bound)
+open WhirNativeTableLayout (rotationKey switchingKey rotationSize switchingSize)
+
+private def fracDigitRow (j lim : U64) := do
+  let d ← j / 2#u64
+  let b ← j % 2#u64
+  let r ← Vec.push (Vec.with_capacity U64 3#usize) d
+  let r' ← Vec.push r b
+  let n ← d + b
+  if n > lim then Vec.push r' 1#u64 else Vec.push r' 0#u64
+
+private theorem fracDigitExact (j lim : U64) (lt : j.val < 64) :
+    FracEntry (fracDigitRow j lim)
+      [↑(j.val/2),↑(j.val%2),↑(bit (j.val/2+j.val%2) lim.val)] := by
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (U64.div_spec j (y := 2#u64) (by decide))
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (U64.rem_spec j (y := 2#u64) (by decide))
+  change d.val = j.val/2 at vd
+  change b.val = j.val%2 at vb
+  obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (U64.add_spec (x := d) (y := b)
+    (by have : 64 ≤ U64.max := by scalar_tac
+        omega))
+  rw [vd,vb] at vn
+  by_cases pos : n > lim
+  · have e : lim.val < j.val/2+j.val%2 := vn ▸ (show lim.val < n.val from pos)
+    simp only [fracDigitRow,ed,eb,en,bind_tc_ok,ite_eq_left pos,bit,ite_eq_left e,Nat.cast_one]
+    have h := fracEntryThree d b 1#u64
+    rw [fracOneWord,laneField,laneField,vd,vb] at h
+    exact h
+  · have e : ¬lim.val < j.val/2+j.val%2 := vn ▸ (show ¬lim.val < n.val from pos)
+    simp only [fracDigitRow,ed,eb,en,bind_tc_ok,ite_eq_right pos,bit,ite_eq_right e,Nat.cast_zero]
+    have h := fracEntryThree d b 0#u64
+    rw [fracZero,laneField,laneField,vd,vb] at h
+    exact h
+
+private theorem fracInitialRow (j : U64) :
+    FracEntry (comparison_entry false 0#usize j) [↑j.val,↑(bit j.val 0)] := by
+  by_cases pos : j > 0#u64
+  · simp only [comparison_entry,Bool.false_eq_true,ite_false,ite_true,ite_eq_left pos,
+      bit,ite_eq_left (show 0 < j.val from pos),Nat.cast_one]
+    rw [← fracOneWord]
+    exact fracEntryTwo j 1#u64
+  · simp only [comparison_entry,Bool.false_eq_true,ite_false,ite_true,ite_eq_right pos,
+      bit,ite_eq_right (show ¬0 < j.val from pos),Nat.cast_zero]
+    rw [← fracZero]
+    exact fracEntryTwo j 0#u64
+
+private theorem fracLastRow (j : U64) :
+    FracEntry (comparison_entry false 4#usize j) [↑(j.val/2),↑(j.val%2)] := by
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (U64.div_spec j (y := 2#u64) (by decide))
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (U64.rem_spec j (y := 2#u64) (by decide))
+  change d.val = j.val/2 at vd
+  change b.val = j.val%2 at vb
+  have last (row : Vec U64) : (do let y ← Vec.push row b; ok y) = Vec.push row b := by
+    cases Vec.push row b <;> rfl
+  simp only [comparison_entry,Bool.false_eq_true,ite_false,ed,eb,bind_tc_ok,last,
+    ite_eq_right (show (4#usize) ≠ 0#usize by decide),lt_self_iff_false]
+  have h := fracEntryTwo d b
+  rw [laneField,laneField,vd,vb] at h
+  exact h
+
+theorem fractionSwitchingEntry (g : Fin 5) (group : Usize) (hg : group.val = g.val)
+    (j : U64) (lt : j.val < switchingSize g) :
+    FracEntry (comparison_entry false group j)
+      (WhirHonestNativeComparisons.switching (![0,1,6,7,12] g) j.val) := by
+  fin_cases g
+  · have eq : group = 0#usize := by change group.val = 0 at hg; scalar_tac
+    rw [eq]
+    exact fracInitialRow j
+  · have eq : group = 1#usize := by change group.val = 1 at hg; scalar_tac
+    rw [eq]
+    exact fracDigitExact j 0#u64 lt
+  · have eq : group = 2#usize := by change group.val = 2 at hg; scalar_tac
+    rw [eq]
+    exact fracDigitExact j 28#u64 lt
+  · have eq : group = 3#usize := by change group.val = 3 at hg; scalar_tac
+    rw [eq]
+    exact fracDigitExact j 31#u64 lt
+  · have eq : group = 4#usize := by change group.val = 4 at hg; scalar_tac
+    rw [eq]
+    exact fracLastRow j
+
+end
+end v13_kernel

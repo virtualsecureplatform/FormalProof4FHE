@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirPbsRows (Ciphertext)
+open lift_budget
+noncomputable section
+
+variable (idx : U64) (salt : Bytes32) (c : RecordedClaims) (lin : Four)
+    (expected : OutputWords) (packed : FinishedProof)
+
+open InputIndexedOracle (World)
+open Aeneas.Std.alloc.vec (Vec)
+open retained (ClosingProof)
+variable (tmp : ServiceScratch) (w : World) (x : SharedColumn)
+    (raw : body.Proof) (f : ForkFinish) (prior : Vec U8)
+    (decoder : StoredRecord)
+
+abbrev WireRequest := retained.RegisteredRequest body.Fields
+abbrev SealedPair := WireRequest × StoredRecord
+
+def asPublished (p : Pair) (r : SealedPair) : Published :=
+  (⟨pack p,r.1.output,r.1.proof⟩,restoredJob r.2)
+
+def closeSealed : Result (Option SealedPair) := do
+  let body ← outputBody w tmp packed
+  let x := packed.1
+  let some r ← sealRecord idx salt x.job x.shared.batch.previous.earlier.linear expected
+    | ok none
+  let sent ← (x.closeProof body).publish r
+  ok (some (sent,r))
+
+def closeInstalled : Result (Option Published) := do
+  let sent ← closeSealed idx salt expected packed tmp w
+  ok (sent.map (asPublished packed.1.job.installed.data.p))
+end
+end v13_kernel

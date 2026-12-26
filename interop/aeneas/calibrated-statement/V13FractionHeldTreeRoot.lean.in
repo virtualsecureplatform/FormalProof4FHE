@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+theorem heldLast (small : h ≤ 15) :
+    ∃ xs : List AuthLayer, xs.length = h ∧
+      authLayers w h l f small = xs ++ [authLayer 0 (fun _ => reduceLayers w h l f)
+        (by decide)] := by
+  induction h generalizing l f with
+  | zero =>
+    refine ⟨[],rfl,?_⟩
+    change [authLayer 0 f small] = [authLayer 0 (fun _ => f 0) _]
+    rfl
+  | succ h ih =>
+    obtain ⟨xs,len,eq⟩ := ih (l := l+1) (f := nextLayer w (l+1) f) (Nat.le_of_succ_le small)
+    refine ⟨authLayer (h+1) f small :: xs,by rw [List.length_cons,len],?_⟩
+    rw [authLayers,eq,reduceLayers]
+    rfl
+
+theorem heldRoot (cp : core.marker.Copy T) (cells : Vec T) (small : h ≤ 15)
+    {depth : Usize} (size : depth.val = h)
+    {g : Layer} (eq : ∀ j < 2^h, f j = g j) :
+    retained_tree.Tree.root cp (heldTree cells w h f small) depth =
+      ok (baseArray (WhirHonestTree.top w h 0 g)) := by
+  obtain ⟨xs,len,last⟩ := heldLast (w := w) (l := 0) (f := f) small
+  have atRoot := heldAt (tree := retainedTree w h f small) (i := depth)
+    (xs := xs) (ys := []) (layer := authLayer 0 (fun _ => reduceLayers w h 0 f) (by decide))
+    last (size.trans len.symm)
+  rw [retained_tree.Tree.root,heldTree,atRoot,bind_tc_ok,← merkleExact w h 0 f g (by omega) eq]
+  exact layerHead (hasAuthLayer (f := fun _ => reduceLayers w h 0 f) (by decide))
+end
+end v13_kernel

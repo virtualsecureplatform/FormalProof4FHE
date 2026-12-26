@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth leftStart rightStart)
+open WhirNativeTableLayout (rotationLength switchingLength)
+open WhirHonestLookupReplay (reg)
+open WhirGkrLayout (Chain)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirNativeFractionMultiTerms (column)
+
+def MultiPower (z : K) (start extra : Usize) (k steps : ℕ) :=
+  ∃ j : Usize, start + extra = ok j ∧ j.val = k ∧
+    lanes.ledger.power (bankCell z) j = ok (bankCell (z^k)) ∧
+    WriterLoop ledgerPowerStep (bankCell z,j,bankCell 1) (bankCell (z^k)) steps
+
+theorem multPowerRun (z : K) (start extra : Usize) (k steps : ℕ)
+    (cap : k ≤ 262330) (pos : start.val + extra.val = k)
+    (lower : 2^(steps-1) ≤ k) (upper : k < 2^steps) :
+    MultiPower z start extra k steps := by
+  have max : 262330 ≤ Usize.max := by scalar_tac
+  obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := start) (y := extra) (by omega))
+  have eq : j.val = k := vj.trans pos
+  have size : k.size = steps := le_antisymm (Nat.size_le.mpr upper)
+    (by have := Nat.lt_size.mpr lower; omega)
+  have h := ledgerPower z j
+  rw [eq,size] at h
+  exact ⟨j,ej,eq,h⟩
+
+structure MultiSlots (d : NativePlan) (l r : Usize) : Prop where
+  left : l.val ≤ 72
+  right : r.val ≤ 100
+  rotation : d.left.stage.mult.val+1 = 131+l.val
+  switching : d.right.stage.mult.val+1 = 262230+r.val
+
+theorem multPowerSlots (z : K) (d : NativePlan) (l r : Usize) (slots : MultiSlots d l r) :
+    MultiPower z 131#usize l (d.left.stage.mult.val+1) 8 ∧
+    MultiPower z 262230#usize r (d.right.stage.mult.val+1) 19 := by
+  have hl := slots.left
+  have hr := slots.right
+  rw [slots.rotation,slots.switching]
+  constructor
+  · exact multPowerRun z _ _ _ _ (by omega) rfl (by norm_num; omega) (by norm_num; omega)
+  · exact multPowerRun z _ _ _ _ (by omega) rfl (by norm_num; omega) (by norm_num; omega)
+
+end
+end v13_kernel

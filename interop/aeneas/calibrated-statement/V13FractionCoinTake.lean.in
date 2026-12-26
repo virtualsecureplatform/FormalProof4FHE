@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+/-- The callback allocates a zeroed array and runs the extracted field
+sampler. Allocation and the word provider are the external interfaces. -/
+def wordSource : CoinSource S where
+  take n u := do
+    let (success,t,v) ← lanes.fill_private m u (Array.repeat n 0#u64)
+    return (if success then some v else none,t)
+
+theorem takePrivate {n : Usize} {t : S} {v : Array U64 n} {success : Bool}
+    (exec : lanes.fill_private m s (Array.repeat n 0#u64) = ok (success,t,v)) :
+    (wordSource m).take n s = ok ((if success then some v else none),t) := by
+  simp only [wordSource,exec]
+  rfl
+
+theorem PrivateBatch.returned {ns : List Usize} {xs : List PrivateChunk} {t : S}
+    {result : Option WordBuffers} (h : PrivateBatch m s ns xs t result) :
+    sampleList (wordSource m) ns s = ok (result,t) := by
+  induction h with
+  | nil => rfl
+  | exhausted _ _ _ _ run =>
+    rw [sampleList,takePrivate m _ run]
+    rfl
+  | filled _ _ _ _ _ run _ _ ih =>
+    rw [sampleList,takePrivate m _ run]
+    exact (show renderSamples _ _ = _ from by rw [ih,renderOK])
+
+end
+end v13_kernel

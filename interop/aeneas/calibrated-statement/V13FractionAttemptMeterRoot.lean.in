@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+open mining (Searches)
+variable (lo hi : U8) (post : Vec U8) (o : PackedPoint k)
+variable {tag : RequestMark} (fits : shape.N.val ≤ 848)
+inductive FoldStage : {b k d t : ℕ} → RoundShape b k d t → RequestMark → Prop
+  | first : FoldStage shape1 .fold1
+  | second : FoldStage shape2 .fold2
+  | third : FoldStage shape3 .fold3
+
+theorem FoldStage.ok (stage : FoldStage shape tag) :
+    tag.Valid ∧ unitLimit tag.kind .search = 0 := by
+  cases stage <;> exact ⟨trivial,rfl⟩
+
+def chargedRoot (w : World) (stage : FoldStage shape tag) (ch : QuadPacket k) :
+    Charged (unitLimit tag.kind) (PackedRoot k) :=
+  .single tag.kind (rootPacked eng w shape ch) (fun _ => tag) (fun _ _ => ⟨stage.ok.1,rfl⟩)
+
+theorem chargedRootRun (stage : FoldStage shape tag) (ch : QuadPacket k) :
+    (chargedRoot shape eng w stage ch).run = rootPacked eng w shape ch := rfl
+
+def middleLimit (k : ℕ) (tag : RequestMark) :=
+  k • unitLimit .scalar + (unitLimit tag.kind + (unitLimit .scalar +
+    (unitLimit .search + ((unitLimit .coset + unitLimit .scalar) + 0))))
+
+def chargedMiddle (stage : FoldStage shape tag) (w : World) :
+    Charged (middleLimit k tag) (Option (PackedShift k shape.T)) :=
+  (chargedChecks eng shape.r k 0 src).next fun ch =>
+    (chargedRoot shape eng w stage ch).step fun root =>
+      (chargedPoint shape eng root).next fun pt =>
+        (chargedNonce eng lo hi pt).next fun n =>
+          (chargedReply shape eng fits n).next fun reply =>
+            .liftRun (shiftPacked eng shape reply)
+end
+end v13_kernel

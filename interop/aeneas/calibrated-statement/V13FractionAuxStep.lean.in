@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb topRow topPart)
+open WhirNativeFractionAuxInner (old fresh inner parentRow childRow row)
+open WhirNativeFractionAuxLayer (pairs blinds layerPart)
+open WhirNativeFractionAuxBranch (branch pairTerms)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue maskBase)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+variable {s : Setup} {n m : ℕ} (c : Chain s n m) (u : FracResponse)
+local notation "V" => Vec.deref u.layers
+
+variable (rep : LedgerData c u) (zk : u.zk = bankCell c.zk) (top width : Usize) (z : K)
+    (first : top.val = WhirTopFraction.start s) (len : width.val = slots s.keys)
+
+include rep zk first len in
+theorem auxStep (x : SparseWords) (prev off i : Usize) (lt : i.val < s.layers)
+    (prior : prev.val = auxBefore s i.val) (addr : off.val = auxMaskBase s i.val)
+    (room : (sparseTerms x).length + (slots s.keys * 28 + (4+(i.val+1)*12)) ≤ Usize.max) :
+    ∃ y dest last k, auxLayerBody u top width z (auxLayerState c z x prev off i) =
+        ok (cont (auxLayerState c z y dest last k)) ∧ k.val = i.val+1 ∧
+      AuxVisit c u width z x y prev off i dest last ⟨i.val,lt⟩ := by
+  let j : Index s := ⟨i.val,lt⟩
+  let p := auxLayerPow c z i.val
+  have yes : i < Slice.len V := lt.trans_le rep.count.ge
+  obtain ⟨oldAt,foldAt,_,mu⟩ := auxIndex c j
+  have bp : prev.val = old j := prior.trans oldAt
+  have bo : off.val = maskBase s j := addr
+  obtain ⟨read,eqPath⟩ := ledgerEqExact c u rep i j rfl
+  obtain ⟨l,layer,alpha,lmu,rho⟩ := rep.read j i rfl
+  obtain ⟨cap,max⟩ := auxBound c j
+  obtain ⟨a,b,d,e,o,ea,eb,ed,ee,eo,vo⟩ := auxInnerOffset top width i j rfl first len max
+  obtain ⟨w,pairRun,pairPath,pairDone⟩ := auxPairExact prev o width (c.layers j).alpha p
+    (point c j 0) (z*eqValue c j) _ len (bp ▸ cap) (vo ▸ max) x (by omega)
+  rw [auxPairLayout c j p z prev o bp vo] at pairDone
+  obtain ⟨y,last,t,mid,blindRun,vl,head,blindPath,blindDone⟩ := auxBlindWithStart off
+    (c.layers j).rho l.rho (p*c.zk) z (2^j.val) rho (by rw [bo]; exact auxMaskFit j)
+    w (by rw [pairDone.length,Nat.add_assoc]; exact room)
+  rw [bo] at blindDone vl
+  have endAt := vl.trans (auxMaskNext j)
+  have small := rep.small
+  obtain ⟨k,ek,vk⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  change k.val = i.val+1 at vk
+  refine ⟨y,o,last,k,?_,vk,⟨rfl,bp,bo,vo,endAt⟩,eqPath,
+    ⟨l,w,mid,t,layer,rho,pairPath,head,blindPath⟩,?_⟩
+  · have twice : (2:K)^j.val + 2^j.val = 2^(j.val+1) := by rw [pow_succ,mul_two]
+    change auxFold c i.val = point c j 0 at foldAt
+    change auxFold c (i.val+1) = (c.layers j).mu at mu
+    change (2:K)^i.val + 2^i.val = 2^(i.val+1) at twice
+    change lanes.ledger.aux_blinds w off _ _ _ (bankCell (2^i.val)) = _ at blindRun
+    unfold p at pairRun blindRun
+    simp only [auxLayerBody,auxLayerState,lanes.ledger.aux_branch_loop.body,yes,ite_true,
+      read,layer,bind_tc_ok,ea,eb,ed,ee,eo,alpha,lmu,ledgerTimes,foldAt,pairRun,zk,
+      blindRun,gateAddExact,decodeGateWord,auxLayerAdvance,ek,vk,mu,twice]
+  · unfold auxLayerRows
+    rw [auxBlindsLayout]
+    exact pairDone.append blindDone
+
+end
+end v13_kernel

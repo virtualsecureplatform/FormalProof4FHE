@@ -57,6 +57,8 @@ def copySensitive (j : Edge k) (v : Secret k) (g : (Tr) → Bool) (n : ℕ) :=
     outerMargin k < strideHit k j (bitWeights k v) g (coarseUnit k) (rootRadius k) -
       copyHit k j U v g (coarseUnit k) (rootRadius k)
 
+attribute [local irreducible] strideHit copyHit strideSuccess
+
 theorem copy_obstruction_of_bound {dim : ℕ → ℕ} (hfull : Hard dimension)
     (hl : OuterBound dim) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ j : Edge i, ∀ v : Secret i,

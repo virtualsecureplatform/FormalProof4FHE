@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+variable (left : FirstLive) (middle : SecondLive) (right : ThirdLive) (last : PackedFinal)
+
+theorem allCursors (a b' c : SumState)
+    (s1 : left.state = a) (s2 : middle.state = b') (s3 : right.state = c)
+    (step1 : middlePacked e w src shape1 = ok (some left))
+    (step2 : middlePacked e w a shape2 = ok (some middle))
+    (step3 : middlePacked e w b' shape3 = ok (some right))
+    (endAt : finalPacked e c = ok (some last)) :
+    ThroughRounds e w src ⟨⟨left,middle,right⟩,last⟩ := by
+  obtain ⟨next,stop⟩ := finalCursor e w left middle right last s1 s2 s3 step2 step3 endAt
+  exact initialCursor e w src left last step1 next stop
+
+end
+end v13_kernel

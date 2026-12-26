@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory eval pad Terms block scaled eval_scaled eval_block)
+open WhirStageWeights (Fits usable fits_append eval_append)
+open WhirNativeFractionAuxTop (limb)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (aux : SparseWords) (w : K) (m t g q : SparseWords)
+
+def appendPieces :=
+  limb 0 w ++ sparseTerms m ++ sparseTerms t ++ sparseTerms g ++ sparseTerms q ++ limb 6976 (-1)
+
+structure CompleteWork (out : SparseWords) : Prop where
+  run : lanes.ledger.complete aux (bankCell w) m.deref t.deref g.deref q.deref = ok out
+  writes : ColumnEmit aux out (appendPieces w m t g q)
+    (4 + (sparseTerms m).length + (sparseTerms t).length + (sparseTerms g).length +
+      (sparseTerms q).length + 4)
+  path : ∃ first last,
+    LedgerEmit aux first (limb 0 w) 4 ∧
+    ColumnEmit first last (sparseTerms m ++ sparseTerms t ++ sparseTerms g ++ sparseTerms q)
+      ((sparseTerms m).length + (sparseTerms t).length + (sparseTerms g).length +
+        (sparseTerms q).length) ∧
+    LedgerEmit last out (limb 6976 (-1)) 4
+
+theorem completeColumn (fm : Fits usable (sparseTerms m)) (ft : Fits usable (sparseTerms t))
+    (fg : Fits usable (sparseTerms g)) (fq : Fits usable (sparseTerms q))
+    (room : (sparseTerms aux).length + 4 + (sparseTerms m).length + (sparseTerms t).length +
+      (sparseTerms g).length + (sparseTerms q).length + 4 ≤ 21813) :
+    ∃ out, CompleteWork aux w m t g q out := by
+  have cap : 21813 ≤ Usize.max := by scalar_tac
+  obtain ⟨a,pa,ea⟩ := auxPush aux 0#usize w (by decide) (by omega)
+  have ha := ea.length
+  obtain ⟨b,pb,eb⟩ := columnExtend a m fm (by omega)
+  have hb := eb.length
+  obtain ⟨c,pc,ec⟩ := columnExtend b t ft (by omega)
+  have hc := ec.length
+  obtain ⟨d,pd,ed⟩ := columnExtend c g fg (by omega)
+  have hd := ed.length
+  obtain ⟨f,pf,ef⟩ := columnExtend d q fq (by omega)
+  have hf := ef.length
+  obtain ⟨o,po,eo⟩ := auxPush f 6976#usize (-1) (by decide) (by omega)
+  refine ⟨o,?_,(((((ea.forget.append eb).append ec).append ed).append ef).append eo.forget),
+    a,f,ea,((eb.append ec).append ed).append ef,eo⟩
+  have zero : Array.repeat 4#usize 0#u64 = bankCell 0 := coreZero.symm
+  simp only [lanes.ledger.complete,pa,bind_tc_ok,pb,pc,pd,pf,zero,gateOne,
+    gateDifferenceExact,zero_sub,po]
+
+end
+end v13_kernel

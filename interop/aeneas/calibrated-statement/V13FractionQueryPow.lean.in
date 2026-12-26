@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+theorem powFrame (seed : Array U8 32#usize) (id : U64) :
+    ∃ x, pow_frame seed id = ok x ∧
+      octets x.val = utf8 "WHIR-POW-v2" ++ octets seed.val ++ littleEndian 8 id.val := by
+  rw [← word id]
+  unfold pow_frame
+  generalize core.num.U64.to_le_bytes id = ns
+  obtain ⟨a,rfl⟩ := unroll seed
+  obtain ⟨b,rfl⟩ := unroll ns
+  refine ⟨_,rfl,?_⟩
+  rfl
+
+def nonceOf (id : U64) : Nonce :=
+  ⟨id.val,id.bv.toFin.isLt⟩
+
+theorem nonceOfEq (id : U64) :
+    nonceOf id = WhirGroundQueries.nonce id.val := by
+  apply Fin.ext
+  exact (Nat.mod_eq_of_lt id.bv.toFin.isLt).symm
+
+theorem digAt (d : Digest) (i : Usize) (j : Fin 64) (eq : i.val = j.val) :
+    Array.index_usize (baseArray d) i = ok (replayByte (d j)) := by
+  obtain ⟨u,run,h⟩ := WP.spec_imp_exists (Array.index_usize_spec (baseArray d) i
+    (by change i.val < (baseArray d).val.length; rw [Array.length_eq,eq];exact j.isLt))
+  rw [run,h]
+  simp only [baseArray,List.getElem_map,List.getElem_ofFn,eq]
+
+end
+end v13_kernel

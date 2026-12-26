@@ -316,9 +316,9 @@ theorem coordinates {d : ℕ → ℕ} {C : ℕ → Type} [∀ k, Fintype (C k)]
       (K u) (fun _ ↦ 0)
     rw [gap,hp] at hb
     simp only [one_mul]
-    refine hb.trans (Real.sqrt_le_sqrt ?_)
-    gcongr
-    exact one_le_pow₀ (by norm_num)
+    exact hb.trans (Real.sqrt_le_sqrt (div_le_div_of_nonneg_right
+      (mul_le_mul_of_nonneg_left (pow_le_pow_right₀
+        (one_le_pow₀ (by norm_num : (1:ℝ) ≤ 2)) hs) (by norm_num)) (by positivity)))
   rw [Finset.sum_const,Finset.card_univ,Fintype.card_fun,Fintype.card_fin,Fintype.card_fin,
     nsmul_eq_mul,Nat.cast_pow,Nat.cast_add,Nat.cast_one]
   exact mul_le_mul_of_nonneg_right ((pow_le_pow_left₀ (Nat.cast_nonneg _) (by linarith :

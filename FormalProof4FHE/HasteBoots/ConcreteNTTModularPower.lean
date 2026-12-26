@@ -24,7 +24,7 @@ theorem loop_cast (divisor exponent x y : ℕ) (valid : 1 < divisor) (divisorFit
     (positive : 0 < exponent) (xFits : x < wordLimit) (yFits : y < wordLimit) :
     (loop divisor exponent x y : ZMod divisor) = (x : ZMod divisor)^exponent*(y : ZMod divisor) := by
   induction exponent using Nat.strong_induction_on generalizing x y with
-  | h exponent ih =>
+  | ind exponent ih =>
     rw [loop]
     split
     · rename_i small
@@ -54,7 +54,7 @@ theorem loop_cast (divisor exponent x y : ℕ) (valid : 1 < divisor) (divisorFit
 theorem loop_lt (divisor exponent x y : ℕ) (valid : 1 < divisor) (divisorFits : divisor < wordLimit)
     (xFits : x < wordLimit) (yFits : y < wordLimit) : loop divisor exponent x y < divisor := by
   induction exponent using Nat.strong_induction_on generalizing x y with
-  | h exponent ih =>
+  | ind exponent ih =>
     rw [loop]
     split
     · exact ConcreteNTTDiv64.mulMod_lt divisor x y valid divisorFits xFits yFits

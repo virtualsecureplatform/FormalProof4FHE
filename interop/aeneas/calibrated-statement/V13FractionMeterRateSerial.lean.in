@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R Q Tag : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (P : Ω → ArrayProgram S Q Tag)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : HostHashBound b fit (stoppedPool μ n)
+      (freshPlan (compiledPrograms n (fun i => (P i).view.direct.project))) H δH)
+
+variable (ν : Measure (Seed (Ω × R) n))
+    (rng : SerialSamplerBound b fit small m (compiledPrograms n (fun i => (P i).view.direct.project)) tmp dst μ H ν δR)
+    (d : ArrayProgram S Q Tag) (u : R) (s : Fin n → Salt)
+
+def ArrayProgram.serialMeasuredHistory :=
+  ∃ a, let c := d.view.direct.project.onPads fit small H s a
+       MeasuredCoverage (d.view.direct.project.public H) d.machine c (c.straight tmp dst m) s tmp dst m
+         (fun _ => ()) (fun _ => u) (fun f => f ()) d.advice
+         (fun ops spec => serialRecords (c.recordKey tmp dst m ops spec))
+         (fun ops spec => serialArrays (packetProvingKey (c.recordKey tmp dst m ops spec)))
+      (fun ops spec => c.serialSource ops (fun k =>
+           packetProvingKey (ServiceConfig.recordKey tmp dst m { c with trusted := k } ops spec))) b u d.initial
+
+def serialMeasuredFailure := {x : Seed (Ω × R) n |
+  ¬(P x.1.1).serialMeasuredHistory b fit small m tmp dst H x.1.2 x.2}
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+theorem serialMeasuredSubset :
+    serialMeasuredFailure b fit small m P tmp dst H ⊆
+      serialDeviceFailure b fit small m P tmp dst H := by
+  rintro x no
+  rintro ⟨a,h⟩
+  apply no
+  refine ⟨a,?_⟩
+  refine DeviceCoverage.measured _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ?_ h
+  intro R T f spec
+  exact ServiceConfig.serialSourceExact _ _ _
+
+include total hash rng in
+theorem registeredMeasuredSerial :
+    ServiceRates n b δH δR (ν (serialMeasuredFailure b fit small m P tmp dst H)) := by
+  apply ServiceRates.certify b fit
+  have price := registeredDeviceSerial b fit small m P
+    tmp dst μ H total hash ν rng
+  exact (measure_mono (serialMeasuredSubset b fit small m P tmp dst H)).trans price.pooled
+end
+end v13_kernel

@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+    (f : FracForest s) (j : Index s)
+    (fit : slots s.keys ≤ Usize.max)
+
+abbrev FracPool (s : Setup) := Row s → lanes.chain.Tree
+abbrev FracWriter (s : Setup) := lanes.chain.Writer (FracPool s)
+
+def fracWorkers : lanes.chain.Workers (FracPool s) where
+  load ts depth leaf := fracLoad depth leaf _ ts
+  samples ts leaf ws := do
+    let values ← fracCollect _ fun u => (ts u).samples leaf ws
+    ok (fracVector values fit)
+  bind ts leaf count x := fracCollect _ fun u => (ts u).bind leaf count x
+  child ts i leaf := if h : i.val < slots s.keys then (ts ⟨i.val,h⟩).child leaf else fail .panic
+
+abbrev fracWriter := lanes.chain.Writer.Insts.Lift_budgetLanesGkrWriter (fracWorkers fit)
+
+def fracLeafMode := decide (j.val+1 = s.layers)
+def fracReadyPool (u : Row s) := fracReady (f.trees u)
+def FracKeep (k : ℕ) (ts : FracPool s) :=
+  ∀ u, FracRetained (f.trees u) k (ts u)
+
+def FracCurrent (k : ℕ) (ts : FracPool s) :=
+  ∀ u, fracActive (c.layers j).rho (fracLevel c p j) u (min k j.val)
+    (fracBlock (ts u) (fracLeafMode j))
+
+theorem fractionPoolLoad (stored : FracForestRep c p f) (ts : FracPool s)
+    (kept : FracKeep f j.val ts) (depth : Usize) (loc : depth.val = j.val+1) :
+    ∃ out, (fracWorkers fit).load ts depth (fracLeafMode j) = ok (true,out) ∧
+      FracKeep f (j.val+1) out ∧ FracCurrent c p j 0 out := by
+  choose out run post pull using fun u =>
+    fractionTreeLoad _ _ _ (stored u) j depth loc (ts u) (kept u)
+  refine ⟨out,fracLoadExact ts out _ _ run,post,?_⟩
+  obtain ⟨a,each⟩ := fractionLayerStart c p f stored j
+  intro u
+  have eq := pull u
+  rw [(each u).1] at eq
+  rw [Nat.zero_min,fracLeafMode,← Option.some.inj eq]
+  exact (each u).2.2
+
+end
+end v13_kernel

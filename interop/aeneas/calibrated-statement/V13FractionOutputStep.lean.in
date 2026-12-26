@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+variable (v : RoundResult e p w src)
+local notation "Raw" => RoundResult.packed e p w src v
+local notation "Check" => RoundEvaluation.checked (RoundNonce.eval (RoundReply.mined
+  (RoundResult.received v)))
+
+theorem RoundResult.row (size : p.s.size = 2^k * 2^d) :
+    sumCells (Raw).answers.nonce.evaluation.root.checks.dst.coeff
+      (claimed p.a v.res.out) (2^d) := by
+  rw [claimed,v.execution.evidence.replay.trace]
+  exact RoundChecks.cells e p w src Check size
+
+theorem RoundResult.opening (size : p.s.size = 2^k * 2^d) (le : depth.val ≤ 15)
+    (make : OpeningOrder depth draws query ids plan) (dest : body.Opening p.cfg.W)
+    (read : extOpened w e.fft p.cfg.height p.cfg.step d p.cfg.tag p.cfg.fit p.cfg.span
+      (claimed p.a v.res.out) p.cfg.slots (depth := depth) le query ids plan dest.blocks dest.path) :
+    openedAfter w e.fft p.cfg depth le Raw draws = ok dest := by
+  unfold openedAfter
+  rw [extReadPacked w e.fft _ _ _ _ _ _ le _ _ (RoundResult.row e p w src v size) p.cfg.limit]
+  exact extRead w e.fft _ _ _ _ _ _ le _ dest make read
+
+variable {N : Usize} {p' : RoundPlan U V q b N.val d t g} (y : RoundResult e p' w src)
+
+theorem StageWritten.emits (out : body.Stage N) (h : StageWritten e p' w src y out) :
+    emitStage N (RoundResult.packed e p' w src y) = ok out := h.run
+
+end
+end v13_kernel

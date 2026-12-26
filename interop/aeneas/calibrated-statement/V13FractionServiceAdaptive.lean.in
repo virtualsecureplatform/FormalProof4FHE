@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+open WhirDynamicGame (Entry Registry)
+open WhirConcreteV13ClassicalMachine (Machine run update reply stop record)
+open WhirConcreteV13ClassicalMachine renaming valid → gameValid
+open WhirConcreteV13Protocol renaming Command → FormalAction
+local notation "Where" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "Dials" => ServiceConfig.pads c
+local notation "Global" => Prod.snd (ServiceConfig.x c)
+local notation "FormalRun" => run TrustedAt Dials Where Global
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+open WhirConcreteV13RustCost (bill prepaid)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+variable {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (F : Family n Ω S)
+
+/- Use the extra sampling evidence in the registration obligation.
+Both extraction and replay will use the same pads, packet and slot. -/
+set_option maxRecDepth 4096 in
+theorem ServiceConfig.coverage : c.covers := by
+  intro k p ok
+  obtain ⟨valid,proved⟩ := ok
+  obtain ⟨h,pre,_⟩ := valid (Nat.zero_le _)
+  obtain ⟨q,sent,_⟩ := proved
+  exact ⟨h,pre,q,sent⟩
+
+theorem modelComplete (x : Ω × Raw n) (fuel : ℕ) (ok : ¬ (output fit F x fuel).bad) :
+    (modelService fit small F x).implementable (output fit F x fuel).registry :=
+  modelImplements fit small F x fuel (ServiceConfig.coverage _) ok
+
+theorem failedIsPaid :
+    failedPrefix fit small F b.val = paidFailure fit small F b := by
+  rw [sameEvent,failedPrefixExact fit small F (fun _ => ServiceConfig.coverage _)]
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ]
+
+/-- The same prepaid event includes failure to prepare even one occupied
+slot in any affordable prefix of the original classical game. -/
+theorem preparedSecurity (W : ℕ) :
+    ideal μ n (failedPrefix fit small F W) ≤ (W : ENNReal) / 2^128 := by
+  rw [failedPrefixExact fit small F (fun _ => ServiceConfig.coverage _)]
+  exact prepaid fit F μ W
+
+theorem preparedLifetime : ideal μ n (failedPrefix fit small F (2^48)) ≤ 1 / 2^80 := by
+  change ideal μ n (failedPrefix fit small F (281474976710656#u128).val) ≤ 1 / 2^80
+  rw [failedIsPaid]
+  exact lifetime fit small F μ
+
+end
+end v13_kernel

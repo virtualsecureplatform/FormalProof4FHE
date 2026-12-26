@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) {Q A : Type} (p : ArrayMachine S Q A) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p)))
+local notation "Running" => ScheduledRun key (projectedCode (RustMachine.direct (ArrayMachine.view p))) c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+open work (WorkBound)
+open lift_budget
+variable (slots seq : Fin n → Salt) (rest : List Bytes32) (bill : WorkBound)
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "Base" => HostExecution D maker Schedule b prv fuel state l last y rem final
+  closed w t count
+local notation "Fresh" => fun _ => SessionState.vacant
+
+
+variable {R K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) (widthOf : T → Option Usize)
+    (first : K → R) (embed : (K → R) → T) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+
+variable (advice : Input) (k : ℕ) {report : RemoteWork}
+local notation "Clock" => clockedSchedule key (projectedCode (RustMachine.direct (ArrayMachine.view p))) k
+
+open resources (WeightedCost ResourceWeights CappedResources)
+variable {H L : Type} (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (host : S → HostAction S) (retry : U64)
+
+
+variable (dest : DirectPort T) {ending : S} {i j : ℕ}
+    (law : DirectPort.Refines (installerPort maker widthOf) dest)
+    (fixed : BankInvariant maker widthOf)
+    (enough : ∀ x, widthOf prv = some x → n ≤ x.val)
+local notation "Program" => directSchedule key k (RustMachine.direct (ArrayMachine.view p))
+
+variable (budget : U128)
+
+variable (input : Slice U8)
+local notation "Bytes" => octets (Subtype.val input)
+local notation "Impl" => projectedCode (RustMachine.direct (ArrayMachine.view p))
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr dest)
+
+variable (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (sameKey : c.trusted = key)
+
+open traffic (Measurement)
+variable {start finish : Device T} {receipt piece : Measurement} {events : List PayloadStep}
+    {rs : Receipts} {r : clock.Ticks} (extra : U128)
+
+
+variable {coins : WhirConcreteV13Key.Coins}
+    (generated : c.trusted = WhirConcreteV13Setup.setup coins (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (fft : FFTDispatch) (scratch : TreeScratch)
+local notation "Ntt" => dispatchedEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+include generated valid in
+theorem MeasuredReturn.launch
+    (run : MeasuredReturn key p c maker state last y b rem prv final history closed w slots seq rest
+      tmp dst m which first embed report ops spec retry dest ending i j budget input arr source) :
+    LaunchReturn key p c maker state last y b rem prv final history closed w slots seq rest
+      tmp dst m which first embed report ops spec retry dest ending i j budget input arr source
+        blind switch fft scratch := by
+  refine ⟨run,?_⟩
+  intro width size extra
+  simp only [c.coefficientMeasureExact ops spec state retry budget prv (saltStream seq ++ extra)
+    b width source p (Ntt) fft scratch generated blind switch valid,carryAdmissionIff,
+    launchReplayIff p c ops spec retry budget input source generated blind switch valid fft scratch]
+  exact run.2 width size extra
+end
+end v13_kernel

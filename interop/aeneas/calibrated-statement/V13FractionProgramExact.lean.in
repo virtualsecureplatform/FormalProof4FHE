@@ -1,0 +1,56 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    (state : S) (limit : U64) (prv : T) (entropy : List Bytes32) (b : U128) (width : Usize)
+    (arr : ArrayPort T) (source : device.Source T DeviceOwner)
+    (linked : CorrespondingSource source arr) (p : ArrayMachine S Q A) (input : Slice U8)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (asks : List U128) {a : WhirConcreteV13Key.Coins}
+    (built : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1)
+    (blind switch : Slice ProductPair) (valid : CoefficientKey c.trusted.key blind switch)
+    (factory : Trusted → ArrayKey P) (streams : Streams P)
+    (pack : T → Streams P)
+    (sources : Slice ProductPair → Slice ProductPair → device.Source T RegistryOwner)
+    (concrete : ∀ x y, BoundSource c.trusted source (sources x y))
+
+variable (restore : c.packsProgram ops p engine fft scratch factory pack sources)
+    (all : c.allMeasurements ops state source p (freshDevice limit prv entropy b width))
+    {book : Ledger S} {out : Device T} {final : T}
+
+def returnedProgram (calls : ℕ) (input : Slice U8) (book : Ledger S) (key : Trusted)
+    (out : Device T) (streams : Streams P) : ProgramHandle S P :=
+  installedProgram calls (liveJournal input book)
+    (bindPort (savedGroups key) key out).store streams
+
+include spec linked built valid concrete restore all in
+theorem ServiceConfig.programExact
+    (run : c.coefficientSession ops state limit prv entropy b width source p engine fft scratch asks
+      blind switch = ok (.Ready (some book,out)))
+    (last : out.«private» = some final) :
+    c.startProgram ops state limit entropy b width p input engine fft scratch asks
+      blind switch factory (pack prv) =
+      ok (.Ready (returnedProgram asks.length input book c.trusted out (pack final))) := by
+  obtain ⟨next,finish,journalRun,same,_⟩ := c.journalCoupled ops spec state limit prv entropy b width
+    arr source linked p input engine fft scratch asks built blind switch valid all
+  rw [run] at same
+  cases same
+  refine c.driveOwnedProgram ops state limit prv entropy b width p input engine fft scratch asks
+    blind switch valid factory pack sources restore (j := liveJournal input book)
+    (out := bindPort (savedGroups c.trusted) c.trusted out) (final := final) ?_ last
+  rw [c.ownerPlayExact ops spec state limit prv entropy b width source p input engine fft scratch
+    asks built blind switch valid sources concrete,journalRun]
+  rfl
+end
+end v13_kernel

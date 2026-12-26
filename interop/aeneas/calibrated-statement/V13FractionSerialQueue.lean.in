@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+local notation "Live" => ServiceConfig.straight c tmp dst m
+
+/-- The LocalProver adapter forwards one generator state through
+successive preparations. It never selects a generator by slot. -/
+def ServiceConfig.straight : Installer R Pair Packet ServiceRequest LocalJob where
+  make := (c.provingKey tmp dst m).produce ()
+
+/-- A finite test view. Looking ahead is used only by the probability
+argument. The executable service draws on demand. -/
+def drawJobs : ℕ → R → Option (List Pads)
+  | 0,_ => some []
+  | k+1,state =>
+    match control.proof_buffers (wordSource m) state with
+    | ok (some v,after) => (drawJobs k after).map (ProofCoins.asPads v :: ·)
+    | _ => none
+
+theorem ServiceConfig.straightSample
+    (hit : control.proof_buffers (wordSource m) u = ok (some coins,v))
+    (eq : ProofCoins.asPads coins = c.pads i) : TakesJob c tmp dst i (c.straight tmp dst m) u v := by
+  intro pair s entry result h
+  simp only [straight,provingKey,hit,bind_tc_ok,eq,c.madeFromPad tmp dst i pair s entry result h]
+
+theorem ServiceConfig.straightFollows (k : ℕ) (tail : List Pads)
+    (hit : drawJobs m k u = some (order.map c.pads ++ tail)) :
+    ∃ t, Follows c tmp dst (c.straight tmp dst m) order u t := by
+  induction order generalizing k u with
+  | nil => exact ⟨u,.nil u⟩
+  | cons i l ih =>
+    cases k with
+    | zero => simp [drawJobs] at hit
+    | succ k =>
+      rw [drawJobs] at hit
+      split at hit
+      next x t h =>
+        cases nextJobs : drawJobs m k t with
+        | none => simp [nextJobs] at hit
+        | some more =>
+          simp only [nextJobs,Option.map_some,Option.some.injEq,List.map_cons,
+            List.cons_append,List.cons.injEq] at hit
+          obtain ⟨last,path⟩ := ih t k (nextJobs.trans (congrArg some hit.2))
+          exact ⟨last,.step (c.straightSample tmp dst m i u t x h hit.1) path⟩
+      next => contradiction
+
+end
+end v13_kernel

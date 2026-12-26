@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable (t : Trusted) (p : Pair) (part : Section)
+
+def groupArray (w : World) (n : Usize) : Array AuthHash n :=
+  ⟨List.ofFn (fun i : Fin n.val => groupValue t p part w i.val),List.length_ofFn⟩
+
+def groupBlank (n : Usize) := Array.repeat n (Array.repeat 64#usize 0#u8)
+
+def noGroups := (Std.Array.empty AuthHash).to_slice
+
+theorem groupStored (n : Usize) (i : Fin n.val) :
+    getArray id (groupArray t p part w n) i = groupValue t p part w i.val := by
+  unfold getArray groupArray
+  simp only [List.getElem_ofFn,id_eq]
+
+structure GroupRun {D : Type} (ops : ForkOracle D) (domain : D) (t : Trusted) (p : Pair)
+    (w : World) (roots : groups.Roots) (part : Section) (cache : Slice AuthHash)
+    (n : Usize) (width cost : ℕ) : Prop where
+  path : BindingWalk ops domain roots part cache (trees t p w) width
+    (groupBlank n).to_slice 0#usize (groupArray t p part w n).to_slice cost
+
+variable {t p part} {roots : groups.Roots} {cache : Slice AuthHash} {n : Usize} {width cost : ℕ}
+
+include access in
+theorem groupRun (src : GroupSource t p roots part width w n.val)
+    (saved : WriterSlice cache cache.val.length (groupValue t p part w)) :
+    GroupRun ops domain t p w roots part cache n width (n.val - cache.val.length) := by
+  have len : (groupBlank n).to_slice.val.length = n.val := Array.length_eq _
+  have empty : WriterSlice (groupBlank n).to_slice (0#usize).val (groupValue t p part w) :=
+    ⟨Nat.zero_le _,fun _ h => False.elim (Nat.not_lt_zero _ h)⟩
+  obtain ⟨out,k,run,endAt⟩ := bindingSteps access t p roots part width cache src saved
+    (groupBlank n).to_slice 0#usize len empty
+  obtain ⟨l,_,bill⟩ := run.counters
+  have output : out = (groupArray t p part w n).to_slice := by
+    apply Subtype.ext
+    apply List.ext_getElem (l.trans (len.trans (Array.length_eq _).symm))
+    intro i lt _
+    rw [endAt.entry i (by omega)]
+    change _ = (List.ofFn (fun j : Fin n.val => groupValue t p part w j.val))[i]'_
+    erw [List.getElem_ofFn]
+  rw [show (0#usize).val = 0 from rfl,len,max_eq_right (Nat.zero_le _)] at bill
+  rw [output,bill] at run
+  exact ⟨run⟩
+
+theorem GroupRun.fill (run : GroupRun ops domain t p w roots part cache n width cost) :
+    groups.fill ops domain groupHeaders roots part cache (groupBlank n).to_slice =
+      ok (true,(groupArray t p part w n).to_slice) := run.path.run
+
+theorem groupRestore (a : Array AuthHash n) :
+    (groupBlank n).from_slice a.to_slice = a :=
+  Subtype.ext (Array.from_slice_val _ _ (Array.length_eq a))
+
+include access in
+theorem groupEmpty (src : GroupSource t p roots part width w n.val) :
+    GroupRun ops domain t p w roots part noGroups n width n.val :=
+  groupRun (cache := noGroups) access src ⟨le_rfl,fun _ h => False.elim (Nat.not_lt_zero _ h)⟩
+
+end
+end v13_kernel

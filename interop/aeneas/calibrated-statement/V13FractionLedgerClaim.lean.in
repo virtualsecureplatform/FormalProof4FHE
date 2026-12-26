@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+open WhirNativeFractionGateLocations (L R leftWidth rightWidth)
+open WhirNativeFractionLedgerPackage (Represents)
+open WhirGateBalance (balanced y)
+open WhirGateLayout (Circuit)
+open WhirHonestNativeAllocation (equations gates)
+
+variable (p : NativePlan) (l r : FracResponse) (z : K)
+local notation "Empty" => Vec.with_capacity (Usize × Four) 6504#usize
+local notation "TermsAt" => WhirNativeFractionLedger.column p z
+local notation "Compute" => lanes.ledger.column (bankCell z) l.fst (Vec.deref l.layers)
+    r.fst (Vec.deref r.layers)
+
+variable (c : Circuit equations gates 11) (a : Memory)
+local notation "W" => balanced c a
+local notation "G" => bankMemory W 32768#usize
+
+structure LedgerResult (v : SparseWords) : Prop where
+  built : Compute = ok (some v)
+  work : LedgerWork p l r z v
+  terms : sparseTerms v = TermsAt
+  length : v.val.length = 6504
+  claim : lanes.ledger.claim G v = ok (some (bankCell (y c a z),v))
+  scan : ∃ raw, AffinePath G v (bankCell (pad W 32276)) 0#usize raw 6504
+
+theorem ledgerClaimExact (plan : LedgerPlan p l r) (rep : Represents c p) :
+    ∃ v, LedgerResult p l r z c a v := by
+  obtain ⟨v,build,work⟩ := ledgerColumnExact p l r z plan
+  have terms := work.writes.terms
+  rw [show sparseTerms Empty = [] from rfl,List.nil_append] at terms
+  have len : v.val.length = 6504 := by
+    have k := work.writes.count
+    rw [← terms,sparseTerms,List.length_map] at k
+    exact k
+  have valid : HistogramRow G W := histogramMemory _
+  have hv := fracPad G W valid 32276#usize (by decide)
+  change lanes.gate_pad G 32276#usize = ok (bankCell (pad W 32276)) at hv
+  let expr : lanes.GateExpr := ⟨bankCell (pad W 32276),v⟩
+  let lin : WhirGateLayout.Expr := ⟨pad W 32276,TermsAt⟩
+  have e : ExprRep expr lin := ⟨decodeGateWord _,terms⟩
+  obtain ⟨out,run,path,val⟩ := gateAffineExact G W valid expr lin e work.writes.fits
+  have correct := WhirNativeFractionLedgerPackage.claim c p rep a z
+  have value : fromColumn out = y c a z := val.trans correct
+  have size : lin.terms.length = 6504 := work.writes.count
+  rw [size] at path
+  refine ⟨v,build,work,terms,len,?_,out,path⟩
+  unfold expr at run
+  simp only [lanes.ledger.claim,hv,bind_tc_ok,run,canonicalCellExact,coreCanon,value]
+
+end
+end v13_kernel

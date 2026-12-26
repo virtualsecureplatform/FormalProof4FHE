@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+variable (p : body.Final) (weight : ℕ → K) (wgt : Table64)
+    (h : CellRange wgt weight 0 64) (s : K)
+local notation "Proof" => Representation.read finalRep p
+local notation "Coeffs" => body.Final.poly p
+local notation "RunDot" => whir_dot64 whirField () Coeffs wgt (bankCell s)
+
+def tableDot (row wgt : Table64) (st : Four × Usize) :=
+  whir_dot64_loop.body whirField () row wgt st.1 st.2
+
+def tableSum (i : Usize) := bankCell (accumulate Proof weight i.val)
+
+theorem tableSucc (n : ℕ) :
+    accumulate Proof weight (n+1) =
+      target Proof n * weight n + accumulate Proof weight n := by
+  rw [WhirProofRounds.accumulated,WhirProofRounds.accumulated,Finset.sum_range_succ,add_comm]
+
+include h in
+theorem dotLoop (i : Usize) (k : ℕ) (len : i.val+k=64) :
+    WriterLoop (tableDot Coeffs wgt) (tableSum p weight i,i)
+      (bankCell (accumulate Proof weight 64)) k := by
+  induction k generalizing i with
+  | zero =>
+    have ge : ¬ i < 64#usize := Nat.not_lt.mpr (show 64 ≤ i.val by omega)
+    apply WriterLoop.stop
+    simp only [tableDot,whir_dot64_loop.body,ite_eq_right ge,tableSum,show i.val = 64 by omega]
+  | succ k ih =>
+    have room : 64 ≤ Usize.max := by scalar_tac
+    have lt : i.val < 64 := by omega
+    obtain ⟨a,read,u⟩ := finalData p i (Nat.zero_le _) lt
+    obtain ⟨b,read',v⟩ := h i (Nat.zero_le _) lt
+    obtain ⟨j,inc,hj⟩ := openInc i (by omega)
+    refine .more ?_ (ih j (by omega))
+    simp only [tableDot,whir_dot64_loop.body,ite_eq_left (show i < 64#usize from lt),
+      read,read',whirField,bind_tc_ok,inc,tableSum,gateProductExact,decodeGateWord,u,v,hj,tableSucc]
+
+include h in
+theorem dot64Exact :
+    RunDot = ok (decide (accumulate Proof weight 64 = s)) ∧
+    WriterLoop (tableDot Coeffs wgt) (emptyColumn,0#usize)
+      (bankCell (accumulate Proof weight 64)) 64 := by
+  have eq : tableSum p weight 0#usize = emptyColumn := coreZero
+  have path := dotLoop p weight wgt h 0#usize 64 rfl
+  rw [eq] at path
+  have run : whir_dot64_loop whirField () p.poly wgt (Array.repeat 4#usize 0#u64) 0#usize =
+      ok (bankCell (accumulate Proof weight 64)) := path.run
+  exact ⟨by simp only [whir_dot64,run,bind_tc_ok,whirEqual],path⟩
+
+end
+end v13_kernel

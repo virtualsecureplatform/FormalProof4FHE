@@ -244,6 +244,7 @@ noncomputable def retained (k : ℕ) (s : Bits (dimension k)) :=
   let z := Cube.residual (native k) (publicSamples k) (fresh k) (D₀ k) (A k) s
   if (((R.eval k : ℕ) : ℝ) + 1) * budget (D₀ k) s < |z| then tail (D₀ k) 0 s else 0
 
+attribute [local irreducible] Cube.residual budget tail in
 theorem pointwise (s : Bits (dimension k)) :
     |Cube.residual (native k) (publicSamples k) (fresh k) (D₀ k) (A k) s -
       retained D₀ A R k s| ≤ (((R.eval k : ℕ) : ℝ)+1) * budget (D₀ k) s := by

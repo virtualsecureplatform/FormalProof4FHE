@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+variable (packet : Packet) (pair : (RecordedClaims × GatePackage) × OutputWords)
+local notation "Driver" => WhirDriver.Refines.reusing law t p v built cpu tmp dst idx salt packet
+local notation "Initial" => recordSource t p
+  (Prod.fst (Prod.snd (Prod.snd (Prod.fst packet))))
+  (Prod.snd (Prod.snd (Prod.snd (Prod.fst packet)))) v built cpu w (Prod.snd packet) tmp
+local notation "Publish" => publishStored w tmp idx salt
+local notation "Observe" => inspectAttempt w tmp dst Initial Publish history
+local notation "Measured" => chargedAttempt law t p v built cpu tmp dst idx salt history packet
+structure AttemptReceipt (out : Option Published) (calls : SearchCalls)
+    (events : List MiningEvent) (entries : List RequestMark) : Prop where
+  counted : (Measured).record = ok (out,entries)
+  limits : Within attemptCeiling entries
+  sizes : positionBytes entries ≤ 2120
+  filter : searchSublist entries = calls
+  payment : AttemptBillBound entries events
+
+theorem attemptReceipt (matchFFT : e.fft = tmp.mask) {out : Option Published}
+    {calls : SearchCalls} {left : mining.Searches} {events : List MiningEvent}
+    (h : ObservedAttempt w tmp dst Initial Publish history out calls left events) :
+    ∃ entries, AttemptReceipt law t p v built cpu tmp dst idx salt history packet
+      out calls events entries := by
+  obtain ⟨l,eq,cap,same⟩ :=
+    chargedReceipt law t p v built cpu tmp dst idx salt history packet matchFFT h
+  have run : (Measured).run = ok out := by
+    rw [(attemptProjects law t p v built cpu tmp dst idx salt history packet matchFFT).run,
+      inspectAttemptRun]
+    exact h.actual
+  obtain ⟨xs,logged,size⟩ := attemptPaid law t p v built cpu tmp dst idx salt history packet run
+  rw [eq] at logged
+  cases logged
+  exact ⟨l,eq,cap,size,same,(cap.nonMiningLimits size).combine h.charges
+    (h.capacity.1.trans h.capacity.2)⟩
+end
+end v13_kernel

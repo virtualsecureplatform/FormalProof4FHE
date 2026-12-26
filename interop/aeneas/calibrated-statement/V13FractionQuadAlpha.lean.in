@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirHonestExecute (input poly)
+open WhirPublicRounds (values)
+open WhirSharedSumcheck (alphaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionQuadTraffic (fixed pairs)
+
+variable {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q) (correct : s.Correct)
+    (size : s.size = 2*n.val)
+local notation "Next" => State.next s (values (poly s))
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (r j : ℕ)
+local notation "Read" => WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)
+
+def sumByte (i : ℕ) : U8 := U8.ofNatCore (i%256) (Nat.mod_lt _ (by decide))
+
+theorem sumSmall (i : ℕ) (lt : i < 4) : (sumByte i).val = i := by
+  rw [sumByte,U8.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+
+def sumRound (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (r j : ℕ) (q : SumState) : Result (Option SumStep) := do
+  let n ← q.size / 2#usize
+  let some msg ← lanes.opening.quadratic q.coeff q.weights n q.claim | ok none
+  let some (post,x,used) ← quadratic_alpha ops domain q.post desc 9#usize
+    (sumByte r) (sumByte j) msg | ok none
+  afterAlpha q n msg post x used
+
+inductive AlphaPath (s : State K) (q : SumState) (n : Usize) (w : World) (r j : ℕ) (pre : Input) (trials : ℕ) :
+    Option SumStep → SeedLog → Prop
+  | stop {log}
+      (failed : SeedRun w (WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)) none log) (limited : seedLimit 9#usize 1 log) :
+      AlphaPath s q n w r j pre trials none log
+  | advance {v : SumStep} {z : K} {log : SeedLog} {t : ℕ}
+      (draw : Run w (WhirForkExecution.scalar profile 9 alphaTag (input r s j pre)) (octets v.state.post.val,z) log)
+      (work : AlphaWork s q n z v)
+      (inputs : SumInputs (s.next (values (poly s)) z) (octets v.state.post.val) (trials+t) v.state)
+      (valid : (s.next (values (poly s)) z).Correct)
+      (length : v.state.post.val.length = pre.length + 1479)
+      (bill : Traffic log 1 t (pre.length+1394))
+      (received : (log.map liveOutput).sum = 8*t+64) :
+      AlphaPath s q n w r j pre trials (some v) log
+
+end
+end v13_kernel

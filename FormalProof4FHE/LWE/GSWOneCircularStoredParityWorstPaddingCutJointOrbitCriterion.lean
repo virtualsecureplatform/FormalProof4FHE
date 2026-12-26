@@ -81,6 +81,8 @@ def Common (J : Polynomial ℕ) (f : (Tr) → Bool) :=
     Sharp H (value k f (coarseUnit k) (rootRadius k)) (bits k) ∧
     Escapes k H ∧ ∀ v, ∀ hv : boundary k H v, Works k H v f J hv
 
+attribute [local irreducible] SliceScore.densityLoss avg value density genuineReject
+
 theorem common_failure (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop,
       ∃ f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {S H L : Type} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (db : Fin n → Option LocalJob) (j : Usize) (cmd : Cmd ClientRequest)
+    (act : ClientAction S) (m : ClientMemory) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Registry" => Client (List Bytes32) Pair Packet
+variable (x : control.Client (List Bytes32) Pair Packet)
+
+def ownedVector {T : Type} (s : Slice T) : Vec T := ⟨s.val,s.property⟩
+
+def ClientMemory.owned : Registry :=
+  ⟨m.entropy,ownedVector m.records,m.account⟩
+
+def control.Client.view : ClientMemory :=
+  ⟨x.account,x.slots.deref,x.rng⟩
+
+theorem ClientMemory.view_owned : m.owned.view = m := rfl
+
+theorem control.Client.owned_view : x.view.owned = x := rfl
+
+theorem ClientMemory.ownedInjective :
+    Function.Injective ClientMemory.owned := by
+  intro a b h
+  exact congrArg control.Client.view h
+
+theorem clientStart (slots : width.val = n) :
+    Client.new Pair Packet entropy width balance =
+      ok (c.memory (fun _ => .vacant) entropy ⟨balance,false,emptyMeter⟩).owned := by
+  simp only [Client.new,openedRegistry width c.small _ _ balance slots,bind_tc_ok]
+  rfl
+
+theorem clientPublic :
+    m.owned.remaining = ok m.account.balance ∧
+    m.owned.work = ok m.account.work ∧
+    m.owned.remote_work = m.account.work.remote ∧
+    m.owned.registration j =
+      (if m.account.stopped then ok none else installed m.records j) :=
+  ⟨rfl,rfl,rfl,rfl⟩
+end
+end v13_kernel

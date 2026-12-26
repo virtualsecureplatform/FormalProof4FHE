@@ -1,0 +1,103 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGateCubic (Vec)
+open WhirGateLayout (eqTable)
+open lift_budget
+noncomputable section
+
+inductive EqPath (z : Array Four 11#usize) :
+    EqWords → Usize → Usize → EqWords → ℕ → ℕ → Prop
+  | stop {v w i} (halt : lanes.gate_weights_loop.body z v w i = ok (done v)) :
+      EqPath z v w i v 0 0
+  | more {v w i u x j out n work a}
+      (step : lanes.gate_weights_loop.body z v w i = ok (cont (u,x,j)))
+      (read : Array.index_usize z i = ok a)
+      (inner : ExpandPath w a v 0#usize u w.val)
+      (tail : EqPath z u x j out n work) :
+      EqPath z v w i out (n+1) (work+w.val)
+
+theorem eqPathRun {z v w i out n work} (path : EqPath z v w i out n work) :
+    lanes.gate_weights_loop z v w i = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_weights_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ _ _ ih =>
+    unfold lanes.gate_weights_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+variable (z : Vec 11)
+
+def gatePoints := bankWeights (N := 11#usize) z
+
+def EqTableRep (out : EqWords) :=
+  ∀ j < 2048, out.val[j]? = some (bankCell (eqTable z j))
+
+private theorem equalityLoop (v : EqWords) (w i : Usize) (size : w.val = 2^i.val)
+    (le : i.val ≤ 11) (inv : ∀ p < w.val, v.val[p]? = some (bankCell (eqPrefix z i.val p))) :
+    ∃ out, EqPath (gatePoints z) v w i out (11-i.val) (2048-w.val) ∧ EqTableRep z out := by
+  induction rem : 11-i.val generalizing v w i with
+  | zero =>
+    have eq : i.val = 11 := by omega
+    rw [eq] at size inv
+    have width : w.val = 2048 := size
+    rw [width,Nat.sub_self]
+    refine ⟨v,.stop ?_,?_⟩
+    · simp only [lanes.gate_weights_loop.body,
+        ite_eq_right (show ¬ i < 11#usize from Nat.not_lt.mpr eq.ge)]
+    · intro p hp
+      rw [inv p (by omega),eqFinish]
+  | succ n ih =>
+    have lt : i.val < 11 := by omega
+    let idx : Fin 11 := ⟨i.val,lt⟩
+    have bound : w.val ≤ 1024 := by
+      rw [size]
+      exact Nat.pow_le_pow_right (by decide) (show i.val ≤ 10 by omega)
+    have cap : 2048 ≤ Usize.max := by scalar_tac
+    have read : Array.index_usize (gatePoints z) i = ok (bankCell (z idx)) := by
+      obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+        (Array.index_usize_spec (gatePoints z) i (by rw [Array.length,Array.length_eq]; exact lt))
+      rw [ea,va]
+      simp only [gatePoints,bankWeights,List.getElem_ofFn,idx]
+      rfl
+    obtain ⟨u,inner,post⟩ := expandLoop z idx w size v 0#usize (Nat.zero_le _)
+      (by
+        intro p hp
+        change p < 2^i.val+0 at hp
+        change v.val[p]? = some (bankCell (if p < 0 ∨ 2^i.val ≤ p then _ else _))
+        rw [ite_eq_right (by omega),inv p (by omega)])
+    have expand : lanes.gate_expand v w (bankCell (z idx)) = ok u := expandRun inner
+    obtain ⟨x,ex,vx⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := w) (y := 2#usize) (by change w.val*2 ≤ _; omega))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change x.val = w.val*2 at vx
+    change j.val = i.val+1 at vj
+    have next : x.val = 2^j.val := by rw [vx,size,vj,pow_succ]
+    obtain ⟨out,path,valid⟩ := ih u x j next (by omega) (by rw [next,vj]; exact post) (by omega)
+    rw [show 2048-w.val = 2048-x.val+w.val by omega]
+    refine ⟨out,.more ?_ read inner path,valid⟩
+    simp only [lanes.gate_weights_loop.body,ite_eq_left (show i < 11#usize from lt),
+      read,expand,ex,ej,bind_tc_ok]
+
+theorem gateWeightsExact (scratch : EqWords) :
+    ∃ start out, lanes.gate_weights (gatePoints z) scratch = ok out ∧
+      Array.update scratch 0#usize (bankCell 1) = ok start ∧
+      EqPath (gatePoints z) start 1#usize 0#usize out 11 2047 ∧ EqTableRep z out := by
+  have fit : (0#usize).val < scratch.val.length := by rw [Array.length_eq]; decide
+  obtain ⟨v,ev,rfl⟩ := WP.spec_imp_exists (Array.update_spec scratch 0#usize (bankCell 1) fit)
+  obtain ⟨out,path,valid⟩ := equalityLoop z (scratch.set 0#usize (bankCell 1)) 1#usize 0#usize
+    rfl (by decide) (by
+      intro p hp
+      change p < 1 at hp
+      have eq : p = (0#usize).val := by change p = 0; omega
+      rw [eq,Array.set_val_eq,List.getElem?_set,ite_eq_left rfl,ite_eq_left fit]
+      simp only [eqPrefix,show (0#usize).val = 0 by rfl,Finset.range_zero,Finset.prod_empty])
+  refine ⟨_,out,?_,ev,path,valid⟩
+  simp only [lanes.gate_weights,gateOne,ev,bind_tc_ok,eqPathRun path]
+
+end
+end v13_kernel

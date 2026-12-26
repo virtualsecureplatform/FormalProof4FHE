@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    {H : Usize} (r : U8) (hr : r.val < 4) (checks : Array QuadCells H)
+    (v : Vec U8) (a : Array Four H) (j trials : Usize)
+    (s : State K) (pre : Input) (p : QuadCells)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "At" => quadratic_alpha ops domain v desc 9#usize r Ix p
+local notation "Sigma" => bankCell (State.sigma s)
+local notation "Sent" => Representation.read polyRep p
+local notation "Data" => frame (UScalar.val r) (UScalar.val j) Sent
+local notation "DrawAt" => WhirForkExecution.scalar profile 9 alphaTag (pre ++ Data)
+local notation "Length" => List.length (Subtype.val v)
+local notation "Call" => whir_checks_loop ops whirField domain () desc r checks v Sigma a trials j
+
+def continueCheck (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (r : U8) (checks : Array QuadCells H) (a : Array Four H) (j trials : Usize)
+    (p : QuadCells) (z : LiveTriple) := do
+  let n ← trials + z.2.2
+  let b ← Array.update a j z.2.1
+  let y ← whir_horner whirField () p z.2.1
+  let i ← j + 1#usize
+  whir_checks_loop ops whirField domain () desc r checks z.1 y b n i
+
+theorem finishCheck (ge : j ≥ H) :
+    Call = ok (some ⟨v,Sigma,a,trials⟩) := by
+  rw [whir_checks_loop,loop]
+  simp only [whir_checks_loop.body,ite_eq_left ge]
+
+theorem badSum (pos : j.val < H.val) (same : p = getArray id checks ⟨j.val,pos⟩)
+    (bad : boolean (values Sent) ≠ s.sigma) :
+    Call = ok none := by
+  have lo : ¬ j ≥ H := Nat.not_le.mpr pos
+  have read : Array.index_usize checks j = ok p := by rw [same]; exact verifyAccess j checks pos
+  rw [whir_checks_loop,loop]
+  simp only [whir_checks_loop.body,ite_eq_right lo,read,bind_tc_ok,quadCheck,
+    decide_eq_false bad,Bool.false_eq_true,ite_false]
+
+theorem advanceCheck (pos : j.val < H.val) (same : p = getArray id checks ⟨j.val,pos⟩)
+    (good : boolean (values Sent) = s.sigma) :
+    Call = onSuccess At (continueCheck ops domain desc r checks a j trials p) := by
+  have lo : ¬ j ≥ H := Nat.not_le.mpr pos
+  have read : Array.index_usize checks j = ok p := by rw [same];exact verifyAccess j checks pos
+  rw [whir_checks_loop,loop]
+  simp only [whir_checks_loop.body,ite_eq_right lo,read,bind_tc_ok,quadCheck,good,
+    decide_true,ite_true,lift,onSuccess,continueCheck]
+  cases At with
+  | ok z =>
+    cases z with
+    | none => rfl
+    | some t =>
+      simp only [bind_tc_ok]
+      cases trials + t.2.2 <;> try rfl
+      simp only [bind_tc_ok]
+      cases Array.update a j t.2.1 <;> try rfl
+      simp only [bind_tc_ok]
+      cases whir_horner whirField () p t.2.1 <;> try rfl
+      simp only [bind_tc_ok]
+      cases j + 1#usize <;> rfl
+  | fail => rfl
+  | div => rfl
+
+end
+end v13_kernel

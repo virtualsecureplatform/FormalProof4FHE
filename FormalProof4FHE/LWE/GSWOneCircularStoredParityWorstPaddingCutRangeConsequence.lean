@@ -74,6 +74,8 @@ def RangeCriterion :=
       (∃ p : Finder i (K.eval i), 1 ≤ ((R.eval i : ℕ):ℝ) * findRate i g p) ∨
       (∃ v : Voter i (K.eval i), 1 ≤ ((R.eval i : ℕ):ℝ) * recognitionGap i g v)
 
+attribute [local irreducible] coarseLoss findRate recognitionGap
+
 theorem circular_of_range (hl : Hard dimension) (h : RangeCriterion) : Circular := by
   apply circular_of_coarse_loss hl
   intro J

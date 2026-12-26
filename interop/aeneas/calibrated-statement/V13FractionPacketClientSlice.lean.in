@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (convert : D → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+theorem tableLengthEq :
+    Slice.len (packetTable convert slots) = slots.len := by
+  apply UScalar.eq_of_val_eq
+  rw [Slice.len_val,Slice.len_val]
+  exact List.length_map (packetCell convert)
+
+theorem packetLookup :
+    (packetTable convert slots).index_usize j =
+      carryResult (packetCell convert) (slots.index_usize j) := by
+  rw [Slice.index_usize,Slice.index_usize,Slice.getElem?_Usize_eq,Slice.getElem?_Usize_eq]
+  simp only [packetTable,List.getElem?_map]
+  cases slots.val[j.val]? <;> rfl
+
+theorem packetReplace :
+    (packetTable convert slots).set j (packetCell convert cur) =
+      packetTable convert (slots.set j cur) :=
+  Subtype.ext List.map_set.symm
+
+theorem packetFresh (registering : Bool) :
+    control.new_slot bal (packetTable convert slots) j registering =
+      control.new_slot bal slots j registering := by
+  simp only [control.new_slot,tableLengthEq]
+  split
+  · split
+    · rfl
+    · split
+      · rfl
+      · refine carryThrough (packetLookup convert j slots) ?_
+        rintro (_|_) <;> rfl
+  · rfl
+
+theorem packetResponseEq (reply : Reply) :
+    control.response (packetTable convert slots) j reply =
+      carryResult (packetReply convert) (control.response slots j reply) := by
+  cases reply with
+  | Decision | Invalid => rfl
+  | Install =>
+    simp only [control.response,tableLengthEq]
+    split
+    · rfl
+    · refine carryBind (packetLookup convert j slots) ?_
+      rintro (_|⟨_,_,_⟩) <;> rfl
+end
+end v13_kernel

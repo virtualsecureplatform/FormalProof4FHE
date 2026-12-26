@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (a : ActiveRows) (v : RecordedGate)
+theorem inputStart (small : a.data.pre.val.length ≤ 117143) :
+    InputSpec (chargedStart tmp eng a) 120000
+      (OnValue (fun r => r.2.1.val.length ≤ 5000)) := by
+  unfold chargedStart
+  apply InputSpec.step (inputGateChild _ _ _ _ _ small)
+  intro child _ le
+  apply InputSpec.tryThen
+  rintro ⟨br,ks⟩ _
+  apply InputSpec.after
+  intro pair _
+  apply InputSpec.last ((inputGateLinear eng.live eng.domain eng.desc 9#usize
+    (by exact Nat.le_refl 9) child _ _ le).widen (by decide : 80000 ≤ 120000))
+  intro receipt _ p out eq
+  cases eq
+  exact p
+
+theorem inputBeginGate (small : a.data.pre.val.length ≤ 117143) :
+    InputSpec (chargedBeginGate tmp eng a) 120000
+      (OnValue (fun r => r.linear.1.val.length ≤ 5000)) := by
+  unfold chargedBeginGate
+  apply InputSpec.last (inputStart tmp eng a small)
+  intro pair _ size out eq
+  unfold firstClaim at eq
+  obtain ⟨_|terms,_,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  obtain ⟨_|⟨claim,col⟩,_,eq⟩ := (returnedBind ..).mp eq
+  · cases eq
+  cases eq
+  exact size
+
+theorem inputProveGate (small : v.linear.1.val.length ≤ 5000) :
+    InputSpec (chargedProveGate tmp eng v) 120000
+      (OnValue (fun r => r.2.body.post.val.length = 37623)) := by
+  unfold chargedProveGate
+  apply InputSpec.widen (s := 80000) _ (by decide)
+  apply InputSpec.last (inputInstalledGate _ _ _ _ _ _ _ _ _ _ _ small)
+  intro q _ p out eq
+  cases eq
+  exact p
+end
+end v13_kernel

@@ -88,6 +88,8 @@ theorem native_graph_parity (hl : Hard dimension) (P J : Polynomial ℕ) :
   intro t j hj
   exact (hl' j hj).imp (fun hn h ↦ hn (hs h)) (fun hn h ↦ hn (hs h))
 
+attribute [local irreducible] strideHit copyHit
+
 theorem native_vertex_obstruction (hl : Hard dimension) (P : Polynomial ℕ) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ j : Edge i, ∀ v : Secret i,
       ∃ g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

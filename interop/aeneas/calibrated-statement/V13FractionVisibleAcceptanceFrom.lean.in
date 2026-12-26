@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+variable {j : Usize} {msg : ClientRequest} {delivered : Registry}
+    {k : WhirDynamicScript.Reply → S}
+    {i : Fin n} {p : Pair} {salt : Bytes32} {packet : Packet}
+    {job : LocalJob} {request : ServiceRequest}
+
+variable {K : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K) {events : List (Sum Pair (LocalTry n))}
+    {start finish : K → R}
+
+theorem OwnedInvoice.decisions
+    (model : port = installerPort maker count)
+    (fixed : BankInvariant maker count)
+    (slots : width.val = n)
+    (enough : ∀ i, count initial = some i → width ≤ i)
+    (invoice : OwnedInvoice c tmp dst m which limit ops spec maker host balance initial entropy
+      fuel state last final events start finish owner) :
+    DecisionHistory c ops host limit port width balance initial entropy fuel state owner := by
+  intro here atStep j msg k bit delivered reached chosen sent
+  refine ⟨sent.continues c ops host chosen port,?_⟩
+  obtain ⟨live,rfl,path⟩ := reached.transport c ops host maker count limit spec model fixed slots enough
+  obtain ⟨slots,stable⟩ := invoice.stored.bindings
+  have stored : owner = (StoredAt final) :=
+    congrArg HostMemory.owners invoice.stored.storage
+  rw [stored]
+  exact stable.visible c ops host maker limit spec path chosen sent
+end
+end v13_kernel

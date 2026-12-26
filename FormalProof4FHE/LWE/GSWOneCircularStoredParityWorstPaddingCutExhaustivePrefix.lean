@@ -45,6 +45,7 @@ theorem exhaustive_prefixes (hl : Hard dimension) (L P : Polynomial ℕ) (d : �
   exact add_le_add hr ((he i hk r u _ Q hm).trans (add_le_add hr
     (mul_le_mul_of_nonneg_left (add_le_add hr le_rfl) (Nat.cast_nonneg _))))
 
+attribute [local irreducible] cutRisk prefixLoss in
 theorem no_size_free_prefix_bound (hl : Hard dimension) (L P R : Polynomial ℕ) (d : ℕ) :
     ∀ᶠ i in atTop, ∃ F : System i → Bool, soundTest i F (narrowPrecision i) ∧
       ∀ (hk : 3 ≤ i) (r : Slots i) {m : ℕ} (u : Centers i m)

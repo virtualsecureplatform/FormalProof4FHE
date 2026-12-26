@@ -90,6 +90,8 @@ def Discord (M P Q R : Polynomial ℕ) :=
           ∀ S : Fin (R.eval k) → Finset (Fin N), (∀ j, 2 ≤ (S j).card) →
             conditionalRate k p c G B S < 1 / (((R.eval k : ℕ):ℝ)+1)
 
+attribute [local irreducible] win conditionalRate
+
 theorem discord_failure (hl : Hard dimension) (hn : ¬Circular) (M : Polynomial ℕ) :
     ∃ P : Polynomial ℕ, ∀ Q R : Polynomial ℕ, ∃ᶠ i in atTop, Discord i M P Q R := by
   obtain ⟨P,hP⟩ := failure hl hn M

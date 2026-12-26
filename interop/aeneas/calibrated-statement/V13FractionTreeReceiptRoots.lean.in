@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+include fr in
+theorem SpongeSpec.Frame.takeBase (be : FFTBackend) (a : Memory) :
+    v13_kernel.takeBase ops state be a =
+      ok (baseTree WorldAt be a,savedBaseTree WorldAt be a) := by
+  have pass := baseCommit ops fr.bytes be a
+  have root := pass.root copyBase
+  rw [pass.run,bind_tc_ok] at root
+  rw [← tapeAsPrefix,v13_kernel.takeBase,takeTree,buildBaseTree,pass.run,bind_tc_ok,
+    root,bind_tc_ok,baseRead]
+  rfl
+
+include fr in
+theorem SpongeSpec.Frame.takeMask (mf : MaskFFT) (a : Memory) :
+    v13_kernel.takeMask ops state mf a =
+      ok (maskTree WorldAt mf a,savedMaskTree WorldAt mf a) := by
+  have pass := maskCommit ops fr.bytes mf a
+  have root := pass.root copyMask
+  rw [pass.run,bind_tc_ok] at root
+  rw [← tapeAsPrefix,v13_kernel.takeMask,takeTree,buildMaskTree,pass.run,bind_tc_ok,
+    root,bind_tc_ok,baseRead]
+  rfl
+end
+end v13_kernel

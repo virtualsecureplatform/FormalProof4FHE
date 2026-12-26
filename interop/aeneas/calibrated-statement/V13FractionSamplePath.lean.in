@@ -1,0 +1,94 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionPoints (active interpolate)
+open WhirNativeFractionSamples (summary)
+open WhirNativeFractionWeights (weight)
+open WhirNativeFractionCost (pairs)
+open WhirGkrRewind (Level)
+
+/-- Work counts only continuing iterations. The final high-bit call
+reads the surviving row without entering a samples loop. -/
+def FracSamplePath (v : FracBlock) (ws : Slice Four) (out : FracSamples) (iters : ℕ) :=
+  if ws.val.length = 0 then iters = 0 ∧ (v.child >>= lanes.fractions.repeated) = ok out
+  else match v with
+  | .full rows => lanes.fractions.samples rows ws = ok out ∧
+      WriterLoop (fracSamplesBody rows ws) (fracSampleState 0 0#usize) out iters
+  | .leaf rows => lanes.fractions.leaf_samples rows ws = ok out ∧
+      WriterLoop (fracLeafBody rows ws) (fracLeafState 0 0#usize)
+        (out.1,out.2.1,out.2.2.2) iters
+
+private theorem fracTallyCongr {n : ℕ} (w : ℕ → K) (f g : ℕ → Msg)
+    (eq : ∀ j < 2*n, f j = g j) : fracTally w f n = fracTally w g n := by
+  funext a l
+  apply Finset.sum_congr rfl
+  intro j hj
+  have h := Finset.mem_range.mp hj
+  rw [eq _ (by omega),eq _ (by omega)]
+
+private theorem fracSampleBoth (v : FracBlock) (ws : Slice Four)
+    (f : ℕ → Msg) (w : ℕ → K) (rep : FracLive v (2*ws.val.length) f)
+    (weights : WriterSlice ws ws.val.length (bankCell ∘ w)) (pos : ws.val.length ≠ 0) :
+    FracSamplePath v ws (fracSamples (fracTally w f ws.val.length)) ws.val.length := by
+  rw [FracSamplePath.eq_def,ite_eq_right pos]
+  cases v with
+  | full rows => exact fractionSamplesExact rows ws f w rep weights
+  | leaf rows =>
+    obtain ⟨q,h,values⟩ := rep
+    rw [fracTallyCongr w f (fracLeaf ∘ q) values]
+    exact fractionLeafSamplesExact rows ws q w h weights
+
+variable {k : ℕ} {s : Setup} (r z : WhirGateCubic.Vec (k+1)) (t : Level s (k+1+1))
+    (i : Fin (k+1)) (u : Row s)
+
+def fracWeightList (r : WhirGateCubic.Vec (k+1)) (i : Fin (k+1)) :=
+  if i.val < k then fracWeights r (i.val+1) k else []
+
+theorem fractionWeightCount : (fracWeightList r i).length = pairs k i.val := by
+  simp only [fracWeightList,pairs,fracWeights,writerList]
+  split <;> simp
+
+theorem fractionSamplePath (v : FracBlock) (rep : fracActive z t u i.val v)
+    (ws : Slice Four) (row : ws.val = fracWeightList r i) :
+    FracSamplePath v ws (fracSamples (summary r z t i u)) (pairs k i.val) := by
+  have len := congrArg List.length row
+  rw [fractionWeightCount] at len
+  by_cases lt : i.val < k
+  · have width := WhirNativeFractionCost.width lt
+    rw [← len] at width
+    have h : FracLive v (2*ws.val.length) (active z t u i.val) := by rw [width]; exact rep
+    have pos : ws.val.length ≠ 0 := by
+      have : 0 < 2^(k-i.val) := by positivity
+      omega
+    rw [fracWeightList,ite_eq_left lt,fracWeights] at row
+    have eq : ws.val.length = 2^(k-(i.val+1)) := by rw [len,pairs,ite_eq_left lt]
+    have weights : WriterSlice ws ws.val.length (bankCell ∘ weight r (i.val+1) k) :=
+      WriterSlice.ofList (by rw [eq]; exact row)
+    rw [summary,ite_eq_left lt,← eq,← len]
+    exact fracSampleBoth v ws _ _ h weights pos
+  · rw [pairs,ite_eq_right lt] at len
+    rw [summary,ite_eq_right lt,pairs,ite_eq_right lt,FracSamplePath.eq_def,ite_eq_left len]
+    refine ⟨rfl,?_⟩
+    rw [FracLive.child rep (by positivity)]
+    exact fractionRepeatedExact _
+
+end
+end v13_kernel

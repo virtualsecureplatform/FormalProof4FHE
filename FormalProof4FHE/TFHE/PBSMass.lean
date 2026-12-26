@@ -141,9 +141,9 @@ theorem law_prob (b : ℕ) (h : 0 < xs.sum) : IsProbabilityMeasure (law b xs) :=
   constructor
   have he : ∑ i : Fin xs.length, atom b xs i Set.univ = 2 * (xs.sum:ℝ≥0∞) := by
     have hw : ∑ i : Fin xs.length, (xs.get i:ℝ≥0∞) = xs.sum := by exact_mod_cast sum_weights xs
-    simp only [atom, Measure.smul_apply, Measure.add_apply, measure_univ, smul_eq_mul,
+    simp only [atom, smul_apply, add_apply, measure_univ, smul_eq_mul,
       one_add_one_eq_two, ← Finset.sum_mul, hw, mul_comm]
-  rw [law,Measure.smul_apply, Measure.finsetSum_apply, he,smul_eq_mul]
+  rw [law, smul_apply, sum_apply, he, smul_eq_mul]
   exact ENNReal.inv_mul_cancel (positive_mass h) (by finiteness)
 
 theorem sign_integrable (f : ℝ → ℝ) (x : ℝ) :

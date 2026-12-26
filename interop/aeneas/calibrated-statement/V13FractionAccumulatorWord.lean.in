@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+def accWord : accumulator.Word U64 where
+  coremarkerCopyInst := core.marker.CopyU64
+  from_word := Result.ok
+  to_word := gold_arithmetic.to_canonical_u64
+  plus := gold_arithmetic.add_reduce
+  minus := gold_arithmetic.sub_reduce
+  negated := gold_arithmetic.neg_reduce
+
+theorem accSum (ha : laneField a = x) (hb : laneField b = y) :
+    ∃ z, accWord.plus a b = ok z ∧ laneField z = x + y := by
+  obtain ⟨z,go,eq⟩ := gold_arithmetic.add_reduce_exact a b
+  refine ⟨z,go,?_⟩
+  change goldValue z.bv.toFin = _
+  rw [eq,NativeGoldArithmetic.add_value,← ha,← hb]
+  rfl
+
+theorem accSub (ha : laneField a = x) (hb : laneField b = y) :
+    ∃ z, accWord.minus a b = ok z ∧ laneField z = x - y := by
+  obtain ⟨z,go,eq⟩ := gold_arithmetic.sub_reduce_exact a b
+  refine ⟨z,go,?_⟩
+  change goldValue z.bv.toFin = _
+  rw [eq,NativeGoldArithmetic.sub_value,← ha,← hb]
+  rfl
+
+theorem accNeg (ha : laneField a = x) :
+    ∃ z, accWord.negated a = ok z ∧ laneField z = -x := by
+  obtain ⟨z,go,eq⟩ := gold_arithmetic.neg_reduce_exact a
+  refine ⟨z,go,?_⟩
+  change goldValue z.bv.toFin = _
+  rw [eq,NativeGoldArithmetic.neg_value,← ha]
+  rfl
+
+theorem accSign (flag : Bool) (ha : laneField a = x) :
+    ∃ z, (if flag then accWord.negated a else ok a) = ok z ∧
+      laneField z = if flag then -x else x := by
+  cases flag
+  · exact ⟨_,rfl,ha⟩
+  · exact accNeg ha
+
+theorem accWordCanonical (z : U64) :
+    accWord.to_word z = ok (encodeWord (laneField z)) := canonicalLane z
+
+theorem laneOfEncoded (x : Goldilocks) : laneField (encodeWord x) = x := by
+  rw [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+end
+end v13_kernel

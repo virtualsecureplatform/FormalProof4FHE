@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirForkExecution (Check scalar)
+open WhirSharedMachine (shared)
+open WhirHonestLoop (Run)
+open WhirNativeFractionMeter (Traffic)
+open WhirNativeFractionTraffic (grow)
+variable {S D P : Type} {ops : LiveXof D S} {d : D} {w : World}
+    {m : DrawPlan P} {desc : Array U8 1158#usize}
+    (stream : StreamSpec ops d (shared w)) (layout : octets desc.val = scalarPrefix)
+    (pr : Digest)
+
+open WhirGamma (firstTag secondTag)
+open WhirRowSearch (multiLabel)
+open WhirLiftPhysical (tag)
+open WhirStageTrial (betaTag)
+
+/-- Each row adds one 1,356-byte request and receipt pair to the
+transcript. The last two draws see the entire 7,663-byte VEIL suffix. -/
+def stageRowsFee : ℕ → ℕ → ℕ
+  | 0, n => (n+7663+25+1233) + (n+7663+1346+33+1233)
+  | r+1, n => n+30+1233 + stageRowsFee r (n+1356)
+
+def stageFee (n row r : ℕ) :=
+  let afterRow := n+row+1352
+  n+row+28+1233 + (afterRow+50+31+1233 + stageRowsFee r (afterRow+50+1358))
+
+theorem stageRowsPrice (f : VeilFunction) (r n : ℕ) (xs : List K) :
+    StagePrice (veilRows f r [] xs) n (r+2) (stageRowsFee r n) := by
+  induction r generalizing n xs with
+  | zero =>
+    rw [veilRows]
+    have price : StagePrice (.ask ([] ++ veilBytes f xs) firstTag (fun _ =>
+        .ask [] secondTag (fun _ => .done))) n (1+(1+0))
+        (n+([] ++ veilBytes f xs).length+firstTag.length+1233+
+        (n+([] ++ veilBytes f xs).length+(1296+2*firstTag.length)+0+secondTag.length+1233+0)) :=
+      .ask (fun _ => .ask (fun _ => .done))
+    simpa only [List.nil_append,veilWidth,show firstTag.length = 25 by decide +kernel,
+      show secondTag.length = 33 by decide +kernel,stageRowsFee,Nat.add_zero] using price
+  | succ r ih =>
+    rw [veilRows,stageRowsFee,show r+1+2 = 1+(r+2) by omega]
+    exact .ask (fun k => ih (n+1356) (xs ++ [k]))
+
+theorem stagePrice (f : VeilFunction) (r n : ℕ) (row cross : Input) (width : cross.length = 50) :
+    StagePrice (veilTree f row cross [] r) n (r+4) (stageFee n row.length r) := by
+  rw [veilTree,stageFee,show r+4 = 1+(1+(r+2)) by omega,← width]
+  exact .ask (fun x => .ask (fun y => stageRowsPrice f r _ [x,y]))
+
+end
+end v13_kernel

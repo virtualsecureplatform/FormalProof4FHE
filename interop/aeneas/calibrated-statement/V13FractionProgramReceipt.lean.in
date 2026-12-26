@@ -1,0 +1,72 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open runner (Streams)
+open execution (Accounted ExecutionCost)
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement SessionCost)
+noncomputable section
+
+variable {S T P Q A H L : Type} {n : ℕ}
+
+open work (ServiceWork RemoteWork)
+variable {key : Trusted} {streams : Streams P} {out : Device T} {input : Slice U8}
+    {offered calls base : ℕ} {book : Ledger S} {q : CappedResources}
+    {w : ServiceWork} {remote : RemoteWork} {events : List PayloadStep} {receipt : Measurement}
+    {rates : ResourceWeights} {fee : U32} {extra : U128} {bill : ExecutionCost}
+    {live : ProgramHandle S P}
+
+variable {start finish : Device T} {balance : U128}
+    (read : ProgramViews calls input book balance q live)
+    (cal : CalibratedMeasurement input base w remote book.receipt events)
+    (path : SegmentTraffic start finish events book.receipt.payload)
+    (sessions : SessionQuotes input q base w book.receipt events)
+    (rates : ResourceWeights) (fee : U32) (extra : U128)
+
+theorem ProgramInvoice.boundedUse
+    (paid : ProgramInvoice base calls w receipt events q rates fee extra bill) :
+    ∀ actual, q.counts.Covers actual →
+      bill.session.controller.units + actual.price rates ≤ bill.session.total.units := by
+  intro actual cost
+  have used := (paid.covers (extra.val + calls * fee.val) le_rfl).2 actual cost
+  have := paid.overhead
+  have client := paid.reconciliation
+  have both := paid.program
+  omega
+
+/-- All public reads, with a single charged advice slice and the
+same ledger. The grant counter is independent of the clock horizon. -/
+structure ProgramReceipt (calls base : ℕ) (input : Slice U8) (balance : U128)
+    (book : Ledger S) (payload : List PayloadStep) (q : CappedResources) (w : ServiceWork)
+    (live : ProgramHandle S P) : Prop where
+  views : ProgramViews calls input book balance q live
+  charge : ∀ extra, live.inner.program_cost extra = ok none ↔ ¬ LengthsAvailable payload
+  priced : ∀ extra, LengthsAvailable payload →
+    ∃! price, live.inner.program_cost extra = ok (some price) ∧
+      price.units = base + extra.val + measurementExtra w book.receipt payload ∧
+      base + extra.val ≤ price.units
+  weighted : ∀ rates extra, live.inner.session_cost rates extra = ok none ↔ ¬ LengthsAvailable payload
+  missing : ∀ rates fee extra, execution.AccountedSession.program_quote live rates fee extra = ok none ↔
+    U128.max < calls ∨ ¬ LengthsAvailable payload
+  quote : ∀ rates fee extra, calls ≤ U128.max → LengthsAvailable payload →
+    ∃! bill, execution.AccountedSession.program_quote live rates fee extra = ok (some bill) ∧
+      ProgramInvoice base calls w book.receipt payload q rates fee extra bill
+
+include read cal path sessions in
+theorem ProgramViews.asReceipt :
+    ProgramReceipt calls base input balance book events q w live := by
+  refine ⟨read,?_,?_,?_,read.unavailable cal path sessions,read.price cal path sessions⟩
+  · intro amount
+    rw [read.program]
+    exact cal.available amount
+  · intro amount
+    rw [read.program]
+    exact cal.measured amount
+  intro weights amount
+  rw [read.session]
+  exact (sessions weights amount).1
+end
+end v13_kernel

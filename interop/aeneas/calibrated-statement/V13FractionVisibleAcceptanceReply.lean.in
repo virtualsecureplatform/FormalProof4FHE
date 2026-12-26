@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+variable {j : Usize} {msg : ClientRequest} {delivered : Registry}
+    {k : WhirDynamicScript.Reply → S}
+    {i : Fin n} {p : Pair} {salt : Bytes32} {packet : Packet}
+    {job : LocalJob} {request : ServiceRequest}
+
+/-- The concrete decision returned to the calling program, before
+it applies any (possibly constant) continuation. -/
+def VisibleDecision (atStep : OwnedService T) (j : Usize) (msg : ClientRequest) (bit : Bool)
+    (delivered : Registry) : Prop :=
+  c.ownedCommand ops (database atStep.view.installed) j (.Submit msg) atStep.client =
+    ok (some (.Decision bit),delivered)
+
+structure AcceptedAt (atStep owner : OwnedService T) (j : Usize) (msg : ClientRequest)
+    (i : Fin n) (p : Pair) (salt : Bytes32) (packet : Packet)
+    (job : LocalJob) (request : ServiceRequest) : Prop where
+  index : j.val = i.val
+  registered : atStep.client.registration j = ok (some (c.id i,p,salt,packet))
+  retained : installed owner.client.view.records j = ok (some (c.id i,p,salt,packet))
+  current : database atStep.view.installed i = some job
+  published : database owner.view.installed i = some job
+  exactMessage : RepresentsRequest request msg
+  verified : BoundDecision c i p salt job request
+
+theorem PositiveReply.atOwners
+    (present : CacheAt c live v) (kept : CacheAt c final v')
+    (openNow : live.client.account.stopped = false)
+    (actual : PositiveReply c v (database live.installed) j msg i p salt packet job request)
+    (after : PositiveReply c v' (database final.installed) j msg i p salt packet job request) :
+    AcceptedAt c (StoredAt live) (StoredAt final) j msg i p salt packet job request := by
+  refine ⟨actual.position,?_,kept.publicSlot c after.position after.registration,
+    actual.installed,after.installed,actual.transfer,actual.canonical⟩
+  change live.client.owned.registration j = _
+  simp only [Client.registration,ClientMemory.owned,openNow,Bool.false_eq_true,ite_false]
+  exact present.publicSlot c actual.position actual.registration
+end
+end v13_kernel

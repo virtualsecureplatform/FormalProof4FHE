@@ -1,0 +1,110 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+open WhirHonestNativeKeys (coefficients borrows)
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pads)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (Bound)
+variable {row col h r : Usize}
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+local notation "Model" => ServiceConfig.trusted c
+local notation "Run" => PbsEvaluation p (ServiceConfig.built c) (ServiceConfig.cpu c) e Key out bs sw true actual
+local notation "Input" => PbsTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key true (ResultAt,trace) actual
+
+open WhirJointSource (Values)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativeRegistry (witnessRows flags)
+local notation "Wide" => WhirHonestNativeRegistry.evaluationKey Model
+local notation "Narrow" => WhirHonestNativeKeys.evaluationKey Model
+local notation "Witness" => witnessRows Model (Prod.fst p) (Prod.snd p)
+local notation "Flags" => flags Model (Prod.fst p) (Prod.snd p)
+local notation "Coeffs" => coefficients Model (Prod.fst p) (Prod.snd p)
+local notation "Borrows" => borrows Model (Prod.fst p) (Prod.snd p)
+
+open InputIndexedOracle (World)
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+
+def machineInputs (bs sw : Slice ProductPair) (actual : pbs.Trace U64) :
+    (k : Tree) → Values (dimensions k).2.1
+  | .Blind => materialize (keyReader bs)
+  | .Switch => materialize (switchReader sw)
+  | .Witness => materialize (witnessReader actual)
+  | .Flags => materialize (flagReader actual)
+  | .Coefficients => materialize (coefficientReader actual)
+  | .Borrows => materialize (borrowReader actual)
+
+def machineBatch (fft : FFTDispatch) (bs sw : Slice ProductPair) (actual : pbs.Trace U64) :=
+  registrationBatch fft (machineInputs bs sw actual)
+
+/-- Materialize exactly the six kernel readers on the returned
+Rust state, then run the row transforms and hash the matrix. -/
+theorem PbsEvaluation.transform (h : Run) (ready : Loaded) (k : Tree) (w : World) :
+    TransformedTree fft k (machineInputs bs sw actual k)
+      gameFork gamePrefix w (treeContext k) (trees Model p w k) := by
+  obtain ⟨wide,narrow⟩ := c.keyReaders ready
+  obtain ⟨witness,flag,coeff,borrow⟩ := h.sessionReaders c p e
+  rw [← rootsExact]
+  cases k
+  · have run := buildLiftTree (gameForkExact w) (gamePrefixExact _) fft .Blind
+      config.lc (materialize (keyReader bs)) 96#usize rfl rfl (by decide +kernel)
+    rw [stagedLiftExact,encodedLiftExact wide] at run
+    exact run
+  · have run := buildPlainTree (gameForkExact w) (gamePrefixExact _) fft .Switch
+      config.rc (materialize (switchReader sw)) 13#usize rfl rfl (by decide +kernel)
+    rw [stagedPlainExact,encodedPlainExact narrow] at run
+    exact run
+  · have run := buildLiftTree (gameForkExact w) (gamePrefixExact _) fft .Witness
+      config.lc (materialize (witnessReader actual)) 84#usize rfl rfl (by decide +kernel)
+    rw [stagedLiftExact,encodedLiftExact witness] at run
+    exact run
+  · have run := buildLiftTree (gameForkExact w) (gamePrefixExact _) fft .Flags
+      config.lc (materialize (flagReader actual)) 6#usize rfl rfl (by decide +kernel)
+    rw [stagedLiftExact,encodedLiftExact flag] at run
+    exact run
+  · have run := buildPlainTree (gameForkExact w) (gamePrefixExact _) fft .Coefficients
+      config.rc (materialize (coefficientReader actual)) 15#usize rfl rfl (by decide +kernel)
+    rw [stagedPlainExact,encodedPlainExact coeff] at run
+    exact run
+  · have run := buildPlainTree (gameForkExact w) (gamePrefixExact _) fft .Borrows
+      config.rc (materialize (borrowReader actual)) 12#usize rfl rfl (by decide +kernel)
+    rw [stagedPlainExact,encodedPlainExact borrow] at run
+    exact run
+
+theorem PbsEvaluation.charged (h : Run) (ready : Loaded) (k : Tree) :
+    ChargedTree gameFork gamePrefix (c.treeTape i k) (machineBatch fft bs sw actual)
+      k (treeContext k) (trees Model p (c.treeTape i k) k) :=
+  (h.transform c p e fft ready k (c.treeTape i k)).charged _ rfl (registrationRow fft _ k)
+
+end
+end v13_kernel

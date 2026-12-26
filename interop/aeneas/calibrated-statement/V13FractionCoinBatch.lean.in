@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+/-- Flattening preserves the source state even on a rejected sample. -/
+abbrev Draw (S A : Type) := Result (Option A × S)
+
+def samplesThen (r : Result (Option A × S)) (k : A → S → Draw S B) : Result (Option B × S) := do
+  let (value,t) ← r
+  match value with
+  | none => ok (none,t)
+  | some v => k v t
+
+def renderSamples (f : A → B) (r : Draw S A) : Draw S B :=
+  samplesThen r (fun a u => ok (some (f a),u))
+
+theorem renderThen (f : B → C) (r : Draw S A) (k : A → S → Draw S B) :
+    renderSamples f (samplesThen r k) =
+      samplesThen r (fun a u => renderSamples f (k a u)) := by
+  rcases r with ⟨(_|_),_⟩|_|_ <;> rfl
+
+theorem renderCompose (f : B → C) (g : A → B) (r : Draw S A) :
+    renderSamples f (renderSamples g r) = renderSamples (f ∘ g) r := by
+  rcases r with ⟨(_|_),_⟩|_|_ <;> rfl
+
+theorem renderOK (f : A → B) (v : Option A) :
+    renderSamples f (ok (v,s)) = ok (v.map f,s) := by
+  cases v <;> rfl
+
+theorem samplesCongr (r : Draw S A) (k l : A → S → Draw S B)
+    (eq : ∀ x u, k x u = l x u) :
+    samplesThen r k = samplesThen r l := by
+  rw [show k = l from funext fun x => funext (eq x)]
+
+abbrev WordBuffers := List (List U64)
+
+def sampleList : List Usize → S → Draw S WordBuffers
+  | [],u => ok (some [],u)
+  | n :: ns,u => samplesThen (source.take n u)
+      (fun a t => renderSamples (a.val :: ·) (sampleList ns t))
+
+end
+end v13_kernel

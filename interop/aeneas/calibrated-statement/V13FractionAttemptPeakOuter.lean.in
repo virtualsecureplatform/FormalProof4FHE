@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open lift_budget.lanes (LayerSource OnlineLayers GkrWriter)
+variable {D S T W : Type} (e : FracEngine D S) (cap : e.fuel.val ≤ 9)
+    (writer : GkrWriter W) (src : OnlineLayers FracCursor W) (depth round : Usize)
+
+variable {start : ℕ}
+variable (last : Bool) (retained : Vec Four) (i : Usize) (mu : Four)
+local notation "Steps" => layerCharges e cap writer
+theorem inputLayerStep (count : depth.val ≤ 20)
+    (s : LayerCursor (OnlineLayers FracCursor W)) (prior : layerRoom s) :
+    InputSpec (chargeLayerStep Steps depth s) 500000
+      (ContinueSpec layerRoom layerDoneRoom) := by
+  unfold chargeLayerStep
+  split
+  · rename_i lt
+    have next := (meterDepthExact depth _ lt).2
+    have bound : s.2.2.2.val + 1 ≤ depth.val := lt
+    apply InputSpec.reserve
+    exact inputAtDepth e cap writer s.1 depth s.2.1 s.2.2.2 prior.2 _ next
+      (next.le.trans (bound.trans count))
+  apply InputSpec.free
+  intro out run
+  cases run
+  exact ⟨prior.2.1.trans (layerBytesCap _ prior.1),prior.2.2⟩
+
+theorem inputCollection (count : depth.val ≤ 20) (ready : LayerSpace src 24200) :
+    InputSpec (chargedCollection Steps depth src mu) 500000 layerDoneRoom := by
+  unfold chargedCollection
+  apply InputSpec.reserve
+  apply InputSpec.variable _ _ _ _ (inputLayerStep e cap writer depth count)
+  exact ⟨Nat.zero_le _,ready⟩
+end
+end v13_kernel

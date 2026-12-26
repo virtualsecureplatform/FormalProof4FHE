@@ -72,6 +72,8 @@ def OneSupported :=
         SupportsBit i p π o (fun Y ↦ g Y o) M ∧
         1 ≤ ((P.eval i : ℕ):ℝ) * actual i (fun _ ↦ M)
 
+attribute [local irreducible] coarseLoss bitLoss actual
+
 theorem circular_of_supported_bit (hl : Hard dimension) (h : OneSupported) : Circular := by
   apply circular_of_coarse_loss hl
   intro J

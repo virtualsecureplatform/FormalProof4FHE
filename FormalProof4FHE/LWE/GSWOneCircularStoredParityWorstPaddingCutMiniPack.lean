@@ -58,6 +58,8 @@ theorem solver_bound (hk : 3 ≤ k) (L P : Polynomial ℕ) (f : Guess k)
     simpa only [pull,Set.image_singleton] using! (widen_size k a).series ((hg o).subst (widen k a))
   exact ⟨_,hx,ht⟩
 
+attribute [local irreducible] score
+
 theorem solver_of_failure (hl : Hard dimension) (hn : ¬Circular) :
     ∃ (J P : Polynomial ℕ) (ε : ℕ → ℝ), negligible (fun i ↦ ENNReal.ofReal (ε i)) ∧
       ∃ᶠ i in atTop, boundedSolver i (J.eval i) (exponentialRadius P i) (ε i) := by

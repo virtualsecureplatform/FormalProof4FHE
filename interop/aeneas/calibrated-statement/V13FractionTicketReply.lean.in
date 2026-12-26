@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+variable (be : Backend B P D Q) (key : B) (m : Command P Q)
+    (size : Option Usize) (i : Fin n) (idx : U64) (j : Usize) (salt : Bytes32)
+    (v : Fin n → Option (P × Bytes32 × D))
+
+variable {flags : Fin n → Bool} {ans : Option Reply}
+    {out : Slice (Option (P × Bytes32 × D))} {entropy spare : R}
+local notation "Records" => verifierSlots small v
+
+theorem issuedResponse (rng : control.Entropy R)
+    (live : acct.stopped = false)
+    (run : control.issue be rng key entropy acct Records j m size = ok (ans,spare,next,out)) :
+    ∃ t r, dispatch be key acct.balance Records j t m = ok (ans,r,out) ∧
+      match ans with
+      | none => next = ⟨r,true,acct.work⟩
+      | some rep => ∃ u, (publicCharge m rep size).update acct.work = ok u ∧
+          next = ⟨r,false,u⟩ := by
+  cases m <;>
+    simp only [control.issue,live,Bool.false_eq_true,ite_false,ite_true,bind_tc_ok] at run <;>
+    obtain ⟨chosen,_,run⟩ := (returnedBind ..).mp run <;>
+    cases chosen <;> simp only [Bool.false_eq_true,ite_false,ite_true] at run
+  all_goals
+    try
+      obtain ⟨⟨salt,seed⟩,_,run⟩ := (returnedBind ..).mp run
+      guard_hyp salt : Bytes32
+  all_goals
+    obtain ⟨⟨resp,r,rows⟩,used,run⟩ := (returnedBind ..).mp run
+    cases resp with
+    | none =>
+      cases Result.ok.inj run
+      exact ⟨_,_,used,rfl⟩
+    | some rep =>
+      cases rep <;> obtain ⟨u,bill,done⟩ := (returnedBind ..).mp run <;>
+        cases Result.ok.inj done <;> exact ⟨_,_,used,u,bill,rfl⟩
+
+end
+end v13_kernel

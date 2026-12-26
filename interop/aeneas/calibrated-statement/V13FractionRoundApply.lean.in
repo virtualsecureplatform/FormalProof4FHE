@@ -1,0 +1,88 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+variable (reply : RoundReply e p w src)
+local notation "M" => RoundReply.mined reply
+local notation "Eval" => RoundNonce.eval M
+local notation "Body" => RoundEvaluation.checked Eval
+local notation "O" => RoundChecks.o Body
+local notation "Packet" => RoundEvaluation.u Eval
+local notation "Challenge" => RoundReply.gamma reply
+local notation "NonceAt" => RoundNonce.id M
+local notation "Tree" => RoundChecks.digest e p w src Body
+local notation "Positions" => RoundReply.locs reply
+local notation "InitialLog" => RoundChecks.log Body
+local notation "Points" => RoundEvaluation.log Eval
+local notation "Tests" => RoundNonce.attempts M
+local notation "Shifts" => RoundReply.log reply
+local notation "Stage" => StageMatch EdgeAt w R (RoundPlan.s p) (RoundPlan.a p) Pre
+  (RoundPlan.root p) (RoundPlan.digest p) O Tree Packet NonceAt Positions Challenge L
+  InitialLog Points Tests Shifts
+
+set_option maxHeartbeats 117000 in
+include model in
+theorem applyReply : ∃ out : RoundResult e p w src, out.received = reply := by
+  obtain ⟨res,done⟩ := planStage e p w src model reply
+  obtain ⟨_,_,run⟩ := done.replay
+  have bound := (F).small
+  have len := (F).folds
+  have data := answers p.edge w R p.s p.a Pre p.root p.digest O Tree Packet NonceAt Positions
+    Challenge L InitialLog Points Tests Shifts res (p.response res) e.fft Stride Fit Span
+    (W := PerLeaf) (F).slots Bits done (model.fits res run.accepted)
+    (by omega) model.gen (F).draws (F).included (F).width (F).count model.size (Body).receipt.valid
+  obtain ⟨v,full⟩ := performShift p.edge w R p.s p.a Pre p.root p.digest O Tree Packet NonceAt
+    Positions Challenge L InitialLog Points Tests Shifts res (p.response res) e.fft Stride Fit Span
+    (W := PerLeaf) (F).slots Bits data (Body).packet.dst (Eval).run.2 (F).count (F).limit model.size
+  exact ⟨⟨reply,res,v,full,full.inputs,full.correct⟩,rfl⟩
+
+end
+end v13_kernel

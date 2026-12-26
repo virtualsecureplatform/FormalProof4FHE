@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NTTButterfly (reverseIndex nodes)
+open WhirHonestNativePhysical (ntt)
+variable (e : ProductEngine built cpu)
+
+variable {step expect : U64} (byTwo : laneField step = probeRoot^2)
+    (read : ProductRow input p) (atI : laneField expect = oddProbe i.val)
+def probePermutation : key_setup.Permutation Unit where
+  reverse10 i := ok (probeAddress i)
+
+def ProbeCell (p : Polynomial) (j : Fin 1024) :=
+  p (reverseIndex 10 j) = oddProbe j.val
+
+def probeCheck (x : Slice U64) (step : U64) (state : U64 × Usize) :=
+  key_setup.agrees_loop.body productWord probePermutation x 0#u64 step state.1 state.2
+
+theorem probeEncode (x y : Goldilocks) : encodeWord x = encodeWord y ↔ x = y := by
+  refine ⟨fun h => ?_,congrArg _⟩
+  rw [← laneOfEncoded x,h,laneOfEncoded]
+
+include byTwo read atI in
+theorem probeCheckCell (pos : i.val = k.val) :
+    ∃ y, ∃ u : Usize, u.val = i.val + 1 ∧ laneField y = oddProbe u.val ∧
+      (ProbeCell p k → probeCheck input step (expect,i) = ok (.cont (y,u))) ∧
+      (¬ProbeCell p k → probeCheck input step (expect,i) = ok (.done false)) := by
+  obtain ⟨x,look,_,vx⟩ := read.read (probePosition pos)
+  obtain ⟨y,call,vy⟩ := probeNext _ byTwo atI
+  obtain ⟨u,add,addr⟩ := productNext pos
+  refine ⟨y,u,addr,by rwa [addr],?_⟩
+  simp only [probeCheck,key_setup.agrees_loop.body,productWord,probePermutation,
+    ite_eq_left (show i < 1024#usize by scalar_tac),bind_tc_ok,look,
+    canonicalLane,vx,atI,pos,bne_iff_ne,ne_eq,probeEncode,call,add,ProbeCell]
+  by_cases eq : p (reverseIndex 10 k) = oddProbe k.val <;> simp [eq]
+
+end
+end v13_kernel

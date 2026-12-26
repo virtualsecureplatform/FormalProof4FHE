@@ -224,7 +224,7 @@ theorem byte_lifetime {A : Type} (program : Program A) (dummy : Digest) (ctx : C
   apply (NativeFinalNoNearbyColumns.lifetime_score program dummy ctx primitive limit size quota).trans
   apply lintegral_mono
   intro world
-  have charge := ENNReal.tsum_le_tsum (fun position =>
+  have charge := tsum_le_tsum (fun position =>
     score_le_selected_bytes ctx limit coefficient calibrated (runPrefix position program world).run)
   rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at charge
   exact charge.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
@@ -273,7 +273,7 @@ theorem byte_lifetime_of_min_request_length {A : Type} (program : Program A)
     simp only [sliced, Set.mem_ofPred_eq, Set.mem_iUnion]
   rw [union]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum (fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ charge (conditional position))).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) charge).aemeasurable)]
@@ -287,7 +287,7 @@ theorem byte_lifetime_of_min_request_length {A : Type} (program : Program A)
         simp only [score, picked, Option.elim_none, Option.elim_some, zero_le, le_rfl]
     · rw [show charge packet = 0 from ite_eq_right long]
       exact zero_le
-  have sum := ENNReal.tsum_le_tsum (fun position => paid (trace position world))
+  have sum := tsum_le_tsum (fun position => paid (trace position world))
   rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at sum
   exact sum.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -319,7 +319,7 @@ theorem joint_quote_byte_lifetime_of_rate {A : Type} (program : Program A) (ance
       ⋃ position, {world | NativeFinalNoNearbyColumns.JointQuoteEvent ancestor dummy ctx primitive
         (runPrefix position program world).run world minimum limit} by ext world; simp]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum fun position => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum fun position => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay position program) _ charge
     (NativeFinalNoNearbyColumns.joint_quote_conditional_limit program ancestor dummy ctx primitive size quota
       minimum limit loss atUnseen position)).trans
@@ -327,7 +327,7 @@ theorem joint_quote_byte_lifetime_of_rate {A : Type} (program : Program A) (ance
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) charge).aemeasurable)]
   apply lintegral_mono
   intro world
-  have charged := ENNReal.tsum_le_tsum (fun position => charge_le (runPrefix position program world).run)
+  have charged := tsum_le_tsum (fun position => charge_le (runPrefix position program world).run)
   rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at charged
   exact charged.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -737,7 +737,7 @@ private theorem verifier_event_lifetime {A B : Type} (program : Program A) (next
   calc
     _ ≤ ∑' position, law (sliced position) := measure_iUnion_le _
     _ ≤ ∑' position, ∫⁻ world, charge position (trace position world) ∂law :=
-      ENNReal.tsum_le_tsum fun position => OracleFiberOuterBound.score_bound
+      tsum_le_tsum fun position => OracleFiberOuterBound.score_bound
         (OracleProgram.prefix_replay position combined) _ _ (localBound position)
     _ = ∫⁻ world, ∑' position, charge position (trace position world) ∂law :=
       (lintegral_tsum (fun position => (OracleExecutionLaw.score_measurable
@@ -981,7 +981,7 @@ theorem verifier_pair_probability {A B : Type} (program : Program A) (next : A �
   calc
     _ ≤ ∑' first, law (sliced first) := measure_iUnion_le _
     _ ≤ ∑' first, ∫⁻ world, charge first (trace first world) ∂law :=
-      ENNReal.tsum_le_tsum fun first => OracleFiberOuterBound.score_bound
+      tsum_le_tsum fun first => OracleFiberOuterBound.score_bound
         (OracleProgram.prefix_replay first combined) _ _ (localBound first)
     _ = ∫⁻ world, ∑' first, charge first (trace first world) ∂law :=
       (lintegral_tsum (fun first => (OracleExecutionLaw.score_measurable
@@ -1141,7 +1141,7 @@ theorem attacker_pair_product_bytes_with_request_floor {A : Type} (program : Pro
   calc
     _ ≤ ∑' first, law {world | tested first world} := measure_iUnion_le _
     _ ≤ ∑' first, ∫⁻ world, charge (trace first world) ∂law :=
-      ENNReal.tsum_le_tsum fun first => OracleFiberOuterBound.score_bound
+      tsum_le_tsum fun first => OracleFiberOuterBound.score_bound
         (OracleProgram.prefix_replay first program) _ charge (localBound first)
     _ = ∫⁻ world, ∑' first, charge (trace first world) ∂law :=
       (lintegral_tsum fun first => (OracleExecutionLaw.score_measurable
@@ -1149,7 +1149,7 @@ theorem attacker_pair_product_bytes_with_request_floor {A : Type} (program : Pro
     _ ≤ _ := by
       apply lintegral_mono
       intro world
-      have counted := ENNReal.tsum_le_tsum fun first => charge_le first world
+      have counted := tsum_le_tsum fun first => charge_le first world
       rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at counted
       exact counted.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -1440,7 +1440,7 @@ theorem short_marked_pair_count_budget {A : Type} (program : Program A) (world :
       · rw [show score packet = 0 from ite_eq_right possible]
         rw [zero_mul]
         exact zero_le
-    have total := ENNReal.tsum_le_tsum (fun later => paid (runPrefix later program world).run)
+    have total := tsum_le_tsum (fun later => paid (runPrefix later program world).run)
     rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at total
     exact total.trans (by exact_mod_cast ScalarLogWork.program_bytes program world)
 
@@ -1767,7 +1767,7 @@ theorem short_marked_later_draw_bytes {A : Type} (program : Program A)
     exact Set.mem_iUnion.mpr ⟨later, ⟨first, marked⟩, hit⟩
   apply (measure_mono included).trans
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun later => OracleFiberOuterBound.score_bound
+  apply (tsum_le_tsum (fun later => OracleFiberOuterBound.score_bound
     (OracleProgram.prefix_replay later program) _ charge (conditional later))).trans
   rw [← lintegral_tsum (fun later =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay later program) charge).aemeasurable)]
@@ -1784,7 +1784,7 @@ theorem short_marked_later_draw_bytes {A : Type} (program : Program A)
       exact calibrated.trans (mul_le_mul' (by exact_mod_cast key_length key view parsed) le_rfl)
     · rw [show charge packet = 0 from ite_eq_right possible]
       exact zero_le
-  have total := ENNReal.tsum_le_tsum (fun later => paid (trace later world))
+  have total := tsum_le_tsum (fun later => paid (trace later world))
   rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at total
   exact total.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -2048,7 +2048,7 @@ theorem attacker_verifier_pair_bytes {A B : Type} (program : Program A) (next : 
   calc
     _ ≤ ∑' first, law (sliced first) := measure_iUnion_le _
     _ ≤ ∑' first, ∫⁻ world, charge first (trace first world) ∂law :=
-      ENNReal.tsum_le_tsum fun first => OracleFiberOuterBound.score_bound
+      tsum_le_tsum fun first => OracleFiberOuterBound.score_bound
         (OracleProgram.prefix_replay first combined) _ _ (localBound first)
     _ = ∫⁻ world, ∑' first, charge first (trace first world) ∂law :=
       (lintegral_tsum (fun first => (OracleExecutionLaw.score_measurable
@@ -2056,7 +2056,7 @@ theorem attacker_verifier_pair_bytes {A B : Type} (program : Program A) (next : 
     _ ≤ _ := by
       apply lintegral_mono
       intro world
-      have counted := ENNReal.tsum_le_tsum (fun first => work first world)
+      have counted := tsum_le_tsum (fun first => work first world)
       rw [ENNReal.tsum_mul_right, ← ScalarEquationWork.totalBytes] at counted
       exact counted.trans (mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl)
 
@@ -6035,7 +6035,7 @@ theorem verifier_conflicting_pair_probability {A B : Type} (program : Program A)
     _ ≤ law (⋃ left, events left) := measure_mono included
     _ ≤ ∑' left, law (events left) := measure_iUnion_le _
     _ ≤ ∑' _left : Fin 8, (cap : ENNReal)^2 * ((1 : ENNReal)/2^183) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro left
       exact verifier_pair_probability program next dummy ctx primitive size quota
         (16 + left.val) (39 - (16 + left.val)) cap (by have := left.isLt; omega) count
@@ -6167,7 +6167,7 @@ theorem private_conflicting_pair_stopped {B : Type} (coins : Measure PrivateCoin
     _ ≤ ∑' left, (coins.prod law) (events left) := measure_iUnion_le _
     _ ≤ ∑' _left : Fin 8, PrivateCoinByteWork.expectedWork coins code publicData privateData *
         ((cap : ENNReal) * ((1 : ENNReal)/2^191)) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro left
       exact private_pair_stopped_expected coins dummy ctx primitive size quota code publicData privateData verify
         (16 + left.val) (39 - (16 + left.val)) cap (by have := left.isLt; omega) count

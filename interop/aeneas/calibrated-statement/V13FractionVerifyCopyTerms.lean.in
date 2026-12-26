@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (LedgerAt)
+def ledgerCopyBody (d : SparseWords) (st : SparseWords × Usize) :=
+  lanes.ledger.copy_terms_loop.body d st.1 st.2
+
+theorem ledgerCopy (v : SparseWords) (a : SparseWords) (i : Usize)
+    (le : i.val ≤ v.val.length) (fit : a.val.length + (v.val.length-i.val) ≤ Usize.max) :
+    ∃ b, WriterLoop (ledgerCopyBody v) (a,i) b (v.val.length-i.val) ∧
+      b.val = a.val ++ v.val.drop i.val := by
+  induction rem : v.val.length-i.val generalizing a i with
+  | zero =>
+    have eq : i.val = v.val.length := by omega
+    have stop : ¬ i < Vec.len v := Nat.not_lt.mpr eq.ge
+    refine ⟨a,.stop ?_,by rw [eq,List.drop_length,List.append_nil]⟩
+    simp only [ledgerCopyBody,lanes.ledger.copy_terms_loop.body,ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < v.val.length := by omega
+    have cap : v.val.length ≤ Usize.max := v.property
+    obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    obtain ⟨u,push,hu⟩ := WP.spec_imp_exists (Vec.push_spec a v.val[i.val] (by omega))
+    obtain ⟨j,ej,vj⟩ := writerSucc i (by omega)
+    obtain ⟨b,path,post⟩ := ih u j (by omega)
+      (by rw [hu,List.length_append,List.length_singleton]; omega) (by omega)
+    refine ⟨b,.more ?_ path,?_⟩
+    · simp only [ledgerCopyBody,lanes.ledger.copy_terms_loop.body,
+        ite_eq_left (show i < Vec.len v from lt),Vec.index_slice_index,read,push,ej,bind_tc_ok]
+    · rw [post,hu,vj,List.append_assoc,List.singleton_append,List.drop_eq_getElem_cons lt]
+
+
+theorem copyTerms (v : SparseWords) :
+    lanes.ledger.copy_terms v = ok v ∧
+    WriterLoop (ledgerCopyBody v) (Vec.new _,0#usize) v v.val.length := by
+  have cap : 0 + (v.val.length - 0) ≤ Usize.max := by
+    rw [Nat.zero_add,Nat.sub_zero]
+    exact v.property
+  obtain ⟨b,path,post⟩ := ledgerCopy v (Vec.new _) 0#usize (Nat.zero_le _) cap
+  have eq : b = v := Subtype.ext (by
+    change b.val = [] ++ v.val.drop 0 at post
+    simpa only [List.drop_zero,List.nil_append] using post)
+  subst b
+  exact ⟨path.run,path⟩
+
+end
+end v13_kernel

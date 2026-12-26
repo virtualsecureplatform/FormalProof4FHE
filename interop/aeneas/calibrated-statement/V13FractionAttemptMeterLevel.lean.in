@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : ChargedLayers T) (depth : Usize) (last : Bool)
+    (source : T) (retained : Vec Four) (i : Usize) (mu : Four)
+
+abbrev LayerCursor (T : Type) := T × Vec Four × Four × Usize
+abbrev LayerDone (T : Type) := Option (Four × Vec Four) × T
+
+def meterDepth (i : Usize) :=
+  if h : i < depth then
+    (WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))).choose
+  else i
+
+theorem meterDepthExact (h : i < depth) :
+    i + 1#usize = ok (meterDepth depth i) ∧ (meterDepth depth i).val = i.val + 1 := by
+  unfold meterDepth
+  rw [dite_eq_left h]
+  exact (WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))).choose_spec
+
+def layerSpend (s : LayerCursor T) : OracleLimits :=
+  let k := s.2.2.2
+  if k < depth then
+    unitLimit .scalar + ((meterDepth depth k).val • unitLimit .scalar + unitLimit .scalar)
+  else 0
+
+def layerScalarCount : ℕ → ℕ
+  | 0 => 0
+  | n+1 => layerScalarCount n + (n+3)
+
+def remainingLayers (s : LayerCursor T) : OracleLimits :=
+  (layerScalarCount depth.val - layerScalarCount s.2.2.2.val) • unitLimit .scalar
+
+theorem layerScalarMono : Monotone layerScalarCount :=
+  monotone_nat_of_le_succ fun n => by rw [layerScalarCount]; omega
+
+end
+end v13_kernel

@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+open WhirMultiProof (Quartic quartic header ext)
+open WhirGoldFour (basis)
+open WhirCosetEvaluation (value domain addr)
+open WhirClaimWords (encode)
+
+open WhirNativeFractionExtension (lane project)
+open WhirNativeFractionExtensionCode (code commit fee measure)
+open WhirHonestRootProgram (computed)
+open WhirHonestAdaptivePlan (cost)
+open WhirNativeFractionRootMeter (meter)
+variable (fft : MaskFFT) (b k d : ℕ) (r : U8) (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (a : ℕ → K) (w : World)
+
+open WhirHonestLoop (Run)
+open WhirProofRounds (request)
+open WhirSharedMachine (shared)
+open OracleProgram (Program)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (challenges advance)
+open WhirNativeFractionQuadReplay (resultingRow)
+open WhirHonestChain (Setup state0 row0)
+open WhirOodBinding (put)
+open WhirHonestPostChain (root finalRoot)
+open WhirHonestCompleteResponse (config)
+open WhirLogSelection (Case)
+
+variable (c : Case) (ref : WhirForkPath.Public c.n c.m c.k)
+    (st : Setup) (ctx : st.inst.commitments.ctx = aux)
+local notation "A" => WhirHonestCompleteResponse.config c ref
+
+open WhirNativeFractionExtensionCode (schedules)
+variable {s : State K} {pre : Input} {trials t : ℕ} {ls : SeedLog}
+
+variable {D S : Type} {ops : LiveXof D S} {dom : D} {desc : Array U8 1158#usize}
+    {bill : SenderBill} {before work : ℕ} {p : QuadPacket 2} {q : SumState}
+open WhirSharedSumcheck (State)
+
+def firstTree (st : Setup) (o : WhirHonestExecute.Result 2) :=
+  root st (A).second 1 (folds (List.ofFn (challenges o.2)) (row0 st))
+
+structure FirstRootEvidence (p : QuadPacket 2) (trials : ℕ) (ls : SeedLog)
+    (bill : SenderBill) (before : ℕ) (o : WhirHonestExecute.Result 2) : Prop where
+  checks : ∃ n, QuadReceipt w 0 0 (put (state0 st) (row0 st)) st.pre trials p o ls n
+  tree : ExtensionCommitment fft 13 3 13 1#u8 (by decide) (by decide)
+    (folds (List.ofFn (challenges o.2)) (row0 st)) w p.dst.coeff (firstTree c ref st o)
+  price : PrefixPrice ((bill.join (SenderBill.draws ls)).join (SenderBill.trees w (firstTree c ref st o)))
+    (before + p.dst.trials.val) 411399 153316206 26252608 1542779
+  calls : ((bill.join (SenderBill.draws ls)).join (SenderBill.trees w (firstTree c ref st o))).calls ≤ 416754
+  received : ((bill.join (SenderBill.draws ls)).join (SenderBill.trees w (firstTree c ref st o))).received ≤ 26295448
+
+include ctx in
+theorem firstRoot (h : FirstFoldEvidence ops dom desc w (put (state0 st) (row0 st)) q st.pre
+    trials bill before (some p) ls work) (len : (state0 st).size = 32768) :
+    ∃ o, FirstRootEvidence fft w c ref st p trials ls bill before o := by
+  cases h.trace with
+  | @full p o log n done =>
+    have tree := done.commit1 fft w c ref st ctx len
+    have total : SenderBill.trees w (firstTree c ref st o) = ⟨16383,4439930,1048512,49150⟩ :=
+      tree.price.trans extensionCosts1.2.1
+    refine ⟨o,⟨n,done⟩,tree,(h.full _ rfl).2.2.2.extra total,?_,?_⟩
+    · rw [total]; exact Nat.add_le_add_right h.calls 16383
+    · rw [total]; exact Nat.add_le_add_right h.received 1048512
+
+end
+end v13_kernel

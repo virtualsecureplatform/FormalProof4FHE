@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {T P D Q V B R : Type} {b credit rem : U128}
+    {w u : ServiceWork} {acct next : Account}
+    {small : n ≤ Usize.max} {slots : Fin n → Option (P × Bytes32 × D)}
+
+theorem paidDebits (l : List PaidCall) :
+    2 * paidCounts l .reads + 2 * paidCounts l .registrations +
+      110580000000001 * paidCounts l .submissions = fees l := by
+  induction l with
+  | nil => simp [paidCounts,fees]
+  | cons e l ih =>
+    rw [show paidCounts (e::l) = e.charge + paidCounts l by rfl,
+      show fees (e::l) = e.fee + fees l by rfl]
+    simp only [Pi.add_apply]
+    cases e with
+    | read | register => simp only [PaidCall.charge,PaidCall.fee]; omega
+    | submit m => cases m <;> simp only [PaidCall.charge,PaidCall.fee] <;> omega
+
+theorem paidReadBytes (l : List PaidCall) :
+    paidCounts l .rawInput ≤ paidCounts l .reads * 2^64 ∧
+    paidCounts l .rawOutput ≤ paidCounts l .reads * 2^64 ∧
+    paidCounts l .rawBlocks ≤ paidCounts l .reads * 2^64 := by
+  induction l with
+  | nil => simp [paidCounts]
+  | cons e l ih =>
+    rw [show paidCounts (e::l) = e.charge + paidCounts l by rfl]
+    simp only [Pi.add_apply]
+    cases e with
+    | read x o =>
+      have a := workUsizeSmall x
+      have b := workUsizeSmall o
+      have c : readBlocks x o < 2^64 := by unfold readBlocks; omega
+      simp only [PaidCall.charge]
+      omega
+    | register first => simpa [PaidCall.charge] using ih
+    | submit length => cases length <;> simpa [PaidCall.charge] using ih
+
+theorem FundedPrefix.fits (prefixOk : FundedPrefix b credit w)
+    (installed : w.installations.val ≤ 2^64) : BudgetFits w := by
+  obtain ⟨l,paid,eq⟩ := prefixOk
+  have debit := paidDebits l
+  have raw := paidReadBytes l
+  have max := U128.le_max b
+  rw [← eq] at debit raw
+  simp only [observedWork,volumeNat] at debit raw
+  constructor <;> omega
+
+end
+end v13_kernel

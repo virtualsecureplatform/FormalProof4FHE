@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+variable (d : PolicyData n) (a : Roster n) (cmd : Cmd ServiceRequest)
+
+def remotePlan (k : PeerReply → Roster n → MonitorTree n) : MonitorTree n :=
+  match a i,cmd with
+  | .empty,.Register pair =>
+    openSlot i d.trusted (d.pads i) pair (fun val => k val (Function.update a i (.waiting pair)))
+  | .empty,.Submit _ | .waiting _,.Register _ | .installed _,.Register _ => k invalid a
+  | .waiting _,.Submit _ => k (bit false) a
+  | .installed pair,.Submit req =>
+    .reveal i (decisionView d.trusted pair (d.pads i) d.built d.cpu req) (fun val => k val a)
+
+def localPlan (k : Option ServiceRequest → Roster n → MonitorTree n) : MonitorTree n :=
+  match a i with
+  | .empty | .installed _ => k none a
+  | .waiting pair =>
+    .reveal i (deliveryView d.trusted pair (d.pads i)) (fun val =>
+      k (d.resume pair (replyBytes val)) (Function.update a i (.installed pair)))
+
+def observeAction (op : HostAction S) (next : S → Roster n → MonitorTree n) : MonitorTree n :=
+  match op with
+  | .client .halt => .done
+  | .client (.ask msg size k) => raw d.fit (octets msg.val) 0 size.val (fun val => next (k val) a)
+  | .client (.execute idx act k) =>
+    if h : idx.val < n then remotePlan ⟨idx.val,h⟩ d a (clientCommand act) (fun val => next (k val))
+    else .done
+  | .prepare idx k =>
+    if h : idx.val < n then localPlan ⟨idx.val,h⟩ d a (fun val => next (k val))
+    else next (k none) a
+
+def monitor (host : S → HostAction S) : ℕ → S → Roster n → MonitorTree n
+  | 0,_,_ => .done
+  | count+1,state,log => observeAction d log (host state) (monitor host count)
+
+def ServiceConfig.coveredBy (g : MonitorTree n) :=
+  safe (outside c.fit v c.x.2) (session c.fit c.x) (unused (roster z)) g (b.val / 2)
+
+end
+end v13_kernel

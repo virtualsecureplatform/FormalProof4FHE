@@ -1,0 +1,184 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open NativeFieldRepresentation (GoldWord goldValue)
+open NativeGoldCoefficientsQuery (Pair)
+open NativeGoldPackedMeaning (pairValue)
+open WhirJointSource (Values)
+noncomputable section
+
+private def rawLane (x : Goldilocks) : GoldWord :=
+  ⟨x.val,x.val_lt.trans (by decide +kernel)⟩
+
+private theorem rawLaneValue (x : Goldilocks) : goldValue (rawLane x) = x :=
+  ZMod.natCast_zmod_val x
+
+def laneMatrix (m : WhirLiftSource.Mat 0) : NativeGoldMatrix.Matrix :=
+  ⟨4,List.ofFn fun j : Fin 16 =>
+    rawLane (m ⟨j.val / 4,by change j.val / 4 < 4; omega⟩ ⟨j.val % 4,by omega⟩)⟩
+
+private theorem laneMatrixValid (m : WhirLiftSource.Mat 0) :
+    NativeGoldMatrix.validate (laneMatrix m) 4 = true :=
+  (NativeGoldMatrix.validate_iff _ _).mpr ⟨by decide,rfl,by decide,List.length_ofFn⟩
+
+private theorem laneMatrixValue (m : WhirLiftSource.Mat 0) :
+    NativeGoldMatrixWeights.value 4 (laneMatrix m) = m := by
+  ext i j
+  have lt : i.val * 4 + j.val < 16 := by omega
+  simp only [NativeGoldMatrixWeights.value,laneMatrix,List.getElem?_ofFn,dite_eq_left lt,
+    Option.getD_some,rawLaneValue]
+  congr 1 <;> apply Fin.ext <;> dsimp only <;> omega
+
+def lanePairs (q : WhirStageRows.Query 0) : List Pair :=
+  q.xs.map fun p => ⟨laneMatrix (p false),laneMatrix (p true)⟩
+
+theorem lanePairsValid (q : WhirStageRows.Query 0) :
+    NativeGoldMatrixWeights.QueryValid 4 (lanePairs q) := by
+  intro p hp
+  obtain ⟨f,_,rfl⟩ := List.mem_map.mp hp
+  exact ⟨laneMatrixValid _,laneMatrixValid _⟩
+
+theorem lanePairsValue (q : WhirStageRows.Query 0) :
+    (lanePairs q).map (pairValue 4) = q.xs := by
+  rw [lanePairs,List.map_map]
+  apply Eq.trans _ (List.map_id q.xs)
+  apply List.map_congr_left
+  intro p _
+  funext b
+  cases b <;> exact laneMatrixValue _
+
+private theorem packedLoopTotal (t : NativeGoldPackedFold.Table) (ps : List Pair)
+    (valid : NativeGoldPackedFold.validate t = true) (arity : ps.length = t.numVars)
+    (query : NativeGoldMatrixWeights.QueryValid t.width ps) :
+    ∃ z, NativeGoldPackedFold.loop t ps = some z := by
+  induction ps generalizing t with
+  | nil => exact ⟨t,rfl⟩
+  | cons p ps ih =>
+    obtain ⟨zero,one⟩ := query p List.mem_cons_self
+    have step := NativeGoldPackedFold.fold_success t p valid zero one
+      (by rw [List.length_cons] at arity; omega)
+    obtain ⟨good,smaller,width⟩ := NativeGoldPackedFold.fold_spec _ _ _ step
+    obtain ⟨z,last⟩ := ih _ good (by rw [List.length_cons] at arity; omega) (by
+      rw [width]
+      exact fun u hu => query u (List.mem_cons_of_mem p hu))
+    exact ⟨z,by rw [NativeGoldPackedFold.loop,step,Option.bind_some,last]⟩
+
+variable {r : ℕ} (q : WhirStageRows.Query 0) (src : Values r)
+
+def laneTable (i : Fin r) : NativeGoldPackedFold.Table :=
+  ⟨(lanePairs q).length,4,List.ofFn fun j : Fin (2^q.xs.length * 4) => rawLane (src i j.val)⟩
+
+theorem laneTableValid (i : Fin r) : NativeGoldPackedFold.validate (laneTable q src i) = true := by
+  have size : 2^q.xs.length * 4 ≤ 2^18 := q.fit
+  have bound : q.xs.length < 64 := by
+    by_contra! h
+    have p := Nat.pow_le_pow_right (by decide : 0 < 2) h
+    omega
+  apply (NativeGoldPackedFold.validate_iff _).mpr
+  simp only [laneTable,lanePairs,List.length_map,List.length_ofFn]
+  exact ⟨bound,by decide,by omega,trivial⟩
+
+theorem laneEvaluation (i : Fin r) :
+    ∃ words, NativeGoldPackedFold.evaluate (laneTable q src i) (lanePairs q) = some words ∧
+      words.map goldValue = List.ofFn (FlatMatrixFold.foldAll q.xs
+        (fun cell lane => src i (cell.val*4 + lane.val))) := by
+  have valid := laneTableValid q src i
+  obtain ⟨z,last⟩ := packedLoopTotal _ _ valid rfl (lanePairsValid q)
+  have run : NativeGoldPackedFold.evaluate (laneTable q src i) (lanePairs q) = some z.values := by
+    simp only [NativeGoldPackedFold.evaluate,valid,show (lanePairs q).length =
+      (laneTable q src i).numVars from rfl,decide_true,Bool.true_and,ite_true,last,Option.map_some]
+  refine ⟨_,run,?_⟩
+  have h := NativeGoldPackedMeaning.evaluate_value 4 (lanePairs q) (laneTable q src i).values
+    z.values (lanePairsValid q) run
+  rw [lanePairsValue] at h
+  rw [h]
+  congr 2
+  funext cell lane
+  have laneLt : lane.val < 4 := lane.isLt
+  have lt : cell.val * 4 + lane.val < 2^q.xs.length * 4 := by omega
+  simp only [NativeGoldPackedMeaning.value,laneTable,List.getElem?_ofFn,dite_eq_left lt,
+    Option.getD_some,rawLaneValue]
+
+variable {N : Usize}
+
+/-- Match the four raw results of each checked evaluation in row-major order. -/
+def PackedLanes (folded : Array U64 N) : Prop :=
+  ∀ i : Fin r, NativeGoldPackedFold.evaluate (laneTable q src i) (lanePairs q) =
+    some (List.ofFn fun k : Fin 4 => (laneAt folded (i.val*4+k.val)).bv.toFin)
+
+theorem packedLanesCorrect (folded : Array U64 N) (h : PackedLanes q src folded) :
+    FoldedLanes q src folded := by
+  intro i k
+  obtain ⟨words,run,eq⟩ := laneEvaluation q src i
+  rw [Option.some.inj (run.symm.trans (h i)),List.map_ofFn] at eq
+  exact congrFun (List.ofFn_injective eq) k
+
+private def laneWord (x : GoldWord) : U64 := U64.ofNatCore x.val x.isLt
+
+private theorem laneWordExact (x : GoldWord) : (laneWord x).bv.toFin = x := by
+  apply Fin.ext
+  change (laneWord x).val = x.val
+  rw [laneWord,U64.ofNatCore_val_eq]
+
+theorem packedLanesExist (size : N.val = r*4) : ∃ folded : Array U64 N, PackedLanes q src folded := by
+  choose words eval _ using laneEvaluation q src
+  let get := fun j : Fin N.val =>
+    let pos : Fin r × Fin 4 := finProdFinEquiv.symm (Fin.cast size j)
+    laneWord ((words pos.1)[pos.2.val]?.getD 0)
+  let folded : Array U64 N := ⟨List.ofFn get,List.length_ofFn⟩
+  refine ⟨folded,?_⟩
+  intro i
+  have len : (words i).length = 4 := NativeGoldPackedFold.evaluate_length _ _ _ (eval i)
+  rw [eval i]
+  congr 1
+  apply List.ext_getElem
+  · rw [len,List.length_ofFn]
+  intro j hj _
+  have lt : i.val*4+j < N.val := by omega
+  have pos : Fin.cast size ⟨i.val*4+j,lt⟩ = finProdFinEquiv (i,(⟨j,by omega⟩ : Fin 4)) := by
+    apply Fin.ext
+    change i.val*4+j = j+4*i.val
+    omega
+  rw [List.getElem_ofFn]
+  change _ = (((List.ofFn get)[i.val*4+j]?.getD 0#u64).bv.toFin)
+  simp only [List.getElem?_ofFn,dite_eq_left lt,Option.getD_some,get,pos,
+    Equiv.symm_apply_apply,laneWordExact,List.getElem?_eq_getElem hj]
+
+theorem packedRotationReplay (q : WhirStageRows.Query 0) (src : Values 186)
+    (mem : WhirOtp.Memory) (folded pads : Array U64 744#usize)
+    (rows : PackedLanes q src folded) (otp : StagePads WhirHonestNativeBook.left mem pads) :
+    NativeReplay WhirHonestNativeBook.left q src mem (masked_rotation_stage folded pads) 263689 :=
+  (maskedRotationReplay q src mem folded pads (packedLanesCorrect q src folded rows) otp).1
+
+theorem packedSwitchingReplay (q : WhirStageRows.Query 0) (src : Values 25)
+    (mem : WhirOtp.Memory) (folded pads : Array U64 100#usize)
+    (rows : PackedLanes q src folded) (otp : StagePads WhirHonestNativeBook.right mem pads) :
+    NativeReplay WhirHonestNativeBook.right q src mem (masked_switching_stage folded pads) 40219 :=
+  (maskedSwitchingReplay q src mem folded pads (packedLanesCorrect q src folded rows) otp).1
+
+def padWords (a : WhirHonestNativeBook.Allocation r) (mem : WhirOtp.Memory) (N : Usize) :
+    Array U64 N :=
+  ⟨List.ofFn fun j : Fin N.val => laneWord (rawLane (mem (a.off+j.val))),List.length_ofFn⟩
+
+theorem padWordsExact (a : WhirHonestNativeBook.Allocation r) (mem : WhirOtp.Memory) (N : Usize) :
+    StagePads a mem (padWords a mem N) := by
+  intro j hj
+  simp only [laneAt,padWords,List.getElem?_ofFn,dite_eq_left hj,Option.getD_some,
+    laneField,laneWord,U64.ofNatCore_val_eq,rawLane,ZMod.natCast_zmod_val]
+
+theorem rotationInputs (q : WhirStageRows.Query 0) (src : Values 186) (mem : WhirOtp.Memory) :
+    ∃ folded : Array U64 744#usize, PackedLanes q src folded ∧
+      NativeReplay WhirHonestNativeBook.left q src mem (masked_rotation_stage folded
+        (padWords WhirHonestNativeBook.left mem _)) 263689 := by
+  obtain ⟨folded,h⟩ := packedLanesExist q src (N := 744#usize) rfl
+  exact ⟨folded,h,packedRotationReplay q src mem folded _ h (padWordsExact _ _ _)⟩
+
+theorem switchingInputs (q : WhirStageRows.Query 0) (src : Values 25) (mem : WhirOtp.Memory) :
+    ∃ folded : Array U64 100#usize, PackedLanes q src folded ∧
+      NativeReplay WhirHonestNativeBook.right q src mem (masked_switching_stage folded
+        (padWords WhirHonestNativeBook.right mem _)) 40219 := by
+  obtain ⟨folded,h⟩ := packedLanesExist q src (N := 100#usize) rfl
+  exact ⟨folded,h,packedSwitchingReplay q src mem folded _ h (padWordsExact _ _ _)⟩
+
+end
+end v13_kernel

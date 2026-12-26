@@ -77,7 +77,7 @@ theorem erase_compile {A : Type} (ledger : Ledger) (program : OracleProgram.Prog
       rw [project_prepend,ih]
   | hash input next ih =>
     simp only [compile,NativeLazyProgram.compile,StateT.run_bind,StateT.run_get,pure_bind,
-      StateT.run_liftM,simulateQ_bind,simulateQ_map,simulateQ_spec_query,NativeDirectRootFreeze.erase,
+      StateT.run_liftM,simulateQ_bind,simulateQ_map,simulateQ_spec_query,
       StateT.run_map,map_bind]
     apply bind_congr
     intro answer

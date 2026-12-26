@@ -1,0 +1,31 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+structure ForkSpec {D : Type} (ops : ForkOracle D) (d : D) (w : World) : Prop where
+  read (input : Slice U8) : ∃ out, ops.read64 d input = ok out ∧
+    octets out.val = bytes w (octets input.val) 0 64
+  start (input : Slice U8) : ops.start d input = ok ()
+
+private theorem forkBlock {N : Usize} (v : Vec U8) (x : Array U8 N)
+    (fit : v.val.length + N.val ≤ Usize.max) :
+    ∃ out, emit_block v x = ok out ∧ octets out.val = octets v.val ++ octets x.val ∧
+      out.val.length = v.val.length + N.val := by
+  obtain ⟨out,run,h⟩ := (emitBlockExact x).2 v fit
+  have len := congrArg List.length h
+  simp only [octets,List.length_map,List.length_append,Array.length_eq] at len
+  exact ⟨out,run,h,len⟩
+
+def forkAbsorb : Observation → ℕ
+  | .start msg => msg.length
+  | _ => 0
+
+end
+end v13_kernel

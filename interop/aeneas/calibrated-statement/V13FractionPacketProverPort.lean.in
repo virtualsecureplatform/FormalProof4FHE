@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (op : HostAction S) (fuel : ℕ) (state : S) (s : OwnedService T)
+    (initial : T) (entropy : List Bytes32) (balance : U128)
+    (width : Usize) (policy : Option U64)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "Driver" => ProvingKey Unit R Pair Packet ServiceRequest LocalJob
+
+
+local notation "Raw" => Client (List Bytes32) retained.Pair Packet
+local notation "Key" => ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (spec : SpongeSpec ops c.x.2)
+local notation "Publishing" => ServiceConfig.retainedKey tmp dst m c ops spec
+local notation "Actual" => ServiceConfig.recordKey tmp dst m c ops spec
+
+variable (key : ProvingKey Unit R retained.Pair Packet WireRequest StoredRecord)
+    (j : Usize) (client : Client (List Bytes32) retained.Pair Packet)
+    (cache : Prepared StoredRecord) (seed : R) (bank : Slice R)
+abbrev ArrayKey (R : Type) :=
+  ProvingKey Unit R retained.Pair PacketWords WireRequest StoredRecord
+
+def packetProvingKey : ArrayKey R where
+  produce u r i p s d := key.produce u r i p s (viewPacket d)
+
+theorem packetProvingKeyExact : PacketKey rawPacket key (packetProvingKey key) := by
+  intro k t i p s d
+  simp only [singleInstaller,packetProvingKey,rawPacketExact]
+
+abbrev ArrayPort (T : Type) := Prepared StoredRecord → ArrayClient →
+  Usize → T → Result ((Option WireRequest × T) × Prepared StoredRecord)
+
+def ArrayPort.Refines (arr : ArrayPort T) (port : DirectPort T) : Prop :=
+  ∀ a b i t, arr a (packetClient rawPacket b) i t = port a b i t
+
+def serialArrays (q : ArrayKey R) : ArrayPort R :=
+  fun a b i r => Prepared.serial q a b i () r
+
+def indexedArrays (q : ArrayKey R) : ArrayPort (Slice R) :=
+  fun a b i v => Prepared.bank (control.callerBank R) q a b i () v
+
+theorem serialArraysExact :
+    ArrayPort.Refines (serialArrays (packetProvingKey key)) (serialRecords key) :=
+  fun a b i r => (packetProvingKeyExact key).serialEntry rawPacket i b a () r
+
+theorem indexedArraysExact :
+    ArrayPort.Refines (indexedArrays (packetProvingKey key)) (indexedRecords key) :=
+  fun a b i r => (packetProvingKeyExact key).bankEntry rawPacket i b a () r
+end
+end v13_kernel

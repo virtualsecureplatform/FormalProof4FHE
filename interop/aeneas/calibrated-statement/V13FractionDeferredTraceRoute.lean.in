@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open control (Capped ProofCoins Installer)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {K R : Type} [DecidableEq K] (m : lanes.PrivateWords R) (which : Fin n → K)
+    (initial : K → R) (events : List (Sum Pair (LocalTry n)))
+    {jobs : List (LocalTry n)} {chunks : List (K × List PrivateChunk)} {finish : K → R}
+local notation "Work" => Sum Pair (LocalTry n)
+
+/-- A fresh registration always evaluates. A paid attempt evaluates
+only after all nine private buffers have been sampled. -/
+def pbsSelection (start : K → R) : Work → (K → R) × List Pair
+  | .inl p => (start,[p])
+  | .inr j =>
+    let k := which j.index
+    match control.proof_buffers (wordSource m) (start k) with
+    | .ok (some _,next) => (Function.update start k next,[j.pair])
+    | .ok (none,next) => (Function.update start k next,[])
+    | _ => (start,[])
+
+def selectedInput (s : (K → R) × List Pair) (op : Work) :=
+  let x := pbsSelection m which s.1 op
+  (x.1,s.2 ++ x.2)
+
+def pbsSchedule := events.foldl (selectedInput m which) (initial,[])
+
+def localSchedule (js : List (LocalTry n)) :=
+  pbsSchedule m which initial (js.map Sum.inr)
+
+theorem pbsScheduleStep (op : Work) :
+    pbsSchedule m which initial (events ++ [op]) =
+      selectedInput m which (pbsSchedule m which initial events) op := by
+  simp only [pbsSchedule,List.foldl_append,List.foldl_cons,List.foldl_nil]
+
+theorem pbsSelectionSubset (op : Work) :
+    (pbsSelection m which initial op).2.Sublist [evaluationInput op] := by
+  cases op with
+  | inl => exact List.Sublist.refl _
+  | inr j =>
+    simp only [pbsSelection,evaluationInput]
+    split <;> simp
+end
+end v13_kernel

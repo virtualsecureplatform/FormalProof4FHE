@@ -87,6 +87,8 @@ theorem common_matching (j : Edge k) (L : Edges) (Y : Table) (v : Secret k)
   rw [common_average,← Finset.expect_const hn (edgePrice k)]
   exact Finset.expect_le_expect fun l hl ↦ critical_difference k j L Y v g hc l (hB hl)
 
+attribute [local irreducible] strideHit mixedHit commonDifference
+
 theorem circular_of_common_difference (hl : Hard dimension)
     (h : ∀ J : Polynomial ℕ, ∀ᶠ i in atTop, ∀ j : Edge i, ∃ v : Secret i,
       ∀ (g : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool)

@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+def fracBlend {n : ℕ} (a b : Fin n → K) (x : K) : Fin n → K :=
+  fun j => a j + x*(b j - a j)
+
+theorem fracBlendLeaf (a b : Fin 2 → K) (x : K) :
+    fracLeaf (fracBlend a b x) = WhirNativeFractionPoints.interpolate (fracLeaf a) (fracLeaf b) x := by
+  funext i
+  fin_cases i <;> simp [fracLeaf,fracBlend,WhirNativeFractionPoints.interpolate]
+
+def fracBindBody (count : Usize) (x : Four) (st : Slice Square × Usize) :=
+  lanes.fractions.bind_loop.body count x st.1 st.2
+
+theorem fractionBindExact (rows : Slice Square) (count : Usize) (f : ℕ → Msg) (x : K)
+    (rep : WriterSlice rows (2*count.val) (sentWords ∘ f)) :
+    ∃ out, lanes.fractions.bind rows count (bankCell x) = ok out ∧
+      WriterLoop (fracBindBody count (bankCell x)) (rows,0#usize) out count.val ∧
+      out.val.length = rows.val.length ∧ WriterSlice out count.val
+        (fun j => sentWords (fracBlend (f (2*j)) (f (2*j+1)) x)) := by
+  obtain ⟨out,path,len,post⟩ := fracInPlace (fracBindBody count (bankCell x)) count.val
+    (sentWords ∘ f) (fun j => sentWords (fracBlend (f (2*j)) (f (2*j+1)) x))
+    (by
+      intro a b i j u v lt eu lo ev hi put add
+      simp only [fracBindBody,lanes.fractions.bind_loop.body,
+        ite_eq_left (show i < count from lt),eu,lo,ev,hi,Function.comp_apply,bind_tc_ok,
+        gateLineExact,read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,
+    read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,sentRead,add]
+      erw [put]
+      rfl)
+    (by
+      intro a i eq
+      have stop : ¬ i < count := by change ¬ i.val < count.val; omega
+      simp only [fracBindBody,lanes.fractions.bind_loop.body,ite_eq_right stop])
+    rows 0#usize (by rw [fracMixedZero]; exact rep) (Nat.zero_le _)
+  exact ⟨out,path.run,path,len,post⟩
+
+theorem fractionBindFinal (rows : Slice Square) (x : Four) :
+    lanes.fractions.bind rows 0#usize x = ok rows ∧
+    WriterLoop (fracBindBody 0#usize x) (rows,0#usize) rows 0 := by
+  have path : WriterLoop (fracBindBody 0#usize x) (rows,0#usize) rows 0 :=
+    .stop (by simp only [fracBindBody,lanes.fractions.bind_loop.body,lt_self_iff_false,ite_false])
+  exact ⟨path.run,path⟩
+
+def fracBindLeafBody (count : Usize) (x : Four) (st : Slice FracPair × Usize) :=
+  lanes.fractions.bind_leaf_loop.body count x st.1 st.2
+
+theorem fractionBindLeafExact (rows : Slice FracPair) (count : Usize) (f : ℕ → Fin 2 → K) (x : K)
+    (rep : WriterSlice rows (2*count.val) (fracPair ∘ f)) :
+    ∃ out, lanes.fractions.bind_leaf rows count (bankCell x) = ok out ∧
+      WriterLoop (fracBindLeafBody count (bankCell x)) (rows,0#usize) out count.val ∧
+      out.val.length = rows.val.length ∧ WriterSlice out count.val
+        (fun j => fracPair (fracBlend (f (2*j)) (f (2*j+1)) x)) := by
+  obtain ⟨out,path,len,post⟩ := fracInPlace (fracBindLeafBody count (bankCell x)) count.val
+    (fracPair ∘ f) (fun j => fracPair (fracBlend (f (2*j)) (f (2*j+1)) x))
+    (by
+      intro a b i j u v lt eu lo ev hi put add
+      simp only [fracBindLeafBody,lanes.fractions.bind_leaf_loop.body,
+        ite_eq_left (show i < count from lt),eu,lo,ev,hi,Function.comp_apply,bind_tc_ok,
+        fracPair,gateLineExact,add]
+      erw [put]
+      rfl)
+    (by
+      intro a i eq
+      have stop : ¬ i < count := by change ¬ i.val < count.val; omega
+      simp only [fracBindLeafBody,lanes.fractions.bind_leaf_loop.body,ite_eq_right stop])
+    rows 0#usize (by rw [fracMixedZero]; exact rep) (Nat.zero_le _)
+  exact ⟨out,path.run,path,len,post⟩
+
+theorem fractionBindLeafFinal (rows : Slice FracPair) (x : Four) :
+    lanes.fractions.bind_leaf rows 0#usize x = ok rows ∧
+    WriterLoop (fracBindLeafBody 0#usize x) (rows,0#usize) rows 0 := by
+  have path : WriterLoop (fracBindLeafBody 0#usize x) (rows,0#usize) rows 0 :=
+    .stop (by simp only [fracBindLeafBody,lanes.fractions.bind_leaf_loop.body,lt_self_iff_false,ite_false])
+  exact ⟨path.run,path⟩
+
+end
+end v13_kernel

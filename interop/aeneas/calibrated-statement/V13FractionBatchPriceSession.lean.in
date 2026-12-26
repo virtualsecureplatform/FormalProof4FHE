@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open resources (CappedResources ResourceWeights WeightedCost)
+open traffic (Measurement Transfers SessionCost)
+open work (ServiceWork RemoteWork)
+open lift_budget
+noncomputable section
+
+variable {receipt : Measurement} {payload : Transfers} (advice : Slice U8)
+    {snapshot : CappedResources} {rates : ResourceWeights} {base : ℕ}
+    {w : ServiceWork} {events : List PayloadStep}
+    {T : Type} {start finish : Device T}
+structure BatchSessionPrice (advice : Slice U8) (receipt : Measurement)
+    (events : List PayloadStep) (snapshot : CappedResources) (rates : ResourceWeights)
+    (quote : SessionCost) : Prop where
+  issued : batch_price.session receipt snapshot rates advice = ok (some quote)
+  controller : quote.controller.units = batchControllerCost advice receipt events
+  reserve : quote.service.units = snapshot.counts.price rates
+  total : quote.total.units = quote.controller.units + quote.service.units
+  fits : quote.total.units < 2^231
+  covers : ∀ actual, snapshot.counts.Covers actual →
+    quote.controller.units + actual.price rates ≤ quote.total.units
+
+variable {budget : U128} {quote : SessionCost}
+
+theorem PricedSession.batch
+    (paid : PricedSession advice 0#u128 snapshot rates base w receipt events quote)
+    (cal : CalibratedMeasurement advice base w snapshot.remote receipt events)
+    (path : BilledTrace budget start finish receipt events)
+    (available : LengthsAvailable events) :
+    ∃! price, BatchSessionPrice advice receipt events snapshot rates price := by
+  obtain ⟨bytes,yes,_,rx⟩ := (payloadReport _ _ path.traffic.units).2 available
+  obtain ⟨extra,⟨reserve,eq,small⟩,_⟩ := batchReserveExact yes (rx.trans_lt path.traffic.received)
+  have full := paid.fits
+  have exactSum := paid.exactTotal
+  obtain ⟨controller,add,amount⟩ := wideCheckedSum quote.controller extra (by omega)
+  obtain ⟨total,final,sum⟩ := wideCheckedSum controller quote.service (by omega)
+  let price := {quote with controller,total}
+  have issued : batch_price.session receipt snapshot rates advice = ok (some price) := by
+    simp only [batch_price.session,paid.issued,bind_tc_ok,reserve,add,final,price]
+  refine ⟨price,⟨issued,?_,paid.reserve,sum,?_,?_⟩,
+    fun _ h => Option.some.inj (Result.ok.inj (h.issued.symm.trans issued))⟩
+  · change controller.units = _
+    have baseCost := paid.controller
+    have tx := cal.volume
+    have steps := path.spent
+    rw [cal.basePrice,measurementExtra,cal.prepaid] at baseCost
+    rw [amount,eq,rx,batchControllerCost]
+    have zero : (0#u128).val = 0 := rfl
+    omega
+  · change total.units < _
+    omega
+  intro actual valid
+  have under := paid.covers actual valid
+  change controller.units + actual.price rates ≤ total.units
+  omega
+end
+end v13_kernel

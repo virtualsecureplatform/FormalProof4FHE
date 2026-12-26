@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+variable (ready : RoundInputs p src)
+
+open WhirGroundQueries (answer)
+
+theorem uniqueDraw {A : Type} {u : WhirForkExecution.Check A} {y : Option A}
+    {ls : SeedLog} (run : SeedRun w u y ls) : WhirGroundQueries.answer u w = y := congrArg Prod.fst run
+
+include backend model ready in
+theorem runRoundOnSuccess (good : WhirHonestMining.Good 18 267 w)
+    {res : WhirHonestStage.Result k} (hit : WhirGroundQueries.answer ProgramAt w = some res) :
+    ∃ y : RoundResult e p w src, y.res = res := by
+  rcases runRound e p w src backend model ready with ⟨_,stop⟩ | done
+  · rcases stop.reason e p w src model with ⟨ls,h⟩ | failed
+    · have eq := uniqueDraw w h
+      rw [hit] at eq
+      contradiction
+    exact False.elim (failed good)
+  obtain ⟨y⟩ := done
+  obtain ⟨ls,h⟩ := y.sender e p w src
+  have eq := uniqueDraw w (u := ProgramAt) (y := some y.res) (ls := ls) h
+  exact ⟨y,Option.some.inj (eq.symm.trans hit)⟩
+
+end
+end v13_kernel

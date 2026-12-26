@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+include spec matchPort in
+theorem ServiceConfig.runArraysExact (p : ArrayMachine S Q A) :
+    c.runArrays ops key state limit budget prover entropy balance width arr p =
+      carryResult (mapRun DirectService.arrays)
+        (c.runRust ops port key state limit budget prover entropy balance width p.view) := by
+  unfold runArrays runRust
+  apply carrySame
+  intro cache
+  refine carryBind (packetClientNew (P := retained.Pair) rawPacket width balance entropy) ?_
+  intro client
+  exact (c.arrayIssueExact ops spec port arr matchPort p).run key state budget
+    p.code p.read _ _ _ ⟨client,cache,prover⟩
+
+theorem restoreClient {D E R P : Type} (a : D → E) (b : E → D)
+    (inv : Function.LeftInverse b a) (v : Client R P D) :
+    packetClient b (packetClient a v) = v := by
+  obtain ⟨r,z,t⟩ := v
+  suffices h : (packetClient b (packetClient a (Client.mk r z t))).slots = z by
+    exact congrArg (fun v => Client.mk r v t) h
+  apply Subtype.ext
+  change (z.val.map (packetCell a)).map (packetCell b) = z.val
+  rw [List.map_map]
+  have e : packetCell b ∘ (packetCell (P := P) a) = id := by
+    funext w
+    rcases w with _|⟨_,_,d⟩
+    · rfl
+    simp only [Function.comp_apply,packetCell,Option.map_some,inv d,id_eq]
+  rw [e,List.map_id]
+
+def ArrayService.restore (s : ArrayService T) : DirectService T :=
+  ⟨packetClient viewPacket s.client,s.cache,s.prover⟩
+
+theorem DirectService.arrayRestore (s : DirectService T) : s.arrays.restore = s := by
+  simp only [DirectService.arrays,ArrayService.restore,restoreClient _ _ rawPacketExact]
+
+theorem ArrayService.restoreArray (s : ArrayService T) : s.restore.arrays = s := by
+  simp only [DirectService.arrays,ArrayService.restore,restoreClient _ _ viewPacketExact]
+end
+end v13_kernel

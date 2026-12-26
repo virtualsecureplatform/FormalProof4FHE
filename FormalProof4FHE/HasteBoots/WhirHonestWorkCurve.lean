@@ -34,14 +34,14 @@ theorem linear (x d : ℝ) (hx : 0 ≤ x) (upper : x ≤ 101/100) (hd : 0 ≤ d)
 
 variable {S A : Type} (step : S → OracleMachine.Command S A) (s : S)
 
-private theorem prob (q : ℕ) (hi : q ≤ 2^128 + 2^48) :
+private theorem prob (q : ℕ) (hi : q ≤ 2^128 + 2^120) :
     (law (failure step s q)).toReal ≤ curve (q / 2^128) (1 / 2^128) := by
   induction q with
   | zero => simp [WhirHonestWorkSeed.failure,curve]
   | succ q ih =>
     have le : (q : ℝ) / 2^128 + 1 / 2^128 ≤ 101/100 := by
       rw [← add_div,div_le_iff₀ (by positivity)]
-      have : (q : ℝ) + 1 ≤ 2^128 + 2^48 := by exact_mod_cast hi
+      have : (q : ℝ) + 1 ≤ 2^128 + 2^120 := by exact_mod_cast hi
       linarith
     have a := stepBound _ _ _ (by positivity) (by positivity) le (by norm_num)
       (ih (Nat.le_of_succ_le hi))
@@ -57,7 +57,7 @@ private theorem prob (q : ℕ) (hi : q ≤ 2^128 + 2^48) :
     refine h.trans (le_of_eq ?_ |>.trans a)
     ring
 
-theorem bounded (q : ℕ) (hi : q ≤ 2^128 + 2^48) :
+theorem bounded (q : ℕ) (hi : q ≤ 2^128 + 2^120) :
     law (WhirSeedPrefix.bad step s q 32) ≤ (q : ENNReal) / 2^128 * (4 / 5) := by
   refine (measure_mono (cover step s q)).trans ?_
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
@@ -65,7 +65,7 @@ theorem bounded (q : ℕ) (hi : q ≤ 2^128 + 2^48) :
     ENNReal.toReal_ofNat]
   refine (prob step s q hi).trans (linear _ _ (by positivity) ?_ (by positivity) (by norm_num))
   rw [div_le_iff₀ (by positivity)]
-  have : (q : ℝ) ≤ 2^128 + 2^48 := by exact_mod_cast hi
+  have : (q : ℝ) ≤ 2^128 + 2^120 := by exact_mod_cast hi
   linarith
 
 end

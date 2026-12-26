@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+variable {budget : ℕ}
+theorem alphaContinues {n : Usize} {p : QuadCells} {post : Vec U8} {a : Four}
+    {used : Usize} {o : SumStep}
+    (eq : afterAlpha src n p post a used = ok (some o)) : o.state.post = post := by
+  unfold afterAlpha at eq
+  obtain ⟨⟨ok₁,c₁⟩,_,eq⟩ := (returnedBind ..).mp eq
+  dsimp only at eq
+  split at eq
+  · cases eq
+  obtain ⟨⟨ok₂,c₂⟩,_,eq⟩ := (returnedBind ..).mp eq
+  dsimp only at eq
+  split at eq
+  · cases eq
+  obtain ⟨total,_,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨claim,_,eq⟩ := (returnedBind ..).mp eq
+  cases eq
+  rfl
+
+theorem inputRound (small : src.post.val.length + 1479 ≤ budget) :
+    InputSpec (chargedSumStep eng src r j) budget
+      (OnValue (fun o => o.state.post.val.length = src.post.val.length + 1479)) := by
+  unfold chargedSumStep
+  apply InputSpec.after
+  intro n _
+  apply InputSpec.tryThen
+  intro msg _
+  apply InputSpec.last (inputAlpha _ _ _ _ _ _ _ _ _ small)
+  rintro ⟨post,x,used⟩ _ h out eq
+  rw [alphaContinues src eq]
+  exact h
+end
+end v13_kernel

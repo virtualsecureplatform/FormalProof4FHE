@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateLayout (Circuit)
+open WhirConcreteV13Profile (aux profile)
+open WhirForkPath (Public)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (Wire)
+open WhirHonestLayout (standalone)
+open WhirHonestAdaptivePlan (value)
+open WhirHonestParentReplay (respond)
+open WhirHonestParentPrice (bound)
+open WhirHonestNativeMaskMint (verified)
+open WhirHonestCompleteResponse (config rows)
+open WhirSharedMachine (shared)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirHonestFourRoots (Roots)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestChain (Nonces)
+open WhirLogSelection (Case)
+
+theorem acceptWithAngles (u : WhirConcreteV13Protocol.Pair) (par : Parent) (r : ForkFinish)
+    (bl dr : Four) (pkt : body.Body) (w : World) (pub : Public equations gates 11)
+    (run : PbsAngles → Result (Option WhirReport))
+    (ready : ∃ angle, ledger_angles (pack u) = ok angle ∧
+      Aligned w (installedResponse par r bl dr pkt pub bound) (run angle)
+        (reportRead par bl dr pkt) responseCap)
+    (yes : ∃ result, value (installedResponse par r bl dr pkt pub bound) w =
+      some (par,bodyWire pkt (linearClaims bl dr),result)) :
+    ∃ angle, ledger_angles (pack u) = ok angle ∧
+      AcceptedReport w (installedResponse par r bl dr pkt pub bound) (run angle) := by
+  obtain ⟨angle,ok,run⟩ := ready
+  exact ⟨angle,ok,acceptedReport run yes⟩
+
+end
+end v13_kernel

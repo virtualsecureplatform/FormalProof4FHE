@@ -79,6 +79,11 @@ theorem monotone (hm : m ≤ r) : localSpace e m s ≤ localSpace e r s := by
 
 open Security RecursiveQuadraticParameters GSWQuadraticPreimageParameters Extrapolate
 
+private theorem project_mem {I : Type} [Fintype I]
+    (U : Submodule ℝ (EuclideanSpace ℝ I)) (x : EuclideanSpace ℝ I) (hx : x ∈ U) :
+    project U x = x :=
+  congrArg Subtype.val (Submodule.orthogonalProjectionOnto_mem_subspace_eq_self (⟨x,hx⟩ : U))
+
 theorem of_local {b : ℕ → ℕ} (h : ∀ k, b k ≤ dimension k) (D : ∀ k, ViewObserver k)
     (hc : negligible (fun k ↦ ENNReal.ofReal (doubleCost h D k))) (t : ℕ)
     (hl : ∀ᶠ k in Filter.atTop, ∀ s ρ,
@@ -92,8 +97,7 @@ theorem of_local {b : ℕ → ℕ} (h : ∀ k, b k ≤ dimension k) (D : ∀ k, 
   let U := localSpace (Prefix.splitAt (h k)) (cutoff h D k)
   let X := row (fresh k) (native k) (publicSamples k) (D k) (Prefix.splitAt (h k))
   have he (s ρ) : project (U s) (X s ρ) = X s ρ :=
-    congrArg Subtype.val (Submodule.orthogonalProjectionOnto_mem_subspace_eq_self
-      (⟨_,monotone _ _ ht (hk s ρ)⟩ : U s))
+    project_mem (U s) (X s ρ) (monotone (Prefix.splitAt (h k)) s ht (hk s ρ))
   have hz : high h D k = 0 := by
     change (𝔼 s, 𝔼 ρ, missing (U s) (X s ρ) ρ) = 0
     simp only [missing,he,sub_self,Finset.expect_const Finset.univ_nonempty]

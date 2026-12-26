@@ -254,7 +254,7 @@ theorem adaptive (i : ℕ) :
   calc
     law e = law (⋃ h, fiber p h ∩ e) := by rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
     _ ≤ ∑' h, law (fiber p h ∩ e) := measure_iUnion_le _
-    _ ≤ ∑' h, law (fiber p h) * b := ENNReal.tsum_le_tsum localBound
+    _ ≤ ∑' h, law (fiber p h) * b := tsum_le_tsum localBound
     _ = b := by rw [ENNReal.tsum_mul_right, ← measure_iUnion (fibers_disjoint p)
                     (OracleHistoryCharge.fiber_measurable rp), fibers_cover, measure_univ, one_mul]
 

@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+include spec in
+theorem PortVisit.transport
+    (model : port = installerPort maker count)
+    (fixed : BankInvariant maker count)
+    (seen : PortVisit c ops port host fuel state first here atStep)
+    (start : first = (StoredAt live)) (fits : AvailableBank count live) :
+    ∃ view, atStep = (StoredAt view) ∧ Visited c maker host fuel state live here view := by
+  induction seen generalizing live with
+  | now => exact ⟨live,start,.now⟩
+  | more go _ ih =>
+    rw [start] at go
+    obtain ⟨after,step,eq,valid⟩ := c.portAdvanced ops host maker count limit spec model fixed fits go
+    obtain ⟨finish,e,history⟩ := ih eq valid
+    exact ⟨finish,e,.more step history⟩
+
+def ServiceConfig.cappedStart (limit : U64) (credit : U128) (initial : T)
+    (entropy : List Bytes32) :=
+  c.liveMemory (fun _ => SessionState.vacant) (tickets c.small (fun _ => false) limit initial)
+    entropy ⟨credit,false,emptyMeter⟩
+
+theorem ServiceConfig.portInitial (slots : width.val = n) :
+    c.portBegin ops host 0 state initial entropy balance width (some limit) port =
+      ok (state,StoredAt (c.cappedStart limit balance initial entropy)) := by
+  simp only [portBegin,Prepared.new,Client.new,limitedCache _ width c.small limit slots,
+    openedRegistry width c.small _ _ balance slots,bind_tc_ok,portHost]
+  rfl
+end
+end v13_kernel

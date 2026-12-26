@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestWorkFocus
+public import FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted
 public import FormalProof4FHE.HasteBoots.WhirHonestTrialFrame
 public import FormalProof4FHE.HasteBoots.WhirHonestJointTrials
 
@@ -10,7 +10,7 @@ namespace FormalProof4FHE.HasteBoots.WhirHonestWorkTrials
 open InputIndexedOracle NativeTranscript MeasureTheory
 open NativeRootMessage (Digest)
 open WhirGroundQueries (answer)
-open WhirHonestAdaptiveRounds (sound price residual)
+open WhirHonestAdaptiveRounds (sound residual)
 open WhirHonestJointPlan (Setup program joined execution)
 open WhirHonestJointOod (fixed)
 open WhirRepresentative (step Geometry)
@@ -22,20 +22,22 @@ open WhirNonceOffsets (initial)
 open WhirInitialReplay (offset)
 open WhirRepresentative (setup)
 open WhirHonestAdaptivePrefix (Framed)
-open WhirHonestWorkFocus (count)
+open WhirHonestWorkWeighted (effective)
 noncomputable section
 
 variable {n m k g : ℕ} [NeZero k] {X : Type} (pre : OracleProgram.Program X)
     (choose : X → Setup n m k g) (pr ctx : Digest) (q : ℕ) (z : Geometry g)
 
+def price (limit g : ℕ) := effective limit * ENNReal.ofReal (WhirCausalQueries.sumPrice g : ℝ)
+
 def Within (s : Machine k) (t : ℕ) (w : World) :=
-  count (step k) s q 106 w ≤ t ∧ count (step k) s q 78 w ≤ t ∧
-  count (step k) s q 47 w ≤ t ∧ count (step k) s q 34 w ≤ t
+  WhirHonestWorkWeighted.Within (step k) s q 106 t w ∧ WhirHonestWorkWeighted.Within (step k) s q 78 t w ∧
+  WhirHonestWorkWeighted.Within (step k) s q 47 t w ∧ WhirHonestWorkWeighted.Within (step k) s q 34 t w
 
 omit [NeZero k] in
 theorem full (s : Machine k) (w : World) : Within q s q w :=
-  ⟨WhirHonestWorkFocus.count_le ..,WhirHonestWorkFocus.count_le ..,
-    WhirHonestWorkFocus.count_le ..,WhirHonestWorkFocus.count_le ..⟩
+  ⟨Or.inl (WhirHonestWorkFocus.count_le ..),Or.inl (WhirHonestWorkFocus.count_le ..),
+    Or.inl (WhirHonestWorkFocus.count_le ..),Or.inl (WhirHonestWorkFocus.count_le ..)⟩
 
 section
 variable (sel : WhirKeyCache.Selectors) (l off : ℕ)
@@ -82,12 +84,12 @@ private theorem focused {S R : Type} {b j d t : ℕ}
     (stepFn : S → OracleMachine.Command S R) (start : S) (q limit : ℕ)
     (cfg : WhirOodBinding.Config b j d t g)
     (pick : ℕ → WhirCausalTrial.Packet (S ⊕ R) → WhirFoldTransfer.Attempt b j) :
-    ∃ e : Set World, law e ≤ (limit : ENNReal) *
+    ∃ e : Set World, law e ≤ effective limit *
         ENNReal.ofReal (WhirCausalQueries.price g b j t cfg.cert.A : ℝ) ∧
-      ∀ u ∉ e, WhirHonestWorkFocus.count stepFn start q t u ≤ limit → ∀ a,
+      ∀ u ∉ e, WhirHonestWorkWeighted.Within stepFn start q t limit u → ∀ a,
         WhirCausalTrial.Covered stepFn start q pick t a u → Framed u a.seed →
         WhirCausalQueries.Tested cfg a u :=
-  WhirHonestWorkFocus.threshold stepFn start q pick cfg.w d t g cfg.cert.A limit
+  WhirHonestWorkWeighted.threshold stepFn start q pick cfg.w d t g cfg.cert.A limit
     (by have := cfg.params.2.1; omega)
 
 theorem priced (pub : WhirForkPath.Public n m k) (s : Machine k) :

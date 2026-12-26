@@ -1826,7 +1826,7 @@ theorem scalar_healing_le_first_read_charge {A : Type} (ambient : Program A)
           exact ineligible (old ▸ witness.eligible))
       exact empty.trans (by simp)
   rw [indexed, lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position ambient) scalarHealingScore).aemeasurable
 
@@ -6420,7 +6420,7 @@ theorem scalar_seedOrder_le_charge {A : Type} (program : Program A) :
     ext world
     simp only [SeedQuoteOrder.Bad, OracleProgramMachine.take_run, Set.mem_ofPred_eq, Set.mem_iUnion, positionEvent]
   rw [eventEq]
-  refine (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum fun position => ?_)
+  refine (measure_iUnion_le _).trans (tsum_le_tsum fun position => ?_)
   let replay := OracleProgram.prefix_replay position program
   change law ({world | CausalSeedExposure.event OracleProgramMachine.step
       (OracleProgram.runPrefix position program world).run world} ∪

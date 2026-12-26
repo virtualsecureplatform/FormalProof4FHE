@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirNativeFractionPath (gaps neighbor plan visits)
+variable (depth : Usize) (data : Ids)
+
+abbrev NodePlan := Vec Ids
+
+def layersOf (v : NodePlan) := v.val.map locationsOf
+
+def pathBody (s : Ids × NodePlan × Usize) := whir_path_loop.body depth s.1 s.2.1 s.2.2
+
+inductive PathLog : Ids → ℕ → ℕ → Prop
+  | stop (v) : PathLog v 0 0
+  | next {v a b h n} (step : LevelWork v a b) (tail : PathLog a h n) :
+      PathLog v (h+1) ((parents (locationsOf v)).length+n)
+
+theorem pathLoop (h : ℕ) (p : NodePlan) (i : Usize)
+    (small : depth.val ≤ 15) (shape : Shape h (locationsOf data))
+    (used : p.val.length = i.val) (len : i.val+h = depth.val) :
+    ∃ out, WriterLoop (pathBody depth) (data,p,i) out h ∧
+      PathLog data h (visits h (locationsOf data)) ∧
+      layersOf out = layersOf p ++ plan h (locationsOf data) := by
+  induction h generalizing data p i with
+  | zero =>
+    have ge : ¬i < depth := by change ¬i.val < depth.val; omega
+    refine ⟨p,.stop ?_,.stop data,(List.append_nil _).symm⟩
+    simp only [pathBody,whir_path_loop.body,ite_eq_right ge]
+  | succ h ih =>
+    have cap : depth.val ≤ Usize.max := by scalar_tac
+    have max : 2^(h+1) ≤ Usize.max := by
+      have big : 32768 ≤ Usize.max := by scalar_tac
+      exact (Nat.pow_le_pow_right (by decide : 0 < (2:ℕ)) (by omega : h+1 ≤ 15)).trans big
+    obtain ⟨u,v,work⟩ := levelWork data (fun x hx => (shape.2.2.2 x hx).trans_le max)
+    obtain ⟨q,push,extend⟩ := WP.spec_imp_exists (Vec.push_spec p v (by omega))
+    obtain ⟨j,add,step⟩ := openInc i (by omega)
+    have valid : Shape h (locationsOf u) := by rw [work.top]; exact smaller shape
+    obtain ⟨out,run,log,eq⟩ := ih u q j valid
+      (by rw [extend,List.length_append,List.length_singleton,used,step]) (by omega)
+    refine ⟨out,.more (u := (u,q,j)) ?_ run,?_,?_⟩
+    · simp only [pathBody,whir_path_loop.body,ite_eq_left (show i < depth from (by
+        change i.val < depth.val; omega)),work.run,bind_tc_ok,push,add]
+    · have r := PathLog.next work log
+      rw [work.top] at r
+      exact r
+    · rw [eq,plan,← work.top,← work.positions]
+      simp only [layersOf,extend,List.map_append,List.map_cons,List.map_nil,
+        List.append_assoc,List.cons_append,List.nil_append]
+
+end
+end v13_kernel

@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open control (Client)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {S H L : Type} (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (db : Fin n → Option LocalJob) (j : Usize) (cmd : Cmd ClientRequest)
+    (act : ClientAction S) (m : ClientMemory) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Registry" => Client (List Bytes32) Pair Packet
+variable (x : control.Client (List Bytes32) Pair Packet)
+
+def ServiceConfig.ownedCommand : Result (Option (control.Response Packet) × Registry) :=
+  let server := spongeRegistry ops c.ha c.hg c.small db c.x.2
+  let typed := Backend.Blanket offerView server
+  match cmd with
+  | .Register p => Client.execute saltSupply typed x c.trusted j (.Register p)
+  | .Submit (.typed a) => Client.execute saltSupply typed x c.trusted j (.Submit a)
+  | .Submit (.encoded a) =>
+      Client.submit saltSupply (BackendTPDSubmitted.Blanket server) x c.trusted j a
+
+theorem ServiceConfig.ownedCommandExact :
+    c.ownedCommand ops db j cmd m.owned =
+      (do let (reply,tail,acct,records) ← c.spongeInvoke ops j cmd db m
+          let after := ClientMemory.mk acct records tail
+          match reply with
+          | none => ok (none,after.owned)
+          | some d =>
+            let visible ← control.response records j d
+            ok (visible,after.owned)) := by
+  rcases cmd with p | (a | b) <;> rfl
+end
+end v13_kernel

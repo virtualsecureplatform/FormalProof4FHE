@@ -66,6 +66,7 @@ forwarded unchanged. -/
 def publicEvaluationImpl {Message Ciphertext Output : Type}
     (evaluate : Ciphertext → Output) :
     QueryImpl (Interface Message Output) (OracleComp (Interface Message Ciphertext)) := by
+  refine ⟨?_⟩
   intro query
   rcases query with uniformIndex | messages
   · exact liftM ((Interface Message Ciphertext).query (.inl uniformIndex))
@@ -127,6 +128,7 @@ noncomputable def sourceReduction
       (Interface Message (TLWE.Ciphertext (ZMod q) lweDimension))
       (OracleComp
         (GeneralizedSubspaceLWE.Adaptive.SourceInterface (ZMod q) lweDimension)) := by
+  refine ⟨?_⟩
   intro query
   rcases query with uniformIndex | messages
   · exact liftM
@@ -771,9 +773,9 @@ theorem shiftSample_bijective (offset : ZMod q) :
 noncomputable def plainUniformImpl :
     QueryImpl (Interface Message (TLWE.Ciphertext (ZMod q) lweDimension)) ProbComp :=
   (QueryImpl.ofLift unifSpec ProbComp) +
-    (fun (_ : Message × Message) ↦
+    (⟨fun (_ : Message × Message) ↦
       sampleToCiphertext <$>
-        ($ᵗ GeneralizedSubspaceLWE.Adaptive.LWESample (ZMod q) lweDimension) :
+        ($ᵗ GeneralizedSubspaceLWE.Adaptive.LWESample (ZMod q) lweDimension)⟩ :
       QueryImpl ((Message × Message) →ₒ TLWE.Ciphertext (ZMod q) lweDimension) ProbComp)
 
 /-- Composing the uniform LWE source with message translation is pointwise equal in distribution
@@ -788,9 +790,7 @@ theorem evalDist_uniformSource_compose_sourceReduction
       evalDist (plainUniformImpl (Message := Message)
         (q := q) (lweDimension := lweDimension) query) := by
   rcases query with uniformIndex | messages
-  · simp [QueryImpl.apply_compose, sourceReduction,
-      GeneralizedSubspaceLWE.Adaptive.sourceImpl, plainUniformImpl]
-    exact OracleComp.evalDist_query_uniform uniformIndex
+  · simp [sourceReduction, GeneralizedSubspaceLWE.Adaptive.sourceImpl, plainUniformImpl]
   · let offset := encode (if bit then messages.1 else messages.2)
     let sampleSampler : ProbComp
         (GeneralizedSubspaceLWE.Adaptive.LWESample (ZMod q) lweDimension) :=

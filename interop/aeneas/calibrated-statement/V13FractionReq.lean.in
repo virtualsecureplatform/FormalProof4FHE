@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirTopFraction (Row)
+open WhirGkrTerminal (req)
+open WhirLookupLayout (Req requests repetitions)
+open WhirHonestNativeLookup (Tables keys)
+open WhirHonestNativeComparisons (br ks)
+
+private theorem fracOne {sizes : List ℕ} (data : Tables sizes) (i : Req (keys data)) :
+    requests (keys data) i = 1 := by
+  obtain ⟨j,eq⟩ := List.mem_ofFn.mp (List.get_mem (keys data) i)
+  unfold requests
+  rw [← eq]
+
+private theorem fracReq {s : Setup} (one : ∀ i, requests s.keys i = 1) (u : Row s) :
+    (req u).val = u.val := by
+  obtain ⟨⟨i,j⟩,rfl⟩ := (finSigmaFinEquiv (n := requests s.keys)).surjective u
+  have h : j.val = 0 := by
+    have le := j.isLt
+    have single := one i
+    omega
+  rw [req,Equiv.symm_apply_apply,finSigmaFinEquiv_apply]
+  simp only [one,h,Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul,
+    mul_one,add_zero]
+
+theorem fractionRotationSlot (i : Row RotationSetup) : (req i).val = i.val :=
+  fracReq (fracOne br) i
+
+theorem fractionSwitchingSlot (i : Row SwitchingSetup) : (req i).val = i.val :=
+  fracReq (fracOne ks) i
+
+end
+end v13_kernel

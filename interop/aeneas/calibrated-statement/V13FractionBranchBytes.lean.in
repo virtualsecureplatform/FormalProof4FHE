@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirLookupLayout (count slots rows)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirGkrTerminal (Data)
+open WhirDeltaParent (Parent child)
+open WhirDeltaExecution (Built)
+open WhirOtp (Memory)
+open NativeRootMessage (Digest)
+open WhirNativeFractionFork (registered)
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (Input)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+open WhirHonestNativeAnchor renaming head → branchHead
+open WhirNativeFractionWidths (headSize)
+
+variable {s : Setup} {n m r : ℕ} {c : Chain s n m} {a : Memory} {p : Plan s r}
+    {aux : AuxWords} {D E T : Type} {e : FracEngine D E} {pre : Vec U8}
+    {d : Data s} {fit : slots s.keys ≤ Usize.max}
+    {reader : LookupTrace T} {tr : T} {rot : Bool}
+    {deliver : Chain s n m → FracDelivery} {out : FracResponse} {z : Built} {log : SeedLog}
+    {fork : ForkOracle D} {f : LookupFrames} {u v : Array U8 64#usize} {x y : Digest}
+    {events : SeedLog} {sources : ℕ}
+local notation "N" => count s.keys
+local notation "M" => slots s.keys
+
+theorem writtenHeadBytes {v : OrderedRows (rows s.keys)}
+    {first mid : Input} {l h : SeedLog} {cur : FracCursor} {k : ℕ} {shape : TopShape out.top M}
+    {online : FracOnline s} {mu : Four} {rho : Vec Four} {par : Parent}
+    (width : WhirLookupLayout.length s.keys ≤ Usize.max)
+    (slotsEq : (fracSlots rot).val = M)
+    (room : FracRoom e 1#usize pre s sources)
+    (prior : octets pre.val = (child e.pr par e.w).input)
+    (hit : FracRetries c e 1#usize pre v first l cur out.pairs out.groups k)
+    (front : FracFront c a p aux e fit reader tr rot out.groups out.top shape cur online mu rho mid h)
+    {head : Vec U8} (keep : lookup_top cur.1 (fracSlots rot) out.top = ok (some head)) :
+    octets head.val = branchHead e.pr e.fuel.val 1 par e.w (fracWrite c a p (fracFlags s)) := by
+  obtain ⟨ts,ev,call⟩ := hit.tables
+  obtain ⟨res,trace,exec,path⟩ := liveTablesExact e.spec e.descriptor e.prefixEq e.fuel
+    1#usize e.pr width e.space ts v ev pre (Nat.le_of_add_right_le (Nat.le_of_add_right_le (Nat.le_of_add_right_le
+      (Nat.le_of_add_right_le room.space))))
+      (Nat.le_of_add_right_le (Nat.le_of_add_right_le room.trials))
+  rw [call] at exec
+  cases exec
+  obtain ⟨forest,b,built,top,session⟩ := front.build
+  have cap := (fractionRemaining c e 1#usize pre room hit).1
+  have lim := lookupTopSize M
+  obtain ⟨copied,done,msg,_⟩ := topStart cur.1 _ slotsEq out.top shape (by omega)
+  have eq := Option.some.inj (Result.ok.inj (keep.symm.trans done))
+  subst copied
+  cases path with
+    | hit ds cost run =>
+      unfold SeedRun at run
+      rw [prior,show (1#usize).val = 1 by rfl] at run
+      rw [msg,built.meaning]
+      unfold WhirHonestNativeAnchor.head WhirGroundQueries.answer
+      dsimp only
+      rw [run]
+      rfl
+
+end
+end v13_kernel

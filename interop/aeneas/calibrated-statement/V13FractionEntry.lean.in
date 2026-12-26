@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open WhirHonestNativeDigits (bit bound)
+open WhirNativeTableLayout (rotationKey switchingKey rotationSize switchingSize)
+
+def FracEntry (res : Result (Vec U64)) (words : List Goldilocks) :=
+  ∃ v, res = ok v ∧ v.val.map laneField = words
+
+private theorem fracEntryOne (x : U64) :
+    FracEntry (Vec.push (Vec.with_capacity U64 3#usize) x) [laneField x] := by
+  obtain ⟨v,run,post⟩ := WP.spec_imp_exists
+    (Vec.push_spec (Vec.with_capacity U64 3#usize) x (by change 0 < Usize.max; scalar_tac))
+  exact ⟨v,run,by rw [post]; rfl⟩
+
+private theorem fracEntryTwo (x y : U64) :
+    FracEntry (do
+      let a ← Vec.push (Vec.with_capacity U64 3#usize) x
+      Vec.push a y) [laneField x,laneField y] := by
+  obtain ⟨v,run,post⟩ := fracEntryOne x
+  have size := congrArg List.length post
+  rw [List.length_map] at size
+  change v.val.length = 1 at size
+  obtain ⟨b,step,eq⟩ := WP.spec_imp_exists (Vec.push_spec v y (by rw [size]; scalar_tac))
+  exact ⟨b,by simp only [run,bind_tc_ok,step],by rw [eq,List.map_append,post]; rfl⟩
+
+private theorem fracEntryThree (x y z : U64) :
+    FracEntry (do
+      let a ← Vec.push (Vec.with_capacity U64 3#usize) x
+      let b ← Vec.push a y
+      Vec.push b z) [laneField x,laneField y,laneField z] := by
+  obtain ⟨v,run,post⟩ := fracEntryOne x
+  have size := congrArg List.length post
+  rw [List.length_map] at size
+  change v.val.length = 1 at size
+  obtain ⟨b,step,eq⟩ := WP.spec_imp_exists (Vec.push_spec v y (by rw [size]; scalar_tac))
+  obtain ⟨c,last,final⟩ := WP.spec_imp_exists (Vec.push_spec b z (by
+    rw [eq,List.length_append,size,List.length_singleton]; scalar_tac))
+  exact ⟨c,by simp only [run,bind_tc_ok,step,last],by
+    rw [final,eq,List.map_append,List.map_append,post]; rfl⟩
+
+private theorem fracZero : laneField 0#u64 = 0 := by
+  change ((0:ℕ) : Goldilocks) = 0
+  simp
+
+private theorem fracOneWord : laneField 1#u64 = 1 := by
+  change ((1:ℕ) : Goldilocks) = 1
+  simp
+
+end
+end v13_kernel

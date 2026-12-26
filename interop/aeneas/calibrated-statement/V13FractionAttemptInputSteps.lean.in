@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable {m n : ℕ} {u : Charged a A} {p : A → Charged b B}
+    {v : Charged a (Option A)} {q : A → Charged b (Option B)}
+variable {P : A → Prop} {Q : B → Prop} {limit : ℕ}
+theorem InputSpec.step (first : InputSpec u limit P)
+    (later : ∀ val, u.run = ok val → P val → InputSpec (p val) limit Q) :
+    InputSpec (u.step p) limit Q where
+  check := by
+    intro out run
+    obtain ⟨val,l,r⟩ := (returnedBind ..).mp run
+    obtain ⟨xs,h₁,b₁,s⟩ := first.check l
+    obtain ⟨ys,h₂,b₂,z⟩ := (later val l s).check r
+    exact ⟨xs++ys,by simp only [Charged.step,h₁,h₂,bind_tc_ok],peakJoin b₁ b₂,z⟩
+
+theorem InputSpec.after (val : Result A)
+    (later : ∀ out, val = ok out → InputSpec (p out) limit Q) :
+    InputSpec (Charged.after val p) limit Q :=
+  .reserve (.step (.free val (P := fun _ => True) (fun _ _ => trivial))
+    (fun v h _ => later v h)) _
+
+theorem InputSpec.finish (first : InputSpec u limit P) (f : A → Result B)
+    (later : ∀ val, u.run = ok val → P val → ∀ out, f val = ok out → Q out) :
+    InputSpec (u.endWith f) limit Q :=
+  .reserve (.step first (fun v h s => .free _ (later v h s))) _
+
+theorem InputSpec.exit (val : Result (Option A)) (h : val = ok none := by rfl) :
+    InputSpec (Charged.liftRun val a) limit (OnValue P) := by
+  apply free
+  intro out eq
+  rw [h] at eq
+  cases eq
+  exact trivial
+
+theorem InputSpec.next (first : InputSpec v limit (OnValue P))
+    (later : ∀ val, v.run = ok (some val) → P val → InputSpec (q val) limit (OnValue Q)) :
+    InputSpec (v.next q) limit (OnValue Q) := by
+  apply step first
+  rintro (_|x) eq good
+  · exact .exit _
+  exact later x eq good
+
+theorem InputSpec.tryThen (val : Result (Option A))
+    (later : ∀ result, val = ok (some result) → InputSpec (q result) limit (OnValue Q)) :
+    InputSpec (Charged.tryThen val q) limit (OnValue Q) := by
+  apply after
+  rintro (_|x) eq
+  · exact .exit _
+  exact later x eq
+end
+end v13_kernel

@@ -91,7 +91,7 @@ theorem selected_columns_product_lifetime (coins : Measure Tape) (tick fuel : �
     ⋃ i, {e | selectedMiss (choose i) (packet i e) e.2} by ext; simp]
   apply (measure_iUnion_le _).trans
   rw [←ENNReal.tsum_mul_left]
-  exact ENNReal.tsum_le_tsum (fun i => selected_columns_product bundle setup a coins (tick i) (fuel i) (choose i))
+  exact tsum_le_tsum (fun i => selected_columns_product bundle setup a coins (tick i) (fuel i) (choose i))
 
 end
 end FormalProof4FHE.HasteBoots.ConstructedGoldPbsExternalVerifier

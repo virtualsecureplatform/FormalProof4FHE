@@ -1,0 +1,78 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+
+variable {A M : Type} (clock : ℕ) {ending : S} {i j : ℕ}
+structure Ticks where
+  steps : ℕ
+  keys : ℕ
+  calls : ℕ
+
+def Ticks.total (r : Ticks) := r.steps + r.keys + r.calls
+def Ticks.add (r : Ticks) (i j k : ℕ) : Ticks := ⟨r.steps+i,r.keys+j,r.calls+k⟩
+def Ticks.zero : Ticks := ⟨0,0,0⟩
+
+theorem Ticks.add_add (r : Ticks) (a b c d e f : ℕ) :
+    (r.add a b c).add d e f = r.add (a+d) (b+e) (c+f) := by
+  simp only [add,Nat.add_assoc]
+
+inductive Instruction (S A : Type) where
+  | halt
+  | step (next : S)
+  | lookup (next : Trusted → S)
+  | contact (op : A)
+
+def ServiceInstruction.decode : ServiceInstruction S → Instruction S (HostAction S)
+  | .halt => .halt
+  | .localStep next => .step next
+  | .publicKey f => .lookup f
+  | .issue cmd => .contact cmd.invoke
+
+def DirectInstruction.decode : DirectInstruction S → Instruction S (DirectAction S)
+  | .halt => .halt
+  | .localStep next => .step next
+  | .publicKey f => .lookup f
+  | .issue cmd => .contact cmd.invoke
+
+/-- Fuel is consumed on each transition. A halt has no outgoing transition.
+A denied contact consumes one transition and has no continuation. -/
+def runClock (code : S → Instruction S A)
+    (issue : A → M → Result (Option S × M)) :
+    ℕ → S → Ticks → M → Result (Option S × Ticks × M)
+  | 0,s,r,m => ok (some s,r,m)
+  | k+1,s,r,m =>
+    match code s with
+    | .halt => ok (some s,r,m)
+    | .step t => runClock code issue k t (r.add 1 0 0) m
+    | .lookup f => runClock code issue k (f key) (r.add 0 1 0) m
+    | .contact cmd => do
+      let (answer,after) ← issue cmd m
+      match answer with
+      | none => ok (none,r.add 0 0 1,after)
+      | some t => runClock code issue k t (r.add 0 0 1) after
+end
+end v13_kernel

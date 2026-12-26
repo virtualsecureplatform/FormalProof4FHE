@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+variable (t : Trusted) (p : Pair)
+
+def planGroups (w : World) := groupArray t p .Plan w 23#usize
+
+def planPrefix (w : World) : Slice AuthHash :=
+  ⟨(planGroups t p w).val.take 16,by
+    rw [List.length_take,Array.length_eq]
+    exact le_trans (min_le_left _ _) (by scalar_tac)⟩
+
+theorem planPrefixLength : (planPrefix t p w).val.length = 16 := by
+  change ((planGroups t p w).val.take 16).length = _
+  rw [List.length_take,Array.length_eq]
+  rfl
+
+theorem planPrefixAccess :
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeUsizeSlice AuthHash)) (planGroups t p w)
+      { start := 0#usize, «end» := 16#usize } = ok (planPrefix t p w) := by
+  obtain ⟨cut,call,data,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+      ⟨0#usize,16#usize⟩ (planGroups t p w).to_slice (by decide)
+      (show (16 : ℕ) ≤ (planGroups t p w).val.length by rw [Array.length_eq]; decide))
+  have eq : cut = planPrefix t p w := by
+    apply Subtype.ext
+    rw [data]
+    rfl
+  rw [← eq]
+  exact call
+
+theorem planPrefixAgrees :
+    WriterSlice (planPrefix t p w) (planPrefix t p w).val.length (groupValue t p .Rotation w) := by
+  refine ⟨le_rfl,?_⟩
+  intro j hj
+  have lt := hj
+  rw [planPrefixLength] at lt
+  change ((planGroups t p w).val.take 16)[j]'_ = _
+  erw [List.getElem_take]
+  have reuse := reusePlan t p w (⟨j,by omega⟩ : Fin 18)
+  rw [cachedRotation,dite_eq_left (show (⟨j,by omega⟩ : Fin 18).val < 16 from lt)] at reuse
+  change groupDigest t p w .Plan j = groupDigest t p w .Rotation j at reuse
+  have stored := groupStored t p .Plan (w := w) 23#usize ⟨j,by change j < 23; omega⟩
+  exact stored.trans (congrArg baseArray reuse)
+
+end
+end v13_kernel

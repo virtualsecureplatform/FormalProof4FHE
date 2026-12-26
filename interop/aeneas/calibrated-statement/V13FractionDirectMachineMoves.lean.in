@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+
+variable (key : Trusted) (k : ℕ) (x : S)
+/-- An online continuation consumes only the corresponding public reply.
+A preparation may observe the public request and whether it was delivered. -/
+inductive DirectMove (S : Type) where
+  | read (input : Slice U8) (size : Usize) (offset : ℕ) (fit : offset ≤ size.val) (f : Input → S)
+  | execute (index : Usize) (cmd : PublicCall) (valid : cmd.available) (f : control.Response Packet → S)
+  | prepare (index : Usize) (f : Option WireRequest → S)
+
+def DirectMove.project : DirectMove S → ServiceMove S
+  | .read data size off fit f => .read data size off fit f
+  | .execute j cmd _ f => .execute j cmd.project (onCommand f)
+  | .prepare j f => .prepare j (fun q => f (q.map ServiceRequest.publicFields))
+
+def DirectMove.invoke : DirectMove S → DirectAction S
+  | .read data size off _ f => .remote (.ask data size (fun b => f (b.drop off)))
+  | .execute j cmd valid f => .remote (.execute j cmd valid f)
+  | .prepare j f => .prepare j f
+
+theorem DirectMove.invokeExact (op : DirectMove S) :
+    op.invoke.project = op.project.invoke := by cases op <;> rfl
+
+inductive DirectInstruction (S : Type) where
+  | halt
+  | localStep (next : S)
+  | publicKey (f : Trusted → S)
+  | issue (op : DirectMove S)
+
+abbrev DirectMachine (S : Type) := S → DirectInstruction S
+
+def DirectInstruction.project : DirectInstruction S → ServiceInstruction S
+  | .halt => .halt
+  | .localStep next => .localStep next
+  | .publicKey f => .publicKey f
+  | .issue op => .issue op.project
+
+def projectedCode (code : DirectMachine S) : ServiceMachine S :=
+  fun x => (code x).project
+end
+end v13_kernel

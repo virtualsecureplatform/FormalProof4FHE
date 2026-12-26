@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+variable (cp : core.marker.Copy A) (n : ℕ) (f : ℕ → A) (fit : n ≤ Usize.max)
+    (ids : Ids) (js : List ℕ) (start : Vec A)
+
+structure GatherWork (out : Vec A) : Prop where
+  run : whir_gather cp (storedVector n f fit) ids start = ok out
+  steps : WriterLoop (gatherBody n f fit ids) (start,0#usize) out js.length
+  words : out.val = start.val ++ js.map f
+
+theorem gatherWork (eq : locationsOf ids = js) (small : ∀ i ∈ js, i < n)
+    (room : start.val.length + js.length ≤ Usize.max) :
+    ∃ out, GatherWork cp n f fit ids js start out := by
+  subst js
+  rw [locationsOf,List.length_map] at room
+  obtain ⟨out,run,data⟩ := gatherLoop n f fit ids start 0#usize ids.val rfl
+    (fun i hi => small i.val (List.mem_map_of_mem hi)) room
+  exact ⟨out,run.run,by rw [locationsOf,List.length_map]; exact run,data⟩
+
+theorem baseRead (d : Digest) : hashRep.read (baseArray d) = d := by
+  funext i
+  simp only [hashRep,arrayRep,getArray,baseArray,List.getElem_map,List.getElem_ofFn]
+  rfl
+
+end
+end v13_kernel

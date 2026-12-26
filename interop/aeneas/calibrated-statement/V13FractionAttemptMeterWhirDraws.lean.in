@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable {E : Type} (eng : GateEngine E) (engine : E) (bl dr : Four)
+def chargedWhirPoint (destination : U8) (root : Array U8 64#usize) : Charged (unitLimit .scalar) LiveResult :=
+  .branch (destination = 0#u8) (.liftRun (ok none) _)
+    (.branch (destination > 3#u8) (.liftRun (ok none) _) (
+      .after (emit_block (Vec.new U8)
+            (Array.make 1#usize [ destination ])) fun v =>
+      .after (emit_block v root) fun data =>
+      let s := Vec.deref data
+      .after (stage_frame
+            (Array.make 18#usize [
+              87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 114#u8, 111#u8, 117#u8, 110#u8,
+              100#u8, 32#u8, 114#u8, 111#u8, 111#u8, 116#u8, 32#u8, 118#u8, 49#u8
+              ]) s) fun v1 =>
+      let s1 := Vec.deref v1
+      .after (Vec.extend_from_slice core.clone.CloneU8 input s1) fun post1 =>
+      .after (lift (Array.to_slice
+            (Array.make 17#usize [
+              87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 111#u8, 111#u8, 100#u8, 32#u8,
+              112#u8, 111#u8, 105#u8, 110#u8, 116#u8, 32#u8, 118#u8, 49#u8
+              ]))) fun s2 =>
+      chargedScalar live d s2 fuel post1 desc cap))
+
+theorem chargedWhirPointRun (destination : U8) (root : Array U8 64#usize) :
+    (chargedWhirPoint live d desc fuel cap input destination root).run =
+      whir_point live d input desc fuel destination root := rfl
+
+def chargedWhirGamma : Charged (unitLimit .scalar) LiveResult :=
+  .after (lift (Array.to_slice
+        (Array.make 19#usize [
+          87#u8, 72#u8, 73#u8, 82#u8, 32#u8, 115#u8, 104#u8, 105#u8, 102#u8,
+          116#u8, 32#u8, 103#u8, 97#u8, 109#u8, 109#u8, 97#u8, 32#u8, 118#u8,
+          49#u8
+          ]))) fun s =>
+  chargedScalar live d s fuel input desc cap
+
+theorem chargedWhirGammaRun :
+    (chargedWhirGamma live d desc fuel cap input).run =
+      whir_gamma live d input desc fuel := rfl
+end
+end v13_kernel

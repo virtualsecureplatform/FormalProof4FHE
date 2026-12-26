@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {A B I : Type} {a b c : OracleLimits} {x y : List RequestMark}
+
+variable (body : I → Charged a (ControlFlow I A)) (rank : I → ℕ)
+
+/-- The rank counts potentially charged iterations. An exit at
+zero remaining iterations is a pure control test. -/
+structure CountDown : Prop where
+  less : ∀ u v, (body u).run = ok (cont v) → rank v < rank u
+  endTest : ∀ u z, rank u = 0 → (body u).run = ok (done z) →
+    (body u).record = ok (done z,[])
+
+def chargedIteration (s : I × List RequestMark) :
+    Result (ControlFlow (I × List RequestMark) (A × List RequestMark)) := do
+  let (next,entries) ← (body s.1).record
+  match next with
+  | cont v => ok (cont (v,s.2++entries))
+  | done z => ok (done (z,s.2++entries))
+
+theorem Within.finish {u : I} {z : A} {log : List RequestMark}
+    (policy : CountDown body rank) (endTest : (body u).run = ok (done z))
+    (eq : (body u).record = ok (done z,log)) (cost : Within a log) :
+    Within (rank u • a) log := by
+  cases h : rank u with
+  | zero =>
+    rw [policy.endTest u z h endTest] at eq
+    cases eq
+    exact .nil _
+  | succ r =>
+    apply cost.mono
+    rw [succ_nsmul]
+    exact le_add_self
+
+theorem Within.continue {n r : ℕ} (lt : r < n)
+    (cost : Within a x) (rest : Within (r • a) y) : Within (n • a) (x++y) := by
+  apply (cost.append rest).mono
+  intro i
+  simp only [Pi.add_apply,Pi.smul_apply,smul_eq_mul]
+  rw [add_comm,← Nat.succ_mul]
+  exact Nat.mul_le_mul_right _ lt
+
+end
+end v13_kernel

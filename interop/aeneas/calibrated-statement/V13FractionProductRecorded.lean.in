@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativePublic (Trusted)
+variable (e : ProductEngine built cpu)
+    (t : Trusted) (key : Key) (pair : Pair) (buf : ProductScratch)
+
+def blankTrace (pair : Pair) : SavedState := (startAcc (pair.1.body + pair.2.body),[])
+
+def capturedTrace := (List.finRange 728).foldl (capture built cpu key pair) (blankTrace pair)
+
+theorem sweepRecorded :
+    ∃ next, blind_rounds (productRounds built cpu e) (key,pair)
+        (pairedState (blankTrace pair) buf) =
+        ok (pairedState (capturedTrace built cpu key pair) next) ∧
+      ProductChain built cpu e key pair (List.finRange 728) (blankTrace pair) buf next := by
+  have h : (0#usize).val + 728 = 728 := rfl
+  have schedule : remaining 0#usize 728 h = List.finRange 728 := by
+    unfold remaining List.finRange
+    apply congrArg List.ofFn
+    funext k
+    exact Fin.ext (Nat.zero_add k.val)
+  obtain ⟨d,go,chain⟩ := productSweep built cpu e key pair buf (blankTrace pair) 728 0#usize h
+  rw [schedule] at go chain
+  exact ⟨d,go,chain⟩
+
+theorem capturedAccumulator (ls : List (Fin 728)) (x : SavedState) :
+    (ls.foldl (capture built cpu key pair) x).1 =
+      ls.foldl (accumulatorStep built cpu key pair) x.1 := by
+  induction ls generalizing x with
+  | nil => rfl
+  | cons i rest ih =>
+    rw [List.foldl_cons,ih,List.foldl_cons]
+    rfl
+
+theorem originalTrace :
+    blind_rounds (recorder built cpu) (key,pair) (blankTrace pair) =
+      ok (capturedTrace built cpu key pair) :=
+  controlsExact (recorder built cpu) (key,pair) (capture built cpu key pair)
+    (fun i hi state => by simp only [recorder,dite_eq_left hi]) _
+
+end
+end v13_kernel

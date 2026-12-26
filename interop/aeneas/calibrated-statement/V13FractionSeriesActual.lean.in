@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable (plan : Ω → ServicePlan n S)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+open WhirNativeFractionSaltOrder (complete)
+variable (tmp : ServiceScratch) (dst : AuxWords) (H : World) (fuel : ℕ)
+local notation "TapeSeed" => Seed (Ω × PadBank n) n
+
+def serialView (x : Seed (Ω × R) n) : SeriesView Ω n := ((x.1.1,drawJobs m n x.1.2),x.2)
+
+variable (d : ServicePlan n S) (u : R) (s : Fin n → Salt)
+local notation "KeyAt" => configuredKey (ServicePlan.key d) H
+
+def ServicePlan.serial :=
+  ∃ a, ((d.usePads a).service fit small (s,H)).serialReport tmp dst m u
+    (d.host KeyAt) b s fuel (d.start KeyAt)
+
+def serialAttempt : Set (Seed (Ω × R) n) :=
+  {x | ¬ (plan x.1.1).serial b fit small m tmp dst H fuel x.1.2 x.2}
+
+def serialFailure : Set (Seed (Ω × R) n) :=
+  ⋃ k, serialAttempt b fit small m plan tmp dst H k
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+include total
+
+theorem ServicePlan.serialEarlier (k : ℕ) (le : k ≤ fuel)
+    (ok : d.serial b fit small m tmp dst H fuel u s) :
+    d.serial b fit small m tmp dst H k u s := by
+  obtain ⟨a,h⟩ := ok
+  exact ⟨a,ServiceConfig.serialBefore _ tmp dst m u _ b s fuel _ total k le h⟩
+
+theorem serialAttemptMono : Monotone (serialAttempt b fit small m plan tmp dst H) := by
+  intro i j le x bad good
+  exact bad (ServicePlan.serialEarlier b fit small m tmp dst H j (plan x.1.1) _ _ total i le good)
+
+theorem serialTest :
+    serialAttempt b fit small m plan tmp dst H fuel ⊆
+      serialView m ⁻¹' seriesAlarm b fit small plan tmp dst H fuel := by
+  rintro ⟨⟨o,u⟩,s⟩ bad ⟨a,js,suffix,route,eq⟩
+  exact bad ⟨a,ServiceConfig.serialSupply ((ServicePlan.usePads (plan o) a).service fit small (s,H))
+    tmp dst m u _ js b s fuel _ total route suffix eq⟩
+
+end
+end v13_kernel

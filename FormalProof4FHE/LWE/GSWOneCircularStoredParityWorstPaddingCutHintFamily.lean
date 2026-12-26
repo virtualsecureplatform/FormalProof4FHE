@@ -46,6 +46,7 @@ theorem reliable_without_hints (J M R U Q : Polynomial ℕ) :
   exact h _ (check_hints_gates i hk J M g hg _) (check_hints_sound i g _)
     (hs.trans (mul_le_mul_of_nonneg_left (check_hints_bound i g _) (Nat.cast_nonneg _)))
 
+attribute [local irreducible] maskLoss hintedMass equationRisk in
 theorem decoder_iff_hints : DecoderBarrier ↔ RareHintRecovery := by
   constructor
   · intro h J M R

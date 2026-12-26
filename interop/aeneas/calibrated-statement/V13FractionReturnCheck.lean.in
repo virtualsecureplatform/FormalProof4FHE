@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+def CacheBinding (v : Fin n → Stored) (db : Fin n → Option LocalJob) :=
+  ∀ i job, db i = some job →
+    ∃ p s d issued, v i = some (p,s,d) ∧ IssuedBinding c.trusted p (c.id i) s issued job
+
+theorem CacheBinding.retain {v' : Fin n → Stored}
+    (h : CacheBinding c v db) (keep : KeepsEntries v v') : CacheBinding c v' db := by
+  intro i entry had
+  obtain ⟨p,s,d,issued,cell,proof⟩ := h i entry had
+  exact ⟨p,s,d,issued,keep i _ cell,proof⟩
+
+theorem acceptedEnvelope {w : World} {ha hg : PackedWords} {job : FrozenJob}
+    (run : responseBit (responseAt w ha hg job r.output r.fields) = ok true) :
+    ExactEnvelope job.output job.prior.deref r.output r.fields ∧
+    ∃ report, responseAt w ha hg job r.output r.fields = ok (some report) := by
+  obtain ⟨_|rep,h,rest⟩ := (returnedBind ..).mp run
+  · cases rest
+  refine ⟨?_,rep,h⟩
+  unfold responseAt checkVerifier at h
+  rw [whirMatchesExact,bind_tc_ok] at h
+  have iff : ∀ P : Prop, flag P = true ↔ P :=
+    fun p => @decide_eq_true_iff p (Classical.propDecidable p)
+  cases val : flag (ExactEnvelope job.output job.prior.deref r.output r.fields) with
+  | true => exact (iff _).mp val
+  | false => rw [val] at h; cases h
+
+theorem matchedInputs {x y : Inputs} (h : same_inputs x y = ok true) : x = y := by
+  rw [matchesExact] at h
+  exact (@decide_eq_true_iff (x = y) (Classical.propDecidable _)).mp (Result.ok.inj h)
+end
+end v13_kernel

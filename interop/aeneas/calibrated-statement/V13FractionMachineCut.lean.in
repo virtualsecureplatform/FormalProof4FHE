@@ -1,0 +1,86 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+/-- After a terminal denial the driver stays closed and the remaining
+interaction allowance is unused. Otherwise the second phase starts
+with exactly the first phase's state. -/
+def Resumes (k : ℕ) (s : S) (a : Sessions n) (b : U128) (start : T) (shut : Bool)
+    (log : List (MachineEntry n S)) (last : S) (y : Sessions n) (rem : U128) (final : T)
+    (closed : Bool) :=
+  if shut then
+    log = [] ∧ s = last ∧ a = y ∧ b = rem ∧ start = final ∧ closed = true
+  else ScheduledRun key prog c maker k s a b start log last y rem final closed
+
+theorem ScheduledRun.cut (run : Running) (i : ℕ) (le : i ≤ fuel) :
+    ∃ s z r out shut, ScheduledRun key prog c maker i state a b prv (history.take i)
+        s z r out shut ∧
+      Resumes key prog c maker (fuel-i) s z r out shut (history.drop i)
+        last y rem final closed := by
+  induction run generalizing i with
+  | pause =>
+    cases Nat.eq_zero_of_le_zero le
+    exact ⟨_,_,_,_,_,.pause ..,.pause ..⟩
+  | @quiet k _ _ _ _ stop =>
+    cases i with
+    | zero => exact ⟨_,_,_,_,_,.pause ..,.quiet stop⟩
+    | succ i =>
+      refine ⟨_,_,_,_,_,.quiet stop,?_⟩
+      simp only [Resumes,Bool.false_eq_true,ite_false,List.drop_nil]
+      cases Nat.succ k - Nat.succ i with
+      | zero => exact .pause ..
+      | succ => exact .quiet stop
+  | close first pick stop =>
+    cases i with
+    | zero => exact ⟨_,_,_,_,_,.pause ..,.close first pick stop⟩
+    | succ i =>
+      rw [List.take_succ_cons,List.take_nil]
+      refine ⟨_,_,_,_,_,.close first pick stop,?_⟩
+      simp [Resumes]
+  | paid first pick call tail ih =>
+    cases i with
+    | zero => exact ⟨_,_,_,_,_,.pause ..,.paid first pick call tail⟩
+    | succ i =>
+      rw [Nat.succ_sub_succ_eq_sub,List.drop_succ_cons]
+      obtain ⟨_,_,_,_,_,early,later⟩ := ih i (Nat.le_of_succ_le_succ le)
+      exact ⟨_,_,_,_,_,.paid first pick call early,later⟩
+  | skip first pick no tail ih =>
+    cases i with
+    | zero => exact ⟨_,_,_,_,_,.pause ..,.skip first pick no tail⟩
+    | succ i =>
+      rw [Nat.succ_sub_succ_eq_sub,List.drop_succ_cons]
+      obtain ⟨_,_,_,_,_,early,later⟩ := ih i (Nat.le_of_succ_le_succ le)
+      exact ⟨_,_,_,_,_,.skip first pick no early,later⟩
+  | prepare first pick slot prep made tail ih =>
+    cases i with
+    | zero => exact ⟨_,_,_,_,_,.pause ..,.prepare first pick slot prep made tail⟩
+    | succ i =>
+      rw [Nat.succ_sub_succ_eq_sub,List.drop_succ_cons]
+      obtain ⟨_,_,_,_,_,early,later⟩ := ih i (Nat.le_of_succ_le_succ le)
+      exact ⟨_,_,_,_,_,.prepare first pick slot prep made early,later⟩
+
+end
+end v13_kernel

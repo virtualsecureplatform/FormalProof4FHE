@@ -1,0 +1,106 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+inductive NextCommand (S : Type) where
+  | halt
+  | ask (msg : Input) (size : Usize) (next : Input → S)
+  | execute (j : Usize) (cmd : Cmd ServiceRequest) (next : PeerReply → S)
+
+def unusedSalt : Bytes32 := scratchArray _ 0#u8
+
+theorem outOfRange (outside : n ≤ j.val) :
+    dispatch Driver TrustedAt b Image j s cmd = ok (none,b,Image) := by
+  apply outOfBounds
+  change (Image).len.val ≤ j.val
+  rwa [imageLength]
+
+theorem readTooLow (low : b.val < 2) : read b = ok none := by
+  have h := U128.checked_sub_bv_spec b 2#u128
+  cases e : U128.checked_sub b 2#u128 with
+  | none => simp only [read,e]
+  | some r =>
+    rw [e] at h
+    exact ((Nat.not_le.mpr low) h.1).elim
+
+theorem readReservation (ok : 2 ≤ b.val) :
+    ∃ r, read b = Result.ok (some r) ∧ r.val + 2 = b.val := by
+  obtain ⟨r,pay,eq⟩ := debit b 2#u128 ok
+  exact ⟨r,by simp only [read,pay],eq⟩
+
+variable {S : Type}
+
+/-- One continuation of the public interface. No private state, verifier
+log or timing information goes into the successor function. -/
+inductive RemoteCall (c : ServiceConfig n) (z : Sessions n) (b : U128) :
+    NextCommand S → SessionEvent n → S → Sessions n → U128 → Prop where
+  | ask (msg : Input) (size : Usize) (next : Input → S) (rem : U128)
+      (paid : read b = ok (some rem)) :
+      RemoteCall c z b (.ask msg size next)
+        (.prefixRead msg size.val (bytes c.x.2 msg 0 size.val))
+        (next (bytes c.x.2 msg 0 size.val)) z rem
+  | execute (j : Usize) (k : Fin n) (indexOk : j.val = k.val) (act : Cmd ServiceRequest)
+      (next : PeerReply → S) (rem : U128) (rep : Reply) (ls : SeedLog)
+      (call : dispatch (c.backend z) c.trusted b (image c.small (c.slots z)) j
+        (c.usedSalt z k unusedSalt act) act =
+        ok (some rep,rem,image c.small (c.slots (remoteUpdate z k act))))
+      (obs : c.observation z k act rep) (charged : c.audit z k act rep ls) :
+      RemoteCall c z b (.execute j act next) (.remote k act rep ls)
+        (next (result rep (c.slots (remoteUpdate z k act) k))) (remoteUpdate z k act) rem
+
+/-- The service permanently closes the public interaction on either
+funding failure or an out-of-range command. -/
+inductive Disconnected (c : ServiceConfig n) (z : Sessions n) (b : U128) : NextCommand S → Prop where
+  | ask (msg : Input) (size : Usize) (next : Input → S)
+      (failed : read b = ok none) : Disconnected c z b (.ask msg size next)
+  | execute (j : Usize) (act : Cmd ServiceRequest) (next : PeerReply → S)
+      (failed : dispatch (c.backend z) c.trusted b (image c.small (c.slots z)) j unusedSalt act =
+        ok (none,b,image c.small (c.slots z))) :
+      Disconnected c z b (.execute j act next)
+
+end
+end v13_kernel

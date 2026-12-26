@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable {A B C E : Type} {e : WhirDriver A B}
+    (fft : Row → FFTBackend)
+variable (driver : WhirDriver A B)
+theorem heldThrough {step : C → Result (Option E)}
+    {first : C → PackedRoot 2} {next : E → PackedRoot 2}
+    (stays : ∀ {c d}, step c = ok (some d) → next d = first c) (x : SharedColumn × C) :
+    preserveTrees (carryPacked step) (withFirst tmp w first x) =
+      carryResult (Option.map (withFirst tmp w next)) (carryPacked step x) := by
+  unfold preserveTrees withFirst
+  apply carrySomeEq
+  intro y hit
+  obtain ⟨_|u,run,out⟩ := (returnedBind ..).mp hit
+  · cases out
+  cases out
+  simp only [attachTrees,stays run]
+
+theorem heldEvaluate (x : SharedColumn × PackedRoot 2) :
+    preserveTrees (carryPacked (pointPacked driver shape1)) (withFirst tmp w id x) =
+      carryResult (Option.map (withFirst tmp w pointRoot))
+        (carryPacked (pointPacked driver shape1) x) :=
+  heldThrough tmp (pointFromRoot shape1 driver) x
+
+theorem heldMine (x : SharedColumn × PackedPoint 2) :
+    preserveTrees (carryPacked (guardedNonce driver 4#u8 3#u8)) (withFirst tmp w pointRoot x) =
+      carryResult (Option.map (withFirst tmp w nonceRoot))
+        (carryPacked (guardedNonce driver 4#u8 3#u8) x) :=
+  heldThrough tmp (fun h => congrArg pointRoot (minedPoint driver h)) x
+
+theorem heldDraw (x : SharedColumn × PackedNonce 2) :
+    preserveTrees (carryPacked (replyPacked driver shape1)) (withFirst tmp w nonceRoot x) =
+      carryResult (Option.map (withFirst tmp w replyRoot))
+        (carryPacked (replyPacked driver shape1) x) :=
+  heldThrough tmp (fun h => congrArg nonceRoot (replyNonce shape1 driver h)) x
+end
+end v13_kernel

@@ -1,0 +1,107 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open SessionEvent (price responses runs attempts proofs simple sender searches draws payloadSize)
+open WhirNativeFractionVerifyMeter (rateBlocks sentBytes)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+
+variable {a y : Sessions n} {credit rem : U128} {l : List (SessionEvent n)} {k : ℕ}
+local notation "Verified" => SessionHistory c a credit l y rem k
+local notation "Reports" => List.flatMap SessionEvent.responses l
+local notation "Simple" => sessionSum SessionEvent.simple l
+local notation "AllAttempts" => sessionSum SessionEvent.attempts l
+
+def DeliveryCost (count tests draws size calls input output blocks : ℕ) :=
+  4 * count ≤ tests ∧ tests ≤ 279969792 * count ∧
+  2432 * count ≤ draws ∧ draws ≤ 5472 * count ∧
+  100140 * count ≤ size ∧ size ≤ 532009 * count ∧
+  calls = 436028 * count + tests + draws ∧
+  output = 27828424 * count + 64 * tests + 8 * draws ∧
+  input ≤ 159204637 * count + 51 * tests + 8 * draws ∧
+  blocks ≤ 1608959 * count + tests
+
+theorem DeliveryCost.add {a b c d e f g h i j k l m n o p : ℕ}
+    (first : DeliveryCost a b c d e f g h) (last : DeliveryCost i j k l m n o p) :
+    DeliveryCost (a+i) (b+j) (c+k) (d+l) (e+m) (f+n) (g+o) (h+p) := by
+  unfold DeliveryCost at *
+  omega
+
+theorem DeliveryCost.bounds {a b c d e f g h : ℕ} (cost : DeliveryCost a b c d e f g h) :
+    e ≤ 280411292 * a ∧ f ≤ 14437707805 * a ∧ g ≤ 17945938888 * a ∧ h ≤ 281578751 * a := by
+  unfold DeliveryCost at cost
+  omega
+
+theorem SessionStep.delivery {e : SessionEvent n} (h : SessionStep c a credit e y rem) :
+    DeliveryCost e.proofs e.searches e.draws e.payloadSize
+      e.sender.calls e.sender.sent e.sender.received e.sender.padded := by
+  cases h with
+  | prefixRead | remote =>
+    change DeliveryCost 0 0 0 0 0 0 0 0
+    simp [DeliveryCost]
+  | prepared _ paid =>
+    have charges := paid.charge
+    obtain ⟨_,d,t,x,r,s,p,_⟩ := charges
+    simp only [proofs,searches,draws,payloadSize,sender,DeliveryCost,Nat.mul_one]
+    exact ⟨t.1,t.2,d.1,d.2,paid.size.1,paid.size.2,x,r,s,p⟩
+
+def DeliveryTotals (history : List (SessionEvent n)) :=
+  DeliveryCost (sessionSum proofs history) (sessionSum searches history) (sessionSum draws history)
+    (sessionSum payloadSize history) (sessionSum (fun e => e.sender.calls) history)
+    (sessionSum (fun e => e.sender.sent) history) (sessionSum (fun e => e.sender.received) history)
+    (sessionSum (fun e => e.sender.padded) history)
+
+theorem SessionHistory.delivery (h : Verified) : DeliveryTotals l := by
+  induction h with
+  | nil =>
+    change DeliveryCost 0 0 0 0 0 0 0 0
+    simp [DeliveryCost]
+  | cons head _ ih =>
+    unfold DeliveryTotals at ih ⊢
+    simp only [sessionCons]
+    exact (SessionStep.delivery c head).add ih
+
+end
+end v13_kernel

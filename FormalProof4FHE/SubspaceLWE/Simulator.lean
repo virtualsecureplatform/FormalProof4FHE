@@ -477,7 +477,7 @@ theorem evalDist_sample_bind_withPregen_addValue {ι : Type} {spec : OracleSpec 
             rw [probOutput_bind_eq_tsum, probOutput_bind_eq_tsum]
             simp_rw [probOutput_bind_eq_tsum (implementation index) _ output]
             simp_rw [← ENNReal.tsum_mul_left]
-            rw [ENNReal.tsum_comm]
+            rw [tsum_comm]
             congr 1
             ext response
             calc
@@ -687,7 +687,7 @@ def sourceImpl {F : Type} {dimension : ℕ}
     (sampleSampler : ProbComp (LWESample F dimension)) :
     QueryImpl (SourceInterface F dimension) ProbComp :=
   (QueryImpl.ofLift unifSpec ProbComp) +
-    (fun (_ : Unit) => sampleSampler :
+    (⟨fun (_ : Unit) => sampleSampler⟩ :
       QueryImpl (Unit →ₒ LWESample F dimension) ProbComp)
 
 /-- The concrete LWE-to-SLWE query reduction.  On an admissible full-rank query it obtains one
@@ -700,6 +700,7 @@ noncomputable def simulatorReduction {F : Type} [Field F] [Fintype F]
     QueryImpl (OracleInterface F ambient)
       (OracleComp (SourceInterface F dimension)) := by
   classical
+  refine ⟨?_⟩
   intro oracleQuery
   rcases oracleQuery with uniformIndex | query
   · exact liftM ((SourceInterface F dimension).query (Sum.inl uniformIndex))
@@ -740,7 +741,6 @@ theorem evalDist_sourceImpl_simulatorReduction_of_admissible_full {F : Type}
     change simulateQ (sourceImpl sampleSampler)
         (liftM ((SourceInterface F dimension).query (Sum.inl t))) = _
     simp [sourceImpl]
-    rfl
   have hleft {alpha : Type} (oa : ProbComp alpha) :
       simulateQ (sourceImpl sampleSampler)
           (liftM oa : OracleComp (SourceInterface F dimension) alpha) = oa := by

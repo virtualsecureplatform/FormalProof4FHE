@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+theorem SearchReplay.joined (x : Replay q₀ l q₁) (y : Replay q₁ r q₂) :
+    Replay q₀ (l ++ r) q₂ := by
+  induction l generalizing q₀ with
+  | nil => obtain rfl := x; exact y
+  | cons a more ih =>
+    obtain ⟨v,res⟩ := a
+    obtain ⟨s,step,rest⟩ := x
+    exact ⟨s,step,ih rest⟩
+
+/-- The first projection is the unmodified computation. The second
+records the extracted searches reached before success or early
+return. An optional failure can leave unused search capacity. -/
+structure WithSearches (e : WhirDriver D X) (lo hi : U8) (A : Type) where
+  run : Result (Option A)
+  trace : Result (Option A × SearchCalls × Searches)
+  valid : ∀ {out}, run = ok out →
+    ∃ calls left, trace = ok (out,calls,left) ∧
+      SearchReplay e.challenge e.fork e.domain ⟨lo⟩ calls left ∧
+      (out.isSome = true → left = ⟨hi⟩) ∧ calls.length + hi.val ≤ lo.val
+
+end
+end v13_kernel

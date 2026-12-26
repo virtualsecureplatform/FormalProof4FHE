@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open scoped Classical
+variable {N : Usize} (b : SourceBank 0) (size : N.val = b.size)
+
+local notation "RootsSrc" => publicRootArray N (fun i => b.root (Fin.cast size i))
+
+def aliasRows (k : ℕ) :=
+  ∑ i : SourceId b, if i.val < k then WhirUsedSources.arity b i else 0
+
+theorem aliasZero : aliasRows b 0 = 0 := by simp [aliasRows]
+
+theorem aliasFull : aliasRows b b.size = WhirUsedSources.count b := by
+  unfold aliasRows WhirUsedSources.count
+  apply Finset.sum_congr rfl
+  intro j _
+  exact ite_eq_left j.isLt
+
+theorem aliasNext (x : SourceId b) :
+    aliasRows b (x.val+1) = aliasRows b x.val +
+      if srcRep b x = x then 0 else 4 := by
+  have h : ∀ y : SourceId b, (if y.val < x.val+1 then WhirUsedSources.arity b y else 0) =
+      (if y.val < x.val then WhirUsedSources.arity b y else 0) + (if y = x then WhirUsedSources.arity b y else 0) := by
+    intro y
+    by_cases e : y = x
+    · subst y
+      simp
+    · have ne : y.val ≠ x.val := fun v => e (Fin.ext v)
+      rw [ite_eq_right e,Nat.add_zero]
+      split_ifs <;> omega
+  rw [aliasRows,aliasRows]
+  simp only [h,Finset.sum_add_distrib,Finset.sum_ite_eq',Finset.mem_univ,ite_true]
+  rw [WhirUsedSources.arity,Nat.zero_add]
+
+theorem aliasBound (k : ℕ) : aliasRows b k ≤ b.size * 4 := by
+  have eq : (∑ _ : SourceId b, 4) = b.size * 4 := by
+    simp [WhirUsedSources.Id]
+  rw [← eq]
+  apply Finset.sum_le_sum
+  intro j _
+  unfold WhirUsedSources.arity
+  split_ifs <;> decide
+
+theorem aliasStep (cap : b.size ≤ 25) (x : SourceId b) (i r k : Usize)
+    (pos : i.val = x.val) (root : r.val = (srcRep b x).val) (paid : k.val = aliasRows b x.val) :
+    ∃ u : Usize, (if r != i then k+4#usize else ok k) = ok u ∧ u.val = aliasRows b (x.val+1) := by
+  rw [aliasNext]
+  by_cases eq : srcRep b x = x
+  · have same : r = i := UScalar.eq_of_val_eq (by rw [root,pos,eq])
+    exact ⟨k,by simp [same],by rw [ite_eq_left eq,Nat.add_zero,paid]⟩
+  · have ne : r ≠ i := fun e => eq (Fin.ext (by rw [← root,← pos,e]))
+    have small := aliasBound b x.val
+    obtain ⟨u,add,vu⟩ := fracOffset k 4#usize (by change k.val+4 ≤ _; omega)
+    exact ⟨u,by rw [ite_eq_left (bne_iff_ne.mpr ne),add],by rw [ite_eq_right eq,vu,paid]; rfl⟩
+
+end
+end v13_kernel

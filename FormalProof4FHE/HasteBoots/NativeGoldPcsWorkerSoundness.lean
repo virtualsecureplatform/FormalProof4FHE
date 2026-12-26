@@ -28,7 +28,7 @@ def program {Cfg Memory : Type} (work : Prepared)
   NativeGoldColumnWorker.program work.geometry work.width work.random work.structured work.test work.evaluation
     work.root work.jobs choose fuel memory
 
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 /-- The actual final pool flag entails authentication of original raw bytes
 and both semantic coordinate families, for every original prepared worker.

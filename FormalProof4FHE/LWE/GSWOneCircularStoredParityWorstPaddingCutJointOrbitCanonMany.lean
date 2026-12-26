@@ -89,8 +89,8 @@ def Many (X : Tr) := S.card < 4 * (S.filter (Costly k G X)).card
 
 theorem many_of_demanding (X : Tr) (hs : 64*(k+1) ≤ S.card)
     (hd : Demanding k G S X) : Many k G S X := by
+  unfold Many
   by_contra! hn
-  unfold Many at hn
   let U := S.filter fun i ↦ ¬ Costly k G X i
   have hu : U ⊆ S := Finset.filter_subset _ _
   have he : (S.filter (Costly k G X)).card + U.card = S.card :=

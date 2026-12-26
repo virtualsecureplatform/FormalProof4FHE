@@ -78,6 +78,7 @@ def Spread (K : Kernel) :=
 noncomputable def weightedGap (d : offer) (K : Kernel) :=
   𝔼 s, ∑ t, K s t * |change k d s t|
 
+attribute [local irreducible] center in
 theorem absolute_center (hk : atRoot k ≤ k) (hs : (k+1)^5 ≤ remaining k)
     (d : offer) (K : Kernel) (hm : mass K ≤ NativeHints.budget k) :
     (𝔼 s, ∑ t, K s t * |center k hk d s t|) ≤ NativeHints.loss k := by

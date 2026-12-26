@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Mask" => Prod.fst x false
+local notation "L" => switchingLayout (NativePBS.PublicKey.switching key) Mask
+local notation "Value" => switchProduct built cpu (NativePBS.PublicKey.switching key) Mask
+local notation "Saved" => capturedTrace built cpu key pair
+local notation "ResultAt" => CanonicalPBS.evaluate 8 5 1 (by decide) key pair
+
+variable {rec : pbs.Step U64} {saved : SavedRound}
+    {side col idx row : Usize} {source : RowSource}
+local notation "Load" => core.slice.index.SliceIndexUsizeSlice U64
+local notation "Steps" => core.slice.index.SliceIndexUsizeSlice (pbs.Step U64)
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+
+theorem PbsTrace.readMask (h : PbsTrace built cpu key save x trace)
+    (pos : col.val < 1024) :
+    (Switching).nonce trace col = ok (encodeWord ((-Mask : Polynomial) ⟨col.val,pos⟩)) := by
+  obtain ⟨a,arr,row⟩ := h.mask
+  have first : Array.index_usize (onePolynomial a) 0#usize = ok (productVec a) := rfl
+  obtain ⟨z,atCol,value⟩ := row.vectorAt (i := col) (k := ⟨col.val,pos⟩) rfl
+  simp only [pbs.Trace.Insts.V13_kernelSwitchingTrace.nonce,arr,first,atCol,
+    accWordCanonical,value,bind_tc_ok]
+
+theorem PbsTrace.lookupMask (h : PbsTrace built cpu key save x trace)
+    (pos : col.val < 1024) :
+    (Access).mask trace col = ok (encodeWord ((-Mask : Polynomial) ⟨col.val,pos⟩)) :=
+  h.readMask built cpu key pos
+
+theorem PbsTrace.readIncrement (h : PbsTrace built cpu key save x trace)
+    (half : side.val < 2) (pos : col.val < 1024) :
+    (Switching).increment trace side col =
+      ok (encodeWord (Value (decide (side.val = 1)) ⟨col.val,pos⟩)) := by
+  obtain ⟨v,z,atHalf,atCol,value⟩ := h.increment.coefficient half pos
+  simp only [pbs.Trace.Insts.V13_kernelSwitchingTrace.increment,atHalf,atCol,accWordCanonical,
+    value,bind_tc_ok]
+
+theorem PbsTrace.switching (h : PbsTrace built cpu key save x trace) (pos : col.val < 1024) :
+    (Switching).nonce trace col = switchReads.nonce (-Mask,Value) col ∧
+    ∀ side : Usize, side.val < 2 →
+      (Switching).increment trace side col = switchReads.increment (-Mask,Value) side col := by
+  constructor
+  · simp only [switchReads,dite_eq_left pos]
+    exact h.readMask built cpu key pos
+  intro side half
+  simp only [switchReads,ite_eq_left half,dite_eq_left pos]
+  exact h.readIncrement built cpu key half pos
+
+end
+end v13_kernel

@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian lengthLimit takeBytes sized readSized
+  readSized_sized readSized_sound decodeAll)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {S : Type} {store : transport.Storage S} (storage : WireStorage store)
+    (s front data : Slice U8) (f : body.Fields)
+def parseSegments (store : transport.Storage S) : Result (Option body.Fields) := do
+  let valid ← transport.valid_frames front
+  if valid then
+    let parsed ← transport.decode_body store data
+    match parsed with
+    | none => ok none
+    | some body =>
+      let allocated ← store.empty U8 front.len
+      match allocated with
+      | none => ok none
+      | some v =>
+        let copied ← Vec.extend_from_slice core.clone.CloneU8 v front
+        ok (some ⟨copied,body⟩)
+  else ok none
+
+include storage in
+theorem offlinePrefix :
+    ∃ empty, store.empty U8 front.len = ok (some empty) ∧
+      Vec.extend_from_slice core.clone.CloneU8 empty front = ok (ownedVector front) := by
+  obtain ⟨v,run,init⟩ := storage U8 front.len
+  have fit : v.val.length + (octets front.val).length ≤ Usize.max := by
+    rw [init,List.length_nil,zero_add,octets,List.length_map]
+    exact front.property
+  obtain ⟨z,copy,bytes⟩ := (wireEmitSlice front).2 v fit
+  refine ⟨v,run,copy.trans ?_⟩
+  rw [init,show octets [] = [] by rfl,List.nil_append] at bytes
+  exact congrArg Result.ok (Subtype.ext (octetsInj bytes))
+end
+end v13_kernel

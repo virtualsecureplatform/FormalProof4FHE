@@ -67,6 +67,8 @@ theorem stride_energy_lower (j : Edge k) (f : (PairRows) → Bool) (d b r : ℕ)
 noncomputable def prefixThreshold (i : ℕ) : ℝ :=
   1/2 + (stepTolerance i / (2 * upperLength i))^2 / 8
 
+attribute [local irreducible] trimGap strideComponent erasedHit prefixHit
+
 theorem erased_large (hk : 1 ≤ k) (j : Edge k) (f : (PairRows) → Bool) (d b : ℕ)
     (hg : stepTolerance k / 4 < trimGap k (pairEnds k j) j f d b) :
     ∃ r < upperLength k, prefixThreshold k < erasedHit k j f d b r := by

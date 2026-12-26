@@ -63,7 +63,7 @@ theorem lookup_upper (parameter : ℕ) : lookupModulus parameter ≤ 16 * featur
   have hk : 0 < lookupExponent parameter := by
     unfold lookupExponent
     exact Nat.clog_pos (by decide) (by omega)
-  have h := Nat.pow_pred_clog_lt_self (by decide : 1 < 2)
+  have h := Nat.pow_pred_clog_lt_self 2
     (by omega : 1 < 8 * featureRows parameter)
   change 2 ^ (Nat.clog 2 (8 * featureRows parameter)).pred < 8 * featureRows parameter at h
   have hsmall : 2 ^ (lookupExponent parameter).pred < 8 * featureRows parameter := by

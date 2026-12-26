@@ -125,7 +125,7 @@ theorem polynomial (k : ℕ) : small M B k ≤ 2 * (need M B).eval k := by
     omega
   refine (Nat.pow_le_pow_right (by decide : 0 < 2) (min_le_right _ _)).trans ?_
   have hp := Nat.clog_pos (by decide : 1 < 2) he
-  have ht := Nat.pow_pred_clog_lt_self (by decide : 1 < 2) he
+  have ht := Nat.pow_pred_clog_lt_self 2 he
   conv_lhs => rw [← Nat.succ_pred_eq_of_pos hp,pow_succ']
   exact Nat.mul_le_mul_left _ ht.le
 

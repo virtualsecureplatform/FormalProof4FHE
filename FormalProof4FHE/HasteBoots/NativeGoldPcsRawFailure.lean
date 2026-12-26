@@ -19,7 +19,7 @@ open OracleSpec OracleComp BinaryTree MerkleTreeMultiExtractability
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
 
 noncomputable section
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 def Failure (dummy : Digest) (height : Cfg → ℕ) (work : Prepared)
     (result : List (NativeGoldColumnWorker.Job × Request height))

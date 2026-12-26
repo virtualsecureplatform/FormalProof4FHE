@@ -75,6 +75,8 @@ def KernelUniversal : Prop :=
     (∀ j, Fits j (F j) (B.eval j)) ∧
       ∃ᶠ j : ℕ in atTop, ∀ t, 1 < ((j:ℝ)+1)^d * kernel j (F j) t
 
+attribute [local irreducible] score kernel
+
 theorem kernel_iff : ¬OneWay ↔ KernelUniversal := by
   constructor
   · intro h

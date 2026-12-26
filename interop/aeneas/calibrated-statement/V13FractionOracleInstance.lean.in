@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D S : Type} {w : World} {d : D}
+    {live : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    (streamLaw : StreamSpec live d w) (readLaw : ChallengeSpec sha d w)
+    (forkLaw : ForkSpec fork d w)
+    {key data : Input} {off : ℕ} {s : S}
+
+include streamLaw in
+theorem oracleInstanceEta :
+    instance_eta live d =
+      instance_eta gameXof w := by
+  funext
+  simp only [instance_eta, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleWhirInstance {M : Type} (WhirMatrixInst : WhirMatrix M) :
+    whir_instance live WhirMatrixInst d =
+      whir_instance gameXof WhirMatrixInst w := by
+  funext
+  simp only [whir_instance, oracleInstanceEta streamLaw]
+
+include streamLaw in
+theorem oracleQuadraticAlpha :
+    quadratic_alpha live d =
+      quadratic_alpha gameXof w := by
+  funext
+  simp only [quadratic_alpha, streamLaw.scalarGame]
+
+include streamLaw in
+theorem oracleWhirChecksLoopBody {M : Type} {K : Usize} (WhirFieldInst : WhirField M) :
+    whir_checks_loop.body (K := K) live WhirFieldInst d =
+      whir_checks_loop.body (K := K) gameXof WhirFieldInst w := by
+  funext
+  simp only [whir_checks_loop.body, oracleQuadraticAlpha streamLaw]
+
+include streamLaw in
+theorem oracleWhirChecksLoop {M : Type} {K : Usize} (WhirFieldInst : WhirField M) :
+    whir_checks_loop (K := K) live WhirFieldInst d =
+      whir_checks_loop (K := K) gameXof WhirFieldInst w := by
+  funext
+  simp only [whir_checks_loop, oracleWhirChecksLoopBody streamLaw]
+
+include streamLaw in
+theorem oracleWhirChecks {M : Type} {K : Usize} (WhirFieldInst : WhirField M) :
+    whir_checks (K := K) live WhirFieldInst d =
+      whir_checks (K := K) gameXof WhirFieldInst w := by
+  funext
+  simp only [whir_checks, oracleWhirChecksLoop streamLaw]
+
+include streamLaw in
+theorem oracleWhirPoint :
+    whir_point live d =
+      whir_point gameXof w := by
+  funext
+  simp only [whir_point, streamLaw.scalarGame]
+
+end
+end v13_kernel

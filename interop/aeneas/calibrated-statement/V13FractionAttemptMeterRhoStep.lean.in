@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {T : Type} (steps : lanes.LayerSource T) (depth : Usize)
+    (last : Bool) {current ending : T} {pre out : Vec Four}
+    {i : Usize} {mu x : Four}
+
+theorem rhoReturnedNext {ys : Vec Four} {after : T} {k : Usize}
+    (run : lanes.collect_rounds_loop.body steps depth last current pre i =
+      ok (cont (after,ys,k))) :
+    i < depth ∧ k.val = i.val+1 ∧ ys.val.length = pre.val.length + (if last then 1 else 0) := by
+  rw [lanes.collect_rounds_loop.body] at run
+  split at run
+  · rename_i lt
+    obtain ⟨⟨_|x,t⟩,_,rest⟩ := (returnedBind ..).mp run
+    · cases rest
+    obtain ⟨j,inc,eq⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by scalar_tac))
+    dsimp only at rest
+    split at rest
+    · rename_i keep
+      obtain ⟨next,add,r⟩ := (returnedBind ..).mp rest
+      rw [inc,bind_tc_ok] at r
+      cases r
+      refine ⟨lt,eq,?_⟩
+      unfold Vec.push at add
+      dsimp only at add
+      split at add
+      · cases add
+        simp [keep]
+      · cases add
+    · rename_i drop
+      rw [bind_tc_ok,inc,bind_tc_ok] at rest
+      cases rest
+      exact ⟨lt,eq,by simp [drop]⟩
+  · cases run
+
+theorem rhoReturnedDone
+    (run : lanes.collect_rounds_loop.body steps depth last current pre i =
+      ok (done (some out,ending))) :
+    ¬ i < depth ∧ out = pre := by
+  rw [lanes.collect_rounds_loop.body] at run
+  split at run
+  · obtain ⟨⟨_|x,t⟩,_,rest⟩ := (returnedBind ..).mp run
+    · cases rest
+    dsimp only at rest
+    split at rest <;>
+      obtain ⟨_,_,r⟩ := (returnedBind ..).mp rest <;>
+      obtain ⟨_,_,r⟩ := (returnedBind ..).mp r <;> cases r
+  · rename_i no
+    cases run
+    exact ⟨no,rfl⟩
+
+end
+end v13_kernel

@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Prepared Installer ProvingKey Client Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {T S R H L : Type}
+    (c : ServiceConfig n) (ops : xof.Sponge H L) (host : S → HostAction S)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (count : T → Option Usize) (limit : U64)
+    (spec : SpongeSpec ops c.x.2)
+    {port : ProvingPort T} {state here next last : S} {fuel : ℕ}
+    {first atStep mid owner : OwnedService T} {live past final : HostMemory (Capped T)}
+    {initial : T} {entropy : List Bytes32} {balance : U128} {width : Usize}
+    {v v' : Fin n → Stored}
+local notation "Registry" => Client (List Bytes32) Pair Packet
+local notation "StoredAt" x => HostMemory.owners (savedMemory limit x)
+
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : DirectMachine S)
+    (clock : ℕ) (ticks : Ticks) {answer : Option S} {after : HostMemory (Capped T)}
+    {dest : DirectPort T}
+    (law : DirectPort.Refines (installerPort maker count) dest)
+    (fixed : BankInvariant maker count)
+    (fits : AvailableBank count live) (size : live.installed.val.length = n)
+local notation "Memory" x => OwnedService.direct (StoredAt x)
+local notation "Core" => runClock key (ServiceInstruction.decode ∘ projectedCode code)
+    (ServiceConfig.hostCall c (limited maker))
+def ServiceConfig.stepMachine (port : DirectPort T) :=
+  runClock key (DirectInstruction.decode ∘ code)
+    (fun op memory => c.directStep ops op memory port)
+
+include law fixed fits size spec in
+theorem ServiceConfig.replayMachine {paid : Ticks}
+    (run : (Core) clock state ticks live = ok (answer,paid,after)) :
+    c.stepMachine ops key code dest clock state ticks (Memory live) =
+      ok (answer,paid,Memory after) := by
+  unfold stepMachine
+  induction clock generalizing state ticks live with
+  | zero =>
+    rw [runClock] at run
+    cases Result.ok.inj run
+    rfl
+  | succ k ih =>
+    rw [runClock,Function.comp_apply,projectedCode] at run
+    rw [runClock,Function.comp_apply]
+    cases h : code state with
+    | halt =>
+      rw [h] at run
+      cases Result.ok.inj run
+      rfl
+    | localStep z =>
+      rw [h] at run
+      exact ih _ fits size run
+    | publicKey f =>
+      rw [h] at run
+      exact ih _ fits size run
+    | issue op =>
+      simp only [h,DirectInstruction.project,ServiceInstruction.decode] at run
+      obtain ⟨⟨x,y⟩,hit,tail⟩ := (returnedBind ..).mp run
+      rw [← DirectMove.invokeExact] at hit
+      obtain ⟨next,valid,len⟩ := c.replayStep ops maker count limit spec law fixed fits size _ hit
+      simp only [DirectInstruction.decode,next,bind_tc_ok]
+      cases x with
+      | none =>
+        cases Result.ok.inj tail
+        rfl
+      | some z =>
+        exact ih _ valid len tail
+end
+end v13_kernel

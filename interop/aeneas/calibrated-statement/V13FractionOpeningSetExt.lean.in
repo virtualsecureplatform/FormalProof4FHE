@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row Table)
+open WhirHonestSource (Rows)
+variable {N W depth : Usize} {draws : Array Usize N}
+    {q : Queries} {ids : Ids} {plan : NodePlan}
+
+variable {b k d : ℕ} {tag : U8} {fit : d ≤ b+k} {bits : b+k ≤ 20}
+    {fft : MaskFFT} {a : ℕ → K} {slots : W.val = 2^k}
+    {short : depth.val ≤ 15} {out : body.Opening W}
+    (order : OpeningOrder depth draws q ids plan)
+    (dep : depth.val = b)
+theorem cellTreeCongr {left right : ℕ → T} (small : h ≤ 15)
+    (eq : ∀ j < 2^h, left j = right j) :
+    cellTree w h left f small = cellTree w h right f small := by
+  apply congrArg (fun cells => heldTree cells w h f small)
+  apply Subtype.ext
+  exact List.map_congr_left (fun j hj => eq j (List.mem_range.mp hj))
+
+def packedTree (w : World) (fft : MaskFFT) (b k d : ℕ) (tag : U8)
+    (fit : d ≤ b+k) (bits : b+k ≤ 20) (a : ℕ → K) (slots : W.val = 2^k) (small : b ≤ 15) :=
+  cellTree w b (fun j => packQuartic slots (extensionCells fft b k d fit bits a j))
+    (extensionLeaves fft b k d tag fit bits a w) small
+
+theorem foldedStorage (small : b ≤ 15) :
+    packedTree w fft b k d tag fit bits a slots small =
+      cellTree w b (symbolsAt fft b k d fit bits a slots)
+        (extensionLeaves fft b k d tag fit bits a w) small := by
+  exact cellTreeCongr small (fun _ hi => foldedWords fft fit bits a slots hi)
+
+theorem openPacked (size : depth.val = b) :
+    opening_set.extension (packedTree w fft b k d tag fit bits a slots (by rw [← size]; exact short)) draws depth =
+      emitExtension w fft b k tag fit bits slots (depth := depth) short a draws := by
+  subst b
+  rw [opening_set.extension,foldedStorage,scheduledPlan]
+  rfl
+
+include order dep in
+theorem extOpened.extracted (p : extOpened w fft b k d tag fit bits a slots short
+      q ids plan out.blocks out.path) :
+    opening_set.extension (packedTree w fft b k d tag fit bits a slots (by rw [← dep]; exact short)) draws depth =
+      ok out := by
+  rw [openPacked (short := short) dep]
+  exact extRead w fft b k tag fit bits slots short a out order p
+end
+end v13_kernel

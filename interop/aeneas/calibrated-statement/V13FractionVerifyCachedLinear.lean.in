@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open lanes.ledger (LedgerAt RetainedCircuit)
+variable (cache : LedgerAt) (lin : Four) (z : Array Four 11#usize) (root : Four)
+    (source : RetainedCircuit) (a g : PackedWords)
+local notation "ViaCache" => lanes.ledger.cached_columns lin z root (lanes.ledger.PublicCircuit.gates
+  (RetainedCircuit.circuit source)) cache a g
+
+theorem returnedStep {α β : Type} {x : Result α} {next : α → Result β} {r : β}
+    (hit : (x >>= next) = ok r) : ∃ v, x = ok v ∧ next v = ok r := by
+  cases x with
+  | ok v => exact ⟨v,rfl,hit⟩
+  | fail => contradiction
+  | div => contradiction
+
+theorem cachedLinear (hit : lanes.ledger.ledger_at lin source = ok (some cache)) :
+    lin = cache.lin := by
+  unfold lanes.ledger.ledger_at at hit
+  obtain ⟨o,_,first⟩ := returnedStep hit
+  cases o with
+  | none => cases first
+  | some terms =>
+    obtain ⟨r,_,second⟩ := returnedStep first
+    cases r with
+    | none => cases second
+    | some gate =>
+      obtain ⟨last,_,eq⟩ := returnedStep second
+      cases last with
+      | none => cases eq
+      | some t =>
+        obtain ⟨c,a,g⟩ := t
+        cases Option.some.inj (Result.ok.inj eq)
+        rfl
+
+end
+end v13_kernel

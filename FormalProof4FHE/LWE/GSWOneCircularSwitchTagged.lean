@@ -48,7 +48,7 @@ theorem slot_sign (i j : Fin m) (u a : Bits h) :
   rw [← he]
   by_cases hi : i = j <;> simp only [offsetAt,Parity.combine,C.mark,hi,decide_true,
     decide_false,Bool.xor_true,Bool.xor_false,↓reduceIte]
-  all_goals cases word C.toLabels u (C.slot j a) <;> simp [Parity.bitSign]
+  cases word C.toLabels u (C.slot j a) <;> simp [Parity.bitSign]
 
 variable (g : GSWGadget.Parameters q) (p : ℕ)
 local notation "M" => errorCount g n p

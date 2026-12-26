@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open clock (Access Endpoint Machine)
+noncomputable section
+
+variable {M N S Q T C D : Type} (embed : M → N) (device : M)
+    (code : Machine S Q C) {left : Access M S Q C} {right : Access N S Q C}
+    (state : S) (fuel i j k : U128)
+
+theorem LiftAccess.run (h : LiftAccess embed left right) :
+    clock.run code right (embed device) state fuel =
+      carryResult (mapRun embed) (clock.run code left device state fuel) := by
+  unfold clock.run
+  refine carryBind (h.loopRun embed device code state fuel 0#u128 0#u128 0#u128 rfl) ?_
+  rintro ⟨s,x,y,z,d⟩
+  rfl
+
+structure LiftEndpoint (embed : M → N) (source : Endpoint M D) (target : Endpoint N D) :
+    Prop where
+  read : ∀ d x y, target.read (embed d) x y =
+    carryResult (fun z => (z.1,embed z.2.1,z.2.2)) (source.read d x y)
+  execute : ∀ d i cmd, target.execute (embed d) i cmd =
+    carryResult (fun z => (z.1,embed z.2)) (source.execute d i cmd)
+  submit : ∀ d i req, target.submit (embed d) i req =
+    carryResult (fun z => (z.1,embed z.2)) (source.submit d i req)
+  prepare : ∀ d i, target.prepare (embed d) i =
+    carryResult (fun z => (z.1,embed z.2)) (source.prepare d i)
+end
+end v13_kernel

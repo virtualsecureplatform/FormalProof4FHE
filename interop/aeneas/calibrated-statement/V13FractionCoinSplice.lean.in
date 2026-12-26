@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open control (CoinSource ProofCoins MaskedJob VeilJob)
+open lift_budget
+noncomputable section
+
+variable {S A B C : Type} (source : CoinSource S) (m : lanes.PrivateWords S) (s : S)
+
+open NativeFields (Goldilocks goldilocksModulus)
+open CanonicalCoefficientVector (program)
+open WhirNativeFractionPrivateView (view cat)
+open WhirNativeFractionPrivateCut (cut)
+open OracleSpec OracleComp MeasureTheory
+open scoped Classical
+variable (suffix : List PrivateChunk)
+
+abbrev FieldTrace := WhirNativeFractionPrivateView.Trace goldilocksModulus
+
+def RealizesSamples (ns : List Usize) (r : FieldTrace) : Prop :=
+  ∃ buffers, PrivateBatch privateTape (r.chunks ++ suffix) ns r.chunks suffix buffers ∧
+    buffers.map flatPads = r.values
+
+theorem spliceEmpty : RealizesSamples suffix [] ⟨some [],[]⟩ :=
+  ⟨some [],.nil _,rfl⟩
+
+theorem spliceSamples (n : Usize) (ns : List Usize) (x : PrivateResult n.val)
+    (seen : x ∈ support (program goldilocksModulus 6 n.val))
+    (y : FieldTrace) (tail : RealizesSamples suffix ns y) :
+    RealizesSamples suffix (n :: ns) (cat (view x) y) := by
+  cases tag : x.values with
+  | none =>
+    obtain ⟨_,v,got,_⟩ := privateFillExact privateTape x seen
+      (privateTapeDraws x.chunks suffix) (Array.repeat n 0#u64)
+    rw [tag] at got
+    simp only [RealizesSamples,cat,view,tag,Option.map_none]
+    exact ⟨none,.exhausted x seen tag v got,rfl⟩
+  | some vals =>
+    obtain ⟨_,v,got,post⟩ := privateFillExact privateTape x seen
+      (privateTapeDraws x.chunks (y.chunks ++ suffix)) (Array.repeat n 0#u64)
+    rw [tag] at got
+    obtain ⟨bs,rest,flat⟩ := tail
+    simp only [RealizesSamples,cat,view,tag,Option.map_some,List.append_assoc]
+    refine ⟨_,.filled x seen vals tag v got (post _ tag) rest,?_⟩
+    rw [← flat]
+    cases bs with
+    | none => rfl
+    | some vs =>
+      simp only [flatPads,List.flatMap_cons,Option.map_some,flatHead v vals (post vals tag)]
+
+end
+end v13_kernel

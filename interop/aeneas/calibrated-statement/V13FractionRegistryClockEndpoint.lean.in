@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open clock (Access Endpoint Machine)
+noncomputable section
+
+variable {M N S Q T C D : Type} (embed : M → N) (device : M)
+    (code : Machine S Q C) {left : Access M S Q C} {right : Access N S Q C}
+    (state : S) (fuel i j k : U128)
+
+variable {src : Endpoint M D} {dst : Endpoint N D} (resume : clock.Resume T S D)
+    (req : clock.Request T) (log : Option traffic.Transfers)
+
+theorem LiftEndpoint.dispatch (h : LiftEndpoint embed src dst) :
+    clock.dispatch resume dst (embed device) req =
+      carryResult (fun z => (z.1,embed z.2)) (clock.dispatch resume src device req) := by
+  cases req <;> simp only [clock.dispatch]
+  · apply carrySame
+    rintro ⟨ys,back⟩
+    refine carryBind (h.read device _ ys) ?_
+    rintro ⟨_|_,d,out⟩
+    · rfl
+    apply carrySame
+    intro s
+    rfl
+  · refine carryBind (h.execute device _ _) ?_
+    rintro ⟨_|reply,d⟩
+    · rfl
+    apply carrySame
+    intro s
+    rfl
+  · refine carryBind (h.submit device _ _) ?_
+    rintro ⟨_|reply,d⟩
+    · rfl
+    apply carrySame
+    intro s
+    rfl
+  refine carryBind (h.prepare device _) ?_
+  rintro ⟨q,d⟩
+  apply carrySame
+  intro s
+  rfl
+end
+end v13_kernel

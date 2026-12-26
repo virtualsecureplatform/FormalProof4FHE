@@ -1,0 +1,103 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+open InputIndexedOracle (Input)
+open WhirGkrExecution (draws)
+open WhirGateSteps (boolean horner)
+open WhirNativeFractionReplay (Event)
+open WhirNativeFractionEvents renaming rounds → fracEventsOf, layer → fracLayer, layers → fracLayers
+open WhirNativeFractionCost (roundProducts layerProducts sumBefore)
+variable {D S : Type} (e : FracEngine D S)
+    (fit : slots s.keys ≤ Usize.max) (j : Index s)
+
+variable (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+    (copies : Copies (leaves c p)) (d : Usize) (depth : d.val = j.val+1)
+
+open WhirNativeFractionEvents (alpha fold)
+local notation "W" => wires c a p (fracFlags s)
+local notation "R" => fracCursor e
+local notation "B" => fracWriter fit
+
+open WhirNativeFractionProducts (layerCharge counted products)
+open WhirNativeFractionCost (treeProducts writerProducts claimProducts)
+
+open WhirNativeFractionProgram (first mask program)
+local notation "J" => List.finRange s.layers
+local notation "F" => program W (draws c)
+local notation "C" => 2*s.layers + s.layers*(s.layers+1)/2
+
+open WhirTopFraction (start)
+open WhirHonestLoop (Run)
+open WhirHonestGkrSampler (generate)
+variable {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (groups : LookupGroups)
+
+def fracBase (s : Setup) := counter (s.off + WhirLookupLayout.length s.keys + 4)
+def fracSteps (s : Setup) := counter (s.layers*(s.layers+1)/2)
+
+theorem fractionSamplerTape {cur : FracCursor} {post log} (initial : Chain s n m)
+    (gen : Run e.w (generate e.pr e.fuel.val initial a p (fracFlags s) (octets cur.1.val))
+      (post,c) log)
+    (room : post.length ≤ Usize.max)
+    (budget : cur.2.val + log.length ≤ Usize.max + 3*(2+2*s.layers+s.layers*(s.layers+1)/2)) :
+    FracTape e cur F post log := by
+  refine ⟨WhirNativeFractionProgram.fromWriter
+    (WhirHonestGkrSampler.replay _ _ _ _ _ _ gen),room,?_⟩
+  rw [fractionEventsCount]
+  exact budget
+
+theorem fractionBaseValue (small : s.layers ≤ 20) (chain : Chain s n m) :
+    (fracBase s).val = s.off + WhirLookupLayout.length s.keys + 4 ∧
+      (fracSteps s).val = s.layers*(s.layers+1)/2 := by
+  have bound := fractionChildrenFit chain (Nat.zero_le _)
+  unfold fracChildrenAt start WhirLookupTop.first at bound
+  have cap : s.layers*(s.layers+1) ≤ 20*21 := Nat.mul_le_mul small (by omega)
+  exact ⟨counterVal (by omega),counterVal (by omega)⟩
+
+include cfg valid in
+theorem fractionFromSampler (rep : groups.val = orderedGroups v c.stage.draws)
+    (accepted : WhirHonestRetries.Accepted c.stage.draws) {cur : FracCursor} {post log}
+    (initial : Chain s n m)
+    (gen : Run e.w (generate e.pr e.fuel.val initial a p (fracFlags s) (octets cur.1.val))
+      (post,c) log)
+    (room : post.length ≤ Usize.max)
+    (budget : cur.2.val + log.length ≤ Usize.max + 3*(2+2*s.layers+s.layers*(s.layers+1)/2)) :
+    ∃ f t shape z mu rho, FracConstruction c a p aux f reader tr rot groups t shape ∧
+      FracSession c a p aux f e fit (fracBase s) (fracSteps s) (fracLimit rot) (fracSlots rot)
+        cur z mu rho post log := by
+  obtain ⟨two,small,_⟩ := cfg.limits
+  obtain ⟨offset,sum⟩ := fractionBaseValue small c
+  obtain ⟨forest,t,shape,built⟩ := fractionConstruct c a p aux valid cfg groups rep accepted
+  obtain ⟨z,mu,rho,session⟩ := fractionSession c a p aux forest e fit valid built.data
+    (cfg.copies c) _ _ _ _ offset sum cfg.dim cfg.requests (by omega) small
+    (fractionSamplerTape c a p e (cur := cur) initial gen room budget)
+  exact ⟨forest,t,shape,z,mu,rho,built,session⟩
+
+end
+end v13_kernel

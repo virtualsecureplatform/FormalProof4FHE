@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω S R Q Tag : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R) (g : Interaction n S)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+
+variable {K : ℕ} (A : Fin K → Ω → RustProgram S Q Tag)
+
+open WhirNativeFractionPrivateOrder (arrange arranged)
+open WhirNativeFractionPrivateMix (permute)
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World) (fuel : ℕ)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    (hash : ∀ i, HostHashBound b fit (stoppedPool μ n)
+      (freshPlan (compiledPrograms n (fun x => (A i x).direct.project))) H δH)
+
+include total hash
+
+theorem serialRustWithAdvice (ν : Measure (Seed (Ω × R) n))
+    (rng : ∀ i, SerialSamplerBound b fit small m (compiledPrograms n (fun x => (A i x).direct.project)) tmp dst μ H ν δR)
+    (select : Seed (Ω × R) n → Fin K) :
+    SelectionRates K n b δH δR
+      (ν {x | x ∈ serialRustFailure b fit small m (A (select x)) tmp dst H}) := by
+  exact ServiceRates.selection ν (fun i => serialRustFailure b fit small m (A i) tmp dst H)
+    select (fun i => registeredRustSerial b fit small m (A i) tmp dst μ H total (hash i) ν (rng i))
+
+theorem indexedRustWithAdvice (ν : Measure (Seed (Ω × (Fin n → R)) n))
+    (rng : ∀ i, WordSamplerBound b fit small m (compiledPrograms n (fun x => (A i x).direct.project)) μ H ν δR)
+    (select : Seed (Ω × (Fin n → R)) n → Fin K) :
+    SelectionRates K n b δH δR
+      (ν {x | x ∈ indexedRustFailure b fit small m (A (select x)) H}) := by
+  exact ServiceRates.selection ν (fun i => indexedRustFailure b fit small m (A i) H)
+    select (fun i => registeredRustIndexed b fit small m (A i) μ H total (hash i) ν (rng i))
+end
+end v13_kernel

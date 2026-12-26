@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (fft : Row → FFTBackend) (buf : List SavedRound)
+
+variable {D X : Type} (e : WhirDriver D X) (history : Roots → SeedLog × SeedLog)
+open WhirHonestRootSelector.Row (selector)
+def SpongeSpec.Frame.treeSource : Result (Option RecordedTreePair) := do
+  let (acc,trace) ← blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body+p.2.body),[])
+  let some (init,trees) ← recordTrees t p v built cpu tmp.transforms trace ops state | ok none
+  let law := fr.online tmp.mask
+  let some branches ← proveComparisons t p init.roots law.stream law.layout built cpu
+    (bankMemory (v 0) 32768#usize) trace (Online).fork (gameLookup profile) | ok none
+  carryResult (Option.map (attachWork trees))
+    ((Online).finishIncremental t p a b v built cpu d acc init branches (history init.roots))
+
+theorem SpongeSpec.Frame.treeSourceExact :
+    fr.treeSource t p a b v built cpu d tmp history =
+      carryResult (Option.map (withWorkTrees WorldAt tmp.transforms))
+        ((fr.online tmp.mask).source t p a b v built cpu d tmp history) := by
+  unfold treeSource WhirDriver.Refines.source
+  apply carrySame
+  rintro ⟨acc,trace⟩
+  apply carryBind (fr.recordExact t p v built cpu tmp.transforms trace)
+  rintro (_|init)
+  · rfl
+  apply carrySame
+  rintro (_|branches)
+  · rfl
+  exact finishWithTrees t p a b v built cpu d tmp.transforms Online history acc init branches
+end
+end v13_kernel

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable (tables : Slice T)
+    (pairs : Vec (Four × Four)) (groups : Vec G) (i : Usize)
+
+variable {ceiling : ℕ}
+def retryInvariant (ceiling : ℕ) (s : ShiftProgress) :=
+  s.1.val.length + 1400*s.2.1.val ≤ ceiling
+
+theorem retryInduct (hi : ceiling ≤ 50000) (s : ShiftProgress)
+    (ready : retryInvariant ceiling s) :
+    InputSpec (debitShift live test d desc fuel cap table y s) 80000
+      (ContinueSpec (retryInvariant ceiling)
+        (OnValue (fun answer => answer.1.val.length ≤ ceiling))) := by
+  obtain ⟨buf,tries,n⟩ := s
+  change buf.val.length + 1400*tries.val ≤ ceiling at ready
+  unfold debitShift
+  apply InputSpec.branch
+  · intro lt
+    have pos : 0 < tries.val := lt
+    apply InputSpec.after
+    intro lab eq
+    have tag : lab.val.length = 36 := labelSize _ eq
+    apply InputSpec.finish (shortScalar live d desc fuel cap buf (by omega) lab (by omega))
+    rintro (_|⟨post,z,used⟩) _ size out run
+    · cases run; exact trivial
+    change post.val.length ≤ buf.val.length + 1400 at size
+    obtain ⟨total,_,run⟩ := (returnedBind ..).mp run
+    obtain ⟨_|group,_,run⟩ := (returnedBind ..).mp run
+    · obtain ⟨left,sub,dec⟩ := WP.spec_imp_exists (Usize.sub_spec (x := tries) (y := 1#usize)
+        (by scalar_tac))
+      rw [sub,bind_tc_ok] at run
+      cases run
+      change post.val.length + 1400*left.val ≤ ceiling
+      have le : left.val = tries.val - 1 := dec.1
+      omega
+    cases run
+    change post.val.length ≤ ceiling
+    omega
+  intro _
+  apply InputSpec.free
+  intro out eq
+  cases eq
+  exact trivial
+end
+end v13_kernel

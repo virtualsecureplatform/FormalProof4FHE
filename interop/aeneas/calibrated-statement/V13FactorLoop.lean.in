@@ -1,0 +1,145 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirGateLayout (Circuit coeffs eqTable weighted)
+
+section
+variable (gs : Slice lanes.Gate) (table : EqWords)
+abbrev FactorTriple := SparseWords × SparseWords × SparseWords
+
+inductive FactorPath : FactorTriple → Usize → FactorTriple → ℕ → ℕ → Prop
+  | stop {a b c i}
+      (halt : lanes.factor_columns_loop.body gs table a b c i = ok (done (some (a,b,c)))) :
+      FactorPath (a,b,c) i (a,b,c) 0 0
+  | more {a b c i x y u j out n work g w l r}
+      (step : lanes.factor_columns_loop.body gs table a b c i = ok (cont (x,y,u,j)))
+      (gate : Slice.index_usize gs i = ok g) (read : Array.index_usize table i = ok w)
+      (left : EmitSteps (lanes.append_scaled_loop.body g.a.terms w) a 0#usize x l)
+      (right : EmitSteps (lanes.append_scaled_loop.body g.b.terms w) b 0#usize y r)
+      (mask : EmitSteps (lanes.append_block_loop.body g.offset w) c 0#usize u 4)
+      (tail : FactorPath (x,y,u) j out n work) :
+      FactorPath (a,b,c) i out (n+1) (work+(l+r+4))
+
+theorem factorPathRun {acc i out n work} (path : FactorPath gs table acc i out n work) :
+    lanes.factor_columns_loop gs table acc.1 acc.2.1 acc.2.2 i = ok (some out) := by
+  unfold lanes.factor_columns_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ _ _ _ _ _ ih => rw [loop]; simp only [step]; exact ih
+end
+
+variable {n m : ℕ} (c : Circuit n m 11) (z : Fin 11 → K)
+  (gs : Slice lanes.Gate) (table : EqWords)
+
+def factorLeft (j : Fin (m+1)) := scaled (eqTable z j.val) (c.gates j).a.terms
+def factorRight (j : Fin (m+1)) := scaled (eqTable z j.val) (c.gates j).b.terms
+def factorMask (j : Fin (m+1)) := scaled (eqTable z j.val) (block (c.gates j).offset)
+
+private theorem factorLoop (rep : GatesRep c gs) (weights : EqTableRep z table)
+    (a b d : SparseWords) (i : Usize) (le : i.val ≤ m+1)
+    (ra : (sparseTerms a).length + (factorSuffix (factorLeft c z) i.val).length ≤ Usize.max)
+    (rb : (sparseTerms b).length + (factorSuffix (factorRight c z) i.val).length ≤ Usize.max)
+    (rd : (sparseTerms d).length + 4*(m+1-i.val) ≤ Usize.max) :
+    ∃ x y u, FactorPath gs table (a,b,d) i (x,y,u) (m+1-i.val)
+        ((factorSuffix (factorLeft c z) i.val).length +
+          (factorSuffix (factorRight c z) i.val).length + 4*(m+1-i.val)) ∧
+      sparseTerms x = sparseTerms a ++ factorSuffix (factorLeft c z) i.val ∧
+      sparseTerms y = sparseTerms b ++ factorSuffix (factorRight c z) i.val ∧
+      sparseTerms u = sparseTerms d ++ factorSuffix (factorMask c z) i.val := by
+  have len := rep.1
+  have cap : m+1 ≤ 2048 := c.padded
+  induction rem : m+1-i.val generalizing i a b d with
+  | zero =>
+    have eq : i.val = m+1 := by omega
+    simp only [eq,factorStop,List.length_nil,List.append_nil,Nat.mul_zero,Nat.add_zero]
+    have stop : ¬ i < Slice.len gs := by change ¬ i.val < gs.val.length; omega
+    exact ⟨a,b,d,.stop (by simp only [lanes.factor_columns_loop.body,ite_eq_right stop]),rfl,rfl,rfl⟩
+  | succ t ih =>
+    have lt : i.val < m+1 := by omega
+    let idx : Fin (m+1) := ⟨i.val,lt⟩
+    obtain ⟨g,get,matchGate⟩ := rep.2 idx
+    have fit : i.val < gs.val.length := by omega
+    obtain ⟨r,er,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec gs i fit)
+    change gs.val[i.val]? = some g at get
+    rw [List.getElem?_eq_getElem fit,Option.some.injEq] at get
+    rw [get] at er
+    have mask : (c.gates idx).offset+4 ≤ 32264 := c.mask idx
+    have off := matchGate.2.2
+    have safe : ¬ g.offset > 32260#usize := by change ¬ g.offset.val > 32260; omega
+    have read := factorRead z table weights i (by omega)
+    have size : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    rw [factorStep _ lt,List.length_append] at ra rb
+    have la : (factorLeft c z idx).length = (c.gates idx).a.terms.length := List.length_map _
+    have lb : (factorRight c z idx).length = (c.gates idx).b.terms.length := List.length_map _
+    rw [la] at ra
+    rw [lb] at rb
+    let w := eqTable z i.val
+    obtain ⟨x,px,hx⟩ := emitScaled g.a.terms w (c.gates idx).a.terms a 0#usize matchGate.1.2 (by omega)
+    obtain ⟨y,py,hy⟩ := emitScaled g.b.terms w (c.gates idx).b.terms b 0#usize matchGate.2.1.2 (by omega)
+    obtain ⟨u,pu,hu⟩ := emitBlock g.offset w (by omega) d 0#usize (by decide)
+      (by change _ + 4 ≤ _; omega)
+    rw [off] at hu
+    obtain ⟨xx,yy,uu,path,hxx,hyy,huu⟩ := ih x y u j (by omega)
+      (by simp only [hx,List.length_append,scaled,List.length_map,vj]; omega)
+      (by simp only [hy,List.length_append,scaled,List.length_map,vj]; omega)
+      (by simp only [hu,List.length_append,scaled,List.length_map,block,List.length_drop,
+        List.length_ofFn]; change _ + (4-0) + _ ≤ _; omega) (by omega)
+    have runA : lanes.append_scaled a g.a.terms (bankCell w) = ok x := emitStepsRun px
+    have runB : lanes.append_scaled b g.b.terms (bankCell w) = ok y := emitStepsRun py
+    have runM : lanes.append_block d g.offset (bankCell w) = ok u := emitStepsRun pu
+    unfold w at runA runB runM
+    have step : lanes.factor_columns_loop.body gs table a b d i = ok (cont (x,y,u,j)) := by
+      simp only [lanes.factor_columns_loop.body,ite_eq_left (show i < Slice.len gs from fit),
+        er,ite_eq_right safe,read,runA,runB,runM,ej,bind_tc_ok]
+    have path' := FactorPath.more step er read px py pu path
+    rw [vj] at path'
+    rw [factorStep (factorLeft c z) lt,factorStep (factorRight c z) lt,factorStep (factorMask c z) lt,
+      List.length_append,List.length_append,la,lb]
+    refine ⟨xx,yy,uu,?_,?_,?_,?_⟩
+    · convert path' using 1; omega
+    · rw [hxx,hx,vj,List.append_assoc]; rfl
+    · rw [hyy,hy,vj,List.append_assoc]; rfl
+    · rw [huu,hu,vj,List.append_assoc]; rfl
+
+def FactorRoom :=
+  (joined (factorLeft c z)).length ≤ Usize.max ∧ (joined (factorRight c z)).length ≤ Usize.max
+
+theorem factorColumnsExact (rep : GatesRep c gs) (weights : EqTableRep z table)
+    (room : FactorRoom c z) :
+    ∃ x y u, ∃ count : Usize, lanes.factor_columns gs table = ok (some (x,y,u)) ∧
+      count.val = (m+1)*4 ∧
+      FactorPath gs table (Vec.new _,Vec.new _,Vec.with_capacity _ count) 0#usize (x,y,u)
+        (m+1) ((joined (factorLeft c z)).length + (joined (factorRight c z)).length + 4*(m+1)) ∧
+      sparseTerms x = joined (factorLeft c z) ∧ sparseTerms y = joined (factorRight c z) ∧
+      sparseTerms u = joined (factorMask c z) := by
+  have cap : m+1 ≤ 2048 := c.padded
+  have size : 32768 ≤ Usize.max := by scalar_tac
+  have len : (Slice.len gs).val = m+1 := rep.1
+  have okSize : ¬ Slice.len gs > 2048#usize := by change ¬ (Slice.len gs).val > 2048; omega
+  obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := Slice.len gs) (y := 4#usize) (by change (Slice.len gs).val*4 ≤ _; omega))
+  change k.val = (Slice.len gs).val*4 at vk
+  rw [len] at vk
+  have start : sparseTerms (Vec.new _) = [] := rfl
+  have reserve : sparseTerms (Vec.with_capacity _ k) = [] := rfl
+  have zero : (0#usize).val = 0 := rfl
+  obtain ⟨x,y,u,path,hx,hy,hu⟩ := factorLoop c z gs table rep weights
+    (Vec.new _) (Vec.new _) (Vec.with_capacity _ k) 0#usize (by rw [zero]; omega)
+    (by rw [zero,start,factorStart,List.length_nil,zero_add]; exact room.1)
+    (by rw [zero,start,factorStart,List.length_nil,zero_add]; exact room.2)
+    (by rw [zero,reserve,List.length_nil]; omega)
+  simp only [zero,start,reserve,factorStart,List.nil_append,Nat.sub_zero] at path hx hy hu
+  refine ⟨x,y,u,k,?_,vk,path,hx,hy,hu⟩
+  simp only [lanes.factor_columns,ite_eq_right okSize,ek,bind_tc_ok]
+  exact factorPathRun gs table path
+
+end
+end v13_kernel

@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+open MeasureTheory
+open WhirDynamicSecurity (experiment)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirNativeFractionActivationPublic (fault)
+open WhirConcreteV13Key (Coins)
+
+variable {Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (f : Ω → Interaction n S)
+    (ν : Measure (Seed Ω n)) (H : World)
+
+open WhirNativeFractionExposureExact (risk)
+
+theorem exposureRisk (fuel : ℕ) :
+    ideal μ n (activationFault b fit f fuel) ≤ risk n b.val :=
+  mix μ (fun o => fault fit (f o).key ((f o).tree fit fuel) b.val) _
+    (fun o => (f o).activated b fit fuel)
+
+theorem streamRisk :
+    ideal μ n (streamFailure b fit small f) ≤ risk n b.val :=
+  mix μ (fun o => everStream b fit small (f o)) _ (fun o => (f o).allRisk b fit small)
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] in
+theorem meteredSubset : meteredFailure b fit small f ⊆ streamFailure b fit small f := by
+  rw [meteredFailureExact,reuseFailureExact]
+  exact nativeFailureSubset b fit small f
+
+theorem meteredRisk :
+    ideal μ n (meteredFailure b fit small f) ≤ risk n b.val :=
+  (measure_mono (meteredSubset b fit small f)).trans (streamRisk b fit small μ f)
+
+end
+end v13_kernel

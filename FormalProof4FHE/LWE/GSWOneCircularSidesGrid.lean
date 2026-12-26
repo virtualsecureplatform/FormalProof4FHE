@@ -124,11 +124,11 @@ theorem trial_delta (hn : m*r^2 ≤ d) (i : ℕ) (hi : i ≤ 2*r) (j : ℕ) (hj 
   rw [trial, ite_eq_right he, dite_eq_left (ok i hi), dite_eq_left (ok j hj),
     ite_eq_right he, sub_zero, uniform_delta, layers]
   unfold mean
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x / _) ?_
   refine Finset.sum_congr rfl fun S hs ↦ ?_
   dsimp only
   rw [uniform_delta, mean]
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x / _) ?_
   refine Finset.sum_congr rfl fun T ht ↦ ?_
   apply test_delta
   rw [(Finset.mem_powersetCard.mp hs).2, (Finset.mem_powersetCard.mp ht).2]

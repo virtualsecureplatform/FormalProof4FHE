@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirHonestInitial (mixed)
+open WhirHonestSource (Rows lifted)
+open WhirInstanceFrame (weighted sigma)
+open NativeFields (Goldilocks)
+open WhirMultiProof (extValue)
+
+variable (a : Rows) (m : Memory) (eta : K) (x : ℕ → K)
+local notation "Q" => bankCell eta
+local notation "B2" => bankCell (eta*eta)
+local notation "B3" => bankCell (eta*eta*eta)
+local notation "B4" => bankCell (eta^4)
+local notation "Out" => mixed a (fun j => WhirOtp.pad m (4*j)) eta
+local notation "M" => bankMemory m 131072#usize
+local notation "R" => openingRows a
+
+def mixBody (st : PackedWords × Usize) :=
+  lanes.opening.mix_loop.body Q (R 0) (R 1) (R 2) (R 3) M B2 B3 B4 st.1 st.2
+
+def mixState (i : Usize) := (prefixCells x Out i.val,i)
+
+local notation "Step" => mixBody a m eta
+local notation "State" => mixState a m eta x
+
+private theorem mixOverwrite (v f : ℕ → K) (i : Usize) (lt : i.val < 32768) :
+    Array.update (prefixCells v f i.val) i (bankCell (f i.val)) =
+      ok (prefixCells v f (i.val+1)) := by
+  have update := packWrite (prefixCell v f i.val) (prefixCell v f (i.val+1)) i lt (by
+    intro j ne
+    simp only [prefixCell,show j < i.val + 1 ↔ j < i.val by omega])
+  rw [show prefixCell v f (i.val+1) i.val = f i.val from ite_eq_left (Nat.lt_succ_self _)] at update
+  exact update
+
+theorem mixEntry (i : Usize) (lt : i.val < 32768) :
+    ∃ j, Step (State i) = ok (cont (State j)) ∧ j.val = i.val + 1 := by
+  obtain ⟨j,add,hj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  change j.val = i.val+1 at hj
+  have get := maskCoefficientExact 131072#usize m i
+  rw [show (131072#usize).val/4 = 32768 by decide +kernel,ite_eq_left lt] at get
+  let word := fun r => encodeWord (a r i.val)
+  have read (r : Fin 4) : Array.index_usize (R r) i = ok (word r) :=
+    histogramRead (histogramMemory _) i lt
+  have val (r : Fin 4) : algebraMap Goldilocks K (laneField (word r)) = lifted (a r) i.val := by
+    simp only [word,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,lifted]
+  obtain ⟨u,ua,ub⟩ := mixScaled (Array.make 4#usize [word 0,0#u64,0#u64,0#u64]) Q (word 1)
+  obtain ⟨v,va,vb⟩ := mixScaled u B2 (word 2)
+  obtain ⟨z,za,zb⟩ := mixScaled v B3 (word 3)
+  have mul : lanes.gate_product B4 (bankCell (WhirOtp.pad m (4*i.val))) z =
+      ok (bankCell (Out i.val)) := by
+    simp only [gateProductExact,zb,vb,ub,decodeGateWord,tableBase,val]
+    rw [WhirNativeFractionMixture.linear]
+  refine ⟨j,?_,hj⟩
+  simp only [mixBody,mixState,lanes.opening.mix_loop.body,
+    ite_eq_left (show i < 32768#usize from lt),get,read,ua,va,za,mul,
+    bind_tc_ok,mixOverwrite x Out i lt,add,hj]
+
+end
+end v13_kernel

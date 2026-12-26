@@ -1,0 +1,101 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+open work (ServiceWork)
+open control (Account)
+variable (w : ServiceWork) (msg buf : Slice U8) (v : World)
+local notation "Credit" => control.Account.mk b false w
+local notation "Closed" => control.Account.mk b true w
+
+variable (tail : List Bytes32) (x : Cmd ClientRequest) (rep : Reply)
+local notation "SlotsAfter" => image (ServiceConfig.small c)
+  (ServiceConfig.slots c (remoteUpdate z i (clientCommand x)))
+local notation "SaltArg" => ServiceConfig.usedSalt c z i unusedSalt (clientCommand x)
+local notation "Live" => ServiceConfig.clientDispatch c z j b SaltArg x
+local notation "Fee" => ClientEvent.paid (ClientEvent.remote i x rep)
+
+variable (db : Fin n → Option LocalJob) (size : Usize)
+
+def SlotChange (z y : Sessions n) (e : ClientEvent n) : Prop :=
+  match e.activation with
+  | none => z = y ∧ e.paid.charge .installations = 0
+  | some k => z k = .vacant ∧ (∃ p, y = Function.update z k (.bound p)) ∧
+      e.paid.charge .installations = 1
+
+theorem ServiceConfig.changedSlot (obs : c.observation z i (clientCommand x) rep) :
+    SlotChange z (remoteUpdate z i (clientCommand x)) (.remote i x rep) := by
+  cases x with
+  | Register p =>
+    cases pos : z i <;>
+      simp only [ServiceConfig.observation,clientCommand,pos] at obs <;> subst rep <;>
+      simp only [SlotChange,ClientEvent.activation,clientCommand,remoteUpdate,pos]
+    · exact ⟨trivial,⟨p,rfl⟩,rfl⟩
+    · exact ⟨trivial,rfl⟩
+    · exact ⟨trivial,rfl⟩
+  | Submit req =>
+    cases pos : z i with
+    | ready =>
+      simp only [ServiceConfig.observation,clientCommand,pos] at obs
+      obtain ⟨d,rfl,_⟩ := obs
+      cases req <;> exact ⟨by simp only [remoteUpdate,clientCommand,pos],rfl⟩
+    | vacant | bound =>
+      simp only [ServiceConfig.observation,clientCommand,pos] at obs
+      subst rep
+      cases req <;> exact ⟨by simp only [remoteUpdate,clientCommand,pos],rfl⟩
+
+theorem ClientCall.slotChange {op : ClientAction S} {e y last}
+    (known : c.consistent z) (h : ClientCall c z b op e last y r) : SlotChange z y e := by
+  cases h with
+  | ask => exact ⟨rfl,rfl⟩
+  | execute num idx eq act k left out run =>
+    exact c.changedSlot z idx act out (c.paidObservation z idx num eq b r act out known run)
+
+end
+end v13_kernel

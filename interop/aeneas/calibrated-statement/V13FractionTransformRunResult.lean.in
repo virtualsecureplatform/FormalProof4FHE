@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+
+variable (backend : FFTBackend) {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    {depth width : Usize}
+structure ColumnExecution (n depth width : Usize) : Prop where
+  size : n.val = 2^d
+  path : WriterLoop (columnPass ops source lane n)
+    (Vec.with_capacity Goldilocks n,0#usize) (columnWords value n) n.val
+  count : ∃ slots, transformVector backend fit bits (columnWords value n)
+    (UScalar.cast .U32 depth) width = ok (transformedWords value backend fit bits,slots) ∧
+    slots ≤ denseSlots (b+k)
+  symbols : transform_input.symbols gatherWord ops (transformPlan backend fit bits)
+    () source lane depth width = ok (transformedWords value backend fit bits)
+
+theorem columnExecution (reads : ColumnReads ops source lane value n)
+    (len : n.val = 2^d) (h : depth.val = b) (size : width.val = 2^k) :
+    ColumnExecution ops source lane value backend fit bits n depth width := by
+  obtain ⟨get,path⟩ := columnGatherExact ops source lane value reads
+  have count := transformVectorExact value backend fit bits len h size
+  refine ⟨len,path,count,?_⟩
+  obtain ⟨slots,go,_⟩ := count
+  simp only [transform_input.symbols,get,bind_tc_ok,lift,transformPlan,go]
+end
+end v13_kernel

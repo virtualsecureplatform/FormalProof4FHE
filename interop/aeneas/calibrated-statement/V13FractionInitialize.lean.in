@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+variable (fit : slots s.keys ≤ Usize.max) (j : Index s)
+    (valid : HistogramRow aux a) (stored : FracForestRep c p f)
+
+open lanes.chain.Writer.Insts
+
+theorem fractionInitialize (base rounds depth count : Usize)
+    (first : base.val = s.off + WhirLookupLayout.length s.keys + 4)
+    (sum : rounds.val = s.layers*(s.layers+1)/2)
+    (dim : depth.val = s.layers) (width : count.val = slots s.keys)
+    (small : s.layers ≤ 20) :
+    ∃ hdr w out, lanes.fractions.header_base base rounds depth = ok hdr ∧
+      hdr.val = WhirTopFraction.start s ∧
+      lanes.chain.Writer.new aux (fracReadyPool f) depth count base hdr = ok w ∧
+      (fracWriter fit).start w (bankCell c.mu) (bankCell c.zk) = ok (some (),out) ∧
+      FracBefore c a p aux f 0 out := by
+  obtain ⟨start,header,child⟩ := fractionRegions c base rounds depth count first sum dim width
+  let pos := counter (fracChildrenAt s 0)
+  have bound := fractionChildrenFit c (Nat.zero_le _)
+  have hdr : (counter (WhirTopFraction.start s)).val = WhirTopFraction.start s := by
+    unfold fracChildrenAt at bound
+    exact counterVal (by omega)
+  have nonempty : 0 < Usize.max := by scalar_tac
+  obtain ⟨x,push,hx⟩ := WP.spec_imp_exists
+    (Vec.push_spec (Vec.with_capacity _ depth) (bankCell c.mu) nonempty)
+  let w : FracWriter s := ⟨aux,fracReadyPool f,depth,count,base,pos,
+    Array.repeat 4#usize 0#u64,Array.repeat 4#usize 0#u64,Vec.with_capacity _ depth,
+    Vec.with_capacity _ depth,Vec.new _,(Array.repeat 4#usize 0#u64,bankCell 1)⟩
+  let out := {w with point := x, first := bankCell c.mu, zk := bankCell c.zk}
+  refine ⟨_,w,out,header,hdr,?_,?_,⟨⟨rfl,dim,width,rfl,rfl,small⟩,start,counterVal (by omega),
+    hx,rfl,fun i lt => (Nat.not_lt_zero _ lt).elim,fun u => FracRetained.start _⟩⟩
+  · simp only [lanes.chain.Writer.new,child,bind_tc_ok,gateOne,w,pos]
+  · change Lift_budgetLanesGkrWriter.start (fracWorkers fit) _ _ _ = _
+    simp only [Lift_budgetLanesGkrWriter.start,w,push,bind_tc_ok,out]
+
+end
+end v13_kernel

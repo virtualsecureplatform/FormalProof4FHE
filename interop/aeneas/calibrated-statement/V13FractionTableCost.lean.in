@@ -1,0 +1,43 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork TransformWork NativeNttWork)
+noncomputable section
+
+variable {w : ServiceWork} {retry : U64} (r : TransformWork) (bill : NativeNttWork)
+
+def transformCount := r.key_forwards.val + r.digit_forwards.val + r.inverses.val
+
+structure NativeReport : Prop where
+  run : r.native_ntt_work = ok (some bill)
+  canonical : bill.canonicalizations.val = 1024 * transformCount r
+  pairs : bill.butterflies.val = 5120 * transformCount r
+  scale : bill.scalings.val = 1024 * r.inverses.val
+
+theorem checked128_full {n : ℕ} (tooLarge : U128.max < n) :
+    Option.ofResult (UScalar.tryMk .U128 n) = none := by
+  have spec := UScalar.tryMk_eq .U128 n
+  have cap : U128.max = 2^128 - 1 := by scalar_tac
+  have outside : ¬ UScalar.inBounds .U128 n := by change ¬ n < 2^128; omega
+  cases h : UScalar.tryMk .U128 n with
+  | ok x => rw [h] at spec; exact (outside spec.2).elim
+  | fail => rfl
+  | div => rw [h] at spec; exact spec.elim
+
+theorem nttCounterSum {x y : U128} (room : x.val+y.val ≤ U128.max) :
+    ∃ z, U128.checked_add x y = some z ∧ z.val = x.val + y.val := by
+  obtain ⟨z,run,eq⟩ := workSum x y room
+  refine ⟨z,?_,eq⟩
+  change Option.ofResult (x+y) = _
+  rw [run]
+  rfl
+
+theorem nttCounterProduct {x y : U128} (room : x.val*y.val ≤ U128.max) :
+    ∃ z, U128.checked_mul x y = some z ∧ z.val = x.val * y.val := by
+  obtain ⟨z,run,eq⟩ := paidProduct x y room
+  refine ⟨z,?_,eq⟩
+  change Option.ofResult (x*y) = _
+  rw [run]
+  rfl
+
+end
+end v13_kernel

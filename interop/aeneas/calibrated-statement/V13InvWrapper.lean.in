@@ -1,0 +1,33 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirLookupWeights (Item items)
+
+def lookupColumns (a b : LookupTerms) (u : Array Four 1534#usize) (v : Array Four 255#usize) :
+    Result (Option (Array Four 1534#usize × Array Four 255#usize)) := do
+  let (true,x) ← lanes.lookup_weights a u | ok none
+  let (true,y) ← lanes.lookup_weights b v | ok none
+  ok (some (x,y))
+
+theorem lookupColumnsExact (r s : WhirMultiplicity.Registration) (a b : LookupTerms)
+    (ra : LookupInput r a) (rb : LookupInput s b)
+    (hl : r.length = 1534) (hr : s.length = 255)
+    (u : Array Four 1534#usize) (v : Array Four 255#usize) :
+    lookupColumns a b u v =
+      if WhirLookupWeights.build r = none ∨ WhirLookupWeights.build s = none then ok none
+      else ok (some (shortWeights r 1534#usize,shortWeights s 255#usize)) := by
+  have left := registeredWeightsExact r a ra (N := 1534#usize) hl u
+  have right := registeredWeightsExact s b rb (N := 255#usize) hr v
+  by_cases x : WhirLookupWeights.build r = none
+  · simp only [lookupColumns,left,x,ite_true,true_or,bind_tc_ok]
+  by_cases y : WhirLookupWeights.build s = none
+  · simp only [lookupColumns,left,right,x,y,ite_false,ite_true,or_true,bind_tc_ok]
+  simp only [lookupColumns,left,right,x,y,ite_false,or_self,bind_tc_ok]
+
+end
+end v13_kernel

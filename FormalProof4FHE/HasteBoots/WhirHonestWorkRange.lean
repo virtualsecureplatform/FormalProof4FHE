@@ -36,7 +36,7 @@ theorem originalEstimate :
 variable (r : Profile) (parse : Input → Option WhirPbsCase.Request) (fuel : ℕ)
     {X : Type} (p : Program X) (route : X → Request)
 
-theorem ranked (size : r.n ≤ 2^22) (Q t : ℕ) (hi : Q + cap ≤ 2^128 + 2^48) :
+theorem ranked (size : r.n ≤ 2^22) (Q t : ℕ) (hi : Q + cap ≤ 2^128 + 2^120) :
     law (forged r parse fuel p route Q ∩
       {u | WhirHonestWorkChecked.Counted r parse fuel p route (Q + cap) t u}) ≤
       estimate (Q + cap) t :=
@@ -44,7 +44,7 @@ theorem ranked (size : r.n ≤ 2^22) (Q t : ℕ) (hi : Q + cap ≤ 2^128 + 2^48)
     (combine _ r.n t (if r.pow18 then 18 else 17) size (by unfold cap; omega) hi
       (by split <;> decide))
 
-theorem bounded (size : r.n ≤ 2^22) (Q : ℕ) (hi : Q + cap ≤ 2^128 + 2^48) :
+theorem bounded (size : r.n ≤ 2^22) (Q : ℕ) (hi : Q + cap ≤ 2^128 + 2^120) :
     law (forged r parse fuel p route Q) ≤ estimate (Q + cap) (Q + cap) :=
   (sound r parse fuel p route Q _ le_rfl hi).trans
     (combine _ r.n _ (if r.pow18 then 18 else 17) size (by unfold cap; omega) hi (by split <;> decide))
@@ -52,7 +52,7 @@ theorem bounded (size : r.n ≤ 2^22) (Q : ℕ) (hi : Q + cap ≤ 2^128 + 2^48) 
 theorem work (size : r.n ≤ 2^22) (Q : ℕ) (lo : 2^45 ≤ Q) :
     law (forged r parse fuel p route Q) ≤ (Q : ENNReal) / 2^128 := by
   by_cases hi : Q ≤ 2^128
-  · have room : Q + cap ≤ 2^128 + 2^48 := Nat.add_le_add hi (by decide)
+  · have room : Q + cap ≤ 2^128 + 2^120 := Nat.add_le_add hi (by decide)
     exact (bounded r parse fuel p route size Q room).trans (middle Q lo)
   refine MeasureTheory.prob_le_one.trans ?_
   rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),one_mul]

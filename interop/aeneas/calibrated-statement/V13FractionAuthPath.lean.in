@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+variable {T : Type} (enc : WhirLeaf T) (r : U8) (ids : Ids) (cells : Vec T)
+    (msg : ℕ → Input)
+
+variable {A : Type} (f : ℕ → A → Input) (g : ℕ → A)
+    (root : AuthHash) (depth : Usize) (path : AuthLayer)
+local notation "LeafMsg" => (fun j => f j (g j))
+local notation "Indices" => locationsOf ids
+local notation "ProgramAt" => WhirProofProgram.verify f g (hashRep.read root) (UScalar.val depth)
+  Indices (restHashes path 0#usize)
+
+structure HashedLeaves (ops : ForkOracle D) (domain : D) (out : NodeList) : Prop where
+  call : whir_leaves ops enc domain r ids cells = ok out
+  steps : WriterLoop (leavesBody ops enc domain r ids cells) (Vec.new RawNode,0#usize)
+    out ids.val.length
+  nodes : out.val.map readNode = (Indices).map (entryAt w msg)
+
+include access in
+theorem authLeaves (ok' : LeafReads enc r ids cells msg) :
+    ∃ out, HashedLeaves w enc r ids cells msg ops domain out := by
+  have room : (Vec.new RawNode).val.length + ids.val.length ≤ Usize.max := by
+    change 0 + _ ≤ _
+    rw [Nat.zero_add]
+    exact ids.property
+  obtain ⟨out,run,eq⟩ := leafLoop w access _ 0#usize enc r ids cells msg ok' _ rfl room
+  exact ⟨out,run.run,run,eq⟩
+
+def authPath (ops : ForkOracle D) (enc : WhirLeaf T) (domain : D)
+    (root : AuthHash) (depth : Usize) (r : U8) (ids : Ids) (cells : Vec T)
+    (path : AuthLayer) := do
+  let leaves ← whir_leaves ops enc domain r ids cells
+  whir_tree ops domain root depth leaves path
+
+structure PathReceipt (ops : ForkOracle D) (domain : D) (yes : Bool) (calls : ℕ) : Prop where
+  call : authPath ops enc domain root depth r ids cells path = ok yes
+  levels : ∃ leaves steps, HashedLeaves w enc r ids cells LeafMsg ops domain leaves ∧
+    TreeCheck w leaves root depth path ops domain yes steps ∧ calls = ids.val.length + steps
+  output : yes = (value ProgramAt w).isSome
+  count : calls = cost ProgramAt w
+  upper : calls ≤ ids.val.length + visits depth.val Indices
+  exactCost : yes = true → calls = ids.val.length + visits depth.val Indices
+
+include access in
+theorem authPathRun (reads : LeafReads enc r ids cells LeafMsg) (fit : depth.val ≤ 31)
+    (shape : Shape depth.val Indices) :
+    ∃ yes calls, PathReceipt w enc r ids cells f g root depth path ops domain yes calls := by
+  obtain ⟨a,formed⟩ := authLeaves w access enc r ids cells LeafMsg reads
+  have order : (a.val.map readNode).map Prod.fst = Indices := by
+    rw [formed.nodes,entries]
+  obtain ⟨yes,n,checked⟩ := checkTree w access a root depth path fit (by rw [order]; exact shape)
+  obtain ⟨answer,work⟩ := verifyTree w f g (hashRep.read root) depth.val Indices
+    (restHashes path 0#usize) shape
+  have upper := checked.upper
+  have exactCost := checked.exactCost
+  rw [order] at upper exactCost
+  refine ⟨yes,ids.val.length+n,?_,⟨a,n,formed,checked,rfl⟩,?_,?_,
+    Nat.add_le_add_left upper _,fun ok => congrArg (Nat.add _) (exactCost ok)⟩
+  · simp only [authPath,formed.call,bind_tc_ok,checked.call]
+  · rw [answer,← formed.nodes]
+    exact checked.output
+  · rw [work,← formed.nodes,← checked.count]
+    rw [locationsOf,List.length_map]
+
+end
+end v13_kernel

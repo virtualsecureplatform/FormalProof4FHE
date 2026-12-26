@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+/-- A native lane pair shares the weighted high input in the forward
+direction. On the inverse path only the difference is weighted. -/
+def nativePair (inverse : Bool) (lo hi w : Word) : Word × Word :=
+  if inverse then
+    (NativeGoldSolinas.add lo hi,NativeGoldSolinas.mul (NativeGoldSolinas.sub lo hi) w)
+  else
+    let z := NativeGoldSolinas.mul hi w
+    (NativeGoldSolinas.add lo z,NativeGoldSolinas.sub lo z)
+
+def tablePair (inverse : Bool) (r start : ℕ) (tw data : List Word) (k : ℕ) :=
+  let t := 2^r
+  let g := k/t
+  let a := g*(2*t)+k%t
+  nativePair inverse (data[a]?.getD 0) (data[a+t]?.getD 0) (tw[start+g]?.getD 0)
+
+def pairedIndex (r i : ℕ) :=
+  let t := 2^r
+  i/(2*t)*t + i%t
+
+theorem pairArithmetic {r i : ℕ} (stage : r < 10) (cell : i < 1024) :
+    let t := 2^r
+    let g := i/(2*t)
+    let m := 2^(10-(r+1))
+    let k := pairedIndex r i
+    k < 512 ∧ k/t = g ∧ k%t = i%t ∧
+      g*(2*t)+i%t+t < 1024 ∧ m+g < 1024 := by
+  let t := 2^r
+  let g := i/(2*t)
+  let m := 2^(10-(r+1))
+  have pos : 0 < t := by unfold t; positivity
+  have size : m*t = 512 := by
+    unfold m t
+    rw [← pow_add,show 10-(r+1)+r = 9 by omega]
+    decide
+  have total : m*(2*t) = 1024 := by rw [mul_left_comm,size]; decide
+  have bound : g < m := (Nat.div_lt_iff_lt_mul (by omega)).mpr (total.symm ▸ cell)
+  have high := (Nat.mul_le_mul_right t (show g+1 ≤ m by omega)).trans_eq size
+  have small : m ≤ 512 := by
+    rw [← size]
+    exact Nat.le_mul_of_pos_right _ pos
+  have low := Nat.mod_lt i pos
+  change g*t + i%t < 512 ∧ (g*t+i%t)/t = g ∧ (g*t+i%t)%t = i%t ∧
+    g*(2*t)+i%t+t < 1024 ∧ m+g < 1024
+  rw [Nat.add_mul,one_mul] at high
+  rw [show g*(2*t)=2*(g*t) by ring,mul_comm g t,Nat.mul_add_div pos,Nat.div_eq_of_lt low,
+    Nat.mul_add_mod,Nat.mod_eq_of_lt low,add_zero,mul_comm t g]
+  omega
+
+end
+end v13_kernel

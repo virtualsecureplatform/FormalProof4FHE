@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+open WhirConcreteV13Profile (aux)
+open WhirOpeningRows (lanes)
+open WhirGroupSlots (Table Row Accepted)
+open WhirNativeFractionInstanceGroups (groups)
+open WhirNativeFractionAuthBase (row mask chain)
+open WhirCacheAgreement (Commitments)
+open WhirMultiProof (Raw plain)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+variable (ids : Ids) (roots : RootArray) (mr : AuthHash) (b : body.Base) (j : Row)
+local notation "Indices" => locationsOf ids
+local notation "Decoded" => Representation.read baseRep b
+local notation "MaskCells" => body.Base.masks b
+local notation "MaskAt" => lanes (WhirProofProgram.Base.mask Decoded Indices)
+local notation "RowAt" => (fun i (_ : Fin 1) => WhirProofProgram.Base.blocks Decoded Indices j i)
+local notation "RowCells" => getArray id (body.Base.rows b) j
+local notation "PlainAt" => (fun i => plain aux i (m := 1) (n := 4))
+local notation "MaskForm" => (fun i => plain aux i (m := 4) (n := 4))
+local notation "RootAt" => getArray id roots j
+local notation "MaskPath" => body.Base.mask_path b
+
+theorem rowReads (shape : Shape 15 Indices)
+    (fit : (RowCells).val.length = ids.val.length) :
+    LeafReads (plainCodec 4#usize) 0#u8 ids RowCells (fun i => PlainAt i (RowAt i)) := by
+  refine orderedLeaf _ _ _ _ PlainAt RowAt authBaseWords 15 shape fit
+    (authBaseBytes 0#u8) ?_ (by decide)
+  intro k lt h
+  funext a
+  exact ordinalBlock Indices RowCells scalarRep.read 0
+    (shape.2.2.1.imp (fun p => Nat.ne_of_lt p)) k lt h
+
+theorem maskReads (shape : Shape 15 Indices)
+    (fit : b.masks.val.length = ids.val.length) :
+    LeafReads (plainCodec 16#usize) 0#u8 ids MaskCells (fun i => MaskForm i (MaskAt i)) := by
+  refine orderedLeaf _ _ _ _ MaskForm MaskAt authMaskWords 15 shape fit
+    (authMaskBytes 0#u8) ?_ (by decide)
+  intro k lt h
+  have eq : WhirProofProgram.Base.mask Decoded Indices (Indices)[k] =
+      (arrayRep 16#usize rawRep).read b.masks.val[k] :=
+    ordinalBlock Indices MaskCells (arrayRep 16#usize rawRep).read 0
+      (shape.2.2.1.imp (fun p => Nat.ne_of_lt p)) k lt h
+  funext u v
+  simp only [lanes,eq,authMaskWords,Nat.mul_comm u.val 4]
+  rfl
+
+end
+end v13_kernel

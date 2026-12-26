@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (Volume)
+open resources (ResourceWeights CappedResources WeightedCost)
+noncomputable section
+
+variable (cost : WeightedCost) (v : Volume) (price : U32) (x : U128)
+
+theorem addVolumeExact (room : cost.units < 2^255) :
+    ∃ out, cost.add_volume v price = ok out ∧
+      out.units = cost.units + volumeNat v * price.val := by
+  obtain ⟨p,bottom,m0,a0,eb⟩ := priceBase cost v price
+  obtain ⟨q,a,t,b,center,m1,s1,a1,s2,a2,ec⟩ := priceMiddle cost v price bottom
+  obtain ⟨d,r,e,u,high,s3,m2,s4,a3,a4,eh⟩ := priceHigh cost v price center room
+  obtain ⟨left,low,s5,a5,el⟩ := remoteBottom center bottom
+  refine ⟨⟨low,high⟩,?_,weightedDigits _ _ _ _ _ _ _ _ _ eb ec eh el⟩
+  unfold lowPart at a0 m1 s5 a5
+  simp only [resources.WeightedCost.add_volume,lift,bind_tc_ok,m0,a0,
+    m1,s1,a1,s2,a2,s3,m2,s4,a3,a4,s5,a5]
+
+theorem addPriceExact (room : cost.units < 2^255) :
+    ∃ out, cost.add x price = ok out ∧ out.units = cost.units + x.val * price.val := by
+  obtain ⟨a,shift,ea⟩ := upperWord x
+  let units := Volume.mk a (UScalar.cast .U64 x)
+  have amount : volumeNat units = x.val := by
+    have low : (UScalar.cast .U64 x).val = x.val % 2^64 :=
+      (workLow _).symm.trans (lowValue x)
+    simp only [volumeNat,units,ea,low]
+    omega
+  obtain ⟨out,call,eq⟩ := addVolumeExact cost units price room
+  refine ⟨out,?_,by rw [eq,amount]⟩
+  simp only [resources.WeightedCost.add,shift,lift,bind_tc_ok]
+  exact call
+end
+end v13_kernel

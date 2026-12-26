@@ -71,6 +71,8 @@ private theorem transfer {r x y t e : ℝ} (hr : 0 ≤ r) (hx : 0 ≤ x)
     1 ≤ 4*r*(x+y) := by
   linarith only [mul_le_mul_of_nonneg_left ht hr,he,hp,mul_nonneg hr hx]
 
+attribute [local irreducible] SliceScore.densityLoss smoothed genuineReject density
+
 theorem circular_of_resilience (hl : Hard dimension) (h : Resilience) : Circular := by
   apply circular_of_weak_density hl
   intro J
@@ -80,7 +82,6 @@ theorem circular_of_resilience (hl : Hard dimension) (h : Resilience) : Circular
   filter_upwards [hR,hs,eventually_small (scaled (4*R) hε)] with i hi hi' he
   intro f hf
   simp only [Polynomial.eval_mul,Polynomial.eval_ofNat,Nat.cast_mul,Nat.cast_ofNat] at he ⊢
-  change 1 ≤ 4*((R.eval i : ℕ):ℝ) * SliceScore.densityLoss i f
   by_cases ha : ((R.eval i : ℕ):ℝ) * SliceScore.densityLoss i f < 1
   · obtain ⟨U,hu,hp⟩ := hi f hf ha
     refine transfer (Nat.cast_nonneg _) ?_ (hi' U f hu hf) he hp
@@ -93,6 +94,7 @@ theorem circular_of_resilience (hl : Hard dimension) (h : Resilience) : Circular
     intro x _
     unfold flag
     split <;> norm_num
+  rw [← SliceScore.densityLoss]
   linarith only [le_of_not_gt ha]
 
 theorem sensitivity (hl : Hard dimension) (hn : ¬Circular) :

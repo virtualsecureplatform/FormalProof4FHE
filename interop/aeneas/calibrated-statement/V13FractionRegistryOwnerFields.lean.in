@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open control (Prepared)
+open owner (Service Registered Native Verifiers)
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open owner.RegisteredNativeKVerifiers (jobs)
+open owner.ServiceRegisteredNativeKVerifiersRPairD.Insts (V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ)
+noncomputable section
+
+variable {n : ℕ} (c : ServiceConfig n) {H L : Type} (ops : xof.Sponge H L)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+    (scratch : TreeScratch) (binding : commitments.BoundKey)
+    (key : Trusted) (client : ArrayClient) (cache : Prepared StoredRecord)
+    (o : DeviceOwner) {T : Type} (d : Device T)
+
+/-- The binding is read from the installed backend. The cached
+verification jobs are the same entries used during local preparation. -/
+def ServiceConfig.ownerRegistry :
+    retained.Registry RegistryTables retained.Pair PacketWords StoredRecord where
+  StoredBodyInst := directBody ops c.ha c.hg true true
+  packet_for tables domain pair := c.loadedWords bs sw engine fft ops scratch tables.bound pair domain
+  pair_words := retained.Pair.words
+  entries := jobs
+
+def ServiceConfig.ownerStorage :
+    device.Storage RegistryOwner PacketWords (List Bytes32) Trusted RegistryTables StoredRecord :=
+  V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ saltSupply
+    (c.ownerRegistry ops bs sw engine fft scratch)
+
+local notation "Store" => ServiceConfig.ownerStorage c ops bs sw engine fft scratch
+
+theorem ServiceConfig.ownerKey : (Store).key (bindOwner binding key o) = ok key := rfl
+
+theorem ServiceConfig.ownerRemote :
+    (Store).remote (bindOwner binding key o) =
+      ok ((o.1,bindTables binding key o.2),fun v => bindOwner binding key (v,o.2)) := rfl
+
+theorem ServiceConfig.ownerLocal :
+    (Store).«local» (bindOwner binding key o) =
+      ok ((o.1,key,o.2),fun v => bindOwner binding key (o.1,v)) := rfl
+
+theorem ServiceConfig.ownerPacket (dom : Domain) (msg : retained.Pair) :
+    (c.ownerRegistry ops bs sw engine fft scratch).packet_for (bindTables binding key cache)
+        dom msg =
+      (c.loadedRegistry ops bs sw engine fft scratch binding).packet_for (key,cache) dom msg := rfl
+end
+end v13_kernel

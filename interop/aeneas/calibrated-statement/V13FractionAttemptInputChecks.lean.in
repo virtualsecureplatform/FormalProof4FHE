@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    {b k d t : ℕ} (law : e.Refines w)
+    (shape : RoundShape b k d t)
+local notation "Model" => gameDriver w (WhirDriver.fft e)
+
+open NativeRootMessage (Digest)
+open lift_budget
+variable (tmp : ServiceScratch)
+
+variable (eng : WhirDriver D X) (src : SumState) (r j : ℕ)
+    (rt : Digest) (root : PackedRoot k)
+variable {L : Usize} (n : Usize) (fits : n.val ≤ 848)
+    (post : Vec U8) (label : Array U8 L) (id : U64) (m : Usize) (mask : U64)
+variable {budget : ℕ}
+theorem inputChecks (small : src.post.val.length + 1479*k ≤ budget) :
+    InputSpec (chargedChecks eng r k j src) budget
+      (OnValue (fun o => o.dst.post.val.length = src.post.val.length + 1479*k)) := by
+  induction k generalizing j src with
+  | zero =>
+    rw [chargedChecks]
+    apply InputSpec.free
+    rintro _ h
+    cases h
+    rfl
+  | succ k ih =>
+    rw [Nat.mul_succ] at small ⊢
+    rw [chargedChecks]
+    apply InputSpec.reserve
+    apply InputSpec.next (inputRound (budget := budget) eng src r j
+      ((Nat.add_le_add_left (Nat.le_add_left 1479 (1479*k)) _).trans small))
+    intro step _ h
+    have le : step.state.post.val.length + 1479*k ≤ budget := by
+      rw [h,Nat.add_assoc,Nat.add_comm 1479]
+      exact small
+    apply InputSpec.last (ih step.state (j+1) le)
+    intro tail _ size out eq
+    cases eq
+    change tail.dst.post.val.length = _
+    rw [size,h,Nat.add_assoc,Nat.add_comm 1479]
+end
+end v13_kernel

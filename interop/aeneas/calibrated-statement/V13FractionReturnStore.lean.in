@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+theorem returnedSeal {x : SharedColumn} {job : FrozenJob}
+    (h : sealStored x res = ok (some job)) :
+    job.output = res ∧ job.prior = x.job.installed.data.pre ∧
+    job.finish = x.job.installed.finish := by
+  unfold sealStored sealDraw at h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  obtain ⟨_|_,_,h⟩ := (returnedBind ..).mp h
+  · cases h
+  cases h
+  exact ⟨rfl,rfl,rfl⟩
+
+theorem returnedPublication {q : RetainedFinal}
+    (call : publishStored w tmp idx salt (sharedAt,q) res = ok (some (proof,entry))) :
+    proof.inputs = pack sharedAt.job.installed.data.p ∧
+    proof.output = res ∧ proof.fields.prefix = sharedAt.job.installed.data.pre ∧
+    entry.idx = idx ∧ entry.salt = salt ∧ entry.frozen.output = res ∧
+    entry.frozen.prior = sharedAt.job.installed.data.pre ∧
+    entry.frozen.finish = sharedAt.job.installed.finish := by
+  unfold publishStored at call
+  obtain ⟨raw,_,call⟩ := (returnedBind ..).mp call
+  obtain ⟨_|job,h,call⟩ := (returnedBind ..).mp call
+  · cases call
+  have stored := returnedSeal h
+  obtain ⟨_,made,call⟩ := (returnedBind ..).mp call
+  cases call
+  cases made
+  exact ⟨rfl,stored.1,stored.2.1,rfl,rfl,stored⟩
+end
+end v13_kernel

@@ -189,7 +189,7 @@ private theorem capped_lifetime {A : Type} (program : Program A) :
       ∫⁻ world, score (runPrefix position program world).run ∂law :=
     OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay position program) _ score
       (fun world => conditional program position world)
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
   apply lintegral_mono

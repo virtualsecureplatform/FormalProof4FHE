@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory eval pad Terms block scaled eval_scaled eval_block)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionAuxTop (limb)
+open Aeneas.Std.alloc.vec (Vec)
+
+theorem columnExtend (v x : SparseWords) (fit : Fits usable (sparseTerms x))
+    (h : (sparseTerms v).length + (sparseTerms x).length ≤ Usize.max) :
+    ∃ z, Vec.extend_from_slice (BuiltinClone (Usize × Four)) v x.deref = ok z ∧
+      ColumnEmit v z (sparseTerms x) (sparseTerms x).length := by
+  let s := x.deref
+  let c := BuiltinClone (Usize × Four)
+  have clone : Slice.clone c.clone s = ok s := by
+    obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists
+      (Slice.clone_spec (s := s) (clone := c.clone) (fun _ _ => rfl))
+    exact run
+  have size : v.val.length + s.val.length ≤ Usize.max := by
+    simp only [sparseTerms,List.length_map] at h
+    exact h
+  change ∃ z, Vec.extend_from_slice c v s = ok z ∧ _
+  unfold Vec.extend_from_slice
+  rw [dite_eq_left size]
+  split <;> rename_i eq <;> rw [clone] at eq <;> cases eq
+  refine ⟨_,rfl,?_,fit,rfl⟩
+  exact List.map_append
+
+end
+end v13_kernel

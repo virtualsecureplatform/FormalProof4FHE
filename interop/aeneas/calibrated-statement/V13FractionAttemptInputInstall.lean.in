@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+theorem inputBase {limit : ℕ} (w : World) (alg : FFTBackend) (m : Memory) :
+    InputSpec (chargedBase w alg m) limit (fun _ => True) := by
+  apply InputSpec.mark
+  exact fun _ _ => ⟨Nat.zero_le _,trivial⟩
+
+theorem inputCommit {limit : ℕ} :
+    InputSpec (chargedCommitRows t p v built cpu buf fft w) limit
+      (OnValue (fun _ => True)) := by
+  unfold chargedCommitRows
+  apply InputSpec.step (inputBase _ _ _)
+  intro first _ _
+  apply InputSpec.tryThen
+  intro counts _
+  apply InputSpec.after
+  rintro ⟨_|_,row⟩ _
+  · exact .exit _
+  apply InputSpec.step (inputBase _ _ _)
+  intro second _ _
+  apply InputSpec.step (inputBase _ _ _)
+  intro third _ _
+  apply InputSpec.finish (inputBase _ _ _)
+  intro last _ _ out h
+  cases h
+  exact trivial
+
+theorem inputInstall {limit : ℕ} (x : RecordedRows) (small : x.pre.val.length ≤ 117143) :
+    InputSpec (chargedInstall tmp dst w x) limit
+      (OnValue (fun a => a.data.pre.val.length ≤ 117143)) := by
+  unfold chargedInstall
+  apply InputSpec.tryThen
+  intro gates _
+  apply InputSpec.after
+  rintro ⟨success,row⟩ _
+  apply InputSpec.branch
+  · exact fun _ => .exit _
+  intro _
+  apply InputSpec.finish (inputBase _ _ _)
+  intro root _ _ out eq
+  obtain ⟨finish,_,eq⟩ := (returnedBind ..).mp eq
+  cases eq
+  exact small
+end
+end v13_kernel

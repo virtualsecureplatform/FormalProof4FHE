@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : S → Instruction S (clock.Request A))
+    (fuel : ℕ) (state : S) (ticks : Ticks) (d : E)
+    (reply : Option S) (next : E) (amount : PayloadStep)
+theorem measuredContactReceipt {after : Meter E}
+    (seen : measuredContact f endpoint req m = ok (reply,after)) :
+    ∃ change : PayloadStep, payloadContact f endpoint req m.inner = ok ((reply,after.inner),change) ∧
+      change.bounded ∧ transferUnits after.log = change.apply (transferUnits m.log) := by
+  have h := measuredPayload f endpoint req m
+  rw [seen] at h
+  cases e : payloadContact f endpoint req m.inner with
+  | fail | div => rw [e] at h; contradiction
+  | ok z =>
+    rw [e] at h
+    rcases z with ⟨⟨out,d⟩,step⟩
+    have eq := Result.ok.inj h
+    have state : (reply,after.inner) = (out,d) := (Prod.mk.inj eq).1
+    rw [← state] at e
+    exact ⟨step,by rw [state],payloadContactBound f endpoint req m.inner reply after.inner step e,
+      (Prod.mk.inj eq).2⟩
+end
+end v13_kernel

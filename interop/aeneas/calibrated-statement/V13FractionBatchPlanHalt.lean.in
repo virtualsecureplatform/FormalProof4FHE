@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+variable {n : ℕ} {data : Slice U8} {first mid last pos : BatchPosition}
+    {xs ys : List (ClientEvent n)} {i : Fin n} {req : Submitted}
+
+variable {c : ServiceConfig n} {phase : Phase} {move : ServiceMove BatchState}
+    {a y z : Sessions n} {credit rem : U128} {k : Usize} {t : BatchState}
+    {op : ClientAction BatchState} {e : ClientEvent n} {f : Option ServiceRequest → BatchState}
+
+open scoped Classical
+variable {s : BatchState} {full : U128} {words : Inputs} {rest : Slice U8}
+    {message : WireRequest} {bytes : Vec U8} {j : Usize} {v : Contact BatchState}
+    {key : Trusted}
+
+variable (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "BCode" => projectedCode (RustMachine.direct (ArrayMachine.view (batchMachine Q inspect)))
+
+theorem batchStopsDecoding (halt : (BCode) s = .halt) : batchDecode Q s = .Halt := by
+  obtain done|⟨q,send⟩ := batchCommand Q s
+  · exact done
+  let p := (batchMachine Q inspect).view
+  have known : ∀ i, batchDecode Q s = i → ∃ valid : availableInstruction i,
+      (BCode) s = (p.translate i valid).project := by
+    rintro _ rfl
+    exact ⟨batchCodeValid Q s,rfl⟩
+  obtain ⟨_,now⟩ := known _ send
+  rw [now] at halt
+  cases halt
+
+theorem BatchActive.halt (h : BatchActive c data full a credit s)
+    (halt : (BCode) s = .halt) : s.complete = ok true := by
+  have stop := batchStopsDecoding Q inspect halt
+  obtain ⟨p,phase⟩ := s
+  have valid := h.valid
+  change BatchPhaseOK _ _ _ p phase at valid
+  cases valid with
+  | register =>
+    by_cases before : p.slot.val < n
+    · obtain ⟨w,tail,read,okWords⟩ := h.input.read h.cursor before
+      have enough := (h.cursor.input read).1
+      change 11664 ≤ p.rest.val.length at enough
+      change batchRecord p.rest = some _ at read
+      simp only [batchDecode,batchRegister,not_lt.mpr enough,ite_false,read,
+        (flagSays _).mpr okWords,ite_true] at stop
+      cases stop
+    have len := h.cursor.length data _
+    have size := h.input.size
+    change 11664*p.slot.val + p.rest.val.length = _ at len
+    change ok (decide (p.rest.val.length = 0)) = ok true
+    exact congrArg Result.ok (decide_eq_true (by omega))
+  | prepare => cases stop
+  | submit _ _ w tail read msg out emit =>
+    simp only [batchDecode,batchSubmit,read,emit] at stop
+    cases stop
+end
+end v13_kernel

@@ -84,6 +84,8 @@ theorem placed_equations (hk : 3 ≤ k) (L P : Polynomial ℕ) (f : Guess k)
   simpa only [pull,Set.image_singleton] using!
     (system_size k hk' p).series ((hx o).subst (fromSystem k p))
 
+attribute [local irreducible] score
+
 theorem placed_of_failure (hl : Hard dimension) (hn : ¬Circular) :
     ∃ (J P : Polynomial ℕ) (ε : ℕ → ℝ), negligible (fun i ↦ ENNReal.ofReal (ε i)) ∧
       ∃ᶠ i in atTop, placed i (J.eval i) (exponentialRadius P i) (ε i) := by

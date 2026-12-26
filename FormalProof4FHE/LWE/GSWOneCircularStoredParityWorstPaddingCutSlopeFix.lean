@@ -52,6 +52,8 @@ open Rounded.Adaptive (mistake_nonnegative per_pair)
 noncomputable def score (ρ : Flood) (h : Room) (j : Edge k) (m q : ℕ) (f : Family) (C : Offset) :=
   mass k m f - 4*(8*(n:ℝ)^2)*(queries k m q * riskAt k ρ h j f C)
 
+attribute [local irreducible] mass mistake riskAt uniformRate
+
 theorem fix_starts (ρ : Flood) (hk : 1 ≤ k) (h : Room) (j : Edge k) (m q : ℕ)
     (hm : 1 ≤ m) (hc : w*(2*m*(rootFactor k+rootFactor k))+m ≤ tolerance k)
     (f : Family) (C : Offset) (a : ℕ)

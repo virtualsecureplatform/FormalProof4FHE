@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (tree halves)
+open WhirNativeFractionTree (Copies)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirHonestGkrFrames (wires)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionPoints (active interpolate)
+open WhirNativeFractionSamples (summary)
+open WhirNativeFractionWeights (weight)
+open WhirNativeFractionCost (pairs)
+open WhirGkrRewind (Level)
+
+open WhirNativeFractionTree (atRow ascend)
+
+def FracBlock.size : FracBlock → ℕ
+  | .full rows => rows.val.length
+  | .leaf rows => rows.val.length
+
+inductive FracParent : FracBlock → FracBlock → ℕ → Prop
+  | full {rows out count} (run : lanes.fractions.ascend rows = ok out)
+      (path : WriterLoop (fracAscendBody rows) (Vec.new _,0#usize) out count) :
+      FracParent (.full rows) (.full (Vec.deref out)) count
+  | leaf {rows out count} (run : lanes.fractions.bottom rows = ok out)
+      (path : WriterLoop (fracBottomBody rows) (Vec.new _,0#usize) out count) :
+      FracParent (.leaf rows) (.full (Vec.deref out)) count
+
+theorem FracParent.unique {v w w' count count'} (h : FracParent v w count)
+    (h' : FracParent v w' count') : w = w' ∧ count = count' := by
+  cases h with
+  | full _ a =>
+    cases h' with
+    | full _ b => obtain ⟨rfl,rfl⟩ := a.unique b; exact ⟨rfl,rfl⟩
+  | leaf _ a =>
+    cases h' with
+    | leaf _ b => obtain ⟨rfl,rfl⟩ := a.unique b; exact ⟨rfl,rfl⟩
+
+theorem fractionParentExact {s : Setup} {k : ℕ} (t : Level s (k+1+1+1)) (u : Row s)
+    (v : FracBlock) (len : v.size = 2^(k+1))
+    (live : FracLive v (2^(k+1)) (atRow t u)) :
+    ∃ out, FracParent v out (2^k) ∧ out.size = 2^k ∧
+      FracLive out (2^k) (atRow (WhirGkrRewind.parent t) u) ∧ out.leafMode = false := by
+  rw [pow_succ'] at len live
+  cases v with
+  | full rows =>
+    obtain ⟨out,run,eq,path⟩ := fractionAscendExact rows (2^k) (atRow t u) len live
+    refine ⟨_,.full run path,?_,?_,rfl⟩
+    · change out.val.length = _
+      rw [eq,writerList,List.length_ofFn]
+    · have h : WriterSlice (Vec.deref out) (2^k) (sentWords ∘ fracAscend (atRow t u)) :=
+        WriterSlice.ofList eq
+      exact FracLive.congr (block := .full (Vec.deref out)) (f := fracAscend (atRow t u))
+        h (fun j _ => (ascend t u j).symm)
+  | leaf rows =>
+    obtain ⟨q,h,values⟩ := live
+    obtain ⟨out,run,eq,path⟩ := fractionBottomExact rows (2^k) q len h
+    refine ⟨_,.leaf run path,?_,?_,rfl⟩
+    · change out.val.length = _
+      rw [eq,writerList,List.length_ofFn]
+    · apply FracLive.congr (block := .full (Vec.deref out)) (f := fracAscend (fracLeaf ∘ q))
+        (WriterSlice.ofList eq)
+      intro j lt
+      rw [ascend,values (2*j) (by omega),values (2*j+1) (by omega)]
+      rfl
+
+end
+end v13_kernel

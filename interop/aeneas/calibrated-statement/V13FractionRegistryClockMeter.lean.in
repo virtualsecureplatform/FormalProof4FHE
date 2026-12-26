@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open clock (Access Endpoint Machine)
+noncomputable section
+
+variable {M N S Q T C D : Type} (embed : M → N) (device : M)
+    (code : Machine S Q C) {left : Access M S Q C} {right : Access N S Q C}
+    (state : S) (fuel i j k : U128)
+
+variable {src : Endpoint M D} {dst : Endpoint N D} (resume : clock.Resume T S D)
+    (req : clock.Request T) (log : Option traffic.Transfers)
+
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+
+def liftMeter (m : traffic.Meter M) : traffic.Meter N := ⟨embed m.inner,m.log⟩
+
+/-- Adding traffic measurement preserves the correspondence, including
+the byte counts for a denied call or an absent preparation. -/
+theorem LiftEndpoint.meter (h : LiftEndpoint embed src dst) :
+    LiftEndpoint (liftMeter embed) (V13_kernelClockEndpoint src) (V13_kernelClockEndpoint dst) := by
+  constructor
+  · intro m x y
+    unfold V13_kernelClockEndpoint
+    simp only [V13_kernelClockEndpoint.read,liftMeter]
+    refine carryBind (h.read m.inner x y) ?_
+    rintro ⟨a,d,out⟩
+    simp only
+    split
+    all_goals
+      iterate 4 apply carrySame; intro
+      rfl
+  · intro m i cmd
+    unfold V13_kernelClockEndpoint
+    simp only [V13_kernelClockEndpoint.execute,liftMeter]
+    apply carrySame
+    intro sent
+    refine carryBind (h.execute m.inner i cmd) ?_
+    rintro ⟨a,d⟩
+    iterate 2 apply carrySame; intro
+    rfl
+  · intro m i request
+    unfold V13_kernelClockEndpoint
+    simp only [V13_kernelClockEndpoint.submit,liftMeter]
+    iterate 4 apply carrySame; intro
+    refine carryBind (h.submit m.inner i request) ?_
+    rintro ⟨a,d⟩
+    iterate 2 apply carrySame; intro
+    rfl
+  intro m i
+  unfold V13_kernelClockEndpoint
+  simp only [V13_kernelClockEndpoint.prepare,liftMeter]
+  refine carryBind (h.prepare m.inner i) ?_
+  rintro ⟨a,d⟩
+  iterate 2 apply carrySame; intro
+  rfl
+end
+end v13_kernel

@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+variable (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+local notation "Live" => ServiceConfig.straight c tmp dst m
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+
+def ServiceConfig.serialReport :=
+  ∃ slots l last y rem after closed meter t count rest report,
+    HostExecution (c.forSalts slots) Live host b u fuel state l last y rem after
+      closed meter t count ∧
+    SerialLedger m u after meter t ∧
+    AccountedRun meter t report ∧
+    report.salt_bytes.val = 32 * ((c.forSalts slots).consumedSalts l).length ∧
+    saltStream seq = (c.forSalts slots).consumedSalts l ++ rest ∧
+    ∀ spare : List Bytes32,
+      c.runWithBudget b Live host u seq fuel state spare =
+        ok (last,(c.forSalts slots).liveMemory y after (rest ++ spare)
+          ⟨rem,closed,meter⟩,report)
+
+include total
+
+theorem ServiceConfig.serialReportFor (h : c.deliveredRun b Live host u seq fuel state) :
+    c.serialReport tmp dst m u host b seq fuel state := by
+  obtain ⟨slots,l,last,y,rem,after,closed,w,t,k,rest,bill,run,paid,bytes,salts,exec⟩ :=
+    c.accountFor b Live host u seq fuel state h
+  exact ⟨slots,l,last,y,rem,after,closed,w,t,k,rest,bill,run,
+    HostExecution.serialLedger (c.forSalts slots) tmp dst m host total run,
+    paid,bytes,salts,exec⟩
+
+theorem ServiceConfig.serialBefore (k : ℕ) (le : k ≤ fuel)
+    (h : c.serialReport tmp dst m u host b seq fuel state) :
+    c.serialReport tmp dst m u host b seq k state := by
+  obtain ⟨s,_,_,_,_,_,_,_,_,_,_,_,run,_,_,_,eq,_⟩ := h
+  obtain ⟨_,_,_,_,_,_,short,prior⟩ := HostRun.truncate _ Live host run.trace k le
+  apply c.serialReportFor tmp dst m u host b seq k state total
+  refine c.certifyStream b Live host u s seq short ?_
+  obtain ⟨more,same⟩ := prior
+  rw [eq,← same,ServiceConfig.drawAppend,List.append_assoc]
+  exact List.prefix_append _ _
+
+theorem ServiceConfig.serialSupply (h : c.scheduled tmp dst host order b seq fuel state)
+    (suffix : List Pads) (jobs : drawJobs m n u = some (order.map c.pads ++ suffix)) :
+    c.serialReport tmp dst m u host b seq fuel state := by
+  obtain ⟨after,path⟩ := c.straightFollows tmp dst m u order n suffix jobs
+  obtain ⟨slots,l,last,y,rem,closed,w,t,k,rest,bill,run,_,paid,bytes,salts,exec⟩ := h.2 Live path
+  exact ⟨slots,l,last,y,rem,after,closed,w,t,k,rest,bill,run,
+    HostExecution.serialLedger (c.forSalts slots) tmp dst m host total run,
+    paid,bytes,salts,exec⟩
+
+end
+end v13_kernel

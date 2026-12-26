@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork Volume)
+open control (Client Account)
+noncomputable section
+
+variable {P D Q B R : Type}
+    {w u : ServiceWork} {acct next : Account}
+    {input output : Usize}
+    (be : Backend B P D Q) (key : B) (rng : control.Entropy R)
+    (m : Command P Q) (size : Option Usize) (j : Usize)
+    {slots out : Slice (Option (P × Bytes32 × D))}
+    {entropy spare : R} {ans : Option Reply}
+
+variable {a b : Client R P D} {answer : Option (control.Response D)}
+    (wire : Backend B P D Submitted) (req : Submitted)
+    {O : Type} (oracle : control.Oracle O) (hash : O)
+    (msg dst : Slice U8) {response : Slice U8} {did : Option Unit}
+
+def returnedSize (did : Option Unit) (response : Slice U8) :=
+  if did.isSome then response.val.length else 0
+
+theorem queriedChanges
+    (writes : ∀ v, oracle.prefix hash msg dst = ok v → v.val.length = dst.val.length)
+    (run : a.read oracle hash msg dst = ok (did,b,response)) :
+    AccountChange a.account b.account (msg.val.length + returnedSize did response) := by
+  cases stop : a.account.stopped
+  · cases pay : a.account.balance.checked_sub 2#u128 with
+    | none =>
+      simp only [Client.read,control.query,stop,Bool.false_eq_true,ite_false,read,pay,bind_tc_ok] at run
+      cases Result.ok.inj run
+      exact ⟨le_rfl,Nat.le_add_right _ _⟩
+    | some r =>
+      simp only [Client.read,control.query,stop,Bool.false_eq_true,ite_false,read,pay,bind_tc_ok] at run
+      obtain ⟨⟨go,acct,v⟩,e,run⟩ := (returnedBind ..).mp run
+      obtain ⟨u,change,e⟩ := (returnedBind ..).mp e
+      obtain ⟨_,readOut,eq⟩ := (returnedBind ..).mp e
+      have len := writes _ readOut
+      cases Result.ok.inj eq
+      cases Result.ok.inj run
+      refine ⟨(Nat.le_add_right _ _).trans_eq (paidDebit _ pay),?_⟩
+      change serviceBytes u ≤ serviceBytes a.account.work + (msg.val.length + _)
+      rw [returnedReadBytes change,Nat.add_assoc]
+      exact le_of_eq (congrArg (fun n => serviceBytes a.account.work + (msg.val.length + n)) len.symm)
+  · simp only [Client.read,control.query,stop,ite_true,bind_tc_ok,Bool.false_eq_true,ite_false] at run
+    cases Result.ok.inj run
+    exact .same _ _
+end
+end v13_kernel

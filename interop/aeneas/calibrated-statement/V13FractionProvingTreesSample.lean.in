@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (packet : Packet)
+local notation "Stages" => WhirDriver.Refines.retainingStages (SpongeSpec.Frame.online fr tmp.mask) t p built cpu tmp dst idx salt packet
+local notation "Own" => SpongeSpec.Frame.treeStages fr t p built cpu tmp dst idx salt packet
+theorem SpongeSpec.Frame.treeSample {S : Type} (source : control.CoinSource S)
+    (rng : S) (start : Unit) :
+    control.sampled_attempt source Own rng start =
+      control.sampled_attempt source Stages rng start := by
+  unfold control.sampled_attempt
+  apply bind_congr
+  rintro ⟨_|coins,after⟩
+  · rfl
+  simp only [SpongeSpec.Frame.treeAttempt]
+end
+end v13_kernel

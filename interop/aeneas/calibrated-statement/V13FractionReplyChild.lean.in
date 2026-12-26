@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open NativeFields (goldilocksModulus)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+open WhirConcreteV13Profile (profile)
+open WhirNativeFractionMeter (absorbed Valid Allowed blockBound)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks short)
+noncomputable section
+
+variable {D S : Type} {domain : D} {ops : ForkOracle D} {w : World}
+    (access : ForkSpec ops domain (shared w))
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames)
+
+include access in
+theorem rawChildAligned (q : Vec U8) (ready : fork_finish v f = ok q)
+    (shape : FrameMatch frames profile) (room : v.val.length ≤ 117143) :
+    Aligned w (rawChild (octets q.val)) (allowSome (fork_child ops domain v f frames))
+      ChildRead childCap := by
+  have size := returnedForkSize v ready
+  have cap : 120000 ≤ Usize.max := by scalar_tac
+  obtain ⟨dst,sent,wire,len,calls,_,cost⟩ := detachedChildExact access q frames
+    (octets q.val) ask (lead profile) rfl shape
+    (by change q.val.length+112+135 ≤ _; omega) (by scalar_tac)
+  let obs := detachedLog w (octets q.val) ask (lead profile)
+  have valid : Valid obs := by
+    simp [obs,detachedLog,forkLog,Valid,Allowed,InputIndexedOracle.bytes_length]
+  have bytes : (collectedBytes obs).length = 192 := by
+    simp [obs,detachedLog,forkLog,collectedBytes,WhirHonestNativeReplies.bytesOf,
+      InputIndexedOracle.bytes_length]
+  have paid : (obs.map forkAbsorb).sum ≤ 236936 := by
+    rw [cost]
+    simp only [octets,List.length_map]
+    change 2*q.val.length + 2*112 + 349 + 1415 ≤ _
+    omega
+  have same : WhirNativeFractionMeter.input = forkAbsorb := by funext i; cases i <;> rfl
+  refine ⟨some dst,_,obs,?_,rawChildRun _,.some ⟨?_,len⟩,calls.le,?_,bytes.le,?_⟩
+  · simp only [allowSome,fork_child,ready,sent,bind_tc_ok]
+  · rw [wire]
+  · rw [(short valid).1,absorbed,same]
+    exact paid
+  · rw [(short valid).2]
+    exact Nat.mul_le_mul_left 136 (rawChildBlocks paid)
+end
+end v13_kernel

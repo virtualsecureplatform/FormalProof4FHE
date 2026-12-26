@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionAuxTop (limb)
+open WhirNativeFractionMultiTag (groupAt)
+open WhirNativeFractionMultiTerms (groupWeight sums weights doubleColumn)
+open WhirMultiplicity (terms weight Registration)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (r : Registration) (s n : Usize) (p : K) (off : s.val = r.off) (len : n.val = r.length)
+
+def multWeightsBody (pair : SparseWords × Usize) :=
+  lanes.ledger.mult_weights_loop.body s (bankCell p) (shortWeights r n) pair.1 pair.2
+
+theorem multShortRead (i : Usize) (lt : i.val < n.val) (live : i.val < r.length) :
+    Array.index_usize (shortWeights r n) i = ok (bankCell (weight r ⟨i.val,live⟩)) := by
+  obtain ⟨v,ev,vv⟩ := WP.spec_imp_exists (Array.index_usize_spec (shortWeights r n) i (by rw [Array.length,Array.length_eq]; exact lt))
+  rw [ev,vv]
+  simp only [shortWeights,bankWeights,List.getElem_ofFn,prefixWeight,dite_eq_left live]
+
+include off len in
+theorem multWeightsStep (x : SparseWords) (i : Usize) (lt : i.val < n.val)
+    (room : (sparseTerms x).length+1 ≤ Usize.max) :
+    ∃ y j, multWeightsBody r s n p (x,i) = ok (cont (y,j)) ∧ j.val = i.val+1 ∧
+      sparseTerms y = sparseTerms x ++ [(r.off+i.val,p * weight r ⟨i.val,by omega⟩)] := by
+  have h : r.off+r.length+4 ≤ 32264 := r.capacity
+  have live : i.val < r.length := lt.trans_le len.le
+  obtain ⟨o,eo,vo⟩ := fracOffset s i (by omega)
+  obtain ⟨y,ey,write⟩ := emitOne x o (p * weight r ⟨i.val,live⟩)
+    (by simpa only [sparseTerms,List.length_map] using room)
+  obtain ⟨j,ej,vj⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  rw [vo,off] at write
+  refine ⟨y,j,?_,vj,write⟩
+  simp only [multWeightsBody,lanes.ledger.mult_weights_loop.body,ite_eq_left
+    (show i < n from lt),eo,multShortRead r n i lt live,ledgerTimes,ey,ej,bind_tc_ok]
+
+theorem multWeightsNext {i : ℕ} (live : i < r.length) :
+    (scaled p (terms r r.off)).drop i =
+      (r.off+i,p*weight r ⟨i,live⟩) :: (scaled p (terms r r.off)).drop (i+1) := by
+  rw [List.drop_eq_getElem_cons (by simp only [scaled,List.length_map,terms,List.length_ofFn,live])]
+  simp only [scaled,List.getElem_map,terms,List.getElem_ofFn]
+
+end
+end v13_kernel

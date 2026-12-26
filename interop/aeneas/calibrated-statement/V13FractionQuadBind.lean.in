@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirSharedSumcheck (State honest boolean horner fold)
+open WhirNativeFractionQuadratic (low high lowStep highStep middle)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable (s : State K) (q : SumState) (n : Usize)
+
+theorem cellAccess (v : PackedWords) (i : Usize) (x : Four) (lt : i.val < 32768) :
+    Array.index_usize v i = ok x ↔ v.val[i.val]? = some x := by
+  have fit : i.val < v.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨z,run,eq⟩ := WP.spec_imp_exists (Array.index_usize_spec v i fit)
+  rw [run,eq,List.getElem?_eq_getElem fit]
+  simp only [Result.ok.injEq,Option.some.injEq]
+
+theorem sumWrite (v : PackedWords) (i : Usize) (lt : i.val < 32768) (x : Four) :
+    ∃ y, Array.update v i x = ok y ∧ Array.index_usize y i = ok x ∧
+      ∀ j : Usize, j.val < 32768 → i.val ≠ j.val →
+        ∀ z, Array.index_usize v j = ok z → Array.index_usize y j = ok z := by
+  have fit : i.val < v.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i x fit)
+  refine ⟨_,run,?_,?_⟩
+  · rw [cellAccess _ i x lt,Array.set_val_eq,List.getElem?_set_self fit]
+  · intro j hj ne z hit
+    rw [cellAccess _ j z hj,Array.set_val_eq,List.getElem?_set_ne ne]
+    exact (cellAccess v j z hj).mp hit
+
+variable (a : ℕ → K) (z : K)
+
+def bindBody (st : PackedWords × Usize) :=
+  lanes.opening.bind_loop.body n (bankCell z) st.1 st.2
+
+/-- Once index i is reached only input positions 2i and above are live. -/
+def foldPortion (v : PackedWords) (i : Usize) :=
+  sumCells v (fold a z) i.val ∧
+    ∀ j : Usize, 2*i.val ≤ j.val → j.val < 2*n.val →
+      Array.index_usize v j = ok (bankCell (a j.val))
+
+theorem bindStep (v : PackedWords) (i : Usize) (fit : n.val ≤ 16384)
+    (lt : i.val < n.val) (h : foldPortion n a z v i) :
+    ∃ b out, bindBody n z (v,i) = ok (cont (out,b)) ∧
+      b.val = i.val + 1 ∧ foldPortion n a z out b := by
+  obtain ⟨j,k,b,mul,odd,add,jv,kv,bv⟩ := pairOffsets i (by omega)
+  obtain ⟨out,write,atI,other⟩ := sumWrite v i (by omega) (bankCell (fold a z i.val))
+  have x := h.2 j (by omega) (by omega)
+  have y := h.2 k (by omega) (by omega)
+  refine ⟨b,out,?_,bv,?_,?_⟩
+  · simp only [bindBody,lanes.opening.bind_loop.body,ite_eq_left
+      (show i < n from lt),mul,odd,x,y,gateLineExact,bind_tc_ok,add,jv,kv]
+    rw [← fold,write]
+    rfl
+  · intro l small
+    by_cases same : i.val = l.val
+    · have e : i = l := UScalar.eq_of_val_eq same
+      subst l
+      exact atI
+    exact other l (by omega) same _ (h.1 l (by omega))
+  · intro l lo hi
+    exact other l (by omega) (by omega) _ (h.2 l (by omega) hi)
+
+end
+end v13_kernel

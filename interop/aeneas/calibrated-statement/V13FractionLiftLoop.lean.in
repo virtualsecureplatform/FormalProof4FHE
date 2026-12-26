@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGoldFour (basis)
+open WhirOtp (Terms scaled joined)
+open WhirStageWeights (Fits usable fits_append)
+open WhirNativeFractionMaskRows (geometric)
+open WhirNativeFractionLiftDual (form dual pulled)
+open WhirNativeFractionLiftSlot (slot rotate switch rows weights)
+open WhirNativeFractionLiftRoute (firstRow)
+open WhirNativeFractionLiftRank (before Fixed)
+open WhirNativeFractionLiftBank (visit bank)
+open WhirUsedSources (Bank Id rep)
+open Aeneas.Std.alloc.vec (Vec)
+
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep
+
+variable {N : Usize} (b : SourceBank 0) (v : Array Usize N)
+  (z : K) (k : ℕ) (w : Option LiftTriple) (size : N.val = b.size)
+  (roots : SourceMap b v b.size)
+local notation "P" => fun i => bankCell (z^(k+4*before b i))
+
+include size roots in
+theorem liftLoop (small : LiftBound b w) (t : SparseWords)
+    (room : (sparseTerms t).length + b.size*liftWidth w ≤ Usize.max) :
+    ∃ y, WriterLoop (liftBody v z w) (t,bankCell (z^k),0#usize) y b.size ∧
+      ColumnEmit t y (bank b z w k) (liftWidth w * Fintype.card (Fixed b)) := by
+  have aux (r : ℕ) (a : SparseWords) (i : Usize) (e : i.val+r = b.size)
+      (enough : (sparseTerms a).length+r*liftWidth w ≤ Usize.max) :
+      ∃ y n, WriterLoop (liftBody v z w) (a,P i.val,i) y r ∧
+        ColumnEmit a y (factorSuffix (visit b z w k) i.val) n ∧
+        liftWidth w * before b b.size = liftWidth w * before b i.val + n := by
+    induction r generalizing i a with
+    | zero =>
+      have no : ¬ i < N := by change ¬ i.val < N.val; omega
+      have last : i.val = b.size := by omega
+      refine ⟨a,0,.stop ?_,?_,by rw [last,Nat.add_zero]⟩
+      · simp only [liftBody,lanes.ledger.lift_rows_loop.body,ite_eq_right no]
+      · rw [last,factorStop]
+        exact .empty a
+    | succ r ih =>
+      have lt : i.val < b.size := by omega
+      let x : SourceId b := ⟨i.val,lt⟩
+      rw [Nat.succ_mul] at enough
+      obtain ⟨u,j,step,pos,part⟩ := liftVisit b v z k w size roots small x i rfl a (by omega)
+      have le := liftBounded b w x
+      obtain ⟨y,n,path,rest,count⟩ := ih u j (by change j.val = i.val+1 at pos; omega)
+        (by rw [part.length]; omega)
+      rw [pos] at rest count path
+      refine ⟨y,liftUnits b w x+n,.more step path,?_,?_⟩
+      · rw [factorStep _ lt]
+        exact part.append rest
+      · rw [count,liftChange,Nat.add_assoc]
+  obtain ⟨y,n,path,written,count⟩ := aux b.size t 0#usize (Nat.zero_add _) room
+  simp only [show (0#usize).val = 0 from rfl,WhirNativeFractionLiftRank.start,
+    WhirNativeFractionLiftRank.finish,Nat.mul_zero,Nat.zero_add,Nat.add_zero,factorStart] at path written count
+  exact ⟨y,path,count.symm ▸ written⟩
+
+end
+end v13_kernel

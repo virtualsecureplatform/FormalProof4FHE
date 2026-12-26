@@ -1,0 +1,50 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+theorem inputSource :
+    InputSpec (chargedSource law t p a b v built cpu d tmp history) 500000
+      (OnValue (fun _ => True)) := by
+  unfold chargedSource
+  apply InputSpec.after
+  rintro ⟨st,trace⟩ _
+  apply InputSpec.optionStep (inputCommit t p v built cpu trace tmp.transforms)
+  intro init _ _
+  apply InputSpec.proceed (inputBranches law t p built cpu V0 init.roots trace _)
+  intro pair _ bound
+  apply InputSpec.reserve
+  unfold chargedFinish
+  apply InputSpec.after
+  intro prior _
+  apply InputSpec.last (inputSamples v pair bound.1 bound.2)
+  exact fun _ _ _ _ _ => trivial
+end
+end v13_kernel

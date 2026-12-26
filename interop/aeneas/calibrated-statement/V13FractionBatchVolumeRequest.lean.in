@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+open Aeneas.Std.alloc.vec (Vec)
+variable {well : Prop} {mid : E} {x : BatchState}
+local notation "Trace" => PayloadTrace batchResume endpoint key (client)
+variable {pos : BatchPosition} {msg : WireRequest} {buf : Vec U8} {words : Inputs}
+    {r₀ : control.Response PacketWords} {phase : Phase}
+inductive BatchRequest (p : BatchPosition) : Phase → clock.Request BatchPosition → Prop where
+  | register (w : Inputs) :
+    BatchRequest p .Register (.Execute p p.slot (.Register w))
+  | prepare : BatchRequest p .Prepare (.Prepare p p.slot)
+  | submit (w : Inputs) (m : WireRequest) (v : Vec U8) (emit : batchEncode m.proof = some v) :
+    BatchRequest p (.Submit m) (.Submit p p.slot w m.output v)
+
+theorem batchSent (send : (client) s = .contact req) :
+    BatchRequest s.«at» s.phase req := by
+  obtain halt|⟨q,issued⟩ := batchCommand Q s
+  · rw [liftInstruction,halt] at send; cases send
+  rw [liftInstruction,issued] at send
+  cases send
+  obtain ⟨p,phase⟩ := s
+  cases phase with
+  | Failed => cases issued
+  | Prepare => cases issued; exact .prepare
+  | Register =>
+    simp only [batchDecode,batchRegister] at issued
+    split at issued
+    · cases issued
+    split at issued
+    · cases issued
+    split at issued
+    · cases issued; exact .register _
+    cases issued
+  | Submit m =>
+    simp only [batchDecode,batchSubmit] at issued
+    split at issued
+    · cases issued
+    split at issued
+    · cases issued
+    rename_i v emit
+    cases issued
+    exact .submit _ m v emit
+
+theorem BatchRequest.outgoing (action : BatchRequest pos phase req)
+    (fit : BatchSized (batchStep pos phase)) :
+    outbound req ≠ none ∧ (outbound req).getD 0 ≤ 549505 := by
+  cases action with
+  | register => change some 11664 ≠ none ∧ 11664 ≤ (549505:ℕ); decide
+  | prepare => change some 0 ≠ none ∧ 0 ≤ (549505:ℕ); decide
+  | submit w m v emit =>
+    refine ⟨by simp [outbound],?_⟩
+    change offeredBytes v.len ≤ _
+    change 100140 ≤ (fieldsBytes m.proof).length ∧ (fieldsBytes m.proof).length ≤ 532009 at fit
+    rw [offeredBytes,batchEncodedLength emit]
+    omega
+end
+end v13_kernel

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {n : ℕ} {P D Q V T : Type} (cap : U64) (maker : Installer T P D Q V)
+    (acct : Account) (slots : Slice (Option (P × Bytes32 × D))) (db : Slice (Option V))
+    (j : Usize) (st : Capped T) (first : T)
+    {after : Capped T} {final : Slice (Option V)} {issued : Option Q}
+
+variable (policy : Option RetryLimit) (available : Option Usize) (count width : Usize)
+    (bank : T → Option Usize) {next : T} {later : Option RetryLimit}
+
+variable {R K : Type}
+
+theorem BankInvariant.prepared (h : BankInvariant maker bank)
+    (run : control.prepare maker acct slots db j first = ok (issued,final,next)) :
+    final.len = db.len ∧ bank next = bank first := by
+  unfold control.prepare at run
+  split at run
+  · cases Result.ok.inj run
+    exact ⟨rfl,rfl⟩
+  dsimp only at run
+  split at run
+  · cases Result.ok.inj run
+    exact ⟨rfl,rfl⟩
+  simp only [Slice.index_mut_usize,bind_assoc,bind_tc_ok] at run
+  obtain ⟨entry,_,run⟩ := (returnedBind ..).mp run
+  split at run
+  · cases Result.ok.inj run
+    exact ⟨updatedSliceLen ..,rfl⟩
+  obtain ⟨input,_,run⟩ := (returnedBind ..).mp run
+  rcases input with _ | ⟨slot,p,salt,d⟩
+  · cases Result.ok.inj run
+    exact ⟨updatedSliceLen ..,rfl⟩
+  obtain ⟨⟨out,after⟩,invoke,run⟩ := (returnedBind ..).mp run
+  have same := h _ _ _ _ _ _ _ invoke
+  rcases out with _ | ⟨q,v⟩ <;> cases Result.ok.inj run <;> exact ⟨updatedSliceLen ..,same⟩
+end
+end v13_kernel

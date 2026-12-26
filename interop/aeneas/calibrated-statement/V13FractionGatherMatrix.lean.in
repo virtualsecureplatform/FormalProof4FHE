@@ -1,0 +1,45 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+open WhirJointSource (Values)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+variable (worker : RowWorker) (batch : RowBatch) (k : Tree) (v : Values (dimensions k).2.1)
+    (w : World) (ctx root : Digest)
+
+theorem FilledTree.matrix (run : FilledTree worker batch k w ctx root) :
+    ∃ (l : row_access.Layout) (small : (dimensions k).2.1 ≤ Usize.max)
+      (f : Fin (dimensions k).2.1 → Fin (2^treeBits k) → Goldilocks), ∃ leaves joins,
+      row_access.layout worker.engine worker.src = ok l ∧ LayoutFits k l ∧
+      (∀ j : Fin (dimensions k).2.1, ∃ idx raw, idx.val = j.val ∧
+        Gathered worker.engine worker.src idx (batch.input k j.val) l.cells.val raw ∧
+        runRow (batch.dispatch k j.val) (treeBits k - 2) (treeBits k)
+          (Nat.sub_le _ _) (treeBitsFit k) (gatheredValue raw) =
+            ok (f j,rowCharge batch k j.val)) ∧
+      MatrixPass gameFork gamePrefix w ctx (encodedMatrix small (fftCapacity (treeBitsFit k)) f)
+        l.depth l.rows l.width l.tag leaves root joins ∧
+      ∀ (price : ℕ → ℕ) (domainBytes : ℕ),
+        l.leaves.val * price (domainBytes + 68 + (16 + 8 * (l.rows.val*l.width.val))) +
+          joins * price (domainBytes + 134) = treeCost price domainBytes k := by
+  obtain ⟨kind,⟨l,layout,shape,rows⟩,small,f,encode,h,r,s,tag,leaves,joins,geo,path,fee⟩ := run
+  refine ⟨l,small,f,leaves,joins,layout,shape,?_,?_,?_⟩
+  · intro j
+    obtain ⟨i,x,idx,calls,same⟩ := rows j
+    exact ⟨i,x,idx,calls,same.trans (encode j)⟩
+  · rw [gatherShapeExact _ _ kind] at layout
+    obtain ⟨rfl,rfl,rfl,rfl⟩ := gatherGeometry k layout geo
+    exact path
+  · rw [gatherShapeExact _ _ kind] at layout
+    obtain ⟨rfl,rfl,rfl,rfl⟩ := gatherGeometry k layout geo
+    rw [shape.2.1]
+    exact fee
+
+end
+end v13_kernel

@@ -125,7 +125,7 @@ theorem bound {A : Type} {count : ℕ} (family : Family count) (rate : ENNReal)
     (OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay position program) _ (score family rate)
       (fun world => conditional family rate uniform program position world dummy)).trans
       (lintegral_mono (fun world => score_le family rate size (runPrefix position program world).run))
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position => ((OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program)
     (fun packet => (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal))).mul_const _).aemeasurable)]
   simp only [ScalarEquationWork.totalBytes,ENNReal.tsum_mul_right]

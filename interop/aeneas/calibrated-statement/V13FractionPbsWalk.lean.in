@@ -1,0 +1,79 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit factor sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+open ConcreteNTTGoldTable (Table newTable)
+open WhirConcreteV13Key (Key)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key)
+    {old delta term work next : ProductPair} {acc inc buf : Acc}
+    {t : Fin 728} {bs sw : Slice ProductPair} {save : Bool}
+
+local notation "Engine" => pbsPlan built cpu e
+local notation "Layout" => blindLayout (NativePBS.PublicKey.blind key t)
+local notation "Selected" => pbs.selected bs
+local notation "Theta" => angle (NativePublic.Ciphertext.mask (Prod.fst pair) t + NativePublic.Ciphertext.mask (Prod.snd pair) t)
+
+variable {s u z : pbs.State U64} {n : ℕ} {x : SavedState} {trace : pbs.Trace U64}
+    {v : Vec (pbs.Step U64)} {r : List SavedRound} {scratch : Slice U64}
+
+local notation "Board" => pbs.Blind.mk () bs (pack pair) save
+local notation "Rotate" => pbs.Blind.Insts.V13_kernelRotationRoundState accWord productWord Engine
+local notation "Next" => capture built cpu key pair x t
+local notation "Shifted" => productDelta pair (Prod.fst x) t
+local notation "Increment" => blindProduct built cpu (NativePBS.PublicKey.blind key t) Shifted
+
+variable {block : Slice ProductPair}
+
+local notation "CurrentAcc" => pbs.State.acc s
+local notation "Digit" => Vec.deref (pbs.State.digit s)
+local notation "NextAcc" => pbs.State.acc u
+
+local notation "Prefix" => Contribution i pair built cpu e key delta term work t bs s x scratch block
+local notation "Advance" => pbs.Blind.Insts.V13_kernelRotationRoundState.advance accWord productWord Engine
+local notation "NextDigit" => productVec scratch
+
+def pbsBody (bs : Slice ProductPair) (save : Bool) :=
+  fun (st : pbs.State U64 × Usize) =>
+    blind_rounds_loop.body Rotate (pbs.Blind.mk () bs (pack pair) save) st.1 st.2
+
+/-- Receipts keep adjacent Rust states. Each call consumes its
+predecessor's digit buffer, saved vector and optional workspace. -/
+inductive PbsChain (built : newTable 10 = .created tab) (cpu : PBSBackend)
+    (e : ProductEngine built cpu) (key : Key) (pair : Pair)
+    (bs : Slice ProductPair) (save : Bool) :
+    List (Fin 728) → SavedState → pbs.State U64 → pbs.State U64 → Prop where
+  | nil (x : SavedState) (s : pbs.State U64) : PbsChain built cpu e key pair bs save [] x s s
+  | step {i : Usize} {t : Fin 728} {ts : List (Fin 728)} {x : SavedState}
+      {s u z : pbs.State U64}
+      (transition : PbsTransition i pair built cpu e key t bs save s u x)
+      (prior : PbsState save t.val s x)
+      (rest : PbsChain built cpu e key pair bs save ts (capture built cpu key pair x t) u z) :
+      PbsChain built cpu e key pair bs save (t::ts) x s z
+
+theorem PbsKey.step (h : PbsKey built cpu key bs sw)
+    (init : PbsState save t.val s x) (pos : i.val = t.val) :
+    ∃ u j, pbsBody pair built cpu e bs save (s,i) = ok (.cont (u,j)) ∧
+      j.val = i.val + 1 ∧ PbsState save j.val u Next ∧
+      PbsTransition i pair built cpu e key t bs save s u x := by
+  obtain ⟨w,d,b,m,endBuf,pre⟩ := h.contribution pair built cpu e key init pos
+  obtain ⟨out,run,state,transition⟩ := pre.apply pair built cpu e key init
+  obtain ⟨j,go,inc⟩ := productNext (i := i) (k := ⟨i.val,by omega⟩) rfl
+  have lt : i < 728#usize := by scalar_tac
+  refine ⟨out,j,?_,inc,by rwa [inc,pos],transition⟩
+  simp only [pbsBody,blind_rounds_loop.body,ite_eq_left lt,
+    run,go,bind_tc_ok]
+
+end
+end v13_kernel

@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+variable (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+    {fuel : ℕ} {state here last : S} {op : HostAction S}
+    {mem mid final : HostMemory (Capped T)}
+    {events steps : List (Sum Pair (LocalTry n))}
+    {v' v'' : Fin n → Stored} {cmd : Cmd ClientRequest}
+    {db' db'' : Fin n → Option LocalJob}
+
+local notation "Memory" => HostMemory (Capped T)
+local notation "Call" => ServiceConfig.hostCall c (limited maker)
+local notation "Active" => database (n := n)
+theorem OrderedRun.stable (path : OrderedRun c maker host fuel state mem last final events)
+    (init : CacheAt c mem v) (safe : ∀ y ∈ attemptList events, BoundReturn c y) :
+    ∃ result, StableRun c maker host fuel state mem final v result := by
+  induction path generalizing v with
+  | pause =>
+    refine ⟨v,init,.refl _,.refl _,?_⟩
+    intro _ _ visit
+    cases visit
+  | stop edge =>
+    obtain ⟨valid,slots,ready,prior,kept⟩ := edge.boundStep c maker init safe
+    refine ⟨slots,ready,prior,kept,?_⟩
+    intro here atStep visit
+    cases visit with
+    | now =>
+      exact ⟨v,_,_,init,prior,kept,edge.call c maker,valid,valid.stays c prior kept⟩
+    | more go _ =>
+      rw [edge.call c maker] at go
+      cases go
+  | move edge _ ih =>
+    simp only [attemptList,List.filterMap_append,List.forall_mem_append] at safe
+    obtain ⟨valid,slots,ready,prior,kept⟩ := edge.boundStep c maker init safe.1
+    obtain ⟨out,tail⟩ := ih ready safe.2
+    have reg := prior.trans tail.retained
+    have old := kept.trans tail.immutable
+    refine ⟨out,tail.result,reg,old,?_⟩
+    intro here atStep visit
+    cases visit with
+    | now => exact ⟨v,_,_,init,reg,old,edge.call c maker,valid,valid.stays c reg old⟩
+    | more go later =>
+      rw [edge.call c maker] at go
+      cases go
+      exact tail.checked here atStep later
+end
+end v13_kernel

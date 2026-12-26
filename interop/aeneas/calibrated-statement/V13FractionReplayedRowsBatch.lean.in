@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open NativeNTTRoots (goldilocksTop)
+open NativeFieldRepresentation (GoldWord goldValue)
+open WhirOtp (Memory)
+open WhirGroupSlots (Row)
+open WhirNativeFractionMaskTransform (strided)
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C)
+    {b k d : ℕ} (fit : d ≤ b+k) (bits : b+k ≤ 20)
+    (fft : MaskFFT) (rows : Fin 4 → ℕ → Goldilocks)
+
+def BatchUsage (len depth width : Usize) (raw slots : ℕ) : Prop :=
+  FourExecutions ops source fit bits fft rows len depth width ∧
+  ∀ order, ∃! bill,
+    BatchCount ops source fit bits fft rows order len depth width bill ∧
+    (∑ j, (bill j).1) = raw ∧ (∑ j, (bill j).2) = slots
+
+theorem FourExecutions.usage {len depth width : Usize}
+    (job : FourExecutions ops source fit bits fft rows len depth width) :
+    BatchUsage ops source fit bits fft rows len depth width (4 * 2^d) (fourSlots fft d (b+k) bits) := by
+  refine ⟨job,?_⟩
+  intro order
+  obtain ⟨bill,count,unique⟩ := job.priced ops source fit bits fft rows order
+  exact ⟨bill,⟨count,count.reads,count.fixed⟩,fun _ h => unique _ h.1⟩
+
+variable (tmp : ServiceScratch) (i : Row)
+
+theorem ServiceScratch.maskCharge (a : Array U64 131072#usize) :
+    BatchUsage (b := 15) (k := 2) (d := 15) maskColumns a (by decide) (by decide)
+      tmp.mask (strided (unpackBank a)) 32768#usize 15#usize 4#usize
+      (rowPrice inputRate .mask) (tmp.slotCount i .mask) :=
+  (runMaskColumns tmp.mask a (unpackBank a) (fun _ _ => rfl)).usage _ _ _ _ _ _
+
+def FoldUsage {t : ℕ} (cfg : RoundShape b k d t) (depth : Usize) (tag : RequestClass) :=
+  ∀ (p : PackedWords) (n : Usize), n.val = 2^d →
+    BatchUsage extensionColumns (columnPrefix p n) cfg.fit cfg.span tmp.mask
+      (WhirNativeFractionExtension.lane (foldedCells p)) n depth cfg.W
+      (rowPrice inputRate tag) (tmp.slotCount i tag)
+
+theorem ServiceScratch.foldCharges :
+    FoldUsage tmp i shape1 13#usize .fold1 ∧
+    FoldUsage tmp i shape2 12#usize .fold2 ∧
+    FoldUsage tmp i shape3 13#usize .fold3 := by
+  refine ⟨?_,?_,?_⟩
+  · intro p n size
+    exact (runFoldColumns (depth := 13#usize) tmp.mask shape1 p size rfl).usage _ _ _ _ _ _
+  · intro p n size
+    exact (runFoldColumns (depth := 12#usize) tmp.mask shape2 p size rfl).usage _ _ _ _ _ _
+  · intro p n size
+    exact (runFoldColumns (depth := 13#usize) tmp.mask shape3 p size rfl).usage _ _ _ _ _ _
+end
+end v13_kernel

@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+def packedIndices (bytes count : Usize) (mask : U64) (v : Vec U8) (id : U64) :
+    Result (Option (Vec U8 × Array Usize count)) := do
+  let (post,x) ← whir_queries bytes e.challenge e.domain v id
+  let some ls ← whir_positions count x mask | ok none
+  return some (post,ls)
+
+variable (s : RoundShape b k d t)
+
+def replyPacked (n : PackedNonce k) : Result (Option (PackedReply k s.T)) := do
+  let some (post,ls) ← packedIndices e s.N s.T s.mask n.after n.id | ok none
+  let some c ← drawGamma e.live e.domain e.desc post n.evaluation.point.dst.trials | ok none
+  return some ⟨n,ls,c⟩
+
+def shiftPacked (r : PackedReply k s.T) : Result (Option (PackedShift k s.T)) := do
+  let v := r.nonce.evaluation
+  let row := v.point.dst
+  let (some claim,ws) ← lanes.opening.shift row.weights row.size row.claim r.gamma.point
+    v.point.point v.point.evaluation (checkedSlice e s v.root.checks) s.bits r.positions
+    | ok none
+  return some ⟨r,⟨row.coeff,ws,claim,row.size,r.gamma.post,r.gamma.trials⟩⟩
+
+def middlePacked : Result (Option (PackedShift k s.T)) := do
+  let some q ← checkPacked e src s | ok none
+  let root ← rootPacked e w s q
+  let some o ← pointPacked e s root | ok none
+  let some n ← noncePacked e o | ok none
+  let some r ← replyPacked e s n | ok none
+  shiftPacked e s r
+
+end
+end v13_kernel

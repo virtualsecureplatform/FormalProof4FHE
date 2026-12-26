@@ -62,7 +62,6 @@ def program (ctx : Context) (reader : NativeCheckpointProgram.Reader)
 
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
 
-variable [SampleableType Digest]
 
 /-- The intermediate state is produced by the actual compiled prefix and
 passed unchanged to the actual general pool; the caller supplies neither run. -/

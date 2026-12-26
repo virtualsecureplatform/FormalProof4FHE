@@ -1,0 +1,47 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {b k d t : ℕ} (driver : WhirDriver D S)
+    {w : World} (shape : RoundShape b k d t)
+    {src : SumState} {packet : QuadPacket k} {start finish : U8}
+theorem mixedLength {x : SharedColumn} {y : SharedColumn × SumState}
+    (run : mixRecorded x = ok (some y)) : y.2.size.val = 32768 := by
+  obtain ⟨_|state,go,out⟩ := (returnedBind ..).mp run
+  · cases out
+  cases out
+  obtain ⟨⟨_|_,row⟩,_,done⟩ := (returnedBind ..).mp go
+  · cases done
+  obtain ⟨claim,_,last⟩ := (returnedBind ..).mp done
+  cases last
+  rfl
+
+theorem alphaLength {n : Usize} {p : QuadCells} {post : Vec U8}
+    {a : Four} {used : Usize} {step : SumStep}
+    (run : afterAlpha src n p post a used = ok (some step)) :
+    step.state.size = n := by
+  obtain ⟨⟨_|_,ca⟩,_,left⟩ := (returnedBind ..).mp run
+  · cases left
+  obtain ⟨⟨_|_,cb⟩,_,right⟩ := (returnedBind ..).mp left
+  · cases right
+  obtain ⟨total,_,sum⟩ := (returnedBind ..).mp right
+  obtain ⟨claim,_,done⟩ := (returnedBind ..).mp sum
+  cases done
+  rfl
+
+theorem sumHalf {r j : ℕ} {step : SumStep}
+    (run : sumRound driver.live driver.domain driver.desc r j src = ok (some step)) :
+    step.state.size.val = src.size.val / 2 := by
+  obtain ⟨n,div,rest⟩ := (returnedBind ..).mp run
+  obtain ⟨_|msg,_,alpha⟩ := (returnedBind ..).mp rest
+  · cases alpha
+  obtain ⟨_|⟨post,x,used⟩,_,done⟩ := (returnedBind ..).mp alpha
+  · cases done
+  obtain ⟨a,same,size⟩ := WP.spec_imp_exists (Usize.div_spec src.size (y := 2#usize) (by decide))
+  rw [alphaLength done,← Result.ok.inj (same.symm.trans div)]
+  exact size
+end
+end v13_kernel

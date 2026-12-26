@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+def MachineEntry.debit (e : MachineEntry n S) : ℕ :=
+  match e.response with
+  | .paid _ => e.reached.action.price
+  | _ => 0
+
+theorem ScheduledRun.debit (run : Running) :
+    (history.map MachineEntry.debit).sum = fees (machinePaid history) := by
+  induction run with
+  | pause | quiet | close => rfl
+  | skip _ _ _ _ ih | prepare _ _ _ _ _ _ ih =>
+    exact (Nat.zero_add _).trans ih
+  | paid _ pick call _ ih =>
+    simp only [MachineEntry.debit,List.map_cons,List.sum_cons]
+    rw [(call.priced c pick).1,ih]
+    simp only [fees,machinePaid,machineEvents,List.filterMap_cons,MachineEntry.event,
+      List.map_cons,List.sum_cons]
+
+structure MachineInvoice (history : List (MachineEntry n S)) (b rem : U128)
+    (w : ServiceWork) (report : RemoteWork) : Prop where
+  returned : RemoteReport w report
+  events : report.requests.val = (machineEvents history).length
+  balance : rem.val + report.prepaid.val = b.val
+  payment : report.prepaid.val = (history.map MachineEntry.debit).sum
+  offer : volumeNat w.offered = ((machinePaid history).map PaidCall.offered).sum
+  exactCost : (history.map MachineEntry.cost).sum + (history.map MachineEntry.skipped).sum =
+    report.total + (history.map MachineEntry.overhead).sum + volumeNat w.offered
+
+theorem HostExecution.machine (h : Prefix) :
+    ∃ history report,
+      ScheduledRun key prog c maker fuel state (fun _ => .vacant) b prv history
+        last y rem final closed ∧
+      machineEvents history = l ∧ MachineInvoice history b rem w report := by
+  obtain ⟨log,run,rfl⟩ := h.trace.scheduled key prog c maker
+  obtain ⟨r,out,events,balance,total⟩ := h.remote c maker Schedule w
+  have meter : observedWork w = paidCounts (machinePaid log) :=
+    h.clientPaid c maker Schedule w
+  have amount : volumeNat w.offered = ((machinePaid log).map PaidCall.offered).sum := by
+    rw [← paidOffered,← meter]
+    rfl
+  exact ⟨log,r,run,rfl,out,events,balance,
+    (out.counted meter).2.1.trans (run.debit key prog c maker).symm,amount,by
+      rw [run.resources key prog c maker,amount,total]
+      rfl⟩
+
+end
+end v13_kernel

@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+variable (data : NodeList) (path : AuthLayer) (n : Usize) (ps : GroupList) (i : Usize)
+    (x : Usize) (d : AuthHash) (xs : List RawNode)
+local notation "Whole" => ((x,d) :: xs)
+local notation "Here" => groupBody data path (n,ps,i)
+local notation "Work" => GroupStep data path n ps i Whole
+
+theorem groupTwo (y : RawNode) (s : GroupState data path n ps i ((x,d)::y::xs))
+    (pair : paired x.val y.1.val) (top j : Usize) (val : top.val = x.val/2)
+    (tail : data.val.drop j.val = xs)
+    (step : ∀ qs, Vec.push ps (top,d,y.2) = ok qs →
+      Here = ok (cont (n,qs,j))) :
+    GroupStep data path n ps i ((x,d)::y::xs) := by
+  have room := s.room
+  rw [List.length_cons,List.length_cons] at room
+  obtain ⟨qs,pushed,added⟩ := nextGroup ps (top,d,y.2) (by omega)
+  refine Or.inr ⟨n,qs,j,xs,step qs pushed,⟨s.read,tail,?_,?_⟩,?_,?_⟩
+  · rw [added,List.length_append,List.length_singleton]
+    omega
+  · exact fun z m => s.small z (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ m))
+  · rw [List.length_cons,List.length_cons]; omega
+  · unfold groupTodo
+    rw [added,List.map_append,List.map_cons,List.map_nil,List.map_cons,List.map_cons]
+    have good : x.val%2 = 0 ∧ y.1.val = x.val+1 := pair
+    unfold readNode readPair
+    conv => rhs; rw [WhirMultiProof.group.eq_def]
+    simp only [val,ite_eq_left good,Option.map_map,Function.comp_def,List.append_assoc,
+      List.cons_append,List.nil_append]
+
+end
+end v13_kernel

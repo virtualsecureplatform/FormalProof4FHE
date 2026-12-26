@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar loop cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+variable {A B : Type} {w : World} {p : Check A} {s : VerifyCap}
+    {prop : A → Prop} {prop' : B → Prop}
+
+theorem RunCap.map (first : RunCap w p prop s) (f : A → B)
+    (tail : ∀ x, prop x → prop' (f x)) :
+    RunCap w (next p (fun x => .pure (some (f x)))) prop' s := by
+  rw [← VerifyCap.free s]
+  exact RunCap.more first (fun x h => RunCap.pure (tail x h))
+
+def gatePointCap : ℕ → ℕ → VerifyCap
+  | 0, _ => freeCap
+  | k+1, n => (scalarCap (n+27)).plus (gatePointCap k (n+1350))
+
+theorem gatePointPrice (k : ℕ) (pre : Input) :
+    RunCap w (draw profile 9 rTag k empty pre)
+      (fun x => x.post.length = pre.length + 1350*k) (gatePointCap k pre.length) := by
+  induction k generalizing pre with
+  | zero =>
+    rw [draw]
+    exact RunCap.pure rfl
+  | succ k ih =>
+    rw [draw,gatePointCap]
+    have start := scalarLimit w (pre ++ (empty (k := k+1) 0 0).extra) rTag
+    rw [show rTag.length = 27 by decide +kernel,show (empty (k := k+1) 0 0).extra = [] by rfl,
+      List.append_nil] at start
+    simp only [show (empty (k := k+1) 0 0).extra = [] by rfl,List.append_nil]
+    refine RunCap.more start ?_
+    intro x hx
+    have rest := ih x.1
+    rw [hx] at rest
+    refine RunCap.map rest (fun y => Series.mk y.post (Fin.cons x.2 y.xs)) ?_
+    intro y hy
+    change y.post.length = _
+    omega
+
+abbrev GateCoins := Input × (Fin 11 → K) × K
+
+def gateCoinProgram (pre : Input) : Check GateCoins :=
+  seedProgram profile 9#usize pre fun post r rho => .pure (some (post,r,rho))
+
+def gateCoinCap (n : ℕ) := (gatePointCap 11 n).plus (scalarCap (n+1350*11+29))
+
+theorem gateCoinPrice (pre : Input) :
+    RunCap w (gateCoinProgram pre) (fun _ => True) (gateCoinCap pre.length) := by
+  unfold gateCoinProgram seedProgram gateCoinCap
+  refine RunCap.more (gatePointPrice 11 pre) ?_
+  intro x hx
+  have start := scalarLimit w x.post rhoTag
+  rw [hx,show rhoTag.length = 29 by decide +kernel] at start
+  rw [← VerifyCap.free (scalarCap _)]
+  refine RunCap.more start ?_
+  intro a _
+  unfold WhirForkExecution.guard
+  split
+  · exact RunCap.pure trivial
+  · exact RunCap.none
+
+end
+end v13_kernel

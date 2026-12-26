@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+
+/-- Per unique opening, charge for layers and evaluated pairs. Per draw,
+charge for the binary search (including the successful probe) and the
+two field multiply-adds. The first multiply-add covers the OOD value. -/
+structure ResponsePrice where
+  layers : ℕ
+  pairs : ℕ
+  probes : ℕ
+  multiplyAdds : ℕ
+
+def responsePrice (k distinct ordered : ℕ) : ResponsePrice :=
+  ⟨k*distinct,(2^k-1)*distinct,7*ordered,2*ordered+1⟩
+
+def ResponsePrice.plus (p q : ResponsePrice) : ResponsePrice :=
+  ⟨p.layers+q.layers,p.pairs+q.pairs,p.probes+q.probes,p.multiplyAdds+q.multiplyAdds⟩
+
+def ResponsePrice.Leq (p q : ResponsePrice) :=
+  p.layers ≤ q.layers ∧ p.pairs ≤ q.pairs ∧ p.probes ≤ q.probes ∧
+  p.multiplyAdds ≤ q.multiplyAdds
+
+def threeResponses (a b c : ℕ) :=
+  (responsePrice 2 a 106).plus ((responsePrice 3 b 78).plus (responsePrice 3 c 47))
+
+theorem responseTotals {a b c : ℕ} (h : a ≤ 106) (k : b ≤ 78) (l : c ≤ 47) :
+    (threeResponses a b c).Leq ⟨587,1193,1617,465⟩ := by
+  simp only [threeResponses,ResponsePrice.plus,responsePrice,ResponsePrice.Leq]
+  norm_num
+  omega
+
+end
+end v13_kernel

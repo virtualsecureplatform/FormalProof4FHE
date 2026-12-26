@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+variable (bank : T → Option Usize) (available : Option Usize)
+    (m : HostMemory (T × Option RetryLimit)) {after : HostMemory (T × Option RetryLimit)} {answer : Option S}
+
+
+open control (Client Prepared)
+open resources (CappedResources)
+open work (TransformWork PrivateWork NativeNttWork OracleWork WorkBound)
+open mining (MiningWork)
+local notation "Registry" => Client (List Bytes32) Pair Packet
+
+theorem preparedEntries :
+    Prepared.impl.entries m.owners.cache = ok m.installed := rfl
+
+theorem preparedInvoke (index : Usize) :
+    Prepared.prepare maker m.owners.cache m.owners.client index available m.owners.prover =
+      (do let (out,rows,policy) ← retry.invoke maker m.client.account m.client.records
+            m.installed index m.prover.2 available m.prover.1
+          ok (out,Prepared.mk (ownedVector rows) policy)) := rfl
+
+theorem preparedUnchanged (index bound : Usize) (missing : bound ≤ index) :
+    Prepared.prepare maker m.owners.cache m.owners.client index (some bound) m.owners.prover =
+      ok ((none,m.owners.prover),m.owners.cache) := by
+  rw [preparedInvoke,skippedStream _ _ _ _ _ _ _ _ missing,bind_tc_ok]
+  rfl
+end
+end v13_kernel

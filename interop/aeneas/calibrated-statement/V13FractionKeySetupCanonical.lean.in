@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+variable (e : ProductEngine built cpu) {raw final : ProductPair} {v : Acc}
+
+open WhirConcreteV13Key (Key)
+variable {n : ℕ} {original : Fin n → Acc} {pk : Key}
+    {rows blind switch : Slice ProductPair} (small : n ≤ Usize.max)
+    (outputs : Fin n → ProductPair) (todo : List (Fin n)) (j : Fin n)
+
+def coefficientStorage (original : Fin n → Acc) :=
+  rngBank small (fun i => packPair (original i))
+
+theorem coefficientStorageReady (original : Fin n → Acc) :
+    CoefficientRows original (coefficientStorage small original) := by
+  refine ⟨bankLength ..,fun i => ⟨packPair _,?_,packedPair _⟩⟩
+  simp only [coefficientStorage,rngBank,List.getElem?_ofFn,dite_eq_left i.isLt]
+
+theorem coefficientLengths : 11648 ≤ Usize.max ∧ 13 ≤ Usize.max := by scalar_tac
+
+def rawControl (pk : Key) := coefficientStorage coefficientLengths.1 (flatControl pk)
+def rawSwitch (pk : Key) := coefficientStorage coefficientLengths.2 (flatSwitch pk)
+
+theorem canonicalCoefficientKey (pk : Key) :
+    CoefficientKey pk (rawControl pk) (rawSwitch pk) :=
+  ⟨coefficientStorageReady ..,coefficientStorageReady ..⟩
+
+theorem PreparedKey.orders {bs sw : Slice ProductPair}
+    (ready : PreparedKey built cpu e pk blind switch bs sw)
+    {a : List (Fin 11648)} {b : List (Fin 13)}
+    (blindOrder : a.Perm (List.finRange 11648)) (switchOrder : b.Perm (List.finRange 13)) :
+    PrepareRun built cpu e (flatControl pk) a blind bs ∧
+    PrepareRun built cpu e (flatSwitch pk) b switch sw ∧
+    2 * (a.length + b.length) = 23322 ∧ 2048 * (a.length + b.length) = 23881728 := by
+  refine ⟨ready.rotation.order a blindOrder,ready.switching.order b switchOrder,?_⟩
+  rw [blindOrder.length_eq,switchOrder.length_eq,List.length_finRange,List.length_finRange]
+  decide
+
+end
+end v13_kernel

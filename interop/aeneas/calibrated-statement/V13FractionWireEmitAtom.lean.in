@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def EmitsWire (writer : transport.Emit A) (encode : A → Input) : Prop :=
+  ∀ x, Emits (writer.write x) (encode x)
+
+theorem EmitsWire.encoding {writer : transport.Emit A} {f g : A → Input}
+    (h : EmitsWire writer f) (same : ∀ a, f a = g a) : EmitsWire writer g := by
+  rw [← funext same]
+  exact h
+
+theorem Emits.thenWrite {r t : Vec U8 → Result (Vec U8)} {a b : Input}
+    (x : Emits r a) (y : Emits t b) :
+    Emits (fun v => do let z ← r v; t z) (a ++ b) :=
+  (Writes.seq x y).emits
+
+theorem emitWireDigest :
+    EmitsWire ArrayU864.Insts.V13_kernelTransportEmit
+      (fun x => wireHash (hashRep.read x)) := by
+  intro x
+  have h := (emitBlockExact x).emits
+  rw [hashEncoding] at h
+  exact h
+
+theorem emitWireU16 :
+    EmitsWire U16.Insts.V13_kernelTransportEmit (fun x => littleEndian 2 x.val) := by
+  intro x
+  have h := (emitBlockExact (core.num.U16.to_le_bytes x)).emits
+  rw [stageWord16] at h
+  exact h
+
+theorem emitWireU32 :
+    EmitsWire U32.Insts.V13_kernelTransportEmit (fun x => littleEndian 4 x.val) := by
+  intro x
+  have h := (emitBlockExact (core.num.U32.to_le_bytes x)).emits
+  rw [word32] at h
+  exact h
+
+theorem emitWireU64 :
+    EmitsWire U64.Insts.V13_kernelTransportEmit (fun x => littleEndian 8 x.val) := by
+  intro x
+  have h := (emitBlockExact (core.num.U64.to_le_bytes x)).emits
+  rw [word] at h
+  exact h
+
+end
+end v13_kernel

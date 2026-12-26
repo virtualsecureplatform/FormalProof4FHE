@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open WhirGateCubic (Vec)
+open WhirGateLayout (affine atPoint eqTable Circuit)
+open WhirGateBalance (balanced)
+open lift_budget
+noncomputable section
+
+private theorem padReadExact (row : AuxWords) (mem : Memory) (valid : HistogramRow row mem)
+    (off : Usize) (mask : off.val+4 ≤ 32768) :
+    ∃ p, lanes.gate_pad row off = ok p ∧ fromColumn p = pad mem off.val := by
+  have cap : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := off) (y := 1#usize) (by change off.val+1 ≤ _; omega))
+  obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := off) (y := 2#usize) (by change off.val+2 ≤ _; omega))
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := off) (y := 3#usize) (by change off.val+3 ≤ _; omega))
+  change p.val = off.val+1 at vp
+  change q.val = off.val+2 at vq
+  change s.val = off.val+3 at vs
+  refine ⟨_,?_,gatePad mem off.val⟩
+  simp only [lanes.gate_pad,bind_tc_ok,ep,eq,es,
+    histogramRead valid off (by omega),histogramRead valid p (by omega),
+    histogramRead valid q (by omega),histogramRead valid s (by omega),vp,vq,vs]
+
+def sentWords (x : Fin 4 → K) : Square :=
+  Array.make 4#usize [bankCell (x 0),bankCell (x 1),bankCell (x 2),bankCell (x 3)]
+
+private theorem sentRead (x : Fin 4 → K) (i : Fin 4) :
+    item4 (sentWords x) i = bankCell (x i) := by
+  fin_cases i <;> rfl
+
+theorem sentWire (x : Fin 4 → K) :
+    (arrayRep 4#usize scalarRep).read (sentWords x) = WhirHonestBatch.pack x := by
+  funext i
+  change Fin 4 at i
+  fin_cases i <;> exact bankCellClaims _
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (z : Vec 11)
+
+private def sentData (i : ℕ) : Fin 4 → K :=
+  if h : i < m+1 then
+    let g := c.gates ⟨i,h⟩
+    ![affine a g.a,affine a g.b,pad (balanced c a) (4*i),pad a g.offset]
+  else 0
+
+private def sentSum (t : ℕ) (j : Fin 4) :=
+  ∑ i ∈ Finset.range t, eqTable z i * sentData c a i j
+
+private theorem sentNext (t : ℕ) (j : Fin 4) :
+    sentSum c a z (t+1) j = eqTable z t * sentData c a t j + sentSum c a z t j := by
+  rw [sentSum,Finset.sum_range_succ,add_comm]
+  rfl
+
+private theorem shortOpening :
+    atPoint z (fun i : Fin (2^11) => pad (balanced c a) (0+i.val*4)) =
+      ∑ i ∈ Finset.range (m+1), eqTable z i * pad (balanced c a) (4*i) := by
+  simp only [atPoint,zero_add,Nat.mul_comm 4]
+  rw [Fin.sum_univ_eq_sum_range (fun i => eqTable z i * pad (balanced c a) (i*4))]
+  symm
+  apply Finset.sum_subset (Finset.range_mono c.padded)
+  intro i hi hn
+  rw [WhirGateBalance.read_gate c a i (Finset.mem_range.mp hi),
+    WhirGateHonest.padded c a i (Nat.le_of_not_lt (mt Finset.mem_range.mpr hn)),mul_zero]
+
+private theorem sentFinish :
+    sentSum c a z (m+1) = WhirGateHonest.sent c a (balanced c a) z := by
+  rw [WhirGateHonest.sent,shortOpening]
+  funext j
+  rw [sentSum,← Fin.sum_univ_eq_sum_range]
+  fin_cases j
+  · apply Finset.sum_congr rfl
+    intro i _
+    rw [sentData,dite_eq_left i.isLt]
+    rfl
+  · apply Finset.sum_congr rfl
+    intro i _
+    rw [sentData,dite_eq_left i.isLt]
+    rfl
+  · change _ = ∑ i ∈ Finset.range (m+1), eqTable z i * pad (balanced c a) (4*i)
+    rw [← Fin.sum_univ_eq_sum_range]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [sentData,dite_eq_left i.isLt]
+    rfl
+  · apply Finset.sum_congr rfl
+    intro i _
+    rw [sentData,dite_eq_left i.isLt]
+    rfl
+
+end
+end v13_kernel

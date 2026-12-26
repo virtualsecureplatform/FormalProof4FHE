@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped ProofCoins)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S K : Type} [DecidableEq K]
+    (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (which : Fin n → K)
+    {jobs : List (LocalTry n)} {job : LocalTry n} {chunks : List (K × List PrivateChunk)}
+    {start finish : K → R} {a b : R} {xs : List PrivateChunk}
+
+variable (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+    {seed : Fin n → R} {bank : Slice R}
+
+open WhirConcreteV13Protocol (Pads)
+variable {coins : Option ProofCoins} {v : Pads}
+
+variable (host : S → HostAction S) (retry : U64) (entropy : List Bytes32)
+    {balance : U128} {state last : S} {fuel : ℕ}
+
+open mining (Searches MiningWork)
+variable {calls : SearchCalls} {log : List MiningEvent} {left : Searches}
+    {sizes : List (ℕ × ℕ)} {w : ServiceWork}
+
+variable {batch : List SearchCalls} {bill : MiningWork}
+
+/-- The private and search meters cover a single sequence of calls.
+For each job the chosen stream transition and nonce queries are
+on one proof path, including partial and failed attempts. -/
+def MeasuredAttempts (initial : K → R) (jobs : List (LocalTry n)) (final : K → R)
+    (w : ServiceWork) :=
+  ∃! batch, ∃ tape log report cost,
+    SearchPath c tmp dst m which initial jobs tape final batch log ∧
+    tape.map Prod.fst = jobs.map (fun a => which a.index) ∧
+    PrivateReport w retry report ∧ DrawAllowance jobs.length (readTape tape).length report ∧
+    2334052 * jobs.countP LocalTry.done ≤ (readTape tape).length ∧
+    (readTape tape).length ≤ 14004312 * jobs.length ∧
+    (∀ i, PrivateDraws m (initial i) (singleTape tape i) (final i)) ∧
+    MeasuredSearches w retry jobs batch log cost
+
+theorem ExecutedDraws.measured (estimates : AttemptReports w retry jobs.length)
+    (executed : ExecutedDraws c tmp dst m which retry start jobs finish w) :
+    MeasuredAttempts c tmp dst m which retry start jobs finish w := by
+  obtain ⟨tape,report,path,order,price,chunks,lo,hi,streams⟩ := executed
+  obtain ⟨batch,log,run⟩ := (attemptPathObserved c tmp dst m which).mp path
+  obtain ⟨cost,searches⟩ := run.charge c tmp dst m which retry estimates
+  refine ⟨batch,⟨tape,log,report,cost,run,order,price,chunks,lo,hi,streams,searches⟩,?_⟩
+  rintro items ⟨_,_,_,_,other,_⟩
+  exact (other.determined c tmp dst m which run rfl).2.1
+
+end
+end v13_kernel

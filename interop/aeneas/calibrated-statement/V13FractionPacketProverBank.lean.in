@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (convert : D → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    {SaltState : Type} (client : Client SaltState P D)
+
+open control (Installer Capped Prepared ProvingKey)
+open retry (RetryLimit)
+variable {V K : Type}
+    {src : Installer T P D Q V} {dst : Installer T P X Q V}
+    (account : Account) (entries : Slice (Option V)) (prover : T)
+    (policy : Option RetryLimit) (width : Option Usize) (cache : Prepared V)
+
+variable {key : ProvingKey K R P D Q V} {words : ProvingKey K R P X Q V}
+    (k : K) (seed : R) (bank : Slice R) (p : P) (d : D)
+def PacketKey (convert : D → X)
+    (key : ProvingKey K R P D Q V) (words : ProvingKey K R P X Q V) : Prop :=
+  ∀ k, PacketInstaller convert (singleInstaller key k) (singleInstaller words k)
+
+theorem PacketKey.bankAdapter (h : PacketKey convert key words) :
+    PacketInstaller convert (bankInstaller key k) (bankInstaller words k) := by
+  intro bank i p s d
+  simp only [bankInstaller,control.indexed,lift,bind_tc_ok]
+  split
+  · rfl
+  split
+  · rfl
+  refine congrArg₂ Bind.bind rfl ?_
+  funext current
+  rcases current with ⟨r,save⟩
+  exact congrArg₂ Bind.bind (h k r i p s d) rfl
+
+theorem PacketKey.serialEntry (h : PacketKey convert key words) :
+    Prepared.serial words cache (packetClient convert client) j k seed =
+      Prepared.serial key cache client j k seed := by
+  rw [v13_kernel.serialEntry,v13_kernel.serialEntry]
+  exact (h k).cached _ _ _ _ _ _
+
+theorem PacketKey.bankEntry (h : PacketKey convert key words) :
+    Prepared.bank (control.callerBank R) words cache (packetClient convert client) j k bank =
+      Prepared.bank (control.callerBank R) key cache client j k bank := by
+  rw [v13_kernel.bankEntry,v13_kernel.bankEntry]
+  exact (h.bankAdapter convert k).cached _ _ _ _ _ _
+end
+end v13_kernel

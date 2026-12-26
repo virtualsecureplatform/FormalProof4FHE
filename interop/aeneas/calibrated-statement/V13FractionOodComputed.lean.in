@@ -1,0 +1,77 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+open WhirSharedSumcheck (State)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestLoop (Run)
+open WhirCosetEvaluation (value)
+open WhirForkExecution (Check next)
+open WhirNativeFractionQuadReplay (resultingRow)
+variable (s : State K) (q : SumState) (d : ℕ)
+    {pre : Input} {trials : ℕ} (h : SumInputs s pre trials q)
+local notation "Draw" => WhirForkExecution.scalar profile 9 pointTag
+  (WhirProofRounds.key r (WhirProofRounds.Message.mk root 0 0) pre)
+
+include h hr in
+theorem computedOod (pos : 0 < d) (sz : s.size = 2^d) (bound : s.size ≤ 8192)
+    (post : Vec U8) (used : Usize) (room : post.val.length + 67 ≤ Usize.max)
+    (fits : trials + used.val ≤ Usize.max) :
+    ∃ p, computeOod q r post (bankCell z) used = ok (some p) ∧
+      OodResult r root s q d (trials := trials) p z (octets post.val) used.val := by
+  obtain ⟨row,work⟩ := oodExact q.size s.row z d pos (h.size.trans sz)
+    (h.size.trans_le bound) q.coeff (by rw [h.size]; exact h.coeff)
+  obtain ⟨out,send,len,eq⟩ := oodValueExact (sumByte (r+1)) r hr (sumSmall _ (by omega)) root
+    (value d s.row z) post room
+  obtain ⟨t,add,price⟩ := WP.spec_imp_exists (Usize.add_spec (x := q.trials) (y := used)
+    (by rw [h.trials]; exact fits))
+  rw [h.trials] at price
+  have prefixOk := work.active
+  rw [h.size] at prefixOk
+  refine ⟨⟨_,_,{q with coeff := row, post := out, trials := t}⟩,?_,rfl,rfl,work,rfl,
+    ⟨h.fit,h.size,prefixOk,h.weights,h.claim,eq,price⟩,?_⟩
+  · simp only [computeOod,work.execute,send,add,bind_tc_ok]
+    rfl
+  · rw [octets,List.length_map]
+    exact len
+
+inductive PointPath (w : World) (r : ℕ) (root : Digest) (s : State K)
+    (q : SumState) (d : ℕ) (pre : Input) (trials : ℕ) : Option OodPacket → SeedLog → Prop
+  | stop {log} (fail : SeedRun w (WhirForkExecution.scalar profile 9 pointTag
+      (WhirProofRounds.key r ⟨root,0,0⟩ pre)) none log)
+      (cap : seedLimit 9#usize 1 log) : PointPath w r root s q d pre trials none log
+  | full {log p z post t}
+      (run : Run w (WhirForkExecution.scalar profile 9 pointTag
+        (WhirProofRounds.key r ⟨root,0,0⟩ pre)) (post,z) log)
+      (paid : Traffic log 1 t (pre.length+1350))
+      (bytes : (log.map liveOutput).sum = 8*t+64)
+      (endAt : post.length = pre.length + 1430)
+      (data : OodResult r root s q d (trials := trials) p z post t) :
+      PointPath w r root s q d pre trials (some p) log
+
+end
+end v13_kernel

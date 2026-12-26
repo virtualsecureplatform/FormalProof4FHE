@@ -1,0 +1,60 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open work (ServiceWork)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    {x y : ClientMemory} {db : Fin n → Option LocalJob} {v : Fin n → Stored}
+    {i : Fin n} {j : Usize} {p : Pair} {s : Bytes32} {d : Packet}
+    {e : LocalJob} {a r : ServiceRequest} {req : Submitted}
+    {ans : Option Reply} {after : Account} {rest : List Bytes32} {out : Slice Stored}
+    {next : Option S} {act : ClientAction S}
+
+local notation "BackendAt" => preparedBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "EncodedAt" => wireBackend (Prod.snd (ServiceConfig.x c)) (ServiceConfig.ha c)
+    (ServiceConfig.hg c) (ServiceConfig.small c) db
+local notation "Trusted" => ServiceConfig.trusted c
+local notation "Answer" => trustedAnswer Trusted p
+
+def ClientSafe (v : Fin n → Stored) (db : Fin n → Option LocalJob) (x : ClientMemory)
+    (next : Option S) : ClientAction S → Prop
+  | .execute j cmd k =>
+    ∀ rest acct out, c.invoke j cmd db x = ok (some (.Decision true),rest,acct,out) →
+      BoundDecisionAt c v db j cmd ∧ next = some (k (WhirDynamicScript.bit true))
+  | _ => True
+
+theorem CacheBinding.interact
+    (h : CacheBinding c v db) (rows : x.records = verifierSlots c.small v)
+    (run : c.interact db act x = ok (next,y)) :
+    (∃ v', y.records = verifierSlots c.small v' ∧ KeepsEntries v v') ∧
+      ClientSafe c v db x next act := by
+  cases act with
+  | halt =>
+    cases run
+    exact ⟨⟨_,rows,.refl _⟩,trivial⟩
+  | ask =>
+    obtain ⟨⟨_,_,_⟩,_,run⟩ := (returnedBind ..).mp run
+    cases run
+    exact ⟨⟨_,rows,.refl _⟩,trivial⟩
+  | execute j cmd k =>
+    obtain ⟨⟨rep,rest,acct,out⟩,called,answer⟩ := (returnedBind ..).mp run
+    have kept := (h.invoke c cmd rows called).1
+    constructor
+    · cases rep with
+      | none => cases answer; exact kept
+      | some r =>
+        obtain ⟨_,_,answer⟩ := (returnedBind ..).mp answer
+        cases answer
+        exact kept
+    intro spare a entries yes
+    refine ⟨(h.invoke c cmd rows yes).2 rfl,?_⟩
+    cases Result.ok.inj (called.symm.trans yes)
+    cases answer
+    rfl
+end
+end v13_kernel

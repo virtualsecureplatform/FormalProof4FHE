@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirPublicRounds (Poly values frame)
+open WhirSharedSumcheck (State boolean horner alphaTag)
+open WhirConcreteV13Profile (profile)
+open WhirSharedMachine (shared)
+open WhirGateWire (scalar ordinal)
+open WhirProofLoop (Record execute challenges post advance)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    {H : Usize} (r : U8) (hr : r.val < 4) (checks : Array QuadCells H)
+    (v : Vec U8) (a : Array Four H) (j trials : Usize)
+    (s : State K) (pre : Input) (p : QuadCells)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "At" => quadratic_alpha ops domain v desc 9#usize r Ix p
+local notation "Sigma" => bankCell (State.sigma s)
+local notation "Sent" => Representation.read polyRep p
+local notation "Data" => frame (UScalar.val r) (UScalar.val j) Sent
+local notation "DrawAt" => WhirForkExecution.scalar profile 9 alphaTag (pre ++ Data)
+local notation "Length" => List.length (Subtype.val v)
+local notation "Call" => whir_checks_loop ops whirField domain () desc r checks v Sigma a trials j
+
+def checksCap : ℕ → ℕ → VerifyCap
+  | 0,_ => freeCap
+  | k+1,n => (scalarCap (n+161)).plus (checksCap k (n+1479))
+
+def CheckMsgs {k : ℕ} (u : Array QuadCells H) (offset : ℕ) (msg : Fin k → Poly) :=
+  ∀ (i : Fin k) (lt : offset+i.val < H.val),
+    polyRep.read (getArray id u ⟨offset+i.val,lt⟩) = msg i
+
+structure ChecksRead {k : ℕ} (msg : Fin k → Poly) (st : State K) (start : Input)
+    (before : List Four) (used : ℕ) (out : WhirChecks H) (rec : WhirProofLoop.Record k) : Prop where
+  bytes : octets out.post.val = post k rec start
+  claim : out.claim = bankCell (advance k msg rec st).sigma
+  alphas : out.alphas.val = before ++ List.ofFn (fun i => bankCell (challenges rec i))
+  size : out.post.val.length = start.length + 1479*k
+  count : out.trials.val ≤ used+9*k
+
+variable {k : ℕ} {msg : Fin (k+1) → Poly}
+
+theorem nextMsgs (ready : CheckMsgs checks j.val msg) (i : Usize) (succ : i.val = j.val+1) :
+    CheckMsgs checks i.val (Fin.tail msg) := by
+  intro t lt
+  rw [succ,add_right_comm,Nat.add_assoc] at lt
+  simpa only [Fin.tail,Fin.succ_mk,Fin.val_succ,succ,add_right_comm j.val 1,Nat.add_assoc]
+    using ready t.succ lt
+
+theorem attachCheck {before : List Four} {used t : ℕ} {out : WhirChecks H} {rec : WhirProofLoop.Record k}
+    (z : Input × K) (len : z.1.length = pre.length+1479) (bound : t ≤ 9)
+    (valid : ChecksRead (Fin.tail msg) (s.next (values (msg 0)) z.2) z.1
+      (before++[bankCell z.2]) (used+t) out rec) :
+    ChecksRead msg s pre before used out (Fin.cons z rec) := by
+  obtain ⟨b,c,d,e,f⟩ := valid
+  constructor
+  · simpa only [post,Fin.cons_zero,Fin.tail_cons] using b
+  · simpa only [advance,Fin.cons_zero,Fin.tail_cons] using c
+  · rw [d,List.ofFn_succ (f := fun i => bankCell (challenges (Fin.cons z rec) i))]
+    simp only [challenges,Fin.cons_zero,Fin.cons_succ,List.append_assoc,List.singleton_append]
+  · omega
+  · omega
+
+end
+end v13_kernel

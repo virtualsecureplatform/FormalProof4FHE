@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open WhirGoldFour (basis basis_power)
+open WhirBooleanRows (table)
+open WhirSharedSumcheck (State Shift)
+
+variable (n w : Usize) (f a : ℕ → K) (z : K) (base : Bool)
+  (small : n.val ≤ 8192) (bound : w.val ≤ 4096) (legit : BasePoint base z)
+
+include small bound legit in
+theorem expandStep (v : PackedWords) (i : Usize) (lt : i.val < w.val)
+    (good : Growing n w f a z v i.val) :
+    ∃ y b, extendBody w z base (v,i) = ok (cont (y,b)) ∧ b.val = i.val+1 ∧
+      Growing n w f a z y b.val := by
+  obtain ⟨b,inc,hb⟩ := fracOffset i 1#usize (by change i.val+1 ≤ _; omega)
+  obtain ⟨l,idx,hl⟩ := fracOffset 8192#usize i (by change 8192+i.val ≤ _; omega)
+  change b.val = i.val+1 at hb
+  change l.val = 8192+i.val at hl
+  obtain ⟨h,dst,hh⟩ := fracOffset l w (by omega)
+  have read := good.remaining l (by omega) (by omega)
+  rw [show l.val - 8192 = i.val by omega] at read
+  obtain ⟨p,lo,al,ol⟩ := sumWrite v l (by omega) (bankCell (a i.val - a i.val*z))
+  obtain ⟨y,hi,ah,oh⟩ := sumWrite p h (by omega) (bankCell (a i.val*z))
+  refine ⟨y,b,extendCell w z base legit i l h b _ _ _ _ lt idx read lo dst hi inc,hb,?_,?_,?_,?_⟩
+  · intro j hj
+    exact oh j (by omega) (by omega) _ (ol j (by omega) (by omega) _ (good.active j hj))
+  · intro j x u
+    exact oh j (by omega) (by omega) _ (ol j (by omega) (by omega) _
+      (good.remaining j (by omega) u))
+  · intro j x u
+    apply oh j (by omega) (by omega)
+    by_cases eq : l.val = j.val
+    · rw [show j.val - 8192 = i.val by omega,← UScalar.eq_of_val_eq eq]
+      exact al
+    exact ol j (by omega) eq _ (good.low j x (by omega))
+  · intro j x u
+    by_cases eq : h.val = j.val
+    · rw [show j.val - (8192+w.val) = i.val by omega,← UScalar.eq_of_val_eq eq]
+      exact ah
+    exact oh j (by omega) eq _ (ol j (by omega) (by omega) _ (good.high j x (by omega)))
+
+include small bound legit in
+theorem expandWeightsLoop (steps : ℕ) (v : PackedWords) (i : Usize) (len : i.val+steps = w.val)
+    (good : Growing n w f a z v i.val) :
+    ∃ y, WriterLoop (extendBody w z base) (v,i) y steps ∧ Growing n w f a z y w.val := by
+  induction steps generalizing v i with
+  | zero =>
+    have eq : i.val = w.val := by omega
+    refine ⟨v,.stop ?_,eq ▸ good⟩
+    simp only [extendBody,lanes.opening.extend_weights_loop.body,
+      ite_eq_right (show ¬ i < w from Nat.not_lt.mpr eq.ge)]
+  | succ steps ih =>
+    obtain ⟨p,b,run,hb,valid⟩ := expandStep n w f a z base small bound legit v i (by omega) good
+    obtain ⟨y,path,out⟩ := ih p b (by omega) valid
+    exact ⟨y,.more run path,out⟩
+
+end
+end v13_kernel

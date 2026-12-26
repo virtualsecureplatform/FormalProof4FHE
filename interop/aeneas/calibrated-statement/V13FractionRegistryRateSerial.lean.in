@@ -1,0 +1,76 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open control (ProofCoins)
+open MeasureTheory
+open WhirDynamicFiber (fiber iid)
+open WhirNativeFractionExposureExact (risk)
+open InputIndexedOracle (World)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Key (Coins)
+open WhirConcreteV13ClassicalDomain (Raw)
+open WhirConcreteV13ClassicalVisible renaming key → configuredKey
+open WhirConcreteV13ClassicalRandom (ideal mix)
+open WhirConcreteV13ClassicalHybrid (Seed pool plug)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {Ω R Q : Type} (b : U128) (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (m : lanes.PrivateWords R) (start : Fin n → R)
+
+open batch_client (BatchState)
+variable (inspect : Q → Trusted → BatchState) (input : Ω → Slice U8) (coins : Ω → Coins)
+
+local notation "P" => batchPrograms inspect input coins
+
+variable (tmp : ServiceScratch) (dst : AuxWords)
+    [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ] (H : World)
+variable [MeasurableSpace R] {δH δR : ENNReal}
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+
+variable (i : Ω) (u : R) (s : Fin n → Salt)
+
+def serialRegistryHistory :=
+  let d := P i
+  ∃ a, let c := d.view.direct.project.onPads fit small H s a
+       RegistryCoverage (d.view.direct.project.public H) Q inspect c (c.straight tmp dst m) s tmp dst m
+         (fun _ => ()) (fun _ => u) (fun f => f ()) (input i)
+         (fun ops spec => c.serialSource ops (fun k =>
+           packetProvingKey (ServiceConfig.treeKey tmp dst m { c with trusted := k } ops spec)))
+        (fun ops spec fft scratch x y => c.ownerSerial ops x y
+          (dispatchedEngine c.built c.cpu) fft scratch (fun k =>
+          packetProvingKey (ServiceConfig.treeKey tmp dst m { c with trusted := k } ops spec))) b u
+
+def serialRegistryFailure := {x : Seed (Ω × R) n |
+  ¬serialRegistryHistory b fit small m inspect input coins tmp dst H x.1.1 x.1.2 x.2}
+
+variable (ν : Measure (Seed (Ω × R) n))
+
+omit [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω] [MeasurableSpace R] in
+theorem serialRegistryEvent :
+    serialRegistryFailure b fit small m inspect input coins tmp dst H ⊆
+      serialJournalFailure b fit small m inspect input coins tmp dst H := by
+  rintro x bad ⟨a,good⟩
+  apply bad
+  refine ⟨a,?_⟩
+  let d := P x.1.1
+  let c := d.view.direct.project.onPads fit small H x.2 a
+  refine good.registry _ Q inspect c _ _ tmp dst m _ _ _ _ _
+    (coins := coins x.1.1) rfl (fun ops spec fft scratch x y => c.ownerSerial ops x y
+          (dispatchedEngine c.built c.cpu) fft scratch (fun k =>
+          packetProvingKey (ServiceConfig.treeKey tmp dst m { c with trusted := k } ops spec))) ?_
+  intro A B f spec fft scratch l r
+  exact c.ownerSerialExact f l r _ fft scratch _
+
+include total in
+theorem registeredRegistrySerial
+    (tests : SerialBatchTests b fit small m P tmp dst μ H ν δH δR) :
+    ServiceRates n b δH δR (ν (serialRegistryFailure b fit small m inspect input coins tmp dst H)) := by
+  have bound := registeredJournalSerial b fit small m inspect input coins tmp dst μ H total ν tests
+  exact ServiceRates.certify b fit
+    ((measure_mono (serialRegistryEvent b fit small m inspect input coins tmp dst H)).trans bound.pooled)
+end
+end v13_kernel

@@ -86,6 +86,8 @@ def Obstruction (J R : Polynomial ℕ) (f : (Tr) → Bool) :=
     Thin k H (((R.eval k : ℕ):ℝ)+1) ∧ Escapes k H ∧
     ∀ v, ∀ hv : boundary k H v, Works k H v f J hv
 
+attribute [local irreducible] SliceScore.densityLoss avg value density genuineReject mass
+
 theorem eventual_obstruction (hl : Hard dimension) (J R : Polynomial ℕ) :
     ∀ᶠ i in atTop, ∀ f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,
       Builds (carryWires i (carryMod i) (lowLength i) (upperLength i)) {f} (J.eval i) →
@@ -106,6 +108,7 @@ theorem eventual_obstruction (hl : Hard dimension) (J R : Polynomial ℕ) :
   have hy : 0 ≤ density f := by
     unfold density
     exact Finset.expect_nonneg fun _ _ ↦ by unfold flag; split <;> norm_num
+  unfold SliceScore.densityLoss at hd
   have hb := arithmetic (by simp) hr hy hd he ha
   have ht (p : Pairing i) (hp : 4 * Amplify.dim i ≤ p.left.card) (c) :
       rate i p c (fun _ ↦ f) (coarseUnit i) (rootRadius i) ≤ density f + ε i := by

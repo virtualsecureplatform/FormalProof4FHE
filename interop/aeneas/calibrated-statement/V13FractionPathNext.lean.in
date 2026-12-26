@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+variable (w : World) (h l : ℕ) (f g : Layer) (small : h ≤ 15)
+
+variable (tree : AuthTree) (schedule : NodePlan) (out : AuthLayer) (i : Usize)
+    (js : List ℕ)
+
+theorem nodeNext (fit : h+1 ≤ 15)
+    (st : NodeState w (h+1) l f g fit tree schedule out i js) :
+    ∃ dst j keys, nodeBody tree schedule (out,i) = ok (cont (dst,j)) ∧
+      Vec.index_usize tree i = ok (authLayer (h+1) f fit) ∧
+      Vec.index_usize schedule i = ok keys ∧
+      GatherWork hashCopy (2^(h+1)) (baseArray ∘ f) (layerFits (h+1) fit)
+        keys (gaps js) out dst ∧
+      NodeState w h (l+1) (nextLayer w (l+1) f) (rise w (l+1) g) (Nat.le_of_succ_le fit)
+        tree schedule dst j (WhirHonestSiblings.parents js) := by
+  have rows := st.layers
+  rw [authLayers] at rows
+  have spaces := st.capacity
+  rw [plan,List.flatten_cons,List.length_append] at spaces
+  have selected := st.positions
+  rw [plan] at selected
+  obtain ⟨keys,rest,hkeys,first,more⟩ := List.map_eq_cons_iff.mp selected
+  obtain ⟨lt,select⟩ := openHead schedule i hkeys
+  obtain ⟨j,add,val,suffix⟩ := openNext schedule i hkeys
+  have layer := (openHead tree i rows).2
+  obtain ⟨dst,work⟩ := gatherWork hashCopy (2^(h+1)) (baseArray ∘ f)
+    (layerFits (h+1) fit) keys (gaps js) out first
+    (WhirNativeFractionPath.missingBound st.valid) (by omega)
+  have run : whir_gather hashCopy (authLayer (h+1) f fit) keys out = ok dst := work.run
+  have depth := st.depth
+  refine ⟨dst,j,keys,?_,layer,select,work,?_,by rw [suffix,more],
+    carryLayer w h l f g depth st.equal,smaller st.valid,by omega,?_⟩
+  · simp only [nodeBody,whir_nodes_loop.body,ite_eq_left lt,Vec.index_slice_index,layer,
+      select,bind_tc_ok,← show hashCopy = Array.Insts.CoreMarkerCopy 64#usize core.marker.CopyU8 from rfl,
+      run,add]
+  · rw [val,← List.drop_drop,rows]; rfl
+  · rw [work.words,List.length_append,List.length_map]; omega
+
+end
+end v13_kernel

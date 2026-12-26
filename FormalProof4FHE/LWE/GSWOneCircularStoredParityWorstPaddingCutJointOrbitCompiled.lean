@@ -87,6 +87,8 @@ def Works (J : Polynomial ℕ) (hv : boundary k H v) :=
     1 < ((lossFactor.eval k : ℕ):ℝ) * avg H (shifted k (G g)) 0 ∧
     1 < 2 * ((lossFactor.eval k : ℕ):ℝ) * avg (extend H v hv.2) (shifted k (G g)) 0
 
+attribute [local irreducible] avg value shifted
+
 theorem compiled (hk : 1 ≤ k) (J : Polynomial ℕ) (hf : Builds Src {f} (J.eval k))
     (hs : Sharp H (value k f (coarseUnit k) (rootRadius k)) (bits k))
     (hv : boundary k H v) :

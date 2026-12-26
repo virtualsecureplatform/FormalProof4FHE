@@ -53,6 +53,13 @@ theorem passes {k : ℕ} (hk : Ready k) (c : VecAt k) (B : Fraction.Masks k (r k
 def poorHit (k : ℕ) (c : VecAt k) :=
   ((P.eval k:ℕ):ℝ) * Pr[hits f H K k c | $ᵗ Fraction.Masks k (r k)].toReal < 1
 
+private theorem mono_hit {X : Type} (ν : ProbComp X) (p q : X → Prop)
+    (m : ℕ) (h : ∀ x, p x → q x) :
+    (m:ℝ) * Pr[q | ν].toReal < 1 → (m:ℝ) * Pr[p | ν].toReal < 1 :=
+  fun ht ↦ lt_of_le_of_lt (mul_le_mul_of_nonneg_left
+    (ENNReal.toReal_mono probEvent_ne_top (probEvent_mono'' h)) (Nat.cast_nonneg _)) ht
+
+set_option maxHeartbeats 600000 in
 theorem circular_of_hits (R S : Polynomial ℕ) (D : ∀ k, ViewObserver k)
     (hr : ∀ᶠ k in Filter.atTop, r k ≤ R.eval k)
     (hs : ∀ᶠ k in Filter.atTop, K k ≤ S.eval k)
@@ -76,8 +83,8 @@ theorem circular_of_hits (R S : Polynomial ℕ) (D : ∀ k, ViewObserver k)
       (sq_nonneg _)) h
     apply probEvent_mono''
     intro c hb
-    refine lt_of_le_of_lt (mul_le_mul_of_nonneg_left (ENNReal.toReal_mono probEvent_ne_top ?_)
-      (Nat.cast_nonneg _)) hb
-    exact probEvent_mono'' (fun B ↦ passes f H K hk c B)
+    simp only [poorHit,poorScore] at hb ⊢
+    exact mono_hit ($ᵗ Fraction.Masks k (r k)) (hits f H K k c)
+      (passesAtScore f (improve f H K) (expandK K) k c) (P.eval k) (passes f H K hk c) hb
 
 end FormalProof4FHE.LWE.GSWOneCircular.Hint.Line.Rank.Project.Rescale

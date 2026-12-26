@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+def tableForward (t : Table) (path : CachedFFT.Kernel) (xs : List Word) :=
+  CachedFFT.forward path 10 (t.plan.twiddle.toList.map storedWord) xs
+
+def tableInverse (t : Table) (path : CachedFFT.Kernel) (xs : List Word) :=
+  match path with
+  | none => NativeGoldNttInverse.invDepth 10 0 0 (NativeGoldNttInverse.stored t) xs
+  | some arch => NativeGoldSimdInverse.depthFirst arch 10 0 0
+      (t.plan.inverseTwiddle.toList.map storedWord) xs
+
+def tableScale (t : Table) (path : CachedFFT.Kernel) (xs : List Word) :=
+  match path with
+  | none => xs.map (NativeGoldNttInverse.normalize t)
+  | some _ => xs.map (fun x => NativeGoldSolinas.mul x (storedWord t.plan.nInverse))
+
+variable (path : CachedFFT.Kernel)
+
+theorem tableScale_length (t : Table) (xs : List Word) :
+    (tableScale t path xs).length = xs.length := by
+  cases path <;> simp [tableScale]
+
+include built
+
+theorem tableForward_size (p : Polynomial) :
+    (tableForward tab path (encode (n:=10) p)).length = 1024 := by
+  rw [tableForward,CachedFFT.forward_exact,CachedFFT.stored_exact _ _ built,
+    List.map_map,NativeGoldSimdInverse.canonical_raw,List.map_id]
+  have sizes := congrArg List.length
+    (NativeGoldNttMeaning.depthFirst_value 10 (storedWord tab.root) (encode (n:=10) p) (encode_len _))
+  rw [List.length_map,List.length_ofFn] at sizes
+  exact sizes
+
+theorem tableScaled (p : Polynomial) :
+    let xs := encode (n:=10) p
+    let ys := tableInverse tab path xs
+    tableScale tab path ys = encode (WhirVirtualNTT.baseInverse (l:=10) tab p) := by
+  cases path with
+  | none => exact NativeGoldNttInverse.inverse_exact built p
+  | some arch => exact NativeGoldSimdInverse.inverse_exact built arch p
+
+theorem tableInverse_size (p : Polynomial) :
+    (tableInverse tab path (encode (n:=10) p)).length = 1024 := by
+  rw [← tableScale_length path tab,tableScaled built path,encode_len]
+  decide
+
+end
+end v13_kernel

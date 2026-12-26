@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+variable (check : RoundChecks e p w src)
+
+theorem RoundChecks.cells (size : p.s.size = 2^k * 2^d) :
+    sumCells check.packet.dst.coeff (foldedRow p check.o) (2^d) := by
+  have live := check.receipt.state.coeff
+  rw [check.receipt.finalSize,state_eq] at live
+  change sumCells check.packet.dst.coeff (foldedRow p check.o) (p.s.size / 2^k) at live
+  rw [size,Nat.mul_div_cancel_left _ (by positivity)] at live
+  exact live
+
+def commitChecked (shape : RoundShape b k d t) (z : QuadPacket k) :=
+  extensionTree e.fft shape.height shape.step d shape.tag shape.fit shape.span
+    (foldedCells z.dst.coeff) w
+
+def checkedSlice (shape : RoundShape b k d t) (z : QuadPacket k) :=
+  codeSlice e.fft shape.height shape.step d shape.fit shape.span
+    (foldedCells z.dst.coeff) shape.slots
+
+theorem RoundChecks.commit (size : p.s.size = 2^k * 2^d) :
+    commitChecked e w p.cfg check.packet = RoundChecks.digest e p w src check :=
+  foldedCommit w e.fft p.cfg.height p.cfg.step p.cfg.fit p.cfg.span _ _
+    (RoundChecks.cells e p w src check size) p.cfg.limit p.cfg.tag
+
+end
+end v13_kernel

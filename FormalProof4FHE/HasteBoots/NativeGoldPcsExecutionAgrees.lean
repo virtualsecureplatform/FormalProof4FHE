@@ -21,7 +21,7 @@ open OracleSpec OracleComp BinaryTree MerkleTreeMultiExtractability
 noncomputable section
 local instance : DecidableEq Digest := NativeGoldColumnAuthentication.digestDecidableEq
 
-variable {Cfg Memory : Type} [SampleableType Digest]
+variable {Cfg Memory : Type}
 
 /-- One computed adapter failure event, with no caller-selected request list. -/
 def Failure (height : Cfg → ℕ) (tag : Cfg) (dummy : Digest) (work : Prepared)

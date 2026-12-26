@@ -1,0 +1,54 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (key : Trusted) (state : S) (limit : U64) (budget : U128)
+    (prover : T) (entropy : List Bytes32) (balance : U128) (width : Usize)
+    (ticks : Ticks) (answer : Option S) (final : DirectService T)
+
+variable (p : RustMachine S Q A)
+local notation "Send" => ServiceConfig.rustIssue c ops port p
+local notation "Route" => runClock key (liftInstruction (RustMachine.code p) (RustMachine.read p)) Send
+def ServiceConfig.runRust := do
+  let cache ← Prepared.new StoredRecord width (some limit)
+  let client ← Client.new retained.Pair Packet entropy width balance
+  clock.run (instructionSource p.code) (accessDevice key p.read (c.rustIssue ops port p))
+    ⟨client,cache,prover⟩ state budget
+
+/-- The extracted public constructors and loop give the same initial
+and final device as the direct schedule. The caller can read the three
+counters without replaying the trace. -/
+def RustExecution :=
+  (∃ cache client,
+    Prepared.new StoredRecord width (some limit) = ok cache ∧
+    Client.new retained.Pair Packet entropy width balance = ok client ∧
+    ClockExecution key p.code p.read Send ⟨client,cache,prover⟩ state budget answer ticks final) ∧
+  ∃! receipt : clock.Ticks,
+    c.runRust ops port key state limit budget prover entropy balance width p =
+      ok ((answer,receipt),final) ∧ receipt.toCounts = ticks ∧ ticks.total ≤ budget.val
+
+include spec in
+theorem ServiceConfig.executeRust
+    (direct : c.runProgram ops limit key p.direct budget.val port state prover entropy balance width =
+      ok (answer,ticks,final)) :
+    RustExecution c ops port key state limit budget prover entropy balance width ticks answer final p := by
+  unfold runProgram at direct
+  obtain ⟨cache,built,more⟩ := (returnedBind ..).mp direct
+  obtain ⟨client,init,run⟩ := (returnedBind ..).mp more
+  rw [← c.simulateClock ops spec port _ key state _ p] at run
+  have path := rustClock key p.code p.read Send (budget := budget) run
+  refine ⟨⟨cache,client,built,init,path⟩,?_⟩
+  obtain ⟨r,⟨executed,eq,time,_⟩,_⟩ := path
+  simp only [runRust,built,init,bind_tc_ok,executed]
+  exact ⟨r,⟨rfl,eq,time⟩,fun _ h => (Prod.mk.inj (Prod.mk.inj (Result.ok.inj h.1)).1).2.symm⟩
+end
+end v13_kernel

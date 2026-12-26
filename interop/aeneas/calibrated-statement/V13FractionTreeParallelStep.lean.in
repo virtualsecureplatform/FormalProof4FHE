@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+
+variable {R Z P : Type} (api : tree_fold.Parallel P D R Z) (pool : P)
+    (pairs : ∀ (level : U8) (nodes : Vec AuthHash),
+      api.parents pool domain level nodes = orderedParents ops domain level nodes)
+    {h l k : ℕ} {f : Layer} {out : AuthHash} {layer : Vec AuthHash}
+    {height depth : U32}
+local notation "Step" => (fun (v : Vec AuthHash × U32) =>
+  tree_fold.reduce_loop.body api pool domain depth (Prod.fst v) (Prod.snd v))
+theorem nextTreeLevel (u : U8) (eq : u.val = height.val + 1) :
+    ∃ next, height + 1#u32 = ok next ∧ next.val = u.val ∧
+      UScalar.cast .U8 next = u := by
+  have ub : u.val < 2^8 := u.bv.isLt
+  have cap : height.val + (1#u32).val ≤ U32.max := by
+    rw [U32.max_eq]
+    change height.val + 1 ≤ 2^32 - 1
+    omega
+  obtain ⟨v,run,size⟩ := WP.spec_imp_exists (U32.add_spec cap)
+  have fit : v.val = u.val := size.trans eq.symm
+  refine ⟨v,run,fit,UScalar.eq_of_val_eq ?_⟩
+  rw [UScalar.cast_val_eq,fit]
+  exact Nat.mod_eq_of_lt ub
+
+include pairs in
+theorem MerklePass.reduced
+    (path : MerklePass ops domain h l f out k)
+    (nodes : HasLayer h f layer) (start : height.val = l) (endAt : depth.val = l + h) :
+    ∃ top, WriterLoop Step (layer,height) top h ∧
+      Vec.index (core.slice.index.SliceIndexUsizeSlice AuthHash) top 0#usize = ok out := by
+  induction path generalizing layer height with
+  | root l f =>
+    refine ⟨layer,WriterLoop.stop ?_,layerHead nodes⟩
+    have stop : ¬height < depth := by change ¬height.val < depth.val; omega
+    simp only [tree_fold.reduce_loop.body,ite_eq_right stop]
+  | @parents h l k f next out level number step _ ih =>
+    have active : height < depth := by change height.val < depth.val; omega
+    obtain ⟨m,incr,idx,tag⟩ := nextTreeLevel (height := height) level (by omega)
+    obtain ⟨children,run,part⟩ := orderedDigests nodes step
+    obtain ⟨root,tail,result⟩ := ih (height := m) part (by omega) (by omega)
+    refine ⟨root,WriterLoop.more ?_ tail,result⟩
+    simp only [tree_fold.reduce_loop.body,ite_eq_left active,incr,lift,tag,pairs,run,bind_tc_ok]
+end
+end v13_kernel

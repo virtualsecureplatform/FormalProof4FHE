@@ -1199,7 +1199,7 @@ theorem shake256_absorb_rate_exact (state : Fin 25 → U64) (block : Slice U8)
   | cons lane lanes ih =>
     simp only [List.mapM_cons, List.map_cons, exactLane, ih, bind_tc_ok, pure]
 
-private abbrev KeccakWords := { words : _root_.Array (BitVec 64) // words.size = 25 }
+abbrev KeccakWords := { words : _root_.Array (BitVec 64) // words.size = 25 }
 
 private def packKeccakState (state : KeccakFixed24.State) : KeccakWords :=
   ⟨_root_.Array.ofFn state, _root_.Array.size_ofFn⟩
@@ -1417,7 +1417,7 @@ def shake256ReadBuffered (reader : Shake256Reader) (count : Nat) : Input × Shak
 private def keccakScalarView (words : KeccakWords) (lane : Fin 25) : U64 :=
   UScalar.mk (ty := .U64) (viewKeccakState words lane)
 
-private def packKeccakScalars (state : Fin 25 → U64) : KeccakWords :=
+def packKeccakScalars (state : Fin 25 → U64) : KeccakWords :=
   packKeccakState (fun lane => (state lane).bv)
 
 private theorem scalar_view_pack (state : Fin 25 → U64) :
@@ -1481,7 +1481,7 @@ private theorem shake256_absorb_packed_block_view (words : KeccakWords) (block :
       shake256AbsorbBlock shake256KeccakPermute (keccakScalarView words) block := by
   simp only [shake256AbsorbPackedBlock, keccak_permute_packed_view, scalar_view_pack, shake256AbsorbBlock]
 
-private def shake256AbsorbPackedBlocks (words : KeccakWords) (bytes : List U8) :
+def shake256AbsorbPackedBlocks (words : KeccakWords) (bytes : List U8) :
     KeccakWords × { tail : List U8 // tail.length < 136 } :=
   if full : 136 ≤ bytes.length then
     shake256AbsorbPackedBlocks (shake256AbsorbPackedBlock words (shake256FullBlock bytes full))
@@ -1489,6 +1489,67 @@ private def shake256AbsorbPackedBlocks (words : KeccakWords) (bytes : List U8) :
   else (words, ⟨bytes, Nat.lt_of_not_ge full⟩)
 termination_by bytes.length
 decreasing_by rw [List.length_drop]; omega
+
+/-- The compiled update appends a short input in place. A long input
+first fills a pending block when needed, then enters the complete-block loop. -/
+def shake256VerifierUpdate
+    (state : KeccakWords × {tail : List U8 // tail.length < 136}) (input : List U8) :
+    KeccakWords × {tail : List U8 // tail.length < 136} :=
+  let rem := 136 - state.2.val.length
+  if fits : input.length < rem then
+    (state.1, ⟨state.2.val ++ input, by
+      have room := state.2.property
+      rw [List.length_append]
+      omega⟩)
+  else if state.2.val = [] then
+    shake256AbsorbPackedBlocks state.1 input
+  else
+    let first := state.2.val ++ input.take rem
+    have width : first.length = 136 := by
+      have room := state.2.property
+      have enough : rem ≤ input.length := Nat.le_of_not_gt fits
+      simp only [first, List.length_append, List.length_take, Nat.min_eq_left enough]
+      omega
+    let words := shake256AbsorbPackedBlock state.1 (shake256FullBlock first (Nat.le_of_eq width.symm))
+    shake256AbsorbPackedBlocks words (input.drop rem)
+
+theorem shake256_verifier_update_exact
+    (state : KeccakWords × {tail : List U8 // tail.length < 136}) (input : List U8) :
+    shake256VerifierUpdate state input =
+      shake256AbsorbPackedBlocks state.1 (state.2.val ++ input) := by
+  let rem := 136 - state.2.val.length
+  have room := state.2.property
+  by_cases fits : input.length < rem
+  · change input.length < 136 - state.2.val.length at fits
+    have small : ¬ 136 ≤ (state.2.val ++ input).length := by
+      rw [List.length_append]
+      omega
+    rw [shake256AbsorbPackedBlocks.eq_def state.1 (state.2.val ++ input)]
+    simp only [shake256VerifierUpdate, dite_eq_left fits, dite_eq_right small]
+  · change ¬ input.length < 136 - state.2.val.length at fits
+    by_cases empty : state.2.val = []
+    · unfold shake256VerifierUpdate
+      rw [dite_eq_right fits, ite_eq_left empty, empty, List.nil_append]
+    · unfold shake256VerifierUpdate
+      rw [dite_eq_right fits, ite_eq_right empty]
+      let first := state.2.val ++ input.take rem
+      have enough : rem ≤ input.length := Nat.le_of_not_gt fits
+      have width : first.length = 136 := by
+        simp only [first, List.length_append, List.length_take, Nat.min_eq_left enough]
+        omega
+      have joined : state.2.val ++ input = first ++ input.drop rem := by
+        simp only [first, List.append_assoc, List.take_append_drop]
+      rw [joined, shake256AbsorbPackedBlocks.eq_def state.1 (first ++ input.drop rem)]
+      have full : 136 ≤ (first ++ input.drop rem).length := by
+        rw [List.length_append, width]
+        omega
+      rw [dite_eq_left full]
+      have sameBlock : shake256FullBlock (first ++ input.drop rem) full =
+          shake256FullBlock first (Nat.le_of_eq width.symm) :=
+        Subtype.ext (List.take_append_of_le_length (Nat.le_of_eq width.symm))
+      have dropped : (first ++ input.drop rem).drop 136 = input.drop rem := by
+        rw [← width, List.drop_append_length]
+      rw [sameBlock, dropped]
 
 private theorem shake256_absorb_packed_view (words : KeccakWords) (bytes : List U8) :
     Prod.map keccakScalarView id (shake256AbsorbPackedBlocks words bytes) =
@@ -1547,7 +1608,7 @@ private theorem shake256_packed_updates_exact (words : KeccakWords) (initial : L
     dsimp only at joined
     rw [shake256PackedUpdates, joined, ih, List.flatten_cons, List.append_assoc]
 
-private def shake256FinalizePackedState
+def shake256FinalizePackedState
     (state : KeccakWords × { tail : List U8 // tail.length < 136 }) : Result KeccakWords := do
   let (words, tail) := state
   let cursor := Usize.ofNatCore tail.val.length (shake256_cursor_fits _ tail.property)

@@ -1,0 +1,122 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirLookupRegistration (Setup)
+open WhirHonestEntries (Input)
+open WhirOtp (Memory)
+open WhirHonestNativeLookup (Tables brSizes ksSizes br ks)
+open scoped Classical
+noncomputable section
+
+abbrev BinChunks := List (Slice U16)
+def binAddresses (chunks : BinChunks) := chunks.flatMap (fun b => b.val.map UScalar.val)
+
+inductive HistogramChunks (width : Usize) : BinChunks → AuxWords → AuxWords → ℕ → Prop
+  | nil (row) : HistogramChunks width [] row row 0
+  | cons {bins chunks row mid out n m}
+      (run : histogram_batch row width bins = ok (true,mid))
+      (path : HistogramPath (histogram_batch_loop.body width bins) row 0#usize (true,mid) n)
+      (more : HistogramChunks width chunks mid out m) :
+      HistogramChunks width (bins :: chunks) row out (n+m)
+
+theorem histogramChunksExact (width : Usize) (bound : width.val ≤ 32768)
+    (chunks : BinChunks) (valid : ∀ k ∈ binAddresses chunks, k < width.val)
+    (row : AuxWords) (f : Memory) (inv : HistogramRow row f) :
+    ∃ out, HistogramChunks width chunks row out (binAddresses chunks).length ∧
+      HistogramRow out (addBins f (binAddresses chunks)) := by
+  induction chunks generalizing row f with
+  | nil =>
+    refine ⟨row,.nil _,?_⟩
+    rw [show addBins f (binAddresses []) = f by funext k; simp [addBins,binCount,binAddresses]]
+    exact inv
+  | cons bins chunks ih =>
+    have eq : binAddresses (bins :: chunks) = bins.val.map UScalar.val ++ binAddresses chunks := by
+      rw [binAddresses,List.flatMap_cons]; rfl
+    rw [eq,List.length_append]
+    rw [eq] at valid
+    obtain ⟨mid,b,n,run,path,_,yes,post⟩ := histogramBatchExact width bins bound row f inv
+    have hit := yes.mpr fun k hk => valid k (List.mem_append_left _ hk)
+    subst b
+    obtain ⟨rfl,midval⟩ := post rfl
+    obtain ⟨out,rest,val⟩ := ih (fun k hk => valid k (List.mem_append_right _ hk)) mid _ midval
+    refine ⟨out,.cons run path rest,?_⟩
+    have split (xs ys : List ℕ) : addBins f (xs ++ ys) = addBins (addBins f xs) ys := by
+      funext j
+      simp only [addBins,binCount,List.map_append,List.sum_append,add_assoc]
+    rw [split]
+    exact val
+
+variable {s : Setup} (x : Input s) (mem : Memory) (off width : Usize) (chunks : BinChunks)
+
+/-- The Rust wrapper copies the sampled tail, then calls these extracted loops.
+The work counts prefix writes and successful increments. -/
+def MultiplicityWork (steps : ℕ) : Prop :=
+  let aux := bankMemory mem 32768#usize
+  let row := bankMemory x.tail 32768#usize
+  ∃ first out n m, histogram_init row aux off width = ok first ∧
+    HistogramPath (histogram_init_loop.body aux off width) row 0#usize first n ∧
+    HistogramChunks width chunks first out m ∧ steps = n + m ∧
+    HistogramRow out (WhirHonestEntries.row x mem)
+
+theorem multiplicityExact (offset : off.val = s.off)
+    (size : width.val = WhirLookupLayout.length s.keys) (bound : off.val + width.val ≤ 32768)
+    (trace : (binAddresses chunks).Perm (lookupBins x)) :
+    MultiplicityWork x mem off width chunks (width.val + (activeCells x).card) := by
+  obtain ⟨first,run,path,init⟩ := histogramInitExact mem x.tail off width bound
+  obtain ⟨out,more,val⟩ := histogramChunksExact width (by omega) chunks
+    (fun k hk => by rw [size]; exact lookupBinBound x k (trace.mem_iff.mp hk)) first _ init
+  refine ⟨first,out,_,_,run,path,more,?_,?_⟩
+  · rw [trace.length_eq,lookupBins,List.length_map,Finset.length_toList]
+  have same : addBins (histogramStart mem x.tail off.val width.val) (binAddresses chunks) =
+      WhirHonestEntries.row x mem := by
+    rw [offset,size,← lookupRowExact x mem]
+    funext j
+    exact congrArg (_ + ·) (List.Perm.sum_eq (trace.map fun k =>
+      if k = j then (1 : NativeFields.Goldilocks) else 0))
+  rw [same] at val
+  exact val
+
+theorem activeCellsBound : (activeCells x).card ≤ s.keys.length * 2^(s.layers+1) := by
+  refine (Finset.card_filter_le _ _).trans ?_
+  rw [Finset.card_univ,Fintype.card_prod,Fintype.card_fin,
+    Fintype.card_congr (FlatMatrixFold.index _),Fintype.card_fin]
+
+/-- Even one chunk suffices to represent the address multiset at the registered sizes. -/
+theorem lookupChunkExists (size : WhirLookupLayout.length s.keys ≤ 32768)
+    (fit : s.keys.length * 2^(s.layers+1) ≤ Usize.max) :
+    ∃ bins : Slice U16, binAddresses [bins] = lookupBins x := by
+  let encode (k : ℕ) := U16.ofNatCore (k % 65536) (Nat.mod_lt _ (by decide))
+  have len : ((lookupBins x).map encode).length ≤ Usize.max := by
+    rw [List.length_map,lookupBins,List.length_map,Finset.length_toList]
+    exact (activeCellsBound x).trans fit
+  refine ⟨⟨_,len⟩,?_⟩
+  change ((lookupBins x).map encode).map UScalar.val ++ [] = _
+  rw [List.append_nil,List.map_map]
+  refine Eq.trans ?_ (List.map_id (lookupBins x))
+  apply List.map_congr_left
+  intro k hk
+  have lt := (lookupBinBound x k hk).trans_le size
+  simp only [Function.comp_apply,encode,U16.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega : k < 65536),id]
+
+theorem registeredMultiplicities (b : Tables brSizes) (d : Tables ksSizes)
+    (left : Input (br b)) (right : Input (ks d)) (a : Memory)
+    (l r : BinChunks) (lw rw0 : Usize)
+    (hl : lw.val = WhirLookupLayout.length (br b).keys)
+    (hr : rw0.val = WhirLookupLayout.length (ks d).keys)
+    (tl : (binAddresses l).Perm (lookupBins left)) (tr : (binAddresses r).Perm (lookupBins right)) :
+    lw.val ≤ 6146 ∧ rw0.val ≤ 767 ∧
+    ∃ nl nr, MultiplicityWork left a 0#usize lw l nl ∧
+      MultiplicityWork right a 21504#usize rw0 r nr ∧ nl + nr ≤ 37782273 := by
+  have bl : lw.val ≤ 6146 := hl.trans_le (WhirHonestNativeLookup.brHeight b)
+  have brt : rw0.val ≤ 767 := hr.trans_le (WhirHonestNativeLookup.ksHeight d)
+  refine ⟨bl,brt,_,_,multiplicityExact left a 0#usize lw l rfl hl
+    (by change 0 + lw.val ≤ _; omega) tl,multiplicityExact right a 21504#usize rw0 r rfl hr
+    (by change 21504 + rw0.val ≤ _; omega) tr,?_⟩
+  have al := activeCellsBound left
+  have ar := activeCellsBound right
+  simp only [br,ks,WhirHonestNativeLookup.keys,List.length_ofFn] at al ar
+  change (activeCells left).card ≤ 18 * 2^21 at al
+  change (activeCells right).card ≤ 13 * 2^11 at ar
+  omega
+
+end
+end v13_kernel

@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirGateLoop (Batch result)
+open WhirGateLayout (book terminal Circuit)
+open WhirStageWeights (Book End)
+open WhirAuxLinear (combine)
+open WhirMultiProof (extValue)
+open WhirGateWire (values)
+open Finset
+open scoped Classical
+
+open WhirGoldFour (basis)
+open WhirClaimWords (encode Flags)
+open NativeFields (Goldilocks goldilocksModulus)
+
+theorem upperSum (a b : U64) (cap : a.val + b.val ≤ U64.max) :
+    ∃ z, a + b = ok z ∧ z.val = a.val + b.val := by
+  obtain ⟨z,run,eq⟩ := WP.spec_imp_exists (U64.add_spec (x := a) (y := b) cap)
+  exact ⟨z,run,eq⟩
+
+theorem representLimb (y : U64) (b : Bool) (x : Goldilocks)
+    (e : rawRep.read y = WhirClaimWords.word x false) :
+    ∃ z, whir_represent y b = ok z ∧ rawRep.read z = WhirClaimWords.word x b := by
+  have hx : y.val = x.val := by
+    have q := congrArg Fin.val e
+    simp only [WhirClaimWords.word,Bool.false_eq_true,false_and,↓reduceDIte] at q
+    exact q
+  have p : goldilocksModulus = 18446744069414584321 := by decide +kernel
+  by_cases small : y.val < 4294967295
+  · have fit : x.val + goldilocksModulus < 2^64 := by omega
+    have lt : y < 4294967295#u64 := small
+    cases b with
+    | false => exact ⟨_,by simp [whir_represent],e⟩
+    | true =>
+      let v := 18446744069414584321#u64
+      have hv : v.val = 18446744069414584321 := rfl
+      have cap : 18446744073709551615 ≤ U64.max := by scalar_tac
+      have good : y.val + v.val ≤ U64.max := by omega
+      obtain ⟨z,run,eq⟩ := upperSum y v good
+      unfold v at run
+      refine ⟨z,by simp only [whir_represent,lt,ite_true,run],?_⟩
+      rw [WhirClaimWords.word,dite_eq_left ⟨rfl,fit⟩]
+      apply Fin.ext
+      change z.val = x.val+goldilocksModulus
+      omega
+  · have bad : ¬ (b = true ∧ x.val+goldilocksModulus < 2^64) := by omega
+    have ge : ¬ y < 4294967295#u64 := small
+    refine ⟨y,?_,?_⟩
+    · cases b <;> simp [whir_represent,ge]
+    · rw [WhirClaimWords.word,dite_eq_right bad]
+      exact Fin.ext hx
+
+end
+end v13_kernel

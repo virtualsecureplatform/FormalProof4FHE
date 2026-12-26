@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+variable {P : Type} (api : retained_tree.Parents P D) (pool : P)
+    (pairs : ∀ (level : U8) (nodes : AuthLayer),
+      api.parents pool domain level nodes = orderedParents ops domain level nodes)
+    (access : ForkSpec ops domain w) {depth i : Usize}
+include pairs access in
+theorem holdLayers (small : h ≤ 15) {tree : AuthTree} {xs : List AuthLayer}
+    (layers : tree.val = xs ++ [authLayer h f small])
+    (size : xs.length = l) (index : i.val = l) (bound : depth.val = l+h)
+    (limit : depth.val ≤ 15) :
+    ∃ out, WriterLoop (heldStep api pool domain depth) (tree,i) out h ∧
+      out.val = xs ++ authLayers w h l f small := by
+  induction h generalizing tree xs l i f with
+  | zero =>
+    have stop : ¬i < depth := by change ¬i.val < depth.val; omega
+    refine ⟨tree,WriterLoop.stop ?_,layers⟩
+    simp only [heldStep,retained_tree.assemble_loop.body,ite_eq_right stop]
+  | succ h ih =>
+    have active : i < depth := by change i.val < depth.val; omega
+    obtain ⟨m,incr,eq,tag⟩ := nextHeld (i := i) (by omega)
+    let next := authLayer h (nextLayer w (l+1) f) (Nat.le_of_succ_le small)
+    have pos := heldAt (i := i) layers (by omega)
+    have run := orderedLayerExact (l := l) (f := f) access small (UScalar.cast .U8 m) (by omega)
+    have cap : tree.val.length < Usize.max := by
+      have big : 16 ≤ Usize.max := by scalar_tac
+      rw [layers,List.length_append,List.length_singleton]
+      omega
+    obtain ⟨t,push,atNext⟩ := WP.spec_imp_exists (Vec.push_spec tree next cap)
+    obtain ⟨out,steps,last⟩ := ih (Nat.le_of_succ_le small)
+      (f := nextLayer w (l+1) f) atNext (l := l+1) (i := m)
+      (by rw [layers,List.length_append,List.length_singleton,size]) (by omega) (by omega)
+    refine ⟨out,WriterLoop.more ?_ steps,?_⟩
+    · simp only [heldStep,retained_tree.assemble_loop.body,ite_eq_left active,
+        incr,lift,pos,pairs,run,bind_tc_ok]
+      rw [push,bind_tc_ok]
+    · rw [last,layers,List.append_assoc,authLayers]
+      rfl
+end
+end v13_kernel

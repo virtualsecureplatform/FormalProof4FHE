@@ -106,7 +106,7 @@ theorem diagonal : PublicBit.gap k D =
   rw [abs_sub_comm]
   change |Sketch.accept (K >>= PublicBit.changed k D) - Sketch.accept (K >>= D)| = _
   rw [average,average,← Finset.expect_sub_distrib]
-  congr 1
+  refine congrArg abs ?_
   refine Finset.expect_congr rfl fun s _ ↦ ?_
   rw [← independent k s (fun x ↦ Sketch.accept (PublicBit.changed k D x)),
       ← independent k s (fun x ↦ Sketch.accept (D x))]

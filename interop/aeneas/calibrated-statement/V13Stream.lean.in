@@ -1,0 +1,432 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirJointSource (Values)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+variable {S : Type} {r : ℕ} {N : Usize} (m : lanes.StageRead S) (s : S) (rot : Bool)
+    (count : Usize)
+
+def ReadsStage (src : Values r) :=
+  ∀ (u c : Usize) (i : Fin r), u.val = i.val → c.val < count.val*4 →
+    ∃ w, lanes.source_word m s rot u c = ok w ∧ laneField w = src i c.val
+
+inductive RowPath (u : Usize) : Vec Four → Usize → Vec Four → ℕ → Prop
+  | stop {v j} (halt : lanes.stage_row_loop.body m s rot u count v j = ok (done v)) :
+      RowPath u v j v 0
+  | more {v j w k out n}
+      (step : lanes.stage_row_loop.body m s rot u count v j = ok (cont (w,k)))
+      (tail : RowPath u w k out n) : RowPath u v j out (n+1)
+
+theorem rowPathRun {u j : Usize} {v out : Vec Four} {n : ℕ}
+    (h : RowPath m s rot count u v j out n) :
+    lanes.stage_row_loop m s rot u count v j = ok out := by
+  induction h with
+  | stop halt =>
+    unfold lanes.stage_row_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.stage_row_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+variable (q : WhirStageRows.Query 0) (src : Values r)
+private theorem fillRow (read : ReadsStage m s rot count src)
+    (size : count.val = 2^q.xs.length) (room : count.val*4 ≤ Usize.max)
+    (u : Usize) (i : Fin r) (hu : u.val = i.val) (v : Vec Four) (j : Usize)
+    (le : j.val ≤ count.val) (len : v.val.length = j.val)
+    (prev : ∀ z : Fin (2^q.xs.length), z.val < j.val →
+      CellAt (Vec.deref v) z.val (rowTable q src i z)) :
+    ∃ out, RowPath m s rot count u v j out (count.val-j.val) ∧ RowStored q src i out := by
+  induction rem : count.val-j.val generalizing v j with
+  | zero =>
+    have stop : ¬ j < count := by change ¬ j.val < count.val; omega
+    refine ⟨v,.stop ?_,by omega,fun z => prev z (by omega)⟩
+    simp only [lanes.stage_row_loop.body,ite_eq_right stop]
+  | succ n ih =>
+    have lt : j.val < count.val := by omega
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := j) (y := 4#usize) (by change j.val*4 ≤ _; omega))
+    change k.val = j.val*4 at vk
+    obtain ⟨k1,e1,v1⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := k) (y := 1#usize) (by change k.val+1 ≤ _; omega))
+    obtain ⟨k2,e2,v2⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := k) (y := 2#usize) (by change k.val+2 ≤ _; omega))
+    obtain ⟨k3,e3,v3⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := k) (y := 3#usize) (by change k.val+3 ≤ _; omega))
+    change k1.val = k.val+1 at v1
+    change k2.val = k.val+2 at v2
+    change k3.val = k.val+3 at v3
+    obtain ⟨a,ea,va⟩ := read u k i hu (by omega)
+    obtain ⟨b,eb,vb⟩ := read u k1 i hu (by omega)
+    obtain ⟨c,ec,vc⟩ := read u k2 i hu (by omega)
+    obtain ⟨d,ed,vd⟩ := read u k3 i hu (by omega)
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change next.val = j.val+1 at vn
+    let cell : Four := Array.make 4#usize [a,b,c,d]
+    obtain ⟨w,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec v cell (by omega))
+    have step : lanes.stage_row_loop.body m s rot u count v j = ok (cont (w,next)) := by
+      dsimp only [cell] at push
+      simp only [lanes.stage_row_loop.body,ite_eq_left (show j < count from lt),ek,e1,e2,e3,
+        ea,eb,ec,ed,bind_tc_ok,push,en]
+    have valid : ∀ z : Fin (2^q.xs.length), z.val < next.val →
+        CellAt (Vec.deref w) z.val (rowTable q src i z) := by
+      intro z hz
+      by_cases pos : z.val = j.val
+      · refine ⟨cell,?_,?_⟩
+        · change w.val[z.val]? = some cell
+          rw [eq,List.getElem?_append_right (by omega),show z.val-v.val.length = 0 by omega]
+          rfl
+        · rw [vk] at va
+          rw [v1,vk] at vb
+          rw [v2,vk] at vc
+          rw [v3,vk] at vd
+          funext l
+          unfold rowTable
+          rw [pos]
+          fin_cases l
+          · exact va
+          · exact vb
+          · exact vc
+          · exact vd
+      obtain ⟨old,get,same⟩ := prev z (by omega)
+      refine ⟨old,?_,same⟩
+      change w.val[z.val]? = some old
+      rw [eq,List.getElem?_append_left (by omega)]
+      exact get
+    obtain ⟨out,path,stored⟩ := ih w next (by omega)
+      (by rw [eq,List.length_append,List.length_singleton]; omega) valid (by omega)
+    exact ⟨out,.more step path,stored⟩
+
+variable (query : Slice Matrices)
+
+inductive StreamPath : Array U64 N → Usize → Array U64 N → ℕ → ℕ → Prop
+  | stop {v i} (halt : lanes.stream_loop.body m s rot count query v i = ok (done (some v))) :
+      StreamPath v i v 0 0
+  | more {v i w j out pushes cost row c cells n}
+      (load : RowPath m s rot count i (Vec.with_capacity Four count) 0#usize row count.val)
+      (eval : lanes.evaluate (Vec.deref row) query = ok (some c,cells))
+      (work : FoldPath query (Vec.deref row) (Vec.deref row).len 0#usize cells n)
+      (step : lanes.stream_loop.body m s rot count query v i = ok (cont (w,j)))
+      (tail : StreamPath w j out pushes cost) :
+      StreamPath v i out (count.val+pushes) (n+cost)
+
+theorem streamPathRun {v out : Array U64 N} {i : Usize} {n a : ℕ}
+    (h : StreamPath m s rot count query v i out a n) :
+    lanes.stream_loop m s rot count query v i = ok (some out) := by
+  induction h with
+  | stop halt =>
+    unfold lanes.stream_loop
+    rw [loop]
+    simp only [halt]
+  | more _ _ _ step _ ih =>
+    unfold lanes.stream_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+private theorem streamStep (v : Array U64 N) (i : Usize) (room : 4*i.val + 4 ≤ N.val)
+    (row : Vec Four) (load : lanes.stage_row m s rot i count = ok row)
+    (c : Four) (cells : Slice Four)
+    (run : lanes.evaluate (Vec.deref row) query = ok (some c,cells)) :
+    ∃ w j, lanes.stream_loop.body m s rot count query v i = ok (cont (w,j)) ∧
+      j.val = i.val+1 ∧ (∀ u < i.val*4, laneAt w u = laneAt v u) ∧
+      ∀ k : Fin 4, laneAt w (i.val*4+k.val) = item4 c k := by
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.div_spec N (y := 4#usize) (by decide))
+  change d.val = N.val / 4 at vd
+  have lt : i < d := by change i.val < d.val; omega
+  have bound : N.val ≤ Usize.max := by scalar_tac
+  obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+  obtain ⟨w,ew,keep,wrote⟩ := writeCellExact v i c room
+  refine ⟨w,j,?_,vj,keep,wrote⟩
+  simp only [lanes.stream_loop.body,ed,bind_tc_ok,ite_eq_left lt,load,lift,Vec.deref_mut]
+  change lanes.evaluate (⟨row.val,row.property⟩ : Slice Four) query = _ at run
+  rw [run]
+  simp only [bind_tc_ok]
+  have seq := congrArg (fun result : Result (Array U64 N) => do
+    let a ← result
+    let next ← i + 1#usize
+    ok (cont (a,next) :
+      ControlFlow (Array U64 N × Usize) (Option (Array U64 N)))) ew
+  simp only [bind_tc_ok,ej] at seq
+  unfold writeCell at seq
+  simpa only [bind_assoc,ej,bind_tc_ok] using seq
+
+private theorem streamLoop (eq : query.val.map pairField = q.xs)
+    (read : ReadsStage m s rot count src) (size : count.val = 2^q.xs.length)
+    (room : count.val*4 ≤ Usize.max) (width : N.val = r*4)
+    (v : Array U64 N) (i : Usize) (le : i.val ≤ r) (previous : Before q src v i.val) :
+    ∃ out, StreamPath m s rot count query v i out ((r-i.val)*count.val)
+        ((r-i.val)*(2^q.xs.length-1)) ∧ FoldedLanes q src out := by
+  induction rem : r-i.val generalizing v i with
+  | zero =>
+    obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.div_spec N (y := 4#usize) (by decide))
+    change d.val = N.val / 4 at vd
+    have stop : ¬ i < d := by change ¬ i.val < d.val; omega
+    rw [Nat.zero_mul,Nat.zero_mul]
+    refine ⟨v,.stop ?_,fun j k => previous j (by omega) k⟩
+    simp only [lanes.stream_loop.body,ed,bind_tc_ok,ite_eq_right stop]
+  | succ n ih =>
+    let j : Fin r := ⟨i.val,by omega⟩
+    obtain ⟨row,path,len,cells⟩ := fillRow m s rot count q src read size room i j rfl
+      (Vec.with_capacity Four count) 0#usize (Nat.zero_le _) rfl
+      (by intro z hz; exact False.elim (Nat.not_lt_zero _ hz))
+    obtain ⟨c,new,eval,_,value,work⟩ := evaluateExact q query eq (Vec.deref row)
+      (rowTable q src j) len cells
+    obtain ⟨w,next,step,vn,keep,wrote⟩ :=
+      streamStep m s rot count query v i (by omega) row (rowPathRun m s rot count path) c new eval
+    have previous' : Before q src w next.val := by
+      intro u hu k
+      by_cases same : i.val = u.val
+      · have e : u = j := Fin.ext same.symm
+        subst u
+        rw [show j.val = i.val by rfl,wrote]
+        exact congrFun value k
+      rw [keep _ (by omega)]
+      exact previous u (by omega) k
+    obtain ⟨out,tail,h⟩ := ih w next (by omega) previous' (by omega)
+    rw [Nat.succ_mul,Nat.succ_mul,Nat.add_comm _ count.val,Nat.add_comm _ (2^q.xs.length-1)]
+    exact ⟨out,.more path eval work step tail,h⟩
+
+def StreamWork (out : Array U64 N) (pushes combinations : ℕ) :=
+  StreamPath m s rot count query (Array.repeat N 0#u64) 0#usize out pushes combinations
+
+theorem streamExact (eq : query.val.map pairField = q.xs)
+    (read : ReadsStage m s rot count src) (size : count.val = 2^q.xs.length)
+    (room : count.val*4 ≤ Usize.max) (width : N.val = r*4) :
+    ∃ out, lanes.stream N m s rot count query = ok (some out) ∧ FoldedLanes q src out ∧
+      StreamWork m s rot count query out (r*count.val) (r*(2^q.xs.length-1)) := by
+  obtain ⟨out,path,folded⟩ := streamLoop m s rot count q src query eq read size room width
+    (Array.repeat N 0#u64) 0#usize (Nat.zero_le _)
+    (by intro j hj; exact False.elim (Nat.not_lt_zero _ hj))
+  exact ⟨out,streamPathRun m s rot count query path,folded,path⟩
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirHonestNativeResult (accumulator)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair)
+
+def asLane (call : Result Goldilocks) : Result U64 := do
+  let x ← call
+  ok (encodeWord x)
+
+def traceRead : lanes.StageRead (List SavedRound) where
+  witness buf i c := asLane (readWitness buf i c)
+  blind _ i c := asLane (readBlindKey built cpu t i c)
+  coefficient _ i c := asLane (readCoefficient (switchBuffers built cpu t (accumulator t p.1 p.2)) i c)
+  borrow _ i c := asLane (readBorrow (switchBuffers built cpu t (accumulator t p.1 p.2)) i c)
+
+private theorem asLaneExact {call : Result Goldilocks} {x : Goldilocks}
+    (run : call = ok x) : ∃ w, asLane call = ok w ∧ laneField w = x := by
+  refine ⟨encodeWord x,by rw [run]; rfl,?_⟩
+  rw [laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+theorem rotationRead (buf : List SavedRound)
+    (get : ∀ i : Fin 728, buf[i.val]? = some (savedAt t p i)) :
+    ReadsStage (traceRead built cpu t p) buf true 65536#usize
+      (WhirHonestNativePhysical.rows t p.1 p.2) := by
+  intro u c i hu hc
+  change c.val < 262144 at hc
+  simp only [lanes.source_word,ite_true]
+  by_cases left : u < 84#usize
+  · rw [ite_eq_left left]
+    change u.val < 84 at left
+    exact asLaneExact (witnessExact t p buf get i u c hu (.inl (by omega)) hc)
+  rw [ite_eq_right left]
+  change ¬u.val < 84 at left
+  by_cases right : u ≥ 180#usize
+  · rw [ite_eq_left right]
+    change 180 ≤ u.val at right
+    exact asLaneExact (witnessExact t p buf get i u c hu (.inr (by omega)) hc)
+  rw [ite_eq_right right]
+  change ¬180 ≤ u.val at right
+  obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := u) (y := 84#usize) (by change 84 ≤ u.val; omega))
+  change j.val = u.val-84 at vj
+  let k : Fin 96 := ⟨i.val-84,by omega⟩
+  have pos : i = (⟨84+k.val,by omega⟩ : Fin 186) := by
+    apply Fin.ext
+    dsimp only [k]
+    omega
+  simp only [ej,bind_tc_ok]
+  rw [pos,WhirHonestNativeRegistry.key_row]
+  exact asLaneExact (blindKeyExact built cpu t k j c (by dsimp only [k]; omega) hc)
+
+theorem switchingRead (buf : List SavedRound) :
+    ReadsStage (traceRead built cpu t p) buf false 512#usize
+      (WhirHonestNativeRegistry.smallRows t p.1 p.2) := by
+  intro u c i hu hc
+  change c.val < 2048 at hc
+  simp only [lanes.source_word,Bool.false_eq_true,ite_false]
+  by_cases left : u < 13#usize
+  · rw [ite_eq_left left]
+    change u.val < 13 at left
+    have run := coefficientExact built cpu t p ⟨i.val,by omega⟩ u c hu hc
+    simp only [WhirHonestNativeKeys.coefficients,dite_eq_left (show i.val < 13 by omega)] at run
+    exact asLaneExact run
+  rw [ite_eq_right left]
+  change ¬u.val < 13 at left
+  obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := u) (y := 13#usize) (by change 13 ≤ u.val; omega))
+  change j.val = u.val-13 at vj
+  obtain ⟨b,run,vb⟩ := borrowCellExact built cpu t p ⟨j.val,by omega⟩ j c rfl hc
+  simp only [ej,bind_tc_ok,traceRead]
+  apply asLaneExact
+  simp only [readBorrow,run,bind_tc_ok,vb,WhirHonestNativeKeys.borrows]
+  congr 2
+  apply Fin.ext
+  dsimp
+  omega
+
+def RotationStream (buf : List SavedRound) (q : WhirStageRows.Query 0)
+    (query : Slice Matrices) (mem : WhirOtp.Memory) (pads : Array U64 744#usize) :=
+  ∃ folded, lanes.rotation_bank (traceRead built cpu t p) buf query = ok (some folded) ∧
+    FoldedLanes q (WhirHonestNativePhysical.rows t p.1 p.2) folded ∧
+    StreamWork (traceRead built cpu t p) buf true 65536#usize query folded 12189696 12189510 ∧
+    NativeReplay WhirHonestNativeBook.left q (WhirHonestNativePhysical.rows t p.1 p.2) mem
+      (masked_rotation_stage folded pads) 263689 ∧
+    ∃ out, mask_lanes folded pads = ok out ∧ MaskPath pads folded 0#usize out 744
+
+theorem rotationFromTrace (buf : List SavedRound)
+    (get : ∀ i : Fin 728, buf[i.val]? = some (savedAt t p i))
+    (depth : q.xs.length = 16) (eq : query.val.map pairField = q.xs)
+    (mem : WhirOtp.Memory) (pads : Array U64 744#usize)
+    (otp : StagePads WhirHonestNativeBook.left mem pads) :
+    RotationStream built cpu t p buf q query mem pads := by
+  have len : query.len = 16#usize := by
+    apply UScalar.eq_of_val_eq
+    change query.val.length = 16
+    rw [← eq,List.length_map] at depth
+    exact depth
+  obtain ⟨folded,run,values,path⟩ :=
+    streamExact (N := 744#usize) (traceRead built cpu t p) buf true 65536#usize q
+      (WhirHonestNativePhysical.rows t p.1 p.2) query eq (rotationRead built cpu t p buf get)
+      (by rw [depth]; rfl) (by change 262144 ≤ Usize.max; scalar_tac) rfl
+  rw [depth] at path
+  refine ⟨folded,?_,values,path,maskedRotationReplay q _ mem folded pads values otp⟩
+  simp only [lanes.rotation_bank,len,bne_self_eq_false,Bool.false_eq_true,ite_false,run]
+
+def SwitchingStream (buf : List SavedRound) (q : WhirStageRows.Query 0)
+    (query : Slice Matrices) (mem : WhirOtp.Memory) (pads : Array U64 100#usize) :=
+  ∃ folded, lanes.switching_bank (traceRead built cpu t p) buf query = ok (some folded) ∧
+    FoldedLanes q (WhirHonestNativeRegistry.smallRows t p.1 p.2) folded ∧
+    StreamWork (traceRead built cpu t p) buf false 512#usize query folded 12800 12775 ∧
+    NativeReplay WhirHonestNativeBook.right q (WhirHonestNativeRegistry.smallRows t p.1 p.2) mem
+      (masked_switching_stage folded pads) 40219 ∧
+    ∃ out, mask_lanes folded pads = ok out ∧ MaskPath pads folded 0#usize out 100
+
+theorem switchingFromTrace (buf : List SavedRound)
+    (depth : q.xs.length = 9) (eq : query.val.map pairField = q.xs)
+    (mem : WhirOtp.Memory) (pads : Array U64 100#usize)
+    (otp : StagePads WhirHonestNativeBook.right mem pads) :
+    SwitchingStream built cpu t p buf q query mem pads := by
+  have len : query.len = 9#usize := by
+    apply UScalar.eq_of_val_eq
+    change query.val.length = 9
+    rw [← eq,List.length_map] at depth
+    exact depth
+  obtain ⟨folded,run,values,path⟩ :=
+    streamExact (N := 100#usize) (traceRead built cpu t p) buf false 512#usize q
+      (WhirHonestNativeRegistry.smallRows t p.1 p.2) query eq (switchingRead built cpu t p buf)
+      (by rw [depth]; rfl) (by change 2048 ≤ Usize.max; scalar_tac) rfl
+  rw [depth] at path
+  refine ⟨folded,?_,values,path,maskedSwitchingReplay q _ mem folded pads values otp⟩
+  simp only [lanes.switching_bank,len,bne_self_eq_false,Bool.false_eq_true,ite_false,run]
+
+
+open WhirHonestNativeLookup (Tables brSizes ksSizes br ks)
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestNativeProjection (Projection)
+open WhirHonestNativeBanks (left right)
+open NativeRootMessage (Digest)
+
+private theorem projectionDepth {setup : WhirLookupRegistration.Setup}
+    (bank : Projection setup r) (chain : WhirGkrLayout.Chain setup equations gates) :
+    (WhirHonestNativeProjection.query bank chain).xs.length = bank.depth := by
+  change ((WhirLiftSource.original chain (WhirHonestNativeProjection.data bank)).toList.take bank.depth).length = _
+  rw [List.length_take,PackedSumcheckSubclaim.Query.length_toList]
+  exact Nat.min_eq_left bank.low
+
+theorem stagesFromCapture (b : Tables brSizes) (z : Tables ksSizes)
+    (roots : Fin 18 → Digest) (small : Fin 25 → Digest)
+    (lc : WhirGkrLayout.Chain (br b) equations gates)
+    (rc : WhirGkrLayout.Chain (ks z) equations gates)
+    (lq rq : Slice Matrices) (mem : WhirOtp.Memory)
+    (lp : Array U64 744#usize) (rp : Array U64 100#usize)
+    (leq : lq.val.map pairField = (WhirHonestNativeProjection.query (left b roots) lc).xs)
+    (req : rq.val.map pairField = (WhirHonestNativeProjection.query (right z small) rc).xs)
+    (lo : StagePads WhirHonestNativeBook.left mem lp)
+    (ro : StagePads WhirHonestNativeBook.right mem rp) :
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+      RotationStream built cpu t p buf (WhirHonestNativeProjection.query (left b roots) lc)
+        lq mem lp ∧
+      SwitchingStream built cpu t p buf (WhirHonestNativeProjection.query (right z small) rc)
+        rq mem rp := by
+  obtain ⟨buf,run,len,get⟩ := capturedExact built cpu t p
+  exact ⟨buf,run,len,
+    rotationFromTrace _ lq built cpu t p buf get (projectionDepth (left b roots) lc) leq mem lp lo,
+    switchingFromTrace _ rq built cpu t p buf (projectionDepth (right z small) rc) req mem rp ro⟩
+
+def stageSquare (a : WhirLiftSource.Mat 0) : Square :=
+  ⟨List.ofFn (fun i : Fin 4 =>
+    (⟨List.ofFn (fun j : Fin 4 => encodeWord (a i j)),List.length_ofFn⟩ : Four)),List.length_ofFn⟩
+
+private theorem squareExact (a : WhirLiftSource.Mat 0) : matrixField (stageSquare a) = a := by
+  funext i j
+  have at4 {T : Type} (f : Fin 4 → T) (k : Fin 4) :
+      item4 (⟨List.ofFn f,List.length_ofFn⟩ : Array T 4#usize) k = f k := by
+    change (List.ofFn f)[k.val]'(by rw [List.length_ofFn]; exact k.isLt) = f k
+    rw [List.getElem_ofFn]
+  change laneField (item4 (item4 (stageSquare a) i) j) = a i j
+  let row : Fin 4 → Four := fun k => ⟨List.ofFn (fun l : Fin 4 => encodeWord (a k l)),List.length_ofFn⟩
+  have outer : item4 (stageSquare a) i = row i := at4 row i
+  have inner : item4 (row i) j = encodeWord (a i j) := at4 (fun k => encodeWord (a i k)) j
+  rw [outer,inner,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+def stageMatrices (a : Bool → WhirLiftSource.Mat 0) : Matrices :=
+  Array.make 2#usize [stageSquare (a false),stageSquare (a true)]
+
+def stageQuery (q : WhirStageRows.Query 0) : Slice Matrices :=
+  ⟨q.xs.map stageMatrices,by
+    rw [List.length_map]
+    have small : q.xs.length ≤ 16 := by
+      have fit : 2^q.xs.length * 4 ≤ 2^18 := q.fit
+      by_contra! h
+      have pow := Nat.pow_le_pow_right (by decide : 0 < 2) (show 17 ≤ q.xs.length from h)
+      omega
+    exact small.trans (by scalar_tac)⟩
+
+theorem stageQueryExact : (stageQuery q).val.map pairField = q.xs := by
+  simp only [stageQuery,List.map_map]
+  apply Eq.trans _ (List.map_id q.xs)
+  apply List.map_congr_left
+  intro a _
+  funext b
+  cases b <;> exact squareExact _
+
+theorem registeredStreams (b : Tables brSizes) (z : Tables ksSizes)
+    (roots : Fin 18 → Digest) (small : Fin 25 → Digest)
+    (lc : WhirGkrLayout.Chain (br b) equations gates)
+    (rc : WhirGkrLayout.Chain (ks z) equations gates) (mem : WhirOtp.Memory) :
+    let l := WhirHonestNativeProjection.query (left b roots) lc
+    let r := WhirHonestNativeProjection.query (right z small) rc
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+      RotationStream built cpu t p buf l (stageQuery l) mem
+        (padWords WhirHonestNativeBook.left mem _) ∧
+      SwitchingStream built cpu t p buf r (stageQuery r) mem
+        (padWords WhirHonestNativeBook.right mem _) :=
+  stagesFromCapture built cpu t p b z roots small lc rc _ _ mem _ _
+    (stageQueryExact _) (stageQueryExact _) (padWordsExact _ _ _) (padWordsExact _ _ _)
+
+end
+end v13_kernel

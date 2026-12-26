@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open NativeTranscript (Observation)
+open InputIndexedOracle (Input)
+variable {D S : Type} (ops : LiveXof D S) (d : D) (label : Slice U8)
+    (fuel : Usize) (pending : Vec U8)
+    {s : S} {words : Four} {count used : Usize} {out : LiveResult}
+
+variable {v buf z : Vec U8} {xs : Slice U8} {n : Usize}
+    {arr : Array U8 n}
+variable {data : Input} {f : Vec U8 → Result (Vec U8)} {bytes : ℕ}
+variable {fork : ForkFinish} {claims : Square} {x : Four}
+theorem instanceRootsSize (eq : instance_roots v fork = ok z) :
+    z.val.length = v.val.length + 257 := by
+  unfold instance_roots at eq
+  obtain ⟨a,h₁,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨b,h₂,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨c,h₃,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨d,h₄,eq⟩ := (returnedBind ..).mp eq
+  rw [returnedEmitSize eq,returnedEmitSize h₄,returnedEmitSize h₃,
+    returnedEmitSize h₂,returnedEmitSize h₁]
+  change v.val.length + 1 + 64 + 64 + 64 + 64 = _
+  omega
+
+theorem instancePayloadSize (eq : instance_payload fork claims = ok z) :
+    z.val.length = 721 := by
+  unfold instance_payload at eq
+  obtain ⟨⟨a,b,c⟩,_,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨a₁,h₁,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨a₂,h₂,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨a₃,h₃,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨a₄,h₄,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨a₅,h₅,eq⟩ := (returnedBind ..).mp eq
+  obtain ⟨a₆,h₆,eq⟩ := (returnedBind ..).mp eq
+  have size : a₆.val.length = 589 := by
+    rw [returnedEmitSize h₆,returnedEmitSize h₅,returnedEmitSize h₄,instanceRootsSize h₃,
+      instanceRootsSize h₂,returnedEmitSize h₁]
+    rfl
+  rw [(gateFourBytes claims).lengthAt (v := a₆) (by rw [size]; scalar_tac) eq,size]
+end
+end v13_kernel

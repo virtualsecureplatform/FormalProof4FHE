@@ -1,0 +1,144 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativeBook (Allocation)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open scoped Classical
+noncomputable section
+
+variable {N : Usize} (a : Allocation N.val) (coins : Pads)
+
+def switchTail (ws : Array Four 25#usize) :=
+  lanes.bank_tail ws (bankMemory (coins 6) 912#usize) (some (bankMemory (coins 7) 5700#usize))
+
+theorem switchTailExact (xy : Pair) (ts : Fin 25 → K) :
+    ∃ v, switchTail coins (bankWeights (N := 25#usize) ts) = ok v ∧
+      StageVec 228 v fun k row => row.val.map UScalar.val =
+        List.ofFn fun j => (WhirHonestNativeVeil.wire ts (job coins xy).u.tail
+          (WhirHonestNativeBlinding.tails (job coins xy).u) k j).val := by
+  obtain ⟨out,work,run,_,post⟩ := tailBankExact (bankWeights ts) (bankMemory (coins 7) 5700#usize)
+    coins xy ts (bankWeightsExact (N := 25#usize) ts) (bankMemoryExact (coins 7) 5700#usize)
+    (fun k => bankCell (WhirOtp.pad (coins 6) (4*k.val))) (fun k => bankCellField _)
+    switchIndex (fun j => by simp only [switchIndex,Usize.ofNatCore_val_eq])
+  exact ⟨tailWords out,(bankTailExact (bankWeights (N := 25#usize) ts) (coins 6)
+    (some (bankMemory (coins 7) 5700#usize)) out (fun j => (run j).1)).1,post⟩
+
+open WhirHonestNativeBook (left right)
+open WhirJointSource (Values)
+open InputIndexedOracle (Input)
+
+/-- The registered adapter chooses the bank and passes its private buffers
+to the extracted Rust computation before constructing the two payloads. -/
+def bankFinish (N : Usize) (off : Usize) (tail : Fin 9)
+    (rows : Option (Array U64 5700#usize)) (xs : Slice (Vec U64)) : Result VeilWords := do
+  let (z,v) ← lanes.bank_output N xs (bankMemory (coins 0) 32768#usize) off
+    (bankMemory (coins tail) 912#usize) rows
+  match ← VeilWords.new z v with
+  | some w => ok w
+  | none => .fail .panic
+
+def rotationTail (c : Pads) (ws : Array Four 186#usize) :=
+  lanes.bank_tail ws (bankMemory (c 4) 912#usize) none
+
+theorem rotationTailExact (ws : Array Four 186#usize) :
+    rotationTail coins ws = ok (tailWords fun i => bankCell (WhirOtp.pad (coins 4) (4*i.val))) :=
+  (bankTailExact ws (coins 4) none _ (fun _ => rfl)).1
+
+def rotationSource : VeilSource Pads where
+  finish c := bankFinish c 186#usize 29000#usize 4 none
+
+def switchingSource : VeilSource Pads where
+  finish c := bankFinish c 25#usize 30000#usize 6 (some (bankMemory (c 7) 5700#usize))
+
+theorem bankOutputExact (off : Usize) (offset : off.val = a.off) (tail : Fin 9)
+    (rows : Option (Array U64 5700#usize)) (x y : K) (ts : Fin N.val → K) (v : Vec Four)
+    (run : lanes.bank_tail (bankWeights (N := N) ts) (bankMemory (coins tail) 912#usize) rows = ok v)
+    (size : v.val.length = 228) (xs : Slice (Vec U64)) (valid : ∀ row ∈ xs.val, rowValid row)
+    (hist : xs.val.map coordinates = x :: y :: List.ofFn ts) :
+    bankFinish coins N off tail rows xs = ok ⟨bankCell (veilOtp a (coins 0) x ts),v⟩ := by
+  have read := (bankChallengesExact xs valid x y ts hist).1
+  have otpRun := bankOtpExact a coins x ts off offset
+  simp only [bankFinish,lanes.bank_output,read,bind_tc_ok,otpRun,run,veilWordsChecked,ite_eq_left size]
+
+variable (xy : Pair) (q : WhirStageRows.Query 0) (head : Input)
+
+def rotationBlind :=
+  WhirHonestNativePairedSetup.mask (job coins xy).m (job coins xy).tail
+
+theorem rotationSourceExact (src : Values 186) :
+    VeilComputation rotationSource coins
+      (installedVeil left q src (coins 0) (rotationBlind coins xy) head) 186 := by
+  apply veilFromArithmetic _ _ _ _ _ _ _ _ _ (veilRotationTail coins xy)
+  intro xs valid x y ts hist
+  let v := tailWords fun i => bankCell (WhirOtp.pad (coins 4) (4*i.val))
+  refine ⟨⟨bankCell (veilOtp left (coins 0) x ts),v⟩,?_,bankCellWire _,List.length_ofFn,?_⟩
+  · exact bankOutputExact (N := 186#usize) left coins 29000#usize rfl 4 none x y ts v
+      (rotationTailExact coins _) List.length_ofFn (Vec.deref xs) valid hist
+  intro i
+  unfold v tailWords
+  rw [List.getElem_ofFn]
+  have eq (x : K) : canonicalFour (bankCell x) = bankCell x := by
+    unfold canonicalFour
+    rw [bankCellField]
+    rfl
+  rw [eq]
+  exact bankCellWire _
+
+theorem switchingSourceExact (src : Values 25) :
+    VeilComputation switchingSource coins
+      (installedVeil right q src (coins 0) (job coins xy).u head) 25 := by
+  apply veilFromArithmetic _ _ _ _ _ _ _ _ _ (fun _ _ => rfl)
+  intro xs valid x y ts hist
+  obtain ⟨v,run,post⟩ := switchTailExact coins xy ts
+  refine ⟨⟨bankCell (veilOtp right (coins 0) x ts),v⟩,?_,bankCellWire _,post⟩
+  exact bankOutputExact (N := 25#usize) right coins 30000#usize rfl 6
+    (some (bankMemory (coins 7) 5700#usize)) x y ts v run
+    (by obtain ⟨h,_⟩ := post; exact h) (Vec.deref xs) valid hist
+
+open NativeRootMessage (Digest)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeResult (accumulator)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (aRoots : Fin 18 → Digest) (bRoots : Fin 25 → Digest)
+
+def InstalledStages (memory : AuxWords) :=
+  ∃ lp rp buf l r, JobPads memory p coins lp rp ∧
+    blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+      ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+    lanes.rotation_projection (traceRead built cpu t p) buf = ok l ∧
+    ProjectWork (traceRead built cpu t p) buf true l 186 ∧
+    lanes.switching_projection (traceRead built cpu t p) buf = ok r ∧
+    ProjectWork (traceRead built cpu t p) buf false r 25 ∧
+    (∃ out, mask_lanes l lp = ok out ∧ MaskPath lp l 0#usize out 744) ∧
+    (∃ out, mask_lanes r rp = ok out ∧ MaskPath rp r 0#usize out 100) ∧
+    (∀ v : Vec U8, v.val.length + 271352 ≤ Usize.max →
+      VeilReplay rotationSource coins left (rotationQuery aRoots bRoots)
+        (WhirHonestNativePhysical.rows t p.1 p.2) (coins 0) (rotationBlind coins p) v
+        (masked_rotation_stage l lp) 271352) ∧
+    (∀ v : Vec U8, v.val.length + 47882 ≤ Usize.max →
+      VeilReplay switchingSource coins right (switchingQuery aRoots bRoots)
+        (WhirHonestNativeRegistry.smallRows t p.1 p.2) (coins 0) (job coins p).u v
+        (masked_switching_stage r rp) 47882)
+
+theorem installedStagesExact (memory : AuxWords)
+    (fixed : FixedStages built cpu t p coins aRoots bRoots memory) :
+    InstalledStages coins built cpu t p aRoots bRoots memory := by
+  obtain ⟨lp,rp,buf,l,r,pads,run,len,el,wl,er,wr,vl,vr,_,_,ml,mr⟩ := fixed
+  refine ⟨lp,rp,buf,l,r,pads,run,len,el,wl,er,wr,ml,mr,?_,?_⟩
+  · intro v fit
+    exact veilRotationReplay rotationSource coins _ _ _ _ v l lp vl pads.2.2.2.2.1 fit
+      (rotationSourceExact coins p _ _ _)
+  · intro v fit
+    exact veilSwitchingReplay switchingSource coins _ _ _ _ v r rp vr pads.2.2.2.2.2 fit
+      (switchingSourceExact coins p _ _ _)
+
+theorem publishedInstalledStages (w : InputIndexedOracle.World) :
+    let reg := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job coins p) w
+    InstalledStages coins built cpu t p reg.2.2.1 reg.2.2.2 (auxWords coins) :=
+  installedStagesExact coins built cpu t p _ _ _ (publishedStages built cpu t p coins w)
+
+end
+end v13_kernel

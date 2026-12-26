@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+theorem FirstContact.unique (h : FirstContact key prog s v)
+    (other : FirstContact key prog s u) : v = u := by
+  induction h generalizing u with
+  | issue now =>
+    cases other with
+    | issue yes => rw [now] at yes; cases yes; rfl
+    | step move _ => rw [now] at move; cases move
+    | lookup get _ => rw [now] at get; cases get
+  | step move _ ih =>
+    cases other with
+    | issue yes => rw [move] at yes; cases yes
+    | step same rest =>
+      rw [move] at same
+      cases same
+      exact congrArg Contact.step (ih rest)
+    | lookup get _ => rw [move] at get; cases get
+  | lookup get _ ih =>
+    cases other with
+    | issue yes => rw [get] at yes; cases yes
+    | step move _ => rw [get] at move; cases move
+    | lookup same rest =>
+      rw [get] at same
+      cases same
+      exact congrArg Contact.lookup (ih rest)
+
+/-- Erase only private transitions between observable instructions.
+A stopped or forever silent program makes no further service calls. -/
+def serviceSchedule (s : S) : HostAction S :=
+  if h : ∃ v, FirstContact key prog s v then h.choose.action.invoke else .client .halt
+
+theorem FirstContact.scheduled (h : FirstContact key prog s v) :
+    serviceSchedule key prog s = v.action.invoke := by
+  have yes : ∃ u, FirstContact key prog s u := ⟨v,h⟩
+  rw [serviceSchedule,dite_eq_left yes,yes.choose_spec.unique key prog h]
+
+theorem scheduledMove {a : HostAction S} (active : a ≠ .client .halt) :
+    serviceSchedule key prog s = a ↔
+      ∃ v, FirstContact key prog s v ∧ v.action.invoke = a := by
+  constructor
+  · intro h
+    unfold serviceSchedule at h
+    split at h
+    · rename_i live
+      exact ⟨_,live.choose_spec,h⟩
+    · exact (active h.symm).elim
+  · rintro ⟨v,first,rfl⟩
+    exact first.scheduled key prog
+
+theorem scheduledStop :
+    serviceSchedule key prog s = .client .halt ↔ ¬ ∃ v, FirstContact key prog s v := by
+  constructor
+  · rintro ended ⟨v,first⟩
+    exact v.action.active ((first.scheduled key prog).symm.trans ended)
+  · intro quiet
+    rw [serviceSchedule,dite_eq_right quiet]
+
+end
+end v13_kernel

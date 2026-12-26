@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+
+open WhirHonestNativeResult (accumulator)
+variable (i : Fin n) (p : Pair) (trace : List SavedRound)
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Engine" => productEngine (ServiceConfig.built c) (ServiceConfig.cpu c)
+local notation "Chain" => ProductBatch (ServiceConfig.built c) (ServiceConfig.cpu c)
+   Engine zeroDigit
+local notation "Rounds" => List.replicate 728 16 ++ [13]
+local notation "ResultAt" => accumulator (ServiceConfig.trusted c) (Prod.fst p) (Prod.snd p)
+
+open work (TransformWork)
+variable {bs sw : Slice ProductPair} (e : ProductEngine c.built c.cpu) {save : Bool}
+    {out : ProductPair} {actual : pbs.Trace U64} (fft : FFTDispatch)
+local notation "Loaded" => PbsKey (ServiceConfig.built c) (ServiceConfig.cpu c) Key bs sw
+local notation "View" => capturedTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide) Key p
+
+open WhirHonestNativeKeys (coefficients borrows)
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pads)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (Bound)
+variable {row col h r : Usize}
+local notation "Switching" => pbs.Trace.Insts.V13_kernelSwitchingTrace accWord
+local notation "Access" => pbs.Trace.Insts.V13_kernelLookupTrace accWord
+local notation "Model" => ServiceConfig.trusted c
+local notation "Run" => PbsEvaluation p (ServiceConfig.built c) (ServiceConfig.cpu c) e Key out bs sw true actual
+local notation "Input" => PbsTrace (ServiceConfig.built c) (ServiceConfig.cpu c) Key true (ResultAt,trace) actual
+
+open WhirJointSource (Values)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativeRegistry (witnessRows flags)
+local notation "Wide" => WhirHonestNativeRegistry.evaluationKey Model
+local notation "Narrow" => WhirHonestNativeKeys.evaluationKey Model
+local notation "Witness" => witnessRows Model (Prod.fst p) (Prod.snd p)
+local notation "Flags" => flags Model (Prod.fst p) (Prod.snd p)
+local notation "Coeffs" => coefficients Model (Prod.fst p) (Prod.snd p)
+local notation "Borrows" => borrows Model (Prod.fst p) (Prod.snd p)
+
+open InputIndexedOracle (World)
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+
+
+variable {H R : Type} (ops : xof.Sponge H R) {base slot : H}
+    {law : SpongeSpec ops c.x.2}
+    (one : law.Frame ops .Key base)
+    (two : law.Frame ops (.Setup (c.id i) (saltBytes (c.slot i).1)) slot)
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+local notation "TreeAt" => ServiceConfig.treeTape c i
+
+local notation "BlindOp" => row_access.Blind.Insts.V13_kernelRow_accessRows accWord
+local notation "SwitchOp" => row_access.Switch.Insts.V13_kernelRow_accessRows accWord
+local notation "Left" => RowWorker.mk _ BlindOp bs
+local notation "Right" => RowWorker.mk _ SwitchOp sw
+local notation "SetupRows" => registrationBatch fft (keyInputs bs sw)
+
+include one in
+theorem ServiceConfig.orderedKey (ready : Loaded) :
+    OrderedTree Fork Extend base Left SetupRows .Blind config.lc
+      (liftRoot KeyTape config.lc Wide) ∧
+    OrderedTree Fork Extend base Right SetupRows .Switch config.rc
+      (plainRoot KeyTape config.rc Narrow) := by
+  obtain ⟨wide,narrow⟩ := c.keyReaders ready
+  obtain ⟨a,b⟩ := c.gatherKey ready
+  constructor
+  · have pass := buildLiftTree one.reader one.extend fft .Blind
+      config.lc (materialize (keyReader bs)) 96#usize rfl rfl (by decide +kernel)
+    rw [stagedLiftExact,encodedLiftExact wide] at pass
+    exact RowWorker.ordered (worker := Left) a (registrationRow fft _ .Blind)
+      (pass.charged _ rfl (registrationRow fft (keyInputs bs sw) .Blind))
+  · have pass := buildPlainTree one.reader one.extend fft .Switch
+      config.rc (materialize (switchReader sw)) 13#usize rfl rfl (by decide +kernel)
+    rw [stagedPlainExact,encodedPlainExact narrow] at pass
+    exact RowWorker.ordered (worker := Right) b (registrationRow fft _ .Switch)
+      (pass.charged _ rfl (registrationRow fft (keyInputs bs sw) .Switch))
+end
+end v13_kernel

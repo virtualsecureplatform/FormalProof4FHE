@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+variable {words : merkle.Word T} {base ix : Usize} {row : Slice T}
+    {lanes : Slice (Vec T)}
+
+variable {W : Usize} {data : Fin n → Quartic} {j : Usize}
+variable {seed : D} {hash : AuthHash}
+
+theorem packedExtension (slots : W.val = n)
+    (input : LeafColumn words lanes (ix.val * n) (fun l k => data k l))
+    (law : leaf_hash.extension ops seed (trunc64 ix.val) (packQuartic slots data) = ok hash) :
+    leaf_pack.extension W ops words seed lanes ix = ok (packQuartic slots data,hash) ∧
+      ∃ start : Usize, start.val = ix.val * n ∧
+        WriterLoop (fillLeaf words lanes start)
+          (Array.repeat W (Array.repeat 4#usize 0#u64),0#usize) (packQuartic slots data) n := by
+  have cap := input.capacity
+  obtain ⟨m,run,eq⟩ := WP.spec_imp_exists (Usize.mul_spec (x := W) (y := ix)
+    (by rw [slots,Nat.mul_comm]; omega))
+  have fit : m.val = ix.val * n := by rw [eq,slots,Nat.mul_comm]
+  rw [← fit] at input
+  let init := Array.repeat W (Array.repeat 4#usize 0#u64)
+  have steps := packLeafLoop (a := init) (j := 0#usize) slots input
+    (fun k h => False.elim (Nat.not_lt_zero k.val h)) n (Nat.zero_add n)
+  have body : leaf_pack.extension_loop words lanes init m 0#usize =
+      ok (packQuartic slots data) := steps.run
+  refine ⟨?_,m,fit,steps⟩
+  dsimp only [init] at body
+  simp only [leaf_pack.extension,run,body,lift,leafCast,law,bind_tc_ok]
+end
+end v13_kernel

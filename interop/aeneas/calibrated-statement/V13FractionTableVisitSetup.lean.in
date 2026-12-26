@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+open NativeGoldNttInverse (encode encode_len encode_read word_value)
+open NativeGoldSolinas (Word value)
+open NativeGoldSolinas renaming canonical → storedWord
+open NativeGoldNttMeaning (view)
+open table_adapter (ConcreteTable)
+
+local notation "Engine" => dispatchedEngine built cpu
+local notation "Plan" => ProductEngine.plan Engine
+local notation "Driver" => tableCallbacks tab cpu
+variable {x y d u : Slice U64}
+
+open WhirConcreteV13Key (Key)
+variable {pk : Key} {blind switch bs sw : Slice ProductPair}
+
+/-- A separate probe and one pair of forwards on each row in the
+worker order. The same transformer is used for keys and products. -/
+def SetupVisits (pk : Key) (blind switch bs sw : Slice ProductPair)
+    (a : List (Fin 11648)) (b : List (Fin 13)) (log : List TableCall) :=
+  ∃ row left right,
+    key_setup.probe productWord (pbsPlan built cpu Engine) probePermutation () = ok true ∧
+    NativeVisit built cpu (.forward probeVector row) ∧
+    key_setup.agrees productWord probePermutation row = ok true ∧
+    MatrixVisits built cpu (flatControl pk) a blind bs left ∧
+    MatrixVisits built cpu (flatSwitch pk) b switch sw right ∧
+    log = .forward probeVector row :: (left++right)
+
+theorem PreparedKey.visits (ready : PreparedKey built cpu Engine pk blind switch bs sw)
+    {a : List (Fin 11648)} {b : List (Fin 13)}
+    (blindOrder : a.Perm (List.finRange 11648)) (switchOrder : b.Perm (List.finRange 13)) :
+    ∃ log, SetupVisits built cpu pk blind switch bs sw a b log ∧ NativeLog built cpu log 23323 0 := by
+  obtain ⟨one,two,count,_⟩ := ready.orders built cpu Engine blindOrder switchOrder
+  obtain ⟨l,first,summary⟩ := one.visits built cpu
+  obtain ⟨r,second,counts⟩ := two.visits built cpu
+  obtain ⟨row,step,_,check,_⟩ := probeReady built cpu Engine
+  have test := forwardVisit built cpu probeMonomial.length step
+  have cost := test.consForward built cpu (summary.append built cpu counts)
+  rw [← Nat.mul_add,count] at cost
+  exact ⟨_,⟨row,l,r,probeRun built cpu Engine,test,check,first,second,rfl⟩,cost⟩
+
+end
+end v13_kernel

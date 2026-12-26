@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+theorem ServiceConfig.salts_append (l v : List (ClientEvent n)) :
+    c.consumedSalts (l++v) = c.consumedSalts l ++ c.consumedSalts v := by
+  simp only [ServiceConfig.drawOrder,activationOrder,List.filterMap_append,List.map_append]
+
+/-- Every interaction cut admits a certified Rust prefix, with
+the remaining salts, remote credit, private installer, closed flag,
+program memory and registry carried to the second phase. -/
+theorem ScheduledRun.charges {lastReport : RemoteWork}
+    (run : ScheduledRun key prog c maker fuel state (fun _ => .vacant) b prv history
+      last y rem final closed) (bill : MachineInvoice history b rem w lastReport)
+    (i : ℕ) (le : i ≤ fuel) :
+    let early := history.take i
+    let late := history.drop i
+    ∃ s z r out stopped u events issues first,
+      HostExecution c maker Schedule b prv i state (machineEvents early) s z r out stopped
+        u events issues ∧
+      Resumes key prog c maker (fuel-i) s z r out stopped late last y rem final closed ∧
+      MachineInvoice early b r u first ∧ PhaseCharges late first lastReport u w r rem ∧
+      c.consumedSalts (machineEvents history) =
+        c.consumedSalts (machineEvents early) ++ c.consumedSalts (machineEvents late) ∧
+      instructionBill history = instructionBill early + instructionBill late := by
+  obtain ⟨s,z,r,out,stop,early,late⟩ := run.cut key prog c maker i le
+  obtain ⟨u,ev,k,f,h,one⟩ := early.issued key prog c maker
+  refine ⟨s,z,r,out,stop,u,ev,k,f,h,late,one,one.increment ?_,?_,?_⟩
+  · rwa [List.take_append_drop]
+  · rw [← c.salts_append,← machineEvents_append,List.take_append_drop]
+  · rw [← instructionBill_append,List.take_append_drop]
+
+end
+end v13_kernel

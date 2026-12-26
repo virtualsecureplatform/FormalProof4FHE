@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+theorem chargedVeilRank :
+    CountDown (chargedVeilStep live bank d desc) (fun x => planDraws x.2.1.stage) where
+  less := by
+    rintro ⟨buf,plan,vs⟩ after run
+    rw [chargedVeilStepRun,live_chain_loop.body] at run
+    obtain ⟨_|⟨p,x,y⟩,call,rest⟩ := (returnedBind ..).mp run
+    · cases rest
+    obtain ⟨_,_,rest⟩ := (returnedBind ..).mp rest
+    obtain ⟨_|⟨v,words,k⟩,_,rest⟩ := (returnedBind ..).mp rest
+    · cases rest
+    obtain ⟨_,_,rest⟩ := (returnedBind ..).mp rest
+    obtain ⟨_,_,rest⟩ := (returnedBind ..).mp rest
+    obtain ⟨_,_,rest⟩ := (returnedBind ..).mp rest
+    cases rest
+    exact Nat.lt_of_succ_le (veilConsumes bank (Vec.deref vs) call).le
+  endTest := by
+    rintro ⟨buf,plan,vs⟩ z empty run
+    have done := veilExhausted bank (Vec.deref vs) (cur := plan) empty
+    simp only [chargedVeilStep,Charged.after,Charged.reserve,Charged.step,
+      Charged.liftRun,Charged.optionAt,done,bind_tc_ok,List.nil_append] at run ⊢
+    cases run
+    rfl
+
+def chargedChain (plan : VeilPlan T) :
+    Charged (planDraws plan.stage • unitLimit .scalar) (Option SampledStage) :=
+  Charged.repeatLoop _ _ (chargedVeilRank live bank d desc) (input,plan,Vec.new _)
+
+theorem chargedChainRun (plan : VeilPlan T) :
+    (chargedChain live bank d desc input plan).run =
+      live_chain live (VeilPlan.Insts.V13_kernelDrawPlan bank) d input desc plan := by
+  unfold live_chain live_chain_loop
+  apply congrArg (fun body => loop body (input,plan,Vec.new (Vec U64)))
+  funext ⟨v,t,vs⟩
+  exact chargedVeilStepRun _ _ _ _ _ _ _
+
+end
+end v13_kernel

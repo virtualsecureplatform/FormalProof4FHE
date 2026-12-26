@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+variable (k : PeerReply → Roster n → MonitorTree n) (rep : Reply)
+    (req : ServiceRequest) (job : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+local notation "Chk" => decisionView Key p Coins (ServiceConfig.built c)
+    (ServiceConfig.cpu c) req
+
+theorem ServiceConfig.review (known : c.enabled z) (taken : z i = .ready p job plan code)
+    (obs : c.observation z i (.Submit req) rep)
+    (h : c.coveredBy z v b (.reveal i Chk (fun val => k val (roster z)))) :
+    c.coveredBy z v b (k (result rep (c.slots z i)) (roster z)) := by
+  obtain ⟨d,rfl,eq⟩ := c.readyView z i p req job plan code known.1 taken rep obs
+  have used : ¬G i := by simp [unused,roster,taken,SessionState.visible]
+  have yes := c.observeLookup z i v b Chk (fun val => k val (roster z)) used h
+  rw [eq] at yes
+  exact yes
+
+theorem ServiceConfig.hostRemote (cmd : Cmd ServiceRequest)
+    (key : FixedPublic c.trusted) (known : c.enabled z)
+    (obs : c.observation z i cmd rep)
+    (h : c.coveredBy z v b (remotePlan i D (roster z) cmd k))
+    (le : r.val + 2 ≤ b.val) :
+    let after := remoteUpdate z i cmd
+    c.enabled after ∧ c.coveredBy after v r (k (result rep (c.slots after i)) (roster after)) := by
+  have low : r.val ≤ b.val := by omega
+  have see : roster z i = (z i).visible := rfl
+  cases cmd with
+  | Register pair =>
+    cases status : z i <;>
+      simp only [ServiceConfig.observation,remotePlan,see,status,SessionState.visible,
+        remoteUpdate] at obs h ⊢ <;> subst rep
+    · simp only [ServiceConfig.slots,Function.update_self,ServiceConfig.cell,result]
+      exact c.admitted z i pair v b r key k known status h le
+    all_goals exact ⟨known,c.reduceBy z v b r h low⟩
+  | Submit request =>
+    cases status : z i <;>
+      simp only [remotePlan,see,status,SessionState.visible,remoteUpdate] at h ⊢
+    · simp only [ServiceConfig.observation,status] at obs
+      subst rep
+      exact ⟨known,c.reduceBy z v b r h low⟩
+    · simp only [ServiceConfig.observation,status] at obs
+      subst rep
+      exact ⟨known,c.reduceBy z v b r h low⟩
+    · exact ⟨known,c.reduceBy z v b r
+        (c.review z i _ v b k rep request _ _ _ known status obs h) low⟩
+
+end
+end v13_kernel

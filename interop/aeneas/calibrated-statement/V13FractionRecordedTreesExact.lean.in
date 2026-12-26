@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} {ops : xof.Sponge H R}
+    {dom : Domain} {state : H} {spec : SpongeSpec ops w}
+    (fr : spec.Frame ops dom state)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open control (ProofCoins ProvingKey)
+local notation "WorldAt" => tape w dom
+local notation "Online" => spongeDriver ops state tmp.mask
+
+variable (fft : Row → FFTBackend) (buf : List SavedRound)
+theorem carrySameAt {A B C : Type} {i : B → C} {m : Result A}
+    {k : A → Result B} {l : A → Result C}
+    (rest : ∀ x, m = ok x → l x = carryResult i (k x)) :
+    m >>= l = carryResult i (m >>= k) := by
+  cases m with
+  | ok x => exact rest x rfl
+  | fail => rfl
+  | div => rfl
+
+include fr in
+theorem SpongeSpec.Frame.recordExact :
+    recordTrees t p v built cpu fft buf ops state =
+      carryResult (Option.map (withInitialTrees WorldAt fft (v 0)))
+        (commitRows t p v built cpu buf WorldAt fft) := by
+  simp only [recordTrees,commitRows,readBaseMemoryExact,readBaseBufferExact,fr.takeBase,bind_tc_ok]
+  apply carrySame
+  rintro (_|⟨left,right⟩)
+  · rfl
+  apply carrySameAt
+  rintro ⟨_|_,row⟩ gate
+  · rfl
+  have eq : initialProduct (v 0) = unpackBank row := by
+    rw [initialProduct,gate]
+  simp only [carryResult,rustPure,bind_tc_ok,Option.map_some,withInitialTrees,eq,keepRows]
+end
+end v13_kernel

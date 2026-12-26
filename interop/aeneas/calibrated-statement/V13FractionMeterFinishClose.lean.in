@@ -1,0 +1,97 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+
+open traffic (Transfers)
+open control (Response)
+variable {D E T S Q : Type}
+    (cmd : Command retained.Pair retained.RegisteredSubmission)
+    (answer : Option (Response D)) (proof : Option WireRequest)
+    (log : Option Transfers) (a b : Option U128)
+
+open traffic (Meter)
+open traffic.Meter.Insts (V13_kernelClockEndpoint)
+variable (f : ArrayResume A S) (endpoint : clock.Endpoint E PacketWords)
+    (req : clock.Request A) (m : Meter E) (tag : A) (slot : Usize)
+
+open WhirHonestNativePublic (Trusted)
+variable (key : Trusted) (code : S → Instruction S (clock.Request A))
+    (fuel : ℕ) (state : S) (ticks : Ticks) (d : E)
+    (reply : Option S) (next : E) (amount : PayloadStep)
+
+variable (used : Ticks) (after : Meter E) (entries : List PayloadStep)
+
+variable (decode : S → clock.Instruction S Q (clock.Request A)) (read : Q → Trusted → S)
+    (limit : U128) (r : clock.Ticks) (out : Option Transfers)
+local notation "Measured" => clock.run (instructionSource decode)
+  (accessDevice key read (measuredContact f endpoint))
+local notation "Plain" => clock.run (instructionSource decode)
+  (accessDevice key read (fun q x => clock.dispatch (ArrayResume.callbacks f) endpoint x q))
+local notation "Program" => liftInstruction decode read
+
+variable (before remaining : U128) (hasState : Bool)
+
+open traffic (Measurement)
+variable (receipt : Measurement)
+structure InvoicedSegment (before remaining fuel : U128) (returned : Bool)
+    (r : clock.Ticks) (bill : Option Transfers) (out : Measurement) : Prop where
+  ticks : out.ticks = r
+  payload : out.payload = bill
+  charged : out.prepaid.val + remaining.val = before.val
+  decoded : out.decoded.val = decodeCharge fuel.val returned r.toCounts.total
+  counts : r.toCounts.total ≤ out.decoded.val
+  bounded : out.decoded.val ≤ fuel.val
+
+theorem issuedMeasurement :
+    Measurement.impl.ticks receipt = ok receipt.ticks ∧
+    Measurement.impl.payload receipt = ok receipt.payload ∧
+    Measurement.impl.decoded receipt = ok receipt.decoded ∧
+    Measurement.impl.prepaid receipt = ok receipt.prepaid := ⟨rfl,rfl,rfl,rfl⟩
+
+theorem recordedDecodes (steps : U128) (fit : steps.val ≤ limit.val) :
+    ∃ n, (if hasState then if steps < limit then steps + 1#u128 else ok steps else ok steps)
+      = ok n ∧ n.val = decodeCharge limit.val hasState steps.val := by
+  cases hasState with
+  | false => exact ⟨steps,rfl,by simp [decodeCharge]⟩
+  | true =>
+    by_cases less : steps < limit
+    · obtain ⟨n,h,e⟩ := extraDecode limit steps less
+      refine ⟨n,by simp only [ite_true,ite_eq_left less,h],?_⟩
+      rw [decodeCharge,ite_eq_left ⟨rfl,less⟩,e]
+    · refine ⟨steps,by simp only [ite_true,ite_eq_right less],?_⟩
+      rw [decodeCharge,ite_eq_right (fun h => less h.2)]
+
+theorem finishMeasurement (fit : r.toCounts.total ≤ limit.val) (debit : remaining.val ≤ before.val) :
+    ∃ receipt, traffic.finish before remaining limit hasState r out = ok receipt ∧
+      InvoicedSegment before remaining limit hasState r out receipt := by
+  obtain ⟨s,t,hx,hy,v⟩ := decoderSteps limit r fit
+  obtain ⟨n,h,e⟩ := recordedDecodes limit hasState t (by omega)
+  obtain ⟨p,hp,ep⟩ := wideUnder before remaining debit
+  rw [v] at e
+  have bounds := decodeChargeBounds fit hasState
+  refine ⟨⟨r,n,p,out⟩,?_,rfl,rfl,show p.val + _ = _ by omega,e,?_,?_⟩
+  · simp only [traffic.finish,hx,hy,hp,bind_tc_ok]
+    split
+    · rename_i returned
+      rw [ite_eq_left returned] at h
+      split
+      · rename_i more
+        rw [ite_eq_left more] at h
+        rw [h,bind_tc_ok]
+      · rename_i stop
+        rw [ite_eq_right stop] at h
+        rw [Result.ok.inj h]
+    · rename_i stop
+      rw [ite_eq_right stop] at h
+      rw [Result.ok.inj h]
+  · exact bounds.1.trans_eq e.symm
+  · exact e.le.trans bounds.2
+end
+end v13_kernel

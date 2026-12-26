@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+def spongeDriver (state : H) (fft : MaskFFT) : WhirDriver H (xof.Stream H R) :=
+  ⟨Live,Fork,Ask,state,gameDescriptor,fft⟩
+
+/-- The registered world uses a single block table for XOF
+words and digest bytes. -/
+def SpongeSpec.stream (h : spec.holds state pre) :
+    StreamSpec Live state (shared (leafDomain w pre)) where
+  tracks := spec.tracking ops pre
+  start := spec.freshRequest ops h
+  read := spec.trial ops state
+  append := spec.absorb ops state
+  finish := spec.endReceipt ops state
+
+theorem SpongeSpec.access (h : spec.holds state pre) :
+    ForkSpec Fork state (shared (leafDomain w pre)) where
+  read := (spec.fork ops h).read
+  start := (spec.fork ops h).start
+
+theorem SpongeSpec.answers (h : spec.holds state pre) :
+    ChallengeSpec Ask state (shared (leafDomain w pre)) where
+  read := (spec.challenge ops h).read
+
+def SpongeSpec.driver (h : spec.holds state pre) (fft : MaskFFT) :
+    (spongeDriver ops state fft).Refines (leafDomain w pre) where
+  stream := spec.stream ops h
+  access := spec.access ops h
+  bytes := spec.answers ops h
+  layout := gameDescriptorExact
+
+include spec in
+theorem SpongeSpec.registered (d : Domain) :
+    ∃ t, xof.framed ops d = ok t ∧ spec.holds t (domainInput d) ∧
+      PrefixSpec Fork Extend t (tape w d) ∧
+      ∀ fft, Nonempty ((spongeDriver ops t fft).Refines (tape w d)) := by
+  obtain ⟨t,run,holds⟩ := spec.framed ops d
+  rw [← tapeAsPrefix]
+  exact ⟨t,run,holds,spec.merklePrefix ops holds,fun fft => ⟨spec.driver ops holds fft⟩⟩
+
+end
+end v13_kernel

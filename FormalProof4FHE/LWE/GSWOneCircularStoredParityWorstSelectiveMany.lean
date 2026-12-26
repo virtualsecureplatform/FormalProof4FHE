@@ -31,6 +31,7 @@ theorem many_bounds (k : ℕ) (f : Guess k) (S : Finset (Fin (dimension k))) (h 
   rw [Fintype.card_coe]
   exact Affine.Digits.BinaryControls.card k S
 
+attribute [local irreducible] score in
 theorem circular_iff_many (hl : Hard size)
     (S : ∀ j, Finset (Fin (dimension j))) (h : ℕ → ℕ)
     (hr : ∀ᶠ j in atTop, (S j).card + h j + j ≤ scale j ^ 5) :

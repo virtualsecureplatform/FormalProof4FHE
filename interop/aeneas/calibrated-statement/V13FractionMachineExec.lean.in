@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+inductive MachineResponse (n : ℕ) where
+  | paid (event : ClientEvent n)
+  | localProof (idx : Usize) (answer : Option ServiceRequest)
+  | denied
+
+structure MachineEntry (n : ℕ) (S : Type) where
+  before : S
+  reached : Contact S
+  response : MachineResponse n
+
+def MachineEntry.event (e : MachineEntry n S) : Option (ClientEvent n) :=
+  match e.response with
+  | .paid ev => some ev
+  | _ => none
+
+def machineEvents (l : List (MachineEntry n S)) := l.filterMap MachineEntry.event
+
+/-- The fuel measures interactions. Private steps and public-key calls
+are counted explicitly inside each contact. A denied remote operation
+closes the interface. No private proof state is an input to a program. -/
+inductive ScheduledRun (key : Trusted) (prog : ServiceMachine S) (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob) :
+    ℕ → S → Sessions n → U128 → T → List (MachineEntry n S) →
+      S → Sessions n → U128 → T → Bool → Prop where
+  | pause (state a credit prv) :
+      ScheduledRun key prog c maker 0 state a credit prv [] state a credit prv false
+  | quiet {fuel state a credit prv} (stop : ¬∃ v, FirstContact key prog state v) :
+      ScheduledRun key prog c maker (fuel+1) state a credit prv [] state a credit prv false
+  | close {fuel state a credit prv op v}
+      (first : FirstContact key prog state v) (pick : v.action.invoke = .client op)
+      (stop : ClientClosed c a credit op) :
+      ScheduledRun key prog c maker (fuel+1) state a credit prv [⟨state,v,.denied⟩]
+        state a credit prv true
+  | paid {fuel state a credit prv op ev more y rem l last z balance final closed v}
+      (first : FirstContact key prog state v) (pick : v.action.invoke = .client op)
+      (call : ClientCall c a credit op ev more y rem)
+      (tail : ScheduledRun key prog c maker fuel more y rem prv l last z balance final closed) :
+      ScheduledRun key prog c maker (fuel+1) state a credit prv (⟨state,v,.paid ev⟩::l)
+        last z balance final closed
+  | skip {fuel state a credit prv idx f l last z balance final closed v}
+      (first : FirstContact key prog state v) (pick : v.action.invoke = .prepare idx f)
+      (no : unavailable a idx)
+      (tail : ScheduledRun key prog c maker fuel (f none) a credit prv l last z balance final closed) :
+      ScheduledRun key prog c maker (fuel+1) state a credit prv (⟨state,v,.localProof idx none⟩::l)
+        last z balance final closed
+  | prepare {fuel state a credit prv idx f i p frozen q msg after l last z balance final closed v}
+      (first : FirstContact key prog state v) (pick : v.action.invoke = .prepare idx f)
+      (indexOk : idx.val = (i : Fin n).val) (prepared : Preparation c a i p frozen q msg)
+      (made : maker.make prv (c.id i) p (saltBytes (c.slot i).1) (c.packetAt i p) =
+        ok (some (c.published p msg,⟨c.id i,saltBytes (c.slot i).1,frozen⟩),after))
+      (tail : ScheduledRun key prog c maker fuel (f (some (c.published p msg)))
+        (Function.update a i (.ready p frozen q msg)) credit after l last z balance final closed) :
+      ScheduledRun key prog c maker (fuel+1) state a credit prv
+        (⟨state,v,.localProof idx (some (c.published p msg))⟩::l) last z balance final closed
+
+end
+end v13_kernel

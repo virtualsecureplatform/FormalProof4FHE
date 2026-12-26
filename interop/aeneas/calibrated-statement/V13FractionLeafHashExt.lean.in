@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirMultiProof (Raw raw)
+noncomputable section
+
+variable {D : Type} {w : World} {ops : ForkOracle D} {domain : D}
+    (access : ForkSpec ops domain w)
+    {buf : Slice U8} {pos : Usize} {width : ℕ}
+
+open WhirMultiProof (Quartic)
+variable {W : Usize} (v : Fin W.val → Quartic)
+
+include access in
+theorem extensionLeafHash (i : U64) (fit : W.val ≤ 8) :
+    leaf_hash.extension ops domain i (extBlock v) =
+      ok (baseArray (digest w (extData v i))) := by
+  have init : ∃ loc num, leaf_words i (trunc64 W.val) = ok (loc,num) := ⟨_,_,rfl⟩
+  obtain ⟨a,b,head⟩ := init
+  obtain ⟨dst,p,write,size,text⟩ := extHeaderWrite a b
+  let buf := (Array.repeat 336#usize 0#u8).from_slice dst
+  obtain ⟨out,j,run,_,count,data⟩ := extWrites v buf p (by omega)
+  obtain ⟨cut,slice,bytes⟩ := extSlice out j (by omega)
+  have final := octetDigest access cut
+  unfold buf at run data
+  rw [bytes,data,text] at final
+  simp only [leaf_hash.extension,Array.to_slice_mut,lift,leafCast,head,
+    write,run,slice,bind_tc_ok,extData]
+  exact final
+
+end
+end v13_kernel

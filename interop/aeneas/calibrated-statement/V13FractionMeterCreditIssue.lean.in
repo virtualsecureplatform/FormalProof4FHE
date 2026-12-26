@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork Volume)
+open control (Client Account)
+noncomputable section
+
+variable {P D Q B R : Type}
+    {w u : ServiceWork} {acct next : Account}
+    {input output : Usize}
+    (be : Backend B P D Q) (key : B) (rng : control.Entropy R)
+    (m : Command P Q) (size : Option Usize) (j : Usize)
+    {slots out : Slice (Option (P × Bytes32 × D))}
+    {entropy spare : R} {ans : Option Reply}
+theorem slotsAsMap {V : Type} (xs : Slice (Option V)) :
+    ∃ (n : ℕ) (small : n ≤ Usize.max) (v : Fin n → Option V), xs = verifierSlots small v := by
+  refine ⟨xs.val.length,xs.property,xs.val.get,Subtype.ext ?_⟩
+  exact (List.ofFn_get xs.val).symm
+
+structure AccountChange (a b : Account) (limit : ℕ) : Prop where
+  debit : b.balance.val ≤ a.balance.val
+  volume : serviceBytes b.work ≤ serviceBytes a.work + limit
+
+theorem AccountChange.same (a : Account) (n : ℕ) : AccountChange a a n :=
+  ⟨le_rfl,Nat.le_add_right _ _⟩
+
+theorem updatedBytes {rep : Reply}
+    (h : (publicCharge m rep size).update w = ok u) :
+    serviceBytes u ≤ serviceBytes w + offeredSize size := by
+  cases m with
+  | Register p =>
+    have eq := returnedRegistrationBytes (installed := firstRegistration rep) (w := w) (u := u) h
+    exact eq.le.trans (Nat.le_add_right _ _)
+  | Submit q => exact (returnedSubmissionBytes size h).le
+
+theorem issueChanges
+    (run : control.issue be rng key entropy acct slots j m size = ok (ans,spare,next,out)) :
+    AccountChange acct next (offeredSize size) := by
+  cases stop : acct.stopped with
+  | true =>
+    simp only [control.issue,stop,ite_true,Result.ok.injEq] at run
+    cases run
+    exact .same _ _
+  | false =>
+    obtain ⟨n,small,v,rfl⟩ := slotsAsMap slots
+    obtain ⟨s,r,go,bill⟩ := issuedResponse be key m size j v rng stop run
+    obtain ⟨y,_,paid⟩ := dispatchGrowth be key m size j s v go
+    cases ans with
+    | none =>
+      obtain ⟨rfl,_⟩ : r = acct.balance ∧ y = v := paid
+      have eq : next = ⟨acct.balance,true,acct.work⟩ := bill
+      rw [eq]
+      exact ⟨le_rfl,Nat.le_add_right _ _⟩
+    | some rep =>
+      obtain ⟨u,change,rfl⟩ : ∃ u, (publicCharge m rep size).update acct.work = ok u ∧
+          next = ⟨r,false,u⟩ := bill
+      have done : Admission acct.balance m size v y (some (r,rep)) := paid
+      exact ⟨(Nat.le_add_right _ _).trans_eq done.1,updatedBytes m size change⟩
+end
+end v13_kernel

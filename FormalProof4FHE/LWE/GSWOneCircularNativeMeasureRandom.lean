@@ -81,7 +81,7 @@ theorem random_bound (Z : Label) (D : Tests) :
     · rw [ite_eq_left hs]
       exact (fair_le k Z s (D s)).trans (le_add_of_nonneg_left (abs_nonneg _))
     have ha : Active s := by
-      by_contra! hc
+      by_contra hc
       apply hs
       funext i
       exact Bool.eq_false_iff.mpr (fun h ↦ hc ⟨i,h⟩)

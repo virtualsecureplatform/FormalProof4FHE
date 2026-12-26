@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open WhirGateWire (scalar ordinal)
+open WhirSharedMachine (shared)
+open WhirOodBinding (pointTag)
+open WhirConcreteV13Profile (profile)
+open WhirClaimWords (encode)
+open WhirProofRounds (key afterPoint)
+variable (i : U8) (r : ℕ) (hr : r < 3) (ord : i.val = r+1)
+    (root : Digest) (z : K)
+
+def nextRootLabel := Array.make 18#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,114#u8,111#u8,117#u8,110#u8,100#u8,32#u8,
+  114#u8,111#u8,111#u8,116#u8,32#u8,118#u8,49#u8]
+
+def oodPointLabel := Array.make 17#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,111#u8,111#u8,100#u8,32#u8,112#u8,111#u8,
+  105#u8,110#u8,116#u8,32#u8,118#u8,49#u8]
+
+def oodValueLabel := Array.make 16#usize [
+  87#u8,72#u8,73#u8,82#u8,32#u8,111#u8,111#u8,100#u8,32#u8,101#u8,118#u8,
+  97#u8,108#u8,32#u8,118#u8,49#u8]
+
+
+def oodTag := Array.make 1#usize [i]
+
+include hr ord in
+theorem oodOrdinal : octets (oodTag i).val = ordinal (r+1) := by
+  rw [WhirGateWire.ordinal_small (r+1) (by omega)]
+  exact congrArg (fun x => [x]) (Fin.ext ord)
+
+include hr ord in
+theorem oodRootBytes :
+    ∃ u v out,
+      emit_block (Vec.new U8) (oodTag i) = ok u ∧ emit_block u (baseArray root) = ok v ∧
+      stage_frame nextRootLabel v.deref = ok out ∧ out.val.length = 100 ∧
+      ∀ pre val nonce, pre ++ octets out.val = WhirProofRounds.key r ⟨root,val,nonce⟩ pre := by
+  obtain ⟨u,run,bytes⟩ := (emitBlockExact (oodTag i)).2 (Vec.new U8)
+    (by change 0+1 ≤ _; scalar_tac)
+  have size : u.val.length = 1 := by
+    have h := congrArg List.length bytes
+    rw [octets,List.length_map,List.length_append,(emitBlockExact _).1] at h
+    exact h
+  obtain ⟨v,send,rooted⟩ := (emitBlockExact (baseArray root)).2 u
+    (by change u.val.length+64 ≤ _; rw [size]; scalar_tac)
+  have len := congrArg List.length rooted
+  rw [octets,List.length_map,List.length_append,(emitBlockExact _).1,octets,List.length_map,size] at len
+  change v.val.length = 65 at len
+  obtain ⟨out,wrap,eq,width⟩ := stageFrameExact nextRootLabel v.deref
+    (by change 17+18+v.val.length ≤ _; rw [len]; scalar_tac)
+  change out.val.length = 17+18+v.val.length at width
+  refine ⟨u,v,out,run,send,wrap,by omega,?_⟩
+  intro pre val nonce
+  rw [eq,show octets nextRootLabel.val = utf8 "WHIR round root v1" by decide +kernel]
+  change pre ++ TranscriptFrame.encode ⟨1,utf8 "WHIR round root v1",octets v.val⟩ = _
+  rw [rooted,bytes,baseArrayExact,oodOrdinal i r hr ord]
+  rfl
+
+end
+end v13_kernel

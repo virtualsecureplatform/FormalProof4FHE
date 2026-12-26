@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+noncomputable section
+
+variable {S M Q C : Type}
+    (key : Trusted) (code : S → clock.Instruction S Q C)
+    (read : Q → Trusted → S) (issue : C → M → Result (Option S × M))
+    {state : S} {device final : M} {answer : Option S} {paid : Ticks}
+    {budget i j k : U128} {n : ℕ}
+
+local notation "Body" => clockBody key code read issue
+local notation "Loop" => runClock key (liftInstruction code read) issue
+def ClockPath (device : M) (state : S) (budget i j k : U128) (answer : Option S)
+    (paid : Ticks) (final : M) :=
+  ∃ a b c loops, ticksOf a b c = paid ∧
+    WriterLoop Body (device,state,budget,i,j,k) (answer,a,b,c,final) loops ∧
+    (ticksOf i j k).total + loops + denial answer = paid.total ∧
+    paid.total ≤ (ticksOf i j k).total + budget.val
+
+theorem clockAdvance {device' : M} {state' : S} {fuel a b c : U128}
+    (more : Body (device,state,budget,i,j,k) = ok (cont (device',state',fuel,a,b,c)))
+    (delta : (ticksOf i j k).total + 1 = (ticksOf a b c).total)
+    (rest : fuel.val + 1 = budget.val)
+    (later : ClockPath key code read issue device' state' fuel a b c answer paid final) :
+    ClockPath key code read issue device state budget i j k answer paid final := by
+  obtain ⟨x,y,z,r,same,tail,count,bound⟩ := later
+  exact ⟨x,y,z,r+1,same,.more more tail,by omega,by omega⟩
+
+theorem clockStop
+    (stop : Body (device,state,budget,i,j,k) = ok (done (some state,i,j,k,device))) :
+    ClockPath key code read issue device state budget i j k
+      (some state) (ticksOf i j k) device :=
+  ⟨i,j,k,0,rfl,.stop stop,rfl,Nat.le_add_right ..⟩
+end
+end v13_kernel

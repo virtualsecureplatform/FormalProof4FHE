@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open ConcreteNTTGoldTable (Table newTable)
+variable {tab : Table} (built : newTable 10 = .created tab) (cpu : PBSBackend)
+
+
+variable (e : ProductEngine built cpu) {raw final : ProductPair} {v : Acc}
+
+open WhirConcreteV13Key (Key)
+variable {n : ℕ} {original : Fin n → Acc} {pk : Key}
+    {rows blind switch : Slice ProductPair} (small : n ≤ Usize.max)
+    (outputs : Fin n → ProductPair) (todo : List (Fin n)) (j : Fin n)
+
+/-- A disjoint worker schedule, projected to one of the two key
+matrices. Each completed task reads and replaces its own physical row. -/
+inductive PrepareRun (original : Fin n → Acc) :
+    List (Fin n) → Slice ProductPair → Slice ProductPair → Prop
+  | done (v : Slice ProductPair) : PrepareRun original [] v v
+  | step {i : Fin n} {pos : Usize} {x y} {v w : Slice ProductPair} {rest}
+      (address : pos.val = i.val)
+      (read : Slice.index_usize v pos = ok x)
+      (work : RowPreparation built cpu e x (original i) y)
+      (tail : PrepareRun original rest (v.set pos y) w) :
+      PrepareRun original (i::rest) v w
+
+def pendingKey (rows : Slice ProductPair) :=
+  rngBank small (fun i => if i ∈ todo then coefficientCell rows i.val else outputs i)
+
+theorem pendingCell :
+    (pendingKey small outputs todo rows).val[j.val]? =
+      some (if j ∈ todo then coefficientCell rows j.val else outputs j) := by
+  simp only [pendingKey,rngBank,List.getElem?_ofFn,dite_eq_left j.isLt]
+
+theorem pendingLength : (pendingKey small outputs todo rows).val.length = n :=
+  bankLength ..
+
+theorem pendingStart (known : CoefficientRows original rows)
+    (all : todo.Perm (List.finRange n)) :
+    pendingKey small outputs todo rows = rows := by
+  apply Subtype.ext
+  apply List.ext_getElem (by rw [pendingLength,known.length])
+  intro i _ bound
+  let k : Fin n := ⟨i,bound.trans_eq known.length⟩
+  have first := pendingCell (rows := rows) small outputs todo k
+  rw [ite_eq_left (all.mem_iff.mpr (List.mem_finRange k))] at first
+  exact Option.some.inj ((List.getElem?_eq_getElem _).symm.trans
+    (first.trans ((coefficientAt bound).symm.trans (List.getElem?_eq_getElem _))))
+
+theorem pendingEnd :
+    pendingKey small outputs [] rows = rngBank small outputs := by
+  simp only [pendingKey,List.not_mem_nil,ite_false]
+
+end
+end v13_kernel

@@ -1,0 +1,81 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirGroundQueries renaming answer → stageValue
+open WhirHonestMining (Good win winner)
+open WhirNativeFractionQuadTraffic (fixed)
+open WhirJointQueries (seedPhase)
+variable (e : WhirDriver D X) (w : World) (s : State K) (pre : Input) (src : SumState)
+    (backend : e.Refines w)
+local notation "StartN" => UScalar.val (SumState.trials src)
+
+variable (ready : FinalInputs s pre src) (f : FinalChecks e w s pre src)
+local notation "TrAt" => lastTranscript s pre (FinalChecks.o f)
+local notation "SeedAt" => stageValue (WhirGroundQueries.seedProgram TrAt) w
+
+variable (u : FinalReply e w s pre src)
+local notation "DoneAt" => FinalReply.checks u
+local notation "CommittedAt" => lastTranscript s pre (FinalChecks.o DoneAt)
+local notation "N" => nonceOf (FinalReply.id u)
+local notation "QueriesAt" => queries w CommittedAt N 13 34
+local notation "Terminal" => WhirHonestQuadratic.program profile 3 9 1 s 0 pre
+
+structure FinalReplay : Prop where
+  power : WhirHonestDraw.Valid w CommittedAt N 18
+  first : (N).val < 69992448 ∧ u.attempts.length = (N).val+1
+  winner : WhirHonestMining.winner (stageValue (win 18 267 CommittedAt) w) = N
+  generated : Run w (WhirHonestMining.program 18 267 CommittedAt 13 34)
+    (N,QueriesAt) (prover w CommittedAt N 34 u.attempts)
+  checked : Run w (WhirProofRounds.draw CommittedAt N 18 13 34) QueriesAt
+    (WhirNativeFractionCosets.verifier w CommittedAt N 34)
+  selected : u.locs.val.map UScalar.val = (QueriesAt).ordered
+  post : octets u.cursor.val = (QueriesAt).post.input
+
+theorem finalReplay : FinalReplay e w s pre src u := by
+  have mined := u.search
+  unfold lastMine at mined
+  obtain ⟨lt,paid,ok,_⟩ := (mined.outcome u.seed _ _).2 u.id rfl
+  obtain ⟨send,read⟩ := WhirNativeFractionCosets.both w CommittedAt N 13 34 mined.log
+  refine ⟨ok,⟨lt,paid⟩,?_,send,read,u.cosets.selected,u.cosets.post⟩
+  have found := congrArg Prod.fst mined.issued
+  simp only [WhirProofRounds.request,OracleProgram.run_bind,ObservationReplay.run_bind,
+    OracleProgram.run,CanonicalTranscriptSampler.run_pure,Option.some.injEq] at found
+  have eq : stageValue (win 18 267 CommittedAt) w =
+      ((seedPhase CommittedAt w).run.1, some N) := found
+  rw [eq]
+  rfl
+
+end
+end v13_kernel

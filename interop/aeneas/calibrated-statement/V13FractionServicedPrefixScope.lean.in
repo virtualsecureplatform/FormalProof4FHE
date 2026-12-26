@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+variable {slots : Fin n → Salt} (seq : Fin n → Salt) {rest : List Bytes32} {bill : WorkBound}
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "First" => tickets (ServiceConfig.small c) (fun _ => false) retry prv
+local notation "Last" => tickets (ServiceConfig.small c) (tried y) retry final
+local notation "Memory" => fun (tail : List Bytes32) =>
+  ServiceConfig.liveMemory D y Last (rest ++ tail) (control.Account.mk rem closed finish)
+
+open retry (RetryLimit)
+variable {R K H L : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    {a b : R} {seed : Fin n → R} {bank : Slice R}
+
+local notation "Single" => (fun _ : R => (none : Option Usize))
+local notation "Serial" => ServiceConfig.framedSerial tmp dst m c ops spec
+local notation "Indexed" => ServiceConfig.framedIndexed tmp dst m c ops spec
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+section
+variable (fuel state last y balance rem prv final closed slots rest)
+
+/-- A public return, the complete remaining state and the charges for the
+    very same controller history. The caller may append unused salt data. -/
+def ServicedPrefix (which : Fin n → K) (widthOf : T → Option Usize)
+    (initial : K → R) (embed : (K → R) → T) :=
+  ∀ (width : Usize), width.val = n → ∀ extra : List Bytes32,
+    let entropy := saltStream seq ++ extra
+    let stored := savedMemory retry (Memory extra)
+    c.streamBegin ops maker host fuel state prv entropy balance width (some retry) widthOf =
+        ok (last,stored) ∧
+    ∃! events, ∃ ending, embed ending = final ∧
+      SavedInvoice c tmp dst m which retry ops spec maker host balance prv entropy fuel
+        state last (Memory extra) events initial ending stored
+
+end
+end
+end v13_kernel

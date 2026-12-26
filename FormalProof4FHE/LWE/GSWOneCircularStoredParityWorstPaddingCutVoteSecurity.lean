@@ -69,6 +69,7 @@ private theorem weighted_error {w r e t : ℝ} (hw : 0 ≤ w) (hr : w ≤ r)
   exact lt_of_le_of_lt (mul_nonpos_of_nonneg_of_nonpos (mul_nonneg hw ht) (le_of_not_ge h))
     zero_lt_one
 
+attribute [local irreducible] genuineReject density trial deficit in
 theorem panel_bound (hl : Hard dimension) (J K R P : Polynomial ℕ) :
     ∀ᶠ i in atTop, ∀ (f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),
       Builds (carryWires i (carryMod i) (lowLength i) (upperLength i)) {f} (J.eval i) →

@@ -111,7 +111,7 @@ theorem lifetime {A : Type} (program : Program A) (ancestor : Input → Option I
       ∫⁻ world, score ancestor (runPrefix position program world).run ∂law :=
     OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay position program) _ (score ancestor)
       (fun world => conditional program position world ancestor)
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [←lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) (score ancestor)).aemeasurable)]
   apply lintegral_mono
@@ -161,7 +161,7 @@ theorem first_read_packet_test_score {A : Type} (program : Program A)
       simp only [firstReadPacketTest, score, selected, Option.elim_some]
       exact (raw_conditional program position world key selected (test (runPrefix position program world).run key)).le.trans
         (bound _ _)
-  apply (ENNReal.tsum_le_tsum each).trans
+  apply (tsum_le_tsum each).trans
   rw [← lintegral_tsum (fun position =>
     (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable)]
 
@@ -347,7 +347,7 @@ theorem optional_two_read_overlap_weighted {A B : Type} {first : World → Nativ
       ⋃ a, recorded a ∩ bad a := by ext w; simp [recorded, bad]
   change law {w | ∃ a, earlier (second w).run = some a ∧ firstReadPacketTest (fun _ _ => few a) (second w).run w} ≤ _
   rw [cover]
-  apply (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum each).trans ?_)
+  apply (measure_iUnion_le _).trans ((tsum_le_tsum each).trans ?_)
   have ideal := BalancedTwoOpeningColumns.final_shared_draws_coverage
   rw [prEvent_bind_eq_tsum_prEvent] at ideal
   simp_rw [mul_assoc]
@@ -458,7 +458,7 @@ theorem observed_two_read_lifetime {A B : Type} (program : Program A)
       funext w
       by_cases h : active (runPrefix n program w).run <;> simp [Set.indicator, score, h]
     rw [ind, lintegral_indicator_const (OracleExecutionLaw.event_measurable (OracleProgram.prefix_replay n program) active), mul_comm]
-  apply (ENNReal.tsum_le_tsum (fun n => (observed_two_read_overlap_weighted
+  apply (tsum_le_tsum (fun n => (observed_two_read_overlap_weighted
     (OracleProgram.prefix_replay n program) (replay n)).trans_eq (charge n))).trans
   rw [← lintegral_tsum (fun n => (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay n program) score).aemeasurable)]
   apply lintegral_mono
@@ -499,7 +499,7 @@ theorem observed_table_family_work {A F Row : Type} [Field F] {width : ℕ}
   rw [Set.ofPred_exists]
   apply (mul_le_mul' le_rfl (measure_iUnion_le _)).trans
   have cover (j : Fin 128) := observed_two_read_lifetime program (later j) (replay j)
-  apply (mul_le_mul' le_rfl (ENNReal.tsum_le_tsum (fun j => (measure_mono ?_).trans (cover j)))).trans
+  apply (mul_le_mul' le_rfl (tsum_le_tsum (fun j => (measure_mono ?_).trans (cover j)))).trans
   · rw [tsum_fintype]
     simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, Nat.cast_ofNat]
     rw [lintegral_mul_const _ (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program)
@@ -548,7 +548,9 @@ theorem observed_table_family_expected_work {F Row : Type} [Field F] {width : �
   apply lintegral_mono
   intro tape
   obtain ⟨fuel, later, replay, included⟩ := covered tape
-  apply (mul_le_mul' le_rfl (measure_mono (fun w hit => included w hit))).trans
+  apply (mul_le_mul' le_rfl (measure_mono (t := {w | ObservedTableFamily (Row := Row) (width := width)
+    (PrivateCoinByteMachine.take code publicData tape fuel (PrivateCoinByteMachine.initialise code privateData))
+    points later w}) (fun w hit => included w hit))).trans
   apply (observed_table_family_interpreter_work code publicData tape fuel _ points later replay).trans
   apply lintegral_mono
   intro w
@@ -629,7 +631,7 @@ theorem first_read_test_lifetime {A : Type} (program : Program A)
   first_read_packet_test_lifetime program (fun _ _ => test) rate (fun _ _ => bound)
 
 /-- Fewer than the eight distinct columns needed by the reconstruction step. -/
-theorem final_support_at_most_seven [SampleableType Draw] :
+theorem final_support_at_most_seven :
     Pr{let draw ← $ᵗ Draw}[(Finset.univ.image draw).card ≤ 7] ≤ (1 : ENNReal) / 2^258 := by
   have coverage := BalancedTwoOpeningColumns.final_known_coverage_of_minimum Finset.univ 32 7 (by simp) (by decide)
   have rational : (Nat.choose 32 7 : NNReal) * BalancedTwoOpeningColumns.miss 32 128 25 ≤ 1 / 2^258 := by

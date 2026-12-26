@@ -104,7 +104,9 @@ noncomputable def average (F : Test k) (C : Cmat) (y : V) :=
 theorem average_bounded (F : Test k) (C : Cmat) (y : V) :
     |average k F C y| ≤ 1 := by
   rw [average,Extrapolate.score,abs_of_nonneg ENNReal.toReal_nonneg]
-  exact ENNReal.toReal_mono ENNReal.one_ne_top probOutput_le_one
+  apply ENNReal.toReal_le_of_le_ofReal (by norm_num)
+  rw [ENNReal.ofReal_one]
+  exact probOutput_le_one
 
 theorem avg_prod {X Y : Type} [Fintype X] [Fintype Y] (f : X × Y → ℝ) :
     (𝔼 p, f p) = 𝔼 x, 𝔼 y, f (x,y) := by

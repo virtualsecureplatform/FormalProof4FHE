@@ -1,0 +1,87 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input Byte bytes sha512)
+open NativeTranscript (Transcript Observation utf8 absorb requestInput challengeBytes)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirJointQueries (Seed Nonce seedPhase powInput afterNonce)
+open WhirGroundQueries (seedProgram find nonce mine)
+open WhirMachinePrefixes (powPass)
+open WhirPowRetries (cycle)
+open WhirConcreteV13Profile (profile)
+open WhirHonestMining (win cap winner)
+open WhirHonestLoop (Run)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+variable {D : Type} {ops : ChallengeOracle D} {domain : D} {w : World}
+    {fork : ForkOracle D} (access : ForkSpec fork domain (shared w))
+
+open WhirNativeFractionChallenge (asked challenge pendingSize outputSize postSize)
+variable (spec : ChallengeSpec ops domain (shared w))
+
+open NativeIndexRequest (ordered)
+open WhirJointQueries (positions)
+open WhirProofRounds (Queries)
+variable {N T : Usize} (a : Array U8 N) (mask : U64) (b : ℕ)
+    (bits : b ≤ 15) (field : mask.val = 2^b-1) (width : N.val = 8*T.val)
+
+variable (s : Seed) (v : Vec U8) (id : U64)
+local notation "Label" => utf8 "WHIR coset queries v1"
+local notation "Encoded" => NativeUsizeMessage.encode (nonceOf id)
+local notation "Question" => afterNonce s (nonceOf id)
+
+open WhirSharedSumcheck (gammaTag)
+open WhirNativeFractionMeter (Traffic)
+open WhirHonestDraw (queries)
+open WhirNativeFractionCosets (prover verifier)
+open WhirNativeFractionMining (seeds)
+open WhirHonestLoop (join pure_run)
+open WhirProofRounds (draw)
+variable {S : Type} {live : LiveXof D S} (stream : StreamSpec live domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+
+variable (tr : Transcript) (seed : Array U8 32#usize) (post : Vec U8) (ls : SeedLog)
+    (trials : Usize)
+local notation "Mined" => PowRun (ops := ops) (domain := domain) (w := w) (fork := fork)
+  tr v post seed (some id) ls
+local notation "SeedAt" => WhirGroundQueries.answer (WhirGroundQueries.seedProgram tr) w
+local notation "Q" => queries w tr (nonceOf id) b (UScalar.val T)
+
+structure QueryReply (selected : Array Usize T) (cursor : Vec U8)
+    (out : Option Gamma) (log : SeedLog) : Prop where
+  inputs : Mined
+  ordered : CosetWork (ops := ops) (domain := domain) (w := w) (N := N)
+    mask b SeedAt post id cursor selected
+  generation : Run w (WhirHonestMining.program 18 267 tr b T.val)
+    (nonceOf id,Q) (prover w tr (nonceOf id) T.val ls)
+  replay : Run w (draw tr (nonceOf id) 18 b T.val) Q (WhirNativeFractionCosets.verifier w tr (nonceOf id) T.val)
+  execute : drawGamma live domain desc cursor trials = ok out
+  path : GammaPath w (Q).post.input trials.val out log
+
+include stream layout spec bits field width in
+theorem queryReply (receipt : Mined)
+    (fit : post.val.length+1461+N.val ≤ Usize.max)
+    (cap : trials.val+9 ≤ Usize.max) :
+    ∃ selected cursor out log, QueryReply (ops := ops) (domain := domain) (fork := fork)
+      (live := live) (desc := desc) (w := w) (N := N) (T := T)
+      mask b v id tr seed post ls trials selected cursor out log := by
+  obtain ⟨cursor,selected,work⟩ := cosetWork spec mask b bits field width SeedAt post id
+    receipt.start.cursor (by omega)
+  have bound := NativeUsizeMessage.encode_length (nonceOf id)
+  have size := work.size
+  obtain ⟨out,log,step,path⟩ := gammaExact stream layout cursor trials (by omega) cap
+  rw [work.post] at path
+  obtain ⟨sent,read⟩ := WhirNativeFractionCosets.both w tr (nonceOf id) b T.val receipt.log
+  exact ⟨selected,cursor,out,log,receipt,work,sent,read,step,path⟩
+
+end
+end v13_kernel

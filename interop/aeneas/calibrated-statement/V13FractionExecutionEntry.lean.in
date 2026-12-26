@@ -1,0 +1,64 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open journal (Journal)
+open ledger (RunStatus Ledger)
+open batch_client (BatchState)
+open runner (Streams)
+noncomputable section
+
+variable {T P Q H L : Type} {n : ℕ}
+
+variable (c : ServiceConfig n) (ops : xof.Sponge H L)
+    (p : T) (entropy : List Bytes32) (b : U128) (advice : Slice U8)
+    (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch) (scratch : TreeScratch)
+    (asks : List U128) (blind switch : Slice ProductPair)
+    (valid : CoefficientKey c.trusted.key blind switch)
+    (inspect : Q → Trusted → BatchState) (factory : Trusted → ArrayKey P)
+    (streams : Streams P)
+local notation "MachineFn" => batch_client.BatchState.Insts.V13_kernelClockMachineQRequestPosition
+local notation "InspectFn" => device.Inspect.mk (fun q key => ok (inspect q key))
+local notation "ResumeFn" => batch_client.Position.Insts.V13_kernelClockResumeBatchStateD
+
+/-- The public grant handler combines the extracted accumulator and batch owner. -/
+def ServiceConfig.runAccounted := do
+  let some (count,entry) ← streams.journal advice | ok none
+  let admitted ← c.withKey engine blind switch fun x y => do
+    let some live ← installRegistry ops 0#u64 entropy b count x y fft scratch | .fail .panic
+    let store ← owner.install c.trusted live
+    let handle ← runner.Session.begin entry store streams
+    let tracked ← execution.Accounted.begin handle
+    driveAccounted (c.chargedCall ops x y engine fft scratch inspect factory) asks tracked
+  ok (some admitted)
+
+theorem ServiceConfig.runAccountedRejected
+    (wrong : ¬∃ k, BatchWidthOK advice (batchBankWidth streams) k) :
+    c.runAccounted ops entropy b advice engine fft scratch asks blind switch inspect factory streams =
+      ok none := by
+  rw [runAccounted,(streamJournalRejected streams advice).mpr wrong]
+  rfl
+
+/-- Includes setup errors, malformed banks and incomplete runs. -/
+theorem ServiceConfig.accountedExact :
+    c.runAccounted ops entropy b advice engine fft scratch asks blind switch inspect factory streams =
+      carryResult (Option.map (onAdmitted (afterGrants asks.length)))
+        (c.runOwned ops entropy b advice engine fft scratch asks blind switch inspect factory streams) := by
+  unfold runAccounted runOwned
+  apply carrySame
+  rintro (_|⟨count,entry⟩)
+  · rfl
+  refine carryBind (c.withKeyMap engine blind switch (f := afterGrants asks.length) ?_) ?_
+  · intro l r
+    apply carrySame
+    rintro (_|live)
+    · rfl
+    apply carrySame
+    intro store
+    apply carrySame
+    intro handle
+    rw [grantStart,bind_tc_ok,c.grantsExact,Nat.zero_add]
+  · intro admission
+    rfl
+end
+end v13_kernel

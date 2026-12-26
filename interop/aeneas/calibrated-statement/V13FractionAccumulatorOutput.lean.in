@@ -1,0 +1,51 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {p q r : Polynomial} {input digit key sum : Slice U64}
+    {i j : Usize} {k : Fin 1024}
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Protocol (Pair)
+open NativeFieldRepresentation (goldValue)
+variable (pair : Pair) {a b : U64} {shift : Usize} {x y : Goldilocks}
+
+variable {acc inc : Acc} {rows : ProductPair} {body : U64}
+local notation "Body" => acc true 0 + biasWord
+local notation "Out" => accumulator.output accWord body rows
+local notation "Encoded" => packOutput (productFinish acc inc)
+
+theorem accOutputAt (read : ProductRows rows inc) (bias : laneField body = Body)
+    (lt : i.val < 729) :
+    Out i = ok (wordAt Encoded ⟨i.val,lt⟩) := by
+  by_cases start : i.val = 0
+  · have eq : i = 0#usize := UScalar.eq_of_val_eq start
+    subst i
+    rw [accOutputFirst read]
+    simp only [wordAt,packOutput,List.getElem_ofFn]
+    rfl
+  by_cases endAt : i.val = 728
+  · have eq : i = 728#usize := UScalar.eq_of_val_eq endAt
+    subst i
+    rw [accOutputLast read bias]
+    simp only [wordAt,packOutput,List.getElem_ofFn]
+    rfl
+  have less : i.val < 728 := by omega
+  rw [accOutputInner read (by omega) less]
+  simp only [wordAt,packOutput,List.getElem_ofFn,dite_eq_left less,productFinish,dite_eq_right start]
+
+/-- All 729 outputs are canonical, including the biased body.
+The premise allows lazy representatives throughout the final product. -/
+theorem accOutputWords (read : ProductRows rows inc) (bias : laneField body = Body) :
+    canonical Encoded = ok true ∧ unpackOutput Encoded = productFinish acc inc ∧
+      ∀ k : Fin 729, Out (wordIndex k.val (by omega)) = ok (wordAt Encoded k) := by
+  refine ⟨outputValid _,outputRoundtrip _,fun k => ?_⟩
+  have pos := indexVal k.val (by omega)
+  rw [accOutputAt read bias (pos.trans_lt k.isLt)]
+  exact congrArg Result.ok (congrArg (wordAt Encoded) (Fin.ext pos))
+
+end
+end v13_kernel

@@ -47,7 +47,7 @@ theorem restrict_degree (q : VectorP F D A m B J) (i : ℕ) (r : Graph F)
   dsimp only
   unfold affine tangent
   compute_degree
-  all_goals omega
+  omega
 
 /-- A solution graph of a derivative equation, regular at some point. -/
 def branch (q : VectorP F D A m B J) (i : ℕ) (r : Graph F) :=

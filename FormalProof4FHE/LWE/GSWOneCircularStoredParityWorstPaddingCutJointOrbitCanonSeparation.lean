@@ -86,6 +86,8 @@ def Separated (P Q R : Polynomial ℕ) (d : ℕ) :=
       ∀ p : Pairing k, 4 * Amplify.dim k ≤ p.left.card →
         ∀ c, (((R.eval k : ℕ):ℝ)+1) * advised k B d p c < win k G
 
+attribute [local irreducible] win advised SliceScore.densityLoss
+
 theorem separation (hl : Hard dimension) (hn : ¬Circular) :
     ∃ P : Polynomial ℕ, ∀ (Q R : Polynomial ℕ) (d : ℕ),
       ∃ᶠ i in atTop, Separated i P Q R d := by

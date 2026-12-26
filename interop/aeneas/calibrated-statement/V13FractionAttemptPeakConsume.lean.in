@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T : Type} (live : LiveXof D S) (bank : VeilSource T) (d : D)
+    (desc : Array U8 1158#usize) (input : Vec U8)
+    (words : Slice (Vec U64)) (cells : StageWords) (stage : StagePlan) (source : T)
+    {cur next : VeilPlan T} {after : StagePlan} {extra lab : Vec U8}
+
+
+open WhirGateWire (ordinal scalar)
+open WhirConcreteV13Protocol (Pads)
+
+theorem veilStageLength (valid : TailBound bank)
+    (h : VeilPlan.Insts.V13_kernelDrawPlan.next bank cur words = ok (some (next,extra,lab))) :
+    stageRemaining next.stage + extra.val.length = stageRemaining cur.stage ∧
+      lab.val.length ≤ 33 := by
+  unfold VeilPlan.Insts.V13_kernelDrawPlan.next at h
+  dsimp only at h
+  cases eq : cur.stage <;> rw [eq] at h
+  all_goals
+    dsimp only at h
+  case' Rows =>
+    split at h
+    cases one : bank.finish cur.source words <;> rw [one] at h
+    case' ok vals =>
+      cases two : vals.suffix <;> rw [bind_tc_ok,two] at h
+      case' ok => rw [bind_tc_ok] at h
+      case fail => cases h
+      case div => cases h
+    case fail => cases h
+    case div => cases h
+  all_goals
+    simp only [bind_tc_ok] at h
+    obtain ⟨_|⟨u,x,y⟩,step,out⟩ := (returnedBind ..).mp h
+    · cases out
+    cases out
+    have bound := @returnedStageMsg words _ u x y
+      (by first | exact trivial | exact fun _ => returnedVeilSuffix (valid _ _ _ one) two |
+        intro zero; rename_i no; exact False.elim (no (congrArg UScalar.val zero))) step
+    exact bound
+end
+end v13_kernel

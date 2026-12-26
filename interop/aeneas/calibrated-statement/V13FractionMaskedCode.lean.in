@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirMultiProof (Raw array raw plain)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+open WhirNativeFractionMaskTransform (strided)
+open WhirOpeningRows (lanes)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (utf8)
+
+abbrev MaskFFT := Fin 4 → FFTBackend
+
+def maskCells (fft : MaskFFT) (m : Memory) (i : ℕ) (l j : Fin 4) : Raw :=
+  baseCells (fft l) (strided m l) i j
+
+theorem maskCellsExact (fft : MaskFFT) (m : Memory) :
+    maskCells fft m = lanes (WhirHonestSource.mask (generator 17)
+      (fun k => pad m (4*k))) := by
+  funext i l j
+  rw [WhirNativeFractionMaskTransform.masked,maskCells,baseCells,rowOutputExact,
+    fftCellExact 15 17 (by decide) (by decide),transformedExact,
+    ← WhirNativeFractionMaskTransform.project,map_pow]
+  exact congrArg (fun x => WhirClaimWords.word
+    (WhirGoldFour.basis.equivFun (WhirCosetEvaluation.value 15
+      (fun k => pad m (4*k)) x) l) false) rfl
+
+def maskLeaves (w : World) (fft : MaskFFT) (m : Memory) : ℕ → Digest :=
+  fun i => digest w (maskFrame (trunc64 i) (maskCells fft m i))
+
+def maskTree (w : World) (fft : MaskFFT) (m : Memory) :=
+  reduceLayers w 15 0 (maskLeaves w fft m)
+
+theorem maskTreeExact (w : World) (fft : MaskFFT) (m : Memory) :
+    maskTree w fft m = WhirHonestBase.maskRoot w aux
+      (WhirHonestSource.mask (generator 17) (fun k => pad m (4*k))) := by
+  unfold maskTree WhirHonestBase.maskRoot WhirHonestTree.root
+  apply merkleExact _ _ _ _ _ (by decide)
+  intro i hi
+  simp only [maskLeaves,maskFrameExact,maskCellsExact,trunc64,U64.ofNatCore_val_eq,
+    Nat.mod_eq_of_lt (show i < 2^64 by omega)]
+  rfl
+
+end
+end v13_kernel

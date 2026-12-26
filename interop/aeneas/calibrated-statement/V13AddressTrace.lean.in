@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePacked
+open WhirHonestNativeAllocation (equations gates)
+open WhirHonestNativeProjection (Projection)
+open WhirHonestRegisteredPlan (layout)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (Req)
+open WhirGkrTerminal (Column)
+open WhirGkrLayout (Chain)
+open WhirHonestNativeSources (Bound job brWords ksWords difference nonce)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeComparisons (br ks)
+open WhirHonestNativeBanks (left right)
+open WhirHonestNativeSlots (br_entry ks_entry side)
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+noncomputable section
+
+private theorem stageRaw {s : Setup} {r : ℕ} (p : Projection s r) (c : Chain s equations gates)
+    (cols : Req s.keys → Column (Fin p.slots)) (x : Words p c) (v : Storage p c x)
+    (same : Consistent p c x)
+    (ok : ∀ b k i, WhirHonestColumns.entry (x b k) (cols i) ∈ (s.keys.get i).table)
+    (tail : WhirOtp.Memory) (i : Req s.keys) (u : MatrixFold.Cube (s.layers+1)) :
+    (stageEntries (stageFrom p c cols x v same ok) tail).raw i u =
+      WhirHonestColumns.entry (x (address p c u).1 (address p c u).2.val) (cols i) := by
+  change WhirHonestPointers.raw (WhirGkrBooks.schema (WhirHonestNativePacked.installed p cols))
+    (layout (branch p c cols x v)) v.values i u = _
+  unfold WhirHonestPointers.raw WhirGkrBooks.schema
+  rw [WhirHonestPointers.renamed]
+  exact congrArg (fun z => WhirHonestColumns.entry z (cols i)) (funext (WhirHonestNativePacked.read p c cols x v same u))
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bound : Bound t p.1 p.2 a b) (v : Pads)
+
+def rotationWord (c : LookupCell RotationSetup) :=
+  let j := address (left br a) (job a b).left c.2
+  difference t p.1 p.2 (j.1.val * 262144 + j.2.val) (side (WhirHonestNativeSchema.index br c.1))
+
+def switchingWord (c : LookupCell SwitchingSetup) :=
+  let j := address (right ks b) (job a b).right c.2
+  if j.2.val < 2048 then nonce t p.1 p.2 j.2.val else 0
+
+theorem rotationTraceAddress (c : LookupCell RotationSetup)
+    (w : U64) (hw : w.val = (rotationWord t p a b c).val)
+    (i : Usize) (hi : i.val = c.1.val % 9) :
+    ∃ z, rotation_address w i = ok (some z) ∧
+      z.val = lookupBin (rotationEntries t p a b bound v) c := by
+  refine rotationAddressCell (rotationEntries t p a b bound v) c (FlatMatrixFold.index _ c.2).isLt _ ?_ w hw i hi
+  unfold rotationEntries WhirHonestNativeStagePair.rotation
+  erw [stageRaw]
+  exact br_entry _ _
+
+theorem switchingTraceAddress (c : LookupCell SwitchingSetup)
+    (w : U64) (hw : w.val = (switchingWord t p a b c).val)
+    (i : Usize) (hi : i.val = c.1.val) :
+    ∃ z, switching_address w i = ok (some z) ∧
+      z.val = lookupBin (switchingEntries t p a b bound v) c := by
+  refine switchingAddressCell (switchingEntries t p a b bound v) c (FlatMatrixFold.index _ c.2).isLt _ ?_ w hw i hi
+  unfold switchingEntries WhirHonestNativeStagePair.switching
+  erw [stageRaw]
+  exact ks_entry _ _
+
+end
+end v13_kernel

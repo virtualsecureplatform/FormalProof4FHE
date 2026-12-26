@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionGateShape (Addresses top addresses entry)
+open WhirNativeFractionGateProduct (bounded)
+open WhirGateLayout (Circuit book)
+open WhirOtp (Memory pad)
+open WhirPbsWord (memory)
+open WhirGateBalance (balanced)
+
+def initialTriple (x : Addresses) := (counter x.a,counter x.b,counter x.out)
+
+theorem initialTripleEq (x : Addresses) (a b c : Usize)
+    (ha : a.val = x.a) (hb : b.val = x.b) (hc : c.val = x.out)
+    (small : x.a ≤ 32768 ∧ x.b ≤ 32768 ∧ x.out ≤ 32768) :
+    (a,b,c) = initialTriple x := by
+  unfold initialTriple
+  exact Prod.ext (UScalar.eq_of_val_eq (ha.trans (counterVal (by omega)).symm))
+    (Prod.ext (UScalar.eq_of_val_eq (hb.trans (counterVal (by omega)).symm))
+      (UScalar.eq_of_val_eq (hc.trans (counterVal (by omega)).symm)))
+
+theorem initialTopExact (start masks i j : Usize)
+    (hs : start.val ≤ 22463) (hm : masks.val ≤ 22827)
+    (hi : i.val < 18) (hj : j.val < 5) :
+    lanes.initial_top start masks i j = ok (initialTriple (top start.val masks.val i.val j.val)) := by
+  let l := if j = 3#usize then 5#usize else j
+  let r := if j = 1#usize then 2#usize else if j < 3#usize then 3#usize else
+    if j = 3#usize then 6#usize else 5#usize
+  have vl : l.val = if j.val = 3 then 5 else j.val := by unfold l; split_ifs <;> scalar_tac
+  have vr : r.val = if j.val = 1 then 2 else if j.val < 3 then 3 else
+      if j.val = 3 then 6 else 5 := by unfold r; split_ifs <;> scalar_tac
+  have hl : l.val ≤ 5 := by rw [vl]; split <;> omega
+  have hr : r.val ≤ 6 := by rw [vr]; split_ifs <;> omega
+  obtain ⟨u,x,eu,ex,vx⟩ := fracScaledAdd start 28#usize i
+    (by change start.val+28*i.val ≤ _; omega)
+  change x.val = start.val+28*i.val at vx
+  obtain ⟨v,a,ev,ea,va⟩ := fracScaledAdd x 4#usize l (by change x.val+4*l.val ≤ _; omega)
+  obtain ⟨w,b,ew,eb,vb⟩ := fracScaledAdd x 4#usize r (by change x.val+4*r.val ≤ _; omega)
+  obtain ⟨z,y,ez,ey,vy⟩ := fracScaledAdd masks 20#usize i (by change masks.val+20*i.val ≤ _; omega)
+  change y.val = masks.val+20*i.val at vy
+  obtain ⟨k,c,ek,ec,vc⟩ := fracScaledAdd y 4#usize j (by change y.val+4*j.val ≤ _; omega)
+  simp only [lanes.initial_top,eu,ex,bind_tc_ok]
+  suffices final : (a,b,c) = initialTriple (top start.val masks.val i.val j.val) by
+    unfold l at ev
+    unfold r at ew
+    split_ifs at ev ew ⊢ <;> simp only [ev,ea,ew,eb,ez,ey,ek,ec,final,bind_tc_ok]
+    all_goals
+      have same : v = k := Result.ok.inj (ev.symm.trans ek)
+      simp only [same,ec,final,bind_tc_ok]
+  apply initialTripleEq
+  · rw [va,vx,vl]; rfl
+  · rw [vb,vx,vr]; rfl
+  · rw [vc,vy]; rfl
+  · simp only [top,← vl,← vr]
+    omega
+
+end
+end v13_kernel

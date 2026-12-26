@@ -50,6 +50,7 @@ def Simultaneous : Prop :=
         risk i (F i) (tolerance Q i) ((poolSize P).eval i) v ≤
           (1/2:ℝ)^i + (1/2:ℝ)^i
 
+attribute [local irreducible] score in
 theorem simultaneous_of_failure (hl : Hard dimension) (hn : ¬Circular) :
     Simultaneous := by
   obtain ⟨L,F,d,hf,hu⟩ := (circular_failure_iff hl).mp hn

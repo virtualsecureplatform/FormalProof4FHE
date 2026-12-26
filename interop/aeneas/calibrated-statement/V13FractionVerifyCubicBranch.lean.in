@@ -1,0 +1,93 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open WhirGateTransfer (rTag zTag)
+open WhirGateReplay (rhoTag)
+open WhirForkExecution (Series scalar cubic)
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open WhirGateWire (values yFrame polyFrame endFrame sizes)
+open WhirGateSteps (boolean horner)
+open WhirGateLoop (Batch)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+variable {D S : Type} {ops : LiveXof D S} {domain : D} {w : World}
+    (spec : StreamSpec ops domain (shared w)) {desc : Array U8 1158#usize}
+    (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (g : body.Gate)
+local notation "Prior" => (octets (Subtype.val v) ++ yFrame
+  (Representation.read scalarRep (body.Gate.y g)))
+local notation "Seeds" => gate_seeds ops domain v desc 9#usize (body.Gate.y g)
+local notation "WireGate" => Representation.read gateRep g
+local notation "FullGate" => whir_gate ops whirField domain () desc v g
+
+variable (a : Array Four 11#usize) (j trials : Usize) (claim : K) (pre : Input) (p : Square)
+local notation "Ix" => UScalar.cast UScalarTy.U8 j
+local notation "PolyAt" => Representation.read fourRep p
+local notation "FrameAt" => polyFrame (UScalar.val j) PolyAt
+local notation "CubicDraw" => whir_cubic_draw ops domain v desc Ix p
+local notation "CubicLoop" => whir_cubics_loop ops whirField domain () desc v g
+  (bankCell claim) a trials j
+local notation "EndAt" => endFrame (Representation.read fourRep (body.Gate.sent g))
+def continueCubic (ops : LiveXof D S) (domain : D) (desc : Array U8 1158#usize)
+    (g : body.Gate) (a : Array Four 11#usize) (j trials : Usize)
+    (p : Square) (z : LiveTriple) := do
+  let n ← trials + z.2.2
+  let b ← Array.update a j z.2.1
+  let y ← whir_cubic_at whirField () p z.2.1
+  let i ← j + 1#usize
+  whir_cubics_loop ops whirField domain () desc z.1 g y b n i
+
+theorem badCubic (pos : j.val < 11) (same : p = getArray id g.polys ⟨j.val,pos⟩)
+    (bad : boolean (values PolyAt) ≠ claim) :
+    CubicLoop = ok none := by
+  have lo : ¬ j ≥ 11#usize := Nat.not_le.mpr pos
+  have read : Array.index_usize g.polys j = ok p := by rw [same]; exact verifyAccess j g.polys pos
+  rw [whir_cubics_loop,loop]
+  simp only [whir_cubics_loop.body,ite_eq_right lo,read,bind_tc_ok,cubicSum,whirEqual,
+    decide_eq_false bad,Bool.false_eq_true,ite_false]
+
+theorem advanceCubic (pos : j.val < 11) (same : p = getArray id g.polys ⟨j.val,pos⟩)
+    (good : boolean (values PolyAt) = claim) :
+    CubicLoop = onSuccess CubicDraw (continueCubic ops domain desc g a j trials p) := by
+  have lo : ¬ j ≥ 11#usize := Nat.not_le.mpr pos
+  have read : Array.index_usize g.polys j = ok p := by rw [same];exact verifyAccess j g.polys pos
+  rw [whir_cubics_loop,loop]
+  simp only [whir_cubics_loop.body,ite_eq_right lo,read,bind_tc_ok,cubicSum p,whirEqual,good,
+    decide_true,ite_true,lift,onSuccess,continueCubic]
+  cases CubicDraw with
+  | ok z =>
+    cases z with
+    | none => rfl
+    | some t =>
+      simp only [bind_tc_ok]
+      cases trials + t.2.2 <;> try rfl
+      simp only [bind_tc_ok]
+      cases Array.update a j t.2.1 <;> try rfl
+      simp only [bind_tc_ok]
+      cases whir_cubic_at whirField () p t.2.1 <;> try rfl
+      simp only [bind_tc_ok]
+      cases j + 1#usize <;> rfl
+  | fail => rfl
+  | div => rfl
+
+end
+end v13_kernel

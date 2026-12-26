@@ -63,6 +63,7 @@ theorem difference_neg {d : ℕ} {x : Edges k}
   obtain ⟨a,b,ha,hb,rfl⟩ := hx
   exact ⟨_,_,hb,ha,by abel⟩
 
+set_option maxHeartbeats 450000 in
 theorem difference_edge (hk : 7 ≤ k) (i j : I) (hij : i ≠ j) :
     Difference k 3 (project k (edge k i j)) := by
   let A := anchors k hk
@@ -98,8 +99,9 @@ theorem difference_edge (hk : 7 ≤ k) (i j : I) (hij : i ≠ j) :
       rw [edge_comm k A.r v,edge_comm k A.r A.p]
       abel
     rw [heq,sub_eq_add_neg]
-    exact difference_add k (difference_add k ha (hs v A.r hv A.pr.symm A.qr.symm hr))
+    have hc := difference_add k (difference_add k ha (hs v A.r hv A.pr.symm A.qr.symm hr))
       (difference_neg k (hs A.r v A.pr.symm hv hq (Ne.symm hr)))
+    exact hc
   rw [project,dite_eq_left hk]
   change Difference k 3 (reduce k A (edge k i j))
   by_cases hi : i = A.p

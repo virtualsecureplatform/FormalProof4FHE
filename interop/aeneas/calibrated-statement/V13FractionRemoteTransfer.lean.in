@@ -1,0 +1,34 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open work (ServiceWork RemoteWork Volume)
+noncomputable section
+
+variable {b left : U128} {w : ServiceWork} {calls charge : U128}
+
+def transferParts (a b : Volume) (u v : U128) : Result (U128 × U128) := do
+  let x ← u + UScalar.cast .U128 a.low
+  let y ← x + UScalar.cast .U128 b.low
+  let low ← y + lowPart v
+  let l ← low >>> 64#i32
+  let f ← v >>> 64#i32
+  let w ← l + f
+  let z ← w + lowPart a.high
+  let mid ← z + lowPart b.high
+  let c ← mid >>> 64#i32
+  let p ← a.high >>> 64#i32
+  let cp ← c + p
+  let q ← b.high >>> 64#i32
+  let high ← cp + q
+  let d ← lowPart mid <<< 64#i32
+  let out ← d + lowPart low
+  ok (out,high)
+
+theorem remoteParts (w : ServiceWork) :
+    w.remote = (do
+      let (u,v) ← requestTotals w
+      let (low,high) ← transferParts w.raw_input w.raw_output u v
+      ok ⟨u,v,low,high⟩) := by
+  simp only [ServiceWork.remote,requestTotals,transferParts,lowPart,lift,bind_tc_ok,bind_assoc]
+
+end
+end v13_kernel

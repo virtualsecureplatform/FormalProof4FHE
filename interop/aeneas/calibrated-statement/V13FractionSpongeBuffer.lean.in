@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+/-- The mutable array passed to the primitive becomes the returned
+array, even for a zero-length request. -/
+theorem squeezedInto (x : Array U8 n) :
+    Array.from_slice x (squeezed w key off x.to_slice) = oracleArray n w key off := by
+  have len : x.to_slice.val.length = n.val := Array.length_eq _
+  have size : (squeezed w key off x.to_slice).val.length = n.val := by
+    change ((bytes w key off x.to_slice.val.length).map replayByte).length = _
+    rw [List.length_map,InputIndexedOracle.bytes_length,len]
+  apply Subtype.ext
+  rw [Array.from_slice_val _ _ size]
+  change (bytes w key off x.to_slice.val.length).map replayByte = (bytes w key off n.val).map replayByte
+  rw [len]
+
+theorem SpongeSpec.take (h : spec.position reader key off) (n : Usize) :
+    ∃ t, xof.take n ops reader = ok (oracleArray n w key off,t) ∧
+      spec.position t key (off+n.val) := by
+  let x := Array.repeat n 0#u8
+  obtain ⟨t,run,pos⟩ := spec.read h x.to_slice
+  change spec.position t key (off + x.val.length) at pos
+  rw [Array.length_eq] at pos
+  refine ⟨t,?_,pos⟩
+  simp only [xof.take,Array.to_slice_mut,lift,bind_tc_ok]
+  rw [show ops.read reader (Array.repeat n 0#u8).to_slice = _ from run,bind_tc_ok]
+  rw [squeezedInto]
+
+include spec in
+theorem SpongeSpec.raw (msg dst : Slice U8) :
+    xof.raw ops msg dst = ok (hashDestination msg dst w) := by
+  obtain ⟨a,blank,start⟩ := spec.start
+  obtain ⟨b,write,pass⟩ := spec.append start msg
+  obtain ⟨r,beginAt,read⟩ := spec.finish pass
+  obtain ⟨_,out,_⟩ := spec.read read dst
+  simp only [xof.raw,blank,write,beginAt,out,bind_tc_ok,List.nil_append]
+  rfl
+
+end
+end v13_kernel

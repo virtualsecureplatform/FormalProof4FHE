@@ -1,0 +1,46 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeRootMessage (Digest)
+open WhirUsedSources renaming Bank → SourceBank, Id → SourceId, rep → srcRep, first → srcFirst
+open scoped Classical
+variable {N : Usize} (b : SourceBank 0) (size : N.val = b.size)
+
+local notation "RootsSrc" => publicRootArray N (fun i => b.root (Fin.cast size i))
+
+theorem sourceRead (j : SourceId b) (i : Usize) (atJ : i.val = j.val) :
+    Array.index_usize RootsSrc i = ok (baseArray (b.root j)) := by
+  obtain ⟨_,read,rfl⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec RootsSrc i (by rw [Array.length,Array.length_eq,size,atJ]; exact j.isLt))
+  rw [read]
+  simp only [publicRootArray,List.getElem_ofFn]
+  congr 3
+  exact Fin.ext atJ
+
+theorem sourceEqual (a d : Digest) :
+    replay_matches (Array.to_slice (baseArray a)) (baseArray d) = ok (flag (a = d)) := by
+  rw [matchBytes _ _ (by change _ ≤ (baseArray a).val.length; exact (Array.length_eq _).ge)]
+  change ok (flag ((octets (baseArray a).val).take (64#usize).val = _)) = _
+  rw [baseArrayExact,baseArrayExact,List.take_of_length_le (by rw [List.length_ofFn]; exact le_rfl),
+    List.ofFn_injective.eq_iff]
+
+theorem sourceCompare (i j : Usize) (x y : SourceId b) (xi : i.val = x.val) (yj : j.val = y.val)
+    (lt : j.val < i.val) :
+    first_root_loop.body RootsSrc i j =
+      if b.root y = b.root x then ok (done j) else (do
+        let t ← j + 1#usize
+        ok (cont t)) := by
+  have yes : j < i := lt
+  simp only [first_root_loop.body,yes,ite_true,sourceRead b size y j yj,sourceRead b size x i xi,
+    bind_tc_ok,lift,sourceEqual,flag,decide_eq_true_eq]
+
+end
+end v13_kernel

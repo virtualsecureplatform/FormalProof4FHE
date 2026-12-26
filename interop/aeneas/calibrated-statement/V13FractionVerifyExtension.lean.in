@@ -1,0 +1,71 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirHonestSiblings (Shape paired parents smaller)
+open WhirMultiProof renaming Entry → MerkleEntry, Group → MerklePair, group → mergeNodes
+
+open InputIndexedOracle (sha512)
+variable {D : Type} {ops : ForkOracle D} {domain : D} (w : World)
+    (access : ForkSpec ops domain (shared w))
+    (h : U8) (ps : GroupList) (a : NodeList) (i : Usize)
+
+open WhirNativeFractionAuthLeaves (entryAt leafProgram verifyTree entries)
+open WhirHonestAdaptivePlan (value cost)
+open WhirNativeFractionPath (visits)
+variable {T : Type} (enc : WhirLeaf T) (r : U8) (ids : Ids) (cells : Vec T)
+    (msg : ℕ → Input)
+
+variable {A : Type} (f : ℕ → A → Input) (g : ℕ → A)
+    (root : AuthHash) (depth : Usize) (path : AuthLayer)
+local notation "LeafMsg" => (fun j => f j (g j))
+local notation "Indices" => locationsOf ids
+local notation "ProgramAt" => WhirProofProgram.verify f g (hashRep.read root) (UScalar.val depth)
+  Indices (restHashes path 0#usize)
+
+open WhirProofRounds (values authenticate)
+open WhirMultiProof (Quartic ext)
+open WhirConcreteV13Profile (aux)
+open ArrayU64N.Insts renaming V13_kernelWhirLeaf → plainCodec
+open ArrayArrayU644N.Insts renaming V13_kernelWhirLeaf → extCodec
+variable {N : Usize} (k : ℕ) (len : N.val = 2^k) (block : body.Opening N)
+local notation "Decoded" => Representation.read (openingRep k N len) block
+local notation "Form" => (fun i => WhirMultiProof.ext aux (UScalar.val r) i (n := 2^k))
+local notation "Lookup" => values Decoded Indices
+local notation "Items" => body.Opening.blocks block
+local notation "Hashes" => body.Opening.path block
+local notation "ExtCheck" => authenticate aux (hashRep.read root) (UScalar.val r) (UScalar.val depth)
+  Indices Decoded
+
+open WhirNativeFractionHashPaths (forExtension forRows)
+open WhirNativeFractionAuthTraffic (capAt)
+open WhirNativeFractionAuthTraffic renaming Schedule → PathSchedule
+open WhirNativeFractionAuthBudget (baseWeight extWeight)
+
+local notation "BlockCheck" => whir_authenticate ops (extCodec N) domain root depth r ids Items Hashes
+
+include access in
+theorem alignedExtension (narrow : N.val ≤ 8) (small : depth.val ≤ 31)
+    {draws : ℕ} (sched : PathSchedule depth.val draws Indices) :
+    Aligned w ExtCheck (checkedUnit BlockCheck) Eq
+      (hashCap (branchFee (88+40*2^k) depth.val draws)) := by
+  obtain ⟨yes,calls,pass⟩ :=
+    checkExtension w access r ids root depth k len block narrow small sched.shape
+  refine alignedHash (forExtension _ _ _ _ _ _) ?_ pass.run.call
+    (WhirNativeFractionAuthPrice.accepted pass.verified pass.costEq)
+  intro f
+  exact (extWeight w f _ _ _ _ _ sched.shape).upper.trans (capAt f sched _)
+
+end
+end v13_kernel

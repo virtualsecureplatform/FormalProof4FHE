@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+variable {T : Usize} (data : Array Usize T)
+
+def distinctBody (s : Ids × Usize) := whir_unique_loop.body data s.1 s.2
+def rawIndices := data.val.map UScalar.val
+def partialKeys (v : Ids) (i : Usize) :=
+  locationsOf v = distinct ((rawIndices data).take i.val)
+
+theorem partialSize {v i} (h : partialKeys data v i) : v.val.length ≤ i.val := by
+  have len := congrArg List.length h
+  have cap := distinctSize ((rawIndices data).take i.val)
+  simp only [locationsOf,List.length_map] at len
+  rw [len]
+  exact cap.trans (List.length_take_le ..)
+
+theorem distinctStep (v : Ids) (i : Usize) (lt : i.val < T.val) (h : partialKeys data v i) :
+    ∃ w j x n, distinctBody data (v,i) = ok (cont (w,j)) ∧
+      Array.index_usize data i = ok x ∧ InsertWork v x w n ∧ n ≤ i.val ∧
+      j.val = i.val+1 ∧ partialKeys data w j := by
+  have limit : T.val ≤ Usize.max := by scalar_tac
+  have bound := partialSize data h
+  have inside : i.val < data.val.length := by rw [Array.length_eq]; exact lt
+  have span : i.val < (rawIndices data).length := by rw [rawIndices,List.length_map]; exact inside
+  obtain ⟨j,add,p⟩ := openInc i (lt.trans_le limit)
+  obtain ⟨w,n,work⟩ := insertWork v data.val[i.val] (by omega)
+  refine ⟨w,j,_,n,?_,emitIndex data i lt,work,work.count.trans bound,p,?_⟩
+  · simp only [distinctBody,whir_unique_loop.body,ite_eq_left (show i < T from lt),
+      emitIndex data i lt,bind_tc_ok,work.run,add]
+  · rw [partialKeys,work.placed,h,placeNext,p,List.take_succ_eq_append_getElem span]
+    simp only [rawIndices,List.getElem_map]
+
+end
+end v13_kernel

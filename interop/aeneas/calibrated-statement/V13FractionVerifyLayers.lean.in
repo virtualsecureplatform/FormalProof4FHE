@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (World Input)
+open WhirForkExecution (Check next)
+open WhirNativeFractionMeter renaming answers → collectedBytes
+open WhirNativeFractionVerifyMeter (sentBytes rateBlocks)
+open WhirNativeFractionAuthPrice (Charged)
+
+open WhirGoldFour (basis)
+open NativeFields (Goldilocks goldilocksModulus)
+open WhirCosetFold (pair)
+open WhirCosetEvaluation (powEval)
+open WhirSharedSumcheck (fold)
+open WhirProofRounds (accumulate target)
+
+variable (a : ℕ → K) (n : Usize) (point : U64) (v : Table64) (i : Usize)
+
+local notation "Half" => whir_layer64 whirField verifyScale ()
+def line64Outer (u : Table64 × U64 × Usize) :=
+  whir_eval64_loop.body whirField verifyScale () u.1 u.2.1 u.2.2
+
+/-- In-place binary folds and base field squarings. -/
+inductive Eval64Steps : (Table64 × U64 × Usize) → Table64 → ℕ → ℕ → Prop
+  | last {v out x} (lines : WriterLoop (line64Body 1#usize x) (v,0#usize) out 1) :
+      Eval64Steps (v,x,1#usize) out 1 0
+  | more {v b out x y n m l k}
+      (lines : WriterLoop (line64Body n x) (v,0#usize) b n.val)
+      (ne : n ≠ 1#usize) (square : verifyScale.square () x = ok y)
+      (halve : n / 2#usize = ok m)
+      (rest : Eval64Steps (b,y,m) out l k) :
+      Eval64Steps (v,x,n) out (n.val+l) (k+1)
+
+theorem Eval64Steps.path {u : Table64 × U64 × Usize} {out l k} (p : Eval64Steps u out l k) :
+    WriterLoop line64Outer u out k := by
+  induction p with
+  | @last v out x step =>
+    have read : Half v 1#usize x = ok out := step.run
+    apply WriterLoop.stop
+    simp only [line64Outer,whir_eval64_loop.body,read,bind_tc_ok,ite_true]
+  | @more v b out x y n m l k step ne square halve rest ih =>
+    have read : Half v n x = ok b := step.run
+    refine .more ?_ ih
+    simp only [line64Outer,whir_eval64_loop.body,read,bind_tc_ok,ite_eq_right ne,square,halve]
+
+theorem readHalf64 (bound : n.val ≤ 32) (h : CellRange v a 0 (2*n.val)) :
+    ∃ out, WriterLoop (line64Body n point) (v,0#usize) out n.val ∧
+      EncodedRange out (WhirSharedSumcheck.fold a (point.val : K)) n.val := by
+  apply line64Loop a n point v 0#usize bound n.val (Nat.zero_add _)
+  exact ⟨fun _ impossible => False.elim (Nat.not_lt_zero _ impossible),h⟩
+
+end
+end v13_kernel

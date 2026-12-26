@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+
+variable {worker : RowWorker} {batch : RowBatch} {kind : Tree}
+    {l : row_access.Layout} {k : ℕ} {leaves : Layer}
+    {matrix : Vec (Vec Goldilocks)} {root ctx : Digest}
+    {seed : merkle.Prefix D} (held : ℕ → Slice U8 → Slice U8)
+    (lengths : ∀ i x, (held i x).val.length = x.val.length)
+local notation "Pass" => MatrixPass ops seed domain ctx (Vec.deref matrix)
+    (row_access.Layout.depth l) (row_access.Layout.rows l) (row_access.Layout.width l)
+    (row_access.Layout.tag l) leaves root k
+
+
+variable (raw : ℕ → Usize → Slice U64)
+    (ready : ∀ i m, (raw i m).val.length = m.val)
+    (dispatch : FFTDispatch)
+    {small : (dimensions kind).2.1 ≤ Usize.max}
+    {encoded : Fin (dimensions kind).2.1 → Fin (2^treeBits kind) → Goldilocks}
+
+structure TreeScratch where
+  rows : ℕ → Usize → Slice U64
+  bytes : ℕ → Slice U8 → Slice U8
+  rowSize : ∀ i m, (rows i m).val.length = m.val
+  leafSize : ∀ i x, (bytes i x).val.length = x.val.length
+
+def initialScratch : TreeScratch where
+  rows := fun _ m => ⟨List.replicate m.val 0#u64,by
+    rw [List.length_replicate]
+    scalar_tac⟩
+  bytes := fun _ x => x
+  rowSize := fun _ _ => List.length_replicate
+  leafSize := fun _ _ => rfl
+
+/-- Indexed semantics for the three Rayon adapters. The schedule may
+choose a different scratch image at every job. -/
+def orderedWorkers (fork : ForkOracle D) (engine : row_access.Rows A U64) :
+    tree_fold.Parallel TreeScratch D A Goldilocks where
+  encode := fun scratch => encodeWorkers scratch.rows dispatch engine
+  leaves := fun scratch => parallelLeaves scratch.bytes fork
+  parents := fun _ => orderedParents fork
+
+theorem workerDeref :
+    (fracVector (fun j => encodedRow (fftCapacity (treeBitsFit kind)) (encoded j)) small).deref =
+      encodedMatrix small (fftCapacity (treeBitsFit kind)) encoded := rfl
+
+theorem workerRoots (scratch : TreeScratch)
+    (layout : row_access.layout worker.engine worker.src = ok l)
+    (which : worker.engine.kind worker.src = ok kind)
+    (fit : LayoutFits kind l) (g : GatheredRows worker batch kind l encoded)
+    (pass : MatrixPass ops seed domain ctx (encodedMatrix small (fftCapacity (treeBitsFit kind))
+      encoded) l.depth l.rows l.width l.tag leaves root k) :
+    tree_fold.root seed worker.engine (orderedWorkers batch.dispatch ops worker.engine)
+      scratch domain (baseArray ctx) worker.src = ok (baseArray root) := by
+  rw [← workerDeref] at pass
+  obtain ⟨child,nodes,start,leaf,layer⟩ :=
+    pass.seeded scratch.bytes scratch.leafSize fit.2.1
+  have encode := g.ordered (small := small) scratch.rows scratch.rowSize which fit
+  have reduce := (pass.layers.rootExact (orderedWorkers batch.dispatch ops worker.engine) scratch
+    (fun _ _ => rfl) layer).1
+  simp only [tree_fold.root,layout,start,orderedWorkers,encode,leaf,bind_tc_ok]
+  exact reduce
+end
+end v13_kernel

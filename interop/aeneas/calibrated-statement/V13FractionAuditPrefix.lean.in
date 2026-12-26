@@ -1,0 +1,68 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+variable {slots : Fin n → Salt} (seq : Fin n → Salt) {rest : List Bytes32} {bill : WorkBound}
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "First" => tickets (ServiceConfig.small c) (fun _ => false) retry prv
+local notation "Last" => tickets (ServiceConfig.small c) (tried y) retry final
+local notation "Memory" => fun (tail : List Bytes32) =>
+  ServiceConfig.liveMemory D y Last (rest ++ tail) (control.Account.mk rem closed finish)
+
+section
+variable (slots balance prv fuel state l last y rem final closed t count rest bill)
+
+/-- One funded history run with a finite retry cap. The replay uses
+the caller's chronological salt supply, with any untouched suffix. -/
+structure CappedPrefix : Prop where
+  contract : HostExecution D (limited maker) host balance First fuel state l last y rem
+    Last closed finish t count
+  paid : AccountedRun finish t bill
+  price : ∃ r, TransformReceipt D finish t retry r
+  salt : bill.salt_bytes.val = 32 * (ServiceConfig.consumedSalts D l).length
+  supply : saltStream seq = ServiceConfig.consumedSalts D l ++ rest
+  executed : ∀ extra, c.beginHost balance (limited maker) host First
+    (saltStream seq ++ extra) fuel state = ok (last,Memory extra)
+  report : ∀ extra, c.runWithBudget balance (limited maker) host First seq fuel state extra =
+    ok (last,Memory extra,bill)
+end
+
+theorem HostExecution.prefixReport
+    (h : HostExecution D maker host balance prv fuel state l last y rem final closed finish t count)
+    (paid : AccountedRun finish t bill)
+    (bytes : bill.salt_bytes.val = 32 * (ServiceConfig.consumedSalts D l).length)
+    (supply : saltStream seq = ServiceConfig.consumedSalts D l ++ rest) :
+    CappedPrefix c maker host finish fuel state last y balance rem prv final l closed t count retry
+      slots seq rest bill := by
+  have run := HostExecution.capped D maker host retry h
+  have replay : ∀ extra, c.beginHost balance (limited maker) host First
+      (saltStream seq ++ extra) fuel state = ok (last,Memory extra) := by
+    intro extra
+    rw [← independentStart _ _ _ _ _ slots,supply,List.append_assoc]
+    exact run.execution _
+  refine ⟨run,paid,run.price D _ host finish retry,bytes,supply,replay,?_⟩
+  intro extra
+  rw [ServiceConfig.runWithBudget,replay,bind_tc_ok]
+  change (do let report ← finish.bound
+             ok (last,_,report)) = _
+  rw [paid.reported]
+  rfl
+
+end
+end v13_kernel

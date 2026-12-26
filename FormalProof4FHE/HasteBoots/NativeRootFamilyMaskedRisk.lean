@@ -91,7 +91,7 @@ theorem maskedFailure_le_charge {A : Type} (program : OracleProgram.Program A) (
       measure_iUnion_le _
     _ ≤ ∑' position : ℕ, ∫⁻ world,
         maskedRisk enc dummy cutoff (OracleProgram.runPrefix position program world).run ∂law :=
-      ENNReal.tsum_le_tsum (fun position =>
+      tsum_le_tsum (fun position =>
         MaskedOracleBound.bound (OracleProgram.prefix_replay position program) id
           (ReferenceMaskedEvents.small cutoff)
           {world | packetEvent enc dummy (OracleProgram.runPrefix position program world).run world}

@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (count rows slots)
+open WhirTopFraction (Row)
+open WhirOtp (Memory)
+open WhirHonestPointers (Plan)
+open WhirGkrLayout (Chain)
+open WhirGoldFour (K)
+open InputIndexedOracle (Input World)
+noncomputable section
+
+variable {D S T : Type} {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory)
+  (p : Plan s r) (aux : AuxWords) (e : FracEngine D S) (fit : slots s.keys ≤ Usize.max)
+  (readers : LookupTrace T) (tr : T) (rot : Bool)
+
+structure StartedComparison (s : Setup) where
+  top : LookupTop
+  head : Vec U8
+  layers : LayerResult s
+
+def runTop (groups : LookupGroups) (cur : FracCursor) :
+    Result (Option (StartedComparison s)) := do
+  let some (writer,top) ← builtWriter aux fit readers tr rot groups | ok none
+  let some head ← lookup_top cur.1 (fracSlots rot) top | ok none
+  let some layers ← runCollected e fit writer (head,cur.2)
+    (fracLimit rot) (fracSlots rot) (fracBase s) | ok none
+  return some ⟨top,head,layers⟩
+
+variable {c a p aux e fit readers tr rot} {groups : LookupGroups} {top : LookupTop}
+    {shape : TopShape top (slots s.keys)} {cur : FracCursor}
+    {z : FracOnline s} {mu : Four} {rho : Vec Four} {post : Input} {log : SeedLog}
+
+theorem FracFront.topRun (h : FracFront c a p aux e fit readers tr rot groups top shape cur
+    z mu rho post log) :
+    ∃ head, lookup_top cur.1 (fracSlots rot) top = ok (some head) ∧
+      runTop aux e fit readers tr rot groups cur = ok (some ⟨top,head,z,mu,rho⟩) := by
+  obtain ⟨f,pre,valid,add,session⟩ := h.build
+  obtain ⟨hdr,writer,head,offset,init,run⟩ := session.collected
+  refine ⟨pre,add,?_⟩
+  have build := FracConstruction.built fit valid hdr writer head offset init
+  simp only [runTop,build,bind_tc_ok,add,run]
+  rfl
+
+end
+end v13_kernel

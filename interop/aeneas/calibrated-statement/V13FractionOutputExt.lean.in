@@ -1,0 +1,65 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open WhirProofRounds (Queries)
+open WhirGroupSlots (Row)
+open WhirHonestSiblings (Layer)
+variable {T : Usize} {depth : Usize} {draws : Array Usize T} {query : Queries}
+  {ids : Ids} {plan : NodePlan}
+
+variable (fft : MaskFFT) (h n : ℕ) (tag : U8) (fit : d ≤ h+n) (bits : h+n ≤ 20)
+    {W : Usize} (slots : W.val = 2^n) (short : depth.val ≤ 15)
+
+def emitExtension (a : ℕ → K) (draws : Array Usize T) : Result (body.Opening W) := do
+  let (v,p) ← makePlan depth draws
+  let (bs,ns) ← readStored w (depth := depth) short (copyExt W)
+    (symbolsAt fft h n d fit bits a slots) (extensionLeaves fft h n d tag fit bits a w) v p
+  return ⟨bs,ns⟩
+
+theorem extRead (a : ℕ → K) (out : body.Opening W)
+    (make : OpeningOrder depth draws query ids plan)
+    (old : extOpened w fft h n d tag fit bits a slots (depth := depth) short query ids plan
+      out.blocks out.path) :
+    emitExtension w fft h n tag fit bits slots (depth := depth) short a draws = ok out := by
+  have run := TreeOpening.executed w old
+  simp only [emitExtension,OpeningOrder.executed make,run,bind_tc_ok]
+  rfl
+
+theorem extReadPacked (x : PackedWords) (a : ℕ → K)
+    (hit : sumCells x a (2^d)) (bound : d ≤ 13) :
+    emitExtension w fft h n tag fit bits slots (depth := depth) short (foldedCells x) draws =
+      emitExtension w fft h n tag fit bits slots (depth := depth) short a draws := by
+  have eq : symbolsAt fft h n d fit bits (foldedCells x) slots =
+      symbolsAt fft h n d fit bits a slots := by
+    funext i
+    apply Subtype.ext
+    simp only [symbolsAt,foldedCode fft h n fit bits x a hit bound]
+  unfold emitExtension extensionLeaves
+  rw [eq,foldedCode fft h n fit bits x a hit bound]
+
+end
+end v13_kernel

@@ -1,0 +1,24 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {A : Type} (ops : row_access.Rows A U64) (source : A)
+    (row : Usize) {d : ℕ} (value : ℕ → Goldilocks)
+
+theorem GatherPrefix.set {v : Slice U64} {x : U64} {i : Usize}
+    (h : GatherPrefix value v d i.val) (word : laneField x = value i.val) :
+    GatherPrefix value (v.set i x) d (i.val + 1) := by
+  constructor
+  · simp only [Slice.set_val_eq,List.length_set,h.1]
+  intro k hk bound
+  simp only [Slice.set_val_eq,List.getElem_set]
+  split
+  · rename_i eq
+    simpa only [eq] using word
+  · exact h.2 k (by simpa only [Slice.set_val_eq,List.length_set] using hk) (by omega)
+
+end
+end v13_kernel

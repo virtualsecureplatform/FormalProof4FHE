@@ -1,0 +1,57 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+
+variable {D S T : Type} {s : Setup} (aux : AuxWords) (e : FracEngine D S)
+    (cap : e.fuel.val ≤ 9) (fit : slots s.keys ≤ Usize.max)
+    (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (writer : FracWriter s) (cur : FracCursor) (depth size base : Usize)
+
+variable (pre : Vec U8) (groups : LookupGroups) (stageRead : lanes.StageRead T)
+
+variable {y : LayerResult s} {z : StartedComparison s} {res : ProvenComparison}
+    {columns : Vec Four} {phase : StagePlan} {value : Four} {rows : Vec Four}
+
+def stageRemaining : StagePlan → ℕ
+  | .Gamma r c m _ _ => r.val.length + c.val.length + m.val.length + 7663
+  | .Beta c m _ _ => c.val.length + m.val.length + 7663
+  | .Rows m _ _ => m.val.length + 7663
+  | .Second | .Done => 0
+
+theorem nativeReserve {N H : Usize} (vs : Array U64 N) (header : Array U8 H)
+    (k : Usize) (h : native_stage vs header k = ok phase)
+    (small : H.val + N.val*8 ≤ 6005) :
+    stageRemaining phase ≤ 13718 := by
+  unfold native_stage at h
+  obtain ⟨x,first,h⟩ := (returnedBind ..).mp h
+  obtain ⟨y,more,h⟩ := (returnedBind ..).mp h
+  obtain ⟨c,cross,h⟩ := (returnedBind ..).mp h
+  cases h
+  have beginAt : x.val.length = 0 + H.val := returnedEmitSize first
+  have last : c.val.length = 0 + 50 := returnedEmitSize cross
+  have room : 6005 ≤ Usize.max := by scalar_tac
+  have len := (wordSeries vs).lengthAt (v := x) (by omega) more
+  change y.val.length + c.val.length + 0 + 7663 ≤ _
+  omega
+
+theorem rotationReserve {bank pads : Array U64 744#usize}
+    (h : masked_rotation_stage bank pads = ok phase) : stageRemaining phase ≤ 13718 := by
+  unfold masked_rotation_stage at h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  unfold rotation_stage at h
+  exact nativeReserve _ _ _ h (by decide)
+
+theorem switchingReserve {bank pads : Array U64 100#usize}
+    (h : masked_switching_stage bank pads = ok phase) : stageRemaining phase ≤ 13718 := by
+  unfold masked_switching_stage at h
+  obtain ⟨_,_,h⟩ := (returnedBind ..).mp h
+  unfold switching_stage at h
+  exact nativeReserve _ _ _ h (by decide)
+end
+end v13_kernel

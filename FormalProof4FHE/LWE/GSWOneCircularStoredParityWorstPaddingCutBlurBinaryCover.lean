@@ -86,6 +86,7 @@ theorem early_bound (f : (Tr) → Bool) (S : Finset (Fin N)) (h : Early k a f S)
   unfold SliceScore.densityLoss
   linarith only [hb,hh,ht]
 
+attribute [local irreducible] SliceScore.densityLoss density genuineReject progress in
 theorem circular_of_early (hl : Hard dimension) (hs : EarlyStable) : Circular := by
   apply circular_of_weak_density hl
   intro J
@@ -94,9 +95,9 @@ theorem circular_of_early (hl : Hard dimension) (hs : EarlyStable) : Circular :=
   filter_upwards [h,hs J,eventually_small (scaled 4 hε)] with i hi' hh he
   intro f hf
   simp only [Polynomial.eval_ofNat,Nat.cast_ofNat] at he ⊢
-  change 1 ≤ 4 * SliceScore.densityLoss i f
+  rw [← SliceScore.densityLoss]
   by_contra! hn
-  obtain ⟨m,a,S,hs,hc,hq⟩ := hh f hf (by linarith)
+  obtain ⟨m,a,S,hs,hc,hq⟩ := hh f hf (by linarith only [hn])
   have ht := hi' m a S f hs hc.ge hf
   linarith only [hn,he,early_bound i a f S hq _ ht]
 

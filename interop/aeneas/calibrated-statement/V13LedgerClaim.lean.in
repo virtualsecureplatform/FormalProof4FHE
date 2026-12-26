@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Memory pad)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced y)
+open WhirAuxLinear (Ledger)
+open WhirGateCubic (Vec)
+open lift_budget
+noncomputable section
+
+variable {n m k : ℕ} (c : Circuit n m k) (a : Memory) (z : K)
+
+private theorem ledgerFormula :
+    z * (∑ j ∈ Finset.range n, z^j * ledgerTerm c (balanced c a) j) +
+      (pad (balanced c a) 32276 + pad (balanced c a) (4*m)) = y c a z := by
+  rw [y,Ledger.gateValue,Ledger.gateTerms,WhirOtp.eval_joined,add_comm,
+    ← Fin.sum_univ_eq_sum_range,Finset.mul_sum]
+  apply congrArg₂ (· + ·)
+  · rw [Nat.mul_comm 4 m]
+    rfl
+  · apply Finset.sum_congr rfl
+    intro i _
+    rw [WhirOtp.eval_scaled,ledgerTerm,dite_eq_left i.isLt,pow_succ',mul_assoc]
+    rfl
+
+theorem gateClaimExact (gs : GateSizes c) (ls : LedgerSizes c) (scratch : AuxWords) :
+    lanes.gate_claim (bankMemory a 32768#usize) (circuitWords c gs) (ledgerWords c ls)
+        (bankCell z) scratch =
+      ok (some (bankCell (y c a z)),bankMemory (balanced c a) 32768#usize) := by
+  let row := bankMemory (balanced c a) 32768#usize
+  have valid : HistogramRow row (balanced c a) := histogramMemory _
+  have rep := circuitWordsExact c gs
+  have run := gateRowExact c a _ rep scratch
+  obtain ⟨acc,ea,_,va⟩ := gateLedgerExact c _ ls row z valid
+  obtain ⟨i,ei,vi⟩ := gateLast _ rep.1
+  have cap : 2^k * 4 ≤ 32264 := c.capacity
+  have padded := c.padded
+  have room : 32768 ≤ Usize.max := by scalar_tac
+  obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
+  change p.val = 4*i.val at vp
+  have limb := lookupLimb row _ valid p 32276#usize (by omega) (by decide)
+  obtain ⟨b,eb,vb⟩ := limb 0#usize 0 rfl
+  obtain ⟨d,ed,vd⟩ := limb 1#usize 1 rfl
+  obtain ⟨e,ee,ve⟩ := limb 2#usize 2 rfl
+  obtain ⟨f,ef,vf⟩ := limb 3#usize 3 rfl
+  let pads := Array.make 4#usize [b,d,e,f]
+  have val : fromColumn pads = pad (balanced c a) 32276 + pad (balanced c a) (4*m) := by
+    rw [vi] at vp
+    rw [fromColumn,LinearEquiv.symm_apply_eq,← vp]
+    funext j
+    fin_cases j
+    · exact vb
+    · exact vd
+    · exact ve
+    · exact vf
+  have product : lanes.gate_product (bankCell z) acc pads = ok (bankCell (y c a z)) := by
+    rw [gateProductExact,decodeGateWord,va,val,ledgerFormula]
+  unfold pads at product
+  unfold row at ea eb ed ee ef
+  simp only [lanes.gate_claim,run,bind_tc_ok,ite_true,ea,ei,ep,eb,ed,ee,ef,product]
+
+theorem gateBatchClaim (gs : GateSizes c) (ls : LedgerSizes c) (scratch : AuxWords)
+    (r : Vec k) (rho : K) (zs : Vec k) :
+    ∃ cell, lanes.gate_claim (bankMemory a 32768#usize) (circuitWords c gs) (ledgerWords c ls)
+        (bankCell z) scratch =
+      ok (some cell,bankMemory (balanced c a) 32768#usize) ∧
+      scalarRep.read cell = (WhirHonestBatch.batch c a z r rho zs).y :=
+  ⟨_,gateClaimExact c a z gs ls scratch,bankCellClaims _⟩
+
+end
+end v13_kernel

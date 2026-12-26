@@ -1,0 +1,32 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+/-- Meaning of collecting an indexed parallel iterator. Evaluation
+order is immaterial for a pointwise map with isolated scratch. -/
+def orderedResults (count : ℕ) (work : ℕ → Result T) : Result (Vec T) := do
+  let xs ← (List.finRange count).mapM fun i => work i.val
+  if cap : xs.length ≤ Usize.max then ok ⟨xs,cap⟩ else fail .arrayOutOfBounds
+
+theorem orderedMap (f : A → Result B) (g : A → B) (h : ∀ i, f i = ok (g i)) (l : List A) :
+    l.mapM f = ok (l.map g) := by
+  rw [show f = fun i => pure (g i) from funext h,List.mapM_pure]
+  rfl
+
+theorem orderedCollect {work : ℕ → Result T} {count : ℕ} (shape : count = n)
+    (small : n ≤ Usize.max) (values : Fin n → T)
+    (all : ∀ i : Fin n, work i.val = ok (values i)) :
+    orderedResults count work = ok (fracVector values small) := by
+  subst count
+  have cap : (List.ofFn values).length ≤ Usize.max := by simpa only [List.length_ofFn] using small
+  rw [orderedResults,orderedMap _ values all,← List.ofFn_eq_map,bind_tc_ok,dite_eq_left cap]
+  rfl
+end
+end v13_kernel

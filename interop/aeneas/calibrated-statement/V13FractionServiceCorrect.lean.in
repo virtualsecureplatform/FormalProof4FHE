@@ -1,0 +1,72 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (fit : n ≤ 2^64) (small : n ≤ Usize.max) (x : Raw n)
+  (t : Trusted) (v : Pads)
+  {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+  (cpu : PBSBackend) (ha hg : PackedWords) (db : Fin n → Option LocalJob)
+  (i : Fin n) (idx : U64) (hi : idx.val = i.val) (s : Bytes32)
+  (p : Pair) (req : ServiceRequest) (b r : U128)
+local notation "SlotAt" => session fit x i
+local notation "Online" => Prod.snd (Prod.snd SlotAt (Prod.fst SlotAt))
+local notation "SaltAt" => saltBytes (Prod.fst SlotAt)
+local notation "Svc" => preparedBackend (Prod.snd x) ha hg small db
+local notation "Issued" => some (p,Prod.fst SlotAt,register t v p SlotAt)
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+local notation "SubmitCall" => step Svc t b idx s (store Issued) (Command.Submit req)
+
+variable (frozen : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+local notation "JobAt" => LocalSpec t p v SlotAt built cpu ha hg frozen plan code
+local notation "RecordAt" => DecisionSpec fit x t v built cpu ha hg i p
+local notation "Canonical" => CanonicalPBS.evaluate 8 5 1 (by decide : 728 ≤ 1024)
+  (WhirHonestNativePublic.Trusted.key t) p
+
+/-- A successful installed check binds the external words pointwise.
+This uses the trusted local computation retained for the registered pair. -/
+theorem DecisionSpec.correct {d : Bool} (spec : RecordAt req frozen plan code d)
+    (yes : d = true) :
+    req.inputs = pack p ∧ req.output = packOutput Canonical ∧
+    unpack req.inputs = p ∧ unpackOutput req.output = Canonical ∧
+    ∃ q, reattach plan req.fields = some q ∧ WhirConcreteV13Protocol.verify t v p SlotAt q = bit true ∧
+      ExactRequest t p v SlotAt built cpu q req.fields := by
+  obtain ⟨eq,env,witness⟩ := spec.verdict.mp yes
+  have out := env.1
+  rw [nativePBSExact] at out
+  refine ⟨eq.symm,out.symm,?_,?_,witness⟩
+  · rw [← eq,roundtrip]
+  · rw [← out,outputRoundtrip]
+
+theorem DecisionSpec.replay {d : Bool}
+    (known : JobAt) (spec : RecordAt ⟨pack p,Expected,code⟩ frozen plan code d) :
+    d = true := by
+  refine spec.verdict.mpr ⟨rfl,?_⟩
+  have exactOn := (exactOnSuccess t p v built cpu SlotAt plan code code frozen.finish Expected
+    (responseAt Online ha hg frozen) known.sent known.agrees known.report).2
+  exact exactOn
+
+end
+end v13_kernel

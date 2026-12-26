@@ -148,15 +148,15 @@ private theorem low_receipts_lifetime (coins : Measure Tape) (threshold : ℕ) (
   rw [show {e | ∃ n k, (p e n k).2.length < threshold ∧ receiptTest kind (p e n k) e.2} =
       ⋃ n, ⋃ k, {e | (p e n k).2.length < threshold ∧ receiptTest kind (p e n k) e.2} by ext; simp]
   apply (measure_iUnion_le _).trans
-  apply (ENNReal.tsum_le_tsum (fun n => (measure_iUnion_le _).trans
-    (ENNReal.tsum_le_tsum (fun k => low_receipt_bound ctx key decode a coins threshold kind n k)))).trans
+  apply (tsum_le_tsum (fun n => (measure_iUnion_le _).trans
+    (tsum_le_tsum (fun k => low_receipt_bound ctx key decode a coins threshold kind n k)))).trans
   change (∑' n, ∑' k, ∫⁻ e, score n k e ∂μ) ≤ _
   simp_rw [←lintegral_tsum (fun k => (sm _ k).aemeasurable)]
   rw [←lintegral_tsum (fun n => (Measurable.tsum (sm n)).aemeasurable),
     ←lintegral_const_mul' _ _ (by unfold PrivateCoinByteReceiptWork.rate; finiteness)]
   apply lintegral_mono
   intro e
-  apply (ENNReal.tsum_le_tsum (fun n => per n e)).trans
+  apply (tsum_le_tsum (fun n => per n e)).trans
   rw [ENNReal.tsum_mul_left]
   exact mul_le_mul' le_rfl (sum_ticks ctx key decode a e)
 

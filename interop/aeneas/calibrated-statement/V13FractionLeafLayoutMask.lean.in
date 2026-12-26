@@ -1,0 +1,36 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D} {ops : ForkOracle D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+def maskRowsOut (fft : MaskFFT) (a : Memory) (l : Fin 4) :=
+  baseRowOut (fft l) (WhirNativeFractionMaskTransform.strided a l)
+
+theorem fourRowsFit : 4 ≤ Usize.max := by scalar_tac
+
+def maskSymbols (fft : MaskFFT) (a : Memory) :=
+  encodedMatrix fourRowsFit (fftCapacity (by decide : 17 ≤ 20)) (maskRowsOut fft a)
+
+theorem packedLanes (fft : MaskFFT) (a : Memory) (lt : i < 2^15) :
+    LeafColumn fieldWord (maskSymbols fft a) (i*4) (maskCells fft a i) := by
+  have eq : maskCells fft a i = columnData (h := 15) (k := 2) (maskRowsOut fft a) i := by
+    funext l j
+    rw [columnData,address]
+    rfl
+  rw [eq]
+  exact columnAlignment (h := 15) (k := 2) fourRowsFit (by decide) (maskRowsOut fft a) i lt
+end
+end v13_kernel

@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+variable {S : Type} {store : transport.Storage S} {reader : transport.Decode A}
+  {f : A → Input} (one : ReadsWire (reader.take store) f)
+
+def wireAllocate (store : transport.Storage S) (reader : transport.Decode A)
+    (width : Usize) (c : U64) (s : Slice U8) : Result (Option (Vec A × Slice U8)) := do
+  let space ← Slice.len s / width
+  if c > UScalar.cast .U64 space then ok none
+  else
+    match ← store.empty A (UScalar.cast .Usize c) with
+    | none => ok none
+    | some xs => transport.fill store reader s (UScalar.cast .Usize c) xs
+
+include one in
+theorem wireAllocation (storage : WireStorage store) (width : Usize) (nz : 0 < width.val)
+    (bound : ∀ a, width.val ≤ (f a).length) (c : U64) (s : Slice U8) :
+    ReadsAt s (wireAllocate store reader width c s)
+      (fun b => True ∧ UScalar.cast .U64 (Vec.len b) = c) (fun b => b.val.flatMap f) := by
+  obtain ⟨n,div,space⟩ := WP.spec_imp_exists (Usize.div_spec (Slice.len s) nz.ne')
+  change n.val = s.val.length / width.val at space
+  have cn : (UScalar.cast .U64 n).val = s.val.length / width.val :=
+    (wireSizeCast n).trans space
+  unfold wireAllocate
+  simp only [div,bind_tc_ok]
+  split
+  · rename_i failed
+    apply ReadsAt.reject
+    rintro b ⟨_,size⟩ t data
+    exact (Nat.not_le.mpr (show (UScalar.cast .U64 n).val < c.val from failed))
+      (by rw [cn]; exact wireVectorRoom f width nz bound b s t size data)
+  · rename_i fit
+    have le : c.val ≤ (UScalar.cast .U64 n).val := Nat.le_of_not_lt fit
+    rw [cn] at le
+    have exactCount := wireCountVal c (le.trans ((Nat.div_le_self _ _).trans s.property))
+    obtain ⟨v,init,empty⟩ := storage A (UScalar.cast .Usize c)
+    simp only [init,bind_tc_ok]
+    apply (wireFill one _ s v empty).rewrite
+    intro b t
+    rw [exactCount]
+    constructor
+    · rintro ⟨len,h⟩
+      exact ⟨⟨trivial,UScalar.eq_of_val_eq ((wireVecCast b).trans len)⟩,h⟩
+    · rintro ⟨⟨_,e⟩,h⟩
+      exact ⟨by rw [← e,wireVecCast],h⟩
+
+end
+end v13_kernel

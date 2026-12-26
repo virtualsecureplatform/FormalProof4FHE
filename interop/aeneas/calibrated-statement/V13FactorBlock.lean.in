@@ -1,0 +1,104 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirGateLayout (Circuit coeffs eqTable weighted)
+
+private def factorSuffix {n : ℕ} (xs : Fin n → Terms) (i : ℕ) :=
+  ((List.ofFn xs).drop i).flatten
+
+private theorem factorStart {n : ℕ} (xs : Fin n → Terms) : factorSuffix xs 0 = joined xs := by
+  unfold factorSuffix joined
+  rw [List.drop_zero]
+
+private theorem factorStep {n i : ℕ} (xs : Fin n → Terms) (lt : i < n) :
+    factorSuffix xs i = xs ⟨i,lt⟩ ++ factorSuffix xs (i+1) := by
+  unfold factorSuffix
+  rw [List.drop_eq_getElem_cons (show i < (List.ofFn xs).length by simpa using lt),
+    List.flatten_cons,List.getElem_ofFn]
+
+private theorem factorStop {n : ℕ} (xs : Fin n → Terms) : factorSuffix xs n = [] := by
+  unfold factorSuffix
+  rw [List.drop_eq_nil_of_le (by simp)]
+  rfl
+
+private theorem factorRead (z : Fin 11 → K) (table : EqWords) (weights : EqTableRep z table)
+    (i : Usize) (lt : i.val < 2048) :
+    Array.index_usize table i = ok (bankCell (eqTable z i.val)) := by
+  have bound : i.val < table.val.length := by rw [Array.length_eq]; exact lt
+  obtain ⟨w,ew,vw⟩ := WP.spec_imp_exists (Array.index_usize_spec table i bound)
+  have cur := weights i.val lt
+  rw [List.getElem?_eq_getElem bound,Option.some.injEq,← vw] at cur
+  rw [cur] at ew
+  exact ew
+
+variable (table : EqWords)
+
+inductive ProductPath : SparseWords → Usize → SparseWords → ℕ → Prop
+  | stop {acc i} (halt : lanes.product_column_loop.body table acc i = ok (done acc)) :
+      ProductPath acc i acc 0
+  | more {acc i next j out n off w}
+      (step : lanes.product_column_loop.body table acc i = ok (cont (next,j)))
+      (mul : 4#usize * i = ok off) (read : Array.index_usize table i = ok w)
+      (blockSteps : EmitSteps (lanes.append_block_loop.body off w) acc 0#usize next 4)
+      (tail : ProductPath next j out n) : ProductPath acc i out (n+1)
+
+theorem productPathRun {acc i out n} (path : ProductPath table acc i out n) :
+    lanes.product_column_loop table acc i = ok out := by
+  unfold lanes.product_column_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ _ _ _ ih => rw [loop]; simp only [step]; exact ih
+
+def productTerms (z : Fin 11 → K) (j : Fin (2^11)) :=
+  scaled (eqTable z j.val) (coeffs 0 j)
+
+private theorem productLoop (z : Fin 11 → K) (weights : EqTableRep z table)
+    (out : SparseWords) (i : Usize) (le : i.val ≤ 2048)
+    (room : (sparseTerms out).length + 4*(2048-i.val) ≤ Usize.max) :
+    ∃ r, ProductPath table out i r (2048-i.val) ∧
+      sparseTerms r = sparseTerms out ++ factorSuffix (productTerms z) i.val := by
+  induction rem : 2048-i.val generalizing i out with
+  | zero =>
+    have eq : i.val = 2048 := by omega
+    refine ⟨out,.stop ?_,?_⟩
+    · simp only [lanes.product_column_loop.body,
+        ite_eq_right (show ¬ i < 2048#usize from Nat.not_lt.mpr eq.ge)]
+    rw [show i.val = 2^11 from eq,factorStop,List.append_nil]
+  | succ n ih =>
+    have lt : i.val < 2048 := by omega
+    have size : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
+    change p.val = 4*i.val at vp
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    obtain ⟨u,path,hu⟩ := emitBlock p (eqTable z i.val) (by omega) out 0#usize
+      (by decide) (by change _ + 4 ≤ _; omega)
+    simp only [show (0#usize).val = 0 from rfl,List.drop_zero] at hu
+    obtain ⟨r,tail,hr⟩ := ih u j (by omega)
+      (by simp only [hu,List.length_append,scaled,List.length_map,block,List.length_ofFn]; omega) (by omega)
+    have read := factorRead z table weights i lt
+    have run : lanes.append_block out p (bankCell (eqTable z i.val)) = ok u := emitStepsRun path
+    refine ⟨r,.more ?_ ep read path tail,?_⟩
+    · simp only [lanes.product_column_loop.body,ite_eq_left (show i < 2048#usize from lt),
+        ep,read,run,ej,bind_tc_ok]
+    rw [hr,hu,vj,factorStep (productTerms z) (show i.val < 2^11 from lt),List.append_assoc]
+    simp only [productTerms,coeffs,vp,zero_add,Nat.mul_comm]
+
+theorem productColumnExact (z : Fin 11 → K) (weights : EqTableRep z table) :
+    ∃ r, lanes.product_column table = ok r ∧
+      ProductPath table (Vec.with_capacity _ 8192#usize) 0#usize r 2048 ∧
+      sparseTerms r = joined (productTerms z) := by
+  obtain ⟨r,path,hr⟩ := productLoop table z weights (Vec.with_capacity _ 8192#usize)
+    0#usize (by decide) (by change 8192 ≤ Usize.max; scalar_tac)
+  rw [show (0#usize).val = 0 from rfl,factorStart,show sparseTerms (Vec.with_capacity _ 8192#usize) = [] from rfl,List.nil_append] at hr
+  exact ⟨r,productPathRun table path,path,hr⟩
+
+end
+end v13_kernel

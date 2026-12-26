@@ -1,0 +1,131 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {marks more : List RequestMark} {attempts extra : ℕ}
+abbrev RowRate := ℕ → ℕ → ℕ
+
+/-- Each primary mark is one base row, including the later installed
+replacement. The four columns of a single mask or extension commitment
+share a root but use independent transforms. -/
+def rowPrice (rate : RowRate) : RequestClass → ℕ
+  | .primary => rate 15 17
+  | .mask => 4 * rate 15 17
+  | .fold1 => 4 * rate 13 16
+  | .fold2 => 4 * rate 10 15
+  | .fold3 => 4 * rate 7 14
+  | _ => 0
+
+def measuredRows (rate : RowRate) (log : List RequestMark) :=
+  (log.map (fun m => rowPrice rate m.kind)).sum
+
+def scheduledRows (rate : RowRate) :=
+  proofAggregate (fun k => k.rows * rate k.domain k.bits)
+
+theorem scheduledRowsExact (rate : RowRate) :
+    priceByClass (rowPrice rate) attemptCeiling = scheduledRows rate := by
+  simp only [priceByClass,rowPrice,attemptCeiling,scheduledRows,proofAggregate,
+    ProofLayer.rows,ProofLayer.domain,ProofLayer.bits,Nat.mul_zero,Nat.zero_add,Nat.add_zero,
+    Nat.one_mul]
+
+theorem measuredRowsAppend (rate : RowRate) (left right : List RequestMark) :
+    measuredRows rate (left++right) = measuredRows rate left + measuredRows rate right := by
+  rw [measuredRows,List.map_append,List.sum_append]
+  rfl
+
+def RowBudget (log : List RequestMark) (attempts : ℕ) :=
+  ∀ rate, measuredRows rate log ≤ scheduledRows rate * attempts
+
+theorem Within.rows (h : Within attemptCeiling marks) : RowBudget marks 1 := by
+  intro rate
+  rw [Nat.mul_one,← scheduledRowsExact]
+  exact h.price _
+
+theorem RowBudget.append (h : RowBudget marks attempts) (j : RowBudget more extra) :
+    RowBudget (marks++more) (attempts+extra) := by
+  intro rate
+  rw [measuredRowsAppend,Nat.mul_add]
+  exact Nat.add_le_add (h rate) (j rate)
+
+def inputRate : RowRate := fun d _ => 2^d
+def outputRate : RowRate := fun _ n => 2^n
+def differenceRate : RowRate := fun d _ => differences (2^d) d 1
+def butterflyRate : RowRate := fun _ n => denseSlots n
+
+theorem scheduledCosts :
+    scheduledRows inputRate = 332288 ∧ scheduledRows outputRate = 1638400 ∧
+    scheduledRows differenceRate = 2447104 ∧ scheduledRows butterflyRate = 13565952 :=
+  proofGeometry.2
+
+theorem RowBudget.counts (h : RowBudget marks attempts) :
+    measuredRows inputRate marks ≤ 332288 * attempts ∧
+    measuredRows outputRate marks ≤ 1638400 * attempts ∧
+    measuredRows differenceRate marks ≤ 2447104 * attempts ∧
+    measuredRows butterflyRate marks ≤ 13565952 * attempts := by
+  obtain ⟨inp,out,diff,fft⟩ := scheduledCosts
+  rw [← inp,← out,← diff,← fft]
+  exact ⟨h _,h _,h _,h _⟩
+
+/-- Exact unused capacity for a fixed geometric rate. -/
+def savedRows (rate : RowRate) (log : List RequestMark) (attempts : ℕ) :=
+  scheduledRows rate * attempts - measuredRows rate log
+
+theorem RowBudget.reconcile (h : RowBudget marks attempts) (rate : RowRate) :
+    measuredRows rate marks + savedRows rate marks attempts = scheduledRows rate * attempts :=
+  Nat.add_sub_of_le (h rate)
+
+theorem RowBudget.resume (h : RowBudget marks attempts) (j : RowBudget more extra)
+    (rate : RowRate) :
+    savedRows rate (marks++more) (attempts+extra) =
+      savedRows rate marks attempts + savedRows rate more extra := by
+  have left := h rate
+  have right := j rate
+  rw [savedRows,savedRows,savedRows,measuredRowsAppend,Nat.mul_add]
+  omega
+
+open work (ServiceWork TransformWork)
+
+/-- Charge the key and registered PBS rows exactly as in the encoding
+batch. For the local prover select only reached transforms. -/
+def EncodingBatch.registrySlots (enc : EncodingBatch) (fresh : ℕ) :=
+  treeCharge enc.setup .Blind + treeCharge enc.setup .Switch +
+    (∑ j ∈ Finset.range fresh, packetCharge (enc.registration j))
+
+theorem EncodingBatch.registrySlotsBound (enc : EncodingBatch) (fresh : ℕ) :
+    enc.registrySlots fresh ≤ 1007325184 + 945156096 * fresh := by
+  simpa only [registrySlots,total,Finset.range_zero,Finset.sum_empty,Nat.mul_zero,Nat.add_zero]
+    using enc.totalBound fresh 0
+
+structure EncodingCeiling (report : TransformWork) (fresh : ℕ)
+    (log : List RequestMark) : Prop where
+  raw : rowWords 4 fresh + measuredRows inputRate log ≤ report.raw_elements.val
+  encoded : rowWords 1 fresh + measuredRows outputRate log ≤ report.encoded_elements.val
+  subtractions : totalDifferences fresh + measuredRows differenceRate log ≤ report.differences.val
+  butterflies : ∀ enc : EncodingBatch,
+    enc.registrySlots fresh + measuredRows butterflyRate log ≤ report.butterflies.val
+
+theorem TransformReport.reached {w : ServiceWork} {retry : U64} {report : TransformWork}
+    (run : TransformReport w retry report) (budget : RowBudget marks attempts)
+    (count : attempts ≤ allowedAttempts w retry) :
+    EncodingCeiling report w.installations.val marks := by
+  have paid := run.covers w retry report _ attempts rfl count
+  obtain ⟨raw,expanded,subtractions,slots⟩ := budget.counts
+  obtain ⟨_,n,m,d,_⟩ := proofGeometry
+  refine ⟨?_,?_,?_,?_⟩
+  · apply le_trans _ paid.raw
+    rw [n]
+    exact Nat.add_le_add le_rfl raw
+  · apply le_trans _ paid.encoded
+    rw [m]
+    exact Nat.add_le_add le_rfl expanded
+  · apply le_trans _ paid.subtractions
+    rw [d]
+    exact Nat.add_le_add le_rfl subtractions
+  intro enc
+  rw [run.butterflies]
+  exact Nat.add_le_add (enc.registrySlotsBound _) (slots.trans (Nat.mul_le_mul_left _ count))
+end
+end v13_kernel

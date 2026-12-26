@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open NativeNTTRoots (goldilocksTop)
+open NativeFieldRepresentation (GoldWord goldValue)
+open CachedFFT
+open SparseFFT (pad low high goldPair)
+noncomputable section
+
+/-- A fixed cache and refresh schedule determine the number of butterfly
+slots from lengths and roots. This computation never inspects row values.
+A failed root operation has no charge here, and is excluded in the result
+about completed executions. -/
+def plannedSlots (schedule : CachedFFT.Schedule) :
+    ℕ → ConcreteNTTGoldCache.State → U64 → ℕ → ℕ
+  | 0, _, _, _ => 0
+  | n+1, before, w, m =>
+    match DomainRoot.selected (readPlan before) (n+1) w with
+    | none => denseSlots (n+1)
+    | some (_,after) =>
+      match DomainRoot.square w with
+      | .ok next => (m - 2^n) + denseSlots n +
+          plannedSlots schedule n (refresh schedule n after) next (min m (2^n))
+      | _ => 0
+
+theorem countedFFTSlots (choose : ℕ → CachedFFT.Kernel) (schedule : CachedFFT.Schedule)
+    (n : ℕ) (before : ConcreteNTTGoldCache.State) (w : U64) (s : Slice GoldWord)
+    (m : Usize) (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length)
+    {row : MatrixFold.Cube n → Goldilocks} {slots : ℕ}
+    (run : countedFFT choose schedule n before w s m = ok (row,slots)) :
+    slots = plannedSlots schedule n before w m.val := by
+  induction n generalizing before w s m slots with
+  | zero =>
+    rw [countedFFT] at run
+    exact (Prod.mk.inj (Result.ok.inj run)).2.symm
+  | succ n ih =>
+    have call := DomainRoot.selectPlan_exact (readPlan before) s.len (n+1) size w
+    rw [plannedSlots]
+    cases h : DomainRoot.selected (readPlan before) (n+1) w with
+    | none =>
+      rw [h] at call
+      simp only [countedFFT,call,bind_tc_ok] at run
+      exact (Prod.mk.inj (Result.ok.inj run)).2.symm
+    | some p =>
+      rcases p with ⟨t,after⟩
+      rw [h] at call
+      obtain ⟨live,u,v,exec,vm,lu,_,_,_⟩ :=
+        SparseFFT.stage goldValue 0 goldPair SparseFFT.gold_law n s m size fit
+      obtain ⟨next,es,_⟩ := DomainRoot.gold_squares w
+      simp only [countedFFT,call,bind_tc_ok,exec,es] at run
+      obtain ⟨⟨part,cost⟩,child,done⟩ := (returnedBind ..).mp run
+      have exactCost := ih _ _ u live lu (by omega) child
+      rw [← (Prod.mk.inj (Result.ok.inj done)).2,exactCost,vm]
+      simp only [es]
+end
+end v13_kernel

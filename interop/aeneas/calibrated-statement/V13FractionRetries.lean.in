@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots rows count)
+open WhirHonestLoop (Run)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirOtp (Memory)
+open WhirHonestGkrFrames (wires)
+open WhirGkrExecution (draws)
+open WhirLookupRetry (challenges)
+open WhirNativeFractionGrowth renaming reserve → fracReserve
+open WhirNativeFractionProgram (program)
+open WhirHonestChainWriter renaming canonical → fracFlags, write → fracWrite
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (valid : HistogramRow aux a)
+    {D S : Type} (e : FracEngine D S) (attempts : Usize)
+    {T : Type} {reader : LookupTrace T} {tr : T} {rot : Bool} {v : OrderedRows (rows s.keys)}
+    (cfg : FracProfile p reader tr rot v) (pre : Vec U8)
+local notation "N" => count s.keys
+local notation "W" => wires c a p (fracFlags s)
+local notation "F" => program W (draws c)
+
+/-- The trial cap is shared by the entire run. The allocation cap
+covers the separate reservations for the tables, header, layers and
+terminal frame, in the order made by the registered Rust driver. -/
+structure FracRoom (s : Setup) (sources : ℕ) : Prop where
+  space : pre.val.length + count s.keys*(1356 + attempts.val*1368) + (80 + 231*slots s.keys)
+    + fracReserve s + terminalSize sources + 1378 ≤ Usize.max
+  trials : count s.keys*((attempts.val+1)*e.fuel.val) + layerDraws s*e.fuel.val +
+    e.fuel.val ≤ Usize.max
+
+structure FracRetries (v : OrderedRows (rows s.keys)) (first : Input) (log : SeedLog)
+    (cur : FracCursor) (pairs : OrderedPairs) (groups : LookupGroups) (k : ℕ) : Prop where
+  tables : ∃ ts : Slice RetryTable, ts.val = orderedInput v ∧
+    live_tables e.ops shiftTest e.domain pre e.descriptor e.fuel attempts ts =
+      ok (some (cur.1,pairs,groups,cur.2))
+  bounds : ∀ i, (v i).start.val + (v i).rows.val.length ≤ Usize.max
+  post : octets cur.1.val = first
+  accepted : WhirHonestRetries.Accepted c.stage.draws
+  drawn : pairs.val = orderedPairs c.stage.draws
+  ordered : groups.val = orderedGroups v c.stage.draws
+  low : N ≤ k
+  high : k ≤ N*attempts.val
+  length : cur.1.val.length = pre.val.length + N*1356 + k*1368
+  cap : cur.2.val ≤ (N+k)*e.fuel.val
+  commands : log.length = cur.2.val + 3*(N+k)
+  output : (log.map liveOutput).sum = 8*cur.2.val + 64*(N+k)
+
+end
+end v13_kernel

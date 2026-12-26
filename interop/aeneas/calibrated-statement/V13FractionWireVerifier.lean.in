@@ -1,0 +1,82 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+
+open Aeneas.Std.alloc.vec (Vec)
+variable (w : World) (ha hg : PackedWords) (job : LocalJob)
+    (out : OutputWords) (s : Slice U8) (req : Submitted) (v : body.Fields)
+local notation "On" => tape w (Domain.Online (LocalJob.idx job) (LocalJob.salt job))
+local notation "RunAt" => responseAt On ha hg (LocalJob.frozen job)
+
+/-- Immutable methods of the installed Rust verifier, with fresh scratch. -/
+def storedVerifier : StoredBody LocalJob where
+  registration j := ok (j.idx,j.salt)
+  expected j := ok j.frozen.output
+  prior j := ok (Vec.deref j.frozen.prior)
+  check j b :=
+    let x := j.frozen
+    let d := shared (tape w (.Online j.idx j.salt))
+    reportResult (whir_respond gameXof gameChallenge gameFork whirField verifyScale whirDomain
+      whirMix verifyWeights whirMatrix cachedBuilder d () gameDescriptor (gameFrames profile)
+      x.prior x.finish b x.left x.right x.br x.ks (x.gates,x.ledger) ha hg)
+
+def wireVerifier := Box.Insts.V13_kernelInstalledVerifierSubmitted (storedVerifier w ha hg)
+
+theorem wireVerifyResponse :
+    verify_response (storedVerifier w ha hg) job out v = RunAt out v := by
+  simp only [verify_response,storedVerifier,responseAt,checkVerifier,whirMatchesExact,bind_tc_ok]
+  cases flag (ExactEnvelope job.frozen.output (Vec.deref job.frozen.prior) out v) <;> rfl
+
+theorem wireVerifyBytes (wire : ProperTransfer s v) :
+    verify_bytes (storedVerifier w ha hg) job out s = RunAt out v := by
+  rw [← wireVerifyResponse]
+  simp only [verify_bytes,verify_response,storedVerifier,whirMatchesExact,bind_tc_ok,
+    wireTyped _ _ _ _ _ wire]
+  cases flag (ExactEnvelope job.frozen.output (Vec.deref job.frozen.prior) out v) <;> rfl
+
+theorem wireVerifyNone (bad : ¬ ∃ a, ProperTransfer s a) :
+    verify_bytes (storedVerifier w ha hg) job out s = ok none := by
+  simp only [verify_bytes,storedVerifier,bind_tc_ok,wireMalformed _ _ _ _ bad]
+
+theorem wireAccepts :
+    (wireVerifier w ha hg).accepts job req =
+      responseBit (verify_bytes (storedVerifier w ha hg) job req.output req.fields) := by
+  rfl
+
+theorem wireAcceptsTyped (wire : ProperTransfer req.fields v) :
+    (wireVerifier w ha hg).accepts job req =
+      (localVerifier w ha hg).accepts job ⟨req.inputs,req.output,v⟩ := by
+  rw [wireAccepts,wireVerifyBytes _ _ _ _ _ _ _ wire]
+  rfl
+
+theorem wireAcceptsMalformed (bad : ¬ ∃ a, ProperTransfer req.fields a) :
+    (wireVerifier w ha hg).accepts job req = ok false := by
+  rw [wireAccepts,wireVerifyNone _ _ _ _ _ _ bad]
+  rfl
+
+end
+end v13_kernel

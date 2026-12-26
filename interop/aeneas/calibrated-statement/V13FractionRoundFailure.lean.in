@@ -1,0 +1,91 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+variable (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+    (backend : e.Refines w) (model : p.Valid w)
+local notation "F" => RoundPlan.cfg p
+local notation "Tag" => RoundShape.tag F
+local notation "R" => RoundShape.r F
+local notation "L" => RoundShape.height F
+local notation "Stride" => RoundShape.step F
+local notation "Fit" => RoundShape.fit F
+local notation "Span" => RoundShape.span F
+local notation "Row" => put (RoundPlan.s p) (RoundPlan.a p)
+local notation "Pre" => RoundPlan.pre p
+local notation "StartN" => UScalar.val (SumState.trials src)
+local notation "EdgeAt" => RoundPlan.edge p
+local notation "ProgramAt" => WhirHonestPostStage.program EdgeAt R 9 267
+  (RoundPlan.s p) (RoundPlan.a p) Pre (RoundPlan.root p)
+
+open WhirHonestDraw (queries)
+open WhirJointQueries (seedPhase)
+local notation "SamplesAt" => RoundShape.T F
+local notation "PerLeaf" => RoundShape.W F
+local notation "Mask" => RoundShape.mask F
+local notation "Bytes" => RoundShape.N F
+local notation "Bits" => RoundShape.bits F
+
+def RoundFailure :=
+  (∃ log, SeedRun w ProgramAt none log) ∨ ¬WhirHonestMining.Good 18 267 w
+
+set_option maxHeartbeats 96000 in
+include model in
+theorem RoundStopped.reason {bill : SenderBill} (h : RoundStopped e p w src bill) :
+    RoundFailure p w := by
+  cases h with
+  | alpha _ _ path =>
+    cases path with
+    | stop fail _ =>
+      exact .inl ⟨_,stoppedChecks p.edge model.profileEq w R p.s p.a Pre p.root _ fail⟩
+  | point f path =>
+    obtain ⟨ls,issued,_⟩ := f.tree.issued
+    exact .inl ⟨_,stoppedPoint p.edge model.profileEq w R p.s p.a Pre p.root
+      f.o (f.digest e p w src) f.log _ f.packet.dst f.receipt.both issued path.2⟩
+  | @nonce v endAt seed ls path =>
+    unfold minedPacket at path
+    exact .inr ((path.outcome seed (preSearch v.u) v.u.dst.post).1 rfl).2
+  | @gamma m locs cursor ls path =>
+    let f := m.eval.checked
+    obtain ⟨hashes,issued,_⟩ := f.tree.issued
+    unfold replyPacket at path
+    have gen := path.generation
+    have fail := path.path
+    rw [(F).count] at gen fail
+    exact .inl ⟨_,stoppedShift p.edge model.grind model.profileEq w R p.s p.a Pre p.root f.o
+      (f.digest e p w src) m.eval.u m.id f.log m.eval.log m.attempts ls f.packet.dst
+      f.receipt.both issued m.eval.run.2 gen fail⟩
+
+theorem RoundResult.sender (y : RoundResult e p w src) :
+    ∃ log, Run w ProgramAt y.res log := by
+  have result := y.execution
+  unfold appliedShift at result
+  obtain ⟨_,_,replayed⟩ := result.evidence.replay.replay
+  exact ⟨_,replayed.generated⟩
+
+end
+end v13_kernel

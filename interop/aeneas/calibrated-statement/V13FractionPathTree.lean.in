@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirNativeFractionInsert (place placeNext distinctSize)
+open NativeIndexRequest (distinct)
+
+open WhirHonestSiblings (Shape smaller Layer)
+open WhirHonestTree (rise path)
+open WhirNativeFractionPath (gaps plan)
+variable {A : Type}
+
+open WhirProofRounds (Queries)
+open WhirHonestTree (layer proof)
+open WhirConcreteV13Profile (aux)
+open WhirMultiProof (Raw Quartic plain ext)
+open WhirOtp (Memory pad)
+open WhirMainInner (generator)
+open WhirOpeningRows (lanes Flat)
+variable {T : Usize} {data : Array Usize T} {q : Queries} {v : Ids} {p : NodePlan}
+    (w : World)
+
+variable {B : Type} {depth : Usize} (h : OpeningOrder depth data q v p)
+    (short : depth.val ≤ 15) (draws : T.val ≤ 106) (cp : core.marker.Copy A)
+    (cells : ℕ → A) (read : A → B) (target : ℕ → B) (f g : Layer)
+
+structure TreeOpening (w : World) (d : Usize) (le : d.val ≤ 15)
+    (q : Queries) (v : Ids) (p : NodePlan) (cp : core.marker.Copy A)
+    (cells : ℕ → A) (read : A → B) (target : ℕ → B) (f g : Layer)
+    (blocks : Vec A) (nodes : AuthLayer) : Prop where
+  leaves : GatherWork cp (2^d.val) cells (layerFits d.val le) v q.unique (Vec.new A) blocks
+  path : NodeWork w d.val f g le p q.unique nodes
+  selected : blocks.val.map read = q.unique.map target
+  siblings : nodes.val.map hashRep.read = WhirHonestTree.path w d.val 0 g q.unique
+
+include h draws in
+theorem openTree (words : ∀ j < 2^depth.val, read (cells j) = target j)
+    (leaf : ∀ j < 2^depth.val, f j = g j) :
+    ∃ a b, TreeOpening w depth short q v p cp cells read target f g a b := by
+  have len := h.leaves
+  have big : 106 ≤ Usize.max := by scalar_tac
+  obtain ⟨a,block⟩ := gatherWork cp _ cells (layerFits depth.val short) v q.unique (Vec.new A)
+    h.indices h.shape.2.2.2 (by change 0+q.unique.length ≤ _; omega)
+  obtain ⟨b,auth⟩ := nodesExact w depth.val f g short p q.unique leaf h.shape h.layout
+    (pathCapacity h short draws)
+  refine ⟨a,b,block,auth,?_,auth.exact⟩
+  have eq : a.val = q.unique.map cells := block.words
+  rw [eq,List.map_map]
+  exact List.map_congr_left fun j mem => words _ (h.shape.2.2.2 j mem)
+
+theorem readBaseRaw (x : Raw) : rawRep.read (trunc64 x.val) = x := by
+  apply Fin.ext
+  change (trunc64 x.val).val = x.val
+  rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt x.isLt]
+
+theorem readBaseWords (x : Fin 4 → Raw) : scalarRep.read (baseWords x) = x := by
+  funext j
+  change Fin 4 at j
+  exact (show ∀ i : Fin 4, scalarRep.read (baseWords x) i = x i by
+    intro i
+    fin_cases i <;> exact readBaseRaw _) j
+
+end
+end v13_kernel

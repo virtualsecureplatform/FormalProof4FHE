@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {D S T G : Type} (live : LiveXof D S) (test : ShiftTest T G) (d : D)
+    (desc : Array U8 1158#usize) (fuel : Usize) (cap : fuel.val ≤ 9)
+    (table : T) (y : Four) (input : Vec U8) (attempts spent : Usize)
+
+variable (tables : Slice T)
+    (pairs : Vec (Four × Four)) (groups : Vec G) (i : Usize)
+
+variable {ceiling : ℕ}
+theorem inputShift (hi : ceiling ≤ 50000) (le : input.val.length + 1400 ≤ ceiling) :
+    InputSpec (chargedShift live test d desc fuel cap table y input 1#usize spent)
+      80000 (OnValue (fun answer => answer.1.val.length ≤ ceiling)) := by
+  unfold chargedShift
+  apply InputSpec.iterate _ _ _ (retryInduct live test d desc fuel cap table y hi)
+  exact le
+
+theorem inputTable (start : input.val.length ≤ 20000) :
+    InputSpec (chargedTable live test d desc fuel cap table input 1#usize)
+      80000 (OnValue (fun answer => answer.1.val.length ≤ input.val.length + 2800)) := by
+  unfold chargedTable
+  apply InputSpec.after
+  intro label eq
+  have tag : label.val.length = 30 := labelSize _ eq
+  apply InputSpec.optionStep (shortScalar live d desc fuel cap input (by omega) label (by omega))
+  rintro ⟨post,u,n⟩ _ size
+  change post.val.length ≤ input.val.length + 1400 at size
+  apply InputSpec.last (inputShift live test d desc fuel cap table u post n
+    (ceiling := input.val.length + 2800) (by omega) (by omega))
+  intro x _ le val ret
+  cases ret
+  exact le
+
+def tablesInvariant (s : TablesProgress G) :=
+  s.2.2.2.2.val ≤ 5 ∧ s.1.val.length ≤ 2000 + 2800*s.2.2.2.2.val
+end
+end v13_kernel

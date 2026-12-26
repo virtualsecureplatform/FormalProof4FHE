@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open control (Client Account Response)
+noncomputable section
+
+variable {A B C E R D P X T Q : Type}
+variable (image : P → X) (j : Usize) (i : U64) (salt : Bytes32)
+    (bal : U128) (cur : Option (P × Bytes32 × D))
+    (slots : Slice (Option (P × Bytes32 × D))) (cmd : Command P Q)
+    (client : Client R P D)
+/-- Relabel a returned value, preserving both failure and divergence. -/
+def carryResult (f : A → B) (m : Result A) : Result B := do
+  let x ← m
+  ok (f x)
+
+theorem carryOk (f : A → B) (x : A) : carryResult f (ok x) = ok (f x) := rfl
+
+theorem carryBind {i : A → B} {j : C → E} {m : Result A} {p : Result B}
+    {k : A → Result C} {l : B → Result E}
+    (first : p = carryResult i m) (rest : ∀ x, l (i x) = carryResult j (k x)) :
+    p >>= l = carryResult j (m >>= k) := by
+  subst p
+  cases m with
+  | ok a => exact rest a
+  | fail | div => rfl
+
+theorem carrySame {i : C → E} {m : Result A} {k : A → Result C} {l : A → Result E}
+    (rest : ∀ x, l x = carryResult i (k x)) :
+    m >>= l = carryResult i (m >>= k) := by
+  cases m with
+  | ok a => exact rest a
+  | fail | div => rfl
+
+theorem carryThrough {i : A → B} {m : Result A} {p : Result B}
+    {k : A → Result C} {l : B → Result C}
+    (first : p = carryResult i m) (rest : ∀ x, l (i x) = k x) : p >>= l = m >>= k := by
+  subst p
+  cases m with
+  | ok a => exact rest a
+  | fail | div => rfl
+
+def slotImage : Option (X × Bytes32 × D) :=
+  cur.map fun x => (image x.1,x.2)
+
+def registryImage : Slice (Option (X × Bytes32 × D)) :=
+  ⟨slots.val.map (slotImage image),by rw [List.length_map]; exact slots.property⟩
+
+def commandImage : Command X Q :=
+  match cmd with
+  | .Register p => .Register (image p)
+  | .Submit q => .Submit q
+
+def clientImage : Client R X D where
+  rng := client.rng
+  account := client.account
+  slots := ownedVector (registryImage image client.slots.deref)
+end
+end v13_kernel

@@ -1,0 +1,37 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {C : Type} (ops : transform_input.Columns C) (source : C) (lane : Usize)
+    (value : ℕ → Goldilocks) {n : Usize}
+/-- View each native field element by its residue. The gather loop
+uses only the conversion from a single word. -/
+def gatherWord : accumulator.Word Goldilocks where
+  coremarkerCopyInst := ⟨{ clone := ok }⟩
+  from_word x := ok (laneField x)
+  to_word x := ok (encodeWord x)
+  plus x y := ok (x+y)
+  minus x y := ok (x-y)
+  negated x := ok (-x)
+
+def columnPass (n : Usize) (p : Vec Goldilocks × Usize) :=
+  transform_input.gather_loop.body gatherWord ops source lane n p.1 p.2
+
+structure ColumnReads (n : Usize) : Prop where
+  cells : ops.cells source = ok n
+  reads : ∀ i : Usize, i.val < n.val →
+    ∃ x, ops.«at» source lane i = ok x ∧ laneField x = value i.val
+
+def columnWords (n : Usize) : Vec Goldilocks :=
+  ⟨(List.range n.val).map value,by rw [List.length_map,List.length_range]; scalar_tac⟩
+
+theorem columnAdvance (i : Usize) (lt : i.val < n.val) :
+    ∃ j : Usize, i + 1#usize = ok j ∧ j.val = i.val + 1 := by
+  have max : n.val ≤ Usize.max := by scalar_tac
+  exact WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+    (by change i.val + 1 ≤ _; omega))
+end
+end v13_kernel

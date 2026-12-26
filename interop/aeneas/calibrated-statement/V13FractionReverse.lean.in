@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {T : Type} {P : ℕ → T → Prop} {size skip : ℕ}
+
+/-- An array built in decreasing index order, to be consumed from the
+end. At any boundary between callbacks, exactly `skip` entries remain
+to be built, or have already been consumed. -/
+structure WriterStack (P : ℕ → T → Prop) (size skip : ℕ) (v : List T) : Prop where
+  len : v.length+skip = size
+  item : ∀ i, skip ≤ i → i < size → ∃ x, v[size-1-i]? = some x ∧ P i x
+
+theorem WriterStack.empty : WriterStack P size size [] :=
+  ⟨by simp,fun _ le lt => (Nat.not_le.mpr lt le).elim⟩
+
+theorem WriterStack.push {v : Vec T} (rep : WriterStack P size (skip+1) v.val)
+    (cap : size ≤ Usize.max) (x : T) (hx : P skip x) :
+    ∃ w, Vec.push v x = ok w ∧ WriterStack P size skip w.val := by
+  have len := rep.len
+  obtain ⟨w,run,hw⟩ := WP.spec_imp_exists (Vec.push_spec v x (by omega))
+  refine ⟨w,run,?_⟩
+  rw [hw]
+  refine ⟨by rw [List.length_append,List.length_singleton]; omega,?_⟩
+  intro i le lt
+  by_cases eq : i = skip
+  · subst i
+    refine ⟨x,?_,hx⟩
+    rw [show size-1-skip = v.val.length by omega,List.getElem?_append_right le_rfl,Nat.sub_self]
+    rfl
+  obtain ⟨y,read,hy⟩ := rep.item i (by omega) lt
+  exact ⟨y,by rw [List.getElem?_append_left (by omega),read],hy⟩
+
+theorem WriterStack.pop {v : List T} (rep : WriterStack P size skip v) (lt : skip < size) :
+    ∃ x, v.getLast? = some x ∧ P skip x ∧ WriterStack P size (skip+1) v.dropLast := by
+  have len := rep.len
+  obtain ⟨x,read,hx⟩ := rep.item skip le_rfl lt
+  refine ⟨x,?_,hx,⟨by rw [List.length_dropLast]; omega,?_⟩⟩
+  · rw [List.getLast?_eq_getElem?,show v.length-1 = size-1-skip by omega,read]
+  intro i le hi
+  obtain ⟨y,atPos,hy⟩ := rep.item i (by omega) hi
+  refine ⟨y,?_,hy⟩
+  rw [List.dropLast_eq_take,List.getElem?_take_of_lt (by omega),atPos]
+
+end
+end v13_kernel

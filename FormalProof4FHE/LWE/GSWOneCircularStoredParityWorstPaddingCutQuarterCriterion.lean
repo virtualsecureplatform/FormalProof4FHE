@@ -85,6 +85,8 @@ private theorem close {r a y e z : ℝ}
   have hn := mul_nonneg (by linarith : 0 ≤ r) ha
   linarith
 
+attribute [local irreducible] noisy genuineReject density mass
+
 theorem circular_of_sparse (hl : Hard dimension) (hs : Sparse) : Circular := by
   apply circular_of_weak_density hl
   intro J

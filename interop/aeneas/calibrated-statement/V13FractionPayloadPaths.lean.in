@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem payloadPathLoop (xs : Slice (Vec AuthHash)) (n i : Usize) :
+    traffic.path_cells_loop xs n i =
+      ok (sizeOption (n.val + cellTotal (xs.val.drop i.val))) := by
+  generalize h : xs.val.length - i.val = k
+  induction k generalizing n i with
+  | zero =>
+    have stop : xs.val.length ≤ i.val := by omega
+    rw [List.drop_eq_nil_of_le stop]
+    have e : cellTotal ([] : List (Vec AuthHash)) = 0 := rfl
+    rw [e,Nat.add_zero,sizeOptionSome,traffic.path_cells_loop,loop]
+    simp only [traffic.path_cells_loop.body,ite_eq_right
+      (show ¬ i < Slice.len xs from Nat.not_lt.mpr stop)]
+  | succ k ih =>
+    have lt : i.val < xs.val.length := by omega
+    obtain ⟨a,hit,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+    obtain ⟨j,jv,inc⟩ := incBounded i (lt.trans_le xs.property)
+    have part : cellTotal (xs.val.drop i.val) =
+        xs.val[i.val].val.length + cellTotal (xs.val.drop j.val) := by
+      rw [List.drop_eq_getElem_cons lt,jv]
+      simp only [cellTotal,List.map_cons,List.sum_cons]
+    rw [part,← Nat.add_assoc,traffic.path_cells_loop,loop]
+    simp only [traffic.path_cells_loop.body,ite_eq_left (show i < Slice.len xs from lt),
+      hit,bind_tc_ok,lift]
+    have add := Usize.checked_add_bv_spec n (Vec.len xs.val[i.val])
+    cases e : Usize.checked_add n (Vec.len xs.val[i.val]) with
+    | none =>
+      rw [e] at add
+      change Usize.max < n.val + xs.val[i.val].val.length at add
+      rw [sizeOptionNone (by omega)]
+    | some z =>
+      rw [e] at add
+      have zv : z.val = n.val + xs.val[i.val].val.length := add.2.1
+      simp only [inc,bind_tc_ok]
+      rw [← zv]
+      exact ih z j (by omega)
+
+theorem payloadPaths (xs : Slice (Vec AuthHash)) :
+    traffic.path_cells xs = ok (sizeOption (cellTotal xs.val)) := by
+  have h := payloadPathLoop xs 0#usize 0#usize
+  change traffic.path_cells xs = ok (sizeOption (0 + cellTotal (xs.val.drop 0))) at h
+  rwa [Nat.zero_add,List.drop_zero] at h
+end
+end v13_kernel

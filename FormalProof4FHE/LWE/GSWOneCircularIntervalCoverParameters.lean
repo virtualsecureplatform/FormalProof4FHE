@@ -38,7 +38,7 @@ theorem factor_bounds (k : ℕ) :
   refine ⟨Nat.le_pow_clog (by decide : 1 < 2) _, ?_⟩
   have hp : 0 < bits k := Nat.clog_pos (by decide) h
   have ht : 2 ^ (bits k).pred < bound k :=
-    Nat.pow_pred_clog_lt_self (by decide : 1 < 2) h
+    Nat.pow_pred_clog_lt_self 2 h
   unfold factorBits
   conv_lhs => rw [← Nat.succ_pred_eq_of_pos hp, pow_succ']
   exact Nat.mul_le_mul_left _ ht.le

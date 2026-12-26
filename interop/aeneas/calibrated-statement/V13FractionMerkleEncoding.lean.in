@@ -1,0 +1,58 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open NativeFields (Goldilocks)
+open WhirJointSource (Values)
+
+variable (fft : FFTDispatch) (kind : Tree) (v : Values rows)
+
+/-- The same transformed rows feed the parallel leaf callbacks and
+    the computation of the butterfly bill. -/
+def EncodedRows (matrix : Slice (Vec Goldilocks)) :=
+  ∃ (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20) (small : rows ≤ Usize.max)
+      (f : Fin rows → Fin (2^n) → Goldilocks) (slots : Fin rows → ℕ),
+    d+2 = n ∧ n = treeBits kind ∧ rows = (dimensions kind).2.1 ∧
+    matrix = encodedMatrix small (fftCapacity bits) f ∧
+    (∀ j, runRow (fft kind j.val) d n fit bits (v j) = ok (f j,slots j)) ∧
+    (∑ j, slots j) ≤ treeLimit kind
+
+def TransformedTree {D : Type} (ops : ForkOracle D) (seed : merkle.Prefix D)
+    (domain : D) (ctx : Digest) (root : Digest) :=
+  ∃ matrix, EncodedRows fft kind v matrix ∧ TreeBuild ops seed domain ctx kind matrix root
+
+def rowCells (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20) (j : Fin rows) :=
+  rowOutput (fft kind j.val) d n fit bits (v j)
+
+theorem encodeForLeaves (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (small : rows ≤ Usize.max) (width : d+2 = n) (exactBits : n = treeBits kind)
+    (count : rows = (dimensions kind).2.1) :
+    EncodedRows fft kind v
+      (encodedMatrix small (fftCapacity bits) (rowCells fft kind v d n fit bits)) := by
+  choose slots call costs using fun j : Fin rows => runRowExact (fft kind j.val) d n fit bits (v j)
+  refine ⟨d,n,fit,bits,small,_,slots,width,exactBits,count,rfl,?_,?_⟩
+  · intro j
+    rw [rowCells,rowOutputExact]
+    exact call j
+  · calc
+      _ ≤ ∑ _j : Fin rows, denseSlots n := Finset.sum_le_sum fun j _ => costs j
+      _ = treeLimit kind := by
+        rw [Finset.sum_const,Finset.card_univ,Fintype.card_fin,smul_eq_mul,count,exactBits]
+        rfl
+
+end
+end v13_kernel

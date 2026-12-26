@@ -1,0 +1,80 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt Slot bit invalid)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session outside)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open WhirNativeFractionActivationGame (View)
+open WhirNativeFractionActivationGame renaming Schedule → MonitorTree
+open WhirNativeFractionActivationGuard (safe reduce lookup openSlot activated)
+open WhirNativeFractionActivationRead (raw proceed)
+open WhirNativeFractionActivationIssue (issuance)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {S : Type} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val) (p : Pair) (v : World) (b r : U128)
+
+local notation "U" => outside (ServiceConfig.fit c) v (Prod.snd (ServiceConfig.x c))
+local notation "X" => session (ServiceConfig.fit c) (ServiceConfig.x c)
+local notation "G" => unused (roster z)
+local notation "D" => ServiceConfig.policy c
+local notation "Key" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "Here" => ServiceConfig.slot c i
+
+open control (Installer Account)
+open work (ServiceWork)
+variable {T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+  (host : S → HostAction S) (st : T) (k : Option ServiceRequest → S)
+local notation "Cache" => verifierSlots (ServiceConfig.small c) (ServiceConfig.verifiers c z)
+local notation "Records" => image (ServiceConfig.small c) (ServiceConfig.slots c z)
+
+/-- The trace exposes the same paid operations as the Rust service.
+Successful trusted invocations are kept in the derivation and are
+priced separately. They never spend remote credit. -/
+inductive HostRun (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) : ℕ → S → Sessions n → U128 → T →
+    List (ClientEvent n) → S → Sessions n → U128 → T → Bool → Prop where
+  | pause (start a credit prv) : HostRun c maker host 0 start a credit prv [] start a credit prv false
+  | halt {fuel state a credit prv} (stop : host state = .client .halt) :
+      HostRun c maker host (fuel+1) state a credit prv [] state a credit prv false
+  | close {fuel state a credit prv op}
+      (chosen : host state = .client op) (endRun : ClientClosed c a credit op) :
+      HostRun c maker host (fuel+1) state a credit prv [] state a credit prv true
+  | paid {fuel state a credit prv op ev more y rem l last z balance final closed}
+      (chosen : host state = .client op)
+      (call : ClientCall c a credit op ev more y rem)
+      (tail : HostRun c maker host fuel more y rem prv l last z balance final closed) :
+      HostRun c maker host (fuel+1) state a credit prv (ev::l) last z balance final closed
+  | skip {fuel state a credit prv idx f l last z balance final closed}
+      (chosen : host state = .prepare idx f) (no : unavailable a idx)
+      (tail : HostRun c maker host fuel (f none) a credit prv l last z balance final closed) :
+      HostRun c maker host (fuel+1) state a credit prv l last z balance final closed
+  | prepare {fuel state a credit prv idx f i p frozen q msg after l last z balance final closed}
+      (chosen : host state = .prepare idx f) (indexOk : idx.val = (i : Fin n).val)
+      (prepared : Preparation c a i p frozen q msg)
+      (made : maker.make prv (c.id i) p (saltBytes (c.slot i).1) (c.packetAt i p) =
+        ok (some (c.published p msg,⟨c.id i,saltBytes (c.slot i).1,frozen⟩),after))
+      (tail : HostRun c maker host fuel (f (some (c.published p msg)))
+        (Function.update a i (.ready p frozen q msg)) credit after l last z balance final closed) :
+      HostRun c maker host (fuel+1) state a credit prv l last z balance final closed
+
+def completes (fuel : ℕ) (state : S) :=
+  ∃ l last y left final closed, HostRun c maker host fuel state z b st l last y left final closed
+
+theorem clientCase (state : S) (op : ClientAction S) (known : c.consistent z) :
+    op = .halt ∨ ClientClosed c z b op ∨ ∃ e more y rem, ClientCall c z b op e more y rem := by
+  obtain ⟨_,_,_,_,_,h⟩ := ClientRun.existsRun c z b (fun _ : S => op) 1
+    state known
+  cases h with
+  | halt done => exact .inl done
+  | close stop => exact .inr (.inl stop)
+  | cons call _ => exact .inr (.inr ⟨_,_,_,_,call⟩)
+
+end
+end v13_kernel

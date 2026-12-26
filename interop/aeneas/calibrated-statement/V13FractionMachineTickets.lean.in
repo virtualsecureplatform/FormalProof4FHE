@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+theorem ScheduledRun.capped (retry : U64) (known : c.consistent a)
+    (h : Running) :
+    ScheduledRun key prog c (limited maker) fuel state a b (tickets c.small (tried a) retry prv)
+      history last y rem (tickets c.small (tried y) retry final) closed := by
+  induction h with
+  | pause => exact .pause ..
+  | quiet stop => exact .quiet stop
+  | close first chosen endRun => exact .close first chosen endRun
+  | paid first chosen call _ ih =>
+    have more := ih (ClientCall.keeps c _ _ _ known call)
+    rw [triedUnchanged c (ClientCall.sameVerifiers c _ _ _ known call)] at more
+    exact .paid first chosen call more
+  | skip first chosen no _ ih => exact .skip first chosen no (ih known)
+  | @prepare _ _ a _ _ _ _ j p job q msg _ _ _ _ _ _ _ _ first chosen index prep made _ ih =>
+    have more := ih (Preparation.install c _ _ _ _ _ _ prep known).1
+    have fresh : tried a j = false := by rw [tried,prep.waiting]; rfl
+    have eq : tried (Function.update a j (.ready p job q msg)) =
+        Function.update (tried a) j true := by
+      funext k
+      by_cases e : k = j
+      · subst k
+        rw [tried,Function.update_self,Function.update_self]
+        rfl
+      · rw [tried,Function.update_of_ne e,Function.update_of_ne e]
+        rfl
+    rw [eq] at more
+    exact .prepare first chosen index prep
+      (ticketFirst c.small (tried a) j (c.id j) (c.idVal j) maker _ _ _ retry _ _ _ fresh made)
+      more
+
+end
+end v13_kernel

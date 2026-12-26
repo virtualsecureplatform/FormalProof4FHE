@@ -58,6 +58,8 @@ namespace Pivot
 local notation "Ranking" => Edge k ≃ Fin (Fintype.card (Edge k))
 variable (j : Edge k) (π : Edge k ≃ Fin (Fintype.card (Edge k)))
 
+attribute [local irreducible] score visible trimGap stepTolerance
+
 theorem public_obstruction (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop, ∃ (j : Edge i)
       (f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool),
@@ -72,7 +74,8 @@ theorem public_obstruction (hl : Hard dimension) (hn : ¬Circular) :
   have hp : 0 < Fintype.card (Edge i) := Fintype.card_pos_iff.mpr ⟨l⟩
   have hx := public_sum i l σ g (coarseUnit i) (rootRadius i)
   have hy := hb l g hg σ
-  rw [div_lt_iff₀ (by positivity)]
+  have hp' : (0 : ℝ) < Fintype.card (Edge i) := Nat.cast_pos.mpr hp
+  rw [div_lt_iff₀ (mul_pos (by norm_num) hp')]
   linarith only [hx,hy,hh]
 
 def PublicStable : Prop :=

@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open batch_client (BatchState Phase)
+open batch_client renaming Position → BatchPosition
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer)
+noncomputable section
+
+
+variable {E : Type} {endpoint : clock.Endpoint E PacketWords} {d next : E}
+    {s t : BatchState} {key : Trusted} {pos : BatchPosition} {u : PayloadStep}
+    {req : clock.Request BatchPosition} {fuel : ℕ} {r used : Ticks}
+    {reply : Option BatchState} {events : List PayloadStep}
+    (Q : Type) (inspect : Q → Trusted → BatchState)
+local notation "client" => liftInstruction (batchDecode Q) inspect
+
+/-- Reserve the variable part of one submission while its result is
+pending. Includes the output, each inspected path length, the whole
+framing prefix and one full structural encoding, even on early exit. -/
+def batchPending (state : BatchState) : ℕ :=
+  match state.phase with
+  | .Submit msg =>
+    8*729 + msg.proof.body.proof.first_path.paths.val.length +
+      msg.proof.prefix.val.length + (fieldsBytes msg.proof).length
+  | _ => 0
+
+/-- Pair reads in the two decoding branches, and the registration
+scan. The unit for the decode itself is included by the clock. -/
+def batchInspect (state : BatchState) : ℕ :=
+  match state.phase with
+  | .Register => if state.«at».rest.val.length < 11664 then 0 else 8*1458+1458
+  | .Submit _ => 8*1458 + batchPending state
+  | _ => 0
+
+theorem batchInspectLe (state : BatchState) :
+    batchInspect state ≤ 13122 + batchPending state := by
+  unfold batchInspect
+  cases state.phase <;> simp only
+  · split <;> omega
+  all_goals omega
+
+theorem batchAdvancePending (p : BatchPosition) :
+    batchPending (batchAdvance p) = 0 := by
+  unfold batchAdvance
+  split <;> rfl
+
+theorem batchPreparedPending {value : Option WireRequest}
+    (counted : preparedPayload value ≠ none) :
+    batchPending (batchResume.prepared pos value) ≤
+      3 * (preparedPayload value).getD 0 := by
+  cases value with
+  | none => exact Nat.zero_le _
+  | some msg =>
+    simp only [preparedPayload,proofPayload] at counted ⊢
+    split at counted
+    · rename_i fits
+      split <;> [skip; contradiction]
+      simp only [Option.getD_some,batchResume,batchStep,batchPending]
+      rw [payloadBytes]
+      unfold countedBody countedBase
+      omega
+    contradiction
+end
+end v13_kernel

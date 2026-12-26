@@ -1,0 +1,48 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirHonestSiblings (Shape Layer)
+open WhirNativeFractionPath (pathBound)
+open WhirNativeFractionSentShape (Usable copies)
+noncomputable section
+
+variable {A : Type} {data actual pre : Vec A} {i : Usize} {ids : Ids} {xs : List Usize}
+    {v : A} {T depth : Usize} {draws : Array Usize T} {ps : NodePlan}
+    {w : World} {short : depth.val ≤ 15} {cp : core.marker.Copy A}
+    {cells : ℕ → A} {leaves : Layer} {nodes : AuthLayer}
+
+
+open WhirNativeFractionSentShape (BaseCount ExtCount)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+open WhirOtp (Memory)
+variable {be : Row → FFTBackend} {banks : Rows} {mf : MaskFFT} {m : Memory}
+    {W : Usize} {k h d : ℕ} {tag : U8} {fit : d ≤ h+k} {bits : h+k ≤ 20}
+    {slot : W.val = 2^k} {a : ℕ → WhirGoldFour.K} {raw : body.Proof}
+
+theorem returnedBase {out : body.Base} (many : 0 < T.val) (few : T.val ≤ 106)
+    (run : emitBasePaths w be banks mf m draws = ok out) :
+    ∃ js, Usable 15 T.val js ∧ BaseCount (baseRep.read out) js := by
+  unfold emitBasePaths at run
+  obtain ⟨⟨ids,ps⟩,setup,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨r0,a0⟩,p0,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨r1,a1⟩,p1,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨r2,a2⟩,p2,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨r3,a3⟩,p3,run⟩ := (returnedBind ..).mp run
+  obtain ⟨⟨ms,md⟩,q,run⟩ := (returnedBind ..).mp run
+  cases run
+  unfold rowOpeningAt at p0 p1 p2 p3
+  unfold maskBlocks at q
+  obtain ⟨valid,h0,n0⟩ := returnedRead many few setup p0
+  obtain ⟨_,h1,n1⟩ := returnedRead many few setup p1
+  obtain ⟨_,h2,n2⟩ := returnedRead many few setup p2
+  obtain ⟨_,h3,n3⟩ := returnedRead many few setup p3
+  obtain ⟨_,hm,nm⟩ := returnedRead many few setup q
+  refine ⟨_,valid,returnedBaseCount _ _ _ _ ?_ hm ?_ nm⟩
+  · intro i
+    fin_cases i <;> assumption
+  intro i
+  fin_cases i <;> assumption
+end
+end v13_kernel

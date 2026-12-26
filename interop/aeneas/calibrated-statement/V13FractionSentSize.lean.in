@@ -1,0 +1,29 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirNativeFractionSentShape (BaseCount ExtCount payload room Usable)
+open WhirProofLoop (Proof)
+open WhirProofRounds (Queries)
+
+theorem payloadExact (p : Proof) {a b c d : List ℕ} (v : BaseCount p.firstPath a)
+    (w : ExtCount p.secondPath 13 b) (x : ExtCount p.thirdPath 12 c)
+    (y : ExtCount p.final.opening 13 d) :
+    variableBytes p = WhirNativeFractionSentShape.payload a b c d := by
+  simp only [variableBytes,v.rows,v.masks,v.paths,v.concat,v.single,w.blocks,w.path,
+    x.blocks,x.path,y.blocks,y.path,WhirNativeFractionSentShape.payload]
+  omega
+
+theorem usedQueries {h t : Usize} {data : Array Usize t} {q : Queries} {v p}
+    (order : OpeningOrder h data q v p) : Usable h.val t.val q.unique :=
+  ⟨order.shape,order.leaves⟩
+
+end
+end v13_kernel

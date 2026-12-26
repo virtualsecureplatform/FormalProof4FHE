@@ -79,8 +79,9 @@ theorem totalCharge_le_work (privateData : ClosedByteMachine.Tape → Input) (wo
   calc
     _ ≤ ∑' fuel : ℕ, ((17 : ENNReal)/2^141) *
         (tickCost code publicData (OracleProgram.run (take code publicData tape fuel (initialise code privateData)) world).run.1 : ENNReal) := by
-      apply ENNReal.tsum_le_tsum
+      apply tsum_le_tsum
       intro fuel
+      dsimp only
       rw [history_run]
       exact risk_le_cost code publicData tape dummy ctx primitive role tables scalarMessage block blowup constructed compatible _ _
     _ = ((17 : ENNReal)/2^141) * ∑' fuel : ℕ,
@@ -148,7 +149,7 @@ theorem lifetime_le_charge (profile : Digest) (privateData : ClosedByteMachine.T
         (history code publicData tape privateData fuel world).run world} := measure_iUnion_le _
     _ ≤ ∑' fuel : ℕ, ∫⁻ world, risk code publicData tape dummy ctx primitive role
         (history code publicData tape privateData fuel world).run ∂law :=
-      ENNReal.tsum_le_tsum (averaged_event code publicData tape dummy ctx primitive role tables scalarMessage block blowup
+      tsum_le_tsum (averaged_event code publicData tape dummy ctx primitive role tables scalarMessage block blowup
         constructed compatible profile privateData)
     _ = _ := (lintegral_tsum (fun fuel =>
       (OracleExecutionLaw.score_measurable (history_replay code publicData tape privateData fuel)

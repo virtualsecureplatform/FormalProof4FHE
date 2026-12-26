@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory pad Terms block scaled joined)
+open WhirStageWeights (Fits usable fits_block fits_scaled fits_append)
+open WhirNativeFractionLedger (limb topRow layerRow topPart layerPart branch column)
+open WhirLookupRegistration (Setup)
+open WhirLookupLayout (slots)
+open WhirTopFraction (Row)
+open WhirGkrLayout (Chain Index point eqValue)
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+
+def ledgerJumpBody := fun (v : Four × I32) =>
+  lanes.ledger.switching_start_loop.body v.1 v.2
+
+theorem ledgerJump (z : K) :
+    lanes.ledger.switching_start (bankCell z) = ok (bankCell (z^(2^18+1))) ∧
+    WriterLoop ledgerJumpBody (bankCell z,0#i32) (bankCell (z^(2^18))) 18 := by
+  have aux (r n : ℕ) (i : I32) (pos : i.val = n) (sum : n+r = 18) :
+      WriterLoop ledgerJumpBody (bankCell (z^(2^n)),i) (bankCell (z^(2^18))) r := by
+    induction r generalizing i n with
+    | zero =>
+      have eq : n = 18 := by omega
+      have stop : ¬ i < 18#i32 := by change ¬ i.val < 18; omega
+      apply WriterLoop.stop
+      simp only [ledgerJumpBody,lanes.ledger.switching_start_loop.body,stop,ite_false,eq]
+    | succ r ih =>
+      have test : i < 18#i32 := by change i.val < 18; omega
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+        (I32.add_spec (x := i) (y := 1#i32) (by scalar_tac) (by scalar_tac))
+      change j.val = i.val+1 at vj
+      refine .more ?_ (ih (n+1) j (by omega) (by omega))
+      have sq : z^(2^n) * z^(2^n) = z^(2^(n+1)) := by
+        rw [← pow_two,← pow_mul,Nat.pow_succ]
+      simp only [ledgerJumpBody,lanes.ledger.switching_start_loop.body,test,ite_true,
+        ledgerTimes,bind_tc_ok,sq,ej]
+  have p := aux 18 0 0#i32 rfl rfl
+  rw [Nat.pow_zero,pow_one] at p
+  have e : lanes.ledger.switching_start_loop (bankCell z) 0#i32 = ok (bankCell (z^(2^18))) :=
+    p.run
+  exact ⟨by rw [lanes.ledger.switching_start,e,bind_tc_ok,ledgerTimes,pow_succ z (2^18)],p⟩
+
+end
+end v13_kernel

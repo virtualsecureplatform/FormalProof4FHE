@@ -1,0 +1,69 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+variable {A B C : Type} {lo mid hi : U8} {q₀ q₁ q₂ : Searches}
+    {l r : SearchCalls}
+local notation "Replay" => SearchReplay (WhirDriver.challenge e) (WhirDriver.fork e)
+  (WhirDriver.domain e)
+
+
+variable {M : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B)) (a : A)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+local notation "Protected" => guardedDriver w tmp dst initial publish
+open WithSearches (follow fromValue simple carry)
+
+def WithSearches.eraseTo (observed : WithSearches e lo hi A)
+    (plain : Result (Option A)) (agrees : observed.run = plain) : WithSearches e lo hi A where
+  run := plain
+  trace := observed.trace
+  valid := fun {_} ran => observed.valid (agrees.trans ran)
+
+def inspectFirst (point : SharedColumn × PackedPoint 2) :
+    WithSearches Engine 4#u8 3#u8 (SharedColumn × PackedNonce 2) :=
+  WithSearches.eraseTo Engine (carry Engine (inspectNonce Engine 4#u8 3#u8 rfl) point)
+    (carryPacked (guardedNonce Engine 4#u8 3#u8) point)
+    (WithSearches.carryRun Engine _ _ (inspectNonceRun Engine rfl) point)
+
+def inspectTwo (first : SharedColumn × FirstLive) :
+    WithSearches Engine 3#u8 1#u8 (SharedColumn × RetainedShifts) :=
+  WithSearches.eraseTo Engine (carry Engine (inspectRemaining Engine w) first)
+    (carryPacked (guardedRemaining Engine w) first)
+    (WithSearches.carryRun Engine _ _ (inspectRemainingRun Engine w) first)
+
+def inspectLast (v : SharedColumn × RetainedShifts) :
+    WithSearches Engine 1#u8 0#u8 FinishedProof :=
+  WithSearches.eraseTo Engine (carry Engine (inspectFinish Engine) v)
+    (carryPacked (guardedFinish Engine) v)
+    (WithSearches.carryRun Engine _ _ (inspectFinishRun Engine) v)
+
+end
+end v13_kernel

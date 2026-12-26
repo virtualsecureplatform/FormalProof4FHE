@@ -1,0 +1,35 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+def Admitted (expected : OutputWords) (prior : Slice U8)
+    (out : OutputWords) (s : Slice U8) (b : body.Body) :=
+  s.val.length ≤ 532009 ∧ expected = out ∧ octets s.val = registeredWire prior b
+
+/-- The actual preflight compares all output words and installed prefix bytes.
+Only a single complete transfer at or below the profile limit is admitted. -/
+theorem wireResponse (expected : OutputWords) (prior : Slice U8) (out : OutputWords)
+    (s : Slice U8) :
+    Recognizes (transport.response expected prior out s) (Admitted expected prior out s) := by
+  by_cases len : s.val.length ≤ 532009
+  · have good : ¬ Slice.len s > 532009#usize := Nat.not_lt.mpr len
+    simp only [transport.response,ite_eq_right good,whirOutputExact,bind_tc_ok]
+    by_cases eq : expected = out
+    · simp only [flagYes eq,ite_true]
+      change Recognizes (readTransfer prior s) _
+      apply (wireFramed prior s).congr
+      exact fun _ => ⟨fun h => ⟨len,eq,h⟩,fun h => h.2.2⟩
+    · simp only [flagNo eq,Bool.false_eq_true,↓reduceIte]
+      exact Recognizes.no (fun _ h => eq h.2.1)
+  · have bad : Slice.len s > 532009#usize := Nat.lt_of_not_ge len
+    simp only [transport.response,ite_eq_left bad]
+    exact Recognizes.no (fun _ h => len h.1)
+
+end
+end v13_kernel

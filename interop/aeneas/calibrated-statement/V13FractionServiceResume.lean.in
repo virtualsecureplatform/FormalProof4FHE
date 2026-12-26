@@ -1,0 +1,90 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type} (client : S → NextCommand S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (SessionEvent n)} {closed : Bool}
+local notation "Play" => Dialogue c client fuel state a balance l last y rem closed
+
+theorem Dialogue.afterClose (h : Play) (ended : closed = true) (extra : ℕ) :
+    Dialogue c client (fuel+extra) state a balance l last y rem true := by
+  induction h with
+  | pause | halt => cases ended
+  | close failed => rw [Nat.succ_add]; exact .close failed
+  | cons call _ ih => rw [Nat.succ_add]; exact .cons call (ih ended)
+
+theorem Dialogue.resume (h : Play) (openSession : closed = false)
+    {extra : ℕ} {tail : List (SessionEvent n)} {u : S} {w : Sessions n}
+    {left : U128} {stop : Bool}
+    (more : Dialogue c client extra last y rem tail u w left stop) :
+    Dialogue c client (fuel+extra) state a balance (l++tail) u w left stop := by
+  induction h with
+  | pause => rw [Nat.zero_add,List.nil_append]; exact more
+  | halt h =>
+    rw [Nat.succ_add,List.nil_append]
+    cases more with
+    | pause | halt => exact .halt h
+    | close no => exact (Disconnected.notHalt _ _ _ _ no h).elim
+    | cons call => exact (RemoteCall.notHalt _ _ _ _ call h).elim
+  | close => cases openSession
+  | cons call _ ih =>
+    rw [Nat.succ_add,List.cons_append]
+    exact .cons call (ih openSession more)
+
+include hj in
+theorem Dialogue.replayReady (h : Play) (known : c.consistent a)
+    (p : Pair) (f : FrozenJob) (q : PlanMessage) (code : body.Fields)
+    (present : a i = .ready p f q code) (openSession : closed = false)
+    (funds : U128.checked_sub rem 110580000000001#u128 = some r) :
+    dispatch (c.backend y) c.trusted rem (image c.small (c.slots y)) j s
+      (.Submit (c.published p code)) = ok (some (.Decision true),r,image c.small (c.slots y)) := by
+  obtain ⟨live,keep,_⟩ := Dialogue.secure c client h known
+  exact (c.replay y i j hj rem r s p f q code live (keep i p f q code present) funds).1
+
+end
+end v13_kernel

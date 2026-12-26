@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open WhirGoldFour (K)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile aux)
+open WhirForkExecution (Check next scalar)
+open WhirSharedPath (suffix)
+open WhirSharedSumcheck (etaTag)
+open WhirInstanceFrame (sigma)
+open WhirGroupSlots (Table)
+open WhirForkCache (commits)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {D S : Type} {ops : LiveXof D S} {fork : ForkOracle D} {sha : ChallengeOracle D}
+    {domain : D} {w : World}
+    (access : ForkSpec fork domain (shared w)) (spec : StreamSpec ops domain (shared w))
+    {desc : Array U8 1158#usize} (layout : octets desc.val = scalarPrefix)
+    (v : Vec U8) (f : ForkFinish) (frames : ForkFrames) (bl dr : Four) (b : body.Body)
+    (u : BatchedFork) (x : WhirBatch) (c : QuadCells) (vals : Square)
+local notation "Expected" => orderedRoots f
+local notation "Root" => body.Body.root b
+local notation "Mask" => body.Body.mask b
+local notation "Inst" => framedInstance (finishParent f) vals (Representation.read hashRep Root) Mask
+local notation "Exec" => whir_instance ops whirMatrix domain () desc f x b c bl dr
+local notation "Pre" => BatchedFork.post u ++ suffix Inst
+
+def rawEta : Check (Input × K) :=
+  scalar profile 9 etaTag Pre
+
+include spec layout in
+theorem rawEtaAligned (known : BatchRead b x u) :
+    Aligned w (rawEta f b u vals)
+      (instance_eta ops domain x.post desc 9#usize f vals Root Mask)
+      (ScalarRead 41668) (scalarCap (39406+937)) := by
+  obtain ⟨pre,out,ls,run,req,len,path⟩ := instanceDraw (finishParent f) f spec desc layout
+    9#usize profile x.post vals (hashRep.read Root) Mask (finishParentMatch f)
+    (by rw [known.size]; scalar_tac) (by change 34+8*9 ≤ _; scalar_tac)
+  rw [knownHash] at run
+  have a := alignedScalar run path
+  rw [req,known.post,len,known.size,show etaTag.length = 29 by decide +kernel] at a
+  exact a
+
+structure RawReady (y : WhirReady) (t : Input × K) : Prop where
+  eta : y.eta = bankCell t.2
+  post : octets y.post.val = t.1
+  len : y.post.val.length = 41668
+  trials : y.trials.val ≤ 243
+  initial : y.sigma = bankCell (sigma (Inst).claims (Inst).maskClaim t.2)
+end
+end v13_kernel

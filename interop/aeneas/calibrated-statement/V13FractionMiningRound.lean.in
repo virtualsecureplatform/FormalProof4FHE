@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+open mining (Searches)
+open InputIndexedOracle (Input)
+open WhirSharedSumcheck (State)
+
+theorem guardedRoundsExact (f : RetainedFinal) :
+    GuardedRounds e w src f ↔ ThroughRounds e w src f ∧ AllSearchesFit f := by
+  simp only [GuardedRounds,ThroughRounds,guardedNonceExact e 4#u8 3#u8 rfl,
+    guardedRemainingExact,guardedFinishExact]
+  constructor
+  · rintro ⟨ch,rt,p,n,r,s,t,checks,tree,point,⟨get,room⟩,draw,shift,⟨next,two,three⟩,last,endAt⟩
+    have one := (shiftFitsExact e shape1 p n r s get draw shift).mpr room
+    have a := finishKeeps e t f last
+    have b := firstKeeps e w s t next
+    exact ⟨⟨ch,rt,p,n,r,s,t,checks,tree,point,get,draw,shift,next,last⟩,
+      by rwa [a,b],by rwa [a],by rwa [a],endAt⟩
+  rintro ⟨⟨ch,rt,p,n,r,s,t,checks,tree,point,get,draw,shift,next,last⟩,one,two,three,endAt⟩
+  have a := finishKeeps e t f last
+  have b := firstKeeps e w s t next
+  rw [a,b] at one
+  rw [a] at two three
+  exact ⟨ch,rt,p,n,r,s,t,checks,tree,point,
+    ⟨get,(shiftFitsExact e shape1 p n r s get draw shift).mp one⟩,draw,shift,
+    ⟨next,two,three⟩,last,endAt⟩
+
+end
+end v13_kernel

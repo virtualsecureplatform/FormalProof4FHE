@@ -91,7 +91,7 @@ theorem comparisonTable_values (radix limb : ℕ) :
 private theorem loop_enough (radix : ℕ) (large : 2 ≤ radix) (value : ℕ) :
     value < radix ^ NativeGoldPbsDigits.loop radix large value := by
   induction value using Nat.strong_induction_on with
-  | h value ih =>
+  | ind value ih =>
     cases value with
     | zero => simp [NativeGoldPbsDigits.loop]
     | succ value =>
@@ -10533,7 +10533,7 @@ theorem babyBearExtractionAgreement_le_charge {A Factor Term : Type} [Fintype Te
   change law (⋃ position, event position) ≤ ∫⁻ world,
     ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law
   rw [lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable
 
@@ -16397,7 +16397,7 @@ theorem wrongDigit_le_shared_add_three_linear
       (stopped stage) budget (fun _ _ member => member.2) (fun _ _ member => member.1.receipt)
       (fun _ _ member => member.1.roots)
   have stoppedBound : law (⋃ stage, ⋃ position, stopped stage position) ≤ (3 * (1 / (2 : ENNReal)^184)) * work := by
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum perStage).trans ?_)
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum perStage).trans ?_)
     simp [tsum_fintype, Finset.sum_const, nsmul_eq_mul, mul_assoc]
   have included : wrongDigit ⊆ SharedRadixFailures ambient profile dummy comparisonAlgebra ∪
       ⋃ stage, ⋃ position, stopped stage position := by
@@ -16599,7 +16599,7 @@ theorem radixCompression_le_first_read_charge {A : Type} (program : Program A)
   change law (⋃ position, event position) ≤ ∫⁻ world,
     ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law
   rw [lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable
 
@@ -18352,7 +18352,7 @@ theorem babyBearAccumulatorEventProfile_le_observations {A : Type} (ambient : Pr
       exact ⟨otherWitness, otherProfile.trans (profileSame.trans profileEq.symm)⟩
     · exact (FactorPosteriorMismatch.conditional_mono replay world (fun other => other ∈ event position)
         (fun _ => False) (fun other same hit => attained ⟨other, same, hit⟩)).trans (by simp)
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum perPosition).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum perPosition).trans ?_)
   rw [← lintegral_tsum]
   · apply lintegral_mono
     intro world
@@ -21288,7 +21288,7 @@ theorem babyBearNttCompressionEventProfile_le_observations {A : Type} (ambient :
       exact ⟨otherWitness, otherProfile.trans (profileSame.trans profileEq.symm)⟩
     · exact (FactorPosteriorMismatch.conditional_mono replay world (fun other => other ∈ event position)
         (fun _ => False) (fun other same hit => attained ⟨other, same, hit⟩)).trans (by simp)
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum perPosition).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum perPosition).trans ?_)
   rw [← lintegral_tsum]
   · apply lintegral_mono
     intro world
@@ -21417,7 +21417,7 @@ theorem babyBearNttRowMissProfile_le_observations {A : Type} (ambient : Program 
         exact passed
     · exact (FactorPosteriorMismatch.conditional_mono replay world (fun other => other ∈ event position)
         (fun _ => False) (fun other same hit => attained ⟨other, same, hit⟩)).trans (by simp)
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum perPosition).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum perPosition).trans ?_)
   rw [← lintegral_tsum]
   · apply lintegral_mono
     intro world
@@ -21809,7 +21809,7 @@ theorem babyBearBlindRotationNttRowMissProfile_le_observations {A : Type} (ambie
         exact passed
     · exact (FactorPosteriorMismatch.conditional_mono replay world (fun other => other ∈ event position)
         (fun _ => False) (fun other same hit => attained ⟨other, same, hit⟩)).trans (by simp)
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum perPosition).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum perPosition).trans ?_)
   rw [← lintegral_tsum]
   · apply lintegral_mono
     intro world
@@ -22342,7 +22342,7 @@ theorem babyBearBlindRotationNttCompressionEventProfile_le_observations {A : Typ
       exact ⟨otherWitness, otherProfile.trans (profileSame.trans profileEq.symm)⟩
     · exact (FactorPosteriorMismatch.conditional_mono replay world (fun other => other ∈ event position)
         (fun _ => False) (fun other same hit => attained ⟨other, same, hit⟩)).trans (by simp)
-  refine (measure_iUnion_le event).trans ((ENNReal.tsum_le_tsum perPosition).trans ?_)
+  refine (measure_iUnion_le event).trans ((tsum_le_tsum perPosition).trans ?_)
   rw [← lintegral_tsum]
   · apply lintegral_mono
     intro world
@@ -24971,7 +24971,7 @@ theorem babyBearPbsHadamardAgreement_le_charge {A : Type}
   change law (⋃ position, event position) ≤ ∫⁻ world,
     ∑' position : ℕ, score (OracleProgram.runPrefix position program world).run ∂law
   rw [lintegral_tsum]
-  · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+  · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
   · intro position
     exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position program) score).aemeasurable
 
@@ -30177,7 +30177,7 @@ theorem babyBearMonomialArithmeticFailure_le_observations {A : Type} (ambient : 
     _ = law (⋃ position, event position) := rfl
     _ ≤ ∫⁻ world, ∑' position : ℕ, score (OracleProgram.runPrefix position ambient world).run ∂law := by
       rw [lintegral_tsum]
-      · exact (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum perPosition)
+      · exact (measure_iUnion_le _).trans (tsum_le_tsum perPosition)
       · intro position
         exact (OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay position ambient) score).aemeasurable
     _ ≤ _ := by
@@ -35523,7 +35523,7 @@ theorem babyBearNttArithmeticFailure_le_observations {A : Type} (ambient : Progr
   have allCompression :
       law (⋃ (index : Fin 7), ⋃ position, babyBearNttCompressionEventAt ambient profile dummy (compressionRoots index) transform index position) ≤
         (7 * (1 / (2 : ENNReal)^216)) * work := by
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum compressed).trans ?_)
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum compressed).trans ?_)
     simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
       Nat.cast_ofNat, mul_assoc, le_refl]
   have row := (babyBearNttRowMiss_le_observations ambient profile dummy rowRoots transform).trans_eq (scale _)
@@ -35570,7 +35570,7 @@ theorem babyBearBlindRotationNttArithmeticFailure_le_observations {A : Type} (am
   have allCompression :
       law (⋃ (index : Fin 7), ⋃ position, babyBearBlindRotationNttCompressionEventAt ambient profile dummy (compressionRoots index) transform index position) ≤
         (7 * (1 / (2 : ENNReal)^216)) * work := by
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum compressed).trans ?_)
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum compressed).trans ?_)
     simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
       Nat.cast_ofNat, mul_assoc, le_refl]
   have row := (babyBearBlindRotationNttRowMiss_le_observations ambient profile dummy rowRoots transform).trans_eq (scale _)
@@ -35807,7 +35807,7 @@ theorem babyBearHadamardNttFailures_le_work (work : ENNReal) (hadamard : Set Wor
   have count : Fintype.card (Fin (canonicalRadixDigitCount 5 (by decide) + 1)) = 8 := by
     rw [Fintype.card_fin, canonicalRadixDigitCount_five]
   have allNtt : law (⋃ slot, ntt slot) ≤ (8 * (1 / (2 : ENNReal)^137)) * work := by
-    refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum nttBound).trans ?_)
+    refine (measure_iUnion_le _).trans ((tsum_le_tsum nttBound).trans ?_)
     simp only [tsum_fintype, Finset.sum_const, Finset.card_univ, count, nsmul_eq_mul, Nat.cast_ofNat, mul_assoc, le_refl]
   have rateNN : (1 / (2 : NNReal)^134) + 8 * (1 / 2^137) ≤ 1 / 2^133 := by
     apply NNReal.coe_le_coe.mp

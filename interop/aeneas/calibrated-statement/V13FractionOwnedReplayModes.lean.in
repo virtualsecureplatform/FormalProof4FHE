@@ -1,0 +1,39 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (u : R) (start : Fin n → R)
+    (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (key : WhirHonestNativePublic.Trusted) (prog : ServiceMachine S) (b : U128) (seq : Fin n → Salt) (fuel : ℕ) (state : S)
+    (total : ∀ s, ∃ x t, m.word s = ok (x,t))
+local notation "Serial" => ServiceConfig.straight c tmp dst m
+local notation "Indexed" => ServiceConfig.indexedMaker c tmp dst m
+local notation "Initial" => rngBank (ServiceConfig.small c) start
+
+local notation "Schedule" => serviceSchedule key prog
+include total in
+theorem ServiceConfig.serialOwners
+    (h : c.pricedSerial tmp dst m u key prog b seq fuel state) :
+    MachineOwners key prog c Serial seq tmp dst m (fun _ => ()) (fun _ => none)
+      (fun _ => u) (fun f => f ()) b u fuel state := by
+  obtain ⟨s,l,last,y,r,v,h,w,t,k,rest,bill,path,words,machine,caps⟩ := h
+  exact machine.owned key prog c Serial s seq rest bill tmp dst m _ _ _ _
+    (sharedInvoicing c s seq tmp dst m total S u)
+
+include total in
+theorem ServiceConfig.indexedOwners
+    (h : c.pricedIndexed tmp dst m start traces out key prog b seq fuel state) :
+    MachineOwners key prog c Indexed seq tmp dst m (fun i => i) streamCount
+      start (rngBank c.small) b Initial fuel state := by
+  obtain ⟨_,s,l,last,y,r,h,w,t,k,rest,bill,path,words,machine,caps⟩ := h
+  exact machine.owned key prog c Indexed s seq rest bill tmp dst m _ _ _ _
+    (bankInvoicing c s seq tmp dst m total S start)
+end
+end v13_kernel

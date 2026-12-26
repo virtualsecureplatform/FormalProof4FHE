@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirHonestTree (digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Profile (config)
+noncomputable section
+
+variable {D : Type} {ops : ForkOracle D} {domain : D} {w : World}
+    (access : ForkSpec ops domain w)
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirMultiProof (Raw raw)
+open WhirHonestSiblings (Layer)
+variable {T : Type} {words : merkle.Word T} {rows width : ℕ}
+
+open WhirHonestNativeResult (accumulator)
+open WhirConcreteV13ClassicalRandom (Family)
+open WhirConcreteV13ClassicalDomain renaming Raw → Sample
+open WhirConcreteV13Key (Coins)
+variable {n : ℕ} (c : ServiceConfig n) (fft : FFTDispatch) (i : Fin n) (p : Pair)
+
+local notation "KeyTape" => tape (Prod.snd (ServiceConfig.x c)) Domain.Key
+local notation "Fresh" => Domain.Setup (ServiceConfig.id c i)
+  (saltBytes (Prod.fst (ServiceConfig.slot c i)))
+local notation "JobTape" => tape (Prod.snd (ServiceConfig.x c)) Fresh
+local notation "T" => ServiceConfig.trusted c
+local notation "Last" => accumulator T (Prod.fst p) (Prod.snd p)
+
+
+def ServiceConfig.treeTape : Tree → World
+  | .Blind | .Switch => KeyTape
+  | .Witness | .Flags | .Coefficients | .Borrows => JobTape
+
+/-- One PBS evaluation supplies all four registration trees. The key
+    trees use only their own tape and the stored public key. -/
+structure ServiceConfig.PacketBuild (buf : List SavedRound) : Prop where
+  trace : blind_rounds (recorder c.built c.cpu) (c.trusted.key,p)
+    (startAcc (p.1.body + p.2.body),[]) = ok (Last,buf)
+  roots : ∀ k, TransformedTree fft k (treeValues c.built c.cpu T Last buf k)
+    gameFork gamePrefix (c.treeTape i k) (treeContext k) (trees T p (c.treeTape i k) k)
+  binding : JobWork gameFork JobTape T p JobTape
+  packet : ∀ db, (boundRegistry c.x.2 c.ha c.hg c.small db).packet_for T Fresh p = ok (c.packetAt i p)
+
+theorem ServiceConfig.packetBuilt : ∃ buf, c.PacketBuild fft i p buf := by
+  obtain ⟨buf,run,exactRoots⟩ := allTreesExact c.built c.cpu fft T p
+  refine ⟨buf,run,?_,(c.groupPacket (fun _ => none) i p).2,fun db => (c.groupPacket db i p).1⟩
+  intro k
+  rw [← exactRoots]
+  exact sixTreeBuilds (gameForkExact _) (gamePrefixExact _) c.built c.cpu fft T Last buf k
+
+/-- One key for all slot choices, including choices made after previous
+    openings, attempts, paid reads and verification outcomes. -/
+structure ServiceConfig.Commitments : Prop where
+  header : profile_contexts = ok (groupHeaders.lift,groupHeaders.plain)
+  setup : bindKey T gameFork KeyTape KeyTape = ok (some (publishedGroups T))
+  reusable : ∀ q, KeyWork gameFork KeyTape T q KeyTape
+  slots : ∀ index pair, ∃ buf, c.PacketBuild fft index pair buf
+  call : c.boundInvoke = c.invoke
+
+theorem ServiceConfig.commitments (a : Coins)
+    (setup : c.trusted = WhirConcreteV13Setup.setup a (WhirMultiDomains.tapes c.x.2).1) :
+    c.Commitments fft := by
+  obtain ⟨run,repeatAt⟩ := c.groupKey a setup
+  exact ⟨groupHeaderBytes,run,repeatAt,c.packetBuilt fft,c.boundInvokeExact⟩
+
+theorem modelCommitments {S Ω : Type} (fit : n ≤ 2^64) (small : n ≤ Usize.max)
+    (F : Family n Ω S) (x : Ω × Sample n) : (modelService fit small F x).Commitments fft :=
+  ServiceConfig.commitments _ fft (F.key x.1) rfl
+
+end
+end v13_kernel

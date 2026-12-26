@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Account Installer Capped)
+open retry (RetryLimit)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+noncomputable section
+
+variable {n : ℕ} {T S H L : Type} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (cap : U64)
+    (op : HostAction S) (fuel : ℕ) (state : S)
+    (mem : HostMemory (Capped T)) (initial : T) (entropy : List Bytes32)
+    (balance : U128) (width : Usize)
+
+local notation "Storage" => HostMemory (T × Option RetryLimit)
+local notation "Initial" => tickets (ServiceConfig.small c) (fun _ => false) cap initial
+
+variable (policy : Option U64) (live : HostMemory T)
+
+def ServiceConfig.registeredStart : Result Storage := do
+  let (entries,retries) ← retry.initialize LocalJob width policy
+  let (records,account) ← control.start Pair Packet width balance
+  ok ⟨⟨account,records.deref,entropy⟩,entries.deref,(initial,retries)⟩
+
+def ServiceConfig.registeredBegin : Result (S × Storage) := do
+  let start ← ServiceConfig.registeredStart initial entropy balance width policy
+  c.savedHost ops maker host fuel state start
+
+theorem ServiceConfig.registeredLimited (slots : width.val = n) :
+    c.registeredBegin ops maker host fuel state initial entropy balance width (some cap) =
+      c.savedBegin ops maker host cap fuel state initial entropy balance width := by
+  simp only [registeredBegin,registeredStart,savedBegin,limitedCache _ width c.small cap slots,
+    openedRegistry width c.small _ _ balance slots,freshLimit cap width c.small slots,
+    serviceStart,bind_tc_ok]
+  rfl
+
+theorem ServiceConfig.registeredSteps (slots : width.val = n) :
+    ∀ V : Type, WriterLoop (control.vacant_loop.body (T := V) width)
+      (alloc.vec.Vec.with_capacity (Option V) width)
+      (fracVector (fun _ : Fin n => (none : Option V)) c.small) n :=
+  fun V => vacantCost V width c.small slots
+end
+end v13_kernel

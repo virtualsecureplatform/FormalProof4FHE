@@ -1,0 +1,40 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log Valid Allowed starts input absorbed blocks answers Traffic)
+open WhirHonestLoop (Run)
+open WhirSharedMachine (shared)
+open WhirNativeFractionFork (registered)
+noncomputable section
+
+open WhirLookupLayout (count slots)
+open WhirNativeTableLayout (rotationLength switchingLength)
+
+theorem fractionRotationCost :
+    fracDrawCount RotationSetup (count RotationSetup.keys) = 259 ∧
+      fracSpent RotationSetup 18 = 58636334 := by
+  obtain ⟨groups,entries⟩ := fractionRotationDimensions
+  have len : WhirLookupLayout.length RotationSetup.keys = 1534 := rotationLength
+  rw [fracDrawCount,fracSpent,groups,entries,len]
+  exact ⟨rfl,WhirNativeFractionWidths.rotation.1⟩
+
+theorem fractionSwitchingCost :
+    fracDrawCount SwitchingSetup (count SwitchingSetup.keys) = 88 ∧
+      fracSpent SwitchingSetup 25 = 6790411 := by
+  obtain ⟨groups,entries⟩ := fractionSwitchingDimensions
+  have len : WhirLookupLayout.length SwitchingSetup.keys = 255 := switchingLength
+  rw [fracDrawCount,fracSpent,groups,entries,len]
+  exact ⟨rfl,WhirNativeFractionWidths.switching.1⟩
+
+theorem fractionTotalCost {l r : Log} {i j : ℕ}
+    (a : FracUsage l (4 + 2*259) (58636334 + 8*i) (192 + 8*i + 64*259))
+    (b : FracUsage r (4 + 2*88) (6790411 + 8*j) (192 + 8*j + 64*88)) :
+    FracUsage (l ++ r) 702 (65426745 + 8*(i+j)) (22592 + 8*(i+j)) := by
+  have both := fractionUnion a b
+  convert both using 1 <;> omega
+
+end
+end v13_kernel

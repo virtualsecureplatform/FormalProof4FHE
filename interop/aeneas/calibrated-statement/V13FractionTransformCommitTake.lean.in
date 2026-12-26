@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open InputIndexedOracle (World)
+open lift_budget
+noncomputable section
+
+variable {H R : Type} (ops : xof.Sponge H R) (state : H)
+    {w : World} {dom : Domain} {spec : SpongeSpec ops w}
+    (backend : FFTBackend) (fft : MaskFFT)
+    {b k d t : ℕ} (shape : RoundShape b k d t) (depth : Usize)
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+def readBaseBuffer (a : AuxWords) :=
+  takeTree copyBase 15#usize (fromBaseWords ops state backend a)
+
+def readBaseMemory (a : Memory) :=
+  readBaseBuffer ops state backend (bankMemory a 32768#usize)
+
+def readMaskMemory (a : Memory) :=
+  takeTree copyMask 15#usize (fromMaskWords ops state fft (bankMemory a 131072#usize))
+
+def readFoldBuffer (p : PackedWords) (n : Usize) :=
+  takeTree (copyExt shape.W) depth (fromFoldWords ops state fft shape depth p n)
+
+theorem readBaseBufferExact (a : AuxWords) :
+    readBaseBuffer ops state backend a = takeBase ops state backend (unpackBank a) := by
+  rw [readBaseBuffer,fromBaseWordsExact ops state backend a (unpackBank a) (fun _ _ => rfl)]
+  rfl
+
+theorem readBaseMemoryExact (a : Memory) :
+    readBaseMemory ops state backend a = takeBase ops state backend a := by
+  rw [readBaseMemory,readBaseBuffer,fromBaseWordsExact ops state backend _ a
+    (packedBuffer a 32768#usize)]
+  rfl
+
+theorem readMaskMemoryExact (a : Memory) :
+    readMaskMemory ops state fft a = takeMask ops state fft a := by
+  rw [readMaskMemory,fromMaskWordsExact ops state fft _ a (packedBuffer a 131072#usize)]
+  rfl
+
+theorem readFoldBufferExact (p : PackedWords) (n : Usize) (size : n.val = 2^d)
+    (h : depth.val = shape.height) :
+    readFoldBuffer ops state fft shape depth p n =
+      takeFold ops state fft shape depth (foldedCells p) := by
+  rw [readFoldBuffer,fromFoldWordsExact ops state fft shape depth p n size h]
+  rfl
+end
+end v13_kernel

@@ -1,0 +1,42 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirSharedMachine (shared)
+variable (w : World) (tmp : ServiceScratch) (idx : U64) (salt : Bytes32)
+
+local notation "E" => gameDriver w (ServiceScratch.mask tmp)
+variable (dst : AuxWords) (out : OutputWords)
+
+def Drawn (c : RecordedClaims) (lin : Four) :=
+  ∃ receipt : LinearWords, startRecorded w tmp c.installed = ok (some (c,receipt)) ∧
+    receipt.2.1 = lin
+
+set_option maxRecDepth 4096 in
+theorem Drawn.seal {c : RecordedClaims} {lin : Four} (h : Drawn w tmp c lin) :
+    sealedJob w tmp c.installed out = sealDraw c lin out := by
+  obtain ⟨r,first,rfl⟩ := h
+  generalize ha : c.installed = a at first ⊢
+  simp [startRecorded,returnedBind,Option.exists,Prod.exists] at first
+  obtain ⟨child,fork,i,j,cols,pair,claims,post,z,used,sample,same⟩ := first
+  change ok _ = ok _ at same
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (Result.ok.inj same))
+  simp only [gameDriver] at fork sample
+  simp only [sealedJob,prepareVerifier,fork,shortInputs,cols,claims,
+    (shortPairRead pair).1,(shortPairRead pair).2,sample,bind_tc_ok]
+  rfl
+
+end
+end v13_kernel

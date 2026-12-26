@@ -1,0 +1,289 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open WhirSharedMachine (asDigest shared)
+open WhirHonestNativeReplies (decode replies)
+open WhirHonestAdaptivePlan (cost value)
+noncomputable section
+variable {A : Type}
+
+def collector : Collector (OracleProgram.Program A) ℕ Input A where
+  step p := ok (match p with
+    | .pure a => .Done a
+    | .start _ _ => .Need p 0
+    | .read _ _ n _ => .Need p n
+    | .hash _ _ => .Need p 64)
+  resume p bs := ok (match p with
+    | .pure _ => p
+    | .start _ k => k
+    | .read _ _ _ k => k bs
+    | .hash _ k => k (asDigest bs))
+
+def localRecord : Record Input ℕ Input where
+  empty bs := ok bs.isEmpty
+  take bs n := ok (if n ≤ bs.length then some (bs.drop n,bs.take n) else none)
+
+abbrev localRun (p : OracleProgram.Program A) (bs : Input) (b : U64) :=
+  replay_record collector localRecord bs p b
+
+private theorem recordDone (x : A) (bs : Input) (b : U64) :
+    localRun (.pure x) bs b = ok ((if bs = [] then some x else none),b) := by
+  unfold localRun replay_record replay_record_loop
+  rw [loop]
+  cases bs <;> rfl
+
+private theorem recordStep (p : OracleProgram.Program A) (n : ℕ)
+    (next : Input → OracleProgram.Program A)
+    (step : collector.step p = ok (.Need p n))
+    (resume : ∀ a, collector.resume p a = ok (next a))
+    (bs : Input) (b : U64) (ne : b ≠ 0#u64) :
+    ∃ c : U64, c.val + 1 = b.val ∧
+      localRun p bs b = if n ≤ bs.length then localRun (next (bs.take n)) (bs.drop n) c
+                        else ok (none,c) := by
+  have pos : 1 ≤ b.val := by
+    by_contra h
+    exact ne (UScalar.eq_of_val_eq (show b.val = 0 by omega))
+  obtain ⟨c,sub,h⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := b) (y := 1#u64) pos)
+  refine ⟨c,by rw [h.1]; change b.val - 1 + 1 = _; omega,?_⟩
+  unfold localRun replay_record replay_record_loop
+  rw [loop]
+  by_cases size : n ≤ bs.length <;>
+    simp only [replay_record_loop.body,step,localRecord,bind_tc_ok,ite_eq_right ne,sub,
+      size,↓reduceIte,resume]
+
+private theorem digestRead (bs : Input) :
+    NativeByteCodec.digest.read bs =
+      if 64 ≤ bs.length then some (asDigest (bs.take 64),bs.drop 64) else none := by
+  simp only [NativeByteCodec.digest,NativeByteCodec.fixed]
+  split
+  · rename_i h
+    rw [ite_eq_left (show 64 ≤ bs.length by rw [List.length_take] at h; omega)]
+    congr 3
+    funext i
+    simp [asDigest,List.getElem?_eq_getElem (show i.val < (bs.take 64).length by rw [h]; exact i.isLt)]
+  · rename_i h
+    rw [ite_eq_right (show ¬64 ≤ bs.length by rw [List.length_take] at h; omega)]
+
+theorem replaySound (p : OracleProgram.Program A) (bs : Input) (b r : U64) (x : A)
+    (okRun : localRun p bs b = ok (some x,r)) :
+    decode p bs = some x ∧ r.val ≤ b.val := by
+  induction p generalizing bs b with
+  | pure a =>
+    rw [recordDone] at okRun
+    cases bs <;> simp_all [decode]
+  | start msg p ih =>
+    by_cases z : b = 0#u64
+    · subst b; unfold localRun replay_record replay_record_loop at okRun; rw [loop] at okRun; change ok ((none : Option A),0#u64) = _ at okRun; cases okRun
+    obtain ⟨c,h,run⟩ := recordStep (.start msg p) 0 (fun _ => p) rfl (fun _ => rfl) bs b z
+    rw [run,ite_eq_left (Nat.zero_le _),List.drop_zero] at okRun
+    obtain ⟨dec,le⟩ := ih bs c okRun
+    exact ⟨dec,by omega⟩
+  | read msg off n k ih =>
+    by_cases z : b = 0#u64
+    · subst b; unfold localRun replay_record replay_record_loop at okRun; rw [loop] at okRun; change ok ((none : Option A),0#u64) = _ at okRun; cases okRun
+    obtain ⟨c,h,run⟩ := recordStep (.read msg off n k) n k rfl (fun _ => rfl) bs b z
+    rw [run] at okRun
+    split at okRun
+    · rename_i size
+      obtain ⟨dec,le⟩ := ih _ _ c okRun
+      exact ⟨by rw [decode,ite_eq_left size,dec],by omega⟩
+    · cases okRun
+  | hash msg k ih =>
+    by_cases z : b = 0#u64
+    · subst b; unfold localRun replay_record replay_record_loop at okRun; rw [loop] at okRun; change ok ((none : Option A),0#u64) = _ at okRun; cases okRun
+    obtain ⟨c,h,run⟩ := recordStep (.hash msg k) 64 (fun a => k (asDigest a)) rfl (fun _ => rfl) bs b z
+    rw [run] at okRun
+    split at okRun
+    · rename_i size
+      obtain ⟨dec,le⟩ := ih _ _ c okRun
+      rw [decode,digestRead,ite_eq_left size]
+      exact ⟨dec,by omega⟩
+    · cases okRun
+
+private theorem budgetNe (b : U64) {n : ℕ} (le : n + 1 ≤ b.val) : b ≠ 0#u64 := by
+  intro h
+  rw [h] at le
+  change n + 1 ≤ 0 at le
+  omega
+
+theorem replayHonest (p : OracleProgram.Program A) (w : World) (b : U64)
+    (le : cost p w ≤ b.val) :
+    ∃ r, localRun p (replies p (shared w)) b = ok (some (value p w),r) ∧
+      r.val + cost p w = b.val := by
+  induction p generalizing b with
+  | pure a => exact ⟨b,recordDone a [] b,rfl⟩
+  | start msg p ih =>
+    change cost p w + 1 ≤ b.val at le
+    obtain ⟨c,h,run⟩ := recordStep (.start msg p) 0 (fun _ => p) rfl (fun _ => rfl)
+      (replies p (shared w)) b (budgetNe b le)
+    obtain ⟨r,hit,used⟩ := ih c (by omega)
+    rw [ite_eq_left (Nat.zero_le _),List.drop_zero,hit] at run
+    exact ⟨r,run,by change r.val + (cost p w + 1) = _; omega⟩
+  | read msg off n k ih =>
+    let a := InputIndexedOracle.bytes w msg off n
+    let rest := replies (k a) (shared w)
+    have len : a.length = n := List.length_ofFn
+    change cost (k a) w + 1 ≤ b.val at le
+    obtain ⟨c,h,run⟩ := recordStep (.read msg off n k) n k rfl (fun _ => rfl)
+      (a ++ rest) b (budgetNe b le)
+    obtain ⟨r,hit,used⟩ := ih a c (by omega)
+    have take : (a ++ rest).take n = a := by rw [← len,List.take_left]
+    have drop : (a ++ rest).drop n = rest := by rw [← len,List.drop_left]
+    rw [ite_eq_left (by simp [len]),take,drop] at run
+    exact ⟨r,run.trans hit,by change r.val + (cost (k a) w + 1) = _; omega⟩
+  | hash msg k ih =>
+    let d := InputIndexedOracle.block w msg 0 64
+    let a := InputIndexedOracle.bytes w msg 0 64
+    let rest := replies (k d) (shared w)
+    have len : a.length = 64 := List.length_ofFn
+    change cost (k d) w + 1 ≤ b.val at le
+    obtain ⟨c,h,run⟩ := recordStep (.hash msg k) 64 (fun z => k (asDigest z)) rfl (fun _ => rfl)
+      (a ++ rest) b (budgetNe b le)
+    obtain ⟨r,hit,used⟩ := ih d c (by omega)
+    have take : (a ++ rest).take 64 = a := by rw [← len,List.take_left]
+    have drop : (a ++ rest).drop 64 = rest := by rw [← len,List.drop_left]
+    rw [ite_eq_left (by simp [len]),take,drop,show asDigest a = d from WhirSharedMachine.asDigest_bytes w msg] at run
+    exact ⟨r,run.trans hit,by change r.val + (cost (k d) w + 1) = _; omega⟩
+
+open WhirHonestNativeRecord (codec unpack pack emit readBack)
+open WhirHonestFourRoots (Roots)
+open WhirHonestStreamDesign (Request)
+
+def replayReceipt {B : Type} (k : Roots → OracleProgram.Program A) (f : Roots × A → B)
+    (bs : Input) (b r : U64) (y : B) : Prop :=
+  ∃ p tail x, codec.read bs = some (p,tail) ∧
+    localRun (k (unpack p)) tail b = ok (some x,r) ∧ f (unpack p,x) = y
+
+theorem replayReceiptSound {B : Type} (k : Roots → OracleProgram.Program A) (f : Roots × A → B)
+    (bs : Input) (b r : U64) (y : B) (h : replayReceipt k f bs b r y) :
+    readBack k f bs = some y ∧ r.val ≤ b.val := by
+  obtain ⟨p,tail,x,parse,run,rfl⟩ := h
+  obtain ⟨dec,le⟩ := replaySound _ _ _ _ _ run
+  unfold readBack
+  rw [parse]
+  simp only [Option.bind_eq_bind,Option.bind_some,dec]
+  exact ⟨rfl,le⟩
+
+theorem replayEmit {B : Type} (a : OracleProgram.Program Roots)
+    (k : Roots → OracleProgram.Program A) (f : Roots × A → B)
+    (w : World) (b : U64) (le : cost (emit a k) w ≤ b.val) :
+    ∃ r y, replayReceipt k f (value (emit a k) w) b r y ∧
+      r.val + cost (emit a k) w = b.val + cost a w := by
+  let rs := value a w
+  have charge : cost (emit a k) w = cost a w + cost (k rs) w := by
+    unfold emit
+    rw [WhirHonestAdaptivePlan.charge,WhirHonestAdaptivePlan.charge,
+        (WhirHonestNativeReplies.replay (k (value a w)) w).2]
+    rfl
+  rw [charge] at le ⊢
+  obtain ⟨r,run,used⟩ := replayHonest (k rs) w b (by omega)
+  refine ⟨r,f (rs,value (k rs) w),?_,by omega⟩
+  refine ⟨pack rs,replies (k rs) (shared w),value (k rs) w,?_,?_,?_⟩
+  · unfold emit
+    rw [WhirHonestAdaptivePlan.result,WhirHonestAdaptivePlan.result]
+    have hr : value (WhirHonestNativeReplies.record (k rs)) w = replies (k rs) (shared w) := by
+      unfold WhirHonestNativeReplies.record value
+      rw [WhirPreludeReplay.observed]
+      rfl
+    change codec.read (codec.encode (pack rs) ++ value (WhirHonestNativeReplies.record (k rs)) w) = _
+    rw [hr,codec.read_encode]
+  · rwa [WhirHonestNativeRecord.recover]
+  · rw [WhirHonestNativeRecord.recover]
+
+open WhirHonestNativeRecord (start rest issue)
+open WhirHonestQueryInputs (fixed plans space)
+open WhirHonestCompleteCollect (base)
+
+private theorem replayParsed {B : Type} (a : OracleProgram.Program Roots)
+    (k : Roots → OracleProgram.Program A) (f : Roots × A → B) (q : OracleProgram.Program B)
+    (w : World) (b : U64)
+    (exactRun : readBack k f (value (emit a k) w) = some (value q w) ∧ cost (emit a k) w = cost q w)
+    (le : cost q w ≤ b.val) :
+    ∃ r, replayReceipt k f (value (emit a k) w) b r (value q w) ∧
+      r.val + cost q w = b.val + cost a w := by
+  obtain ⟨parsed,charge⟩ := exactRun
+  rw [← charge] at le ⊢
+  obtain ⟨r,y,hit,spent⟩ := replayEmit a k f w b le
+  have same := Option.some.inj ((replayReceiptSound _ _ _ _ _ _ hit).1.symm.trans parsed)
+  subst y
+  exact ⟨r,hit,spent⟩
+
+theorem registeredReplay (q : Request) (ready : q.table.ready = true)
+    (w : World) (b : U64) (le : cost (WhirHonestNativeCoverage.replay q ready) w ≤ b.val) :
+    let i := base q ready
+    ∃ r, replayReceipt (rest q ready)
+      (WhirHonestQueryPhases.read (fixed i) (plans i) (space i) q.fields)
+      (value (issue q ready) w) b r (value (WhirHonestNativeCoverage.replay q ready) w) ∧
+      r.val + cost (WhirHonestNativeCoverage.replay q ready) w = b.val + cost (start q ready) w :=
+  let i := base q ready
+  replayParsed (start q ready) (rest q ready)
+    (WhirHonestQueryPhases.read (fixed i) (plans i) (space i) q.fields)
+    (WhirHonestNativeCoverage.replay q ready) w b (WhirHonestNativeRecord.exact q ready w) le
+
+open WhirHonestNativeSeed (Recipe setup ready)
+open WhirHonestNativePublic (Trusted)
+open WhirPbsRows (Ciphertext)
+
+theorem profileReplay (t : Trusted) (x y : Ciphertext 728) (v : Recipe) (w : World) :
+    let q := setup t x y v
+    let h := ready t x y v
+    let i := base q h
+    ∃ b r, replay_limit = ok b ∧ b.val = 2^45 ∧
+      replayReceipt (rest q h)
+        (WhirHonestQueryPhases.read (fixed i) (plans i) (space i) q.fields)
+        (value (issue q h) w) b r (value (WhirHonestNativeCoverage.replay q h) w) ∧
+      r.val + cost (WhirHonestNativeCoverage.replay q h) w = b.val + cost (start q h) w := by
+  have bound := WhirHonestNativeExposure.charge _ _ (WhirHonestNativeSeed.shape t x y v) w
+  obtain ⟨r,run,spent⟩ := registeredReplay _ _ w 35184372088832#u64 bound
+  exact ⟨35184372088832#u64,r,rfl,rfl,run,spent⟩
+
+
+/-- Uncapped work, including the first command whose bytes are missing. -/
+def replayWork : OracleProgram.Program A → Input → ℕ
+  | .pure _, _ => 0
+  | .start _ p, bs => replayWork p bs + 1
+  | .read _ _ n k, bs =>
+    (if n ≤ bs.length then replayWork (k (bs.take n)) (bs.drop n) else 0) + 1
+  | .hash _ k, bs =>
+    (if 64 ≤ bs.length then replayWork (k (asDigest (bs.take 64))) (bs.drop 64) else 0) + 1
+
+private theorem workStep (p : OracleProgram.Program A) (n : ℕ)
+    (next : Input → OracleProgram.Program A)
+    (step : collector.step p = ok (.Need p n))
+    (resume : ∀ a, collector.resume p a = ok (next a))
+    (bs : Input) (b : U64)
+    (work : replayWork p bs =
+      (if n ≤ bs.length then replayWork (next (bs.take n)) (bs.drop n) else 0) + 1)
+    (ih : ∀ c, ∃ out r, localRun (next (bs.take n)) (bs.drop n) c = ok (out,r) ∧
+      r.val = c.val - replayWork (next (bs.take n)) (bs.drop n)) :
+    ∃ out r, localRun p bs b = ok (out,r) ∧ r.val = b.val - replayWork p bs := by
+  rw [work]
+  by_cases z : b = 0#u64
+  · subst b
+    refine ⟨none,0#u64,?_,(Nat.zero_sub _).symm⟩
+    unfold localRun replay_record replay_record_loop
+    rw [loop]
+    simp only [replay_record_loop.body,step,bind_tc_ok,ite_true]
+  obtain ⟨c,h,run⟩ := recordStep p n next step resume bs b z
+  by_cases len : n ≤ bs.length
+  · rw [ite_eq_left len] at run ⊢
+    obtain ⟨out,r,eq,spent⟩ := ih c
+    exact ⟨out,r,run.trans eq,by omega⟩
+  · rw [ite_eq_right len] at run ⊢
+    exact ⟨none,c,run,by omega⟩
+
+theorem replayTotal (p : OracleProgram.Program A) (bs : Input) (b : U64) :
+    ∃ out r, localRun p bs b = ok (out,r) ∧ r.val = b.val - replayWork p bs := by
+  induction p generalizing bs b with
+  | pure a => exact ⟨_,b,recordDone a bs b,rfl⟩
+  | start m p ih =>
+    exact workStep _ 0 (fun _ => p) rfl (fun _ => rfl) bs b
+      (by simp [replayWork]) (ih bs)
+  | read m i n k ih =>
+    exact workStep _ n k rfl (fun _ => rfl) bs b rfl (ih _ _)
+  | hash m k ih =>
+    exact workStep _ 64 (fun a => k (asDigest a)) rfl (fun _ => rfl) bs b rfl (ih _ _)
+
+end
+end v13_kernel

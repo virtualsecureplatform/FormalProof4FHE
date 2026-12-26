@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirOodBinding (Edge put)
+open WhirConcreteV13Profile (profile)
+open WhirSharedSumcheck (State folds)
+open WhirProofLoop (post advance challenges shift)
+open WhirNativeFractionResponses (Fits)
+open WhirHonestRound (Prefix)
+open WhirMainInner (generator)
+open WhirNativeFractionExtensionCode (commit)
+open WhirHonestShift (claimed)
+open WhirHonestLoop (Run)
+open WhirProofRounds (key)
+variable {D X U V : Type} {q b k d t g : ℕ}
+
+open WhirGateWire (scalar)
+open WhirProofRounds (Final)
+open NativeTranscript (Transcript utf8)
+open WhirJointQueries (Nonce)
+variable (poly : Array Four 64#usize)
+
+def first64 (v : PackedWords) : Array Four 64#usize :=
+  ⟨v.val.take 64,by rw [List.length_take,Array.length_eq]; rfl⟩
+
+theorem finalCells (v : PackedWords) (a : ℕ → K) (values : sumCells v a 64) (i : Fin 64) :
+    finalRead (first64 v) i = WhirClaimWords.encode (a i.val) (fun _ => false) := by
+  have h : 64 ≤ 2 ^ UScalarTy.Usize.numBits := by scalar_tac
+  let j : Usize := Usize.ofNatCore i.val (by omega)
+  have eq : j.val = i.val := Usize.ofNatCore_val_eq ..
+  have get := values j (eq.symm ▸ i.isLt)
+  rw [emitIndex v j (by change j.val < 32768; omega)] at get
+  have cell := Result.ok.inj get
+  change scalarRep.read ((v.val.take 64)[i.val]'_) = _
+  erw [List.getElem_take,← bankCellClaims]
+  apply congrArg scalarRep.read
+  simpa only [eq] using cell
+
+variable (s : State K) (pre : Input) (o : WhirHonestExecute.Result 1)
+local notation "Adv" => advance 1 (Prod.fst o) (Prod.snd o) s
+local notation "Last" => post 1 (Prod.snd o) pre
+local notation "Message" => WhirFinalCode.message (State.row s) (challenges (Prod.snd o))
+variable (v : SumState) {t : ℕ}
+
+theorem lastCells (valid : SumInputs Adv Last t v) (len : (Adv).size = 64) (id : Nonce) : finalRead (first64 v.coeff) = (Message id).poly := by
+  have cells := valid.coeff
+  rw [WhirNativeFractionQuadReplay.resultingRow s o,len] at cells
+  exact funext (finalCells v.coeff _ cells)
+
+end
+end v13_kernel

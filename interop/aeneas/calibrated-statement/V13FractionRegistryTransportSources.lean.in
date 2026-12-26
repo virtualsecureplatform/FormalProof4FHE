@@ -1,0 +1,67 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open control (Prepared)
+open owner (Service Registered Native Verifiers)
+open owner.ServiceRegisteredNativeKVerifiersRPairD (snapshot)
+open owner.RegisteredNativeKVerifiers (jobs)
+open owner.ServiceRegisteredNativeKVerifiersRPairD.Insts (V13_kernelDeviceStorageDRKRegisteredNativeKVerifiersJ)
+noncomputable section
+
+variable {n : ℕ} (c : ServiceConfig n) {H L : Type} (ops : xof.Sponge H L)
+    (bs sw : Slice ProductPair) (engine : ProductEngine c.built c.cpu) (fft : FFTDispatch)
+    (scratch : TreeScratch) (binding : commitments.BoundKey)
+    (key : Trusted) (client : ArrayClient) (cache : Prepared StoredRecord)
+    (o : DeviceOwner) {T : Type} (d : Device T)
+
+open retained (RegisteredSubmission)
+open retained.RegisteredSubmission.Insts (V13_kernelRetainedOfferRegisteredRequestFields)
+open device.Port.Insts (V13_kernelClockEndpoint)
+variable (source : device.Source T DeviceOwner) (feed : device.Source T RegistryOwner)
+    (slot : Usize) (cmd : Command retained.Pair RegisteredSubmission) (req : Submitted)
+    (input output : Slice U8)
+local notation "Old" => ServiceConfig.loadedRegistry c ops bs sw engine fft scratch binding
+local notation "Actual" => ServiceConfig.ownerRegistry c ops bs sw engine fft scratch
+local notation "Offer" => V13_kernelRetainedOfferRegisteredRequestFields
+local notation "API" => ServiceConfig.ownerStorage c ops bs sw engine fft scratch
+local notation "Contract" => ServiceConfig.loadedStorage c ops bs sw engine fft scratch binding
+local notation "Mounted" => V13_kernelClockEndpoint (API) feed (spongeRaw ops)
+local notation "Model" => V13_kernelClockEndpoint (Contract) source (spongeRaw ops)
+local notation "Repack" => bindPort binding (ServiceConfig.trusted c)
+
+variable {R : Type} (factory : Trusted → ArrayKey R)
+
+/-- Every outcome, including a missing proof, carries the updated
+source and the same installation with its updated preparation cache. -/
+def BoundSource (key : Trusted) (source : device.Source T DeviceOwner)
+    (feed : device.Source T RegistryOwner) : Prop :=
+  ∀ groups t s i, feed.prepare t (bindOwner groups key s) i =
+    carryResult (fun x => (x.1,bindOwner groups key x.2)) (source.prepare t s i)
+
+def ServiceConfig.ownerSerial : device.Source R RegistryOwner :=
+  device.Serial.Insts.V13_kernelDeviceSource (API) (attachedKey factory)
+
+def ServiceConfig.ownerIndexed : device.Source (Slice R) RegistryOwner :=
+  device.Indexed.Insts.V13_kernelDeviceSource (API) (control.callerBank R) (attachedKey factory)
+
+theorem ServiceConfig.ownerSerialExact :
+    BoundSource c.trusted (c.serialSource ops factory)
+      (c.ownerSerial ops bs sw engine fft scratch factory) := by
+  intro groups t s i
+  unfold ownerSerial serialSource device.Serial.Insts.V13_kernelDeviceSource
+  simp only [device.Serial.Insts.V13_kernelDeviceSource.prepare,ownerLocal,deviceStorage,bind_tc_ok]
+  apply carrySame
+  rintro ⟨⟨proof,next⟩,cache'⟩
+  rfl
+
+theorem ServiceConfig.ownerIndexedExact :
+    BoundSource c.trusted (c.indexedSource ops factory)
+      (c.ownerIndexed ops bs sw engine fft scratch factory) := by
+  intro groups t s i
+  unfold ownerIndexed indexedSource device.Indexed.Insts.V13_kernelDeviceSource
+  simp only [device.Indexed.Insts.V13_kernelDeviceSource.prepare,ownerLocal,deviceStorage,bind_tc_ok]
+  apply carrySame
+  rintro ⟨⟨proof,next⟩,cache'⟩
+  rfl
+end
+end v13_kernel

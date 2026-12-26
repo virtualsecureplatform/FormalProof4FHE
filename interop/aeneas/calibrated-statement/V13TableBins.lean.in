@@ -1,0 +1,152 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirNativeTableLayout
+open WhirHonestNativeLookup (keys brSizes ksSizes)
+open WhirHonestNativeComparisons (br ks br_size ks_size)
+open WhirHonestEntries (Input)
+open scoped Classical
+noncomputable section
+
+theorem nativeWidths :
+    rotation_width = ok 1534#usize ∧ switching_width = ok 255#usize ∧
+    (1534#usize).val = WhirLookupLayout.length (keys br) ∧
+    (255#usize).val = WhirLookupLayout.length (keys ks) :=
+  ⟨rfl,rfl,rotationLength.symm,switchingLength.symm⟩
+
+def binWord (n : ℕ) := U16.ofNatCore (n % 65536) (Nat.mod_lt _ (by decide))
+def localBin (base height : ℕ) (p : U16) :=
+  if p.val < height then some (binWord (base + p.val)) else none
+
+theorem tableBinExact (base height p : U16) (fit : base.val + height.val ≤ 65536) :
+    table_bin base height p = ok (localBin base.val height.val p) := by
+  unfold table_bin localBin
+  by_cases h : p < height
+  · have lt : p.val < height.val := h
+    obtain ⟨z,run,val⟩ := WP.spec_imp_exists
+      (U16.add_spec (x := base) (y := p) (by rw [U16.max_eq]; omega))
+    simp only [ite_eq_left h,ite_eq_left lt,run,bind_tc_ok]
+    apply congrArg Result.ok
+    apply congrArg some
+    apply UScalar.eq_of_val_eq
+    rw [val,binWord,U16.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+  rw [ite_eq_right h,ite_eq_right (show ¬ p.val < height.val from h)]
+
+def rotationHeight (i : ℕ) := if i%9 < 4 then 257 else if i%9 < 8 then 256 else 1021
+def switchingHeight (i : ℕ) := if i = 0 then 32 else if i = 12 then 31 else 64
+
+theorem rotationBinExact (i : Usize) (p : U16) :
+    rotation_bin i p = ok (if i.val < 18 then localBin (rotationOffset i.val) (rotationHeight i.val) p
+      else none) := by
+  have guard : i ≥ 18#usize ↔ 18 ≤ i.val := Iff.rfl
+  obtain ⟨j,run,val⟩ := WP.spec_imp_exists (Usize.rem_spec i (y := 9#usize) (by decide))
+  change j.val = i.val % 9 at val
+  have four : j < 4#usize ↔ i.val % 9 < 4 := by change j.val < 4 ↔ _; rw [val]
+  have eight : j < 8#usize ↔ i.val % 9 < 8 := by change j.val < 8 ↔ _; rw [val]
+  simp only [rotation_bin,guard,run,bind_tc_ok,four,eight,rotationOffset,rotationHeight]
+  split_ifs <;> first | omega | rfl | exact tableBinExact _ _ p (by decide +kernel)
+
+theorem switchingBinExact (i : Usize) (p : U16) :
+    switching_bin i p = ok (if i.val < 13 then localBin (switchingOffset i.val) (switchingHeight i.val) p
+      else none) := by
+  have eq (j : Usize) : i = j ↔ i.val = j.val :=
+    ⟨fun h => by rw [h],UScalar.eq_of_val_eq⟩
+  have lt (j : Usize) : i < j ↔ i.val < j.val := Iff.rfl
+  simp only [switching_bin,eq,lt,switchingOffset,switchingHeight,
+    show (0#usize).val = 0 from rfl,show (6#usize).val = 6 from rfl,show (12#usize).val = 12 from rfl]
+  split_ifs <;> first | omega | rfl | exact tableBinExact _ _ p (by decide +kernel)
+
+open WhirLookupLayout (Req)
+open WhirLookupRegistration (Setup)
+open WhirHonestNativeSchema (index table)
+
+abbrev RotationSetup := WhirHonestNativeLookup.br br
+abbrev SwitchingSetup := WhirHonestNativeLookup.ks ks
+
+def rowPosition {s : Setup} (x : Input s) (c : LookupCell s) : ℕ :=
+  (s.keys.get c.1).table.idxOf (x.raw c.1 c.2)
+
+abbrev BinFn := Usize → U16 → Result (Option U16)
+
+def RoutesBins {s : Setup} (x : Input s) (route : BinFn) :=
+  ∀ (c : LookupCell s), lookupActive x c → ∀ (i : Usize) (p : U16),
+    i.val = c.1.val → p.val = rowPosition x c →
+    ∃ z, route i p = ok (some z) ∧ z.val = lookupBin x c
+
+private theorem binValue {s : Setup} (x : Input s) (c : LookupCell s) (live : lookupActive x c)
+    (small : WhirLookupLayout.length s.keys ≤ 65536) :
+    (binWord (lookupBin x c)).val = lookupBin x c := by
+  have mem : lookupBin x c ∈ lookupBins x := List.mem_map.mpr
+    ⟨c,Finset.mem_toList.mpr (Finset.mem_filter.mpr ⟨Finset.mem_univ _,live⟩),rfl⟩
+  rw [binWord,U16.ofNatCore_val_eq,Nat.mod_eq_of_lt ((lookupBinBound x _ mem).trans_le small)]
+
+theorem rotationRoute (x : Input RotationSetup) : RoutesBins x rotation_bin := by
+  intro c live i p hi hp
+  have req : i.val < 18 := hi.trans_lt (c.1.isLt.trans_le List.length_ofFn.le)
+  have pos : p.val < rotationHeight c.1.val := by
+    have lt := List.idxOf_lt_length_of_mem (x.member c.1 c.2 live)
+    change rowPosition x c < ((keys br).get c.1).table.length at lt
+    erw [table br c.1,List.length_ofFn,br_size] at lt
+    exact hp.trans_lt lt
+  refine ⟨_,?_,binValue x c live (rotationLength.le.trans (by decide))⟩
+  rw [rotationBinExact,ite_eq_left req,hi,localBin,ite_eq_left pos,hp]
+  change _ = ok (some (binWord (requestBase (keys br) c.1 + rowPosition x c)))
+  erw [rotationBase c.1]
+
+theorem switchingRoute (x : Input SwitchingSetup) : RoutesBins x switching_bin := by
+  intro c live i p hi hp
+  have req : i.val < 13 := hi.trans_lt (c.1.isLt.trans_le List.length_ofFn.le)
+  have pos : p.val < switchingHeight c.1.val := by
+    have lt := List.idxOf_lt_length_of_mem (x.member c.1 c.2 live)
+    change rowPosition x c < ((keys ks).get c.1).table.length at lt
+    erw [table ks c.1,List.length_ofFn,ks_size] at lt
+    exact hp.trans_lt lt
+  refine ⟨_,?_,binValue x c live (switchingLength.le.trans (by decide))⟩
+  rw [switchingBinExact,ite_eq_left req,hi,localBin,ite_eq_left pos,hp]
+  change _ = ok (some (binWord (requestBase (keys ks) c.1 + rowPosition x c)))
+  erw [switchingBase c.1]
+
+/-- The producer enumerates active cells and supplies the local matching
+position. The flat address is the output of the extracted Rust router. -/
+def RoutedChunks {s : Setup} (x : Input s) (route : BinFn) (chunks : BinChunks) : Prop :=
+  ∃ cells : List (LookupCell s), cells.Perm (activeCells x).toList ∧
+    List.Forall₂ (fun c j => ∃ (i : Usize) (p z : U16), i.val = c.1.val ∧
+      p.val = rowPosition x c ∧ route i p = ok (some z) ∧ z.val = j) cells (binAddresses chunks)
+
+theorem routedChunksExact {s : Setup} (x : Input s) (route : BinFn) (chunks : BinChunks)
+    (correct : RoutesBins x route) (run : RoutedChunks x route chunks) :
+    (binAddresses chunks).Perm (lookupBins x) := by
+  obtain ⟨cells,order,steps⟩ := run
+  have live : ∀ c ∈ cells, lookupActive x c :=
+    fun c h => (Finset.mem_filter.mp (Finset.mem_toList.mp (order.mem_iff.mp h))).2
+  refine List.Perm.trans ?_ (order.map (lookupBin x))
+  clear order
+  generalize binAddresses chunks = js at *
+  induction steps with
+  | nil => exact List.Perm.refl []
+  | @cons c j cs js head _ ih =>
+    obtain ⟨i,p,z,hi,hp,ran,rfl⟩ := head
+    obtain ⟨v,eq,val⟩ := correct c (live c (by simp)) i p hi hp
+    rw [ran] at eq
+    cases eq
+    rw [val,List.map_cons]
+    exact List.Perm.cons _ (ih (fun k h => live k (List.mem_cons_of_mem _ h)))
+
+open NativeRootMessage (Digest)
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair Pads)
+
+theorem fixedMultiplicityWork (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bound : WhirHonestNativeSources.Bound t p.1 p.2 a b) (v : Pads) (l r : BinChunks)
+    (left : RoutedChunks (rotationEntries t p a b bound v) rotation_bin l)
+    (right : RoutedChunks (switchingEntries t p a b bound v) switching_bin r) :
+    ∃ lw rw0, rotation_width = ok lw ∧ switching_width = ok rw0 ∧
+      MultiplicityWork (rotationEntries t p a b bound v) (v 0) 0#usize lw l 37750270 ∧
+      MultiplicityWork (switchingEntries t p a b bound v) (v 0) 21504#usize rw0 r 26879 := by
+  obtain ⟨el,er,hl,hr⟩ := nativeWidths
+  obtain ⟨rot,sw,_⟩ := nativeMultiplicityWork t p a b bound v l r _ _ hl hr
+    (routedChunksExact _ _ l (rotationRoute _) left)
+    (routedChunksExact _ _ r (switchingRoute _) right)
+  exact ⟨_,_,el,er,rot,sw⟩
+
+end
+end v13_kernel

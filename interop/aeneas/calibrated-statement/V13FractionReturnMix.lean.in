@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input)
+open WhirSharedMachine (shared)
+open WhirConcreteV13Profile (profile)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {D X : Type} {w : World} {e : WhirDriver D X}
+    (law : e.Refines w)
+open lift_budget
+open WhirHonestNativePublic (Trusted)
+open WhirHonestFourRoots (Roots)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Profile (profile)
+open NativeRootMessage (Digest)
+
+variable (t : Trusted) (p : Pair) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (v : Pads) {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (d : Fin 23 → Digest) (tmp : ServiceScratch)
+    (dst : AuxWords) (idx : U64) (salt : Bytes32)
+
+
+open WhirGroupSlots (Row)
+open WhirOtp (Memory)
+variable (buf : List SavedRound) (fft : Row → FFTBackend)
+    (acc : Acc) (init : InitialRows) (branches : ProvenComparison × ProvenComparison)
+    (logs : SeedLog × SeedLog) (history : Roots → SeedLog × SeedLog)
+local notation "V0" => bankMemory (v 0) 32768#usize
+
+
+variable {recorded : RecordedRows} {res : OutputWords}
+    {active : ActiveRows} {gate : RecordedGate} {sharedAt : SharedColumn}
+    {proof : ServiceRequest} {entry : LocalJob} {now : SumState}
+
+local notation "Expected" => packOutput (nativePBS built cpu (WhirHonestNativePublic.Trusted.key t) p)
+
+theorem ThroughMix.sameSource
+    (h : ThroughMix w tmp dst recorded (sharedAt,now)) :
+    sharedAt.job.installed.data = recorded := by
+  obtain ⟨fresh,g,pr,o,z,k,x,inst,beginAt,passed,opened,batch,mask,eta,mix⟩ := h
+  have stored := returnedInstall tmp dst inst
+  have atGate := returnedGate tmp beginAt
+  unfold proveRecorded at passed
+  obtain ⟨_|_,_,passed⟩ := (returnedBind ..).mp passed
+  · cases passed
+  cases passed
+  unfold openRecorded at opened
+  obtain ⟨_|_,_,opened⟩ := (returnedBind ..).mp opened
+  · cases opened
+  cases opened
+  unfold batchRecorded at batch
+  obtain ⟨_,_,batch⟩ := (returnedBind ..).mp batch
+  obtain ⟨_|_,_,batch⟩ := (returnedBind ..).mp batch
+  · cases batch
+  cases batch
+  cases mask
+  unfold etaRecorded at eta
+  obtain ⟨_|_,_,eta⟩ := (returnedBind ..).mp eta
+  · cases eta
+  cases eta
+  unfold mixRecorded at mix
+  obtain ⟨_|_,_,mix⟩ := (returnedBind ..).mp mix
+  · cases mix
+  cases mix
+  exact (congrArg ActiveRows.data atGate).trans stored
+end
+end v13_kernel

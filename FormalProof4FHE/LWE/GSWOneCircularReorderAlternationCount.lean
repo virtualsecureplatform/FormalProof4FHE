@@ -77,6 +77,7 @@ theorem half_fit {k : ℕ} (hk : 7 ≤ k) : logWidth k ≤ (k+1)/2 := by
   unfold logWidth
   omega
 
+set_option maxHeartbeats 500000 in
 theorem large_alternations {P : Polynomial ℕ} (D : ∀ k, ViewObserver k)
     (hd : Small D P) (hl : Hard cubic)
     (h : ¬ negligible (fun k ↦ ENNReal.ofReal (advantage (native k) (dimension k)

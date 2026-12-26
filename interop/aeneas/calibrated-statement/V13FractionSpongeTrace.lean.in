@@ -1,0 +1,63 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+variable {s : xof.Stream H R} {tag : Array U8 34#usize}
+
+variable {c : PrefixCache H}
+local notation "Saved" => PrefixState.Blanket ops
+
+open NativeTranscript (Observation)
+open WhirNativeFractionMeter (Log start rate input starts absorbed)
+open WhirNativeFractionMeter renaming blocks → rateBlocks
+
+theorem SpongeSpec.trace (h : spec.holds state pre) (choose : CacheSelection)
+    (l : Log) (x : PrefixCache H) (ready : spec.ready ops pre x)
+    (charged : x.reused.val ≤ x.compared.val)
+    (fit : x.compared.val + absorbed l + 42 ≤ Usize.max)
+    (pad : x.blocks.val + rateBlocks l ≤ Usize.max) :
+    ∃ y, spec.Path ops state pre choose x l y ∧ spec.ready ops pre y := by
+  induction l generalizing x with
+  | nil => exact ⟨x,.nil _,ready⟩
+  | cons e l ih =>
+    change x.compared.val + (input e + absorbed l) + 42 ≤ _ at fit
+    change x.blocks.val + (rate e + rateBlocks l) ≤ _ at pad
+    by_cases use : selectCache choose l e = none
+    · obtain ⟨z,path,post⟩ := ih x ready charged (by omega) (by omega)
+      exact ⟨z,.direct use path,post⟩
+    cases e with
+    | hash => exact False.elim (use rfl)
+    | output => exact False.elim (use rfl)
+    | start msg =>
+      change x.compared.val + (msg.length + absorbed l) + 42 ≤ _ at fit
+      change x.blocks.val + (1+(42+msg.length)/136+rateBlocks l) ≤ _ at pad
+      have hi : Usize.max < 2 ^ UScalarTy.Usize.numBits := core.num.Usize.MAX.bv.toFin.isLt
+      let n := Usize.ofNatCore msg.length (by omega)
+      have size : n.val = msg.length := Usize.ofNatCore_val_eq ..
+      obtain ⟨data,bytes⟩ := fracReadWords msg size.symm
+      let s := Array.to_slice data
+      have len : s.val.length = msg.length := (Array.length_eq _).trans size
+      have room : CacheRoom x s.val.length := by
+        rw [len]; constructor <;> omega
+      obtain ⟨enabled,selected⟩ := Option.ne_none_iff_exists'.mp use
+      obtain ⟨y,step⟩ := spec.step ops h ready enabled s (fun _ => room)
+      obtain ⟨a,b,c⟩ := step.budget ops spec
+      obtain ⟨z,path,post⟩ := ih y step.ready (by omega) (by omega) (by omega)
+      exact ⟨z,.request selected s bytes step path,post⟩
+
+end
+end v13_kernel

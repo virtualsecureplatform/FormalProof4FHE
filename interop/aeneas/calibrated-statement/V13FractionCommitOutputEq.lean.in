@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open Aeneas.Std.alloc.vec (Vec)
+open WhirHonestSiblings (Layer)
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World)
+noncomputable section
+
+variable {T D A B : Type} {n : ℕ} {domain : D}
+
+variable {w : World} {h l : ℕ} {f : Layer}
+
+open WhirMultiProof (Raw Quartic)
+open WhirOtp (Memory)
+open WhirGoldFour (K)
+open WhirFoldTransfer (address)
+variable {i : ℕ}
+
+variable {H R : Type} (ops : xof.Sponge H R)
+    {state : H} {pre : InputIndexedOracle.Input} {spec : SpongeSpec ops w}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+variable (law : spec.holds state pre)
+local notation "DomainWorld" => leafDomain w pre
+
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows)
+
+variable (be : Row → FFTBackend) (rows : Rows) (mf : MaskFFT) (m : Memory)
+theorem readShiftTree {b k d t : ℕ} (shape : RoundShape b k d t)
+    {depth N : Usize} (small : depth.val ≤ 15) (size : depth.val = shape.height)
+    (x : PackedShift k shape.T) (draws : Array Usize N) :
+    opening_set.extension (shiftTree w mf shape (by omega) x) draws depth =
+      openedAfter w mf shape depth small x draws :=
+  openPacked (short := small) size
+
+theorem savedTreesEmit (packed : RetainedFinal) :
+    (savedTrees be rows mf m w packed).emit packed = emitProof w be rows mf m packed := by
+  have base := openSavedEq (w := w) (be := be) (rows := rows) (mf := mf) (m := m)
+    packed.rounds.first.answers.positions
+  unfold openSaved at base
+  dsimp only at base
+  have one := readShiftTree (w := w) mf shape1 (depth := 13#usize) (by decide) rfl
+    packed.rounds.first packed.rounds.second.answers.positions
+  have two := readShiftTree (w := w) mf shape2 (depth := 12#usize) (by decide) rfl
+    packed.rounds.second packed.rounds.third.answers.positions
+  have three := readShiftTree (w := w) mf shape3 (depth := 13#usize) (by decide) rfl
+    packed.rounds.third packed.last.selected
+  simp only [OpeningTrees.emit,savedTrees,base,emitProof]
+  rw [← one,← two,← three]
+  rfl
+end
+end v13_kernel

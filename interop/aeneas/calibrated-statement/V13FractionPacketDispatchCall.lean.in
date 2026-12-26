@@ -1,0 +1,56 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirHonestNativePublic (Trusted)
+open WhirDynamicLocal (Packet)
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+open control (Prepared Client Response)
+noncomputable section
+
+variable {S T Q A H L : Type} {n : ℕ} (c : ServiceConfig n)
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2) (port : DirectPort T)
+    (service : DirectService T) (tag : A) (slot : Usize)
+
+variable (arr : ArrayPort T) (matchPort : ArrayPort.Refines arr port)
+
+variable (f : ArrayResume A S) (req : clock.Request A)
+local notation "Compact" => clock.dispatch (ArrayResume.callbacks f)
+  (ServiceConfig.arrayEndpoint c ops arr) (DirectService.arrays service)
+local notation "Logical" => clock.dispatch (Resumption.callbacks (ArrayResume.view f))
+  (ServiceConfig.endpoint c ops port) service
+theorem ServiceConfig.arraysRead (input output : Slice U8) :
+    (c.arrayEndpoint ops arr).read service.arrays input output =
+      carryResult (fun z => (z.1,z.2.1.arrays,z.2.2))
+        ((c.endpoint ops port).read service input output) := by
+  simp only [arrayEndpoint,endpoint,DirectService.arrays]
+  refine carryBind (packetQuery ops service.client input output) ?_
+  rintro ⟨_,_,_⟩
+  rfl
+
+theorem ServiceConfig.compactRead (input output : Vec U8) :
+    Compact (.Read tag input output) =
+      carryResult withArrays (Logical (.Read tag input output)) := by
+  simp only [clock.dispatch,lift,bind_tc_ok]
+  refine carryBind (c.arraysRead ops port service arr input.deref output.deref_mut.1) ?_
+  rintro ⟨_|_,_,_⟩ <;> rfl
+
+include matchPort in
+theorem ServiceConfig.compactPrepare :
+    Compact (.Prepare tag slot) =
+      carryResult withArrays (Logical (.Prepare tag slot)) := by
+  simp only [clock.dispatch,arrayEndpoint,endpoint,DirectService.arrays]
+  rw [matchPort service.cache service.client slot service.prover]
+  cases port service.cache service.client slot service.prover with
+  | ok z => obtain ⟨⟨_,_⟩,_⟩ := z; rfl
+  | fail | div => rfl
+
+include spec matchPort in
+theorem ServiceConfig.compactDispatch :
+    Compact req = carryResult withArrays (Logical req) := by
+  cases req with
+  | Read => exact c.compactRead _ _ _ _ _ _ _ _
+  | Execute => exact c.compactExecute ops spec _ _ _ _ _ _ _
+  | Submit => exact c.compactSubmit ops spec _ _ _ _ _ _ _ _ _
+  | Prepare => exact c.compactPrepare ops port service _ _ arr matchPort _
+end
+end v13_kernel

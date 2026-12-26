@@ -1,0 +1,74 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer ProvingKey ProofCoins)
+open lift_budget
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirHonestStreamDesign renaming Request → PlanMessage
+open work (ServiceWork)
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} {R S : Type} (c : ServiceConfig n) (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (start current : Fin n → R)
+    (i : Fin n) (idx : U64) (p : Pair) (salt : Bytes32) (packet : Packet) (u v : R)
+    (coins : ProofCoins) (xs : List PrivateChunk)
+local notation "Maker" => ServiceConfig.reuseMaker c tmp dst
+local notation "Seeds" => rngBank (ServiceConfig.small c) current
+local notation "AtSlot" => ServiceConfig.id c i
+
+variable (traces : Fin n → List PrivateChunk) (out : Fin n → R)
+    (z : Sessions n) (host : S → HostAction S)
+
+variable {T : Type} (prod : Installer T Pair Packet ServiceRequest LocalJob)
+    (order : List (Fin n))
+
+/-- The log exists only in the proof. Neither its contents nor the
+remaining private sequence form part of the host's observations. -/
+abbrev DrawLog (n : ℕ) := List (Fin n) × List Pads
+
+def ServiceConfig.tracked : Installer (DrawLog n) Pair Packet ServiceRequest LocalJob where
+  make first idx pair s pkt :=
+    if h : idx.val < n then
+      match first.2 with
+      | [] => ok (none,first)
+      | coin :: more => do
+        let result ← reusePacket c.trusted pair coin c.built c.cpu
+          (tape c.x.2 (.Online idx s)) tmp dst idx s pkt
+        return (result,(first.1 ++ [⟨idx.val,h⟩],more))
+    else ok (none,first)
+
+theorem ServiceConfig.madeFromPad (result : Option (ServiceRequest × LocalJob))
+    (h : (Maker).make () AtSlot p salt packet = ok (result,())) :
+    reusePacket c.trusted p (c.pads i) c.built c.cpu
+      (tape c.x.2 (.Online (c.id i) salt)) tmp dst (c.id i) salt packet = ok result := by
+  have low : (c.id i).val < n := by rw [c.idVal]; exact i.isLt
+  have same : (⟨(c.id i).val,low⟩ : Fin n) = i := Fin.ext (c.idVal i)
+  simp only [reuseMaker,dite_eq_left low,same] at h
+  obtain ⟨r,got,eq⟩ := (returnedBind ..).mp h
+  have e : r = result := congrArg Prod.fst (Result.ok.inj eq)
+  exact e ▸ got
+
+variable (done : List (Fin n)) (suffix : List Pads)
+local notation "Tracker" => ServiceConfig.tracked c tmp dst
+
+theorem recordOne :
+    TakesJob c tmp dst i Tracker (done,c.pads i :: suffix) (done ++ [i],suffix) := by
+  intro x s entry result h
+  have low : (c.id i).val < n := by rw [c.idVal]; exact i.isLt
+  have same : (⟨(c.id i).val,low⟩ : Fin n) = i := Fin.ext (c.idVal i)
+  simp only [ServiceConfig.tracked,dite_eq_left low,same,
+    c.madeFromPad tmp dst i x s entry result h,bind_tc_ok]
+  rfl
+
+theorem recordJobs :
+    Follows c tmp dst Tracker order (done,order.map c.pads ++ suffix) (done ++ order,suffix) := by
+  induction order generalizing done with
+  | nil => simp only [List.map_nil,List.nil_append,List.append_nil]; exact .nil _
+  | cons j l ih =>
+    rw [List.map_cons,List.cons_append,List.append_cons]
+    exact .step (recordOne c tmp dst j done _) (ih (done ++ [j]))
+
+end
+end v13_kernel

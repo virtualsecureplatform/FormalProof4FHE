@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+
+variable {A B : Type}
+
+theorem payloadSizeExact (v : body.Fields) :
+    traffic.Fields.payload_size v = ok (sizeOption (fieldsBytes v).length) := by
+  rw [payloadBytes]
+  have paths := payloadPaths (Vec.deref v.body.proof.first_path.paths)
+  change traffic.path_cells _ = ok (sizeOption (cellTotal v.body.proof.first_path.paths.val))
+    at paths
+  by_cases fit : cellTotal v.body.proof.first_path.paths.val ≤ Usize.max
+  · obtain ⟨cells,fit⟩ : ∃ cells : Usize, cellTotal v.body.proof.first_path.paths.val =
+        cells.val := by
+      exact ⟨Usize.ofNatCore (cellTotal v.body.proof.first_path.paths.val) (by scalar_tac),by scalar_tac⟩
+    rw [fit,sizeOptionSome] at paths
+    have bound := payloadBaseBound v.body.proof.first_path cells fit
+    have second := payloadOpeningBound v.body.proof.second_path (by decide)
+    have third := payloadOpeningBound v.body.proof.third_path (by decide)
+    have last := payloadOpeningBound v.body.proof.last.opening (by decide)
+    have pre := payloadVecBound v.prefix
+    have lim : U128.max = 2^128 - 1 := by scalar_tac
+    obtain ⟨_,e1,n1⟩ := payloadAdd (show (8#u128).val = 8 from rfl)
+      (payloadVec v.prefix) (by omega)
+    obtain ⟨_,e2,n2⟩ := payloadAdd n1 (workWide 5674#usize)
+      (by change _ + 5674 ≤ _; omega)
+    change _ = 8 + v.prefix.val.length + 5674 at n2
+    obtain ⟨_,ea,na⟩ := payloadBase v.body.proof.first_path cells fit
+    obtain ⟨_,e3,n3⟩ := payloadAdd n2 na (by omega)
+    obtain ⟨_,eb,nb⟩ := payloadOpening v.body.proof.second_path (by decide)
+    obtain ⟨_,e4,n4⟩ := payloadAdd n3 nb (by omega)
+    obtain ⟨_,ec,nc⟩ := payloadOpening v.body.proof.third_path (by decide)
+    obtain ⟨_,e5,n5⟩ := payloadAdd n4 nc (by omega)
+    obtain ⟨_,ed,nd⟩ := payloadOpening v.body.proof.last.opening (by decide)
+    obtain ⟨size,e6,n6⟩ := payloadAdd n5 nd (by omega)
+    simp only [traffic.Fields.payload_size,paths,lift,transport.body_minimum,bind_tc_ok,
+      e1,e2,ea,e3,eb,e4,ec,e5,ed,e6]
+    have done := payloadFits (x := size) (8 + v.prefix.val.length + countedBody v.body)
+      (by unfold countedBody; omega)
+    split at done <;> rw [← done] <;> split <;> first | rfl | contradiction
+  · rw [sizeOptionNone (Nat.lt_of_not_ge fit)] at paths
+    have big : Usize.max < 8 + v.prefix.val.length + countedBody v.body := by
+      unfold countedBody countedBase
+      omega
+    simp only [traffic.Fields.payload_size,paths,bind_tc_ok,sizeOptionNone big]
+end
+end v13_kernel

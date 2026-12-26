@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open WhirOtp (Memory)
+open WhirDeltaExecution (Built)
+open WhirMultiplicity (Registration vector)
+open WhirNativeFractionClaims (Claims)
+open WhirHonestMatrix (dot)
+open WhirHonestBaseRows (claim)
+
+open WhirClaimWords (encode)
+def claimTriple (a : Memory) (r s : Registration) : Claims :=
+  (r,s,![encode (claim a r) (fun _ => false),encode (claim a s) (fun _ => false)])
+
+variable (b d : Memory) (x y : Built) (l r : FracResponse)
+local notation "X" => Prod.fst x
+local notation "Y" => Prod.fst y
+local notation "D1" => dot b (vector X 1)
+local notation "D2" => dot d (vector Y 2)
+local notation "BL" => bankMemory b 32768#usize
+local notation "BR" => bankMemory d 32768#usize
+
+/-- Both columns, their dot product loops and the byte representatives
+passed to the scalar sampler, in the order used by the installed sender. -/
+structure SenderClaims (q : Claims) (u v : Four) : Prop where
+  groups : FracColumnsResult x y l r
+  rotation : q.1 = X
+  switching : q.2.1 = Y
+  weights : ∀ (i : Array Four 1534#usize) (j : Array Four 255#usize),
+    groupedColumns l.groups r.groups l.delta r.delta i j =
+      ok (some (shortWeights q.1 1534#usize,shortWeights q.2.1 255#usize))
+  first : ShortWork BL X 1534#usize 32268#usize D1
+  second : ShortWork BR Y 255#usize 32272#usize D2
+  pair : lanes.lookup_claims BL BR (shortWeights X 1534#usize) (shortWeights Y 255#usize) =
+    ok (Array.make 2#usize [u,v])
+  raw : u = bankCell D1 ∧ v = bankCell D2
+  words : linearClaims u v = q.2.2
+
+theorem senderClaims (a : Memory) (q : Claims) (col : FracColumnsResult x y l r)
+    (lx : (X).length = 1534) (ly : (Y).length = 255) (rx : D1 = claim a X) (ry : D2 = claim a Y)
+    (e : q = claimTriple a X Y) :
+    SenderClaims b d x y l r q (bankCell D1) (bankCell D2) := by
+  subst q
+  have one := lookupDotExact BL b (histogramMemory b) X 1 1534#usize 32268#usize lx.symm (by decide)
+  have two := lookupDotExact BR d (histogramMemory d) Y 2 255#usize 32272#usize ly.symm (by decide)
+  refine ⟨col,rfl,rfl,col.columns,one,two,?_,⟨rfl,rfl⟩,?_⟩
+  · simp only [lanes.lookup_claims,one.1,two.1,bind_tc_ok]
+  · simp only [linearClaims,bankCellClaims,claimTriple,rx,ry]
+
+end
+end v13_kernel

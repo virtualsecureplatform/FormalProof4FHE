@@ -32,7 +32,7 @@ private theorem conditionalHoeffding (hm : m ≤ mΩ)
     Filter.Eventually.of_forall fun ω => abs_le.mp (hbound ω)
   have heq : (‖r - -r‖₊ / 2)^2 = sqProxy r := by
     apply NNReal.eq
-    simp only [NNReal.coe_pow, NNReal.coe_div, NNReal.coe_ofNat, coe_nnnorm,
+    simp only [NNReal.coe_pow, NNReal.coe_div, NNReal.coe_ofNat, coe_nnNorm,
       coe_sqProxy, Real.norm_of_nonneg (by linarith : 0 ≤ r - -r)]
     ring
   constructor

@@ -1,0 +1,55 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open control (Installer Capped)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+open work (ServiceWork)
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (retry : U64)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {prv final : T} {l : List (ClientEvent n)} {closed : Bool}
+    {finish : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+
+def tried (z : Sessions n) := fun i => (z i).proved == 1
+
+theorem triedUnchanged (same : c.verifiers y = c.verifiers a) : tried y = tried a := by
+  funext i
+  simp only [tried,provedFromJob c y i,provedFromJob c a i,same]
+
+/-- All successful installations use first tickets. Consecutive
+calls on an installed slot stay in the preflight checks. -/
+theorem HostRun.capped (known : c.consistent a)
+    (h : HostRun c maker host fuel state a balance prv l last y rem final closed) :
+    HostRun c (limited maker) host fuel state a balance (tickets c.small (tried a) retry prv)
+      l last y rem (tickets c.small (tried y) retry final) closed := by
+  induction h with
+  | pause => exact .pause ..
+  | halt stop => exact .halt stop
+  | close chosen endRun => exact .close chosen endRun
+  | paid chosen call _ ih =>
+    have more := ih (ClientCall.keeps c _ _ _ known call)
+    rw [triedUnchanged c (ClientCall.sameVerifiers c _ _ _ known call)] at more
+    exact .paid chosen call more
+  | skip chosen no _ ih => exact .skip chosen no (ih known)
+  | @prepare _ _ a _ _ _ _ j p job q msg _ _ _ _ _ _ _ chosen index prep made _ ih =>
+    have more := ih (Preparation.install c _ _ _ _ _ _ prep known).1
+    have fresh : tried a j = false := by rw [tried,prep.waiting]; rfl
+    have eq : tried (Function.update a j (.ready p job q msg)) =
+        Function.update (tried a) j true := by
+      funext k
+      by_cases e : k = j
+      · subst k
+        rw [tried,Function.update_self,Function.update_self]
+        rfl
+      · rw [tried,Function.update_of_ne e,Function.update_of_ne e]
+        rfl
+    rw [eq] at more
+    exact .prepare chosen index prep
+      (ticketFirst c.small (tried a) j (c.id j) (c.idVal j) maker _ _ _ retry _ _ _ fresh made)
+      more
+
+end
+end v13_kernel

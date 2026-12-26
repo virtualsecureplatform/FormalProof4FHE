@@ -1,0 +1,89 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+/-- Fixed for the interaction. The coins and the oracle tapes describe a
+realization. They are not command arguments and are not disclosed. -/
+structure ServiceConfig (n : ℕ) where
+  fit : n ≤ 2^64
+  small : n ≤ Usize.max
+  x : Raw n
+  trusted : Trusted
+  pads : Fin n → Pads
+  tab : ConcreteNTTGoldTable.Table
+  built : ConcreteNTTGoldTable.newTable 10 = .created tab
+  cpu : PBSBackend
+  ha : PackedWords
+  hg : PackedWords
+
+/-- Only the pair, packet, salt and compact verifier are needed by Rust.
+The plan and code identify the successful local installation in the proof. -/
+inductive SessionState where
+  | vacant
+  | bound (p : Pair)
+  | ready (p : Pair) (frozen : FrozenJob) (plan : PlanMessage) (code : body.Fields)
+
+abbrev Sessions (n : ℕ) := Fin n → SessionState
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+
+def ServiceConfig.slot := session c.fit c.x i
+def ServiceConfig.id := U64.ofNatCore i.val (i.isLt.trans_le c.fit)
+theorem ServiceConfig.idVal : (c.id i).val = i.val := U64.ofNatCore_val_eq _
+
+def ServiceConfig.packetAt (p : Pair) := register c.trusted (c.pads i) p (c.slot i)
+def ServiceConfig.cell (p : Pair) : Cell := some (p,(c.slot i).1,c.packetAt i p)
+
+def ServiceConfig.slots : Cell :=
+  match z i with
+  | .vacant => none
+  | .bound p | .ready p .. => c.cell i p
+
+def ServiceConfig.verifiers : Option LocalJob :=
+  match z i with
+  | .ready _ frozen .. => some ⟨c.id i,saltBytes (c.slot i).1,frozen⟩
+  | _ => none
+
+def ServiceConfig.valid : SessionState → Prop
+  | .ready p f a code => LocalSpec c.trusted p (c.pads i) (c.slot i) c.built c.cpu c.ha c.hg f a code
+  | _ => True
+
+def ServiceConfig.consistent := ∀ k, c.valid k (z k)
+def ServiceConfig.backend := preparedBackend c.x.2 c.ha c.hg c.small (c.verifiers z)
+
+theorem ServiceConfig.initial : c.consistent (fun _ => .vacant) := fun _ => True.intro
+
+theorem ServiceConfig.preserve (h : c.consistent z) {a : SessionState} (v : c.valid i a) :
+    c.consistent (Function.update z i a) := by
+  intro k
+  by_cases e : k = i
+  · subst k
+    rwa [Function.update_self]
+  · rw [Function.update_of_ne e]
+    exact h k
+
+end
+end v13_kernel

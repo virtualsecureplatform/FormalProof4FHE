@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.ledger (RetainedCircuit LedgerAt)
+variable {D S : Type} (ops : LiveXof D S) (sha : ChallengeOracle D) (fork : ForkOracle D)
+    (domain : D) (desc : Array U8 1158#usize) (frames : ForkFrames)
+    (prior : Vec U8) (finish : ForkFinish) (bl dr : Four) (b : body.Body)
+    (source : RetainedCircuit) (cache : LedgerAt) (a g : PackedWords)
+    (br : Array Four 1534#usize) (ks : Array Four 255#usize)
+    (lin : Four)
+local notation "Fork" => fork_child fork domain prior finish frames
+local notation "Run" => whir_batch ops fork whirField domain () desc frames prior finish bl dr b
+
+
+local notation "Registered" => PreparedDraw ops fork domain desc frames prior finish bl dr lin
+local notation "Calculated" => lanes.ledger.ledger_at lin source = ok (some cache)
+local notation "Saved" => ((lanes.ledger.PublicCircuit.gates (RetainedCircuit.circuit source)), cache)
+local notation "Evaluate" => whir_body ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix
+local notation "Respond" => whir_respond ops sha fork whirField verifyScale whirDomain whirMix
+  verifyWeights whirMatrix
+local notation "Installed" => Respond retainedBuilder domain () desc frames prior finish b bl dr br ks
+  source a g
+local notation "Frozen" => Respond cachedBuilder domain () desc frames prior finish b bl dr br ks
+  Saved a g
+
+
+/- A report on a single body is enough to certify that the
+candidate-independent precomputation succeeds. -/
+set_option maxHeartbeats 97000 in
+theorem ledgerAvailable {r : WhirReport} (hit : reportResult Installed = ok (some r)) :
+    ∃ lin cache, PreparedDraw ops fork domain desc frames prior finish bl dr lin ∧
+      lanes.ledger.ledger_at lin source = ok (some cache) := by
+  unfold reportResult at hit
+  obtain ⟨⟨o,a',g'⟩,run,last⟩ := returnedStep hit
+  cases Result.ok.inj last
+  unfold whir_respond at run
+  obtain ⟨roots,_,step⟩ := returnedStep run
+  obtain ⟨passed,_,step⟩ := returnedStep step
+  cases passed with
+  | false => cases step
+  | true =>
+    simp only [↓reduceIte] at step
+    obtain ⟨o,read,step⟩ := returnedStep step
+    cases o with
+    | none => cases step
+    | some x =>
+      obtain ⟨cache,known⟩ := usesLedger ops sha fork domain desc finish bl dr b source
+        a g br ks x roots step
+      exact ⟨x.lin,cache,usesDraw ops fork domain desc frames prior finish bl dr b x read,known⟩
+
+end
+end v13_kernel

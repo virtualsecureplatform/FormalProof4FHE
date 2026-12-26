@@ -1,0 +1,109 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open InputIndexedOracle (Input World bytes bytes_length)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+
+open WhirDynamicScript (Salt Slot bit)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirConcreteV13Profile (config profile)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13Protocol (register)
+open scoped Classical
+
+open WhirHonestStreamDesign renaming Request → PlanMessage
+
+variable {n : ℕ} (c : ServiceConfig n) (z : Sessions n) (i : Fin n)
+    (j : Usize) (hj : j.val = i.val)
+    (b r : U128) (s : Bytes32) (cmd : Cmd ServiceRequest)
+local notation "Slots" => ServiceConfig.slots c z
+local notation "Db" => ServiceConfig.verifiers c z
+local notation "Image" => image (ServiceConfig.small c) Slots
+local notation "Driver" => ServiceConfig.backend c z
+local notation "TrustedAt" => ServiceConfig.trusted c
+local notation "Coins" => ServiceConfig.pads c i
+local notation "IndexAt" => UScalar.cast UScalarTy.U64 j
+local notation "SaltAt" => saltBytes (Prod.fst (ServiceConfig.slot c i))
+local notation "Specs" => DecisionSpec (ServiceConfig.fit c) (ServiceConfig.x c) TrustedAt Coins
+  (ServiceConfig.built c) (ServiceConfig.cpu c) (ServiceConfig.ha c) (ServiceConfig.hg c) i
+
+local notation "Current" => ServiceConfig.slot c i
+local notation "NowAt" => Prod.snd (Prod.snd Current (Prod.fst Current))
+
+open WhirHonestChain (Nonces)
+
+open WhirDynamicScript renaming Reply → PeerReply
+
+variable {S : Type}
+
+variable (client : S → ClientAction S)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {balance rem : U128}
+    {l : List (ClientEvent n)} {t : List (SessionEvent n)} {closed : Bool}
+local notation "Mixed" => ClientRun c client fuel state a balance l last y rem closed
+local notation "Partner" => Dialogue c (typedClient client) fuel state a balance t last y rem closed
+
+open work (ServiceWork)
+open control (Account)
+variable (w finish : ServiceWork) (tail : List Bytes32)
+local notation "BeginAt" => ServiceConfig.memory c a (ServiceConfig.consumedSalts c l ++ tail)
+  (control.Account.mk balance false w)
+local notation "EndAt" => ServiceConfig.memory c y tail (control.Account.mk rem closed finish)
+
+/-- Salt consumption follows first registration order, with no repeat
+of an index. Different salt values need not be distinct. -/
+theorem ClientRun.firstUse (known : c.consistent a) (h : Mixed) :
+    (activationOrder l).Nodup ∧
+      (∀ k ∈ activationOrder l, a k = .vacant) ∧
+      (activationOrder l).length = clientCounters l .installations := by
+  induction h with
+  | pause | halt | close => exact ⟨.nil,by simp [activationOrder],rfl⟩
+  | @cons fuel state z b e more w left l last y rem closed call _ ih =>
+    obtain ⟨once,before,number⟩ := ih (ClientCall.keeps c _ _ _ known call)
+    have delta := ClientCall.slotChange c _ _ _ known call
+    rw [clientCountersCons,Pi.add_apply]
+    cases step : e.activation with
+    | none =>
+      rw [SlotChange,step] at delta
+      obtain ⟨rfl,zero⟩ := delta
+      simp only [activationOrder,List.filterMap_cons,step,zero,Nat.zero_add]
+      exact ⟨once,before,number⟩
+    | some i =>
+      rw [SlotChange,step] at delta
+      obtain ⟨free,⟨p,rfl⟩,one⟩ := delta
+      have uniq : i ∉ activationOrder l := by
+        intro mem
+        have bad := before i mem
+        rw [Function.update_self] at bad
+        contradiction
+      have grow : activationOrder (e::l) = i :: activationOrder l := by
+        simp only [activationOrder,List.filterMap_cons,step]
+      rw [grow,List.length_cons,one,number,Nat.add_comm 1]
+      refine ⟨List.nodup_cons.mpr ⟨uniq,once⟩,?_,rfl⟩
+      intro k mem
+      rcases List.mem_cons.mp mem with (rfl|rest)
+      · exact free
+      · have prev := before k rest
+        rw [Function.update_of_ne (show k ≠ i from fun eq => uniq (eq ▸ rest))] at prev
+        exact prev
+
+theorem ClientRun.draws (known : c.consistent a) (h : Mixed) :
+    (c.consumedSalts l).length = clientCounters l .installations ∧
+      (c.consumedSalts l).length ≤ n := by
+  have eq := (ClientRun.firstUse c client known h).2.2
+  rw [c.drawOrder,List.length_map,eq]
+  exact ⟨rfl,(ClientRun.occupancy c client known h).2.2⟩
+
+end
+end v13_kernel

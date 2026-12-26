@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks)
+open WhirConcreteV13Protocol (Pair)
+open WhirConcreteV13Key (Key)
+open work (ServiceWork)
+noncomputable section
+
+open work (TransformWork)
+variable (w : ServiceWork) (retry : U64) (report : TransformWork)
+
+theorem transformProduct (x y : U128) (cost : x.val < 2^30) (count : y.val ≤ 2^66) :
+    ∃ z, x * y = ok z ∧ z.val = x.val * y.val ∧ z.val ≤ 2^96 := by
+  have cap : U128.max = 2^128 - 1 := by scalar_tac
+  have lim := Nat.mul_le_mul cost.le count
+  obtain ⟨z,hit,val⟩ := paidProduct x y (by omega)
+  exact ⟨z,hit,val,by omega⟩
+
+theorem transformRowTotal (r a key perSlot perJob : U128)
+    (slots : r.val ≤ 2^64) (jobs : a.val < 2^65)
+    (cost : key.val < 2^30 ∧ perSlot.val < 2^30 ∧ perJob.val < 2^30) :
+    ∃ i j k z, perSlot * r = ok i ∧ key + i = ok j ∧ perJob * a = ok k ∧ j + k = ok z ∧
+      z.val = key.val + perSlot.val * r.val + perJob.val * a.val ∧ z.val < 2^96 := by
+  have cap : U128.max = 2^128 - 1 := by scalar_tac
+  have first := Nat.mul_le_mul cost.2.1.le slots
+  have next := Nat.mul_le_mul cost.2.2.le jobs.le
+  obtain ⟨i,ir,iv⟩ := paidProduct perSlot r (by omega)
+  obtain ⟨j,jr,jv⟩ := workSum key i (by omega)
+  obtain ⟨k,kr,kv⟩ := paidProduct perJob a (by omega)
+  obtain ⟨z,zr,zv⟩ := workSum j k (by omega)
+  exact ⟨i,j,k,z,ir,jr,kr,zr,by rw [zv,jv,iv,kv],by omega⟩
+
+def allowedAttempts (w : ServiceWork) (retry : U64) := w.installations.val + retry.val
+
+structure TransformReport : Prop where
+  run : w.transform_bound retry = ok report
+  key : report.key_forwards.val = 1 + 23322
+  jobs : report.evaluations.val = w.installations.val + allowedAttempts w retry
+  forward : report.digit_forwards.val = 11661 * report.evaluations.val
+  inverse : report.inverses.val = 1458 * report.evaluations.val
+  products : report.multiply_adds.val = 23881728 * report.evaluations.val
+  raw : report.raw_elements.val =
+    25192448 + 23648256 * w.installations.val + 332288 * allowedAttempts w retry
+  encoded : report.encoded_elements.val =
+    100769792 + 94593024 * w.installations.val + 1638400 * allowedAttempts w retry
+  subtractions : report.differences.val =
+    226638848 + 212640768 * w.installations.val + 2447104 * allowedAttempts w retry
+  butterflies : report.butterflies.val =
+    1007325184 + 945156096 * w.installations.val + 13565952 * allowedAttempts w retry
+  fits : report.butterflies.val < 2^96
+
+end
+end v13_kernel

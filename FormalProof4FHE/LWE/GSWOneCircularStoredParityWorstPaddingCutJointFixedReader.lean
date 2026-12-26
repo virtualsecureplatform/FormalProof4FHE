@@ -81,6 +81,8 @@ def Universal (J : Polynomial ℕ) (f : (Tr) → Bool) :=
     ∃ j ∈ B ×ˢ B, j.1 < j.2 ∧ ∃ i < upperLength k,
       ExactReader k J f (scaledOffset k (pulse k p j 1) (2^i))
 
+attribute [local irreducible] win SliceScore.densityLoss
+
 theorem compiled_failure (hl : Hard dimension) (hn : ¬Circular) :
     ∃ J : Polynomial ℕ, ∃ᶠ i in atTop,
       ∃ f : ShortRows i (carryMod i) × ShortRows i (radixSize i) → Bool,

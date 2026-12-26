@@ -1,0 +1,66 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+open Aeneas.Std.alloc.vec (Vec)
+open WhirLookupRetry (Rows)
+open WhirLookupRegistration (Setup Draws)
+open WhirLookupLayout (Key rows count baseAt)
+open WhirNativeFractionGroups (Layout)
+open WhirGkrLayout (Chain)
+open WhirHonestPointers (Plan)
+open WhirTopFraction (Row)
+open WhirHonestChainWriter (leaves)
+open WhirNativeFractionSource (Full Repeated bin pos stored)
+open WhirGkrTerminal (req)
+open MatrixFold (Cube)
+
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (p : Plan s r)
+
+open WhirNativeFractionTree (address atRow childAddress)
+variable {T : Type} (readers : LookupTrace T) (tr : T) (rot : Bool)
+    (u : Row s) (slot : Usize) (bins : Slice Four)
+
+def FracReads := ∀ i : Usize, i.val < 2^s.layers →
+  ∃ z, fraction_bin readers tr rot slot i = ok (some z) ∧
+    z.val = bin p (req u) (address (s.layers+1) i.val)
+
+def fracQ (j : ℕ) : Fin 2 → K :=
+  ![leaves c p u 1 (false,address s.layers j),leaves c p u 1 (true,address s.layers j)]
+
+theorem fractionReadExact (indexed : FracReads p readers tr rot u slot)
+    (table : FracBins c p bins) (i : Usize) (lt : i.val < 2^s.layers) :
+    fraction_read readers tr rot slot i bins =
+      ok (some (bankCell (leaves c p u 1 (address (s.layers+1) i.val)))) := by
+  obtain ⟨z,call,vz⟩ := indexed i lt
+  let j := UScalar.cast .Usize z
+  have vj : j.val = z.val := by
+    have bound : z.val < 65536 := by scalar_tac
+    have cap : 65536 ≤ Usize.max := by scalar_tac
+    simp only [Usize.max,Usize.numBits] at cap
+    rw [show j = UScalar.cast .Usize z from rfl,UScalar.cast_val_eq,Nat.mod_eq_of_lt (by omega)]
+  have read := table u (address (s.layers+1) i.val)
+  rw [← vz,← vj] at read
+  obtain ⟨fit,eq⟩ := List.getElem?_eq_some_iff.mp read
+  obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec bins j fit)
+  rw [eq] at run
+  have valid : ¬ j ≥ bins.len := Nat.not_le.mpr fit
+  unfold j at valid run
+  simp only [fraction_read,call,bind_tc_ok,lift,ite_eq_right valid,run]
+
+theorem fractionInputExact (full : Full p) (xs : Slice FracPair)
+    (rep : xs.val = writerList (2^(s.layers-1)) (fracPair ∘ fracQ c p u)) :
+    FracInput (leaves c p) u xs := by
+  refine ⟨by rw [rep,writerList,List.length_ofFn], fracQ c p u,WriterSlice.ofList rep,?_⟩
+  intro j _
+  erw [atRow,WhirNativeFractionSource.numerator c p full,WhirNativeFractionSource.numerator c p full]
+  rfl
+
+end
+end v13_kernel

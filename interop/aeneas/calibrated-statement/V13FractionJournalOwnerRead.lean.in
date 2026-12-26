@@ -1,0 +1,44 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open batch_client (BatchState)
+open ledger (Ledger RunStatus)
+open journal
+open resources (CappedResources ResourceWeights)
+noncomputable section
+
+variable {S : Type} (advice : Slice U8) (book : Ledger S)
+    (amount : U128) (snapshot : CappedResources) (rates : ResourceWeights)
+
+/-- One owner holds both the immutable advice and the entire live
+ledger. Pricing and state views all refer to that ledger. -/
+def liveJournal := Journal.mk advice (some book)
+
+theorem journalStart (initial : S) :
+    Journal.new advice initial = ok (liveJournal advice (initialLedger initial)) := by
+  rw [Journal.new,newLedger]
+  rfl
+
+theorem journalStatus (fit : book.receipt.ticks.toCounts.total ≤ book.fuel.val) :
+    (liveJournal advice book).status = ok (ledgerStatus book) :=
+  ledgerStatusExact book fit
+
+theorem journalRead :
+    (liveJournal advice book).state = ok book.state ∧
+    (liveJournal advice book).into_state = ok book.state ∧
+    (liveJournal advice book).measurement = ok (some book.receipt) ∧
+    (liveJournal advice book).program amount = book.receipt.program_cost advice amount ∧
+    (liveJournal advice book).session snapshot rates amount =
+      book.receipt.session_cost snapshot rates advice amount := by
+  refine ⟨?_,rfl,rfl,rfl,rfl⟩
+  simp only [Journal.state,liveJournal]
+  cases book.state <;> rfl
+
+theorem journalReadBatch (live : Ledger BatchState) :
+    let j := liveJournal advice live
+    JournalABatchState.reserve j = batch_price.reserve live.receipt ∧
+    JournalABatchState.batch_program j = batch_price.program live.receipt advice ∧
+    JournalABatchState.batch_session j snapshot rates =
+      batch_price.session live.receipt snapshot rates advice :=
+  ⟨rfl,rfl,rfl⟩
+end
+end v13_kernel

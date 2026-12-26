@@ -1,0 +1,52 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open lift_budget
+open Aeneas.Std.alloc.vec (Vec)
+open InputIndexedOracle (World)
+open WhirOtp (Memory)
+open WhirHonestSource (Rows)
+open NativeRootMessage (Digest)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativeAllocation (equations gates)
+open WhirGateBalance (balanced)
+open WhirConcreteV13Profile (profile)
+open WhirHonestFourRoots (Roots)
+open control (ProofStages)
+noncomputable section
+
+open WhirGoldFour (K)
+open WhirClaimWords (decoded)
+open WhirMultiProof (extValue)
+open WhirCosetEvaluation (value)
+open WhirNativeFractionExtensionCode (code)
+open WhirOodBinding (put)
+open WhirHonestShift (claimed state_eq)
+open WhirProofLoop (advance)
+variable {D X U V : Type} {q b k d t g : ℕ}
+    (e : WhirDriver D X) (p : RoundPlan U V q b k d t g) (w : World) (src : SumState)
+
+variable {A M B : Type} (tmp : ServiceScratch) (dst : AuxWords)
+  (initial : A → Result (Option (RecordedRows × M)))
+  (publish : FinishedProof → M → Result (Option B))
+  (a : A) (m : M) (v : RecordedRows) (x : SharedColumn)
+  (f : RetainedFinal) (out : B)
+local notation "Engine" => gameDriver w (ServiceScratch.mask tmp)
+
+local notation "Protected" => guardedDriver w tmp dst initial publish
+
+theorem guardedDriverOutput (run : control.attempt Protected a = ok (some out)) :
+    control.attempt (packedDriver w tmp dst initial publish) a = ok (some out) := by
+  obtain ⟨v,m,x,src,f,h,k,l,j⟩ := (guardedDriverExact w tmp dst initial publish a out).mp run
+  exact stageDriver w src tmp dst initial publish a m v x f out h k
+    ((guardedRoundsExact Engine w src f).mp l).1 j
+
+theorem guardedAttemptFour (recorded : initial a = ok (some (v,m)))
+    (openAt : ThroughMix w tmp dst v (x,src))
+    (rounds : ThroughRounds Engine w src f) (fees : FourSearches Engine w f)
+    (sent : publish (x,f) m = ok (some out)) :
+    control.attempt Protected a = ok (some out) :=
+  guardedAttempt w src tmp dst initial publish a m v x f out recorded openAt
+    ((guardedRoundsExact Engine w src f).mpr ⟨rounds,fees.fits Engine w f⟩) sent
+
+end
+end v13_kernel

@@ -1,0 +1,73 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Observation utf8 Transcript)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirAuxFork (Parent parent)
+open WhirRegisteredFork
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+structure FinishMatch (f : ForkFinish) (a : WhirAuxFork.Finish) : Prop where
+  padded : f.padded.val = a.1.val
+  cursor : f.cursor.val = a.2.1.val
+  gates : f.gates.val = a.2.2.1.val
+  aux : octets f.aux.val = List.ofFn a.2.2.2.1
+  rotation : octets f.rotation.val = List.ofFn a.2.2.2.2.1
+  switching : octets f.switching.val = List.ofFn a.2.2.2.2.2.1
+  gate_c : octets f.gate_c.val = List.ofFn a.2.2.2.2.2.2
+
+private def finishLabel := Array.make 31#usize [
+  72#u8,97#u8,115#u8,116#u8,101#u8,66#u8,111#u8,111#u8,116#u8,
+  115#u8,32#u8,65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,
+  116#u8,99#u8,104#u8,32#u8,102#u8,105#u8,110#u8,105#u8,115#u8,
+  104#u8,32#u8,118#u8,49#u8]
+
+theorem forkFinishExact (pr : Digest) (p : Parent) (v : Vec U8) (f : ForkFinish)
+    (prior : octets v.val = TranscriptFrame.encodeMany p.prior) (fields : FinishMatch f p.fields)
+    (fit : v.val.length + 331 ≤ Usize.max) :
+    ∃ out, fork_finish v f = ok out ∧ octets out.val = (WhirAuxFork.parent pr p).input ∧
+      out.val.length ≤ v.val.length + 331 := by
+  have a := stageLengthExact _ _ fields.padded
+  have b := stageLengthExact _ _ fields.cursor
+  have c := stageLengthExact _ _ fields.gates
+  have roots := (emitBlockExact f.aux).seq ((emitBlockExact f.rotation).seq
+    ((emitBlockExact f.switching).seq (emitBlockExact f.gate_c)))
+  have writer := a.seq (b.seq (c.seq roots))
+  have l := NativeUsizeMessage.encode_length p.fields.1
+  have m := NativeUsizeMessage.encode_length p.fields.2.1
+  have n := NativeUsizeMessage.encode_length p.fields.2.2.1
+  obtain ⟨payload,run,eq⟩ := writer.2 (Vec.new U8) (by
+    simp only [show (Vec.new U8).val.length = 0 by rfl, show (64#usize).val = 64 by rfl]
+    omega)
+  have data : octets payload.val = WhirAuxFork.codec.encode p.fields := by
+    simp only [fields.aux,fields.rotation,fields.switching,fields.gate_c] at eq
+    simpa only [show octets (Vec.new U8).val = [] by rfl,List.nil_append,WhirAuxFork.codec,NativePrefixCodec.product,NativePrefixCodec.usize,
+      NativeByteCodec.digest_encode] using eq
+  have len := congrArg List.length data
+  simp only [octets,List.length_map,WhirAuxFork.codec,NativePrefixCodec.product,
+    NativePrefixCodec.usize,NativeByteCodec.digest_encode,List.length_append,List.length_ofFn] at len
+  obtain ⟨frame,make,bytes,width⟩ := stageFrameExact finishLabel (Vec.deref payload)
+    (by change 17+31+payload.val.length ≤ _; omega)
+  change frame.val.length = 17+31+payload.val.length at width
+  obtain ⟨out,add,h⟩ := appendCursor v (Vec.deref frame)
+    (by change v.val.length + frame.val.length ≤ _; omega)
+  change out.val = v.val ++ frame.val at h
+  refine ⟨out,?_,?_,by rw [h,List.length_append]; omega⟩
+  · unfold finishLabel at make
+    have applyRun := congrArg (fun x : Result (Vec U8) => do
+      let a ← x
+      let z ← stage_frame finishLabel (Vec.deref a)
+      Vec.extend_from_slice core.clone.CloneU8 v (Vec.deref z)) run
+    unfold finishLabel at applyRun
+    simpa only [fork_finish,bind_assoc,bind_tc_ok,make,add] using applyRun
+  · rw [h,octets,List.map_append]
+    change octets v.val ++ octets frame.val = _
+    rw [prior,bytes]
+    change _ ++ TranscriptFrame.encode ⟨1,_,octets payload.val⟩ = _
+    rw [data]
+    rfl
+
+end
+end v13_kernel

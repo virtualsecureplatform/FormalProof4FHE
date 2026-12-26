@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open NativeFields (Goldilocks)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirOtp (Memory)
+open WhirMainInner (generator)
+open WhirGroupSlots (Row)
+open WhirHonestSource (Rows Index)
+open WhirMultiProof (Raw)
+open WhirConcreteV13Profile (aux)
+open WhirHonestTree (digest)
+
+open WhirHonestLayout (standalone)
+open WhirHonestRootSelector.Row (selector)
+open WhirHonestFourRoots (Roots)
+open WhirHonestAdaptivePlan (value cost result charge)
+open WhirHonestParent (before)
+open WhirHonestTemplate (sources template)
+open WhirLogSelection (Case)
+open WhirGateBalance (balanced)
+
+open WhirNativeFractionRootMeter (meter)
+variable (w : World) (backend : FFTBackend) (u : Rows)
+local notation "Program" => selector standalone aux (baseBlocks u) 3
+local notation "Last" => baseTree w backend (u 3)
+
+/-- With the three earlier codewords retained, exactly one row is transformed
+and one tree is queried for the response. -/
+structure InstalledMeter : Prop where
+  issued : value Program w = Last
+  commands : cost Program w = 65535
+  sent : meter w id Program = 8322938
+  received : meter w (fun _ => 64) Program = 4194240
+  blocks : meter w (fun n => 1+(42+n)/136) Program = 131070
+  transform : ∃ slots, runRow backend 15 17 (by decide) (by decide) (u 3) =
+      ok (fftCell 15 17 (u 3),slots) ∧ slots ≤ 1114112
+  differences : differences 32768 15 1 = 245760
+
+theorem installedMeter : InstalledMeter w backend u := by
+  obtain ⟨read,bill⟩ := baseSelector w backend u 3
+  obtain ⟨slots,run,cap⟩ := runRowExact backend 15 17 (by decide) (by decide) (u 3)
+  refine ⟨read,bill,?_,?_,?_,⟨slots,run,cap.trans (by decide +kernel)⟩,by decide +kernel⟩
+  · rw [WhirNativeFractionRootMeter.tree]
+    decide +kernel
+  · rw [WhirNativeFractionRootMeter.tree]
+  · rw [WhirNativeFractionRootMeter.tree]
+
+end
+end v13_kernel

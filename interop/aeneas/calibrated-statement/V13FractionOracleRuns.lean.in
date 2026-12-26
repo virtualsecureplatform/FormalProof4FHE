@@ -1,0 +1,59 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World Input bytes)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+variable {H R : Type} {w : World} (ops : xof.Sponge H R) {d : Domain}
+    {state branch : H} {reader : R} {pre key data : Input}
+    {off : ℕ} {msg dst : Slice U8} {n : Usize}
+local notation "Fork" => ForkOracle.Blanket ops
+local notation "Ask" => ChallengeOracle.Blanket ops
+local notation "Live" => LiveXofHStream.Blanket ops
+local notation "Extend" => merkle.Prefix.Blanket ops
+
+
+variable (spec : SpongeSpec ops w)
+
+open WhirHonestNativePublic (Trusted)
+open WhirConcreteV13Protocol (Pair)
+open WhirDynamicLocal (Packet)
+variable (ha hg : PackedWords) {n : ℕ} (small : n ≤ Usize.max)
+    (db : Fin n → Option LocalJob) (c : ServiceConfig n)
+open control (Installer)
+variable {S T : Type} (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S)
+
+theorem ServiceConfig.spongeHostExact (law : SpongeSpec ops c.x.2) :
+    c.spongeHost ops maker host = c.runHost maker host := by
+  funext fuel
+  induction fuel with
+  | zero => rfl
+  | succ n ih =>
+    funext state mem
+    rw [spongeHost,runHost]
+    refine congrArg₂ Bind.bind ?_ ?_
+    · rw [c.spongeCallExact ops maker law]
+    · apply funext
+      rintro ⟨_|_,_⟩
+      · rfl
+      · exact congrFun (congrFun ih _) _
+
+theorem ServiceConfig.spongeBeginExact (law : SpongeSpec ops c.x.2) (balance : U128) :
+    c.spongeBegin ops maker host balance = c.beginHost balance maker host := by
+  funext
+  simp only [spongeBegin,beginHost,c.spongeHostExact ops maker host law]
+
+theorem HostExecution.sponge {balance rem : U128} {start final : T} {fuel count : ℕ}
+    {state last : S} {l : List (ClientEvent n)} {y : Sessions n} {closed : Bool}
+    {finish : work.ServiceWork} {t : List (SessionEvent n)}
+    (h : HostExecution c maker host balance start fuel state l last y rem final closed finish t count)
+    (law : SpongeSpec ops c.x.2) (tail : List Bytes32) :
+    c.spongeBegin ops maker host balance start (c.consumedSalts l ++ tail) fuel state =
+      ok (last,c.liveMemory y final tail ⟨rem,closed,finish⟩) := by
+  rw [c.spongeBeginExact ops maker host law]
+  exact h.execution tail
+
+end
+end v13_kernel

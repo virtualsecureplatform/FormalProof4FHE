@@ -1,0 +1,64 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirDynamicLocal (Packet)
+open WhirDynamicScript (Salt)
+open WhirConcreteV13Protocol (Pair)
+open control (Installer Capped)
+open work (ServiceWork WorkBound TransformWork)
+open lift_budget
+noncomputable section
+
+variable {n : ℕ} {S T : Type} (c : ServiceConfig n)
+    (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    (host : S → HostAction S) (finish : ServiceWork) {fuel : ℕ} {state last : S}
+    {y : Sessions n} {balance rem : U128} {prv final : T} {l : List (ClientEvent n)}
+    {closed : Bool} {t : List (SessionEvent n)} {count : ℕ} (retry : U64)
+local notation "Registered" => HostExecution c maker host balance prv fuel state l last y rem final
+  closed finish t count
+local notation "Key" => WhirHonestNativePublic.Trusted.key (ServiceConfig.trusted c)
+local notation "Seq" => openingPairs t
+
+variable {slots : Fin n → Salt} (seq : Fin n → Salt) {rest : List Bytes32} {bill : WorkBound}
+local notation "D" => ServiceConfig.forSalts c slots
+local notation "First" => tickets (ServiceConfig.small c) (fun _ => false) retry prv
+local notation "Last" => tickets (ServiceConfig.small c) (tried y) retry final
+local notation "Memory" => fun (tail : List Bytes32) =>
+  ServiceConfig.liveMemory D y Last (rest ++ tail) (control.Account.mk rem closed finish)
+
+open retry (RetryLimit)
+variable {R K H L : Type} [DecidableEq K] (tmp : ServiceScratch) (dst : AuxWords)
+    (m : lanes.PrivateWords R) (total : ∀ s, ∃ x v, m.word s = ok (x,v))
+    (ops : xof.Sponge H L) (spec : SpongeSpec ops c.x.2)
+    {a b : R} {seed : Fin n → R} {bank : Slice R}
+
+local notation "Single" => (fun _ : R => (none : Option Usize))
+local notation "Serial" => ServiceConfig.framedSerial tmp dst m c ops spec
+local notation "Indexed" => ServiceConfig.framedIndexed tmp dst m c ops spec
+local notation "Streams" => rngBank (ServiceConfig.small c) seed
+
+include total in
+theorem CappedPrefix.indexedService
+    (paid : CappedPrefix c (c.indexedMaker tmp dst m) host finish fuel state last y balance rem
+      Streams bank l closed t count retry slots seq rest bill) :
+    ServicedPrefix c Indexed host finish fuel state last y balance rem Streams bank closed retry slots seq rest
+      tmp dst m ops spec (fun i => i) streamCount seed (rngBank c.small) := by
+  intro width size extra
+  let salt := saltStream seq ++ extra
+  let expected := (D).liveMemory y (tickets c.small (tried y) retry bank) (rest ++ extra)
+    ⟨rem,closed,finish⟩
+  have run : c.streamBegin ops Indexed host fuel state Streams salt balance width (some retry) streamCount =
+      ok (last,savedMemory retry expected) := by
+    rw [c.indexedStream tmp dst m host retry salt ops spec size,
+      c.savedBeginExact ops Indexed host retry fuel state Streams salt balance width size,
+      c.indexedProgram tmp dst m host ops spec]
+    unfold salt
+    rw [paid.executed extra,bind_tc_ok]
+  obtain ⟨⟨mem,events⟩,⟨endAt,right,service⟩,_⟩ :=
+    c.indexedServed tmp dst m total host retry salt ops spec size run
+  have eq : mem = expected := savedMemoryInjective retry service.storage.symm
+  subst mem
+  refine ⟨run,events,⟨endAt,right.symm,service⟩,?_⟩
+  rintro list ⟨_,_,other⟩
+  exact (other.run.unique c Indexed host service.run).2.2
+end
+end v13_kernel

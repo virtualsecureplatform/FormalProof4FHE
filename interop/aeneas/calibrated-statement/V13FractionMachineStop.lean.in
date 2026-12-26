@@ -1,0 +1,75 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World bytes)
+open WhirDynamicScript (Salt)
+open WhirDynamicScript renaming Reply → PeerReply
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13Protocol (Pair Pads)
+open WhirHonestNativePublic (Trusted)
+open control (Installer)
+open work (ServiceWork RemoteWork)
+open scoped Classical
+noncomputable section
+
+variable {S T : Type} {n : ℕ}
+
+variable (key : Trusted) (prog : ServiceMachine S) {s : S} {v u : Contact S}
+
+variable (c : ServiceConfig n) (maker : Installer T Pair Packet ServiceRequest LocalJob)
+    {fuel : ℕ} {state last : S} {a y : Sessions n} {b rem : U128} {prv final : T}
+    {l : List (ClientEvent n)} {history : List (MachineEntry n S)} {closed : Bool}
+    {w : ServiceWork} {t : List (SessionEvent n)} {count : ℕ}
+local notation "Schedule" => serviceSchedule key prog
+local notation "Running" => ScheduledRun key prog c maker fuel state a b prv history
+  last y rem final closed
+local notation "Prefix" => HostExecution c maker Schedule b prv fuel state l last y rem final
+  closed w t count
+
+def MachineStop (key : Trusted) (prog : ServiceMachine S) (k : ℕ)
+    (h : List (MachineEntry n S)) (s : S) (closed : Bool) (last : S) (i j : ℕ) :=
+  if closed then s = last ∧ i = 0 ∧ j = 0
+  else SilentTail key prog (k-instructionCount h) s last i j
+
+def machineCharge (advice : Input) (h : List (MachineEntry n S)) (i j : ℕ) :=
+  advice.length + instructionBill h + i+j
+
+structure TimeReceipt (key : Trusted) (prog : ServiceMachine S) (advice : Input)
+    (k : ℕ) (h : List (MachineEntry n S)) (s : S) (closed : Bool)
+    (w : ServiceWork) (report : RemoteWork) (last : S) (i j : ℕ) : Prop where
+  stopped : MachineStop key prog k h s closed last i j
+  limit : instructionCount h + i+j ≤ k
+  reason : instructionCount h + i+j = k ∨ closed = true ∨ prog last = .halt
+  exactCost : machineCharge advice h i j =
+    advice.length + report.total + (h.map MachineEntry.overhead).sum + volumeNat w.offered + i+j
+  paid : advice.length + instructionCount h + i+j ≤ machineCharge advice h i j
+
+theorem ClockCut.stop {k : ℕ} {r : RemoteWork} (advice : Input)
+    (cut : ClockCut key prog k history last closed)
+    (bill : MachineInvoice history b rem w r) :
+    ∃ s i j, TimeReceipt key prog advice k history last closed w r s i j := by
+  have cost : instructionBill history =
+      r.total + (history.map MachineEntry.overhead).sum + volumeNat w.offered := bill.exactCost
+  have above : instructionCount history ≤ instructionBill history :=
+    (instructionBudget history).trans (Nat.le_add_right _ _)
+  obtain ⟨le,stopped⟩ := cut
+  cases closed with
+  | true =>
+    refine ⟨last,0,0,by simp [MachineStop],le,Or.inr (Or.inl rfl),?_,?_⟩
+    · rw [machineCharge,cost]
+      omega
+    · unfold machineCharge
+      omega
+  | false =>
+    obtain ⟨s,i,j,tail⟩ := (pollService_none key prog).mp (stopped rfl)
+    obtain ⟨fit,eq⟩ := tail.time key prog
+    refine ⟨s,i,j,tail,by omega,?_,?_,?_⟩
+    · rcases eq with full|halt
+      · exact Or.inl (by omega)
+      · exact Or.inr (Or.inr halt)
+    · rw [machineCharge,cost]
+      omega
+    · unfold machineCharge
+      omega
+
+end
+end v13_kernel

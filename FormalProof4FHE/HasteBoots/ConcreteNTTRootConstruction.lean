@@ -22,7 +22,7 @@ decreasing_by exact Nat.div_lt_self (by omega) (by decide)
 
 theorem factorTwos_odd (value : ℕ) (positive : 0 < value) : (factorTwos value).1%2 = 1 := by
   induction value using Nat.strong_induction_on with
-  | h value ih =>
+  | ind value ih =>
     rw [factorTwos]
     split
     · omega
@@ -37,7 +37,7 @@ theorem factorTwos_odd (value : ℕ) (positive : 0 < value) : (factorTwos value)
 theorem factorTwos_decomposition (value : ℕ) :
     value = (factorTwos value).1*2^(factorTwos value).2 := by
   induction value using Nat.strong_induction_on with
-  | h value ih =>
+  | ind value ih =>
     rw [factorTwos]
     split
     · rename_i zero

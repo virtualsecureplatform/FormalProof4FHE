@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateSteps (Msg)
+open WhirGkrRewind (node)
+open WhirNativeFractionTree (siblings)
+open WhirNativeFractionSamples (Samples Triple)
+open lift_budget
+noncomputable section
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open lanes.chain (LayerProof)
+open WhirLookupRegistration (Setup)
+open WhirGkrLayout (Chain Index maskBase point)
+open WhirHonestPointers (Plan)
+open WhirHonestChainWriter (leaves)
+open WhirHonestChainWriter renaming canonical → fracFlags
+open WhirGkrRewind (Level tree halves)
+open WhirNativeFractionTree (Copies atRow)
+open WhirTopFraction (Row)
+open WhirOtp (Memory pad)
+open WhirLookupLayout (slots rows)
+
+open WhirHonestGkrFrames (wires)
+open WhirNativeFractionCost (pairs)
+variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (p : Plan s r)
+    (aux : AuxWords) (f : FracForest s)
+
+def fracRhos (j : Index s) := List.ofFn fun i => bankCell ((c.layers j).rho i)
+def fracPolys (j : Index s) := List.ofFn (fracSent c a p j)
+
+def fracPointAt : ℕ → List Four
+  | 0 => [bankCell c.mu]
+  | k+1 =>
+    if h : k < s.layers then
+      bankCell (c.layers ⟨k,h⟩).mu :: fracRhos c ⟨k,h⟩
+    else []
+
+theorem fracPointAtIndex (j : Index s) :
+    fracPointAt c j.val = List.ofFn fun i => bankCell (point c j i) := by
+  rcases j with ⟨_|k,h⟩
+  · rw [List.ofFn_succ]
+    simp [fracPointAt,point]
+  · rw [List.ofFn_succ]
+    simp [fracPointAt,point,fracRhos,show k < s.layers by omega]
+
+structure FracRecord (j : Index s) (nr np : ℕ) (l : LayerProof) : Prop where
+  alpha : l.alpha = bankCell (c.layers j).alpha
+  polys : l.polys.val = (fracPolys c a p j).take np
+  rho : l.rho.val = (fracRhos c j).take nr
+
+def FracKids (j : Index s) (kids : Vec Square) :=
+  ∃ len : kids.val.length = slots s.keys, ∀ u : Row s, ∃ off : Usize,
+    off.val = WhirGkrLayout.base j u ∧
+    lanes.fractions.masked aux off (sentWords (halves (fracLevel c p j) u (c.layers j).rho)) =
+      ok (topVector id kids len u)
+
+def FracHistory (k : ℕ) (ls : Vec LayerProof) :=
+  ∀ j : Index s, j.val < k → ∃ l, ls.val[j.val]? = some l ∧
+    FracRecord c a p j (j.val+1) (j.val+1) l ∧ FracKids c p aux j l.children ∧
+    l.mu = bankCell (c.layers j).mu
+
+structure FracFixed (w : FracWriter s) : Prop where
+  memory : w.aux = aux
+  layers : w.depth.val = s.layers
+  count : w.slots.val = slots s.keys
+  first : w.first = bankCell c.mu
+  mask : w.zk = bankCell c.zk
+  small : s.layers ≤ 20
+
+structure FracBefore (k : ℕ) (w : FracWriter s) : Prop where
+  fixed : FracFixed c aux w
+  base : w.base.val = fracMasksAt s k
+  child : w.child_base.val = fracChildrenAt s k
+  vector : w.point.val = fracPointAt c k
+  count : w.layers.val.length = k
+  past : FracHistory c a p aux k w.layers
+  kept : FracKeep f k w.workers
+
+structure FracDuring (j : Index s) (nr np : ℕ) (w : FracWriter s) : Prop where
+  fixed : FracFixed c aux w
+  base : w.base.val = maskBase s j
+  child : w.child_base.val = fracChildrenAt s j.val
+  vector : FracPoint (point c j) (Vec.deref w.point)
+  count : w.layers.val.length = j.val+1
+  past : FracHistory c a p aux j.val w.layers
+  kept : FracKeep f (j.val+1) w.workers
+  current : FracCurrent c p j nr w.workers
+  state : w.state = fracState c a j nr
+  weights : ∃ cap, WriterStack (FracWeightAt (point c j) cap) (j.val+1) 0 w.weights.val
+  frame : ∃ l, w.layers.val.getLast? = some l ∧ FracRecord c a p j nr np l
+
+end
+end v13_kernel

@@ -1,0 +1,38 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirNativeFractionMeter (Log)
+open WhirHonestFourRoots (Roots)
+open WhirHonestPhaseReplay (exec)
+open WhirHonestAdaptivePlan (value)
+noncomputable section
+
+def storeEvents : ReplyTape → Log → Result (Option ReplyTape)
+  | x, [] => ok (some x)
+  | x, event :: tail => do
+    let some y ← putObservation x event | ok none
+    storeEvents y tail
+
+def storePhase (events : Log) : Result (Option ReplyTape) := do
+  let x ← ReplyTape.new (Vec.new U8)
+  storeEvents x events
+
+theorem FracTapePath.executes {x y : ReplyTape} {events : Log}
+    (h : FracTapePath x events y) : storeEvents x events = ok (some y) := by
+  induction h with
+  | empty => rfl
+  | request n size call _ ih =>
+    simp only [storeEvents,putStart n size call,bind_tc_ok,ih]
+  | read data _ bytes call _ ih =>
+    simp only [storeEvents,putOutput data bytes call,bind_tc_ok,ih]
+
+theorem storePhaseExact {events : Log} {y : ReplyTape}
+    (h : ∃ x, ReplyTape.new (Vec.new U8) = ok x ∧ FracRecorded x events y) :
+    storePhase events = ok (some y) := by
+  obtain ⟨x,init,path⟩ := h
+  simp only [storePhase,init,bind_tc_ok,path.path.executes]
+
+end
+end v13_kernel
