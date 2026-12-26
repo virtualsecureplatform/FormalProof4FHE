@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Grouping all orientation bits after seeing the key](GSWOneCircular.md#grouping-all-orientation-bits-after-seeing-the-key)
+proves security for observers using the entire normalized key
+and exact counts of orientation bits in groups chosen by that
+key. The general theorem permits interactive queries.
+
 [Varying the LWE dimension in the orientation comparison](GSWOneCircular.md#varying-the-lwe-dimension-in-the-orientation-comparison)
 makes the projection length depend on the assumed binary LWE
 dimension while retaining the complete fresh-key distribution.

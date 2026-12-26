@@ -2421,6 +2421,10 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelBudgetSharp
 import FormalProof4FHE.LWE.GSWOneCircularProjectionSizeScore
 import FormalProof4FHE.LWE.GSWOneCircularProjectionSizeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectionSizeTransfer
+import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetDimensions
+import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetExchange
+import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetGroups
+import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetRate
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15453,6 +15457,35 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.score_shifted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.deterministic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionSize.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.bins_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.bins_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.native_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.cubic_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.twoWidths_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.feasible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.encode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.Menu.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.bin_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.answer_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.message_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.Grouped.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.Grouped.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.counters
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.round_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.divisor_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.divisor_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.minimum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.reserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.upper
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

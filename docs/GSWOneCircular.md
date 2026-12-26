@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Grouping all orientation bits after seeing the key](#grouping-all-orientation-bits-after-seeing-the-key)
+allows exact Hamming counts in many groups chosen by the
+normalized key. The numbers of groups grow with exponents
+3/4, 5/4 and 3/2 under the three binary LWE assumptions.
+
 [Varying the LWE dimension in the orientation comparison](#varying-the-lwe-dimension-in-the-orientation-comparison)
 uses any binary LWE dimension bounded by the native one in
 the projection argument. The original key parameters stay fixed.
@@ -19939,6 +19944,51 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Grouping all orientation bits after seeing the key
+
+[OrientationBudget.counters](../FormalProof4FHE/LWE/GSWOneCircularOrientationBudgetGroups.lean)
+covers the original fresh key including the public rows.
+Write it as a [normalized key and n orientation bits](#one-orientation-bit-per-control).
+For each fixed normalized key assign each position to a group
+and choose whether a zero or a one counts there. The observer
+may use any function of the entire normalized key and the list
+of counts. The assignment and all these choices are allowed
+to depend on the normalized key. Only the original observer
+requires a polynomial gate bound.
+
+**Sizes.** Write κ = k+1. The following
+[proved exponents](../FormalProof4FHE/LWE/GSWOneCircularOrientationBudgetDimensions.lean)
+describe the number w of permitted groups. Each row assumes
+binary LWE at the indicated dimension d(i).
+
+| d(i) | Growth of w | Theorem in `OrientationBudget` |
+| --- | --- | --- |
+| 2(i+1)⁵ | κ^(3/4) | `native_count` |
+| (i+1)³ | κ^(5/4) | `cubic_count` |
+| 2(i+1)² | κ^(3/2) | `twoWidths_count` |
+
+For exponent e and κ ≥ 2²⁰ the inequalities are
+2⁻¹⁶ κᵉ < w ≤ 2⁻⁸ κᵉ. The smaller dimensions are separate
+assumptions and do not change the dimension n of the stored key.
+
+**General communication bound.** Use the
+[variable projection](#varying-the-lwe-dimension-in-the-orientation-comparison)
+of g bits, and define
+
+    R = ⌊κ⁵/(2g+κ)⌋
+    a = ⌊log₂(R)/2⌋ − 4
+    w = 2^(a−4).
+
+Use truncated subtraction and the convention log₂(0) = 0. [The parameter estimates](../FormalProof4FHE/LWE/GSWOneCircularOrientationBudgetRate.lean)
+ensure a ≥ 4 for κ ≥ 2²⁰.
+[Theorem `security`](../FormalProof4FHE/LWE/GSWOneCircularOrientationBudgetExchange.lean)
+permits two-way interaction. On every path the number of bits
+from the key side plus a times the number from the orientation
+side must be at most (a−2)n. The grouped test uses (a−3)n
+bits to describe the groups and signs. All the counts together
+can be sent in 6κ³ bits, with weighted cost at most n.
+No bound for unrestricted joint tests follows from this argument.
 
 ### Varying the LWE dimension in the orientation comparison
 
