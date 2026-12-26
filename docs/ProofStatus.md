@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[The signed projection and rare long protocols](GSWOneCircular.md#the-signed-projection-and-rare-long-protocols)
+gives an equivalent comparison for all polynomial observers.
+A bound on the probability of long conversations under independent
+inputs suffices for one class of these observers.
+
 [Grouping all orientation bits after seeing the key](GSWOneCircular.md#grouping-all-orientation-bits-after-seeing-the-key)
 proves security for observers using the entire normalized key
 and exact counts of orientation bits in groups chosen by that

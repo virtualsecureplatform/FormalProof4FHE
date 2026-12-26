@@ -2425,6 +2425,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetDimensions
 import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetExchange
 import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetGroups
 import FormalProof4FHE.LWE.GSWOneCircularOrientationBudgetRate
+import FormalProof4FHE.LWE.GSWOneCircularOrientationResidualBounds
+import FormalProof4FHE.LWE.GSWOneCircularOrientationResidualEquivalence
+import FormalProof4FHE.LWE.GSWOneCircularOrientationResidualTail
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15486,6 +15489,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.enough
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.lower
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationBudget.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.ordered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.independent_swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.interval_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.avg_unif
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.avg_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.swap_unif
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.swap_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.xor_swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.residual_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.independent_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.bracket_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.dependent_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.separate_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.raw_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.combine_bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.test_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.constant_tree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.Dialogue.clip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.stop_random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.stop_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.stop_sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.Tail.bracket
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.tail_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.never_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.never_rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationResidual.uniform_tail
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

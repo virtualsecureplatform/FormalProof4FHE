@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The signed projection and rare long protocols](#the-signed-projection-and-rare-long-protocols)
+isolates a difference of two averages for unrestricted observers.
+It also proves security for protocols that exceed their budget
+only rarely on uniform orientation inputs.
+
 [Grouping all orientation bits after seeing the key](#grouping-all-orientation-bits-after-seeing-the-key)
 allows exact Hamming counts in many groups chosen by the
 normalized key. The numbers of groups grow with exponents
@@ -19944,6 +19949,59 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The signed projection and rare long protocols
+
+Under binary LWE at a dimension d bounded by the native one,
+[OrientationResidual.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularOrientationResidualEquivalence.lean)
+reduces `Circular` in both directions to the following comparison.
+Use the [projected experiment](#varying-the-lwe-dimension-in-the-orientation-comparison)
+and the [orientation price a](#grouping-all-orientation-bits-after-seeing-the-key)
+with h = 2(a+4).
+
+Draw independent binary strings s and b of length n. Given the
+projection matrix T, compare two choices of the group element z
+used to generate the responses.
+
+* In `dependent`, z is the subset sum selected by s plus
+  the low h digits of an independent uniform group element.
+* In `separate`, z is independent and uniform.
+
+In both cases force the selected mask bits to b, normalize the key,
+then restore it using s XOR b. Run the same original observer on
+the resulting key, including its public rows. Take the absolute value
+**after** averaging the signed difference over all the randomness.
+[Theorem `test_iff`](../FormalProof4FHE/LWE/GSWOneCircularOrientationResidualEquivalence.lean)
+applies to each polynomial-size observer. Bounding this difference
+for every such observer remains open.
+
+**A class with rare long conversations.** As in the
+[grouped protocol](#grouping-all-orientation-bits-after-seeing-the-key),
+fix the shared data and let one party hold the normalized key Y
+and the other the orientation t. The protocol may use public coins.
+The cost is the number of key bits sent plus a times the number
+of orientation bits sent. On each path its output in [0,1] is the
+product of two local scores. The mean output must be the acceptance
+probability for the restored key.
+
+[OrientationResidual.uniform_tail](../FormalProof4FHE/LWE/GSWOneCircularOrientationResidualTail.lean)
+allows arbitrary path lengths. For every Y the probability of
+exceeding (a−2)n must be negligible, with a common bound, on
+uniform t and public coins. The more general `tail_security`
+allows adding the mean acceptance of a polynomial-size flag
+test W(Y,t) over uniform t to this probability budget. W need only be
+rare when the **uniform** stored transcript is unpacked into Y and t.
+The flag test may use all its inputs jointly.
+
+**Proof.** Stop before the first message that would exceed the budget.
+Returning zero or one on stopping gives lower and upper protocols.
+Their difference equals the probability of stopping.
+[The interval estimate](../FormalProof4FHE/LWE/GSWOneCircularOrientationResidualBounds.lean)
+applies the projection comparison to both protocols, charging
+their difference only in the independent experiment. There t
+is uniform at fixed Y. The efficient flag test therefore incurs
+only its uniform cost and negligible transfer errors. The two
+bounding protocols need no gate bound.
 
 ### Grouping all orientation bits after seeing the key
 
