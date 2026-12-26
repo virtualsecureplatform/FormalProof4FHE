@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Selecting a block after reading the key](GSWOneCircular.md#selecting-a-block-after-reading-the-key)
+proves an adaptive selection bound under binary LWE.
+Only accepting inputs need a suitable block. A separate
+local comparison is required for each selected test.
+
 [Finding a block after discarding flagged pairs](GSWOneCircular.md#finding-a-block-after-discarding-flagged-pairs)
 constructs polynomially many candidate blocks for the
 LWE comparison. A single list covers all graphs satisfying

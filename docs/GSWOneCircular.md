@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Selecting a block after reading the key](#selecting-a-block-after-reading-the-key)
+allows a different graph of flagged pairs for each
+accepting input. Selection uses polynomially many gates
+and a loss linear in the number of candidate blocks.
+
 [Finding a block after discarding flagged pairs](#finding-a-block-after-discarding-flagged-pairs)
 constructs a common polynomial list of blocks for graphs
 with a logarithmic bound on the expected number of flagged
@@ -19916,6 +19921,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Selecting a block after reading the key
+
+[SparseSelect.flagged](../FormalProof4FHE/LWE/GSWOneCircularSparseSelectSecurity.lean)
+uses a graph of flagged pairs computed on the observed key.
+For each choice of the observer's coins the acceptance
+decision and each edge indicator have polynomial-size
+circuits. On acceptance, the graph must satisfy the
+[counting condition](#finding-a-block-after-discarding-flagged-pairs)
+with t = (a+1)(1+⌊log₂(k+1)⌋) for some fixed a. Use d equal
+to the binary LWE dimension at 2(⌊√k⌋+1).
+
+**Local hypothesis.** Fix a block A and intersect acceptance
+with any predicate of the graph that guarantees A has no
+internal flagged pair. For this test the discrepancy from
+restoring just the internal products of A must be at most ε.
+This is the remaining hypothesis `Restores`.
+
+[Choose the first usable block](../FormalProof4FHE/LWE/GSWOneCircularSparseSelectChoice.lean)
+in a common list. The sum of the resulting acceptances is
+exact, and each test has a fixed block for the LWE comparison.
+For U candidate blocks and binary LWE comparison cost δ, the
+resulting advantage is at most U(ε+2δ). The bound involves
+neither the number of graphs nor the number of possible
+answer sequences. The theorem `family` also permits any
+polynomial list covering the accepting graphs, signed
+combinations with polynomial total absolute weight, and
+negligible uniform approximation error.
 
 ### Finding a block after discarding flagged pairs
 

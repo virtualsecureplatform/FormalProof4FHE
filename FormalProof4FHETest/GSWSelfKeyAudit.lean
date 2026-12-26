@@ -2411,6 +2411,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWordBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWordBudgetWeight
 import FormalProof4FHE.LWE.GSWOneCircularSparseCoverCount
 import FormalProof4FHE.LWE.GSWOneCircularSparseCoverGroups
+import FormalProof4FHE.LWE.GSWOneCircularSparseSelectChoice
+import FormalProof4FHE.LWE.GSWOneCircularSparseSelectSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15381,6 +15383,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.size_min
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.size_max
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.library
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.pieces_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.allowance_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.selector_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.first_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.keep_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.partition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.Restores.keep_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.of_few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.sum_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSelect.flagged
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
