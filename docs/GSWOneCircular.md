@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive requests for names in a complete collection of controls](#adaptive-requests-for-names-in-a-complete-collection-of-controls)
+gives the observer all public rows and the entire multiset
+of intact GSW controls. It may then ask which control occupies
+each of nearly n positions, adaptively.
+
 [Adaptive access with a linear number of positions left unread](#adaptive-access-with-a-linear-number-of-positions-left-unread)
 keeps all public rows and responses, the unordered control
 rows and adaptive reads of up to n − 55k positions. This bound
@@ -20079,6 +20084,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive requests for names in a complete collection of controls
+
+[ControlRequests.original](../FormalProof4FHE/LWE/GSWOneCircularControlRequestsSecurity.lean)
+assumes `Hard dimension` and proves negligible advantage for the
+existing real versus zero game. Give the reader all same-key public
+rows in order and the **entire** collection of n GSW controls.
+Each control keeps every mask, response, coordinate and level
+in its original internal order. Only the assignment of controls
+to the n positions is hidden. The reader may repeatedly ask
+which control is at a position of its choice. The number of
+requests is at most n − u for the [orientation reserve](#adaptive-access-to-orientation-bits)
+u = `NativeMoment.reserve k`. For every fixed c, eventually
+c u ≤ n.
+
+**Reader model.** Fix any array of controls with names, including
+distinct names for equal ciphertexts. As a function of the
+permutation assigning names to positions, the acceptance
+probability must admit a randomized [decision tree](../FormalProof4FHE/LWE/GSWOneCircularControlRequestsReplay.lean)
+with the given query bound. The tree can be chosen anew for
+each array and public key. Only the original observer requires
+a polynomial circuit bound. A request is for the name at a
+position. The theorem does not include the inverse question.
+
+**Reduction.** For each possible Hamming weight h, use a fixed
+template with h ones. For any secret of that weight, take the
+uniform permutation putting each template message in its
+required position. [Reordering whole controls](../FormalProof4FHE/LWE/GSWOneCircularControlRequestsExperiment.lean)
+gives the correct fixed-secret law and uses only wiring.
+After any history of requests, all unused names with the
+requested bit are [equally likely](../FormalProof4FHE/LWE/GSWOneCircularControlRequestsMatching.lean).
+A repeated request returns the same name. Consequently the
+mean response on this weight layer extends to a randomized
+tree of the same depth on secret bits. The proof applies the
+projection estimate to this extension, discards contributions
+outside the layer, and sums over at most n+1 weights. Resolving
+all n positions for an unrestricted observer remains open.
 
 ### Adaptive access with a linear number of positions left unread
 

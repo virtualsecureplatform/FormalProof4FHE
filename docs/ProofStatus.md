@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive requests for names in a complete collection of controls](GSWOneCircular.md#adaptive-requests-for-names-in-a-complete-collection-of-controls)
+allows arbitrary access to all public rows and the unordered
+collection of complete control ciphertexts, then adaptive
+requests for nearly n positions.
+
 [Adaptive access with a linear number of positions left unread](GSWOneCircular.md#adaptive-access-with-a-linear-number-of-positions-left-unread)
 permits efficient adaptive requests for all but 55k positions
 under binary LWE at twice the word width. At the native LWE

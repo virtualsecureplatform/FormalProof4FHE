@@ -2526,6 +2526,10 @@ import FormalProof4FHE.LWE.GSWOneCircularRequestGatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRequestGatesStage
 import FormalProof4FHE.LWE.GSWOneCircularRequestPairsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRequestPairsSelection
+import FormalProof4FHE.LWE.GSWOneCircularControlRequestsExperiment
+import FormalProof4FHE.LWE.GSWOneCircularControlRequestsMatching
+import FormalProof4FHE.LWE.GSWOneCircularControlRequestsReplay
+import FormalProof4FHE.LWE.GSWOneCircularControlRequestsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16521,6 +16525,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.lower_gate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.endpoint_gate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.grow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.order_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.order_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.order_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.ideal_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.order_ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.random_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.random_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.random_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.prepared_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.prepared_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.prepared_ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.prepared_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.more
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.next_mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.feasible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.equal_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.answer_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ControlRequests.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
