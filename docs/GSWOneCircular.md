@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exchanging two words or two bits in one column](#exchanging-two-words-or-two-bits-in-one-column)
+reduces full circular security in both directions to hiding
+a single swap in any chosen public or control column.
+Interchange two fixed mask entries, or just their highest bits.
+All responses and all other columns stay genuine.
+
 [A linear number of order bits for the entire key](#a-linear-number-of-order-bits-for-the-entire-key)
 proves security under binary LWE with secrets twice the word
 width for polynomial-size observers that see unordered pairs of
@@ -20015,6 +20021,64 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exchanging two words or two bits in one column
+
+[EntrySwap.circular_iff_upper and circular_iff_whole](../FormalProof4FHE/LWE/GSWOneCircularEntrySwapExchange.lean)
+take any one column and two distinct mask indices, chosen
+before sampling. The choices can vary with the parameter.
+Both branches draw the original fresh stored key. In the second
+branch exchange the two highest bits, one from each mask word,
+or exchange the two complete mask words. Keep all responses,
+all other mask bits and every other column exactly as drawn.
+The observer gets the resulting stored key with no extra input.
+
+Under `Hard dimension`, the original `Circular` property is
+equivalent to negligible advantage for every polynomial-size
+observer in either comparison. The theorem includes control
+columns. For example, `first_bits` uses the first two mask
+entries of the first public sample.
+
+**Without assumptions.** The [abstract equivalence](../FormalProof4FHE/LWE/GSWOneCircularEntrySwapCriterion.lean)
+compares the swap criterion with `Pseudorandom`, which uses a
+uniform batch in the ideal branch. It uses no LWE premise.
+Binary LWE accounts for the zero-key branch in `Circular`.
+The [wiring proof](../FormalProof4FHE/LWE/GSWOneCircularEntrySwapDigits.lean)
+allows any fixed permutation of mask bits within that column
+that sends the high bit at some j to the high bit at a
+different i. It adds no gates to an observer.
+
+**Isolating one secret pattern.** Average over a uniform
+translation of mask row j outside the designated column.
+This commutes with the swap. When secret bit j is zero this
+preserves the conditional law. When it is one, all other
+responses become uniform. To estimate this second contribution,
+compare the score after randomizing the other responses with
+the same score after also translating row j everywhere.
+The latter operation changes only the bit-one contribution,
+turning it into the uniform-batch score times its probability.
+[Both tests](../FormalProof4FHE/LWE/GSWOneCircularEntrySwapErase.lean)
+use all masks and only one original response. Statistical
+extraction bounds each error by 2^(−k), including when the
+remaining response has a quadratic offset.
+
+It follows that swap invariance transfers to the unnormalized
+part with bit j zero. This part is exactly invariant under
+flipping the top bit at j, so it is also computationally
+invariant under flipping the top bit at i. The [difference](../FormalProof4FHE/LWE/GSWOneCircularEntrySwapPin.lean)
+vanishes when secret bit i is zero. With i set and j clear
+it changes the corresponding response by half the modulus.
+
+**Restoring all keys.** On this one pattern, changing i,j
+to either of their possible values adds a fixed vector to
+the binary secret. The change in a quadratic signal under a
+fixed translation is affine. A [circuit for adjusting masks
+and responses](../FormalProof4FHE/LWE/GSWOneCircularEntrySwapRelocate.lean)
+therefore transfers the bound to each of the four patterns.
+Their sum gives the full high-response comparison. Moving it
+to a public column and using the [halving reduction](#the-highest-bit-of-the-first-public-response)
+gives real-key pseudorandomness. Proving the swap bound itself
+for unrestricted polynomial-size observers remains open.
 
 ### A linear number of order bits for the entire key
 

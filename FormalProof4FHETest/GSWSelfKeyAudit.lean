@@ -2486,6 +2486,12 @@ import FormalProof4FHE.LWE.GSWOneCircularRowSwapMove
 import FormalProof4FHE.LWE.GSWOneCircularRowSwapPrice
 import FormalProof4FHE.LWE.GSWOneCircularRowSwapRelease
 import FormalProof4FHE.LWE.GSWOneCircularRowSwapSecurity
+import FormalProof4FHE.LWE.GSWOneCircularEntrySwapCriterion
+import FormalProof4FHE.LWE.GSWOneCircularEntrySwapDigits
+import FormalProof4FHE.LWE.GSWOneCircularEntrySwapErase
+import FormalProof4FHE.LWE.GSWOneCircularEntrySwapExchange
+import FormalProof4FHE.LWE.GSWOneCircularEntrySwapPin
+import FormalProof4FHE.LWE.GSWOneCircularEntrySwapRelocate
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16107,6 +16113,65 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.pairwise
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.relabel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.one_label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.random_of_stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.pseudorandom_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.as_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.add_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.orders_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.permute_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.permute_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.equal_on
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.permute_inverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.permute_away
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.permute_send
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.wires
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.permute_exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.hit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.blurred
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.ideal_blur
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.retained_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.sketch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.word_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.exchange_whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.exchange_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.bit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.pseudorandom_iff_whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.pseudorandom_iff_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.circular_iff_whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.circular_iff_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.apart
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.first_words
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.first_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.apply_save
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.ideal_map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.estimate_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.inactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.pin_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.pinned_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.from_random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.part_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.pinned_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.adjusted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.delta_adjusted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.budget_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.built
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EntrySwap.gates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

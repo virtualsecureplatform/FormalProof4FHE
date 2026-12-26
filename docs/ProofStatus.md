@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exchanging two words or two bits in one column](GSWOneCircular.md#exchanging-two-words-or-two-bits-in-one-column)
+proves that hiding a single swap of two specified mask entries
+or their highest bits is equivalent to real-key pseudorandomness.
+Under native binary LWE either swap criterion is equivalent
+to circular security. The swap comparison remains open.
+
 [A linear number of order bits for the entire key](GSWOneCircular.md#a-linear-number-of-order-bits-for-the-entire-key)
 proves security when 30k disjoint pairs of control mask rows
 have hidden order. The order is common to every control column.
