@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Circuit bounds for the adaptive assignment](GSWOneCircular.md#circuit-bounds-for-the-adaptive-assignment)
+derives polynomial-size simulations on the original GSW
+view from circuits for the reader and its addresses and
+report.
+
 [Assigning the rows as an adaptive reader requests them](GSWOneCircular.md#assigning-the-rows-as-an-adaptive-reader-requests-them)
 covers adaptive requests for all but 6(u+k) positions given
 efficient simulation and a report pairing unused positions.

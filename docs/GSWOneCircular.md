@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Circuit bounds for the adaptive assignment](#circuit-bounds-for-the-adaptive-assignment)
+derives efficient simulations directly from circuits for
+the observer, its requested addresses and the endpoints of
+the unused pairs.
+
 [Assigning the rows as an adaptive reader requests them](#assigning-the-rows-as-an-adaptive-reader-requests-them)
 allows adaptive queries at all but 6(u+k) positions when
 the reader reports unused pairs. It requires efficient
@@ -20068,6 +20073,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Circuit bounds for the adaptive assignment
+
+[RequestGates.original](../FormalProof4FHE/LWE/GSWOneCircularRequestGatesSecurity.lean)
+discharges the simulation requirement in the [adaptive
+assignment](#assigning-the-rows-as-an-adaptive-reader-requests-them).
+Assume a common polynomial gate bound for the randomized
+observer and the following deterministic Boolean functions.
+
+* Does request i ask for position j?
+* Does this endpoint of a reported pair equal j?
+
+The proof builds both simulations for each fixed secret and
+reserve. Every invocation of the request circuit sees the
+correctly reordered stored view. The proof uses a [table of
+n² bits](../FormalProof4FHE/LWE/GSWOneCircularRequestGatesStage.lean)
+for the current permutation. Each stage can use the input and
+the previous table as wires. A [choice circuit](../FormalProof4FHE/LWE/GSWOneCircularRequestGatesChoices.lean)
+finds the least suitable position or keeps the current row.
+Assembling a new table costs a polynomial per request. Series
+composition adds these costs across at most n requests.
+
+A final counter checks how many reported pairs disagree in
+the secret. A single gate combines the resulting flag with
+the output of each deterministic circuit in the observer's
+mixture. The proof computes a common polynomial for all
+parameters of the resulting tests.
 
 ### Assigning the rows as an adaptive reader requests them
 

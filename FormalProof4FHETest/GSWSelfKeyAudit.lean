@@ -2521,6 +2521,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRowTransportSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRowRequestsAssignment
 import FormalProof4FHE.LWE.GSWOneCircularRowRequestsCausal
 import FormalProof4FHE.LWE.GSWOneCircularRowRequestsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRequestGatesChoices
+import FormalProof4FHE.LWE.GSWOneCircularRequestGatesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRequestGatesStage
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16459,6 +16462,46 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.covers_empty
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.reported
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.of_builds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.neg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.conj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.disj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.allFin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.anyFin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.lookup
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.available_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.pick_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.pick_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.step_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.endpoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.different
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.counter_mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.count_pairs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.pairs_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.report_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.feed_random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.mask_random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.pure_random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.price_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.realize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.table_in
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.table_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Gate.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.reroute_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.reroute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.feed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.Addresses.feed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.present
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.stage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.length_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.view_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
