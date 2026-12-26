@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[When a binary approximation exists](GSWOneCircular.md#when-a-binary-approximation-exists)
+shows that negligible mean absolute approximation error on
+independent binary inputs is necessary and sufficient under
+`Hard cubic`. This identifies a condition on all polynomial
+observers. Its general proof remains open.
+
 [Conditional security and arbitrary secret labels](GSWOneCircular.md#conditional-security-and-arbitrary-secret-labels)
 proves that security against uniform for a fixed family of
 translations already bounds the mean absolute conditional gap.

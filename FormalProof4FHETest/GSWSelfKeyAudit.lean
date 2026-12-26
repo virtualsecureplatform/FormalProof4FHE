@@ -2324,6 +2324,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedAverageSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairedBitsBound
 import FormalProof4FHE.LWE.GSWOneCircularPairedBitsConditional
 import FormalProof4FHE.LWE.GSWOneCircularPairedBitsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalIndependent
+import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalProjection
+import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14581,6 +14584,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.negligible_of_approx
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.correction_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.cell_times
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.onto
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.distribution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.converted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.exact_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.distinct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.exceptions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.uniform_projection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.score_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.loss_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.tiny
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.observer_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedConditional.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[When a binary approximation exists](#when-a-binary-approximation-exists)
+proves that the binary approximation criterion is equivalent to
+full security of the original stored GSW key under `Hard cubic`.
+The estimate is two-sided for each fixed observer.
+
 [Conditional security and arbitrary secret labels](#conditional-security-and-arbitrary-secret-labels)
 shows that for the stored game one can take the absolute value
 before averaging the secret. It also allows an arbitrary label
@@ -19773,6 +19778,48 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### When a binary approximation exists
+
+[PairedConditional.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularPairedConditionalSecurity.lean)
+relates the [binary approximation property](#one-parity-bit-for-the-projected-vector)
+to the real versus zero experiment on the complete fresh key.
+Assume `Hard cubic`. For every polynomial-size stored observer D,
+`observer_iff` gives an equivalence between
+
+* approximation of its binary test by averages of light functions
+  with negligible mean absolute error on independent inputs, and
+* negligible mean absolute gap over secrets between the real
+  conditional acceptance of D and its acceptance on a uniform view.
+
+The [conditional security theorem](#conditional-security-and-arbitrary-secret-labels)
+then gives necessity for the original security game. Sufficiency
+already follows by summing the modulus stages.
+
+**The independent branch.** For two distinct binary secrets s and t
+with s nonzero, [the conversion](../FormalProof4FHE/LWE/GSWOneCircularPairedConditionalIndependent.lean)
+from paired samples yields an exactly uniform stored view. After a
+translation of the first public mask, each response has an extra
+term (s−t)ᵀ T s with independent uniform matrix T. An entry at a
+row where s and t differ and a column where s is one has coefficient
+1 or −1. The term is therefore uniform for each fixed pair. The
+zero first secret and a repeated secret together contribute at most
+4·2^(−n) to the bound.
+
+**The finite estimate.** Let ε bound the error of the compressed
+comparison for every fixed pair of secrets. Write r for the cost
+of converting a same-secret response into the fresh GSW law.
+[Theorem `finite`](../FormalProof4FHE/LWE/GSWOneCircularPairedConditionalProjection.lean)
+bounds the absolute difference of the two conditional gaps by
+
+    (ε + r) + (2^(−k) + ε + 4·2^(−n)).
+
+The first term uses the same secret twice. In the second term,
+extraction with a fresh second secret costs 2^(−k) for every fixed
+first secret. The existing ordinary LWE and noise estimates make
+the whole bound negligible. This transfers the problem to the
+binary approximation property. The existence of approximations for
+arbitrary polynomial-size observers remains unproved.
 
 ### Conditional security and arbitrary secret labels
 
