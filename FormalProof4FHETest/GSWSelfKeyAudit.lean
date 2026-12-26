@@ -2312,6 +2312,10 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedGadgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularDisplacedBlocksBound
 import FormalProof4FHE.LWE.GSWOneCircularDisplacedBlocksClasses
 import FormalProof4FHE.LWE.GSWOneCircularDisplacedBlocksSecurity
+import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankAverage
+import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankBound
+import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankReader
+import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankSeparation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14421,6 +14425,55 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.reads_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.residual_zero
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.aggregate_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.project_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.project_difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.compressed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.ranked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.query_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.query_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.cost_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.per_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.unit_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.zero_cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.pair_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.interval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.of_patterns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.routed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.direction_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.column_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.slot_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.pair_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.pair_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.primed_left
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.primed_right
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.primed_slot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.pair_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.low_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.marked_ne
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.address_onto
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.address_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.read_mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.read_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.addr_build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.mux
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.separates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.reader_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.reader_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.reader_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.admits_of_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.reader_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.reader_no_patterns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.public_two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedRank.separation
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

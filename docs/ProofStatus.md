@@ -22,6 +22,13 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Rank of the translated acceptance functions](GSWOneCircular.md#rank-of-the-translated-acceptance-functions)
+proves security for observers whose translated acceptance functions
+have polynomial rank outside a negligible fraction of uniform bodies.
+The block may depend on the body. The example uses public samples to
+choose a control and a coefficient. The general theorem for arbitrary
+polynomial circuits remains open.
+
 [Grouping control shifts after fixing all bodies](GSWOneCircular.md#grouping-control-shifts-after-fixing-all-bodies)
 proves security when the shifts of a sufficiently large block act
 in a bounded number of distinct ways on the acceptance function at

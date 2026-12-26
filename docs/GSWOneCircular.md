@@ -25,6 +25,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Rank of the translated acceptance functions](#rank-of-the-translated-acceptance-functions)
+bounds the observer's advantage by the real rank of its translated
+acceptance functions, with a separate term for exceptional bodies.
+An efficient reader of two public mask columns separates this rank
+condition from counting distinct translations.
+
 [Grouping control shifts after fixing all bodies](#grouping-control-shifts-after-fixing-all-bodies)
 allows each body vector to choose its own block of controls. The
 observer may react to every shift in that block. For example, it
@@ -19751,6 +19757,68 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Rank of the translated acceptance functions
+
+For the full stored key, fix all bodies b, including the public ones.
+Let F(A) be the probability of acceptance at mask matrix A. For a
+block T of secret coordinates, form the real matrix
+
+    M(A,t) = F(A + ∑ⱼ∈T tⱼ Dⱼ),
+
+where t ranges over binary vectors and Dⱼ is the [simultaneous shift](#simultaneous-shifts-of-selected-gsw-controls)
+of control j for T. The secret, masks, public samples and fresh
+controls in the game are unchanged. The matrix is a proof device.
+
+[DisplacedRank.bound](../FormalProof4FHE/LWE/GSWOneCircularDisplacedRankBound.lean)
+uses the fraction ρ of **uniform** bodies for which no block of size
+at least d has rank at most m. For n secret bits and an ordinary
+one-test block bound δ at the compiled gate budget, it gives
+
+    advantage ≤ n (√(mδ) + δ + 2ρ).
+
+Each body can choose a different block. The choice need not be
+efficient. If m is polynomial and ρ negligible, `original`, `smaller`
+and `interval` give negligible advantage for the [same assumptions
+and block sizes](#grouping-control-shifts-after-fixing-all-bodies).
+Theorem `of_patterns` includes the earlier case of polynomially
+many distinct translates. The real span can also be small when the
+number of distinct columns is exponential.
+
+**Why rank suffices.** After fixing the exterior secret bits, index
+the rows of B by the remaining secret a and the columns by the
+translated tests t. Each entry is a signed difference of acceptance
+probabilities. For fixed t the ordinary LWE comparison bounds the
+column mean of |B| by δ. Since the entries have absolute value at
+most one, the sum of squares is at most 2^(2d) δ. A projection of
+squared Frobenius norm at most m reproduces the rows of B. Applying
+[Cauchy–Schwarz](../FormalProof4FHE/LWE/GSWOneCircularDisplacedRankAverage.lean)
+to the projection and B bounds the mean absolute diagonal by √(mδ).
+This diagonal permits the test to depend on a. The zero game uses
+one fixed test. Bounding each game by one on exceptional bodies
+accounts for 2ρ.
+
+**A polynomial circuit with exponentially many translates.**
+[The reader](../FormalProof4FHE/LWE/GSWOneCircularDisplacedRankReader.lean)
+uses two public mask columns to choose a control j and an index i.
+It reads the low bit at row i in the level-zero product column for
+(j,i) and takes its XOR with a circuit on the bodies. The addresses
+are unchanged by every shift. For fixed A the result depends on at
+most the single bit tⱼ. Factoring through the pair (j,tⱼ) gives
+rank at most 2n for every T and b.
+
+[DisplacedRank.separation](../FormalProof4FHE/LWE/GSWOneCircularDisplacedRankSeparation.lean)
+checks circuit size with the stored bit encoding. Each address is
+the first row with low bit one, defaulting to the final row. All
+addresses are attainable independently while setting the product
+coefficients to zero. On any block with at least two positions,
+changing tⱼ can then be detected by choosing j and a distinct i
+in the block. This forces at least 2^|T| distinct translated
+functions. Every polynomial count eventually fails even for blocks
+of size at least `cubic (atRoot k)`.
+
+The rank hypothesis is an extra restriction on the observer.
+The argument does not derive it for general polynomial circuits.
 
 ### Grouping control shifts after fixing all bodies
 
