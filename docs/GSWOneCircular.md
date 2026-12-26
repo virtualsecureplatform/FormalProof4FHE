@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive access with a linear number of positions left unread](#adaptive-access-with-a-linear-number-of-positions-left-unread)
+keeps all public rows and responses, the unordered control
+rows and adaptive reads of up to n − 55k positions. This bound
+uses binary LWE at twice the word width. A native-dimension
+version allows n − (k+1)³ reads.
+
 [Circuit bounds for the adaptive assignment](#circuit-bounds-for-the-adaptive-assignment)
 derives efficient simulations directly from circuits for
 the observer, its requested addresses and the endpoints of
@@ -20073,6 +20079,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive access with a linear number of positions left unread
+
+[RequestPairs.linear_family](../FormalProof4FHE/LWE/GSWOneCircularRequestPairsSecurity.lean)
+assumes `Hard PrecisionGates.twoWidths`. For all sufficiently
+large k, give a reader every response, all same-key public
+masks in order, and the multiset of control-mask rows. Each
+row contains that position across every control column.
+Let n = 2(k+1)⁵. The reader may request the rows at up to
+n − 55k distinct positions, adaptively. The theorem gives
+negligible advantage on the real versus zero key game and
+reusable correctness for the original `fresh` family.
+Under `Hard dimension`, `native_family` gives the same result
+with n − (k+1)³ requests.
+
+**Reader model.** For each k the number of requests is fixed.
+Request i depends only on the initial information and the
+answers to earlier requests. Final acceptance depends only on
+that information and all answers. The original observer may
+use a mixture of circuits. For each i and j the bit saying
+whether request i asks for position j has a deterministic
+circuit on the full input. A common polynomial bounds all
+these circuits. There is no fixed degree limit.
+
+**Deriving the report.** For a general dimension d the
+sufficient number left unread is 6(d(2(⌊√k⌋+1))+k). The proof
+[selects unused positions](../FormalProof4FHE/LWE/GSWOneCircularRequestPairsSelection.lean)
+by counting the unused positions preceding each candidate.
+A fixed pairing of the first positions in this order supplies
+the [report and its endpoint circuits](#circuit-bounds-for-the-adaptive-assignment).
+Causality makes the entire request sequence agree on inputs
+with the same answers. No separate report from the reader
+is required. A general circuit can still depend on the order
+of every row.
 
 ### Circuit bounds for the adaptive assignment
 

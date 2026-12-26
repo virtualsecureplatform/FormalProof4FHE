@@ -2524,6 +2524,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRowRequestsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRequestGatesChoices
 import FormalProof4FHE.LWE.GSWOneCircularRequestGatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRequestGatesStage
+import FormalProof4FHE.LWE.GSWOneCircularRequestPairsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRequestPairsSelection
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16502,6 +16504,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.stage
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.length_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestGates.view_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.price_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.install
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.native_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.linear_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.native_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.linear_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.unused_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.unused_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.earlier_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.location
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.report_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.free_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.lower_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.endpoint_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RequestPairs.grow
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
