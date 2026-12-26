@@ -25,6 +25,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Gate budget for the three-word test](#gate-budget-for-the-three-word-test)
+bounds the polynomial overhead of the conversion, including
+the restoration of all exterior rows.
+
 [One auxiliary equation in two bits](#one-auxiliary-equation-in-two-bits)
 reduces the remaining comparison to an explicit observer
 on three native words. The observer uses all the original
@@ -19839,6 +19843,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Gate budget for the three-word test
+
+[PairGates.efficient](../FormalProof4FHE/LWE/GSWOneCircularPairGatesCircuit.lean)
+takes a stored observer of size at most P(k) and gives a circuit
+mixture on the three input words with size at most
+`(PairGates.budget P).eval k`. The bound holds whenever k ≥ 11
+and `atRoot k ≤ k`.
+
+For each choice of the independent coins, the coefficient is
+a fixed multiplier. Keeping the middle bits uses wires only.
+The gate count includes the additions, multiplication, compiler
+corrections, reconstruction of exterior contributions and
+decoding of the full stored view. The resulting circuit size
+bound is useful together with the explicit form of the observer.
 
 ### One auxiliary equation in two bits
 

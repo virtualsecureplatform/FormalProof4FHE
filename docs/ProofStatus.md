@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Gate budget for the three-word test](GSWOneCircular.md#gate-budget-for-the-three-word-test)
+bounds the full conversion by an explicit polynomial in k
+and the original gate budget for all sufficiently large k.
+
 [One auxiliary equation in two bits](GSWOneCircular.md#one-auxiliary-equation-in-two-bits)
 gives a two-sided estimate for a specific observer on three
 native words. Under binary LWE the remaining comparison is

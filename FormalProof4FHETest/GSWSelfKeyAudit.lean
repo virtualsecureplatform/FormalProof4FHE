@@ -2365,6 +2365,7 @@ import FormalProof4FHE.LWE.GSWOneCircularDigitOffsetHash
 import FormalProof4FHE.LWE.GSWOneCircularDigitOffsetLaws
 import FormalProof4FHE.LWE.GSWOneCircularPairSampleEndpoint
 import FormalProof4FHE.LWE.GSWOneCircularPairSampleGame
+import FormalProof4FHE.LWE.GSWOneCircularPairGatesCircuit
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14979,6 +14980,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.point
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSample.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.top_has
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.digit_has
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.assemble_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.widen_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.prepared
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.extend_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.gate_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairGates.efficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
