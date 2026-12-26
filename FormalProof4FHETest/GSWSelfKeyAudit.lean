@@ -2409,6 +2409,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWordBudgetColumn
 import FormalProof4FHE.LWE.GSWOneCircularWordBudgetRate
 import FormalProof4FHE.LWE.GSWOneCircularWordBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWordBudgetWeight
+import FormalProof4FHE.LWE.GSWOneCircularSparseCoverCount
+import FormalProof4FHE.LWE.GSWOneCircularSparseCoverGroups
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15368,6 +15370,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.weight_mean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.exponent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordBudget.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.coarse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.take_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.member
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.prune
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.size_min
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.size_max
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseCover.library
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

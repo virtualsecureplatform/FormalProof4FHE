@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Finding a block after discarding flagged pairs](#finding-a-block-after-discarding-flagged-pairs)
+constructs a common polynomial list of blocks for graphs
+with a logarithmic bound on the expected number of flagged
+pairs in a larger block.
+
 [Repeated queries about single mask words](#repeated-queries-about-single-mask-words)
 allows a total of order n log k answer bits per control
 column. Each answer may be an arbitrary function of one
@@ -19911,6 +19916,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Finding a block after discarding flagged pairs
+
+[SparseCover.library](../FormalProof4FHE/LWE/GSWOneCircularSparseCoverGroups.lean)
+fixes a list of blocks of secret coordinates before seeing
+the graph G of flagged pairs. Each block has size at least d.
+For a positive integer t put
+
+    D = 2t (⌊d/t⌋+1).
+
+If D ≤ n, one of the blocks contains no edge of G whenever
+
+    2 |G| binom(D,2) ≤ (t+1) binom(n,2).
+
+The list has (binom(n,2)+1) · 4ᵗ entries. This is polynomial
+for t logarithmic in n. For t ≤ d, D is at most 4d, so the
+number of permitted flags grows by a logarithmic factor over
+the earlier constant expectation bound in this regime.
+
+**Construction.** By [counting internal edges](../FormalProof4FHE/LWE/GSWOneCircularSparseCoverCount.lean),
+at least half of the D-element sets have at most t such edges.
+There are 2^binom(n,2) possible graphs, so a list of
+binom(n,2)+1 sets suffices simultaneously by a union bound.
+Split each set into 2t groups of size ⌊d/t⌋+1. Enumerate the
+unions of at least t groups, using the entire set in place of
+smaller unions. One can delete the group of the first endpoint
+of every internal edge and keep at least t groups. These
+remaining groups contain more than d vertices and no flagged
+pair. The list is existential and can be fixed as circuit
+constants.
 
 ### Repeated queries about single mask words
 

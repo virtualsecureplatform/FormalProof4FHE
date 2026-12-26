@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Finding a block after discarding flagged pairs](GSWOneCircular.md#finding-a-block-after-discarding-flagged-pairs)
+constructs polynomially many candidate blocks for the
+LWE comparison. A single list covers all graphs satisfying
+a relaxed sparsity condition.
+
 [Repeated queries about single mask words](GSWOneCircular.md#repeated-queries-about-single-mask-words)
 proves statistical security for adaptive reads of any
 function of one mask word at a time, with order n log k
