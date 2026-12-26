@@ -2145,6 +2145,8 @@ import FormalProof4FHE.LWE.GSWOneCircularNativeOrbitParity
 import FormalProof4FHE.LWE.GSWOneCircularNativeOrbitFamily
 import FormalProof4FHE.LWE.GSWOneCircularNativeOrbitCompare
 import FormalProof4FHE.LWE.GSWOneCircularNativeOrbitDraw
+import FormalProof4FHE.LWE.GSWOneCircularNativeConditionalBound
+import FormalProof4FHE.LWE.GSWOneCircularNativeConditionalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularNativeOffsetFiber
 import FormalProof4FHE.LWE.GSWOneCircularNativeOffsetTransfer
 import FormalProof4FHE.LWE.GSWOneCircularNativeOffsetSamples
@@ -12697,6 +12699,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeOrbit.detached_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeOrbit.nonnegative
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeOrbit.circular_iff_stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.moment_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.moment_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.maximize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.ideal_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.probe_avg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.averaged_centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.probe_diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.part_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.identify
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.small_moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.of_hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.of_hides
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.hides
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.hides_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.zero_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.largest
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.selected_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.joint_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.link_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeConditional.labels
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeOffset.shear_act
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeOffset.shear_stable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeOffset.shear_back

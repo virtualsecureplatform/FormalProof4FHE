@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditional security and arbitrary secret labels](#conditional-security-and-arbitrary-secret-labels)
+shows that for the stored game one can take the absolute value
+before averaging the secret. It also allows an arbitrary label
+with polynomially many values.
+
 [One parity bit for the projected vector](#one-parity-bit-for-the-projected-vector)
 replaces the projected vector comparison by a single binary one.
 It gives an approximation criterion whose error is measured only
@@ -19768,6 +19773,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditional security and arbitrary secret labels
+
+[NativeConditional.hides_iff](../FormalProof4FHE/LWE/GSWOneCircularNativeConditionalSecurity.lean)
+applies to any fixed rule Z that translates a fresh LWE batch before
+storage. For a polynomial-size stored observer D define
+
+    Δ(s) = Pr[D accepts the translated batch given s]
+         − Pr[D accepts the uniform stored view].
+
+Negligibility of |E_s Δ(s)| for every such D is equivalent to
+negligibility of E_s |Δ(s)| for every such D. The expectation is over
+a fresh uniform binary secret. This does not bound the worst secret.
+
+**The conditional estimate.** Fix a binary vector x and a guess a
+for the number of coordinates set in both x and s. Add the same
+uniform body vector v to each mask row selected by x and add a v
+to the body. The conditional phase changes by (a − xᵀs)v. A correct
+guess preserves the law. For any other guess, the coefficient has
+absolute value at most n and the existing fresh-noise estimate
+bounds the difference from uniform by the flooding loss.
+
+[The finite bound](../FormalProof4FHE/LWE/GSWOneCircularNativeConditionalBound.lean)
+multiplies each selected contribution by the sign of the parity
+of xᵀs, then averages x. Summing with signs (−1)ᵃ recovers Δ(s)
+up to the selection errors. Each mean absolute coefficient is
+bounded by the square root of the [same-key second moment](#an-averaged-diagonal-equivalent-to-circular-security).
+The translations use a polynomial number of gates. There are only
+n+1 guesses, so the entire error stays negligible.
+
+**Releasing a label.** Theorem `labels` permits any function of s
+with polynomially many possible values. Each fixed label chooses a
+polynomial-size observer. The sum of their conditional gaps bounds
+that of the selected observer. This covers both giving the same
+label with an independent uniform stored view and replacing the
+label by one drawn from an independent secret. No circuit for the
+label and no equation system for its fibers is needed.
+
+Under `Hard dimension`, `zero_secure` gives the conditional bound
+for zero encryptions. Theorem `circular_iff` identifies the bound
+for the genuine GSW bootstrapping key with the original real
+versus zero game. This equivalence alone does not establish either
+condition for the genuine key.
 
 ### One parity bit for the projected vector
 

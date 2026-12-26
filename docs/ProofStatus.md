@@ -22,6 +22,13 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Conditional security and arbitrary secret labels](GSWOneCircular.md#conditional-security-and-arbitrary-secret-labels)
+proves that security against uniform for a fixed family of
+translations already bounds the mean absolute conditional gap.
+This holds for zero under binary-secret LWE. For the genuine
+self-key distribution the condition is equivalent to circular
+security under the same assumption.
+
 [One parity bit for the projected vector](GSWOneCircular.md#one-parity-bit-for-the-projected-vector)
 turns the projected comparison into an exact binary experiment.
 The mean absolute discrepancy over individual secrets characterizes
