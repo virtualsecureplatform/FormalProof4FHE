@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One parity bit for the projected vector](GSWOneCircular.md#one-parity-bit-for-the-projected-vector)
+turns the projected comparison into an exact binary experiment.
+The mean absolute discrepancy over individual secrets characterizes
+when the binary test admits a good approximation. This leaves the
+bound for arbitrary polynomial observers open.
+
 [Averaging the linear hints before comparing the projections](GSWOneCircular.md#averaging-the-linear-hints-before-comparing-the-projections)
 isolates a signed comparison after averaging the hidden matrices,
 errors and observer coins. The new sufficient condition uses real

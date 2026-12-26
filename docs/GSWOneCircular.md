@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One parity bit for the projected vector](#one-parity-bit-for-the-projected-vector)
+replaces the projected vector comparison by a single binary one.
+It gives an approximation criterion whose error is measured only
+on independent inputs.
+
 [Averaging the linear hints before comparing the projections](#averaging-the-linear-hints-before-comparing-the-projections)
 reduces the full game under `Hard cubic` to testing a single projected
 vector against an independent uniform vector. The test also depends
@@ -19763,6 +19768,48 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One parity bit for the projected vector
+
+[PairedBits.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularPairedBitsSecurity.lean)
+uses the same `Hard cubic` assumption and the original fresh GSW game.
+For the [averaged function](#averaging-the-linear-hints-before-comparing-the-projections)
+J, let G be the group of d-vectors modulo q = 2ᴸ. Define
+
+    Hᵢ(s) = E_{X,w} J(s,X,Xᵀs + 2ⁱ w).
+
+Here w is uniform in G. At i = 0 the last input is independent.
+At i = L it equals Xᵀs. Choose a binary vector x and a bit b.
+For each i from 0 to L−1 average the following expression over a
+uniform matrix T and independent uniform vectors r and w in G.
+
+    J(s,T − 2ⁱ x rᵀ,Tᵀs + 2ⁱ (b r + 2 w))
+
+[The binary test](../FormalProof4FHE/LWE/GSWOneCircularPairedBitsBound.lean)
+F(s,x,b) sums these L averages. Substituting X for the shifted
+matrix gives coefficient xᵀs + b on r. Its even part can be
+absorbed into w. When b is the parity of xᵀs the average is
+Hᵢ₊₁(s). Otherwise it is Hᵢ(s). Thus the signed comparison of J
+is exactly twice the difference in the means of F at the correct
+bit and at a uniform bit.
+
+**Approximation on independent inputs.** For a comparison function R
+write e(R) = E_{s,x,b} |F(s,x,b) − R(s,x,b)| with all inputs uniform
+and independent. Use the earlier class of averages of light functions
+for R, now over the two-element group. The absolute gap for J is at
+most 2(e(R) + 2^(−k)). This needs no pointwise inequality on R.
+
+[The converse estimate](../FormalProof4FHE/LWE/GSWOneCircularPairedBitsConditional.lean)
+uses arbitrary signs on the columns of the centered comparison
+matrix. They preserve variation and cannot increase rank. Thus
+
+    E_s |H_L(s) − H₀(s)| / 2 ≤ e(R) + 2^(−k).
+
+The function that ignores x and b and returns the sum of Hᵢ(s) for
+0 ≤ i < L is light because its variation is zero. Its error equals
+the left side exactly. Theorem `approximable_iff` therefore
+characterizes the existence of such approximations by the mean
+absolute gap over individual secrets.
 
 ### Averaging the linear hints before comparing the projections
 

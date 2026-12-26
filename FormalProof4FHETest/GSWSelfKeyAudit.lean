@@ -2319,6 +2319,9 @@ import FormalProof4FHE.LWE.GSWOneCircularDisplacedRankSeparation
 import FormalProof4FHE.LWE.GSWOneCircularPairedAverageBound
 import FormalProof4FHE.LWE.GSWOneCircularPairedAverageExperiment
 import FormalProof4FHE.LWE.GSWOneCircularPairedAverageSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairedBitsBound
+import FormalProof4FHE.LWE.GSWOneCircularPairedBitsConditional
+import FormalProof4FHE.LWE.GSWOneCircularPairedBitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14518,6 +14521,39 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.negligible_gap
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedAverage.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.reduce_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.parity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.shift_hash
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.rearrange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.digit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.finish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.digit_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.telescope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.binary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.contrast
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.light_twist
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.controlled_twist
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.conditional_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.plain_controlled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.total_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.plain_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.conditional_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.conditional_stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.converse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.annihilate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.bias_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.approximable_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.negligible_of_approx
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedBits.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
