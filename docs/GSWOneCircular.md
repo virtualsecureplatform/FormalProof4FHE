@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Assigning the rows as an adaptive reader requests them](#assigning-the-rows-as-an-adaptive-reader-requests-them)
+allows adaptive queries at all but 6(u+k) positions when
+the reader reports unused pairs. It requires efficient
+implementations of two simulated tests.
+
 [Changing the row assignment separately for each secret](#changing-the-row-assignment-separately-for-each-secret)
 allows a separate rearrangement preserving the LWE residual
 for each secret. After rearranging, two efficient tests may
@@ -20063,6 +20068,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Assigning the rows as an adaptive reader requests them
+
+[RowRequests.original](../FormalProof4FHE/LWE/GSWOneCircularRowRequestsSecurity.lean)
+applies the [rearrangement theorem](#changing-the-row-assignment-separately-for-each-secret)
+to an adaptive reader. Fix u = d(2(⌊√k⌋+1)) with d at most
+the native dimension and assume `Hard d`. The reader gets all
+responses, all public masks in order, and all control-mask
+rows as a multiset. It requests distinct positions in sequence.
+The next position depends only on this initial information
+and the previous answers. At the end, its acceptance probability
+and a report of 3(u+k) disjoint pairs of unused positions can
+depend on everything it has seen. Thus at least 6(u+k)
+positions must remain unused. The hypothesis `Efficient`
+requires polynomial gate bounds on checking the report for
+each fixed secret and on two simulations.
+
+**Assigning rows.** Given the secret, reserve u disjoint pairs
+each containing a zero and a one, if possible. Each time the
+reader requests a position, [assign](../FormalProof4FHE/LWE/GSWOneCircularRowRequestsAssignment.lean)
+the first available row with the right bit outside the reserve,
+swapping it with the row at the requested position. If there
+is no such row, keep the row already there. This gives a total
+map preserving the residual. The final ordered input determines
+the request sequence and hence every swap by [causality](../FormalProof4FHE/LWE/GSWOneCircularRowRequestsCausal.lean).
+This proves injectivity even on failure.
+
+**What the two simulations do.** If at least u reported pairs
+contain unequal bits, the assignment always had a suitable row
+outside the reserve. The first simulation accepts according to
+the reader on success and rejects otherwise. The second accepts
+exactly on failure. Swapping reserved pairs cannot change any
+successful transcript. Reversibility gives the same conclusion
+for the failure decision. When no reserve exists every report
+fails, so two constant tests suffice. The zero-branch report
+estimate absorbs the entire exception probability.
 
 ### Changing the row assignment separately for each secret
 

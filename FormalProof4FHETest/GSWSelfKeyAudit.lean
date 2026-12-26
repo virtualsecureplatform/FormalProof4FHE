@@ -2518,6 +2518,9 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveRowsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRowTransportBound
 import FormalProof4FHE.LWE.GSWOneCircularRowTransportPhase
 import FormalProof4FHE.LWE.GSWOneCircularRowTransportSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRowRequestsAssignment
+import FormalProof4FHE.LWE.GSWOneCircularRowRequestsCausal
+import FormalProof4FHE.LWE.GSWOneCircularRowRequestsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16412,6 +16415,50 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.capacity
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.reported_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowTransport.reports
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.in_side
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.spare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.apply_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.pick_ok
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.preserves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.prefix_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.Before.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.assign_succ
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.assign_same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.assign_prefix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.permanent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.next_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.protected_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.turn_refl
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.turn_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.turn_inj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.preserved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.related
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.Causal.through
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.state_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.agree_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.same_trace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.realized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.schedule_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.schedule_preserves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.preserve_answer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.assigned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.test_on
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.success
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.accepted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.quiet
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.between
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.failure_on
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.covers_paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.covers_empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.reported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowRequests.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

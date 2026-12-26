@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Assigning the rows as an adaptive reader requests them](GSWOneCircular.md#assigning-the-rows-as-an-adaptive-reader-requests-them)
+covers adaptive requests for all but 6(u+k) positions given
+efficient simulation and a report pairing unused positions.
+The responses, public rows and unordered control rows remain
+available throughout.
+
 [Changing the row assignment separately for each secret](GSWOneCircular.md#changing-the-row-assignment-separately-for-each-secret)
 lets the proof rearrange the whole input for each secret while
 preserving the LWE residual. An ordered matching reported from
