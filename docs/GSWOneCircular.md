@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Permutation programs reading every orientation](#permutation-programs-reading-every-orientation)
+allows the observer to use every orientation once in
+any order. The state bound grows as k^(3/8) and the order,
+transition permutations and output can depend on the entire
+normalized view.
+
 [Choosing among many long parity lists](#choosing-among-many-long-parity-lists)
 permits adaptive queries of the normalized orientations
 from exponentially many possible lists, each of length n−o(n).
@@ -19879,6 +19885,55 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Permutation programs reading every orientation
+
+[WalshMachine.original](../FormalProof4FHE/LWE/GSWOneCircularWalshMachineStates.lean)
+assumes `Hard dimension`. After fixing the
+[normalized view](#one-orientation-bit-per-control), the
+acceptance probability on the n orientation bits may be given
+by a randomized read-once permutation branching program. The
+[number of states](../FormalProof4FHE/LWE/GSWOneCircularWalshMachinePrograms.lean)
+is at most the largest integer w satisfying
+
+    2³² w⁴ ≤ (⌊√k⌋+1)³.
+
+This grows as k^(3/8). In particular `fixed` works for every
+fixed positive state count. The complete stored-key observer
+has an arbitrary polynomial gate bound. The program only
+describes its dependence on the orientations at each view.
+
+**Model.** Choose a starting state and an order of all n bits.
+At step i apply a permutation of the state set selected by the
+current bit. The two permutations can vary with the step.
+Return a real number in [−1,1] determined by the final state.
+The program, order, starting state, output function and mixing
+weights can depend on the normalized view. The weights are
+nonnegative with sum one and are fixed before reading the bits.
+
+**Correlation estimate.** For a surviving character χ of the
+projection group, one step combines two permutations of the
+future response vector v with a phase z = χ(Tᵢ). Its squared
+norm drops by one quarter of the squared distance between the
+two vectors after the phase change. Around any cycle of the
+relative permutation of length j, the differences telescope
+to (1−zʲ) times one response. [Summing over the states](../FormalProof4FHE/LWE/GSWOneCircularWalshMachineEnergy.lean)
+bounds the drop using the possible cycle lengths 1 through w.
+
+The [common factor](../FormalProof4FHE/LWE/GSWOneCircularWalshMachineRatio.lean)
+uses the sum over j of the squared magnitudes of the first
+4w terms of the geometric series in zʲ. For characters of order
+greater than 4w² each squared magnitude has mean 4w. The factor
+has mean 1−1/(256 w⁴). Since the factor is uniform over all
+choices of permutations, the observer can depend on the masks
+without changing the [bound on mean squared correlation](../FormalProof4FHE/LWE/GSWOneCircularWalshMachineComparison.lean)
+
+    w (1 − 1/(256 w⁴))ⁿ.
+
+For u = NativeAux.bits(k) + k, it suffices to have 4w² at most
+the character cutoff and 256 w⁴(w + 2u) ≤ n. The proof checks
+both at the stated state count. General polynomial observers
+need not have this form.
 
 ### Choosing among many long parity lists
 

@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Permutation programs reading every orientation](GSWOneCircular.md#permutation-programs-reading-every-orientation)
+proves fresh-key security under native binary LWE for observers
+whose dependence on orientations uses a read-once permutation
+branching program. All orientations can be read and the
+state bound tends to infinity.
+
 [Choosing among many long parity lists](GSWOneCircular.md#choosing-among-many-long-parity-lists)
 gives a security theorem for adaptive choices from a collection
 of long parity lists. Under native binary LWE, a second theorem
