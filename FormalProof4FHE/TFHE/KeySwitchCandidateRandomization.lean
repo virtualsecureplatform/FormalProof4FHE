@@ -255,7 +255,7 @@ theorem assembleCandidate_unassembleCandidate {R : Type} [CommRing R]
     simp only [recoverShift]
     cases hc : candidate <;> cases hs : secret coordinate
     all_goals simp_all [candidateDifference, embedBit]
-    all_goals ring
+    ring
 
 /-- For a wrong binary candidate, the challenge-and-shift map is a permutation of the complete
 TLWE batch space. -/

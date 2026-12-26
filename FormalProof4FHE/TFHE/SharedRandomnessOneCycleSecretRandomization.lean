@@ -2529,7 +2529,7 @@ theorem globalComplementEvaluationKeyPair_generate_tvDist_le
     rw [show evalDist transformedKSK = evalDist targetKSK by
       exact globalComplementKeySwitchKey_generate_evalDist
         keySwitchErrorSampler hkeySwitchNoise keySwitchGadget sourceSecret lweSecret]
-    exact MeasureTheory.Measure.tvDist_self _
+    exact MeasureTheory.Measure.statDist_self _
   have hpair := FormalProof4FHE.TFHE.SamplerReplacement.tvDist_independentPair_le
     transformedBRK targetBRK transformedKSK targetKSK Prod.mk
   have hbound :

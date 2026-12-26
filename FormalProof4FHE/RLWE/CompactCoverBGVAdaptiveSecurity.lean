@@ -57,6 +57,7 @@ noncomputable def sourceReduction {Message R : Type} [Add R]
     (bit : Bool) (encode : Message → R) :
     QueryImpl (Interface Message (R × R))
       (OracleComp (GeneralizedSubspaceLWE.Adaptive.SourceInterface R 1)) := by
+  refine ⟨?_⟩
   intro query
   rcases query with uniformIndex | messages
   · exact liftM ((GeneralizedSubspaceLWE.Adaptive.SourceInterface R 1).query
@@ -252,7 +253,7 @@ noncomputable def plainUniformImpl {Message R : Type}
     [Fintype R] [SampleableType R] :
     QueryImpl (Interface Message (R × R)) ProbComp :=
   (QueryImpl.ofLift unifSpec ProbComp) +
-    (fun _ : Message × Message => $ᵗ (R × R) :
+    (⟨fun _ : Message × Message => $ᵗ (R × R)⟩ :
       QueryImpl ((Message × Message) →ₒ (R × R)) ProbComp)
 
 theorem evalDist_uniformSource_compose_sourceReduction

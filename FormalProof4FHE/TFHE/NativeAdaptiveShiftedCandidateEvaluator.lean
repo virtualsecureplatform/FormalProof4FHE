@@ -1077,7 +1077,7 @@ theorem tvDist_branchExperimentAtMask_uniformExperimentAtMask_le_rowwiseFailureI
       challenge auxiliary mask
       (branchFreshAtMask_of_rowwiseBranchFreshAtMask params coordinate candidate
         challenge auxiliary mask hFresh)]
-    exact le_of_eq (MeasureTheory.Measure.tvDist_self _)
+    exact le_of_eq (MeasureTheory.Measure.statDist_self _)
   · simp only [hFresh]
     exact tvDist_le_one _ _
 

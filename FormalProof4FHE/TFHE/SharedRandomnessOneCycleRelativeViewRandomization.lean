@@ -88,7 +88,7 @@ noncomputable def ofExactComplement
     intro secret toggle
     unfold tvDist
     rw [complementLaw secret toggle]
-    exact le_of_eq (MeasureTheory.Measure.tvDist_self _)
+    exact le_of_eq (MeasureTheory.Measure.statDist_self _)
 
 /-- Execute the nonlinear normalized-relative step before the exact affine anchor step. -/
 def evaluateAndSmudge

@@ -393,7 +393,7 @@ noncomputable def toPointwise
   wrongError_nonneg := transformer.wrongError_nonneg
   correctDistance := by
     intro coordinate hiddenAndContext hsupport
-    change MeasureTheory.Measure.tvDist
+    change MeasureTheory.Measure.statDist
         (evalDist (transformer.transform coordinate hiddenAndContext.1
           hiddenAndContext.2.1 hiddenAndContext.2.2))
         (evalDist
@@ -414,7 +414,7 @@ noncomputable def toPointwise
         (transformer.correctCost_le coordinate hiddenAndContext hsupport))
   wrongDistance := by
     intro coordinate hiddenAndContext hsupport
-    change MeasureTheory.Measure.tvDist
+    change MeasureTheory.Measure.statDist
         (evalDist (transformer.transform coordinate (!hiddenAndContext.1)
           hiddenAndContext.2.1 hiddenAndContext.2.2))
         (evalDist

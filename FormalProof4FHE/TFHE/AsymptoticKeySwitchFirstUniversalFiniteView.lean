@@ -232,7 +232,7 @@ theorem pow_mul_balancedResidual_negligibilitySchedule_le
       hdimensionReal
     dsimp only [residualBound, finalBound]
     convert h using 1
-    all_goals ring
+    ring
   calc
     (securityParameter : ENNReal) ^ power *
         balancedResidual params

@@ -54,6 +54,7 @@ structure Parameters where
       LatticeCrypto.cInfNorm (embed securityParameter secretValue 0) ≤
         secretBound securityParameter
 
+attribute [local irreducible] ModularGaussian.torusDistribution in
 /-- Certified widening discrete Gaussians at every security parameter. -/
 structure WideningFamily (params : Parameters) where
   alpha : ℕ → ℝ

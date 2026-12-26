@@ -170,6 +170,7 @@ theorem anyOverlapMasks_mass_le
     _ = Fintype.card Candidate *
           ((differenceBound : ℝ) / imageLower) := by simp
 
+attribute [local irreducible] npowRec in
 theorem lvl5_completeCodebook_uniformMaskOverlap_strong_lt
     {R Candidate : Type} [CommRing R] [Fintype R] [Nonempty R] [DecidableEq R]
     [Fintype Candidate]
@@ -208,6 +209,7 @@ theorem lvl5_completeCodebook_uniformMaskOverlap_strong_lt
             pow_add]
           field_simp
 
+attribute [local irreducible] npowRec in
 theorem lvl5_completeCodebook_uniformMaskOverlap_lt
     {R Candidate : Type} [CommRing R] [Fintype R] [Nonempty R] [DecidableEq R]
     [Fintype Candidate]
@@ -323,9 +325,11 @@ theorem lvl5_screenedOrder_imageBudget
   simp only [lvl5FirstUnscreenedDescriptorOrder] at horder
   omega
 
+local instance : Fact (0 < 640) := ⟨by decide⟩
+
 set_option maxRecDepth 10000 in
 theorem lvl5_literalCompleteCodebookOverlap_lt
-    {Candidate : Type} [Fintype Candidate] [Fact (0 < 640)]
+    {Candidate : Type} [Fintype Candidate]
     (exponent : Candidate → ℕ) (hexponent : ∀ candidate, exponent candidate ≤ 1)
     (primitive : Candidate → QuotientRq (2 ^ 640) (2 ^ 15))
     (polynomial : Candidate → Polynomial F2)

@@ -357,7 +357,7 @@ theorem completeRelativeDistance_le
   have htape : tvDist transformedTape targetTape = 0 := by
     unfold transformedTape targetTape targetSecret nestedMask tvDist
     rw [transformTargetTape_sampleTargetTape_evalDist]
-    exact MeasureTheory.Measure.tvDist_self _
+    exact MeasureTheory.Measure.statDist_self _
   have hsource :
       sampleRealView q (degree + 1) 1 suffixRank levels queryCount
             narrowBootstrapErrorSampler narrowExtensionErrorSampler inputErrorSampler

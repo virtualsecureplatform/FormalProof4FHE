@@ -146,7 +146,7 @@ theorem actualDistributionGap_le_failure_add_selectorResidual
   unfold Full.nativeDistributionGap tvDist at hContext ⊢
   rw [nativeSquareBatchSampler_evalDist_eq_contextual,
     compiledBatchSampler_evalDist_eq_contextual]
-  simpa only [MeasureTheory.Measure.tvDist_comm] using hContext
+  simpa only [MeasureTheory.Measure.statDist_comm] using hContext
 
 /-- Failure-aware standalone security: rare selector failure, successful residual smudging, and
 ordinary batch-RLWE are the only three terms. -/

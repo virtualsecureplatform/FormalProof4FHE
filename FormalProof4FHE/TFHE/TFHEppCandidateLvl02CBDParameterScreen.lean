@@ -207,6 +207,7 @@ theorem finiteSamplerCovarianceEnergy_le
     _ = (freshPairingVarianceBound : ℝ) := by
       norm_num [freshPairingVarianceBound, scalarProxy, eta]
 
+attribute [local irreducible] Energy.factorEnergy alignedWidth in
 /-- Adaptive two-sided correction tail for the exact CBD tape.  The selected factor may depend
 on the complete preceding public bootstrap state. -/
 theorem finiteSampler_adaptiveAbsTail
@@ -233,6 +234,7 @@ theorem finiteSampler_adaptiveAbsTail
     freshPairingVarianceBound (by positivity)
   · intro state state_mem
     rw [CenteredBinomialProofErrorSampler.covarianceEnergy_spherical]
+    rw [← Energy.factorEnergy]
     exact mul_pos (by norm_num [eta]) (energy_pos state state_mem)
   · intro state state_mem
     exact finiteSamplerCovarianceEnergy_le (selectedFactor state)
@@ -247,6 +249,7 @@ theorem nominalFreshExponent_eq :
     controlRowCount, ringRank, brkLevels, prefixDimension, ringDegree,
     centeredDigitRadius, brkBasebit, TGSW.rowCount]
 
+attribute [local irreducible] npowRec in
 /-- The exact two-sided Chernoff expression is strictly below `2^-226`.  This turns the
 decimal/logarithmic post-processing used by the parameter script into a checked binary failure
 bound. -/
@@ -281,6 +284,7 @@ theorem nominalFreshTail_lt_two_pow_neg_226 :
       mul_lt_mul_of_pos_left hinv (by norm_num)
     _ = 1 / (2 : ℝ) ^ 226 := by norm_num
 
+attribute [local irreducible] Energy.factorEnergy alignedWidth npowRec in
 /-- Fully instantiated adaptive failure statement: every supported transcript-dependent
 base-four factor has correction failure probability below `2^-226`. -/
 theorem finiteSampler_adaptiveAbsTail_lt_two_pow_neg_226

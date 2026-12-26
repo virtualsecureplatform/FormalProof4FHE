@@ -200,7 +200,7 @@ theorem nativeDistributionGap_le_of_contextual_normalForms
     contextSecret contextShift errorSampler gadget bound hShift
   unfold Full.nativeDistributionGap tvDist at hContext ⊢
   rw [hNative, hCompiled]
-  simpa only [MeasureTheory.Measure.tvDist_comm] using hContext
+  simpa only [MeasureTheory.Measure.statDist_comm] using hContext
 
 /-- The same bound applies to the genuine stripped `RGSW_S(-S)` distribution gap. -/
 theorem actualDistributionGap_le_of_contextual_normalForms

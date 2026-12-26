@@ -465,6 +465,7 @@ theorem finiteSamplerCovarianceEnergy_le
   rw [finiteSamplerCovariance_eq]
   exact nominalSphericalCovarianceEnergy_le factor coordinate_bound
 
+attribute [local irreducible] Energy.factorEnergy alignedWidth npowRec in
 /-- Concrete adaptive tail theorem for the exact finite sampler.  The factor may depend on the
 complete public state; only the subsequent finite correction tape is independent. -/
 theorem finiteSampler_adaptiveAbsTail
@@ -489,7 +490,9 @@ theorem finiteSampler_adaptiveAbsTail
     freshPairingVarianceBound (by positivity)
   · intro state state_mem
     rw [SourceAlignedProofErrorSampler.covarianceEnergy_spherical]
-    exact mul_pos (by positivity) (energy_pos state state_mem)
+    refine mul_pos (by positivity : (0:ℝ) < 2 ^ 84) ?_
+    rw [← Energy.factorEnergy]
+    exact energy_pos state state_mem
   · intro state state_mem
     exact finiteSamplerCovarianceEnergy_le (selectedFactor state)
       (coordinate_bound state state_mem)

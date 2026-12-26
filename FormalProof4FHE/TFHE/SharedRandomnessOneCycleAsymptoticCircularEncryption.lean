@@ -51,6 +51,7 @@ def centeredBinomialRingErrorFamily {Message : Type} (params : Parameters Messag
         params.suffixDimension securityParameter)
       (eta securityParameter)
 
+attribute [local irreducible] ModularGaussian.torusDistribution in
 /-- Certified finite discrete-Gaussian data at every security parameter. -/
 structure DiscreteGaussianRingErrorData {Message : Type} (params : Parameters Message)
     [∀ securityParameter, NeZero (params.q securityParameter)] where

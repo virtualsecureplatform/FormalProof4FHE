@@ -12,10 +12,10 @@ namespace FormalProof4FHETest.BoundedUniformSmoke
 /-- Consume a deterministic fair-bit tape while recording queries. Large-range
 queries would set the flag to false, independently of the returned answer. -/
 private def tapeOracle : QueryImpl unifSpec (StateM (List Bool × ℕ × Bool)) :=
-  fun index => do
+  ⟨fun index => do
     let state ← get
     set (state.1.tail, state.2.1 + 1, state.2.2 && index == 1)
-    return if state.1.headD false then Fin.last index else ⟨0, Nat.succ_pos index⟩
+    return if state.1.headD false then Fin.last index else ⟨0, Nat.succ_pos index⟩⟩
 
 private def runTape {Output : Type} (sampler : ProbComp Output) (bits : List Bool) :
     Output × (List Bool × ℕ × Bool) :=

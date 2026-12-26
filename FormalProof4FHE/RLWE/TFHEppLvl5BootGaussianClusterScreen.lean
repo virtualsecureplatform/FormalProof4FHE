@@ -198,6 +198,7 @@ theorem renyiBound_gt_half_of_effective_lt_two
     rw [Real.rpow_neg_one] at hpow
     exact hinverse.trans hpow
 
+attribute [local irreducible] npowRec in
 /-- Direct interface to the executable good-mask result: `K <= 1+2^-128` cannot yield a
 128-bit guessing certificate at any positive Renyi order. -/
 theorem radiusTwoGoodMask_no_128bit_certificate

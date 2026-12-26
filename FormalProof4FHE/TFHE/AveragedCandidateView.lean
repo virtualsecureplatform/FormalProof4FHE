@@ -312,12 +312,12 @@ noncomputable def toAveraged
     intro coordinate
     unfold tvDist
     rw [transformer.correctLaw coordinate]
-    exact le_of_eq (MeasureTheory.Measure.tvDist_self _)
+    exact le_of_eq (MeasureTheory.Measure.statDist_self _)
   wrongDistance := by
     intro coordinate
     unfold tvDist
     rw [transformer.wrongLaw coordinate]
-    exact le_of_eq (MeasureTheory.Measure.tvDist_self _)
+    exact le_of_eq (MeasureTheory.Measure.statDist_self _)
 
 end CandidateViewTransformer
 

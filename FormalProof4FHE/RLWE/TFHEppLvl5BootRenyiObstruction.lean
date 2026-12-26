@@ -85,6 +85,9 @@ theorem lvl5SquareSecondMoment_formula :
 def lvl5TopQuadraticEnergy : ℝ :=
   lvl5SquareSecondMoment * (2 : ℝ) ^ 1178
 
+-- Keep the large powers and binomial coefficient folded during comparison.
+attribute [local irreducible] npowRec Nat.choose
+
 /-- The top-row energy exceeds the elementary strict upper bound `2076` on twice entropy. -/
 theorem lvl5TopQuadraticEnergy_gt_twiceEntropyUpper :
     (2076 : ℝ) < lvl5TopQuadraticEnergy := by

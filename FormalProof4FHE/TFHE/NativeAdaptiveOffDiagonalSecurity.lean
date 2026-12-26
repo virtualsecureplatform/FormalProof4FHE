@@ -1410,7 +1410,7 @@ theorem tvDist_maskedBranchExperiment_maskedUniform_eq_zero_of_wrongBranchFresh
   unfold tvDist
   rw [maskedBranchExperiment_evalDist_eq_maskedUniform_of_wrongBranchFresh
     params coordinate hidden challenge auxiliary hFresh]
-  exact MeasureTheory.Measure.tvDist_self _
+  exact MeasureTheory.Measure.statDist_self _
 
 /-- Named construction-specific boundary for native shifted TFHE.  It records exactly the
 averaged diagonal self-correlation, conditionally independent off-diagonal source-to-target
@@ -1542,7 +1542,7 @@ noncomputable def ofWrongBranchFresh
     rw [averagedWrongTransform_evalDist_eq_uniformPublicView
       params (RLWE.CenteredBinomial.sampler q (degree + 1) eta)
       keySwitchErrorSampler inputErrorSampler keySwitchGadget coordinate hFresh]
-    exact le_of_eq (MeasureTheory.Measure.tvDist_self _)
+    exact le_of_eq (MeasureTheory.Measure.statDist_self _)
 
 /-- Build the whole-key certificate from explicit mask-averaged single-row branch defects.
 Compared with `ofWrongBranchFresh`, this constructor permits non-bijective row maps and charges

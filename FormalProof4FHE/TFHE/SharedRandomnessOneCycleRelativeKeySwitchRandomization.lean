@@ -603,7 +603,7 @@ theorem evaluateCenteredBinomialShearRelativeView_tvDist_le
   have hKeySwitch : tvDist transformedKeySwitchKey targetKeySwitchKey = 0 := by
     unfold tvDist
     rw [hKeySwitchEvalDist]
-    exact MeasureTheory.Measure.tvDist_self _
+    exact MeasureTheory.Measure.statDist_self _
   have hPair := FormalProof4FHE.TFHE.SamplerReplacement.tvDist_independentPair_le
     evaluatedBootstrappingKey targetBootstrappingKey
     transformedKeySwitchKey targetKeySwitchKey combine

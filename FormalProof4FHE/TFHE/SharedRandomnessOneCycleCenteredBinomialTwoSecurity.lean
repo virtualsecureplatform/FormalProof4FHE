@@ -41,7 +41,7 @@ theorem ringError_tvDist_uniform_eq_zero (degree eta : ℕ) :
       ($ᵗ (RLWE.Rq 2 degree)) = 0 := by
   unfold tvDist
   rw [RLWE.CenteredBinomial.sampler_two_evalDist_eq_uniform degree eta]
-  exact MeasureTheory.Measure.tvDist_self _
+  exact MeasureTheory.Measure.statDist_self _
 
 /-- **Concrete adaptive confidentiality bound.**  With positive-width centered-binomial BRK
 errors modulo two, the complete reusable-key TFHE advantage is bounded by one ordinary

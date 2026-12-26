@@ -1525,7 +1525,7 @@ theorem aggregateBinaryTopRows_negativeSign
     (-1 : RLWE.Rq q (degree + 1)) binarySecret masks errors rows hrows
   dsimp only at h ⊢
   convert h using 1
-  all_goals ring
+  ring
 
 /-! ## Concrete binary and ternary coefficient instances -/
 
@@ -1564,7 +1564,7 @@ theorem nativeBinaryCoefficient_rgswKDMAdvantage_le
       (selectedBinaryCoefficient coordinate) (encodeBinaryCoefficient q degree)
       errorSampler gadget distinguisher
   convert h using 1
-  all_goals norm_num
+  norm_num
 
 /-- Centered ternary digit embedding `0, +1, -1`. -/
 def embedTernaryDigit {R : Type} [Ring R] (digit : Fin 3) : R :=
@@ -1621,7 +1621,7 @@ theorem nativeTernaryCoefficient_rgswKDMAdvantage_le
       (fun secret ↦ secret coordinate) (encodeTernaryCoefficient q degree)
       errorSampler gadget distinguisher
   convert h using 1
-  all_goals norm_num
+  norm_num
 
 /-! ## Exact bridge to the ordinary batch-RLWE interface -/
 

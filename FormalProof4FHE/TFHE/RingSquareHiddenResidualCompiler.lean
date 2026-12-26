@@ -452,7 +452,7 @@ theorem hiddenResidualDistance_nonneg
     (context : MaskContext R Secret levels sourceCount) :
     0 ≤ hiddenResidualDistance embed sourceErrorSampler targetErrorSampler
       selectors context :=
-  MeasureTheory.Measure.tvDist_nonneg _ _
+  MeasureTheory.Measure.statDist_nonneg _ _
 
 theorem hiddenResidualDistance_le_one
     {R Secret : Type} [CommRing R]
@@ -849,7 +849,7 @@ theorem actualDistributionGap_le_failure_add_hiddenResidual
   rw [ActualNormalForm.actualSquareBatchSampler_evalDist_eq_nativeSquareBatchSampler,
     nativeSquareBatchSampler_evalDist_eq_maskContextual,
     compiledBatchSampler_evalDist_eq_maskContextual]
-  simpa only [MeasureTheory.Measure.tvDist_comm] using hContext
+  simpa only [MeasureTheory.Measure.statDist_comm] using hContext
 
 /-- Finite genuine `RGSW_S(-S)` security with the statistical term stated as the exact hidden
 random-residual distance and the computational term reduced to ordinary batch-RLWE. -/

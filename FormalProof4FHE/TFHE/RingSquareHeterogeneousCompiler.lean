@@ -383,7 +383,7 @@ theorem actualDistributionGap_le_failure_add_selectorResidual
   rw [ActualNormalForm.actualSquareBatchSampler_evalDist_eq_nativeSquareBatchSampler,
     nativeSquareBatchSampler_evalDist_eq_contextual,
     compiledBatchSampler_evalDist_eq_contextual]
-  simpa only [MeasureTheory.Measure.tvDist_comm] using hContext
+  simpa only [MeasureTheory.Measure.statDist_comm] using hContext
 
 /-- Deterministic compiler reduction against heterogeneous unequal two-block LWE. -/
 def reduction {R Secret : Type}

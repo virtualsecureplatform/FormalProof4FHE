@@ -1288,7 +1288,7 @@ theorem tvDist_operatorDiagonal_maskReplaced_le_rankFailure [NeZero q]
       have hnotFailure : ¬ DiagonalRowRankFailure params candidate difference :=
         fun hfailure => hfailure hrow
       unfold tvDist
-      rw [heq, MeasureTheory.Measure.tvDist_self]
+      rw [heq, MeasureTheory.Measure.statDist_self]
       simp only [hnotFailure, ite_false, ENNReal.toReal_zero]
       exact le_rfl
     · have hfailure : DiagonalRowRankFailure params candidate difference := hrow

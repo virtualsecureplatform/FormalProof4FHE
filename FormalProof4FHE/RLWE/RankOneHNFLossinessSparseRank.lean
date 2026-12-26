@@ -579,7 +579,7 @@ theorem binaryWordPolynomial_coeff
     Finset.sum_eq_single index]
   · simp
   · intro other _ hother
-    rw [Polynomial.coeff_monomial, ite_eq_right]
+    rw [Polynomial.coeff_monomial, Finsupp.single_apply, ite_eq_right]
     intro heq
     exact hother (Fin.ext heq)
   · simp

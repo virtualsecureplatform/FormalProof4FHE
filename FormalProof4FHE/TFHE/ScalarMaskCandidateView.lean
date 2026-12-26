@@ -298,7 +298,7 @@ noncomputable def toAveraged
     unfold tvDist
     rw [coordinateSource_randomizeContext_centeredBinomial_evalDist
       keySwitchErrorSampler tgswGadget keySwitchGadget coordinate]
-    exact le_of_eq (MeasureTheory.Measure.tvDist_self _)
+    exact le_of_eq (MeasureTheory.Measure.statDist_self _)
   wrongDistance := by
     intro coordinate
     unfold tvDist

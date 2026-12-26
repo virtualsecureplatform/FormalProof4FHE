@@ -603,7 +603,7 @@ theorem vectorRecoveryGame_amplify_failure_le_of_common_average
       intro hiddenAndContext
       by_cases hsupport : hiddenAndContext ∈ support source
       · exact mul_le_mul_right (hpointwise hiddenAndContext hsupport) _
-      · rw [probOutput_eq_zero_of_not_mem_support hsupport, zero_mul, zero_mul]
+      · simp only [probOutput_eq_zero_of_not_mem_support hsupport, zero_mul, le_refl]
     _ = (∑' hiddenAndContext,
           Pr[= hiddenAndContext | source] * amplifiedSum) +
         ∑' hiddenAndContext,

@@ -804,7 +804,7 @@ theorem conditionalGaussianMixtureSoftOverlapGuessingBound
   have hgeneral := conditionalGaussianMixtureClusterGuessingBound
     prior channel component mixtureWeight alpha halpha certificate kernel channel_mass
   refine hgeneral.trans_eq ?_
-  congr 1
+  refine congrArg (fun x : ℝ ↦ x ^ (1 / alpha)) ?_
   apply Finset.sum_congr rfl
   intro secret _
   congr 1

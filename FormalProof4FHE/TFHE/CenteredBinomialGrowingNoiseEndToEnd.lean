@@ -132,7 +132,7 @@ theorem ringDegree_lt_two_mul_targetDegree (securityParameter : ℕ) :
     omega
   have hclog : 0 < Nat.clog 2 (targetDegree securityParameter) :=
     Nat.clog_pos (by norm_num) htarget
-  have hpred := Nat.pow_pred_clog_lt_self (b := 2) (by norm_num) htarget
+  have hpred := Nat.pow_pred_clog_lt_self 2 htarget
   calc
     ringDegree securityParameter =
         2 ^ (Nat.clog 2 (targetDegree securityParameter)).pred * 2 := by

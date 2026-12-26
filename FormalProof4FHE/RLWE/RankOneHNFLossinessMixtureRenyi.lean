@@ -1176,8 +1176,8 @@ theorem uniformGaussianMixtureClusterGuessingBound
     exact_mod_cast Fintype.card_pos
   convert uniformRenyiWeight_cancel
     (Fintype.card Secret : ℝ) alpha localPenalty hcardinality using 1
-  all_goals dsimp [localPenalty]
-  all_goals ring_nf
+  dsimp [localPenalty]
+  ring_nf
 
 /-- **Uniform exponential lossiness criterion (equations (12)--(13) and (26)).** -/
 theorem uniformGaussianMixtureClusterExponentialBound
