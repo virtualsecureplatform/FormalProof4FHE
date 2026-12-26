@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Orientation summaries with a separate rank bound for each batch](GSWOneCircular.md#orientation-summaries-with-a-separate-rank-bound-for-each-batch)
+adds a rank test on each batch separately. A summary of the
+orientations may depend on all the public samples and selected
+controls. The final decision may also read the entire normalized
+key.
+
 [Coverage of an approximate affine table on a set of keys](GSWOneCircular.md#coverage-of-an-approximate-affine-table-on-a-set-of-keys)
 proves that a simultaneous fit to all pair products within the
 fresh noise radius at one specified level has negligible probability

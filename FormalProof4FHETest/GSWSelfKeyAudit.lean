@@ -2446,6 +2446,12 @@ import FormalProof4FHE.LWE.GSWOneCircularAffineSupportAverage
 import FormalProof4FHE.LWE.GSWOneCircularAffineSupportCounts
 import FormalProof4FHE.LWE.GSWOneCircularAffineSupportGrid
 import FormalProof4FHE.LWE.GSWOneCircularAffineSupportSize
+import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumEnergy
+import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumMatrix
+import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumMoments
+import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumThreshold
+import FormalProof4FHE.LWE.GSWOneCircularPivotSpectrumViews
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15721,6 +15727,66 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.limit_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.fewer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineSupport.support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.line_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.decay_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.energy_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.line_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.average_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.signal_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.trace_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.parseval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.both_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.both_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.spectral
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.derivative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.coin_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.tilt_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.coin_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.weight_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.factor_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.total_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.total_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.small_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.Good.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.abs_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.Good.draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.of_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.mean_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.good
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.by_response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.query_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.factor_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.chosen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.rank_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.via
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.threshold_local
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.thresholds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.summaries
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.equation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.masked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.same_views
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.at_pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.prepared_column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PivotSpectrum.public_column
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

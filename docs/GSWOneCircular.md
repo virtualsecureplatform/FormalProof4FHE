@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Orientation summaries with a separate rank bound for each batch](#orientation-summaries-with-a-separate-rank-bound-for-each-batch)
+permits half the orientation length in summary bits when the
+summary is chosen from data invariant under changing the low
+pivot bits before normalization. Each additional control used
+to choose it costs one bit.
+
 [Coverage of an approximate affine table on a set of keys](#coverage-of-an-approximate-affine-table-on-a-set-of-keys)
 bounds how often one affine description per random label can
 match every pair product at a particular gadget level. This
@@ -19970,6 +19976,63 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Orientation summaries with a separate rank bound for each batch
+
+[PivotSpectrum.original](../FormalProof4FHE/LWE/GSWOneCircularPivotSpectrumSecurity.lean)
+works under `Hard d` for any d bounded by the native dimension.
+Use the existing [orientation representation](#one-orientation-bit-per-control).
+For **each fixed raw batch X** form a matrix M as follows.
+
+1. Replace the n selected low bits of X by the row index b.
+   Normalize by complementing the controls selected by b.
+   Write Y(b) for this normalized batch.
+2. Restore the controls of Y(b) according to the column index t.
+   The entry M(b,t) is the probability that the stored observer
+   accepts this restored key.
+
+It suffices that eventually for every X the real rank of M is at
+most 2^⌊n/2⌋. Only the original observer needs polynomial size.
+All other words of X are fixed when forming the matrix. In the
+[earlier rank condition](#rank-across-orientations-of-the-stored-key)
+all normalized batches shared a single row space.
+
+**One application.** Let U be the set of Y(b) as b varies.
+[The composition identity](../FormalProof4FHE/LWE/GSWOneCircularPivotSpectrumViews.lean)
+shows that forming this set starting from any member gives U
+again. At each U choose a set of at most h controls. The function
+used to summarize t can depend on U, the public samples and the
+chosen controls of the particular Y(b). It outputs r bits. The
+final decision can depend arbitrarily on those r bits and the
+**whole** Y(b). [Theorem `summaries`](../FormalProof4FHE/LWE/GSWOneCircularPivotSpectrumThreshold.lean)
+allows h+r ≤ ⌊n/2⌋. For fixed X only the h pivot bits of those
+controls can affect the choice of function. This factors M through
+at most 2^(h+r) question and answer pairs. For r = 1, theorem
+`thresholds` includes any threshold on a weighted sum of orientation
+bits. Real weights and thresholds require no precision restriction
+in the representation.
+
+**Why the bit averaging helps.** Write f(s) = E_b M(b,b XOR s).
+Its Walsh coefficients are the diagonal of the
+[double Walsh transform](../FormalProof4FHE/LWE/GSWOneCircularPivotSpectrumMatrix.lean)
+of M. The squared sum of their absolute values is at most rank M,
+by an orthogonal projection and Parseval. This bound passes through
+the other simulation averages.
+
+For a nontrivial character remaining after the low-digit averaging,
+let p be one of the two squared Walsh amplitudes at a coordinate.
+A [degree-five polynomial](../FormalProof4FHE/LWE/GSWOneCircularPivotSpectrumMoments.lean)
+g majorizes the eighth root of p. The first six moments show
+E Σ p g(p) ≤ 0.95712, summing over both bit choices. For the product
+across n coordinates, [the character estimate](../FormalProof4FHE/LWE/GSWOneCircularPivotSpectrumEnergy.lean)
+splits at 0.9574^n. Below the split, the absolute coefficient sum
+suffices. Above it, the moment bound and Cauchy–Schwarz suffice.
+The resulting squared mean is at most 4 (4095/4096)^n, which pays
+for the number of characters.
+
+The rank hypothesis and the weaker spectral condition on the
+averaged response remain sufficient conditions. This proof does
+not establish either for all polynomial-size observers.
 
 ### Coverage of an approximate affine table on a set of keys
 
