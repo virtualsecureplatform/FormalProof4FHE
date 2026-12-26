@@ -2371,6 +2371,10 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionRows
 import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionTop
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionBudgetBatch
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionBudgetColumn
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionGatesDegree
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionGatesGraph
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionGatesRate
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionGatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15044,6 +15048,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.sum_rows
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.position
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.at_root
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.DimensionBound.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.degree_fourteen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.twoWidths_fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.twoWidths_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.twoWidths_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.count_heavy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.footprint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.outside_heavy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.active_tag
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.read_of_limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.division
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.improve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.native_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.cubic_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.error_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.low_read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.internal_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.reads_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionGates.gates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

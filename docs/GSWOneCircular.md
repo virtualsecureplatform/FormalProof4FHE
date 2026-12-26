@@ -12,11 +12,12 @@ the existing public encryption and circuit evaluator. For each row
 below, correctness applies to every circuit size and depth. The
 degree limits only the polynomial that bounds the observer's gate count.
 
-| Theorem in [Operational](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean) | Noise law | Binary LWE assumption | Maximum proved degree in this theorem |
+| Theorem | Noise law | Binary LWE assumption | Maximum proved degree in this theorem |
 | --- | --- | --- | --- |
-| `native_family` | `fresh` | `Hard dimension` | 12 |
-| `cubic_family` | `fresh` | `Hard cubic` | 13 |
-| `interval_family` | `IntervalCover.noise` | `Hard dimension` | 14 |
+| [`native_family`](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean) | `fresh` | `Hard dimension` | 12 |
+| [`cubic_family`](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean) | `fresh` | `Hard cubic` | 13 |
+| [`twoWidths_family`](../FormalProof4FHE/LWE/GSWOneCircularPrecisionGatesDegree.lean) | `fresh` | `Hard PrecisionGates.twoWidths` | 14 |
+| [`interval_family`](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean) | `IntervalCover.noise` | `Hard dimension` | 14 |
 
 The [target](../FormalProof4FHE/LWE/GSWOneCircularStoredParityCircuit.lean)
 is `StoredParity.Circuit.Circular`. By `Operational.all_degrees`, it
@@ -24,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 [One fresh sample after preparing the other hints](#one-fresh-sample-after-preparing-the-other-hints)
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
+
+[Degree fourteen for the original fresh sampler](#degree-fourteen-for-the-original-fresh-sampler)
+uses ordinary binary LWE with a secret of length 2(k+1)².
+At cubic and native LWE dimensions, counting the mask bits
+gives a logarithmic increase over the previous gate bounds.
 
 [A bit allowance for each mask column](#a-bit-allowance-for-each-mask-column)
 proves statistical security when each control column
@@ -19852,6 +19858,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Degree fourteen for the original fresh sampler
+
+[PrecisionGates.twoWidths_family](../FormalProof4FHE/LWE/GSWOneCircularPrecisionGatesDegree.lean)
+proves `Operational.Reusable fresh ∧ Operational.Through fresh 14`.
+It allows every fixed multiple of (k+1)¹⁴ gates, including
+randomized observers. The proof uses the same stored key, public
+rows, controls and fresh errors as the target game. The degree
+bound applies only to the observer. Reuse covers all NAND circuits.
+
+**Binary LWE assumption.** In
+[Hard](../FormalProof4FHE/LWE/GSWOneCircularReorderHardness.lean)
+take the binary secret length to be 2(i+1)² at index i, the
+modulus 2^((i+1)²), the narrow error law and twice the native
+sample count. This is a separate hypothesis. The proof does
+not derive it from `Hard cubic` or `Hard dimension`.
+Theorem `degree_fourteen` also works at any eventually positive
+dimension d bounded by the native dimension and satisfying
+d(i) = o((i+1)² (1+⌊log₂(i+1)⌋)).
+
+**Finite count.** With at most b gates there are at most b+1
+input bits in a deterministic observer after fixing the coins.
+[Group the read bits](../FormalProof4FHE/LWE/GSWOneCircularPrecisionGatesGraph.lean)
+by unordered pair of secret indices, counting a row and bit
+position once across both directions and all levels. A pair
+is heavy at the per-column allowance below. Pick an independent
+set of D secret positions in this graph. Binary LWE accounts for
+the key with internal products removed. [Restoring those products](../FormalProof4FHE/LWE/GSWOneCircularPrecisionGatesSecurity.lean)
+changes only columns that meet the bit allowance.
+
+Write κ = k+1, L = 1+⌊log₂ κ⌋ and D = d(2(⌊√k⌋+1)).
+The [threshold](../FormalProof4FHE/LWE/GSWOneCircularPrecisionGatesRate.lean)
+suffices when 0 < D ≤ κ⁵ and 16 D b < L κ¹⁵ eventually.
+Theorems `native_rate` and `cubic_rate` also permit
+16 b < L r, where r is the previous
+[native](../FormalProof4FHE/LWE/GSWOneCircularNativeInteriorGates.lean)
+or [cubic](../FormalProof4FHE/LWE/GSWOneCircularNativeSizeSecurity.lean)
+rate under the corresponding LWE assumption.
 
 ### A bit allowance for each mask column
 

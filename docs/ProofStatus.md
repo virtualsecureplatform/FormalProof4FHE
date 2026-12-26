@@ -22,6 +22,13 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Degree fourteen for the original fresh sampler](GSWOneCircular.md#degree-fourteen-for-the-original-fresh-sampler)
+combines reusable correctness with a full stored-key comparison
+under `Hard PrecisionGates.twoWidths`. The dimension 2(k+1)²
+belongs to the LWE assumption. The encryption key retains its
+original length 2(k+1)⁵. The comparison for arbitrary
+polynomial gate counts remains open.
+
 [A bit allowance for each mask column](GSWOneCircular.md#a-bit-allowance-for-each-mask-column)
 gives a statistical comparison at the original fresh
 parameters. The bit allowance applies to masks of control
