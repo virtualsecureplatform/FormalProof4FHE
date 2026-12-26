@@ -2379,6 +2379,10 @@ import FormalProof4FHE.LWE.GSWOneCircularPrecisionMassSum
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionMassWeighted
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionSeriesStable
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionSeriesTerms
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionTraceBudget
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionTracePartition
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionTracePaths
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionTraceSigned
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15107,6 +15111,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionSeries.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionSeries.conditional_secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionSeries.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.permitted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.native_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.cubic_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.twoWidths_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.follows_keep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.safe_keep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.sparse_of_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.parts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.pure_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

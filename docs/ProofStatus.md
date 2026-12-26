@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Counting adaptive mask reads only on acceptance](GSWOneCircular.md#counting-adaptive-mask-reads-only-on-acceptance)
+gives security under binary LWE for adaptive reads counted only
+on accepting paths. The count has a logarithmic gain over the
+previous native total budget for direct reads. The decision
+and each heavy-pair flag may have arbitrary polynomial size.
+
 [A signed sum on every control column](GSWOneCircular.md#a-signed-sum-on-every-control-column)
 extends the signed comparison from the half shift to the whole
 stored key. It gives statistical security when each control

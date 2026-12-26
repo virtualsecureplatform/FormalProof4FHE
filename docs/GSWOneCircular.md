@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Counting adaptive mask reads only on acceptance](#counting-adaptive-mask-reads-only-on-acceptance)
+allows every fixed multiple of (k+1)¹⁰ adaptive mask reads
+on accepting paths under native binary LWE. The cubic and
+twice-word-width assumptions allow exponents 12 and 13.
+
 [A signed sum on every control column](#a-signed-sum-on-every-control-column)
 extends the pointwise estimate to the full fresh-key game.
 Each control column may have its own decomposition and may
@@ -19868,6 +19873,53 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Counting adaptive mask reads only on acceptance
+
+[PrecisionTrace.original](../FormalProof4FHE/LWE/GSWOneCircularPrecisionTracePaths.lean)
+applies the signed comparison below to adaptive paths. At each
+control column, only paths with nonzero acceptance need to use
+fewer than the allowed number of mask bits. Keeping those bits,
+all other masks and all responses fixed must preserve the
+chosen set and the acceptance probability. The terms in the
+signed sum are indexed by the possible sets. Exactly one can
+contribute on an accepting input.
+
+**Total count under binary LWE.** For the computational theorem
+the observer may exceed the per-column bound. After fixing its
+coins, let V(x) be the record of mask bits on input x. Record a
+bit position, a row and an unordered pair of distinct secret
+indices, counting repetitions across orientations and gadget
+levels only once. Responses, public columns, body rows and
+diagonal controls are free. For a tagged column, preserving the
+recorded bits on that column and the rest of the input must
+preserve the record and the decision on accepting paths.
+
+Write κ = k+1, L = 1+⌊log₂ κ⌋, and D = d(2(⌊√k⌋+1)).
+Under `Hard d`, the [threshold theorem](../FormalProof4FHE/LWE/GSWOneCircularPrecisionTraceBudget.lean)
+allows a total t on each accepting path when 16 t D² ≤ L κ¹⁵.
+It requires d bounded by the native dimension and eventually
+at least two. The following degree bounds allow any fixed
+multiplicative constant, including for randomized observers.
+
+| Binary LWE dimension at i | Degree of the read bound | Theorem |
+| --- | --- | --- |
+| 2(i+1)⁵ | 10 | `native_degree` |
+| (i+1)³ | 12 | `cubic_degree` |
+| 2(i+1)² | 13 | `twoWidths_degree` |
+
+**Circuits for selecting a block.** A pair is flagged if it has
+at least L ⌊κ⁵/4⌋ recorded bits. The decision and each flag must
+be computable with common polynomial gate bounds for all coin
+choices. The [partition](../FormalProof4FHE/LWE/GSWOneCircularPrecisionTracePartition.lean)
+uses the first block avoiding the flagged pairs in a common
+polynomial list. Acceptance implies that such a block exists.
+This argument uses the number of blocks in the list, independently
+of the number of paths. [Theorem `family`](../FormalProof4FHE/LWE/GSWOneCircularPrecisionTraceSigned.lean)
+also permits signed sums of these observers with polynomial
+total absolute weight and negligible uniform approximation error.
+The read bound gives an additional hypothesis on the observer.
+The comparison for all polynomial circuits remains open.
 
 ### A signed sum on every control column
 
