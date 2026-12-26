@@ -2369,6 +2369,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairGatesCircuit
 import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionAverage
 import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionRows
 import FormalProof4FHE.LWE.GSWOneCircularMaskPrecisionTop
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionBudgetBatch
+import FormalProof4FHE.LWE.GSWOneCircularPrecisionBudgetColumn
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15023,6 +15025,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.after_twice
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.given_noise
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskPrecision.half_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.step_change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.iterate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.batch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.span_lt
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.charge_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.conditional_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.rotate_position
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.Uses.hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.Thin.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.Thin.after
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.Thin.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.sum_rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.position
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionBudget.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

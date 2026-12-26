@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A bit allowance for each mask column](#a-bit-allowance-for-each-mask-column)
+proves statistical security when each control column
+needs fewer than order n log k mask bits. There is no
+restriction on the public rows or on reading responses.
+
 [How unread mask bits smooth a response](#how-unread-mask-bits-smooth-a-response)
 bounds the effect of adding half the modulus to one
 response even if the observer knows every other column.
@@ -19847,6 +19852,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A bit allowance for each mask column
+
+[PrecisionBudget.original](../FormalProof4FHE/LWE/GSWOneCircularPrecisionBudgetBatch.lean)
+allows a reader of the full fresh GSW key provided that
+at each control column j the reader uses strictly fewer than
+
+    (1 + ⌊log₂(k+1)⌋) ⌊(k+1)⁵/4⌋
+
+individual mask bits of j. The set of read bits at j must
+work for every input. They may be chosen across all rows and
+bit positions. Every other column and the entire response vector
+are available when checking this condition at j. No condition
+applies at public columns. The result holds even for a separate
+test at each secret when measuring the average absolute gap.
+
+**Rotation.** The [one-column proof](../FormalProof4FHE/LWE/GSWOneCircularPrecisionBudgetColumn.lean)
+finds a position among the top 1 + ⌊log₂(k+1)⌋ at which fewer
+than ⌊(k+1)⁵/4⌋ rows are read. Except for a set of secrets of
+probability at most 2⁻ᵏ, enough active rows remain for the
+half-modulus estimate. Rotating the input words preserves the
+bit count. The [halving argument](../FormalProof4FHE/LWE/GSWOneCircularNativeHalfBatch.lean)
+then applies to every shift of the response with a negligible
+cost for the fresh noise on each iteration. Summing over
+the columns with a nonzero phase shift gives the result.
 
 ### How unread mask bits smooth a response
 

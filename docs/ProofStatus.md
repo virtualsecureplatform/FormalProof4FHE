@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A bit allowance for each mask column](GSWOneCircular.md#a-bit-allowance-for-each-mask-column)
+gives a statistical comparison at the original fresh
+parameters. The bit allowance applies to masks of control
+columns and leaves the public rows and responses available.
+
 [How unread mask bits smooth a response](GSWOneCircular.md#how-unread-mask-bits-smooth-a-response)
 bounds a half-modulus change by 2⁻ᵏ when enough active rows
 omit the same mask bit. This estimate holds at fixed secret
