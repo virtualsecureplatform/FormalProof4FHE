@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Rank across orientations of the stored key](#rank-across-orientations-of-the-stored-key)
+gives a sufficient condition on the matrix obtained by
+varying all orientation bits after normalization. It allows
+the parity and sign to depend on the normalized view.
+
 [A parity observer with exponential translation rank](#a-parity-observer-with-exponential-translation-rank)
 gives an explicit polynomial-size observer meeting the new
 exponential bound. Its joint response matrix has maximal rank
@@ -19789,6 +19794,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Rank across orientations of the stored key
+
+[OrientationRank.original](../FormalProof4FHE/LWE/GSWOneCircularOrientationRankBound.lean)
+uses the existing real and zero keys with their public rows.
+Normalize a raw batch X by complementing the controls indicated
+by the diagonal low bits. Let M(X,a) be the observer's probability
+of accepting the resulting view after restoring orientations a.
+The sufficient condition under `Hard dimension` is
+
+    rank M ≤ 2^(n − r)
+
+with the same r as in the [observer family estimate](#exponential-rank-after-fixing-the-bodies).
+The observer may read every bit. For any fixed vector b of forced
+diagonal bits and any choice u(s), the test for secret s reads
+column u(s) ⊕ b. Forcing b before normalization only changes the
+row map. Both operations together give a submatrix with possible
+repetitions, so the same rank bound works for every b. The prior
+comparison for the orientation bits applies to u(s) = s and u(s) = 0.
+
+[The Fourier criterion](../FormalProof4FHE/LWE/GSWOneCircularOrientationRankSpectrum.lean)
+allows arbitrary linear combinations of Walsh characters in a
+common set of size at most the rank allowance, with coefficients
+depending on X. In particular one may take all frequencies outside
+the middle band. The theorem `parity` allows a different parity and
+sign for every normalized view as long as the common set, including
+the constant character, fits. This argument imposes no limit on how
+many distinct columns there can be.
 
 ### A parity observer with exponential translation rank
 

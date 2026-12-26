@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Rank across orientations of the stored key](GSWOneCircular.md#rank-across-orientations-of-the-stored-key)
+uses binary LWE to cover low rank across orientations,
+including tests whose Fourier coefficients vanish in the
+middle layers. The rank is unrestricted in the full security goal.
+
 [A parity observer with exponential translation rank](GSWOneCircular.md#a-parity-observer-with-exponential-translation-rank)
 proves a separation between sufficient conditions for the
 same fresh game. The observer is secure under `Hard dimension`

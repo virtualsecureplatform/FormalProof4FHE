@@ -2332,6 +2332,8 @@ import FormalProof4FHE.LWE.GSWOneCircularAdviceRankStored
 import FormalProof4FHE.LWE.GSWOneCircularPairedReaderCharacters
 import FormalProof4FHE.LWE.GSWOneCircularPairedReaderRank
 import FormalProof4FHE.LWE.GSWOneCircularPairedReaderSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOrientationRankBound
+import FormalProof4FHE.LWE.GSWOneCircularOrientationRankSpectrum
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14678,6 +14680,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.excludes
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.exceeds_joint
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.separation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.rank_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.fourier_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrientationRank.parity
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
