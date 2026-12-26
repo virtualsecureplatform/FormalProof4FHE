@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing among many long parity lists](GSWOneCircular.md#choosing-among-many-long-parity-lists)
+gives a security theorem for adaptive choices from a collection
+of long parity lists. Under native binary LWE, a second theorem
+reduces the unrestricted case to the contribution of the
+uncovered Walsh coefficients.
+
 [Counting adaptive mask reads only on acceptance](GSWOneCircular.md#counting-adaptive-mask-reads-only-on-acceptance)
 gives security under binary LWE for adaptive reads counted only
 on accepting paths. The count has a logarithmic gain over the

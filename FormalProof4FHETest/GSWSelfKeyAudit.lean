@@ -2383,6 +2383,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPrecisionTraceBudget
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionTracePartition
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionTracePaths
 import FormalProof4FHE.LWE.GSWOneCircularPrecisionTraceSigned
+import FormalProof4FHE.LWE.GSWOneCircularWalshCoverBounds
+import FormalProof4FHE.LWE.GSWOneCircularWalshCoverPrograms
+import FormalProof4FHE.LWE.GSWOneCircularWalshCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15133,6 +15136,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.pure_total
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.expand
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PrecisionTrace.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.Cover.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.union_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.extraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.discard
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.cover_of_union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.includes_band
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.frequency
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.ParitySum.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.Paths.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.replay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.Allowed.paths
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.sums
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.almost_all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.observer_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.term_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshCover.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

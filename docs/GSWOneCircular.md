@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing among many long parity lists](#choosing-among-many-long-parity-lists)
+permits adaptive queries of the normalized orientations
+from exponentially many possible lists, each of length n−o(n).
+The same estimate removes covered groups of intermediate
+Walsh coefficients for arbitrary polynomial observers.
+
 [Counting adaptive mask reads only on acceptance](#counting-adaptive-mask-reads-only-on-acceptance)
 allows every fixed multiple of (k+1)¹⁰ adaptive mask reads
 on accepting paths under native binary LWE. The cubic and
@@ -19873,6 +19879,55 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing among many long parity lists
+
+[WalshCover.programs](../FormalProof4FHE/LWE/GSWOneCircularWalshCoverPrograms.lean)
+assumes `Hard dimension` and uses the existing stored GSW key.
+At a fixed [normalized view](#one-orientation-bit-per-control),
+consider a decision tree for the probability of acceptance as a
+function of the n restored orientations. Each question can ask
+a parity chosen after all preceding answers. Let
+
+    y = ⌊√k⌋+1,    R = 1200 y⁹,    u = NativeAux.bits(k) + k.
+
+Up to 2^(2u) reference lists are available at each view. Each
+list has n−R parities, with truncated subtraction. Each path
+with a nonzero answer must have its questions determined by
+one of the lists. More precisely, matching the answers on the
+list assigned to that sequence of questions must preserve the
+answers to every question on the path. There is no bound on the
+number of paths that use one list. The lists may change with
+the normalized view. The fraction R/n tends to zero.
+
+**Sums.** Theorem `sums` also applies to arbitrary sums of up to
+2^(2u) functions, each using the answers on its own list.
+The terms can have either sign and need no individual bound.
+To apply this to a tree, assign each successful path to its
+list. An input matching that list of answers replays the same
+path. The contribution of each list is therefore a function of
+its answers alone.
+
+**Removing covered frequencies.** In the
+[intermediate band](#the-middle-range-of-orientation-coefficients)
+group the Walsh frequencies so that within each group at
+least R bits of a frequency can be reconstructed from the
+remaining bits. Groups can use different positions. The
+[weighted estimate](../FormalProof4FHE/LWE/GSWOneCircularWalshCoverBounds.lean)
+permits overlaps and nonnegative group weights if each selected
+frequency has weight at least one and the sum of the weights
+is at most 2^(2u). The square of the correlation is bounded by
+the sum of the weighted group masses under the product law.
+This costs a factor 2ᵘ in the correlation. Doubling the earlier
+reserve makes the mean correlation bound 2^(−2u) before that
+factor. After summing the characters, the cost is at most 2⁻ᵏ.
+
+[WalshCover.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularWalshCoverSecurity.lean)
+allows removal of any such groups in the comparison for every
+polynomial observer. The selection can depend on the projection
+table and reported sum. Only the remaining signed contribution
+needs to be negligible. A cover of the entire intermediate band
+for every polynomial observer has not been established.
 
 ### Counting adaptive mask reads only on acceptance
 
