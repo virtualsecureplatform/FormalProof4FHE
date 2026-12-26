@@ -25,6 +25,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Grouping control shifts after fixing all bodies](#grouping-control-shifts-after-fixing-all-bodies)
+allows each body vector to choose its own block of controls. The
+observer may react to every shift in that block. For example, it
+can keep the sum of selected mask entries as well as their residual
+mask matrix.
+
 [Simultaneous shifts of selected GSW controls](#simultaneous-shifts-of-selected-gsw-controls)
 states the paired condition in the stored coordinates. One
 testable case requires invariance under one specified translation
@@ -19745,6 +19751,65 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Grouping control shifts after fixing all bodies
+
+Fix the entire body b and write F(A) for the probability of accepting
+the full stored key with masks A and bodies b. For j in a chosen block
+T, let Dⱼ denote the [simultaneous shift](#simultaneous-shifts-of-selected-gsw-controls)
+in control j. Say that two shifts have the same effect when
+
+    F(A + Dⱼ) = F(A + Dₕ) for every mask matrix A.
+
+[DisplacedBlocks.grouped](../FormalProof4FHE/LWE/GSWOneCircularDisplacedBlocksSecurity.lean)
+proves security of the original real versus zero game if each b admits
+a sufficiently large T with at most a distinct effects, for any fixed
+a. The block and the grouping can change with b. No algorithm for
+finding them is required. The observer can still use all same-key
+public samples and every body. With the original fresh noise, the
+required block sizes are as follows.
+
+| Theorem | Binary LWE assumption | Minimum block size |
+| --- | --- | --- |
+| `original` | `Hard dimension` | `dimension (atRoot k)` |
+| `smaller` | `Hard cubic` | `cubic (atRoot k)` |
+
+For `IntervalCover.noise`, the theorem `interval` uses `Hard dimension`
+and supplies a single growing block size D(k) independent of the test
+and a, with (2D(k))ᵇ ≤ k eventually for every fixed b. The experiment
+generates the ordinary fresh controls for that noise family.
+
+**Keeping a sum.** Suppose all shifts in T have the same effect.
+Choose one position u(j) in T other than j for each control j.
+Let zⱼ be the entry at position u(j) in the level-zero product
+column for j and u(j). Then the test can use
+
+    A − ∑ⱼ zⱼ Dⱼ    and    ∑ⱼ zⱼ mod q.
+
+The first matrix has zeros at the chosen entries. A shift Dⱼ
+preserves that matrix and increments the sum by one. Conversely,
+`reads_iff` proves that these two values determine F whenever all
+shifts have the same effect. The test may therefore detect a change
+in the sum. Invariance under each shift is a special case.
+
+**Why polynomially many effects suffice.** For a binary sum of
+shifts, it suffices to count how many chosen indices lie in each
+class. Addition of translations preserves equality of their effects.
+The [histogram argument](../FormalProof4FHE/LWE/GSWOneCircularDisplacedBlocksClasses.lean)
+bounds the number of possible translated functions by (n+1)ᵃ.
+More generally, `patterns` accepts any polynomial bound on the
+number of translated functions for all binary sums inside the block.
+
+The [finite bound](../FormalProof4FHE/LWE/GSWOneCircularDisplacedBlocksBound.lean)
+applies even when the block is selected separately on each cell of
+a consistent partition of the secrets. A mask translation R(s)
+must induce exactly the required phase via −sᵀR(s). Within each
+cell, at most m functions A ↦ F(A + R(s)) may occur. If the
+binary LWE comparison at this label budget costs δ per fixed body,
+the real versus zero advantage is at most 2nδ. The factor n comes
+from summing over possible nonzero coordinates of the secret.
+The two games agree at the all-zero secret. The existing argument
+does not supply such a cover for every polynomial-size observer.
 
 ### Simultaneous shifts of selected GSW controls
 

@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Grouping control shifts after fixing all bodies](GSWOneCircular.md#grouping-control-shifts-after-fixing-all-bodies)
+proves security when the shifts of a sufficiently large block act
+in a bounded number of distinct ways on the acceptance function at
+each fixed body. The block and the partition can depend on the body.
+The claim for arbitrary polynomial observers remains open.
+
 [Simultaneous shifts of selected GSW controls](GSWOneCircular.md#simultaneous-shifts-of-selected-gsw-controls)
 transfers the paired-mask proof to tests of the original fresh GSW
 key. It gives an explicit invariance condition involving only

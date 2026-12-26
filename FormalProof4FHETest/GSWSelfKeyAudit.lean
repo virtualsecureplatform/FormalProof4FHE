@@ -2309,6 +2309,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularPairedGadgetPhase
 import FormalProof4FHE.LWE.GSWOneCircularPairedGadgetShifts
 import FormalProof4FHE.LWE.GSWOneCircularPairedGadgetSecurity
+import FormalProof4FHE.LWE.GSWOneCircularDisplacedBlocksBound
+import FormalProof4FHE.LWE.GSWOneCircularDisplacedBlocksClasses
+import FormalProof4FHE.LWE.GSWOneCircularDisplacedBlocksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14388,6 +14391,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedGadget.direction_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedGadget.directions
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedGadget.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.fixed_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.per_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.native_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.interval_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.inside_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.split_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.singleton
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.Same.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.sum_same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.histogram
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.patterns_of_classes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.patterns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.grouped
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.interval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.coordinate_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.residual_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.aggregate_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.Same.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.normalize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.reads_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.residual_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisplacedBlocks.aggregate_secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
