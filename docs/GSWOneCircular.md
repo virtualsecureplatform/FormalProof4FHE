@@ -25,6 +25,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A parity observer with exponential translation rank](#a-parity-observer-with-exponential-translation-rank)
+gives an explicit polynomial-size observer meeting the new
+exponential bound. Its joint response matrix has maximal rank
+and its translated mask tests have exponential rank in every
+large block.
+
 [Exponential rank after fixing the bodies](#exponential-rank-after-fixing-the-bodies)
 permits the space of translated mask tests to have exponential
 dimension. The full fresh key is available. Each uniform body
@@ -19783,6 +19789,52 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A parity observer with exponential translation rank
+
+[PairedReader.separation](../FormalProof4FHE/LWE/GSWOneCircularPairedReaderSecurity.lean)
+exhibits one polynomial-size circuit family on the actual stored key.
+Under `Hard dimension` its advantage is negligible by the
+[exponential rank estimate](#exponential-rank-after-fixing-the-bodies).
+The example separates rank conditions. It makes no claim about
+all polynomial circuits.
+
+**The observer.** Pair up the n secret coordinates. The low bits of
+one public mask column select an address i, the first set bit, with
+the last row as default. A second public mask column supplies a
+binary vector z. The circuit takes the parity of two groups of bits.
+
+* For each j with zⱼ set, read the low bit of the direct response
+  for control j at gadget level zero.
+* If the first public column has a set bit, for each j with zⱼ set
+  and its partner clear, read the low mask bit at row i of the
+  level-zero product column for (j,i).
+
+The observer accepts on even parity. The address can be selected
+by a multiplexer, and the proof counts the gates of the whole circuit.
+
+**Fixing all bodies.** In a [block T](../FormalProof4FHE/LWE/GSWOneCircularPairedReaderRank.lean),
+a translation by the binary vector t flips a selected mask bit
+precisely when tⱼ is set, i and j lie in T, and j differs from i.
+The sign of the parity is thus a Walsh character in t up to a fixed
+sign. Its support contains at most one member of each pair, giving
+three choices per pair. The constant character is included.
+
+    2^⌊(|T|−1)/2⌋ ≤ rank ≤ 3^(n/2)       for nonempty T.
+
+For the lower bound choose i in T and keep one side of the pairing
+containing at least half the remaining elements of T. Varying z on
+that side realizes every parity there. The constant row and
+[independence of Walsh characters](../FormalProof4FHE/LWE/GSWOneCircularPairedReaderCharacters.lean)
+give the bound for every body. This exceeds every polynomial at
+both earlier native block sizes. Taking T to be the full set gives
+enough room for the upper bound.
+
+**Allowing the bodies to move.** With the first public column zero,
+only the direct responses contribute. Under the original message
+translation, varying the second public column realizes every parity
+of the message. The joint response rank is exactly 2ⁿ, beyond the
+earlier `NativeSpan.responseRank` allowance.
 
 ### Exponential rank after fixing the bodies
 

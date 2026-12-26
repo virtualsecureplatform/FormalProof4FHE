@@ -2329,6 +2329,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalProjection
 import FormalProof4FHE.LWE.GSWOneCircularPairedConditionalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdviceRankBound
 import FormalProof4FHE.LWE.GSWOneCircularAdviceRankStored
+import FormalProof4FHE.LWE.GSWOneCircularPairedReaderCharacters
+import FormalProof4FHE.LWE.GSWOneCircularPairedReaderRank
+import FormalProof4FHE.LWE.GSWOneCircularPairedReaderSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14625,6 +14628,56 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.real_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdviceRank.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.wave_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.read_wave
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.span_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.side_other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.other_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.select_sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.select_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.code_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.extend_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.extend_mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.extend_sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.dim_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.low_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.low_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.low_next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.even_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.shift_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.values_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.wave_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.encoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.rank_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.unit_address
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.values_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.even_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.zero_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.activate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.rank_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.public_stamp
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.direct_stamp
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.full_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.full_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.input_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.value_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.even_not
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.gate_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.exceeds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.excludes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.exceeds_joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedReader.separation
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

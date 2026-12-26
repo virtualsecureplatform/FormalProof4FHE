@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A parity observer with exponential translation rank](GSWOneCircular.md#a-parity-observer-with-exponential-translation-rank)
+proves a separation between sufficient conditions for the
+same fresh game. The observer is secure under `Hard dimension`
+despite exceeding the previous joint response rank and both
+polynomial block rank thresholds.
+
 [Exponential rank after fixing the bodies](GSWOneCircular.md#exponential-rank-after-fixing-the-bodies)
 bounds secret-dependent families of stored observers of
 exponential rank. For the original GSW experiment under
