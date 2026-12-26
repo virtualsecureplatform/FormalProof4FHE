@@ -2399,6 +2399,9 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshStreamBlocks
 import FormalProof4FHE.LWE.GSWOneCircularWalshStreamComparison
 import FormalProof4FHE.LWE.GSWOneCircularWalshStreamPrograms
 import FormalProof4FHE.LWE.GSWOneCircularWalshStreamStates
+import FormalProof4FHE.LWE.GSWOneCircularWordRectangleBounds
+import FormalProof4FHE.LWE.GSWOneCircularWordRectanglePhase
+import FormalProof4FHE.LWE.GSWOneCircularWordRectangleProtocol
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -15282,6 +15285,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.grows
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshStream.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.by_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.response_tile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.pulse_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.moments_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.series_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.along
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.ratio_mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.shrink
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Form.leaf
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Form.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Form.map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Form.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Form.ask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Form.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Reads.form
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordRectangle.Reads.query
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

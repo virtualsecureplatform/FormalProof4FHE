@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Questions about individual mask words](#questions-about-individual-mask-words)
+bounds a character of the sum of independent words when
+each question accesses one word. The questions may revisit
+earlier words and depend on previous answers.
+
 [Reading all orientations with arbitrary state updates](#reading-all-orientations-with-arbitrary-state-updates)
 permits randomized read-once branching programs in any
 order with a growing state bound. A more general block
@@ -19895,6 +19900,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Questions about individual mask words
+
+Choose n independent uniform words xᵢ in a finite abelian
+group and a character χ. A randomized [protocol](../FormalProof4FHE/LWE/GSWOneCircularWordRectangleProtocol.lean)
+can choose any word and an arbitrary question about that word
+at each step, based on all prior answers. An alphabet of size
+at most 2ᵃ costs a bits. Private randomness is free and repeated
+visits are permitted. For every terminal score in [−1,1],
+let f(x) denote its conditional mean.
+
+[WordRectangle.decay](../FormalProof4FHE/LWE/GSWOneCircularWordRectangleBounds.lean)
+bounds the absolute correlation
+
+    |Eₓ f(x) χ(∑ᵢ xᵢ)| ≤ 2 · 2⁻ᵘ
+
+if the cost along each path is at most b bits and
+
+    4 · 2ᵃ ≤ L < order(χ),    r + 8L²u ≤ n,    b + u ≤ ar.
+
+**Signed sums.** The proof allows f to be a linear combination
+of products ∏ᵢ gᵢ(xᵢ) with factors in [0,1]. Require the sum of
+absolute coefficients to be at most 2ᵇ and the same combination
+using absolute coefficients to be bounded by one at every x.
+The protocol satisfies both conditions by multiplying the local
+probabilities and summing over transcripts. A mixture averages
+their costs measured by the sum of absolute coefficients.
+
+**Single-word bound.** Write pᵢ for the mean of gᵢ. If pᵢ ≥ 4/L
+then the [weighted character mean](../FormalProof4FHE/LWE/GSWOneCircularWordRectanglePhase.lean)
+has magnitude at most pᵢ(1−1/(8L²)). This follows by centering
+a geometric sum of length L at the direction of the mean.
+At least 8L²u such factors give the required contraction.
+Otherwise at least r of the means are below 4/L and the entire
+product has mean at most 2^(−ar). Summing uses the pointwise
+bound in the first case and the coefficient budget in the second.
 
 ### Reading all orientations with arbitrary state updates
 

@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Questions about individual mask words](GSWOneCircular.md#questions-about-individual-mask-words)
+formalizes adaptive queries about mask words. A per-word
+character estimate yields a bound on the signed response
+of a transcript with a bit budget.
+
 [Reading all orientations with arbitrary state updates](GSWOneCircular.md#reading-all-orientations-with-arbitrary-state-updates)
 proves security under native binary LWE for arbitrary
 read-once state updates on the orientation bits, up to
