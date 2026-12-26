@@ -2481,6 +2481,11 @@ import FormalProof4FHE.LWE.GSWOneCircularWordSwapInstall
 import FormalProof4FHE.LWE.GSWOneCircularWordSwapLaw
 import FormalProof4FHE.LWE.GSWOneCircularWordSwapRelease
 import FormalProof4FHE.LWE.GSWOneCircularWordSwapSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRowSwapInstall
+import FormalProof4FHE.LWE.GSWOneCircularRowSwapMove
+import FormalProof4FHE.LWE.GSWOneCircularRowSwapPrice
+import FormalProof4FHE.LWE.GSWOneCircularRowSwapRelease
+import FormalProof4FHE.LWE.GSWOneCircularRowSwapSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16065,6 +16070,43 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordSwap.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordSwap.fixed_degree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordSwap.unordered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.inject
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.effect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.pack_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.matched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.expand_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.expand_out
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.visible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.seen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.placed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.moves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.combined_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.local_of_codes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.pack_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.by_mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.number_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.release_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.coded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.unordered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.mix_same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.mix_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.interpret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.two_stages
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.pairwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowSwap.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

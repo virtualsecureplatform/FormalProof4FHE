@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A linear number of order bits for the entire key](GSWOneCircular.md#a-linear-number-of-order-bits-for-the-entire-key)
+proves security when 30k disjoint pairs of control mask rows
+have hidden order. The order is common to every control column.
+This assumes binary LWE with secret length twice the word width
+and leaves all public rows intact.
+
 [Every mask value with a linear number of unordered pairs per column](GSWOneCircular.md#every-mask-value-with-a-linear-number-of-unordered-pairs-per-column)
 proves statistical security after sorting 39k + 36 pairs
 of mask words per control column. It also allows adaptive

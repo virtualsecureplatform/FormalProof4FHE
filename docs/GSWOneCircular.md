@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A linear number of order bits for the entire key](#a-linear-number-of-order-bits-for-the-entire-key)
+proves security under binary LWE with secrets twice the word
+width for polynomial-size observers that see unordered pairs of
+whole control rows. Just 30k bits suffice to restore the original
+order. The observer keeps every public row and every response.
+
 [Every mask value with a linear number of unordered pairs per column](#every-mask-value-with-a-linear-number-of-unordered-pairs-per-column)
 proves statistical security when 39k + 36 disjoint pairs of
 mask words are sorted in each control column. Every response
@@ -20009,6 +20015,59 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A linear number of order bits for the entire key
+
+[RowSwap.projected](../FormalProof4FHE/LWE/GSWOneCircularRowSwapRelease.lean)
+uses `Hard PrecisionGates.twoWidths`. Choose 30k disjoint pairs
+of mask row indices before sampling. A polynomial-size observer
+may use
+
+* the complete same-key public columns and all responses,
+* every unpaired mask in its original position, and
+* both vectors of each pair across all control columns,
+  as an unordered pair.
+
+The same order applies across **all** controls. The theorem
+`complete` proves that 30k additional bits suffice to recover
+the original transcript. The ordering used to specify the
+two vectors in `release` is arbitrary. The size restriction
+is on the observer as a function of the original key.
+
+**Additional information.** More generally take any binary
+LWE dimension d bounded by the native dimension and assume
+`Hard d`. Put u = d(2(⌊√k⌋+1)). Then 3(u+k) pairs suffice.
+After seeing the public columns and unpaired masks, choose a
+partition of the order strings into polynomially many classes.
+[The condition `Codes`](../FormalProof4FHE/LWE/GSWOneCircularRowSwapMove.lean)
+requires that for two strings in the same class, flipping
+the pairs where they differ preserves the acceptance
+probability. For example, a partition by the values of a
+logarithmic number of fixed parities permits those parities
+of the orders when all pairs have distinct vectors. The
+invariance condition itself includes ties.
+
+**Reduction.** With all but negligible probability, at least
+u pairs have unequal secret bits. Orient u of those pairs
+with the set bit first. For an ordinary u-bit binary LWE sample
+with mask rows T and hidden secret x, use independent uniform
+baseline vectors A. In each selected pair install
+
+    Aᵢ + xᵢ Tᵢ,   Aᵢ + (1 − xᵢ) Tᵢ.
+
+For each fixed x the [joint mask law](../FormalProof4FHE/LWE/GSWOneCircularRowSwapInstall.lean)
+is uniform. The secret product changes by exactly xᵀT.
+Add the baseline product and the desired fixed response
+shift to the LWE response. For the [circuit comparison](../FormalProof4FHE/LWE/GSWOneCircularRowSwapPrice.lean)
+it suffices to install a representative of the order class.
+The ordinary LWE label bound pays for this choice.
+With uniform challenge responses the real and zero shifts
+give the same score. The [public-column identity](../FormalProof4FHE/LWE/GSWOneCircularRowSwapSecurity.lean)
+samples the complete public data separately under the very
+same secret, so their order is untouched.
+
+This leaves open observers that can make unrestricted use of
+the remaining order information.
 
 ### Every mask value with a linear number of unordered pairs per column
 
