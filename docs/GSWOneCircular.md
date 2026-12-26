@@ -25,6 +25,13 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive parity queries up to half the dimension](#adaptive-parity-queries-up-to-half-the-dimension)
+allows interleaved coordinate and parity queries followed by a
+final list of parities. Up to (n − o(n))/2 adaptive parities
+suffice as a representation of each normalized response. The
+bound also permits upper and lower representations with a
+negligible gap on uniform inputs.
+
 [The middle range of orientation coefficients](#the-middle-range-of-orientation-coefficients)
 removes the large and small Walsh coefficients of each normalized
 row. The full security goal is equivalent to a bound on the
@@ -19806,6 +19813,57 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive parity queries up to half the dimension
+
+[WalshTree.parities](../FormalProof4FHE/LWE/GSWOneCircularWalshTreeSecurity.lean)
+uses `Hard dimension`, the original fresh key and all the public
+rows under the same key. At each fixed [normalized view](#one-orientation-bit-per-control),
+the acceptance probability as a function of the restored orientations
+may be given by a randomized parity tree. With n = dimension(k) and
+r = 600 (⌊√k⌋ + 1)⁹ the allowed depth is
+
+    ⌊(n − r)/2⌋
+
+using truncated subtraction. Theorem `half` proves that twice this
+depth differs from n by a vanishing fraction of n. The old
+[adaptive parity estimate](#adaptive-parities-on-the-complement-pattern)
+used a depth of about n/10.
+
+**Combining kinds of queries.** Theorem `original` uses the more
+general [tree](../FormalProof4FHE/LWE/GSWOneCircularWalshTreeAdaptive.lean).
+For example, a path can read c individual bits and ask q parities
+in any order. Based on their answers it can then choose a list
+of m more parities and return any bounded function of the final
+answers. Each path must satisfy
+
+    c + 2q + m ≤ n − r.
+
+Random choices are permitted throughout. Only the actual observer on
+the stored key needs a polynomial circuit bound. In `security` a
+lower and an upper tree suffice. They must bound the response
+pointwise. Their mean difference under uniform orientations must be
+at most a negligible quantity, uniformly over the normalized views.
+
+**Why the second charge for adaptive parities.** Fix a path and
+hold its c individual bits constant. The [pivot argument](../FormalProof4FHE/LWE/GSWOneCircularWalshTreePivots.lean)
+finds at most q other positions on which to reproduce the change in
+its q parity answers caused by flipping any set of free positions.
+Flip those pivots too. This changes none of the earlier answers.
+For a fixed choice of flips the resulting translation preserves
+the uniform distribution, including the path indicator.
+
+In the [correlation calculation](../FormalProof4FHE/LWE/GSWOneCircularWalshTreePath.lean),
+average these translations with uniform flips on the free positions.
+The phase from the pivots depends only on the q parity changes.
+The output also uses the m terminal parities. Together they cost
+at most q+m binary linear measurements on the free positions.
+After allowing for the c fixed positions and q pivots, at least r
+coordinates remain for the [product bound](#choosing-nearly-n-parities-after-normalization).
+The bound holds for every choice of path. The contributions are
+weighted by path probabilities, which sum to one. This proves the
+claim for the stated trees and leaves arbitrary polynomial circuits
+open.
 
 ### The middle range of orientation coefficients
 

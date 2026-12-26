@@ -22,6 +22,12 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive parity queries up to half the dimension](GSWOneCircular.md#adaptive-parity-queries-up-to-half-the-dimension)
+proves a bound for the original stored GSW key under
+`Hard dimension` if each normalized response admits an adaptive
+parity tree of depth at most (n − o(n))/2. Each tree may depend
+on the entire normalized view.
+
 [The middle range of orientation coefficients](GSWOneCircular.md#the-middle-range-of-orientation-coefficients)
 identifies a single interval of Walsh coefficient magnitudes
 whose signed contribution characterizes the open goal under

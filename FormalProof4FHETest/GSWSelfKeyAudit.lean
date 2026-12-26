@@ -2347,6 +2347,10 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshBandBounds
 import FormalProof4FHE.LWE.GSWOneCircularWalshBandComparison
 import FormalProof4FHE.LWE.GSWOneCircularWalshBandNative
 import FormalProof4FHE.LWE.GSWOneCircularWalshBandSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWalshTreeAdaptive
+import FormalProof4FHE.LWE.GSWOneCircularWalshTreePath
+import FormalProof4FHE.LWE.GSWOneCircularWalshTreePivots
+import FormalProof4FHE.LWE.GSWOneCircularWalshTreeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14808,6 +14812,52 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.selected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Fixed.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.sum_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Tree.path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.stable_empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Tree.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Tree.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.of_reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.coordinate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.parity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.radius_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.radius_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.mean_radius
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.heavier_conj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Bound.local_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Bound.local_complex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.free_coin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.free_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Bound.on_path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.rerandomize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Bound.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Stable.respects
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Stable.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.answers_stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.stack_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Stable.stack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.drop_xor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Stable.drop
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.pivots
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.representatives
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.correction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Correct.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Tree.bracket
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Bracket.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.ordered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.sandwich
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.Tree.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshTree.parities
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
