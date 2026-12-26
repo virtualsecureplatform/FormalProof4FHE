@@ -2343,6 +2343,10 @@ import FormalProof4FHE.LWE.GSWOneCircularWalshProductOffset
 import FormalProof4FHE.LWE.GSWOneCircularWalshProductRate
 import FormalProof4FHE.LWE.GSWOneCircularWalshProductSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWalshProductSpectrum
+import FormalProof4FHE.LWE.GSWOneCircularWalshBandBounds
+import FormalProof4FHE.LWE.GSWOneCircularWalshBandComparison
+import FormalProof4FHE.LWE.GSWOneCircularWalshBandNative
+import FormalProof4FHE.LWE.GSWOneCircularWalshBandSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -14758,6 +14762,52 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.decomposition
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.energy
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshProduct.signal_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.oneNorm_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.collision_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.oneNorm_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.fourth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.fourth_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.total_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.band_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.partition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.cut_signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.cut_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.cut_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.large_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.large_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.small_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.large_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.small_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.big_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.tiny_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.contrast_sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.tails
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.band_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.fits_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.eventually_extra
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.scale_cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.term_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.term_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.average_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.four_point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.advantage_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.signed_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.observer_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.absolute_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.shift_fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.fits_outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.fits_empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalshBand.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

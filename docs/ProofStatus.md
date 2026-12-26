@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[The middle range of orientation coefficients](GSWOneCircular.md#the-middle-range-of-orientation-coefficients)
+identifies a single interval of Walsh coefficient magnitudes
+whose signed contribution characterizes the open goal under
+`Hard dimension`. The interval is used only in the proof.
+
 [Choosing nearly n parities after normalization](GSWOneCircular.md#choosing-nearly-n-parities-after-normalization)
 allows a list of n − o(n) binary linear measurements chosen by
 the normalized view under `Hard dimension`. This holds at every

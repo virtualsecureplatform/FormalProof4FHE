@@ -25,6 +25,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The middle range of orientation coefficients](#the-middle-range-of-orientation-coefficients)
+removes the large and small Walsh coefficients of each normalized
+row. The full security goal is equivalent to a bound on the
+remaining signed contribution. The criterion concerns magnitudes,
+so a row may have full support.
+
 [Choosing nearly n parities after normalization](#choosing-nearly-n-parities-after-normalization)
 lets the entire normalized view determine a list of n − o(n)
 binary linear measurements of the orientations. The observer
@@ -19800,6 +19806,62 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The middle range of orientation coefficients
+
+[WalshBand.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularWalshBandSecurity.lean)
+keeps the original fresh-key experiment, with the public rows under
+the same key. Assume `Hard dimension`. For a fixed normalized view
+write f(s) for acceptance after restoring orientation vector s.
+Put d = ⌊n/5⌋. In the Walsh expansion with coefficients normalized
+by the uniform mean, retain only frequencies w satisfying
+
+    2^(−2d) < |f̂(w)| < 2^(−d).
+
+The two boundary values are discarded. The cutoff is independent
+of the Hamming weight of the index. Shifting the orientations by
+XOR changes signs and preserves magnitudes.
+
+**The equivalence.** For each polynomial-size stored observer,
+`close` bounds the absolute difference between its advantage and
+the following quantity by a negligible function. In the
+[auxiliary projection game](#choosing-nearly-n-parities-after-normalization),
+evaluate the retained expansion in place of the original response,
+separately at every view. Average the difference between using a
+noisy subset sum and using an independent group element. Take the
+absolute value after this signed average, including all the other
+simulation coins. The resulting quantity is `contribution`.
+The retained expansion need not lie in [0,1] or be efficient.
+[The transfer](../FormalProof4FHE/LWE/GSWOneCircularWalshBandNative.lean)
+uses binary LWE only with the original bounded-size tests.
+
+**Why the tails disappear.** For each surviving group character let
+a(w) be the Walsh coefficient of that character on the subset sums
+of the secret. Averaging over the projection table,
+[the moment estimates](../FormalProof4FHE/LWE/GSWOneCircularWalshBandBounds.lean)
+give
+
+    E ∑_w |a(w)|⁴ = (3/4)ⁿ
+    E (∑_w |a(w)|)² ≤ (41/24)ⁿ.
+
+At most 2^(2d) coefficients of f have magnitude at least 2^(−d),
+by Parseval. Applying Cauchy–Schwarz twice bounds the fourth power
+of their correlation with the character by 2^(2d) times the first
+sum. For coefficients of magnitude at most 2^(−2d), the squared
+correlation is at most 2^(−4d) times the squared sum in the second
+line. [The finite comparison](../FormalProof4FHE/LWE/GSWOneCircularWalshBandComparison.lean)
+gives a combined cost at most 2·2^(−k) after summing characters
+for all sufficiently large k. These bounds hold even when both
+sets of coefficients depend on the table and the reported sum.
+
+**Sufficient cases.** Theorem `security` only requires the restriction
+of the intermediate frequencies to the remaining coordinates to
+be injective, with the same allowance as the parity measurement
+theorem. Theorem `original` permits one arbitrary frequency in the
+intermediate range and no constraints on the other frequencies
+outside that range. For example, it applies if all nonconstant
+coefficients have magnitude at most 2^(−2d). Handling the signed
+contribution for every polynomial observer remains open.
 
 ### Choosing nearly n parities after normalization
 
