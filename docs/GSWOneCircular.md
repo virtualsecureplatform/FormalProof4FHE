@@ -25,6 +25,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Matching amplitudes at a single frequency](#matching-amplitudes-at-a-single-frequency)
+further restricts the signed sum equivalent to the original
+security goal. At each frequency both the test and the random
+character must have comparable Walsh amplitudes.
+
 [Adaptive parity queries up to half the dimension](#adaptive-parity-queries-up-to-half-the-dimension)
 allows interleaved coordinate and parity queries followed by a
 final list of parities. Up to (n − o(n))/2 adaptive parities
@@ -19813,6 +19818,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Matching amplitudes at a single frequency
+
+[WalshMatch.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularWalshMatchSecurity.lean)
+assumes `Hard dimension` and keeps the original stored view.
+Use the [intermediate coefficients](#the-middle-range-of-orientation-coefficients)
+of each orientation response f. For a character χ of the projection
+group, write g for the base-two logarithm of the group size and set
+u = g+k. Fix a table T and a reported sum z. At frequency w write
+a = |f̂(w)| and
+
+    b = ∏ᵢ |1 + (−1)^(wᵢ) χ(Tᵢ)| / 2.
+
+Only use the term for w if 2⁻ᵘ a < b and 2⁻ᵘ b < a. This choice
+is made separately for every χ. Preserve the phases, the original
+signs of the coefficients and the offset multiplier. Take the real
+part of the mean over T and z, average over all the other simulation
+coins and finally take the absolute value. The resulting function
+is `value`. Theorem `distance` shows that its absolute difference
+from the actual advantage is negligible for every polynomial-size
+observer.
+
+**Cost.** On every [discarded term](../FormalProof4FHE/LWE/GSWOneCircularWalshMatchComparison.lean)
+the absolute product is at most 2⁻ᵘ (a² + b²). The sum of a² over
+all frequencies is at most one by Parseval. The b² values sum to
+one by the product law of the character. Thus this extra cutoff
+costs at most 2·2⁻ᵏ after summing all 2ᵍ characters. The estimate
+is uniform in the other simulation coins.
+
+**Sufficient probability bound.** With the simulation coins fixed,
+draw T and z independently and uniformly. Then sample w from the
+product law with masses b². If the probability that w is retained
+is at most 2^(−2u) for each character above the offset cutoff,
+Cauchy–Schwarz bounds the mean absolute correlation by 2⁻ᵘ.
+Theorem `original` uses this sufficient condition. It is the signed
+average in `circular_iff` that is necessary and sufficient.
 
 ### Adaptive parity queries up to half the dimension
 

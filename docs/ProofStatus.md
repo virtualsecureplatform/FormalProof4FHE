@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Matching amplitudes at a single frequency](GSWOneCircular.md#matching-amplitudes-at-a-single-frequency)
+bounds a second truncation error for arbitrary observers.
+Only a signed average over intermediate coefficients that match
+the scale of the random character remains open.
+
 [Adaptive parity queries up to half the dimension](GSWOneCircular.md#adaptive-parity-queries-up-to-half-the-dimension)
 proves a bound for the original stored GSW key under
 `Hard dimension` if each normalized response admits an adaptive
