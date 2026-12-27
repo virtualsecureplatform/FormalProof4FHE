@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fixed probability below one half](#a-fixed-probability-below-one-half)
+gets geometric decay for signed expansions whenever
+a random shift misses each summand with probability
+bounded above one half by a fixed margin.
+
 [All block labels and additional complete blocks](#all-block-labels-and-additional-complete-blocks)
 proves security under binary-secret LWE when the
 observer keeps a separate short label for every block
@@ -20815,6 +20820,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fixed probability below one half
+
+[WeightedChanges.power](../FormalProof4FHE/LWE/GSWOneCircularWeightedChangesPower.lean)
+applies to a signed sum F of any number of terms f.
+At each input let the sum of their magnitudes be at
+most B. Write P for averaging a random translation.
+Each term must be invariant outside its own fixed
+set of translations of probability at most q < 1/2.
+
+Write D = I − P. For each term the part untouched by
+the translation gives
+
+    |Df| + (1−2q)|f| ≤ P|f|.
+
+The same translations preserve every iterate Dʲf.
+Sum the inequalities with weights Rʲ and then over
+terms. At a maximum of the resulting sum of weighted
+magnitudes, averaging can only decrease it. Thus
+
+    |DᵗF| ≤ B R⁻ᵗ / (1−2qR)
+
+for every 1 < R with 2qR < 1. This argument keeps
+the bound on magnitudes at a common input.
+
+[WeightedChanges.polynomial](../FormalProof4FHE/LWE/GSWOneCircularWeightedChangesDecay.lean)
+allows a different multiple of log k for each desired
+inverse power of k. The cost 2ᵗ on the comparison
+error is polynomial for each such choice. The other
+term decays as R⁻ᵗ times a fixed polynomial.
 
 ### All block labels and additional complete blocks
 

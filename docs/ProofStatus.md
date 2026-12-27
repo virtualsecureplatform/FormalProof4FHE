@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A fixed probability below one half](GSWOneCircular.md#a-fixed-probability-below-one-half)
+uses a weighted sum of differences to handle a fixed
+probability of touching each term below one half.
+
 [All block labels and additional complete blocks](GSWOneCircular.md#all-block-labels-and-additional-complete-blocks)
 proves security for the original fresh sampler with
 one response label per block and certificates for
