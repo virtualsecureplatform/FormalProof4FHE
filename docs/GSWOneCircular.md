@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Public randomization of a fixed fresh key](#public-randomization-of-a-fixed-fresh-key)
+bounds the effect of a public random bit flip for each
+fixed self-encrypting key and constructs the corresponding
+polynomial observer.
+
 [Signed response changes on a smaller random set](#signed-response-changes-on-a-smaller-random-set)
 proves the signed perturbation bound from 3(k+1)
 positions rounded up to an even number. The observer
@@ -20506,6 +20511,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Public randomization of a fixed fresh key
+
+[SparseFlip.real_bound](../FormalProof4FHE/LWE/GSWOneCircularSparseFlipTransport.lean)
+is statistical. Take any binary vector x and a fresh
+stored key under x encrypting x. The observer samples
+a uniform binary string t and publicly retargets the
+whole key from x to x XOR t, including the public rows.
+For every observer D the resulting score differs from
+its uniform-secret self-encryption mean by at most
+
+    2 · count(k) · 2^(−retries(k)).
+
+The proof switches to the symmetric interval law and
+back. This accounts for the fallback after a bounded
+number of retries. The same transformation preserves
+the uniform stored law exactly. For the zero branch a
+different public transformation changes the secret
+exactly with the original fresh errors.
+
+[The circuit bounds](../FormalProof4FHE/LWE/GSWOneCircularSparseFlipCost.lean)
+apply to both transformations and the random mixture.
+They include reading the stored view and reconstructing
+it for D. The two transformations differ on the control
+rows. Their individual laws alone do not prove that one
+observer works for both branches.
 
 ### Signed response changes on a smaller random set
 

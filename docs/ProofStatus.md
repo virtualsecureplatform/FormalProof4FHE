@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Public randomization of a fixed fresh key](GSWOneCircular.md#public-randomization-of-a-fixed-fresh-key)
+uses public bit flips to compare any fixed fresh
+self-encryption with the uniform-secret average.
+
 [Signed response changes on a smaller random set](GSWOneCircular.md#signed-response-changes-on-a-smaller-random-set)
 uses sign corrections and projected counts to reduce
 the random set to the next even size at least 3(k+1).

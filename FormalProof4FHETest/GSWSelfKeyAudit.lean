@@ -2750,6 +2750,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsRecovery
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShortCliqueSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShortCliqueSignal
+import FormalProof4FHE.LWE.GSWOneCircularSparseFlipCost
+import FormalProof4FHE.LWE.GSWOneCircularSparseFlipTransport
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18616,6 +18618,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.equality
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.budget_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.shift_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.random_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.flipped
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.map_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.blank_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.interval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.retries_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.rotated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.fair_rotation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.mean_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.flip_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.real_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseFlip.small_loss
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
