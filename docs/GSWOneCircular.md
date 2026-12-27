@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One smaller column per unordered pair in the prefix](#one-smaller-column-per-unordered-pair-in-the-prefix)
+equates original security with a signed comparison
+using one smaller column per unordered prefix pair.
+Both directions allow correlated inner masks and errors.
+
 [Retaining only the internal upper pairs with overlap counts](#retaining-only-the-internal-upper-pairs-with-overlap-counts)
 reduces the fresh game to off-diagonal pairs in a
 chosen set. The fixed remainder may depend on exterior
@@ -20471,6 +20476,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One smaller column per unordered pair in the prefix
+
+[PairRaise.standard_iff](../FormalProof4FHE/LWE/GSWOneCircularPairRaiseSecurity.lean)
+uses `Hard twoWidths` and the first h bits of the previous
+reduction. Put r = atRoot k, w = (r+1)² and a = w − 2(k+1).
+Use one independent uniform h-entry column C over ℤ/2ʷℤ
+and one independent `medium r` error e for each i < j
+in the prefix. With x the prefix, compare
+
+    xᵀC − 2ᵃ xᵢ xⱼ + e     and     xᵀC + e.
+
+[The embedding](../FormalProof4FHE/LWE/GSWOneCircularPairRaiseColumns.lean)
+multiplies each entry by 2^((k+1)²−w) and then by
+2^(b−cutoff k) at each retained level b, copying it to
+both orders. The mask rows outside the prefix are zero.
+Add this batch to a common base from `BinaryAux.draw`
+evaluated at the secret and translated by `adjust`
+on the exterior bits. Store the sum and apply the
+original observer. Both branches use this same procedure.
+
+Take the absolute difference of the two mean acceptances
+after averaging over the secret, base and inner coins.
+Negligibility for every polynomial observer is equivalent
+to `Circular`. The comparison includes the base, which
+can depend on the same secret. Its security remains open.
+
+[The finite estimate](../FormalProof4FHE/LWE/GSWOneCircularPairRaiseComparison.lean)
+bounds the absolute difference from the original fresh
+advantage by 3 penalty k + 2ρ + 2ε. It also allows
+arbitrary laws for the inner columns given the secret,
+provided the response errors have centered magnitude
+at most 2^(w−4(k+1)). The inner coins are independent
+of the base given the secret. For a sufficient condition,
+`PairRaise.bound` replaces the random base by an arbitrary
+function of the exterior bits and d overlap counts.
 
 ### Retaining only the internal upper pairs with overlap counts
 

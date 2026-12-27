@@ -2736,6 +2736,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPublicSplitBlocks
 import FormalProof4FHE.LWE.GSWOneCircularPublicSplitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularInternalCountsComparison
 import FormalProof4FHE.LWE.GSWOneCircularInternalCountsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairRaiseColumns
+import FormalProof4FHE.LWE.GSWOneCircularPairRaiseComparison
+import FormalProof4FHE.LWE.GSWOneCircularPairRaiseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18445,6 +18448,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.first_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.combined_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.legal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.wide
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.mark_order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.place_apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.place_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.action
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.phase_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.known
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.perturb
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.lift_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.compress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.standard_valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.standard_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
