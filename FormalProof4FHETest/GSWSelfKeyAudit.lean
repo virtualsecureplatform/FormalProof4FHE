@@ -2759,6 +2759,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockChoiceTransfer
 import FormalProof4FHE.LWE.GSWOneCircularBareTriangleCompiler
 import FormalProof4FHE.LWE.GSWOneCircularBareTriangleExterior
 import FormalProof4FHE.LWE.GSWOneCircularBareTriangleTransfer
+import FormalProof4FHE.LWE.GSWOneCircularChoiceTableFormula
+import FormalProof4FHE.LWE.GSWOneCircularChoiceTableLayout
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18709,6 +18711,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.small_difference
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.marked_slot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.sample_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.pair_lt
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.along_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.equation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.explicit_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.padded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.exact_length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.minimum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.size_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.key_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.admissible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.square
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One changed response per pair of independent symbols](#one-changed-response-per-pair-of-independent-symbols)
+gives a table of selected sums in which exactly one
+response changes per pair of blocks. Only the active
+blocks enter the mask dimension.
+
 [A smaller table against ordinary equations on the same key](#a-smaller-table-against-ordinary-equations-on-the-same-key)
 reduces the fresh game to one smaller equation per
 unordered pair with a common hidden vector. Both branches
@@ -20526,6 +20531,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One changed response per pair of independent symbols
+
+[ChoiceTable.sufficient](../FormalProof4FHE/LWE/GSWOneCircularChoiceTableLayout.lean)
+applies the smaller equation comparison to the four
+independent-symbol families. With κ = k+1, take
+r = ⌈6κ/l⌉ blocks of b = κˡ cells each, 1 ≤ l ≤ 4.
+The table dimension is eventually just d = rb.
+Choose xᵢ uniformly and independently in each block.
+
+For each unordered pair c of distinct cells, choose a
+uniform mask A꜀ of d words and a fresh narrow error e꜀.
+The ordinary response is
+
+    ∑ᵢ A꜀(i,xᵢ) + e꜀.
+
+The other branch subtracts H exactly when both cells
+of c are selected by x. Use the smaller modulus and H
+from the preceding comparison. [The formula and count](../FormalProof4FHE/LWE/GSWOneCircularChoiceTableFormula.lean)
+give exactly binom(r,2) marked positions among
+binom(d,2) positions, regardless of the choices.
+For l = 1 the dimension is 6κ². The test receives
+just the masks and the responses. Proving the signed
+comparison for any one family would settle the full
+goal under `Hard twoWidths`. The shared dependence
+of the selected sums and the marked positions on x
+remains to be handled.
 
 ### A smaller table against ordinary equations on the same key
 

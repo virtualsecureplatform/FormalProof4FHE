@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One changed response per pair of independent symbols](GSWOneCircular.md#one-changed-response-per-pair-of-independent-symbols)
+writes the smaller table as a sum of selected entries
+with exactly one marked cell per block pair.
+
 [A smaller table against ordinary equations on the same key](GSWOneCircular.md#a-smaller-table-against-ordinary-equations-on-the-same-key)
 transfers security from a signed table comparison
 with no auxiliary samples, allowing hidden sparse keys.
