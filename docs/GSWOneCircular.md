@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Charging exceptions only in the two original games](#charging-exceptions-only-in-the-two-original-games)
+allows certificates restricted to good inputs and
+controls exceptions with a second stored observer.
+
 [Local certificates restricted to a set of inputs](#local-certificates-restricted-to-a-set-of-inputs)
 restricts the mixed difference argument to inputs
 outside an exceptional set and counts the discarded terms.
@@ -20786,6 +20790,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Charging exceptions only in the two original games
+
+[GameCertificates.On](../FormalProof4FHE/LWE/GSWOneCircularGameCertificatesRestricted.lean)
+requires fractional certificates only on a subset P
+of the responses for each mask. Agreement needs to
+determine the decision only among responses in P.
+
+[GameCertificates.finite](../FormalProof4FHE/LWE/GSWOneCircularGameCertificatesMixtures.lean)
+lets an efficient stored test B flag the excluded
+inputs. Write R and Z for its probabilities of
+acceptance in the original real and zero experiments.
+If the uniform block estimates for the decision and
+the flag are ε and e, respectively, the advantage of
+the decision is at most
+
+    (2^t−1) ε + (1/t)^t + 2^t [R + (2^t−1)(e+Z)].
+
+Indeed, a single block average of the flag at any
+offset is at most e+Z. This is a consequence of the
+comparison on B. It requires no assumption about
+the probability of flagging a shifted key. The joint
+mixture may also couple the private coins of the
+decision and flag. The loss is negligible whenever
+the four bounds ε, e, R and Z are negligible.
 
 ### Local certificates restricted to a set of inputs
 

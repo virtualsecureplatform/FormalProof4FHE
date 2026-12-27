@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Charging exceptions only in the two original games](GSWOneCircular.md#charging-exceptions-only-in-the-two-original-games)
+uses the same block comparison on an exception flag
+to bound its cost after translations.
+
 [Local certificates restricted to a set of inputs](GSWOneCircular.md#local-certificates-restricted-to-a-set-of-inputs)
 bounds mixed differences when certificates need only
 work within a prescribed set of inputs.
