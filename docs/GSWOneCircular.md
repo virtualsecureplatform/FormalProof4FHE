@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exceptions depending on the full zero mask](#exceptions-depending-on-the-full-zero-mask)
+allows an arbitrary set of exceptional secrets under each
+mask in the ordinary zero test, subject to a size bound.
+
 [Approximation by randomized protocols on zero samples](#approximation-by-randomized-protocols-on-zero-samples)
 allows public coins and approximation of the ordinary
 zero test, including negligible average overflow.
@@ -20199,6 +20203,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exceptions depending on the full zero mask
+
+[OrdinaryEnergy.original](../FormalProof4FHE/LWE/GSWOneCircularOrdinaryEnergySecurity.lean)
+uses native binary LWE. With b = n−g−3k−1 as above, let V
+be any table approximated uniformly to negligible error
+by a mixture of bounded tables of real rank at most 2^b.
+The full fresh advantage of the polynomial observer is
+negligible if for every complete mask A,
+
+    ∑ₜ (T(t,A) − V(t,A))² ≤ 2ᵇ.
+
+In particular, `sparse` allows up to 2^b exceptional secrets
+under each A when each error has magnitude at most one.
+The exceptional set can depend arbitrarily on A and the
+error table has no rank limit.
+
+`fluctuation` gives another sufficient estimate. For each
+source s, first average the test over all mask randomness
+except C. The sum of squared deviations from an arbitrary
+center v(s,t), summed over t and averaged over C, may be
+as large as 2^b. The constant center vanishes in the change
+caused by forcing the projection equality.
 
 ### Approximation by randomized protocols on zero samples
 

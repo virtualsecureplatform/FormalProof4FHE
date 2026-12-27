@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exceptions depending on the full zero mask](GSWOneCircular.md#exceptions-depending-on-the-full-zero-mask)
+establishes a squared-error criterion on the ordinary
+zero table, allowing high-rank errors
+on exceptional sets that vary with the mask.
+
 [Approximation by randomized protocols on zero samples](GSWOneCircular.md#approximation-by-randomized-protocols-on-zero-samples)
 uses a separate rank bound after each fixing of shared
 randomness. A negligible mean gap in the independent experiment

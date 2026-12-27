@@ -2587,6 +2587,7 @@ import FormalProof4FHE.LWE.GSWOneCircularOrdinaryTestComparison
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryRankEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryMixSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOrdinaryEnergySecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17154,6 +17155,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.sandwich
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.protocols
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.diagonal_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.centered_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.robust
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.fluctuation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
