@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[An observer criterion along linked shifts](GSWOneCircular.md#an-observer-criterion-along-linked-shifts)
+bounds the needed translation rank by a matrix of observer
+acceptances under linked shifts to off-diagonal high levels.
+
 [Variance confined to the high quadratic shifts](GSWOneCircular.md#variance-confined-to-the-high-quadratic-shifts)
 bounds the conditional variance on doubled shifts and
 reduces the real-versus-zero goal to the value at zero within

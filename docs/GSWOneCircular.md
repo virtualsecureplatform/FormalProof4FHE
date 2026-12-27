@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An observer criterion along linked shifts](#an-observer-criterion-along-linked-shifts)
+reduces the rank hypothesis to the observer’s responses along the
+linked quadratic shifts, before averaging over secrets and errors.
+
 [Variance confined to the high quadratic shifts](#variance-confined-to-the-high-quadratic-shifts)
 proves a mean-square estimate with all shifts confined to the
 high levels of off-diagonal pairs, plus a zero-shift equivalence.
@@ -20231,6 +20235,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An observer criterion along linked shifts
+
+[QuadraticRank.original](../FormalProof4FHE/LWE/GSWOneCircularQuadraticRankRecover.lean)
+provides an observer-level criterion. For a fixed complete
+mask A form the matrix
+
+    M_A(x,y) = f(A,y−H(x)).
+
+Here y ranges over all responses, while x acts only on
+the linked high off-diagonal positions. Polynomial mean
+real rank over A suffices for the original decision goal
+under native binary LWE. The lemma `full_le` verifies
+that this mean rank is at most the one using every
+response translation.
+
+In particular `separated` allows a polynomial sum of
+products pᵢ(A,x) qᵢ(A,y). The qᵢ can use the complete
+original response y. The factorization is an analytical
+condition and the proof requires no efficient way to
+calculate the factors.
 
 ### Variance confined to the high quadratic shifts
 
