@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Circuit cost of checking the records](#circuit-cost-of-checking-the-records)
+proves the finite comparison for an unrestricted
+number of possible records with a gate bound for each
+read flag.
+
 [Removing a bound on the number of internal reads](#removing-a-bound-on-the-number-of-internal-reads)
 restores the original decision by repeating a filter
 whose rejected part has at most half the acceptance mass.
@@ -20591,6 +20596,24 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Circuit cost of checking the records
+
+[ReadGates.finite](../FormalProof4FHE/LWE/GSWOneCircularReadGatesFinite.lean)
+assumes the decision is a mixture of circuits of size a.
+For each possible unordered pair, a circuit of size b
+computes whether it belongs to the record. These circuits
+may use the whole stored input. At a fixed set U test each
+marked position, count the marked pairs in the record and
+combine the comparison with the previous decision.
+
+Each filter adds at most `work k b` gates, regardless
+of the size of the space of read records. The theorem
+uses a projection bound at size a + u·work(k,b) for u
+filtering steps. It returns the mean absolute gap between
+the real and zero branches of the original game. For
+polynomial a and b and u = k, the theorem `bound` supplies
+a common polynomial gate budget for the projection.
 
 ### Removing a bound on the number of internal reads
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Circuit cost of checking the records](GSWOneCircular.md#circuit-cost-of-checking-the-records)
+compiles successive filters by counting the read flags
+and applies the projection comparison at a common gate bound.
+
 [Removing a bound on the number of internal reads](GSWOneCircular.md#removing-a-bound-on-the-number-of-internal-reads)
 counts internal reads on accepting inputs and
 restores the original decision by induction on the filters.

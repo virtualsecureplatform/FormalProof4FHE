@@ -2783,6 +2783,7 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveProjectionHybrid
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveProjectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReadFilterCount
 import FormalProof4FHE.LWE.GSWOneCircularReadFilterRestore
+import FormalProof4FHE.LWE.GSWOneCircularReadGatesFinite
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18952,6 +18953,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadFilter.repeat_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadFilter.restore
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadFilter.advantage_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.keep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.occupied
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.remainder
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.pass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
