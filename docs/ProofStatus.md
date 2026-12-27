@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Fresh LWE with average conditional collision entropy](GSWOneCircular.md#fresh-lwe-with-average-conditional-collision-entropy)
+uses a weighted Walsh estimate to allow arbitrary noisy advice
+about a binary secret in the stored LWE game.
+
 [Shared relative words on a sublinear block](GSWOneCircular.md#shared-relative-words-on-a-sublinear-block)
 combines reusable correctness with a security criterion that
 only limits interaction between selected mask rows and a small

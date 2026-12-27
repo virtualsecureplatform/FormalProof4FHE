@@ -2677,6 +2677,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairRowsOrder
 import FormalProof4FHE.LWE.GSWOneCircularPairRowsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSharedRowsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSharedRowsView
+import FormalProof4FHE.LWE.GSWOneCircularFreshEntropyBatch
+import FormalProof4FHE.LWE.GSWOneCircularFreshEntropyProjection
+import FormalProof4FHE.LWE.GSWOneCircularFreshEntropySecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17907,6 +17910,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.other
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.agrees
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.begin_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.end_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.insert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.sum_root
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.of_cap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.convex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.coefficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.advice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.count_exceptions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.rare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

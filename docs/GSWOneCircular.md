@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fresh LWE with average conditional collision entropy](#fresh-lwe-with-average-conditional-collision-entropy)
+bounds the average absolute error for arbitrary noisy labels
+and counts exceptional keys for every fixed offset and observer.
+
 [Shared relative words on a sublinear block](#shared-relative-words-on-a-sublinear-block)
 protects the original key with separate communication bounds
 on a small set of mask rows, after sharing the relative words.
@@ -20368,6 +20372,52 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fresh LWE with average conditional collision entropy
+
+[FreshEntropy.advice](../FormalProof4FHE/LWE/GSWOneCircularFreshEntropySecurity.lean)
+applies to the complete ordinary LWE batch before inserting the
+self-encryption signal. Under `Hard dims`, where dims is at most
+the native dimension, put n = dimension k, d = dims (atRoot k)
+and r = d·⌈log₂(n+1)⌉ + 2k.
+
+Draw any label a and n-bit secret s jointly before sampling the
+fresh masks and errors independently of them. For each label
+choose both a fixed translation of the masks and responses and
+an observer on the stored words with a common polynomial gate
+bound. Compare the observer's acceptance probability at (a,s)
+to its acceptance probability on the stored uniform batch.
+Take the absolute difference before averaging over (a,s).
+
+The result is negligible if the average conditional collision
+probability is at most 2⁻ʳ. This probability is the chance that
+two independent draws of s given the same random label agree.
+For joint masses μ(a,s), `Source` uses nonnegative numbers b(a)
+with
+
+    ∑ₛ μ(a,s)² ≤ b(a) ∑ₛ μ(a,s),    ∑ₐ b(a) ≤ 2⁻ʳ.
+
+The probability of correctly guessing s from a also suffices as
+an upper bound by `of_cap`. Neither the label space nor its
+sampling complexity enters the bound.
+
+[The weighted estimate](../FormalProof4FHE/LWE/GSWOneCircularFreshEntropyProjection.lean)
+combines Parseval with Cauchy–Schwarz on the secret weights.
+Each compressed draw selects from at most (n+1)ᵈ tables. After
+summing over response digits and combining the labels by a
+second Cauchy–Schwarz inequality, [the finite bound](../FormalProof4FHE/LWE/GSWOneCircularFreshEntropyBatch.lean)
+is
+
+    2 · count k · width k · (ε + √((n+1)ᵈ ∑ₐ b(a))),
+
+where ε bounds the binary LWE replacement error. For each fixed
+observer and offset, `rare` gives fewer than 2ʳ exceptional
+secrets above a common negligible threshold. It follows by
+applying `flat` to the exceptional set itself.
+
+The exceptional set may depend on the offset. Applying this
+count separately to every exact quadratic signal would leave
+that dependence unresolved.
 
 ### Shared relative words on a sublinear block
 
