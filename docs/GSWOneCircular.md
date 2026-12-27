@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A certificate using free data and a few extra pairs](#a-certificate-using-free-data-and-a-few-extra-pairs)
+bounds repeated differences when each input has a
+small fractional certificate after the free data.
+
 [Fractional certificates that can change with the input](#fractional-certificates-that-can-change-with-the-input)
 allows a different set of real weights at every point
 when bounding repeated differences of the observer.
@@ -20766,6 +20770,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A certificate using free data and a few extra pairs
+
+[PairCertificates.Fractional](../FormalProof4FHE/LWE/GSWOneCircularPairCertificatesView.lean)
+uses a relation expressing agreement on free data
+and one extra coordinate for each pair. For every
+input x choose nonnegative weights summing to at
+most r. If an input y agrees on the free data but
+changes the answer, the weights of the differing
+coordinates must sum to at least one. An ordinary
+set of at most r coordinates determining the answer
+is the special case of zero and one weights.
+
+[PairCertificates.contract](../FormalProof4FHE/LWE/GSWOneCircularPairCertificatesBounds.lean)
+requires the free data to be invariant and each
+extra coordinate to be unchanged unless the random
+block includes both distinct endpoints. The expected
+weight touched is at most r m(m−1)/[n(n−1)]. Under
+the same size condition as `BlockChance`, taking
+t = log₂(k) rounded down plus one bounds the absolute
+repeated difference of a function with |f| ≤ 1 by
+(1/t)^t, proved negligible in `tail_small`.
 
 ### Fractional certificates that can change with the input
 

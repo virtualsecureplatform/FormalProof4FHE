@@ -2861,6 +2861,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockChancePairs
 import FormalProof4FHE.LWE.GSWOneCircularBlockChanceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLocalChangesBounds
 import FormalProof4FHE.LWE.GSWOneCircularLocalChangesDifferences
+import FormalProof4FHE.LWE.GSWOneCircularPairCertificatesBounds
+import FormalProof4FHE.LWE.GSWOneCircularPairCertificatesView
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19763,6 +19765,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.alternate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.cut_pays
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.price_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.ratio
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.grows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.tail_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.fractional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.price_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairCertificates.local_of_fractional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

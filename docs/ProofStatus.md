@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A certificate using free data and a few extra pairs](GSWOneCircular.md#a-certificate-using-free-data-and-a-few-extra-pairs)
+converts a bound on the total pair weight of each
+certificate into negligible repeated differences.
+
 [Fractional certificates that can change with the input](GSWOneCircular.md#fractional-certificates-that-can-change-with-the-input)
 bounds repeated differences by local fractional
 certificates with no requirement to preserve a record.
