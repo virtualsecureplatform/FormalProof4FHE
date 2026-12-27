@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fixing all responses before the group tests](#fixing-all-responses-before-the-group-tests)
+uses a mask row to let every response be
+fixed before evaluating an expansion.
+
 [Adaptive discussions of whole mask and response columns](#adaptive-discussions-of-whole-mask-and-response-columns)
 allows nearly n adaptive Boolean answers from
 each complete column of the fresh stored key.
@@ -20977,6 +20981,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fixing all responses before the group tests
+
+[MaskSections.finite](../FormalProof4FHE/LWE/GSWOneCircularMaskSectionsComparison.lean)
+lets all exterior bits and an arbitrary label with
+L possible values select the test of the remaining
+data. Let T contain t rows. For each row p of T,
+fix all the responses and masks outside T, and
+supply row p from the negative of a new response.
+Apply the
+[product condition](#statistical-security-from-products-of-complete-group-tests)
+with omitted sum bound B, m groups and d columns
+per group after this substitution.
+
+For any two prescribed phases, the mean absolute
+gap at fixed secret is then at most
+
+    2⁻ᵗ + 2 t sqrt(16 L m² B · 2^((k+1)d) / 2^(t−1)).
+
+[MaskSections.average_at](../FormalProof4FHE/LWE/GSWOneCircularMaskSectionsRows.lean)
+uses the response exchange when the secret bit at p
+is set. A fresh sample then suffices with only the
+other t−1 secret bits supported on T. The theorem
+sums over possible pivots and pays for a zero
+restriction of the key to T. None of those secret
+bits are given to the original observer.
 
 ### Adaptive discussions of whole mask and response columns
 
