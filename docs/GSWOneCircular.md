@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A projected energy bound for general labels](#a-projected-energy-bound-for-general-labels)
+allows a small exceptional probability when recovering
+a projected count tuple on a random support. The
+observer and both messages may depend on public labels.
+
 [Shorter prefixes from the low-bit estimate](#shorter-prefixes-from-the-low-bit-estimate)
 proves that the one-column comparison needs at most
 half the previous prefix length and at most one quarter
@@ -20491,6 +20496,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A projected energy bound for general labels
+
+[ProjectionTest.family](../FormalProof4FHE/LWE/GSWOneCircularProjectionTestSecurity.lean)
+takes a uniform finite state x with a key s(x) and
+a label a(x). The label may select the polynomial
+observer and both GSW control messages. Public rows
+remain fresh under s(x). For every binary d-row
+matrix C, let the label and the overlap counts Cs(x)
+select a real vector indexed by all keys, with sum
+of squared entries at most one. Require the expected
+absolute value of the entry at s(x) to be bounded by
+2^(−k) plus a negligible term, uniformly over C and
+the vectors. Under `Hard dims`, d = dims (atRoot k),
+this suffices for negligible mean absolute difference
+in acceptance at fixed state.
+
+The theorem `pooled` gives one way to check this.
+Write x = (t,u) with independent uniform t and u.
+At fixed t the key must be injective in u. Reveal t
+and an additional label in J. At every fixed C, suppose
+the counts can be recovered from t and an index in B,
+up to a negligible probability averaged over t and u.
+It suffices that |J| |B| 2^(2k) be at most the number
+of possible u. No efficiency condition is needed on the
+index or the recovery function.
 
 ### Shorter prefixes from the low-bit estimate
 

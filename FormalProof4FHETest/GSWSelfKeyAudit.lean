@@ -2745,6 +2745,7 @@ import FormalProof4FHE.LWE.GSWOneCircularCountTailsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLocalReserveInterior
 import FormalProof4FHE.LWE.GSWOneCircularLocalReserveOrdinary
 import FormalProof4FHE.LWE.GSWOneCircularLocalReserveSecurity
+import FormalProof4FHE.LWE.GSWOneCircularProjectionTestSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18553,6 +18554,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.quarters
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.chosen_ok
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.coefficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.translated_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.messages
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.pooled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.private_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
