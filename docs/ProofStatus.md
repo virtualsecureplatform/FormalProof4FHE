@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Fractional certificates that can change with the input](GSWOneCircular.md#fractional-certificates-that-can-change-with-the-input)
+bounds repeated differences by local fractional
+certificates with no requirement to preserve a record.
+
 [Sampling fresh blocks and counting touched pairs](GSWOneCircular.md#sampling-fresh-blocks-and-counting-touched-pairs)
 derives a sufficient pair count for each term with
 the fresh sampler under two ordinary LWE dimensions.

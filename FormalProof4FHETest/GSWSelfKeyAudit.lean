@@ -2859,6 +2859,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanShifts
 import FormalProof4FHE.LWE.GSWOneCircularBlockChancePairs
 import FormalProof4FHE.LWE.GSWOneCircularBlockChanceSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLocalChangesBounds
+import FormalProof4FHE.LWE.GSWOneCircularLocalChangesDifferences
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19738,6 +19740,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.native_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.limit_range
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.reset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.perturb
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.blend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.mass_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.cut_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.cut_const
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.cut_diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.cut_pow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.alternate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.cut_pays
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalChanges.charge
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

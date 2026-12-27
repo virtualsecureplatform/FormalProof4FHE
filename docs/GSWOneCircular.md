@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fractional certificates that can change with the input](#fractional-certificates-that-can-change-with-the-input)
+allows a different set of real weights at every point
+when bounding repeated differences of the observer.
+
 [Sampling fresh blocks and counting touched pairs](#sampling-fresh-blocks-and-counting-touched-pairs)
 bounds the number of pair directions per signed term
 using the exact probability for a random subset.
@@ -20762,6 +20766,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fractional certificates that can change with the input
+
+[LocalChanges.charge](../FormalProof4FHE/LWE/GSWOneCircularLocalChangesDifferences.lean)
+takes a uniform random additive change d(j). For a fixed
+starting point x assign nonnegative weights w(j). A
+potential p is zero at x and increases by at most w(j)
+on each translation by d(j). Require p(y) ≥ 1 whenever
+the value at y differs from the value at x.
+
+Write Mₜ(x) for the mean absolute mixed difference of
+order t with independent changes. Any nonzero mixed
+difference of positive order needs changes of total
+weight at least one. The induction charges each index
+in turn, using commutation of the differences. For
+the change operator Δⱼ it gives
+
+    Mₜ₊₁(x) ≤ (t+1) Eⱼ w(j) Mₜ(Δⱼ f)(x).
+
+[LocalChanges.bound](../FormalProof4FHE/LWE/GSWOneCircularLocalChangesBounds.lean)
+lets the weights and the potential vary with x. If
+the mean weight is at most q at each x, |f| ≤ B and
+S is the mean translation operator, then
+
+    |(I−S)^t f(x)| ≤ (2 t q)^t B.
+
+The bound survives finite averages, translations and
+subtraction of a constant for positive t. With a
+uniform estimate |Sf| ≤ ε the original value is at
+most (2^t−1)ε plus the repeated difference bound.
+There is no requirement to compute the weights or
+to preserve them when the value is unchanged.
 
 ### Sampling fresh blocks and counting touched pairs
 
