@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Translation rank averaged over masks](GSWOneCircular.md#translation-rank-averaged-over-masks)
+recovers the original game under a mean rank bound on
+response translations, allowing the observer to depend on
+the entire mask.
+
 [Mean square over all response shifts](GSWOneCircular.md#mean-square-over-all-response-shifts)
 proves a conditional variance bound for every polynomial
 circuit on the original stored format, with the original

@@ -2596,6 +2596,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDifferenceLawPolar
 import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyOrigin
 import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyTest
 import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyVariance
+import FormalProof4FHE.LWE.GSWOneCircularResponseRankRecover
+import FormalProof4FHE.LWE.GSWOneCircularResponseRankTranslate
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17226,6 +17228,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.identity
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.bounded
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.contraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.active_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.recovery
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.square_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.active
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.lift_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.mean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

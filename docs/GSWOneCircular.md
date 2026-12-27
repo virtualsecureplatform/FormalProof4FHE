@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Translation rank averaged over masks](#translation-rank-averaged-over-masks)
+recovers the actual zero-shift decision from polynomial mean
+translation rank under native binary LWE.
+
 [Mean square over all response shifts](#mean-square-over-all-response-shifts)
 bounds the conditional mean square over response shifts for every
 polynomial observer, and identifies the unshifted value in the game.
@@ -20215,6 +20219,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Translation rank averaged over masks
+
+[ResponseRank.original](../FormalProof4FHE/LWE/GSWOneCircularResponseRankRecover.lean)
+proves the original fresh decision goal for polynomial
+circuits under native binary LWE if the average over A of
+the real rank of (f(A,y−x)) indexed by x,y is polynomial.
+Mask dependence is unrestricted. The theorem needs no
+algorithm for the decompositions.
+
+For any real function h on the finite additive response
+group, the matrix with entries h(y−x) has a constant
+diagonal, and every row has the same squared norm.
+The diagonal estimate therefore gives
+
+    h(0)^2 ≤ rank(h(y−x)) E_w h(w)^2.
+
+Taking h(w) = b(A,w) and applying Cauchy–Schwarz over A
+bounds the squared game bias by the product of mean rank
+and mean square. The theorem `active` only requires the
+rank condition for this centered, averaged function. Its
+rank cannot exceed the rank for f(A,·), as shown by a
+matrix product with a signed probability kernel.
 
 ### Mean square over all response shifts
 
