@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Tests of disjoint groups of whole columns](#tests-of-disjoint-groups-of-whole-columns)
+keeps the mask and response together in each
+group of complete columns.
+
 [Adaptive records on high internal products in the original key](#adaptive-records-on-high-internal-products-in-the-original-key)
 applies the short-set criterion to the stored input
 with all its same-key public and control data.
@@ -20957,6 +20961,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Tests of disjoint groups of whole columns
+
+[FreshFactors.square](../FormalProof4FHE/LWE/GSWOneCircularFreshFactorsProducts.lean)
+allows an arbitrary randomized test of up to d
+whole columns, including every mask bit and
+every response bit of each column. Let p be the
+probability of acceptance on the uniform input.
+Let q(s) be acceptance under a binary key s
+with any phase prescribed for that key and the
+original independent fresh errors. Then
+
+    ∑ₛ (q(s) − p)² ≤ 8 · 2^((k+1)d) p.
+
+Theorems `fixed_product` and `fair_product`
+factor joint acceptance on any finite collection
+of disjoint groups. The former fixes the secret
+before multiplying. Averaging over different
+secrets in the individual factors would change
+the distribution.
 
 ### Adaptive records on high internal products in the original key
 

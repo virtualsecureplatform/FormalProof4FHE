@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Tests of disjoint groups of whole columns](GSWOneCircular.md#tests-of-disjoint-groups-of-whole-columns)
+controls the second moment of a joint mask
+and response test on a group of columns.
+
 [Adaptive records on high internal products in the original key](GSWOneCircular.md#adaptive-records-on-high-internal-products-in-the-original-key)
 checks access only on upper off-diagonal columns
 within the chosen set of secret positions.
