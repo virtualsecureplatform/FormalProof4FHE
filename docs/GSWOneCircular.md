@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mask tests with signed response coefficients](#mask-tests-with-signed-response-coefficients)
+charges for individual mask circuits in a
+signed expansion with polynomial total weight.
+
 [Summarizing a block chosen from the response](#summarizing-a-block-chosen-from-the-response)
 allows a response-dependent choice of the only block
 on which the test uses a summary.
@@ -20849,6 +20853,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mask tests with signed response coefficients
+
+[MaskResponse.Factors](../FormalProof4FHE/LWE/GSWOneCircularMaskResponseFactors.lean)
+allows any finite sum of mask tests after centering.
+Each test has its own block. Adding its upper signal
+preserves the mask test and keeps the absolute value
+of the new response coefficient below a bound at the
+base response. The sum of these bounds must be
+polynomial on average. The coefficients can depend
+on the entire response. The expansion can also be
+given before centering with any response-only offset.
+
+[MaskResponse.combined](../FormalProof4FHE/LWE/GSWOneCircularMaskResponseSecurity.lean)
+proves the comparison under Hard twoWidths. For the
+real branch the expansion gives one mask test per
+term and fixed base. For zero encryptions a change
+of variables controls the mean absolute coefficients,
+so only the individual mask tests need polynomial
+gate bounds. Both branches include the same-key
+public rows. A polynomial gate bound on a general
+observer does not supply this factorization.
 
 ### Summarizing a block chosen from the response
 

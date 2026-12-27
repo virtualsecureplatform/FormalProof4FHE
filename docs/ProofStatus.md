@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Mask tests with signed response coefficients](GSWOneCircular.md#mask-tests-with-signed-response-coefficients)
+handles signed factorizations into polynomial
+mask tests without bounding the overall circuit.
+
 [Summarizing a block chosen from the response](GSWOneCircular.md#summarizing-a-block-chosen-from-the-response)
 proves security when an arbitrary function of the
 full response chooses the block to be summarized.
