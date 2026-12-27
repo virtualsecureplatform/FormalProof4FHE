@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Affine changes to a table chosen by short advice](GSWOneCircular.md#affine-changes-to-a-table-chosen-by-short-advice)
+controls affine changes in the upper digits with
+a short label selecting the observer and the change.
+
 [One changed response per pair of independent symbols](GSWOneCircular.md#one-changed-response-per-pair-of-independent-symbols)
 writes the smaller table as a sum of selected entries
 with exactly one marked cell per block pair.

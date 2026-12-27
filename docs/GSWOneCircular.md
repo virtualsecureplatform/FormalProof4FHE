@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Affine changes to a table chosen by short advice](#affine-changes-to-a-table-chosen-by-short-advice)
+proves security of the derived test on ordinary
+equations with a label-selected affine shift of the
+whole table, including masks and responses.
+
 [One changed response per pair of independent symbols](#one-changed-response-per-pair-of-independent-symbols)
 gives a table of selected sums in which exactly one
 response changes per pair of blocks. Only the active
@@ -20531,6 +20536,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Affine changes to a table chosen by short advice
+
+[TableShift.block](../FormalProof4FHE/LWE/GSWOneCircularTableShiftSymbols.lean)
+assumes `Hard twoWidths`. Start with the ordinary table
+of selected sums. A label with κ⌊⌊log₂ κ⌋/4⌋ bits,
+computed from the hidden choices, can select a full
+matrix A, a vector y and a polynomial stored observer.
+Add the following offset to the ordinary responses
+with the same H as in the smaller table.
+
+    H (y − xᵀA)
+
+Here x is the indicator of the selected cells. The
+derived table test for this observer has negligible mean
+absolute deviation from the observer on a uniform stored
+key. The theorem concerns this specific public processing
+of the small table. It does not require pseudorandomness
+of that table for arbitrary tests.
+
+[The action](../FormalProof4FHE/LWE/GSWOneCircularTableShiftAction.lean)
+shifts the uniform input masks by HA. These shifts
+and Hy disappear from the low digits used to supply
+fresh randomness. The rest of the compiler acts additively.
+[The projection](../FormalProof4FHE/LWE/GSWOneCircularTableShiftProjection.lean)
+moves the resulting translation into the original
+stored test and invokes sparse zero security with
+the same label. The more general form permits every
+translation that vanishes on the recycled low digits.
 
 ### One changed response per pair of independent symbols
 

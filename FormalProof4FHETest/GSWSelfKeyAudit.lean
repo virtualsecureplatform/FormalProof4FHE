@@ -2761,6 +2761,9 @@ import FormalProof4FHE.LWE.GSWOneCircularBareTriangleExterior
 import FormalProof4FHE.LWE.GSWOneCircularBareTriangleTransfer
 import FormalProof4FHE.LWE.GSWOneCircularChoiceTableFormula
 import FormalProof4FHE.LWE.GSWOneCircularChoiceTableLayout
+import FormalProof4FHE.LWE.GSWOneCircularTableShiftAction
+import FormalProof4FHE.LWE.GSWOneCircularTableShiftProjection
+import FormalProof4FHE.LWE.GSWOneCircularTableShiftSymbols
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18732,6 +18735,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ChoiceTable.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.read_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.raise_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.builder_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.scaled_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.term_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.compiler_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.raised
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.correction_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.translation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.down_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.project_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.jury_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.fair_jury
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.scaled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.block_valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableShift.block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
