@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Identical responses in both branches](#identical-responses-in-both-branches)
+strengthens the one-row reduction so the complete response
+vector is identical for each shared draw, with an ordinary
+zero opening under the same second secret in both branches.
+
 [Planting a second key from an arbitrary class](#planting-a-second-key-from-an-arbitrary-class)
 allows the pair to share a short label with arbitrary
 class sizes, preserving uniform marginals.
@@ -20182,6 +20187,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Identical responses in both branches
+
+[SameResponse.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularSameResponseSecurity.lean)
+uses `Hard dimension` and the actual fresh GSW family. It
+applies to every polynomial observer on the complete stored
+view, including its public rows.
+
+[Select](../FormalProof4FHE/LWE/GSWOneCircularSameResponseRow.lean)
+the first set bit p of the uniform source s. If no bit is set,
+use row zero. The class label is (p,sₚ). Draw y uniformly
+from this same class and complement every bit to obtain t.
+The second secret t is exactly uniform. Form the projection
+conditioned on sᵀC = tᵀC and expand it to a mask A. Both
+branches use the same draw of all randomness and store
+
+    (A, tᵀA + e)       or       (A − rowMask p signal(s), tᵀA + e).
+
+Indeed tₚ = 0 whenever s has a set bit, and otherwise the
+entire signal vanishes. The lemma `stored` verifies the
+ordinary zero sampler for both masks, including the original
+independent error vector. The test receives neither secret.
+
+For a common polynomial budget, `reduction` bounds the
+absolute change in advantage by a negligible function.
+The outstanding claim is that the test cannot distinguish
+the two masks with the common response present. Fixing
+the response does not justify treating the affected row
+as conditionally uniform.
 
 ### Planting a second key from an arbitrary class
 
