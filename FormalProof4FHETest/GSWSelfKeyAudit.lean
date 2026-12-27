@@ -2703,6 +2703,10 @@ import FormalProof4FHE.LWE.GSWOneCircularMiddleSphereMessages
 import FormalProof4FHE.LWE.GSWOneCircularMiddleSphereSigned
 import FormalProof4FHE.LWE.GSWOneCircularPairedSphereComparison
 import FormalProof4FHE.LWE.GSWOneCircularPairedSphereSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsApproximation
+import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsLifting
+import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsObserver
+import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18169,6 +18173,32 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedSphere.advice
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedSphere.menu
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedSphere.gadget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.conservation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.weighted_point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.sum_terms
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.represent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.proxy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.floor_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.rounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.mem_shifts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.residue
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.preserved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.of_linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.local_tests
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.prices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.conditioned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.measured
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

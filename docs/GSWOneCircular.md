@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Integer relations on arbitrary secret classes](#integer-relations-on-arbitrary-secret-classes)
+proves security of the original fresh key for tests determined
+by additive measurements that become affine within possibly
+overlapping classes of secrets.
+
 [Hamming distance in the translated pair](#hamming-distance-in-the-translated-pair)
 allows the first key to lie on a sphere around any function
 of the second key. The two-width case reaches distance (k+1)².
@@ -20412,6 +20417,48 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Integer relations on arbitrary secret classes
+
+[AffineRelations.original](../FormalProof4FHE/LWE/GSWOneCircularAffineRelationsSecurity.lean)
+keeps the full uniform binary secret, masks, public rows
+and fresh errors. Let Q(s) be the entire response signal of
+the original key. Put r = `FreshEntropy.reserve k (dims (atRoot k))`.
+Under `Hard dims` with dims bounded by the native dimension,
+a label a(s) with L possible values may be used in the proof
+when L·2ʳ ≤ 2ⁿ. The classes can also overlap. Draw label a
+with probability p(s,a), with ∑ₐ maxₛ p(s,a) ≤ 2ⁿ⁻ʳ.
+In `conditioned` the label may select the observer.
+
+[A sufficient condition](../FormalProof4FHE/LWE/GSWOneCircularAffineRelationsObserver.lean)
+on each class C is that the observer uses all masks and an
+additive measurement K of the bodies for which
+
+    K(Q(s)) = x + ∑ᵢ sᵢ dᵢ   for s in C.
+
+The target can be any abelian group. There is no requirement
+that K have a right inverse or that x and the dᵢ belong to
+its image. In `local_tests` the measurement can even change
+with the mask and the body. Matching the measurement at
+that input must preserve its acceptance probability.
+
+For a class C, consider integer combinations ∑ₛ zₛ Q(s)
+with ∑ₛ zₛ (1,s) = 0 over the integers. Every such shift
+preserves the measurement. [The lifting argument](../FormalProof4FHE/LWE/GSWOneCircularAffineRelationsLifting.lean)
+splits the surjection onto the integer span of (1,s).
+Applying the same coefficients to integer representatives
+of Q gives a linear map on that span. Its output differs
+from Q at each point by one of the shifts. Extend into
+rational vectors and round down the coefficients. Since
+the inputs are binary, the rounding error in every response
+is at most n+1, irrespective of the denominators.
+
+[The noise bound](../FormalProof4FHE/LWE/GSWOneCircularAffineRelationsApproximation.lean)
+absorbs this error at negligible cost. One fixed affine
+translation per label remains, which the ordinary binary
+LWE comparison handles. The restricted observation condition
+is still needed to identify the shifted score with the
+original score.
 
 ### Hamming distance in the translated pair
 

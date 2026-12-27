@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Integer relations on arbitrary secret classes](GSWOneCircular.md#integer-relations-on-arbitrary-secret-classes)
+lifts additive observations on arbitrary secret classes and
+bounds the cost of rounding using the existing fresh errors.
+
 [Hamming distance in the translated pair](GSWOneCircular.md#hamming-distance-in-the-translated-pair)
 proves the paired comparison for polynomial advice and
 Hamming distances from (k+1)² to n−(k+1)².
