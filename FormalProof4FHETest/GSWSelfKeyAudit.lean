@@ -2684,6 +2684,9 @@ import FormalProof4FHE.LWE.GSWOneCircularFreshLabelsEstimates
 import FormalProof4FHE.LWE.GSWOneCircularFreshLabelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshSphereComparison
 import FormalProof4FHE.LWE.GSWOneCircularFreshSphereCount
+import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueCenter
+import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueSignal
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17980,6 +17983,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.fits
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.exponent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.few_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.tokens
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.center_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.code_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.as_list
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.anchor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.branches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.profile_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.linearize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.turn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.fixed_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.fixed_first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.pair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Changing only responses on a small random set of pairs](GSWOneCircular.md#changing-only-responses-on-a-small-random-set-of-pairs)
+bounds the full fresh game with one random shift on internal
+pairs and identifies the remaining comparison to the exact game.
+
 [A fresh GSW message within a linear number of flips](GSWOneCircular.md#a-fresh-gsw-message-within-a-linear-number-of-flips)
 bounds the fresh GSW gap after a sparse change of the control
 message and isolates the exact effect of that change.

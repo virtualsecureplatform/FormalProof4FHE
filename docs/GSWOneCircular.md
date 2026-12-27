@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing only responses on a small random set of pairs](#changing-only-responses-on-a-small-random-set-of-pairs)
+bounds the fresh GSW gap after a signed shift on the pairs
+among 22(k+1) indices. Every mask and public row is unchanged.
+
 [A fresh GSW message within a linear number of flips](#a-fresh-gsw-message-within-a-linear-number-of-flips)
 allows the full candidate message and extra advice to be known
 after changing 11(k+1) random bits of the secret.
@@ -20380,6 +20384,50 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing only responses on a small random set of pairs
+
+[SparseClique.uniform](../FormalProof4FHE/LWE/GSWOneCircularSparseCliqueSecurity.lean)
+holds under `Hard PrecisionGates.twoWidths` for arbitrary
+polynomial observers. Draw the full fresh self-key transcript
+under s, then independently choose a uniform subset U of
+22(k+1) indices. Choose signs aᵢ in {−1,1} even as functions of
+s and U. On both orders of every distinct pair i,j in U, add
+
+    2ᵇ aᵢ aⱼ
+
+to the response at gadget level b. Keep every mask, every
+same-key public row, the direct and diagonal responses and all
+other pairs unchanged. The observer gets the stored transcript.
+The support and signs are internal to this experiment.
+
+Compare the result to a fresh zero key. The mean absolute gap
+is negligible with the absolute value taken separately at each
+s and U. The bound is uniform even when an additional fixed
+response vector z is added to the changed branch. The special
+case of the displayed change alone takes z = 0.
+
+**Why sparse changes suffice for the bound.** Write v for the
+vector of signs on U extended by zero elsewhere. The product
+on each distinct pair becomes sᵢsⱼ − vᵢvⱼ. Choose a common sign
+p so that p vᵢ agrees with 2sᵢ − 1 on at least half of U. For
+x = s − p v the new product equals
+
+    xᵢsⱼ + xⱼsᵢ − xᵢxⱼ.
+
+[The exact identity](../FormalProof4FHE/LWE/GSWOneCircularSparseCliqueSignal.lean)
+holds in the native residue ring. To describe x, give the key
+flipped on U together with the set of disagreements. For each
+fixed key these labels are distinct as U varies. [The count](../FormalProof4FHE/LWE/GSWOneCircularSparseCliqueCenter.lean)
+leaves enough uncertainty in s to apply the translated LWE
+bound to this affine expression.
+
+**Remaining comparison.** For fixed signs independent of s,
+`profile_bound` averages the absolute gap over U at any fixed z.
+Theorem `circular_iff` reduces the original game to the signed
+change of the mean score between the unshifted transcript and
+the one with this random perturbation. The game with no shift
+is still the target. No correctness claim uses a shifted key.
 
 ### A fresh GSW message within a linear number of flips
 
