@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Signed reconstruction to polynomial accuracy](GSWOneCircular.md#signed-reconstruction-to-polynomial-accuracy)
+replaces exact translation rank by approximate reconstruction
+from a signed average of the observer’s own linked shifts.
+
 [An observer criterion along linked shifts](GSWOneCircular.md#an-observer-criterion-along-linked-shifts)
 bounds the needed translation rank by a matrix of observer
 acceptances under linked shifts to off-diagonal high levels.

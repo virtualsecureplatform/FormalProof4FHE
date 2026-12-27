@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Signed reconstruction to polynomial accuracy](#signed-reconstruction-to-polynomial-accuracy)
+allows signed averages of linked shifts with polynomial second
+moment, at arbitrary inverse-polynomial accuracy.
+
 [An observer criterion along linked shifts](#an-observer-criterion-along-linked-shifts)
 reduces the rank hypothesis to the observer’s responses along the
 linked quadratic shifts, before averaging over secrets and errors.
@@ -20235,6 +20239,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Signed reconstruction to polynomial accuracy
+
+[QuadraticKernel.original](../FormalProof4FHE/LWE/GSWOneCircularQuadraticKernelSecurity.lean)
+allows a new real weighting p(A,w) for each accuracy exponent a.
+Its mean square over A,w must be polynomial and the following
+error, averaged over the mask A, must eventually be at most
+1/(k+1)^(a+1).
+
+    max_y |f(A,y) − E_w p(A,w) f(A,y+H(w))|
+
+The weights may be signed. They may depend on the full mask.
+The only computational assumption is native binary LWE.
+
+The same reconstruction works for the fresh acceptance
+after averaging secrets and errors. Centering within
+the doubled shift coset commutes with the weighted average.
+This costs twice the reconstruction error. Cauchy–Schwarz
+bounds the remaining contribution by the product of the
+root mean square of p and the root mean square of the
+centered acceptance. In particular the reconstruction
+error itself has no factor depending on the size of p.
 
 ### An observer criterion along linked shifts
 

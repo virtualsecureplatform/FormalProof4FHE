@@ -2606,6 +2606,8 @@ import FormalProof4FHE.LWE.GSWOneCircularQuadraticPairPrice
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticEnergyReference
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticEnergyVariance
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticRankRecover
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticKernelReconstruction
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticKernelSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17300,6 +17302,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticRank.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticRank.factor
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticRank.separated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.cauchy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.commutes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.centered_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.predicted_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.error_limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
