@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing which columns can be read in full](#choosing-which-columns-can-be-read-in-full)
+combines lower estimates for tests that can keep
+separate sets of complete columns.
+
 [Unread bits reported on a uniform stored input](#unread-bits-reported-on-a-uniform-stored-input)
 charges for missing mask bits using a uniform input
 without a circuit requirement on the reports.
@@ -20921,6 +20925,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing which columns can be read in full
+
+[FreeColumns.combine](../FormalProof4FHE/LWE/GSWOneCircularFreeColumnsTransfer.lean)
+splits the test into pieces indexed by L. A piece
+may keep its own set of at most d complete columns.
+For each secret, take disjoint lower bounds on the
+original test that are invariant in mean under high
+response shifts outside their respective sets. For
+each piece cover the deficit by J fixed tests, each
+charged only on a prescribed set of secrets. With
+n secret bits and κ = k+1 the loss in the lower
+estimate is the sum of
+
+* the average cost of those tests on independent uniform
+  inputs and secrets,
+* one fresh error term,
+* |L| (|J|+1) times 2 sqrt(2 · 2^(κd) / 2^n).
+
+[FreeColumns.equals](../FormalProof4FHE/LWE/GSWOneCircularFreeColumnsDither.lean)
+uses a single small perturbation before separating
+the pieces. In each piece the high shifts then
+make all responses outside the indicated set uniform.
+The small perturbation inside that set is independent
+of those uniform responses.
+
+[FreeColumns.selector](../FormalProof4FHE/LWE/GSWOneCircularFreeColumnsSelector.lean)
+compares the retained responses with uniform even
+after restricting the signed average to an arbitrary
+event on the secret. The estimate uses the fresh
+noise distribution inside the retained columns.
+This transfer still requires suitable lower bounds
+for the given test.
 
 ### Unread bits reported on a uniform stored input
 
