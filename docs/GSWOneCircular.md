@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive records on high internal products in the original key](#adaptive-records-on-high-internal-products-in-the-original-key)
+applies the short-set criterion to the stored input
+with all its same-key public and control data.
+
 [A short set for the internal comparison](#a-short-set-for-the-internal-comparison)
 confines the condition to products within
 O(k log² k) positions under the two-width assumption.
@@ -20953,6 +20957,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive records on high internal products in the original key
+
+[InternalRecords.combined](../FormalProof4FHE/LWE/GSWOneCircularInternalRecordsSecurity.lean)
+uses `Hard PrecisionGates.twoWidths` and retains
+reusable correctness and the degree fourteen result.
+For the additional security theorem at any polynomial
+size, use the set T and values h and d from the
+[short-set comparison](#a-short-set-for-the-internal-comparison).
+
+Choose any finite record of the original key. A column
+can count against the allowance of d per record value
+only if it corresponds to distinct positions i,j in T
+and a gadget level at or above the cutoff. For each
+bit at or above the cutoff in every other such column,
+require that either the response bit or at least h
+mask bits indexed by T can each be flipped without
+changing the record or the acceptance probability.
+Each requirement holds whenever either endpoint has
+the given record. Rows can vary between bit positions.
+Every public sample, diagonal, direct term, lower
+level and exterior product is unrestricted.
+
+[InternalRecords.transfer](../FormalProof4FHE/LWE/GSWOneCircularInternalRecordsConditions.lean)
+selects the needed rows and verifies the same condition
+after fixing all other columns. There is no computational
+requirement on the record or on the row choices.
+Observers with no such record remain outside this proof.
 
 ### A short set for the internal comparison
 

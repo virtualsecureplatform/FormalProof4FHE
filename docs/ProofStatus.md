@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive records on high internal products in the original key](GSWOneCircular.md#adaptive-records-on-high-internal-products-in-the-original-key)
+checks access only on upper off-diagonal columns
+within the chosen set of secret positions.
+
 [A short set for the internal comparison](GSWOneCircular.md#a-short-set-for-the-internal-comparison)
 provides explicit lengths and column counts
 for the internal comparison.
