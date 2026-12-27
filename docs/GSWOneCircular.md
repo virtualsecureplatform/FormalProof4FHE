@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changes incident to selected cells](#changes-incident-to-selected-cells)
+proves security on all pairs incident to a set of up
+to ⌊(k+1)/32⌋ selected cells, even when the observer
+knows this set.
+
 [Affine changes to a table chosen by short advice](#affine-changes-to-a-table-chosen-by-short-advice)
 proves security of the derived test on ordinary
 equations with a label-selected affine shift of the
@@ -20536,6 +20541,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changes incident to selected cells
+
+[MarkedCells.security](../FormalProof4FHE/LWE/GSWOneCircularMarkedCellsSecurity.lean)
+uses `Hard twoWidths` and the independent symbols above.
+After seeing all the choices, take any set V of up to
+⌊κ/32⌋ selected cells. Reveal V and κ⌊⌊log₂ κ⌋/16⌋
+additional bits. They may select the stored observer
+and any graph of pairs. Apply the genuine quadratic
+changes at all marked positions of the graph incident
+to V. The derived table test has negligible mean
+absolute deviation from the uniform stored benchmark.
+
+[The encoding](../FormalProof4FHE/LWE/GSWOneCircularMarkedCellsCover.lean)
+uses the fact that a chosen endpoint has indicator one.
+Each incident product then equals the other endpoint's
+indicator and can be supplied by one mask translation.
+For a fixed graph the estimate `fixed` only charges
+the probability that the marked edges have no such
+cover. It permits a different cover at every choice
+of the secret symbols.
 
 ### Affine changes to a table chosen by short advice
 

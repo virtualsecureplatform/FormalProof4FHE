@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Changes incident to selected cells](GSWOneCircular.md#changes-incident-to-selected-cells)
+bounds changes incident to an adaptive set of selected
+cells, and charges the uncovered probability for a fixed graph.
+
 [Affine changes to a table chosen by short advice](GSWOneCircular.md#affine-changes-to-a-table-chosen-by-short-advice)
 controls affine changes in the upper digits with
 a short label selecting the observer and the change.
