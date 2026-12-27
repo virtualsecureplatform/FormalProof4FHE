@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing the unused rows after seeing a projection of the key](#choosing-the-unused-rows-after-seeing-a-projection-of-the-key)
+allows the secret projection to determine which
+sets of unread mask bits to use.
+
 [Adaptive access to complete columns at the statistical cutoff](#adaptive-access-to-complete-columns-at-the-statistical-cutoff)
 permits a record to select complete columns while
 using all responses and most remaining mask bits.
@@ -20929,6 +20933,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing the unused rows after seeing a projection of the key
+
+[ProjectedEvents.adaptive](../FormalProof4FHE/LWE/GSWOneCircularProjectedEventsBounds.lean)
+allows an arbitrary choice of up to h rows after
+seeing both a uniform matrix C and sᵀC. Here s is
+the original n-bit key. If there are K possible
+projection values, the probability that all the
+chosen secret bits vanish is at most the mean of
+2 raised to minus the chosen size with an independent
+projection value, plus
+
+    (1 + (n+1)^h) sqrt(K / 2^(n−h)).
+
+To see this, fix a prospective set U and first
+condition on zero bits there. The projection remains
+a two-universal hash of the other n−|U| bits.
+Apply the leftover hash lemma to the indicator
+that the rule actually chooses U, and sum over U.
+
+[ProjectedEvents.auxiliary](../FormalProof4FHE/LWE/GSWOneCircularProjectedEventsSampler.lean)
+performs this comparison with the exact auxiliary
+sampler. It allows the unused bits to depend on
+the sampler output and an independent transcript.
+For h ≤ (k+1)² the projected-event error across all
+positions is eventually at most 2^(−k). The existing
+quartic column bound also absorbs K copies of its
+exceptional-column error. These are estimates inside
+the proof. No projection is published in the game.
 
 ### Adaptive access to complete columns at the statistical cutoff
 

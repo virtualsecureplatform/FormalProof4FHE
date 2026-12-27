@@ -2947,6 +2947,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFreeColumnsTransfer
 import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsBounds
 import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsComparison
 import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularProjectedEventsBounds
+import FormalProof4FHE.LWE.GSWOneCircularProjectedEventsSampler
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20479,6 +20481,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.cost_small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.statistical
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.universal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.records
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.disintegrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.integrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.auxiliary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.reserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.flags_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.errors
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.groups
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
