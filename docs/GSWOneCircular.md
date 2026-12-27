@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Approximating the linked-shift matrices](#approximating-the-linked-shift-matrices)
+handles approximate low-rank representations of linked-shift
+matrices with a quantitative error bound.
+
 [Signed reconstruction to polynomial accuracy](#signed-reconstruction-to-polynomial-accuracy)
 allows signed averages of linked shifts with polynomial second
 moment, at arbitrary inverse-polynomial accuracy.
@@ -20239,6 +20243,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Approximating the linked-shift matrices
+
+[QuadraticApproximation.original](../FormalProof4FHE/LWE/GSWOneCircularQuadraticApproximationSecurity.lean)
+allows each linked-shift matrix to be approximated by a real
+matrix of rank r(A), with uniform entrywise error e(A).
+For each a use any such approximations for which the
+mean rank is polynomial and
+
+    E_A (1+√r(A)) e(A) ≤ 1/(k+1)^(a+1)
+
+eventually. These hypotheses imply the original fresh
+real-versus-zero security conclusion under native binary
+LWE. The actual test matrix can have higher rank.
+
+A row of the projection onto the approximating row space
+has squared norm at most the rank divided by the number
+of shifts. Translate that row to the origin and scale it
+to get a weighting with second moment at most r(A).
+Its absolute first moment is at most √r(A), which gives
+the stated cost for reconstruction.
 
 ### Signed reconstruction to polynomial accuracy
 

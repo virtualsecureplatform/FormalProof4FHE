@@ -2608,6 +2608,8 @@ import FormalProof4FHE.LWE.GSWOneCircularQuadraticEnergyVariance
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticRankRecover
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticKernelReconstruction
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticKernelSecurity
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticApproximationProjection
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticApproximationSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17311,6 +17313,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.error_limit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticKernel.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.norm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.reconstruct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticApproximation.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
