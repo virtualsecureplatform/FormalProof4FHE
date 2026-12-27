@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Testing only the change at a response bit](GSWOneCircular.md#testing-only-the-change-at-a-response-bit)
+permits a local rank or communication condition on
+the response contrast and a separate test at each
+position.
+
 [One reference column per unordered pair](GSWOneCircular.md#one-reference-column-per-unordered-pair)
 bounds a simultaneous correction for all levels and
 both orientations of each pair using a single

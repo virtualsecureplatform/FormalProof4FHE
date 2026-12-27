@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Testing only the change at a response bit](#testing-only-the-change-at-a-response-bit)
+allows a separate condition at each reference bit,
+including a rank bound on just the change in the
+observer's output.
+
 [One reference column per unordered pair](#one-reference-column-per-unordered-pair)
 keeps every response with a mask window summary
 at just one reference column per unordered pair
@@ -20708,6 +20713,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Testing only the change at a response bit
+
+[ResponseDetail.combined](../FormalProof4FHE/LWE/GSWOneCircularResponseDetailSecurity.lean)
+uses the reference coordinates of the local comparison.
+For an affected bit t in the reference response, average
+over its higher bits, with all other data fixed. Take half
+the difference between the averages for the current value
+of bit t and the opposite value. This is `detail`.
+
+At each affected bit the observer may ignore this response
+bit, or meet one of the following conditions on either the
+original test or its detail. Different positions may use
+different conditions. For a single position of the mask,
+vary the n bits of that column at t with other mask bits
+fixed. Set h = (⌊log₂ k⌋+1)².
+
+* The matrix of scores over these choices and arbitrary
+  response vectors has rank at most 2^(n−2h), with 2h ≤ n.
+* A randomized protocol between those choices and the
+  responses uses at most n−2h bits, with 2h ≤ n.
+* A summary of those choices saves at least 2h bits.
+* A window ending at t admits the corresponding multi-bit
+  summary or the version with rare exceptions.
+
+[ResponseDetail.coefficient_eq](../FormalProof4FHE/LWE/GSWOneCircularResponseDetailProjection.lean)
+shows that taking the detail leaves the coefficient in the
+comparison unchanged. `zero` proves that it vanishes when
+the response bit is unused, including when adding the weight
+of that bit would cause a carry. These conditions still
+restrict the observer.
 
 ### One reference column per unordered pair
 
