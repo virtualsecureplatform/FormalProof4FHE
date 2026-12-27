@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive queries after a nonlinear change of coordinates](GSWOneCircular.md#adaptive-queries-after-a-nonlinear-change-of-coordinates)
+allows any reversible encoding of the orientation bits,
+chosen from an exponential family, followed by adaptive reads
+of all but a vanishing fraction of the encoded bits.
+
 [Subset sums after an arbitrary injective encoding](GSWOneCircular.md#subset-sums-after-an-arbitrary-injective-encoding)
 gives a high moment bound for all injections of u bits
 into n bits, including nonlinear maps.

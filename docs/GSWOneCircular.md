@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive queries after a nonlinear change of coordinates](#adaptive-queries-after-a-nonlinear-change-of-coordinates)
+allows the reader to select a reversible encoding of the
+orientation bits and query almost all of the encoded bits.
+Each next position can depend on all earlier answers.
+
 [Subset sums after an arbitrary injective encoding](#subset-sums-after-an-arbitrary-injective-encoding)
 applies the exact level estimate to the projection used
 for fresh GSW. It permits nonlinear encodings when the
@@ -20135,6 +20140,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive queries after a nonlinear change of coordinates
+
+[AdaptiveCoding.adaptive](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveCodingAccess.lean)
+uses `Hard dimension` for the original joint real versus zero
+game. It gives reusable correctness as well. Let n be the
+binary secret dimension and put R = `NativeMoment.reserve k`.
+Give the observer the [normalized key](#one-orientation-bit-per-control)
+with all its public columns. The n orientation bits restore the
+entire key. The following access to them suffices for the bound.
+
+1. Fix all normalized responses and the low mask digits in
+   `NativeWindow.Shared`. Choose a family of at most 2^(768R)
+   bijections on n-bit strings. A different family is allowed
+   at every value of these data.
+2. After seeing the whole normalized key, choose one bijection
+   and apply it to the orientation bits.
+3. Query up to n − 1024R encoded bits, choosing positions
+   adaptively. The choices and result can be randomized.
+   The unread fraction tends to zero by `vanishing`.
+
+Only the original observer needs polynomial circuits. The
+description by decision trees is a condition on its acceptance
+probabilities. An encoded bit can use every original orientation.
+
+**Transfer.** The [projection comparison](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveCodingTransfer.lean)
+needs the identity and constant choices of the vector alongside
+the normalized key. A fixed XOR before encoding composes with the
+decoder in the identity case. The constant case uses just one
+response value. Applying the [injection estimate](#subset-sums-after-an-arbitrary-injective-encoding)
+to each set of completions proves the result with no dependence
+on the complexity of a bijection.
+
+**Interactive alternative.** [AdaptiveCoding.exchange_security](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveCodingExchange.lean)
+allows a protocol of total cost b, counting one per bit from
+the key side and a per bit from the orientation side. For an
+admissible moment m = 2ʰ ≥ (16·2^(a+10))² the bound is
+b + m(2g+k) ≤ an, where g is the projection length. The
+[earlier estimate](#grouping-all-orientation-bits-after-seeing-the-key)
+also charged n. The required encoding or protocol for unrestricted
+polynomial observers is still open.
 
 ### Subset sums after an arbitrary injective encoding
 

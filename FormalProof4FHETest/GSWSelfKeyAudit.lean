@@ -2560,6 +2560,9 @@ import FormalProof4FHE.LWE.GSWOneCircularLevelExactBound
 import FormalProof4FHE.LWE.GSWOneCircularLevelExactParityBound
 import FormalProof4FHE.LWE.GSWOneCircularExactMomentAdaptive
 import FormalProof4FHE.LWE.GSWOneCircularExactMomentInjection
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCodingAccess
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCodingExchange
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCodingTransfer
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16889,6 +16892,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.density_image
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.normalize
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.injection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.vanishing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.level_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.menu_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.menu_of_access
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.exchange_ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.exchange_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.accurate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.fix_response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.ready
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
