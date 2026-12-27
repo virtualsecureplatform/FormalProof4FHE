@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common noise event for all candidate secrets](#a-common-noise-event-for-all-candidate-secrets)
+bounds the probability that any allowed displacement
+leaves the fresh error support.
+
 [Many projection collisions with the opposite bit](#many-projection-collisions-with-the-opposite-bit)
 counts alternative binary keys in the same projection
 for each fixed original key and each prescribed pivot.
@@ -20162,6 +20166,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common noise event for all candidate secrets
+
+[SharedErrors.all_shifts](../FormalProof4FHE/LWE/GSWOneCircularSharedErrorsInterval.lean)
+uses a single vector e of fresh errors. For k ≥ 2,
+except with probability at most twice `HelperEntropy.charge k`,
+every vector v with coordinate magnitudes at most
+`HelperEntropy.displacement k` satisfies
+
+    e − v ∈ support (ProbComp.sampleIID (count k) (fresh k)).
+
+For a positive retry count, each integer in the interval
+has a valid sampler ticket. The proof tests the whole vector
+against positive and negative constant translations, clamped
+at radius plus one. The modulus bound rules out wraparound
+in both tests. The two translated distributions give the
+probability estimate. The event includes shifts chosen after
+seeing e. It concerns membership in the support and does
+not claim equality of the shifted sampling probabilities.
 
 ### Many projection collisions with the opposite bit
 

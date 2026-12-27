@@ -2574,6 +2574,7 @@ import FormalProof4FHE.LWE.GSWOneCircularBoxReportsRefinement
 import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesAccess
 import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectionFibersCount
+import FormalProof4FHE.LWE.GSWOneCircularSharedErrorsInterval
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17014,6 +17015,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.room
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.full_rate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.abundant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.all_tickets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.in_product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.centered_bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.no_wrap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.ends_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.interval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.simultaneous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.native_room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.all_shifts
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
