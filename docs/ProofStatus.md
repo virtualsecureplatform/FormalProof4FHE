@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Real rank under single mask-row translations](GSWOneCircular.md#real-rank-under-single-mask-row-translations)
+reverses the order of the projection comparison to prove a rank
+criterion under single mask-row translations.
+
 [A hard threshold across all response words](GSWOneCircular.md#a-hard-threshold-across-all-response-words)
 uses the endpoint tests to cover a high bit of a sum across
 all responses, including mask-selected weights and an offset.

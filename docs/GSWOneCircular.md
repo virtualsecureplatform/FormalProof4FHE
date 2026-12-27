@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Real rank under single mask-row translations](#real-rank-under-single-mask-row-translations)
+moves the rank condition onto a translated mask row, retaining
+all response words in the test.
+
 [A hard threshold across all response words](#a-hard-threshold-across-all-response-words)
 covers a high-bit test of a mask-selected linear combination of
 all response words with one fixed unit coefficient.
@@ -20259,6 +20263,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Real rank under single mask-row translations
+
+[MaskTranslateRank.original](../FormalProof4FHE/LWE/GSWOneCircularMaskTranslateRankSecurity.lean)
+bounds the original fresh-key advantage under native binary
+LWE. For each row p form the real matrix with entries
+
+    R_p(s,(A,b)) = Pr[D(store(A − e_p Q(s), b)) = true].
+
+Here Q is the actual stored signal. Every column includes
+the entire response b and the entire mask A. The hypothesis
+requires rank at most 2^budget separately for each p, with
+the same asymptotic budget n − o(n) as OrdinaryRank. A
+protocol with that many leaves also suffices.
+
+The [comparison](../FormalProof4FHE/LWE/GSWOneCircularMaskTranslateRankEstimate.lean)
+exchanges two samples in the same class and uses symmetry
+of the projection collision. With the second secret fixed,
+the selected row has zero contribution to its response,
+except for the all-zero source where the shift vanishes.
+The averaged matrix is a right composition of R_p with a
+probability kernel. Its rank can only decrease. The squared
+diagonal estimate applies after this averaging, and the
+theorem `projected` also accepts a rank bound at that stage.
+
+This isolates another sufficient condition. No rank bound
+for unrestricted polynomial circuits is assumed in the
+definition of circular security.
 
 ### A hard threshold across all response words
 
