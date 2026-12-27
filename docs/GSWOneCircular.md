@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Paying once for a whole block of pairs](#paying-once-for-a-whole-block-of-pairs)
+allows decisions that depend on complete blocks
+chosen separately at each input.
+
 [Packing many blocks of the required size](#packing-many-blocks-of-the-required-size)
 constructs blocks sharing at most one vertex and
 counts all pairs in a selection of whole blocks.
@@ -20806,6 +20810,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Paying once for a whole block of pairs
+
+[PackedBlocks.full](../FormalProof4FHE/LWE/GSWOneCircularPackedBlocksAgreement.lean)
+recovers both orientations at all levels for every
+pair outside the packing and in the selected blocks.
+The free part also contains the relative words,
+public rows, direct entries and all diagonal pairs.
+Changing one block preserves the free part and
+every other block.
+
+[PackedBlocks.estimate](../FormalProof4FHE/LWE/GSWOneCircularPackedBlocksComparison.lean)
+uses the exact probability 1/s of touching a given
+block in a packing of size s. At each input and each
+offset the response can have a different certificate
+of up to ⌊s/(2 band k)⌋ whole blocks. The estimate
+also covers fractional weights and mixtures. It
+bounds the original advantage in terms of the worst
+single-block average, with the same negligible
+remainder as in the pair argument.
 
 ### Packing many blocks of the required size
 

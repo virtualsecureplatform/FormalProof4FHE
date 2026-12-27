@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Paying once for a whole block of pairs](GSWOneCircular.md#paying-once-for-a-whole-block-of-pairs)
+charges one unit per inspected block, with all pairs
+outside the packing freely available.
+
 [Packing many blocks of the required size](GSWOneCircular.md#packing-many-blocks-of-the-required-size)
 counts pairs in a family of blocks constructed
 from affine lines over a prime field.
