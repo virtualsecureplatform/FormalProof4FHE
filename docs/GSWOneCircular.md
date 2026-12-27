@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The fourth level up to one bit per five-element subset](#the-fourth-level-up-to-one-bit-per-five-element-subset)
+retains all top three levels, all adjusted fourth-level
+responses and the complete words on pairs with small
+support. Recovery of the entire fourth level needs at
+most one additional bit per five-element subset.
+
 [Local ranks after removing small pair signals](#local-ranks-after-removing-small-pair-signals)
 compares the genuine game to a local rank criterion that
 keeps all lower response words and permits a variable
@@ -20437,6 +20443,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The fourth level up to one bit per five-element subset
+
+[GridExposure.combined](../FormalProof4FHE/LWE/GSWOneCircularGridExposureSecurity.lean)
+uses the same fresh sampler and `Hard twoWidths`. It
+includes reusable correctness, security through degree
+fourteen, and a separate bound for polynomial observers
+whose outputs depend only on the following data.
+
+* All mask rows, all public, direct and diagonal responses,
+  all responses below the cutoff, and the existing
+  relative measurements from `NativeHints.expose`.
+* At every pair and level ℓ, the low ℓ+3 bits. These
+  include the entire top three levels.
+* All words on pairs whose support S has size at most
+  four. S is the set of indices of odd multiplicity in
+  the two grid tuples.
+* At every pair and level ℓ, the low ℓ+4 bits of the
+  adjusted response described below.
+
+[Fix one pair](../FormalProof4FHE/LWE/GSWOneCircularGridExposurePairs.lean)
+of support T for each five-element subset T of the seed.
+For each response with support S subtract the response
+at every such reference pair with T ⊆ S at the same
+level. These choices are independent of the key and
+the translation. [All allowed group changes](../FormalProof4FHE/LWE/GSWOneCircularGridExposureMoments.lean)
+have a common moment table. The subtractions cancel its
+first unresolved digit, including all translation signs.
+
+[GridExposure.reconstruct](../FormalProof4FHE/LWE/GSWOneCircularGridExposureMeasurement.lean)
+proves that, given these measurements, one additional
+high bit per reference pair determines every pair word
+at the fourth level from the top. For t = `seeds k` and
+n = dimension k, `count_bound` gives
+
+    (k+1)³ · binom(t,5) ≤ n².
+
+This is an upper bound on the extra information needed
+at this one level. The security theorem leaves those bits
+out. It also restricts access to higher bits of responses
+further down the gadget.
 
 ### Local ranks after removing small pair signals
 

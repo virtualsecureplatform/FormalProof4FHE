@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[The fourth level up to one bit per five-element subset](GSWOneCircular.md#the-fourth-level-up-to-one-bit-per-five-element-subset)
+retains the fourth level modulo a shared set of bits and
+proves an exact reconstruction bound for that level.
+
 [Local ranks after removing small pair signals](GSWOneCircular.md#local-ranks-after-removing-small-pair-signals)
 keeps every low-level word while localizing the rank
 condition to the integer relations of a translated class.

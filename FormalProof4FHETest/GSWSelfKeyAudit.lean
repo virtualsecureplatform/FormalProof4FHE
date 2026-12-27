@@ -2720,6 +2720,10 @@ import FormalProof4FHE.LWE.GSWOneCircularGridMomentsLeading
 import FormalProof4FHE.LWE.GSWOneCircularUpperClassReduction
 import FormalProof4FHE.LWE.GSWOneCircularUpperClassSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUpperClassStructure
+import FormalProof4FHE.LWE.GSWOneCircularGridExposureMeasurement
+import FormalProof4FHE.LWE.GSWOneCircularGridExposureMoments
+import FormalProof4FHE.LWE.GSWOneCircularGridExposurePairs
+import FormalProof4FHE.LWE.GSWOneCircularGridExposureSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18295,6 +18299,40 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperClass.phase_at
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperClass.group_map
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperClass.shape
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.add_adjusted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.longer_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.rebuild
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.top
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.reconstruct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.form
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.express
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.self
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.split_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.represents
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.distinct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.digits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.sum_layer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.agrees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.rank_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.layouts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.size_limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.count_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
