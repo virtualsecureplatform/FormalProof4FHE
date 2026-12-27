@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Averaged local estimates for the original stored key](GSWOneCircular.md#averaged-local-estimates-for-the-original-stored-key)
+charges the mean error once per digit comparison
+on the sampled compressed experiment.
+
 [Charging an average error in a local estimate](GSWOneCircular.md#charging-an-average-error-in-a-local-estimate)
 takes the error on the joint compressed distribution
 without multiplying it by the label count.

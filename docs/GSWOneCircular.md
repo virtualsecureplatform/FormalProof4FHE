@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Averaged local estimates for the original stored key](#averaged-local-estimates-for-the-original-stored-key)
+transfers the local error under the sampled
+compressed experiment to the full fresh comparison.
+
 [Charging an average error in a local estimate](#charging-an-average-error-in-a-local-estimate)
 counts exterior labels only for the bounded
 coefficients in a local approximation.
@@ -20885,6 +20889,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Averaged local estimates for the original stored key
+
+[MeanDigit.data](../FormalProof4FHE/LWE/GSWOneCircularMeanDigitLaw.lean)
+applies the local estimate at a specific distribution of
+shared data. Add the fixed initial mask translation,
+a response offset at the active column and the affine
+change for exterior products to the compressed draw.
+The local matrix then includes only earlier products
+internal to the chosen block. The response offset must
+be allowed to vary.
+
+[MeanDigit.security](../FormalProof4FHE/LWE/GSWOneCircularMeanDigitSecurity.lean)
+needs the LocalAverage estimate with a common negligible
+error δ for the indicated digits in some column order.
+If the binary LWE comparison has error ε, the contribution
+of a digit at one offset is at most 2(ε+δ+2⁻ᵏ).
+Summing over the two offsets, the width and the stored
+columns preserves negligibility. The original observer
+must have polynomial size. Theorem MeanDigit.combined
+uses Hard twoWidths and retains reusable correctness.
+Bounding the local coefficients for arbitrary efficient
+observers is still open.
 
 ### Charging an average error in a local estimate
 

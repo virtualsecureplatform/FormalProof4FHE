@@ -2921,6 +2921,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSplitKeySecurity
 import FormalProof4FHE.LWE.GSWOneCircularSplitKeyShared
 import FormalProof4FHE.LWE.GSWOneCircularLocalAverageApproximation
 import FormalProof4FHE.LWE.GSWOneCircularLocalAverageMean
+import FormalProof4FHE.LWE.GSWOneCircularMeanDigitLaw
+import FormalProof4FHE.LWE.GSWOneCircularMeanDigitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20228,6 +20230,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.exterior
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.draws
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.layer_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.exact_test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.average_line
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.effect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.increment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
