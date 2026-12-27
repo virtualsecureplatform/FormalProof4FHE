@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Different hidden blocks for different decisions](#different-hidden-blocks-for-different-decisions)
+allows separately chosen blocks of hidden secret bits
+and requires coverage only on a uniform stored input
+independent of the secret.
+
 [Changing the unread rows from bit to bit](#changing-the-unread-rows-from-bit-to-bit)
 shows that the unread entries can be chosen independently
 at each relevant bit. The observer may read all mask
@@ -20646,6 +20651,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Different hidden blocks for different decisions
+
+[BlockCertificates.security](../FormalProof4FHE/LWE/GSWOneCircularBlockCertificatesSecurity.lean)
+uses `Hard dims`. For each secret and input, lower bound
+the acceptance and rejection probabilities by separate
+sums of polynomially many tests. The sum for acceptance
+cannot exceed acceptance on any input, and likewise for
+rejection. The two sums together need to have mean at
+least one minus a negligible amount only on an independent
+uniform input and uniform secret.
+
+[Each test](../FormalProof4FHE/LWE/GSWOneCircularBlockCertificatesComparison.lean)
+has polynomial size for each fixed secret. Choose its own
+set T of at least `dims (atRoot k)` undisclosed bits. The
+test can depend on the other secret bits. For every fixed
+secret, its acceptance probability must be a sum of
+functions satisfying the bitwise cancellation condition
+for T. This representation has no size bound.
+
+With at most j tests per outcome and ordinary comparison
+cost δ, the circular advantage is bounded by the missing
+uniform mass plus `j * (NativeHints.penalty k + δ) + δ`.
+The existence of these lower bounds for every polynomial
+observer remains open.
 
 ### Changing the unread rows from bit to bit
 

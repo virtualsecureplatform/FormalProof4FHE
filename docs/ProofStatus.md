@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Different hidden blocks for different decisions](GSWOneCircular.md#different-hidden-blocks-for-different-decisions)
+separately bounds acceptance and rejection by sums
+whose terms can use different hidden blocks.
+
 [Changing the unread rows from bit to bit](GSWOneCircular.md#changing-the-unread-rows-from-bit-to-bit)
 lets the unread rows vary with the bit position as
 well as the stored input and the column.

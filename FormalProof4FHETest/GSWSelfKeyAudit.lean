@@ -2802,6 +2802,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenEntriesCorrection
 import FormalProof4FHE.LWE.GSWOneCircularHiddenEntriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenDigitsBounds
 import FormalProof4FHE.LWE.GSWOneCircularHiddenDigitsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBlockCertificatesComparison
+import FormalProof4FHE.LWE.GSWOneCircularBlockCertificatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19155,6 +19157,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.supported
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.complement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.pool_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.exact_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.piece
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.arithmetic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.uniform_fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
