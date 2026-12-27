@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive access to complete columns at the statistical cutoff](GSWOneCircular.md#adaptive-access-to-complete-columns-at-the-statistical-cutoff)
+gives unconditional security with adaptively chosen
+full columns and separate unread bits elsewhere.
+
 [Choosing which columns can be read in full](GSWOneCircular.md#choosing-which-columns-can-be-read-in-full)
 bounds the cost of retaining a choice of complete
 columns in an adaptive record.

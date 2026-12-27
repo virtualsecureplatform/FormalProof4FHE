@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive access to complete columns at the statistical cutoff](#adaptive-access-to-complete-columns-at-the-statistical-cutoff)
+permits a record to select complete columns while
+using all responses and most remaining mask bits.
+
 [Choosing which columns can be read in full](#choosing-which-columns-can-be-read-in-full)
 combines lower estimates for tests that can keep
 separate sets of complete columns.
@@ -20925,6 +20929,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive access to complete columns at the statistical cutoff
+
+[SpareColumns.sparse](../FormalProof4FHE/LWE/GSWOneCircularSpareColumnsSecurity.lean)
+uses the original fresh real and zero games. Each
+record can select up to
+[Envelope.depth](../FormalProof4FHE/LWE/GSWOneCircularSketchEnvelope.lean)
+complete columns. They can include public rows and
+any gadget positions. For every fixed positive
+integer c, this allowance eventually reaches at
+least (2−1/c)(k+1)⁴ columns. The remaining columns
+can still be read subject to the following rule.
+
+[SpareColumns.Valid](../FormalProof4FHE/LWE/GSWOneCircularSpareColumnsBounds.lean)
+checks bits from the cutoff upwards in each remaining
+column. The record leaves either the response bit or
+h mask bits unread at each such position. Flipping
+an unread bit preserves the decision and record at
+either endpoint with that record. There is no bound
+on the number of records or the cost of computing
+them. No public row or control is removed from the
+stored sample.
+
+Take h = (floor(log₂ k)+1)². Theorem `statistical`
+also allows too few unused rows on a negligible
+fraction of independent uniform transcripts. For the
+[finite comparison](../FormalProof4FHE/LWE/GSWOneCircularSpareColumnsComparison.lean)
+a set of u unused rows costs 2^(−u) on such data.
+A bit using an unread response costs zero. The proof
+counts only the possible sets of full columns and
+the possible sets of rows for one bit at a time.
+Their extra term per branch is at most 2^(−k)
+eventually, even for h up to (k+1)³. The full
+polynomial-observer goal still lies outside the
+access hypothesis.
 
 ### Choosing which columns can be read in full
 

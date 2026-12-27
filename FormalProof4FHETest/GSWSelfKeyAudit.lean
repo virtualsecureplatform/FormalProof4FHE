@@ -2944,6 +2944,9 @@ import FormalProof4FHE.LWE.GSWOneCircularUniformCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreeColumnsDither
 import FormalProof4FHE.LWE.GSWOneCircularFreeColumnsSelector
 import FormalProof4FHE.LWE.GSWOneCircularFreeColumnsTransfer
+import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsBounds
+import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsComparison
+import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20443,6 +20446,39 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeColumns.aggregate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeColumns.add_all
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeColumns.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.choices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.flat_of_idle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.piece_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.keep_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.pieces
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.disjoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.miss_avg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.reported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.reject_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.valid_reject
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.reject_bias
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.count_flags
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.price_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.risk_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.cost_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareColumns.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
