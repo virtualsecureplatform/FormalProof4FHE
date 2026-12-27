@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing the pivotal row independently of the product](GSWOneCircular.md#choosing-the-pivotal-row-independently-of-the-product)
+bounds the probability that every candidate bit is zero
+and sums the individual row estimates.
+
 [A disjoint row and column in the original mask](GSWOneCircular.md#a-disjoint-row-and-column-in-the-original-mask)
 isolates the interaction between one row of earlier offsets
 and a single digit increment in a different column.

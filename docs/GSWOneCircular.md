@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing the pivotal row independently of the product](#choosing-the-pivotal-row-independently-of-the-product)
+allows any small set of candidate mask rows,
+chosen separately for each high product column.
+
 [A disjoint row and column in the original mask](#a-disjoint-row-and-column-in-the-original-mask)
 bounds communication between two disjoint subsets of
 mask entries with every response freely available.
@@ -20348,6 +20352,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing the pivotal row independently of the product
+
+[RowChoices.interactive](../FormalProof4FHE/LWE/GSWOneCircularRowChoicesSecurity.lean)
+keeps both original fresh GSW laws and the native binary LWE
+assumption. Use the same local matrices and communication bound
+as in `Pivotal.interactive`. For each high off-diagonal column,
+choose a set of mask rows. The rows can be unrelated to the two
+secret bits in the product. Require the bound separately for each
+chosen row. The corresponding real rank theorem is `by_rank`.
+
+For t = ⌊log₂(k+1)⌋ + 1, a set of t·⌊log₂ t⌋ rows suffices.
+The same set can serve all columns. In particular `fit` shows
+that this many rows are eventually available.
+
+**Selecting a row.** For each candidate p the previous estimate
+controls the change on secrets with bit p set. [Summing those
+bounds](../FormalProof4FHE/LWE/GSWOneCircularRowChoicesSelection.lean)
+covers the union of these events. For r candidate rows the
+uncovered event has probability at most 2⁻ʳ by counting binary
+secrets. The resulting error stays negligible after summing
+over columns. This proof only requires the observer to meet the
+local bounds for the chosen rows. The column increment still
+ranges over every row.
 
 ### A disjoint row and column in the original mask
 
