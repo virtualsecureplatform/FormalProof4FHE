@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing the expansion after reading every mask](#choosing-the-expansion-after-reading-every-mask)
+transfers the pair degree estimate to the stored
+observer with a separate expansion for each mask.
+
 [Security from limited dependence on pairs in each summand](#security-from-limited-dependence-on-pairs-in-each-summand)
 allows any sum of functions of response offsets,
 with each term depending on relatively few pairs.
@@ -20730,6 +20734,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing the expansion after reading every mask
+
+[PairFunctions.combined](../FormalProof4FHE/LWE/GSWOneCircularPairFunctionsSecurity.lean)
+gives a sufficient condition directly on the test of
+stored data. For each mask A approximate its acceptance
+probability as a function of the response vector by a sum
+of terms, each supported on at most r pairs as above.
+The pairs, coefficients and even the number of terms can
+depend on A. Take the worst approximation error over
+responses at that mask and then average over uniform masks.
+This mean error must be negligible. The same range
+(r+1)ᵇ k ≤ nᵇ applies. The case of exact representations
+is `exact`.
+
+[The closure argument](../FormalProof4FHE/LWE/GSWOneCircularPairFunctionsClosure.lean)
+permits translations by arbitrary fixed response offsets,
+addition of constants and weighted sums over different
+expansions. The proof fixes the secret and noise, averages
+over the masks, subtracts the zero score and then averages
+over the remaining coins. In particular the hypothesis
+makes no reference to the hidden secret.
 
 ### Security from limited dependence on pairs in each summand
 

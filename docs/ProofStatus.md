@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing the expansion after reading every mask](GSWOneCircular.md#choosing-the-expansion-after-reading-every-mask)
+lets the support and coefficients of the expansion
+depend arbitrarily on the entire mask matrix.
+
 [Security from limited dependence on pairs in each summand](GSWOneCircular.md#security-from-limited-dependence-on-pairs-in-each-summand)
 proves the interval comparison for a profile uniformly
 approximated by an unrestricted sum of functions with
