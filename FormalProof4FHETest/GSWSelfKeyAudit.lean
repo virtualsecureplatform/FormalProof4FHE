@@ -2756,6 +2756,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSparseBlankTransfer
 import FormalProof4FHE.LWE.GSWOneCircularSparseBlankUniform
 import FormalProof4FHE.LWE.GSWOneCircularBlockChoicePositions
 import FormalProof4FHE.LWE.GSWOneCircularBlockChoiceTransfer
+import FormalProof4FHE.LWE.GSWOneCircularBareTriangleCompiler
+import FormalProof4FHE.LWE.GSWOneCircularBareTriangleExterior
+import FormalProof4FHE.LWE.GSWOneCircularBareTriangleTransfer
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18681,6 +18684,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.zero_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.lookup
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.amplify_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.term_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.ordinary_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.point_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.true_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.left
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.false_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.uniform_project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.saved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.project_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.ideal_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.small_difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BareTriangle.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

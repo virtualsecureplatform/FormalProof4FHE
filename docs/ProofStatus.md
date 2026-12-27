@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A smaller table against ordinary equations on the same key](GSWOneCircular.md#a-smaller-table-against-ordinary-equations-on-the-same-key)
+transfers security from a signed table comparison
+with no auxiliary samples, allowing hidden sparse keys.
+
 [Independent choices in disjoint blocks](GSWOneCircular.md#independent-choices-in-disjoint-blocks)
 proves the transfer for a product distribution with
 one secret position per block.

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A smaller table against ordinary equations on the same key](#a-smaller-table-against-ordinary-equations-on-the-same-key)
+reduces the fresh game to one smaller equation per
+unordered pair with a common hidden vector. Both branches
+use the same mask and error distributions.
+
 [Independent choices in disjoint blocks](#independent-choices-in-disjoint-blocks)
 reduces the original fresh game to independent symbol
 choices in disjoint blocks, with one active position
@@ -20521,6 +20526,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A smaller table against ordinary equations on the same key
+
+[BareTriangle.sufficient](../FormalProof4FHE/LWE/GSWOneCircularBareTriangleTransfer.lean)
+uses `Hard twoWidths`. Put κ = k+1, J = 2(⌊√k⌋+1),
+w = (J+1)² and H = 2^(w−2κ). Let x be a d-bit
+vector drawn by choosing uniformly from an injective
+family of supports meeting the projected-count bound.
+Use any allowed block length d, eventually between
+2(κ+J)+4 and the full dimension.
+
+For each unordered pair i < j give a test an independent
+uniform mask Aᵢⱼ over d words modulo 2ʷ and the response
+
+    ⟨x,Aᵢⱼ⟩ + eᵢⱼ − H xᵢ xⱼ     or     ⟨x,Aᵢⱼ⟩ + eᵢⱼ.
+
+Errors are independent draws of `narrow J`. The choice
+of branch and x are common to the whole table. There
+are no further samples, hints or counts. A negligible
+difference of the two average scores for every polynomial
+test suffices. This remains an open comparison. The exact
+equivalence uses the specific efficient test `observer`.
+
+[The compiler](../FormalProof4FHE/LWE/GSWOneCircularBareTriangleCompiler.lean)
+applies the existing triangular construction at a fixed
+x. When the correction table carries only ordinary linear
+equations, its residual consists of scaled errors and
+the same flooding bound applies. [The exterior proof](../FormalProof4FHE/LWE/GSWOneCircularBareTriangleExterior.lean)
+identifies the real output conditional on x and projects
+the ordinary test from a full key with x padded by zeros.
+Public randomization handles the real score and sparse
+zero security handles the projected ordinary score. No
+hardness hypothesis on an auxiliary table is used in
+these two estimates.
 
 ### Independent choices in disjoint blocks
 
