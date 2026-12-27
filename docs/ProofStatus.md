@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Removing a bound on the number of internal reads](GSWOneCircular.md#removing-a-bound-on-the-number-of-internal-reads)
+counts internal reads on accepting inputs and
+restores the original decision by induction on the filters.
+
 [Truncated decisions in both native games](GSWOneCircular.md#truncated-decisions-in-both-native-games)
 transfers the read estimate to both branches and
 charges the computational error before expanding the record.

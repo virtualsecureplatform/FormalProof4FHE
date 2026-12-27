@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Removing a bound on the number of internal reads](#removing-a-bound-on-the-number-of-internal-reads)
+restores the original decision by repeating a filter
+whose rejected part has at most half the acceptance mass.
+
 [Truncated decisions in both native games](#truncated-decisions-in-both-native-games)
 compares the two native branches with the same
 filter on the inspected pairs. The LWE loss is outside
@@ -20587,6 +20591,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Removing a bound on the number of internal reads
+
+[ReadFilter.restore](../FormalProof4FHE/LWE/GSWOneCircularReadFilterRestore.lean)
+recovers the original decision, including the part omitted
+by the truncated comparison. For each accepting input let
+G be the graph of pairs read. Assume
+
+    2 |G| binom(r,2) ≤ (d+1) binom(n,2).
+
+[The counting estimate](../FormalProof4FHE/LWE/GSWOneCircularReadFilterCount.lean)
+bounds the chance of more than d internal reads by one
+half on a uniform r-element set. Split the decision into
+the part with at most d internal reads and the remainder.
+The latter keeps the same read record. Its total acceptance
+mass across both branches decreases by at least a factor
+two in expectation over the chosen set.
+
+If each filtered comparison after fewer than a failed
+filters costs at most ε, the mean absolute gap at fixed
+secret is at most a ε + 2·2^(−a). The finite proof requires
+the cost estimate after each preceding sequence of failures.
+It allows arbitrary read counts on inputs with zero
+acceptance probability.
 
 ### Truncated decisions in both native games
 
