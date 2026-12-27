@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A separate unused mask row for each block](GSWOneCircular.md#a-separate-unused-mask-row-for-each-block)
+uses one designated mask row per block and proves
+that disjoint blocks fit the original parameters.
+
 [Selecting one block by disjoint tests](GSWOneCircular.md#selecting-one-block-by-disjoint-tests)
 uses efficient disjoint events to select a block. The
 probability of selecting none is measured on a uniform input.

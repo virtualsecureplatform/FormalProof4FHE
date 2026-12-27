@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A separate unused mask row for each block](#a-separate-unused-mask-row-for-each-block)
+fixes a set of omitted bits touching at most one mask
+row in each column. Every polynomial observer that
+leaves these bits unused is covered.
+
 [Selecting one block by disjoint tests](#selecting-one-block-by-disjoint-tests)
 allows a different block for each possible selection.
 An unused bit is needed only where that selection is
@@ -20656,6 +20661,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A separate unused mask row for each block
+
+[BlockPivots.explicit](../FormalProof4FHE/LWE/GSWOneCircularBlockPivotsLayout.lean)
+fixes a set E of at most
+`1296 * (Nat.log 2 k + 1)^2 * (k+1)^4` mask bits for
+all sufficiently large k. In any column the bits of E
+belong to at most one mask row. They occur only at or
+above the gadget level of an off-diagonal control column
+whose level is at least `cutoff k`. The public key and
+all responses are unrestricted. Under `Hard twoWidths`
+the original game is secure for every polynomial circuit
+family whose acceptance probability is unchanged by
+flipping each bit in E. The choice of E is independent
+of the family and its degree. This theorem leaves open
+observers using every bit.
+
+[BlockPivots.sparse](../FormalProof4FHE/LWE/GSWOneCircularBlockPivotsSecurity.lean)
+also permits the input to determine the candidate rows
+through polynomial circuits. Row i has a designated
+secret block of size at least `twoWidths (atRoot k)`.
+If row i is reported, that block must omit i and all
+earlier reported rows. The report must list at least
+`(Nat.log 2 k + 1)^2` candidates. Flipping an affected
+bit in a reported row must preserve the list and the
+decision. The proof selects the first candidate whose
+secret bit is one. No such bit is given to the observer.
+The failure probability for h candidates on a uniform
+input is at most two to the power minus h.
 
 ### Selecting one block by disjoint tests
 

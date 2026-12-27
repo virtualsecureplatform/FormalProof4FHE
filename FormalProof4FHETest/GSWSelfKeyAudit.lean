@@ -2805,6 +2805,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenDigitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockCertificatesComparison
 import FormalProof4FHE.LWE.GSWOneCircularBlockCertificatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockSelectionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBlockPivotsLayout
+import FormalProof4FHE.LWE.GSWOneCircularBlockPivotsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19184,6 +19186,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.eligible_part
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.certificate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.mem_omitted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.unique_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.size_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.small_set
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.explicit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.first_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.unique
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.exists_first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.missed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.outside_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.selection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.cost_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
