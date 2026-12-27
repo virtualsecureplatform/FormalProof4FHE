@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One reference column per unordered pair](GSWOneCircular.md#one-reference-column-per-unordered-pair)
+bounds a simultaneous correction for all levels and
+both orientations of each pair using a single
+reference column.
+
 [Complete top levels with few omitted response bits](GSWOneCircular.md#complete-top-levels-with-few-omitted-response-bits)
 keeps increasingly many top levels and all but a
 subpolynomial number of raw response bits in the same

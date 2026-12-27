@@ -2828,6 +2828,9 @@ import FormalProof4FHE.LWE.GSWOneCircularLocalIntervalPlacement
 import FormalProof4FHE.LWE.GSWOneCircularLocalLevelsComparison
 import FormalProof4FHE.LWE.GSWOneCircularLocalLevelsProducts
 import FormalProof4FHE.LWE.GSWOneCircularLocalLevelsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularResponseBasisCoordinates
+import FormalProof4FHE.LWE.GSWOneCircularResponseBasisPairs
+import FormalProof4FHE.LWE.GSWOneCircularResponseBasisSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19427,6 +19430,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.raw_reads
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.subpoly
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.raw_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.cancel'
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.line
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.envelope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.direction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.observe_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.span
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.pair_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.active_first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.own
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.from_reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.window
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.alternative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.checks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseBasis.summary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

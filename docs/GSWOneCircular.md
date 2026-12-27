@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One reference column per unordered pair](#one-reference-column-per-unordered-pair)
+keeps every response with a mask window summary
+at just one reference column per unordered pair
+in public coordinates.
+
 [Complete top levels with few omitted response bits](#complete-top-levels-with-few-omitted-response-bits)
 allows all masks, all but a subpolynomial number of
 actual response bits, and a growing number of complete
@@ -20703,6 +20708,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One reference column per unordered pair
+
+[ResponseBasis.summary](../FormalProof4FHE/LWE/GSWOneCircularResponseBasisSecurity.lean)
+uses the same growing schedule and interval noise as
+the local parity comparison. It keeps every response.
+For each unordered pair in the block, choose its forward
+orientation at level L = W−h as reference, where W is
+the modulus width and h = (⌊log₂ k⌋+1)². In every mask
+row and in the responses, subtract 2^(d−L) times the
+reference from each other entry for either orientation
+at level d ≥ L. Keep the reference itself.
+
+In these public coordinates the observer may use all
+bits outside the following windows. At each reference
+position t with L+a+1 ≤ t < W, some window of mask
+bits ending at t must admit a summary as in
+`WindowMask.Encoded`. The window can vary with t and
+the pair. The more general theorem `family` also allows
+rare exceptions via `typical`. There is no constraint
+on the public rows.
+
+[ResponseBasis.decompose](../FormalProof4FHE/LWE/GSWOneCircularResponseBasisPairs.lean)
+expresses the simultaneous change as a sum of multiples
+of these directions, all divisible by 2^(L+a+1).
+[ResponseBasis.span](../FormalProof4FHE/LWE/GSWOneCircularResponseBasisCoordinates.lean)
+controls the sum even when the multiples depend on the
+secret. Its bound for each direction is uniform over all
+other shifts. The resulting cost is at most
+2 n² W 2^(−h), in addition to the local comparison.
+The condition on the observer is still required.
 
 ### Complete top levels with few omitted response bits
 
