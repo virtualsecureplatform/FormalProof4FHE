@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Statistical security from products of complete group tests](GSWOneCircular.md#statistical-security-from-products-of-complete-group-tests)
+bounds the original advantage for nonnegative
+expansions over disjoint groups of whole columns.
+
 [Counting possibilities when one factor is omitted](GSWOneCircular.md#counting-possibilities-when-one-factor-is-omitted)
 bounds a sum of products using one omitted
 factor per group.

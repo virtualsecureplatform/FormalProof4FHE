@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Statistical security from products of complete group tests](#statistical-security-from-products-of-complete-group-tests)
+allows every bit in a group with a limit on
+the total weight after omitting each group.
+
 [Counting possibilities when one factor is omitted](#counting-possibilities-when-one-factor-is-omitted)
 bounds the loss of a sum of products even
 with a large number of summands.
@@ -20965,6 +20969,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Statistical security from products of complete group tests
+
+[ColumnProducts.statistical](../FormalProof4FHE/LWE/GSWOneCircularColumnProductsSecurity.lean)
+bounds the fresh real versus zero advantage with
+no computational premise. Decompose acceptance
+and rejection separately into nonnegative sums of
+products. Each term uses at most m disjoint groups
+of at most d complete columns each. The functions
+of each group can jointly read all its masks and
+responses. The groups may differ from term to term.
+
+Use the acceptance probabilities of the factors
+on an independent uniform input. Require the
+[sum with one factor omitted](#counting-possibilities-when-one-factor-is-omitted)
+to be at most 2ᵇ at every position. For m ≤ 2ᵏ,
+a sufficient condition is
+
+    b + (k+1) d + 4k + 4 ≤ n.
+
+[ColumnProducts.square](../FormalProof4FHE/LWE/GSWOneCircularColumnProductsMoments.lean)
+bounds the sum of squared conditional gaps from
+uniform by 16 m² · 2^(b+(k+1)d). Theorem
+`compare` allows an arbitrary label of the key
+to select the observer and both expansions.
+The label count enters under the square root.
+Existence of such expansions for all polynomial
+observers remains open.
 
 ### Counting possibilities when one factor is omitted
 
