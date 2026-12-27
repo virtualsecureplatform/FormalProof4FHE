@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Interactive access after fixing relative words in every mask row](#interactive-access-after-fixing-relative-words-in-every-mask-row)
+uses arbitrary local tests of the remaining mask and response
+changes, with nearly n bits of communication for the full set.
+
 [A rank estimate with both kinds of shifts restricted](#a-rank-estimate-with-both-kinds-of-shifts-restricted)
 allows variation of all mask rows and of the response in the
 same finite group, with an arbitrary center for each experiment.
@@ -20323,6 +20327,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Interactive access after fixing relative words in every mask row
+
+[RelativeMask.interactive](../FormalProof4FHE/LWE/GSWOneCircularRelativeMaskSecurity.lean)
+uses native binary LWE. Choose a fixed set T of secret
+coordinates, possibly the full set. Let t = |T| and
+g = NativeAux.bits k, with t ≥ g + 2k + 2. Use the
+[existing exposure](#one-retained-reference-per-reserved-pair)
+on each mask row and on the response. Its kernel G consists
+of changes that preserve the fixed columns, low levels and
+relative words. This includes preservation of all same-key
+public samples.
+
+For each fixed base transcript X, vary its mask rows by
+A in G^n and its response by b in G. Consider the resulting
+matrix of acceptance probabilities of the original observer.
+Only this restriction of the observer must admit a two-party
+protocol. One side receives A, the other receives b, and
+both know X. A different protocol can be used at every X.
+The permitted number of leaves is
+
+    2^(t−g−2k−2).
+
+In particular t−g−2k−2 bits of communication suffice as a
+protocol bound. With T the full set, this is n − o(n) by
+`full_rate`. Theorem `by_rank` uses the same upper bound
+on the real rank of each restricted matrix. Theorem
+`original` also allows a convex mixture of bounded low
+rank tests with negligible uniform approximation error.
+
+**How the comparison works.** The high correction lives
+in G and vanishes at the all-zero secret. For each of the
+two branches [add A to the masks and its subset sum to
+the response](../FormalProof4FHE/LWE/GSWOneCircularRelativeMaskMotion.lean).
+Uniform masks make this exact. The [binary LWE transfer](../FormalProof4FHE/LWE/GSWOneCircularRelativeMaskAdvice.lean)
+compresses the base draw while retaining this independent
+variation. The bits outside T and the compressed first
+draw together select at most 2^(n−t+g) centers. Apply the
+preceding rank estimate, then the existing low-level
+flooding and affine comparison. No representation for
+all polynomial observers is known.
 
 ### A rank estimate with both kinds of shifts restricted
 

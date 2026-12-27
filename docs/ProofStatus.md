@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Interactive access after fixing relative words in every mask row](GSWOneCircular.md#interactive-access-after-fixing-relative-words-in-every-mask-row)
+varies both the mask rows and the responses within the kernel
+of the existing map that retains all relative words.
+
 [A rank estimate with both kinds of shifts restricted](GSWOneCircular.md#a-rank-estimate-with-both-kinds-of-shifts-restricted)
 bounds the sum over secrets by four times the real rank
 on one restricted set of mask and response inputs.

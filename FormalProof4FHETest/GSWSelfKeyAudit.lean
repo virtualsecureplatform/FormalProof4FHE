@@ -2652,6 +2652,9 @@ import FormalProof4FHE.LWE.GSWOneCircularHintWordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintWordsTransfer
 import FormalProof4FHE.LWE.GSWOneCircularRowResponseRank
 import FormalProof4FHE.LWE.GSWOneCircularRowResponseSelected
+import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskAdvice
+import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskMotion
+import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17679,6 +17682,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowResponse.profile_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowResponse.approximate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowResponse.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.exact_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.preserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.replacement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.invisible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.offset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.reserve_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.interactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.full_rate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
