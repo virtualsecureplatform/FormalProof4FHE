@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Retaining only the internal upper pairs with overlap counts](#retaining-only-the-internal-upper-pairs-with-overlap-counts)
+reduces the fresh game to off-diagonal pairs in a
+chosen set. The fixed remainder may depend on exterior
+bits and d counts of ones.
+
 [Replacing the same-key public rows by overlap counts](#replacing-the-same-key-public-rows-by-overlap-counts)
 splits the stored view exactly at a fixed secret. A bound
 on the genuine controls with a public key selected by
@@ -20466,6 +20471,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Retaining only the internal upper pairs with overlap counts
+
+[InternalCounts.finite](../FormalProof4FHE/LWE/GSWOneCircularInternalCountsSecurity.lean)
+allows any set T of at least h = d ⌈log₂(n+1)⌉ + 2k
+secret positions, where n is the full key length.
+For a uniform binary secret s retain just the columns
+indexed by ordered pairs of distinct i,j in T and levels
+b ≥ cutoff k. Each retained column has its own uniform
+mask A and fresh error. Compare its response
+sᵀA − 2ᵇ sᵢ sⱼ + error with sᵀA + error.
+The columns are independent given s in either branch.
+
+In [closeAt](../FormalProof4FHE/LWE/GSWOneCircularInternalCountsComparison.lean)
+the other stored inputs are the same in both branches.
+They can be any function of all exterior bits and d
+counts of ones on fixed subsets of the full secret.
+Bound the absolute acceptance gap at fixed s, averaged
+over s, uniformly in the subsets and the function.
+A bound δ gives an original advantage of at most
+penalty k + 2ρ + 2ε + δ. Here ρ controls the labeled
+translations and ε controls compression of a fixed
+translation. Both are negligible for polynomial gates
+under `Hard dims` with d = dims (atRoot k) and
+dims bounded by the original dimension.
+
+[combined_bound](../FormalProof4FHE/LWE/GSWOneCircularInternalCountsSecurity.lean)
+takes the first h positions under `Hard twoWidths`.
+It includes reusability and the degree-14 guarantee.
+Security for arbitrary polynomial observers still
+requires a negligible bound for this inner comparison.
 
 ### Replacing the same-key public rows by overlap counts
 

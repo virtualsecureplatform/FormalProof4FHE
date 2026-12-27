@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Retaining only the internal upper pairs with overlap counts](GSWOneCircular.md#retaining-only-the-internal-upper-pairs-with-overlap-counts)
+leaves a comparison on the high off-diagonal columns
+in a prefix with d overlap counts and exterior bits.
+
 [Replacing the same-key public rows by overlap counts](GSWOneCircular.md#replacing-the-same-key-public-rows-by-overlap-counts)
 uses the joint batch estimate to reduce the full game
 to the original controls with count-dependent public input.

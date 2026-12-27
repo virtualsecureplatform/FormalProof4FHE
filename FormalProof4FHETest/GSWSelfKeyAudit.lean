@@ -2734,6 +2734,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGridUniformSecurity
 import FormalProof4FHE.LWE.GSWOneCircularJointCompressionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPublicSplitBlocks
 import FormalProof4FHE.LWE.GSWOneCircularPublicSplitSecurity
+import FormalProof4FHE.LWE.GSWOneCircularInternalCountsComparison
+import FormalProof4FHE.LWE.GSWOneCircularInternalCountsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18431,6 +18433,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.active_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.disjoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.merge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.reader_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.at_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.compress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.first_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InternalCounts.combined_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
