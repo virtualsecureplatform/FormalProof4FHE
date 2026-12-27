@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Block averages with the original fresh GSW sampler](GSWOneCircular.md#block-averages-with-the-original-fresh-gsw-sampler)
+uses the original sampler to transfer security from a
+block average to profiles satisfying a rare shift condition.
+
 [A random shift that rarely affects any fixed term](GSWOneCircular.md#a-random-shift-that-rarely-affects-any-fixed-term)
 uses repeated averages to bound the effect of one
 random shift on a sum of locally invariant functions.

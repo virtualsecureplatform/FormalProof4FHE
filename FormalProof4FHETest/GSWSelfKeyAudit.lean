@@ -2854,6 +2854,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairPathsRecords
 import FormalProof4FHE.LWE.GSWOneCircularPairPathsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRareShiftAverage
 import FormalProof4FHE.LWE.GSWOneCircularRareShiftEstimate
+import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanComparison
+import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanShifts
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19692,6 +19695,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.powers
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.initial
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.penalty_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.coeff_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.discard
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.absorb
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

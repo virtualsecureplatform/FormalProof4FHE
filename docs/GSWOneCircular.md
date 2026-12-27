@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Block averages with the original fresh GSW sampler](#block-averages-with-the-original-fresh-gsw-sampler)
+proves a uniform bound on the profile after averaging
+public shifts in a block with the original noise law.
+
 [A random shift that rarely affects any fixed term](#a-random-shift-that-rarely-affects-any-fixed-term)
 allows overlapping blocks by counting how often a
 random translation can change a fixed summand.
@@ -20754,6 +20758,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Block averages with the original fresh GSW sampler
+
+[FreshBlockMean.original](../FormalProof4FHE/LWE/GSWOneCircularFreshBlockMeanShifts.lean)
+recovers the fresh real versus zero advantage as the
+absolute value of a signed profile at zero offset.
+For each unordered off-diagonal pair in a chosen block
+add the same random ring word multiplied by 2^d to
+each orientation at every level d from cutoff onwards.
+Keep the other columns and the masks unchanged.
+
+[FreshBlockMean.uniform](../FormalProof4FHE/LWE/GSWOneCircularFreshBlockMeanComparison.lean)
+bounds the absolute value of the averaged profile by
+a negligible function. The estimate is simultaneous
+over polynomial observers, all offsets and all blocks
+of size at least d(atRoot k) under Hard d with d at
+most dimension. In particular the choice of block
+can be randomized independently at every step.
+
+[FreshBlockMean.security](../FormalProof4FHE/LWE/GSWOneCircularFreshBlockMeanSecurity.lean)
+applies the rare shift bound with ℓ = band k. The
+profile must admit a uniformly negligible approximation
+by a sum with polynomial pointwise absolute mass.
+For each term the chance of a shift that could affect
+it must be at most 1/(2ℓ). Establishing such control
+for general observers remains open.
 
 ### A random shift that rarely affects any fixed term
 
