@@ -2804,6 +2804,7 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenDigitsBounds
 import FormalProof4FHE.LWE.GSWOneCircularHiddenDigitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockCertificatesComparison
 import FormalProof4FHE.LWE.GSWOneCircularBlockCertificatesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBlockSelectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19173,6 +19174,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.decay
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.uniform_fee
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockCertificates.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.chosen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.part_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.pooled_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.remainder
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.eligible_part
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.certificate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSelection.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

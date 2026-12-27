@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Selecting one block by disjoint tests](#selecting-one-block-by-disjoint-tests)
+allows a different block for each possible selection.
+An unused bit is needed only where that selection is
+made.
+
 [Different hidden blocks for different decisions](#different-hidden-blocks-for-different-decisions)
 allows separately chosen blocks of hidden secret bits
 and requires coverage only on a uniform stored input
@@ -20651,6 +20656,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Selecting one block by disjoint tests
+
+[BlockSelection.security](../FormalProof4FHE/LWE/GSWOneCircularBlockSelectionSecurity.lean)
+applies under `Hard dims`. Associate a designated block
+of at least `dims (atRoot k)` secret positions with each
+of polynomially many events. Each event can use the
+stored input and the secret outside its block. No two
+events may occur together. Under an independent uniform
+secret and stored input, the probability of no event must
+be negligible. No estimate on the original game is needed.
+
+For each fixed secret and each possible carry within
+that block, choose a response bit or a mask bit whose
+secret coordinate is one. Flipping the bit must preserve
+the event and decision whenever either endpoint of the
+flip is selected. Testing selection and either outcome
+together takes one extra gate after the two underlying
+circuits. The resulting sums are lower bounds for both
+outcomes.
 
 ### Different hidden blocks for different decisions
 

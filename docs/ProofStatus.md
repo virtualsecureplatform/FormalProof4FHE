@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Selecting one block by disjoint tests](GSWOneCircular.md#selecting-one-block-by-disjoint-tests)
+uses efficient disjoint events to select a block. The
+probability of selecting none is measured on a uniform input.
+
 [Different hidden blocks for different decisions](GSWOneCircular.md#different-hidden-blocks-for-different-decisions)
 separately bounds acceptance and rejection by sums
 whose terms can use different hidden blocks.
