@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Keeping a whole batch during a second comparison](GSWOneCircular.md#keeping-a-whole-batch-during-a-second-comparison)
+bounds a joint comparison by the side experiment with
+one binary overlap count per compressed coordinate.
+
 [Uniform comparison at a fixed translation](GSWOneCircular.md#uniform-comparison-at-a-fixed-translation)
 proves the independent-word comparison at every fixed
 translation and isolates its remaining gap on genuine keys.

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Keeping a whole batch during a second comparison](#keeping-a-whole-batch-during-a-second-comparison)
+allows a fresh LWE batch under the same binary secret
+when the second comparison tolerates a list of binary
+overlap counts.
+
 [Uniform comparison at a fixed translation](#uniform-comparison-at-a-fixed-translation)
 proves the comparison for every fixed translation, even
 when it selects the observer. A signed comparison against
@@ -20456,6 +20461,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Keeping a whole batch during a second comparison
+
+[JointCompression.security](../FormalProof4FHE/LWE/GSWOneCircularJointCompressionSecurity.lean)
+starts with any finite hidden state s, binary key x(s),
+and two side experiments A(s), B(s). In both branches the
+observer also receives a fresh stored LWE batch under x(s),
+independent of the side coins given s. A fixed translation
+of the batch before storage is allowed. Fixing any side
+outcome must give a polynomial observer of the batch.
+
+For d = dims (atRoot k), fix d arbitrary binary strings Cⱼ
+of length n. Give the observer any stored input selected by
+
+    (∑ᵢ x(s)ᵢ Cⱼᵢ)_{j=1,…,d}.
+
+These are ordinary integer counts. Suppose the difference
+between A and B on these inputs, in absolute value at each
+s and then averaged, is bounded by δ for every C and every
+selection function. Under `Hard dims` the joint comparison
+is bounded by δ plus a negligible term. The selection
+function need not be efficient. Its domain has (n+1)ᵈ
+elements. The proof averages over the side coins before
+taking the absolute value and works with any law of s.
 
 ### Uniform comparison at a fixed translation
 

@@ -2731,6 +2731,7 @@ import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionCoordinates
 import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionResidues
 import FormalProof4FHE.LWE.GSWOneCircularGridUniformFixed
 import FormalProof4FHE.LWE.GSWOneCircularGridUniformSecurity
+import FormalProof4FHE.LWE.GSWOneCircularJointCompressionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18404,6 +18405,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.translate_word
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.translated_public
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.translated_linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.rewrite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.compress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
