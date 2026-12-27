@@ -2857,6 +2857,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRareShiftEstimate
 import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanComparison
 import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshBlockMeanShifts
+import FormalProof4FHE.LWE.GSWOneCircularBlockChancePairs
+import FormalProof4FHE.LWE.GSWOneCircularBlockChanceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19715,6 +19717,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.score_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.discard
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshBlockMean.absorb
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.diag
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.exact_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.freq_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.union_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.widths
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.native_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.limit_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChance.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

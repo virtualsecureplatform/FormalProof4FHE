@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sampling fresh blocks and counting touched pairs](#sampling-fresh-blocks-and-counting-touched-pairs)
+bounds the number of pair directions per signed term
+using the exact probability for a random subset.
+
 [Block averages with the original fresh GSW sampler](#block-averages-with-the-original-fresh-gsw-sampler)
 proves a uniform bound on the profile after averaging
 public shifts in a block with the original noise law.
@@ -20758,6 +20762,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sampling fresh blocks and counting touched pairs
+
+[BlockChance.exact_count](../FormalProof4FHE/LWE/GSWOneCircularBlockChancePairs.lean)
+samples a block of m positions by applying a uniform
+permutation to a fixed subset. For distinct positions
+the probability of inclusion of both is m(m−1)/[n(n−1)].
+A union bound works for any r pairs, including ones
+sharing endpoints. Take n = dimension k, m = d(atRoot k)
+and h = band k. The condition on the sizes is
+
+    2 h r m(m−1) ≤ n(n−1).
+
+[BlockChance.security](../FormalProof4FHE/LWE/GSWOneCircularBlockChanceSecurity.lean)
+applies this count to approximations of the signed
+profile by a sum of polynomially bounded pointwise
+absolute mass. Each summand must be invariant under
+the fresh block directions avoiding its own set of
+at most r pairs. For d = twoWidths one can take
+
+    r = ⌊(k+1)^8 / (324 h)⌋.
+
+For d = dimension the sufficient condition is
+4·9^5 h r ≤ (k+1)^5. These bounds apply to a term's
+support. No limit on the number of terms is imposed.
 
 ### Block averages with the original fresh GSW sampler
 

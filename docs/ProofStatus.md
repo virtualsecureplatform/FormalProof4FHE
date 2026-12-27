@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Sampling fresh blocks and counting touched pairs](GSWOneCircular.md#sampling-fresh-blocks-and-counting-touched-pairs)
+derives a sufficient pair count for each term with
+the fresh sampler under two ordinary LWE dimensions.
+
 [Block averages with the original fresh GSW sampler](GSWOneCircular.md#block-averages-with-the-original-fresh-gsw-sampler)
 uses the original sampler to transfer security from a
 block average to profiles satisfying a rare shift condition.
