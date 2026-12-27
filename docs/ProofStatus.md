@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A polynomial cover of linked shifts](GSWOneCircular.md#a-polynomial-cover-of-linked-shifts)
+obtains reconstruction from a large class of shifts and
+allows the number of classes to vary over masks.
+
 [Approximating the linked-shift matrices](GSWOneCircular.md#approximating-the-linked-shift-matrices)
 derives signed reconstruction from entrywise matrix
 approximation, with an explicit square-root rank cost.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A polynomial cover of linked shifts](#a-polynomial-cover-of-linked-shifts)
+proves security under approximate shift equivalence with a
+polynomial average number of classes at each accuracy.
+
 [Approximating the linked-shift matrices](#approximating-the-linked-shift-matrices)
 handles approximate low-rank representations of linked-shift
 matrices with a quantitative error bound.
@@ -20243,6 +20247,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A polynomial cover of linked shifts
+
+[QuadraticCover.original](../FormalProof4FHE/LWE/GSWOneCircularQuadraticCoverSecurity.lean)
+uses the following sufficient condition on a polynomial
+observer. For each accuracy exponent a and each A,
+partition the shifts into classes such that two shifts
+in the same class have acceptance rates differing by at
+most e(A) at every common response. Eventually the mean
+number of classes must be polynomial and the mean of e(A)
+at most 1/(k+1)^(a+1).
+
+For a mask with r classes, take a largest class and
+subtract a fixed member. The resulting set has density
+at least 1/r. Every shift in it changes acceptance by at
+most e(A) for every response. The normalized indicator
+has second moment at most r, while the reconstruction
+error stays at most e(A). Thus this approach to approximate
+invariance has no square-root factor on the error.
 
 ### Approximating the linked-shift matrices
 
