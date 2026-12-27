@@ -2883,6 +2883,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFieldBlocksDesign
 import FormalProof4FHE.LWE.GSWOneCircularFieldBlocksLines
 import FormalProof4FHE.LWE.GSWOneCircularPackedBlocksAgreement
 import FormalProof4FHE.LWE.GSWOneCircularPackedBlocksComparison
+import FormalProof4FHE.LWE.GSWOneCircularPackedSecurityGame
+import FormalProof4FHE.LWE.GSWOneCircularPackedSecurityLabels
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19935,6 +19937,12 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedBlocks.randomized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedBlocks.average
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedBlocks.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedSecurity.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedSecurity.uses
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedSecurity.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedSecurity.aligned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedSecurity.equal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedSecurity.short
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

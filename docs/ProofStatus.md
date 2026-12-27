@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[All block labels and additional complete blocks](GSWOneCircular.md#all-block-labels-and-additional-complete-blocks)
+proves security for the original fresh sampler with
+one response label per block and certificates for
+additional complete blocks.
+
 [Paying once for a whole block of pairs](GSWOneCircular.md#paying-once-for-a-whole-block-of-pairs)
 charges one unit per inspected block, with all pairs
 outside the packing freely available.

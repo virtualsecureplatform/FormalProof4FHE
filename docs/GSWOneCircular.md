@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[All block labels and additional complete blocks](#all-block-labels-and-additional-complete-blocks)
+proves security under binary-secret LWE when the
+observer keeps a separate short label for every block
+and may inspect selected blocks completely.
+
 [Paying once for a whole block of pairs](#paying-once-for-a-whole-block-of-pairs)
 allows decisions that depend on complete blocks
 chosen separately at each input.
@@ -20810,6 +20815,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### All block labels and additional complete blocks
+
+[PackedSecurity.short](../FormalProof4FHE/LWE/GSWOneCircularPackedSecurityLabels.lean)
+allows a polynomial number of possible labels **per
+block**. A label can use the free response data and
+its own block. The observer can see the vector of all
+labels. Varying the upper shift on one block fixes
+every other label, so only a single label enters the
+comparison with ordinary binary-secret LWE.
+
+[PackedSecurity.combined](../FormalProof4FHE/LWE/GSWOneCircularPackedSecurityGame.lean)
+uses Hard twoWidths. It includes reusable correctness,
+the degree-fourteen guarantee and negligible advantage
+for ReadsBlocks on the original fresh distribution.
+The latter allows polynomial circuits of any fixed
+degree with an extension to two copies of the response.
+The first copy supplies the labels, the second can
+supply complete blocks chosen separately at each input.
+Both copies agree at offset zero, where the test is
+the actual stored observer. The security game includes
+every same-key public row.
+
+The theorem gives an existence condition on the observer.
+The bounds on the extension must hold for all offsets.
+No claim is made that every efficient observer has such
+an extension.
 
 ### Paying once for a whole block of pairs
 
