@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing the unread rows from bit to bit](#changing-the-unread-rows-from-bit-to-bit)
+shows that the unread entries can be chosen independently
+at each relevant bit. The observer may read all mask
+words in part.
+
 [Unread mask entries in individual control columns](#unread-mask-entries-in-individual-control-columns)
 allows every response and all but a squared-logarithmic
 number of entries per affected mask column. The reported
@@ -20641,6 +20646,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing the unread rows from bit to bit
+
+[HiddenDigits.sparse](../FormalProof4FHE/LWE/GSWOneCircularHiddenDigitsSecurity.lean)
+keeps the original fresh key and `Hard twoWidths`. Use
+the same set T and the same number of reported rows as
+in the per-column result. At each relevant column of
+level b, choose the rows separately at each bit from b
+upwards. The record and the decision must be unchanged
+by flipping any one reported bit. The sets of rows for
+two bits may be disjoint. Flags for the record must have
+polynomial gate bounds. The comparison still needs a
+restriction on the observer.
+
+[HiddenDigits.family](../FormalProof4FHE/LWE/GSWOneCircularHiddenDigitsBounds.lean)
+allows more general upper and lower bounds on the
+decision by sums of functions. In each summand, every
+possible carry has an unread response bit or an unread
+mask bit with corresponding secret bit one. The existing
+bitwise cancellation proof applies to each summand. Only
+the difference between the bounds needs to be covered by
+the efficient tests on an independent uniform input.
+For the concrete theorem, group observations by their
+record. On records where coverage fails, bound the
+decision by zero and one. On the remaining records the
+two sums agree with the decision.
 
 ### Unread mask entries in individual control columns
 

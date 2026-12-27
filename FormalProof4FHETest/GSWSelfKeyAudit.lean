@@ -2800,6 +2800,8 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveOmissionTransport
 import FormalProof4FHE.LWE.GSWOneCircularOmissionTestsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenEntriesCorrection
 import FormalProof4FHE.LWE.GSWOneCircularHiddenEntriesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHiddenDigitsBounds
+import FormalProof4FHE.LWE.GSWOneCircularHiddenDigitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19138,6 +19140,21 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.budget_eval
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.all_columns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.sum_cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.sandwich
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.unread
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenDigits.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
