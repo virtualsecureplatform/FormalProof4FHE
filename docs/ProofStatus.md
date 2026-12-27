@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Signed response changes on a smaller random set](GSWOneCircular.md#signed-response-changes-on-a-smaller-random-set)
+uses sign corrections and projected counts to reduce
+the random set to the next even size at least 3(k+1).
+
 [Fresh messages at distance twice the scale](GSWOneCircular.md#fresh-messages-at-distance-twice-the-scale)
 reduces the number of random flips in the nearby-key
 comparison to 2(k+1) while increasing the advice budget.

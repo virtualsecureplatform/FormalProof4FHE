@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Signed response changes on a smaller random set](#signed-response-changes-on-a-smaller-random-set)
+proves the signed perturbation bound from 3(k+1)
+positions rounded up to an even number. The observer
+may also receive the center and extra advice.
+
 [Fresh messages at distance twice the scale](#fresh-messages-at-distance-twice-the-scale)
 proves the nearby-key theorem for every distance from
 2(k+1) to n−2(k+1), even with a public nearby key
@@ -20501,6 +20506,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Signed response changes on a smaller random set
+
+[ShortClique.uniform](../FormalProof4FHE/LWE/GSWOneCircularShortCliqueSecurity.lean)
+assumes `Hard twoWidths`. Let κ = k+1 and n = 2κ⁵.
+Choose a uniform set U of 2h positions with
+3κ ≤ 2h ≤ n/4. Choose signs aᵢ in {−1,1}, even as
+functions of the secret s and U. In a fresh key
+encrypting s add
+
+    2ᵇ aᵢ aⱼ
+
+to each response for an ordered pair of distinct i,j
+in U at level b. This leaves all masks, same-key public
+rows, direct and diagonal columns and every other pair
+unchanged. The mean absolute acceptance gap from a fresh
+zero key is negligible. The absolute value is taken
+at fixed s and U. The bound is uniform in h and in an
+optional fixed extra offset on the changed responses.
+
+[ShortClique.all](../FormalProof4FHE/LWE/GSWOneCircularShortCliqueSecurity.lean)
+also allows the observer to receive s flipped on U,
+the set of at most h disagreements after orienting the
+signs, and κ ⌊⌊log₂ κ⌋/4⌋ extra bits selected from (s,U).
+[The comparison](../FormalProof4FHE/LWE/GSWOneCircularShortCliqueSignal.lean)
+permits translations selected by the same data. The proof
+counts the disagreements separately and uses the signed
+overlap estimate for the hidden set.
+
+At the smallest allowed even size, `circular_iff` compares
+the original key with its changed version, now with the
+set and signs hidden and the absolute value taken after
+averaging. Security of the changed version is proved.
+The comparison from the original key remains open.
 
 ### Fresh messages at distance twice the scale
 

@@ -2748,6 +2748,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLocalReserveSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectionTestSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsRecovery
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShortCliqueSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShortCliqueSignal
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18596,6 +18598,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.choose
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.within
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.start_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.double
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.far
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.charge_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.reveal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.equality
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortClique.constant
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
