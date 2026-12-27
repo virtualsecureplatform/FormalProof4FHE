@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Noise retained by arbitrary additive measurements](#noise-retained-by-arbitrary-additive-measurements)
+bounds the sum of squared conditional gaps for d additive
+response words at a cost of 2·2^((k+1)d), with every mask visible.
+
 [How many shifts can have large advantage](#how-many-shifts-can-have-large-advantage)
 bounds the frequency of large gaps for every observer and
 relates the original game to approximate agreement over sets of shifts.
@@ -20307,6 +20311,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Noise retained by arbitrary additive measurements
+
+[AdditiveColumns.finite](../FormalProof4FHE/LWE/GSWOneCircularAdditiveColumnsEnergy.lean)
+works for any power-of-two modulus q and independent errors
+with point probabilities at most H/q for H ≥ 1. Let L be
+any additive map from the whole response vector to d words
+modulo q. Let f(A,y) be any real function of the entire
+mask and L(y). Write δ(s) for its mean on response
+sᵀA + F(s) + e minus its mean on response sᵀA + e, with
+the secret fixed and F arbitrary. Then
+
+    ∑_s δ(s)² ≤ 2 H^d · E_{A,y} f(A,y)².
+
+The expectation on the right uses independent uniform
+masks and responses. The sum on the left counts all
+binary secrets without normalization. The proof applies
+orthogonality of distinct secrets to the contrast of
+the measured probability masses. Keeping the factor
+E f² makes it possible to sum over adaptive queries.
+
+[The image lemma](../FormalProof4FHE/LWE/GSWOneCircularAdditiveColumnsImage.lean)
+bounds each measured error probability by H^d divided by
+the cardinality of the actual image of L. The map can
+have dependent outputs and all coefficients can be even.
+[The generating set](../FormalProof4FHE/LWE/GSWOneCircularAdditiveColumnsBasis.lean)
+uses at most d original input columns. In each output row
+a coefficient with minimal gcd with q divides every other
+coefficient. Eliminate that row and recurse. Replacing the
+errors only on those coordinates by uniform values gives
+a uniform image and costs at most H^d in point probability.
 
 ### How many shifts can have large advantage
 

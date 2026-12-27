@@ -2643,6 +2643,9 @@ import FormalProof4FHE.LWE.GSWOneCircularCommonResponseEstimate
 import FormalProof4FHE.LWE.GSWOneCircularCommonResponseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularResponseSpreadDensity
 import FormalProof4FHE.LWE.GSWOneCircularResponseSpreadSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsBasis
+import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsEnergy
+import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsImage
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17597,6 +17600,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.of_circular
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.divides
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.coordinates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.generators
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.expect_scaled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.uniform_image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.bessel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.energy_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.contrast
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.energy_factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.compressed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.marginal_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.dominate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.projection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.projected_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.projected_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.projected_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.image
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

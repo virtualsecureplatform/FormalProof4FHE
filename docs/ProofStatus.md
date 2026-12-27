@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Noise retained by arbitrary additive measurements](GSWOneCircular.md#noise-retained-by-arbitrary-additive-measurements)
+identifies a generating set among the original columns and
+uses the error distribution on just those coordinates.
+
 [How many shifts can have large advantage](GSWOneCircular.md#how-many-shifts-can-have-large-advantage)
 allows an arbitrary set of common translations and preserves
 the additive approximation error at the original point.
