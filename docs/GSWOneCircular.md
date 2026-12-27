@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A constant number of views of the first public mask](#a-constant-number-of-views-of-the-first-public-mask)
+cancels the diagonal terms using three versions of
+the same public mask and no asymptotic pattern count.
+
 [Changing one top mask bit in each of a few groups](#changing-one-top-mask-bit-in-each-of-a-few-groups)
 keeps every response fixed and uses just one
 changed top bit per group in the first public mask.
@@ -20905,6 +20909,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A constant number of views of the first public mask
+
+[ShortOrbit.criterion](../FormalProof4FHE/LWE/GSWOneCircularShortOrbitSecurity.lean)
+uses Hard dimension. Fix the first two mask positions
+of the first public sample. For a genuine stored key
+let a be acceptance, b acceptance after changing the
+first top mask bit, and c acceptance after changing the
+second instead. Use the same observer and keep every
+response unchanged. Write u and v for the signs
+(−1)^sᵢ and (−1)^sⱼ at those positions.
+
+Circular is equivalent to negligibility for every
+polynomial observer of
+
+    |E [u a b + v a c − u v b c]|.
+
+The products use independent private coins on a common
+key. [ShortOrbit.identity](../FormalProof4FHE/LWE/GSWOneCircularShortOrbitPairs.lean)
+combines the signed value for the observer and its
+complement, with and without a fixed public response
+translation. The result is exactly twice the original
+public response gap before taking absolute values.
+
+The converse follows from conditional security and
+orthogonality for each distinct pair. There is no
+collision error. Theorem ShortOrbit.zero_key proves
+the bound in the zero experiment. Its genuine-key
+version remains to be established.
 
 ### Changing one top mask bit in each of a few groups
 

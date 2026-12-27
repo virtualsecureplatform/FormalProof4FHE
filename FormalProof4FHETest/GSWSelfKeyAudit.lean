@@ -2931,6 +2931,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSelectedOrbitEquivalence
 import FormalProof4FHE.LWE.GSWOneCircularSelectedOrbitMoment
 import FormalProof4FHE.LWE.GSWOneCircularSelectedMaskComparison
 import FormalProof4FHE.LWE.GSWOneCircularSelectedMaskPatterns
+import FormalProof4FHE.LWE.GSWOneCircularShortOrbitPairs
+import FormalProof4FHE.LWE.GSWOneCircularShortOrbitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20309,6 +20311,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.read_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.invert_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.decorrelate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.complement_read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.polarization
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.sign_empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.sign_diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.gap_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.of_hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.circular
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.active
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.distinct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.one_sign
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.one_mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.two_rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShortOrbit.zero_key
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

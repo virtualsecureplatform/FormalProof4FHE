@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A constant number of views of the first public mask](GSWOneCircular.md#a-constant-number-of-views-of-the-first-public-mask)
+uses just the original key and two versions with
+one top mask bit changed each.
+
 [Changing one top mask bit in each of a few groups](GSWOneCircular.md#changing-one-top-mask-bit-in-each-of-a-few-groups)
 proves an equivalence with one changed mask bit
 per group, for arbitrarily slow growth of the group count.
