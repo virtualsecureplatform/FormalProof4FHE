@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Bounded sums computed from the stored key](#bounded-sums-computed-from-the-stored-key)
+checks the larger pair allowance on the observer
+itself, with supports and errors chosen for each mask.
+
 [Almost quadratic pair counts with bounded total magnitude](#almost-quadratic-pair-counts-with-bounded-total-magnitude)
 allows each term to depend on nearly n² pairs if the
 sum of magnitudes at each offset is polynomially bounded.
@@ -20742,6 +20746,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Bounded sums computed from the stored key
+
+[PairView.combined](../FormalProof4FHE/LWE/GSWOneCircularPairViewSecurity.lean)
+checks the following condition on the acceptance function
+of the observer, evaluated on the stored representation
+of a raw mask A and response b.
+
+* For each A choose an approximating sum of functions of b,
+  each supported on at most r pairs.
+* Bound the sum of their absolute values at every b by B(A)
+  and the approximation error at every b by δ(A).
+* The uniform mean of B is at most polynomial and the
+  uniform mean of δ is negligible.
+
+The functions and their supports can vary arbitrarily
+with A. The range of r is the one in `PairMass`, including
+all fixed multiples of (k+1)⁹. There is no bound on the
+number of terms. A bound of one on the sum of magnitudes
+includes disjoint events.
+
+[The transfer](../FormalProof4FHE/LWE/GSWOneCircularPairViewAverages.lean)
+uses nonnegative weights on the different expansions.
+Translation preserves the support of each summand. The
+zero experiment contributes one constant term of
+magnitude at most one.
 
 ### Almost quadratic pair counts with bounded total magnitude
 

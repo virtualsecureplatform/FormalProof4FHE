@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Bounded sums computed from the stored key](GSWOneCircular.md#bounded-sums-computed-from-the-stored-key)
+allows the approximation error and the sum of
+magnitudes to be bounded on average over uniform masks.
+
 [Almost quadratic pair counts with bounded total magnitude](GSWOneCircular.md#almost-quadratic-pair-counts-with-bounded-total-magnitude)
 reaches pair counts O(k^(10−c)) for each positive c
 with a pointwise polynomial bound on the sum of
