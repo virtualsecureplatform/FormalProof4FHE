@@ -2777,6 +2777,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPairWalkEstimate
 import FormalProof4FHE.LWE.GSWOneCircularPairWalkResample
 import FormalProof4FHE.LWE.GSWOneCircularWalkLocalBound
 import FormalProof4FHE.LWE.GSWOneCircularPairRecordBound
+import FormalProof4FHE.LWE.GSWOneCircularRecordEnergyProbe
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18900,6 +18901,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.related
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.local_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.local_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.abs_form
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.dual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.parse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.diagonal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

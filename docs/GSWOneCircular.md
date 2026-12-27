@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Walsh coefficients for truncated adaptive reads](#walsh-coefficients-for-truncated-adaptive-reads)
+proves the local functional bound by counting
+labels and applying the Walsh identity for a single
+column.
+
 [Consistency of adaptive pair records](#consistency-of-adaptive-pair-records)
 reduces a test on adaptive reads to local tests when
 only a limited number of active pairs are read.
@@ -20572,6 +20577,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Walsh coefficients for truncated adaptive reads
+
+[RecordEnergy.diagonal](../FormalProof4FHE/LWE/GSWOneCircularRecordEnergyProbe.lean)
+uses r independent symbols from an alphabet of size b.
+Assume the corresponding secrets are distinct. For
+each fixed proposed record, the actual read set and
+response table are determined by the Walsh query and
+a label with J possible values. With c ≥ h+mj, assume
+
+    J · bᶜ · 2 · 2^(2k) ≤ bʳ.
+
+For a fixed set of at most c positions, use the label,
+the symbols at these positions and one bit saying
+whether the proposed record consists of active pairs.
+For this combined label Parseval bounds the mean
+absolute diagonal coefficient by 2^(−k). The proof
+applies this bound inside the walk estimate and sums
+over records of size at most d. It keeps the absolute
+value inside the mean over the independent symbols.
+This is a finite estimate for a truncated decision.
 
 ### Consistency of adaptive pair records
 

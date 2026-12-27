@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Walsh coefficients for truncated adaptive reads](GSWOneCircular.md#walsh-coefficients-for-truncated-adaptive-reads)
+uses the projection label, selected cells and a
+membership bit to bound the truncated Walsh test.
+
 [Consistency of adaptive pair records](GSWOneCircular.md#consistency-of-adaptive-pair-records)
 decomposes a truncated adaptive decision into disjoint
 records and bounds each consistency test by the walk.
