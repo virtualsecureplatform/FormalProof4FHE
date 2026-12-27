@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Two directions at one prescribed mask row](GSWOneCircular.md#two-directions-at-one-prescribed-mask-row)
+allows a prescribed mask row and charges separately for two
+translation directions according to its secret bit.
+
 [An absolute comparison for two independent keys](GSWOneCircular.md#an-absolute-comparison-for-two-independent-keys)
 bounds the absolute error for each choice from an exponential
 menu of translated tests using two independent secrets.

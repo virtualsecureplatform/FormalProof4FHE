@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two directions at one prescribed mask row](#two-directions-at-one-prescribed-mask-row)
+uses the independent-key comparison to reduce the fresh game
+to two translation ranks at a single prescribed row.
+
 [An absolute comparison for two independent keys](#an-absolute-comparison-for-two-independent-keys)
 compares the fresh advantage to one projection collision in
 mean absolute error, allowing shifts selected using both keys.
@@ -20267,6 +20271,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two directions at one prescribed mask row
+
+[PairRank.pivot](../FormalProof4FHE/LWE/GSWOneCircularPairRankSecurity.lean)
+uses a single row p, which can depend on the observer and
+the security parameter. Put d(A,b) = Pr[D(store(A,b))].
+The following two matrices have rows s and columns (A,b).
+
+    R₁ = d(A − e_p Q(s), b)
+    R₀ = d(A + e_p Q(s), b + Q(s))
+
+If the sum of their real ranks is at most 2^(n−g−2k−1)
+eventually, the full fresh advantage is negligible under
+native binary LWE. In coordinates b and b − A_p, each
+direction moves just one coordinate by Q(s). All other
+mask rows stay fixed. For each source the proof uses R₁
+when the pivot bit is one and R₀ otherwise.
+
+The [general criterion](../FormalProof4FHE/LWE/GSWOneCircularPairRankEstimate.lean)
+can use a different test matrix for each second key. It
+measures rank after averaging the compressed sample and
+forming the changes from projection collisions. The choice
+of translation must satisfy the menu and source conditions.
+Theorem `disclosed` also allows an observer indexed by the
+first key, with a rank condition on the joint family.
+The conclusion there compares to ideal in mean absolute
+error. The common-observer theorem `original` concludes
+security against zero for the existing fresh construction.
 
 ### An absolute comparison for two independent keys
 
