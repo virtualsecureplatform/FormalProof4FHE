@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A ninth-power allowance for adaptive pair responses](GSWOneCircular.md#a-ninth-power-allowance-for-adaptive-pair-responses)
+applies the endpoint estimate at a linear internal
+read cutoff and proves negligible advantage for the
+original adaptive decision.
+
 [Recording only the endpoints of active reads](GSWOneCircular.md#recording-only-the-endpoints-of-active-reads)
 expands the truncated decision by endpoint sets
 and proves a Walsh estimate using the two subset tests.

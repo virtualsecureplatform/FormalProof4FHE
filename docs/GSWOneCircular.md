@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A ninth-power allowance for adaptive pair responses](#a-ninth-power-allowance-for-adaptive-pair-responses)
+proves security of the original key for stable
+adaptive records of up to ⌊(k+1)⁹/2⁵⁸⌋ response pairs
+on accepting inputs. All mask entries are available.
+
 [Recording only the endpoints of active reads](#recording-only-the-endpoints-of-active-reads)
 counts the sets of touched blocks for the projected
 decision. All pairs between the recorded blocks can be
@@ -20610,6 +20615,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A ninth-power allowance for adaptive pair responses
+
+[EndpointGates.security](../FormalProof4FHE/LWE/GSWOneCircularEndpointGatesSecurity.lean)
+uses the same binary-secret assumption, fresh sampler,
+and stable record and circuit conditions as
+[ReadRate.security](#security-for-adaptive-reads-of-pair-responses).
+The condition on each accepting input is now
+
+    2^58 · |G| ≤ (k+1)^9.
+
+One unordered pair covers both orders and every gadget
+level. The mask, public, direct and diagonal data are
+unrestricted. The new bound grows faster than the earlier
+one, with a larger constant in the denominator.
+
+[The finite comparison](../FormalProof4FHE/LWE/GSWOneCircularEndpointGatesFinite.lean)
+uses t = 8(k+1), r = 2^24 t, and d = ⌊(k+1)/8⌋.
+At most 2^t sets of active endpoints can occur with
+this cutoff. The projected coefficient in either branch
+is at most 2^(−t). The uniform estimate takes absolute
+values at fixed secret. It includes the usual public
+rows under the same key and restores the decision after
+k filters. The full key contains Θ((k+1)^10) pairs, so
+the general circular-security comparison is still open.
 
 ### Recording only the endpoints of active reads
 
