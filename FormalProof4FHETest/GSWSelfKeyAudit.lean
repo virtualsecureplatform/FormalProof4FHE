@@ -2629,6 +2629,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairMarginalMean
 import FormalProof4FHE.LWE.GSWOneCircularPairMarginalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairBalanceFormula
 import FormalProof4FHE.LWE.GSWOneCircularPairBalanceSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckGates
+import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckObserver
+import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckRanks
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17471,6 +17474,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairBalance.flat
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairBalance.balanced
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairBalance.latin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.at_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.eq_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.price_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.separation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.saved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.singular
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.perfect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.excess
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.wide
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.double
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.common_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.constant_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.averaged
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

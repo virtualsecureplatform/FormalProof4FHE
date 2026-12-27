@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A polynomial observer separating the row criteria](#a-polynomial-observer-separating-the-row-criteria)
+gives a polynomial stored observer of rank one after averaging
+that exceeds the two-direction budget at every pivot.
+
 [Exact balance of the two response coordinates](#exact-balance-of-the-two-response-coordinates)
 expresses the exact distinguishing gap as a difference of
 conditional means, with no computational hypothesis.
@@ -20283,6 +20287,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A polynomial observer separating the row criteria
+
+[PairRowCheck.separation](../FormalProof4FHE/LWE/GSWOneCircularPairRowCheckGates.lean)
+uses the Boolean test A_p = b + b on the entire stored
+batch, including the same-key public columns. For M words
+of w bits each, the verified circuit bound is
+
+    M · (w · (w · (4w + 2) + 2) + 1).
+
+In coordinates u = b and v = b − A_p the test is u + v = 0.
+The [balance proof](../FormalProof4FHE/LWE/GSWOneCircularPairRowCheckObserver.lean)
+gives exactly zero distinguishing advantage. The conditional
+means are a common positive constant, so the averaged matrix
+has rank one.
+
+The two fixed translations at p both give matrices of
+full row rank 2^n. Each matrix
+contains an identity submatrix obtained by setting b = 0 and
+A_p = Q(t). The lowest direct gadget level distinguishes
+the signals for different t. For k ≥ 1, doubled signals also
+distinguish them. The [other-pivot calculation](../FormalProof4FHE/LWE/GSWOneCircularPairRowCheckRanks.lean)
+therefore rules out every other pivot in `PairRank.OneRow`.
+This separates sufficient conditions for a single observer
+and leaves the unrestricted security question open.
 
 ### Exact balance of the two response coordinates
 
