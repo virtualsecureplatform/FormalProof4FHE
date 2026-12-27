@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Window summaries in the full fresh game](#window-summaries-in-the-full-fresh-game)
+lets the observer read all bits at the affected
+position if it saves enough bits elsewhere in a
+window ending at that position. The summary may fail
+on a small fraction of masks.
+
 [A summary of several mask bits per row](#a-summary-of-several-mask-bits-per-row)
 bounds the correlation of a summary of a whole window
 with any bounded test that changes sign under a shift
@@ -20677,6 +20683,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Window summaries in the full fresh game
+
+[WindowMask.summary](../FormalProof4FHE/LWE/GSWOneCircularWindowMaskSecurity.lean)
+uses `Hard twoWidths` and the original `fresh` law.
+Choose a set T of at least `twoWidths (atRoot k)`
+secret coordinates. For each high off-diagonal column
+inside T and each position j at or above its gadget
+level, choose a window ending at j. The window can
+differ for each column and position.
+
+For a window of g+1 bits across n mask rows, the
+observer can combine a summary of the n(g+1) bits
+with every remaining bit of the mask and the entire
+response. The required saving is
+`CarryWindow.saving n g (IntervalBits.band k)` bits.
+For example, a summary may retain every bit at
+position j and save space on the lower bits instead.
+
+`WindowMask.typical` in the same file also allows a
+code chosen after fixing the rest of the mask. The code
+must work for every response. It can fail to exist
+with probability at most 2^(-h-1) over uniform masks
+when its size satisfies `CarryWindow.Fits` for precision
+h+1, where h is the squared logarithmic band.
+
+[WindowMask.resample](../FormalProof4FHE/LWE/GSWOneCircularWindowMaskResampling.lean)
+swaps the window with independent uniform digits and
+keeps all other bits fixed.
+[WindowMask.row_eq](../FormalProof4FHE/LWE/GSWOneCircularWindowMaskResponse.lean)
+identifies the response shift with a binary dot product
+in the window modulus.
+[WindowMask.point_bound](../FormalProof4FHE/LWE/GSWOneCircularWindowMaskMeans.lean)
+applies the signed average estimate. This proves the
+comparison for the specified observers. A polynomial
+gate count alone does not supply the summaries.
 
 ### A summary of several mask bits per row
 

@@ -2815,6 +2815,10 @@ import FormalProof4FHE.LWE.GSWOneCircularBitPlaneSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCarryWindowContraction
 import FormalProof4FHE.LWE.GSWOneCircularCarryWindowCounts
 import FormalProof4FHE.LWE.GSWOneCircularCarryWindowSummary
+import FormalProof4FHE.LWE.GSWOneCircularWindowMaskMeans
+import FormalProof4FHE.LWE.GSWOneCircularWindowMaskResampling
+import FormalProof4FHE.LWE.GSWOneCircularWindowMaskResponse
+import FormalProof4FHE.LWE.GSWOneCircularWindowMaskSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19299,6 +19303,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.normalize
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.compressed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.bits_fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.point_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.coarse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.summarizes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.exact_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.usual_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.read_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.at_column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.resample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.natural
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.anti
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.residue
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.row_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.coefficient_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.collect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.via_code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.via_typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.summary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.typical
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

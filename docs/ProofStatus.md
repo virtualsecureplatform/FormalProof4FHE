@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Window summaries in the full fresh game](GSWOneCircular.md#window-summaries-in-the-full-fresh-game)
+uses summaries of windows of mask bits under binary
+LWE and allows exceptional masks.
+
 [A summary of several mask bits per row](GSWOneCircular.md#a-summary-of-several-mask-bits-per-row)
 gives a finite estimate for jointly summarized digits
 with an explicit bound on the required savings.
