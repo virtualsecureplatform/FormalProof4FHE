@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Two conditional means at a single row](GSWOneCircular.md#two-conditional-means-at-a-single-row)
+uses random shifts on one prescribed row to reduce the test
+to its two conditional means.
+
 [Signed mixtures before the rank estimate](GSWOneCircular.md#signed-mixtures-before-the-rank-estimate)
 controls signed mixtures of translated tests with a single
 rank bound on the result.

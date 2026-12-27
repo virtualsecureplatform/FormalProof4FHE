@@ -2625,6 +2625,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairBlendEstimate
 import FormalProof4FHE.LWE.GSWOneCircularPairBlendLinear
 import FormalProof4FHE.LWE.GSWOneCircularPairBlendSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairMarginalMean
+import FormalProof4FHE.LWE.GSWOneCircularPairMarginalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17442,6 +17444,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairBlend.ordinary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairBlend.from_shifts
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairBlend.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.legal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.mask_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.insert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.rank_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.uniform_shifts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.admissible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarginal.separate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

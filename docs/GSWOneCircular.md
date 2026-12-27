@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two conditional means at a single row](#two-conditional-means-at-a-single-row)
+measures only the conditional means of the observer when
+one of two response coordinates is averaged uniformly.
+
 [Signed mixtures before the rank estimate](#signed-mixtures-before-the-rank-estimate)
 allows arbitrary finite signed combinations and charges the
 rank only after combining the translated tests.
@@ -20275,6 +20279,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two conditional means at a single row
+
+[PairMarginal.original](../FormalProof4FHE/LWE/GSWOneCircularPairMarginalSecurity.lean)
+leaves every mask row except p fixed. Write u = b and
+v = b − A_p. The test d(u,v) knows all the fixed rows
+and can recover the original stored input. The comparison
+uses the matrix with rows s and columns (A,b) given by
+
+    s_p = 0    E_v d(b + Q(s), v)
+    s_p = 1    E_u d(u, b − A_p + Q(s)).
+
+A real rank at most 2^(n−g−2k−1) eventually suffices for
+security of a polynomial observer in the original full
+game under native binary LWE. Theorem `separate` accepts
+the sum of the ranks of the two conditional means.
+
+The [coordinate calculation](../FormalProof4FHE/LWE/GSWOneCircularPairMarginalMean.lean)
+averages over a uniform change w of mask row p. Its matching
+response shift is s_p w + Q(s), so every term realizes the
+actual source distribution. The opposite coordinate ranges
+over all response vectors by a bijection. This removes any
+part of the test whose mean along each coordinate is zero
+before applying the rank estimate.
 
 ### Signed mixtures before the rank estimate
 
