@@ -2935,6 +2935,9 @@ import FormalProof4FHE.LWE.GSWOneCircularShortOrbitPairs
 import FormalProof4FHE.LWE.GSWOneCircularShortOrbitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSingleOrbitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSingleOrbitTransport
+import FormalProof4FHE.LWE.GSWOneCircularErasedRowsAverage
+import FormalProof4FHE.LWE.GSWOneCircularErasedRowsConditional
+import FormalProof4FHE.LWE.GSWOneCircularErasedRowsScale
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20355,6 +20358,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleOrbit.offset
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleOrbit.covered
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleOrbit.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.blind
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.shifted_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.insert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.on_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.condition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.exact_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.link
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.larger
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.relation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.public_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.unconditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.logarithmic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.many
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

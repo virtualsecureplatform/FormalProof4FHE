@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Omitting complete mask rows from the stored key](#omitting-complete-mask-rows-from-the-stored-key)
+gives an exact formula for averaging over a fixed set
+of complete mask rows.
+
 [One changed bit and one product of acceptance probabilities](#one-changed-bit-and-one-product-of-acceptance-probabilities)
 uses just one pair of views that differ in a
 single fixed public mask bit.
@@ -20913,6 +20917,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Omitting complete mask rows from the stored key
+
+[ErasedRows.law](../FormalProof4FHE/LWE/GSWOneCircularErasedRowsAverage.lean)
+resamples a fixed set U of mask rows in all columns,
+keeping the responses. Conditional on a binary secret s,
+this preserves the law when s vanishes on U and yields
+the ideal score otherwise. The calculation works with
+any secret-dependent translation of the fresh sample.
+
+[ErasedRows.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularErasedRowsConditional.lean)
+shows that under Hard dimension it suffices to prove
+the original game for polynomial observers whose
+acceptance ignores those rows, provided 2^|U| is
+polynomially bounded. Public randomization of the
+secret before row averaging recovers the full centered
+gap to within the sampler error after scaling by 2^|U|.
+
+[ErasedRows.unconditional](../FormalProof4FHE/LWE/GSWOneCircularErasedRowsScale.lean)
+bounds the real versus zero gap for any such observer
+by 2^(−|U|), including observers with no size bound.
+This gives negligible advantage when that probability
+is negligible. The equivalence for logarithmically many
+omissions still requires a stronger estimate.
 
 ### One changed bit and one product of acceptance probabilities
 

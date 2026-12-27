@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Omitting complete mask rows from the stored key](GSWOneCircular.md#omitting-complete-mask-rows-from-the-stored-key)
+reduces the full game to observers omitting prescribed
+rows and quantifies the loss for that reduction.
+
 [One changed bit and one product of acceptance probabilities](GSWOneCircular.md#one-changed-bit-and-one-product-of-acceptance-probabilities)
 proves an exact equivalence involving one changed
 top bit of the first public mask.
