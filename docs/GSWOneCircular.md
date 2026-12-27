@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Report classes with variable numbers of completions](#report-classes-with-variable-numbers-of-completions)
+controls the small classes of an adaptive report even
+when some answers leave just one possible orientation.
+
 [Adaptive queries after a nonlinear change of coordinates](#adaptive-queries-after-a-nonlinear-change-of-coordinates)
 allows the reader to select a reversible encoding of the
 orientation bits and query almost all of the encoded bits.
@@ -20140,6 +20144,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Report classes with variable numbers of completions
+
+[AdaptiveCells.pass](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveCellsMoment.lean)
+uses the same random projection as the [injection estimate](#subset-sums-after-an-arbitrary-injective-encoding).
+Fix a set of at most 2ᵇ possible classes for each n-bit string s.
+The sets of classes can be different at every s. For each table T,
+let the response depend on a report with at most 2ᵛ values. Its
+class at s must be one of the choices for s. Random mixtures are
+also allowed. Let |G| = 2ᵍ and m = 2ʳ ≥ (16·2^(a+10))² with r > 0.
+The projection error is at most 2⁻ᵏ if there is a natural u with
+
+    g + v + u + k + 1 ≤ n,
+    b + m(2g+k+1) ≤ au.
+
+**Counting small classes.** Under uniform s, the average score
+can be computed by [averaging inside each class](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveCellsReports.lean).
+For each fixed T, fewer than 2ᵘ completions are available only
+on a fraction at most 2^(v+u−n) of inputs. After multiplying
+by |G| this costs at most 2^(−k−1). On all other classes, the
+conditional mean has the same moment bound as for an injection
+of u bits. Summing the moment over the possible classes at
+each s costs a factor of at most 2ᵇ.
+
+**Adaptive queries.** [AdaptiveCells.questions](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveCellsQueries.lean)
+applies this argument to any table of l Boolean functions of s.
+For a reader asking v ≤ l questions, complete every path to a set
+of v positions. Each class in the full l-bit answer space has
+2^(l−v) strings, so there are at most 2ᵛ classes even if the table
+cannot realize some of those strings. For fixed s each possible
+set of positions specifies one class in the original space.
+Thus the number of choices is at most binom(l,v) times the
+number of tables.
 
 ### Adaptive queries after a nonlinear change of coordinates
 

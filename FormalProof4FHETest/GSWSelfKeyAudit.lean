@@ -2563,6 +2563,9 @@ import FormalProof4FHE.LWE.GSWOneCircularExactMomentInjection
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCodingAccess
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCodingExchange
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCodingTransfer
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCellsMoment
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCellsQueries
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCellsReports
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16910,6 +16913,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.fix_response
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.pull
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCoding.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.inflate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.one_cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.restricted_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.pass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.same_label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.reconstruct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.fill_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.label_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.read_report
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.readable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.dominated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.questions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.density_part
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.average_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.small_cells
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.retained_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.report_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveCells.excess
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

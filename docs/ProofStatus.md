@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Report classes with variable numbers of completions](GSWOneCircular.md#report-classes-with-variable-numbers-of-completions)
+handles arbitrary report classes in the projected
+comparison, including classes whose sizes depend on the input.
+
 [Adaptive queries after a nonlinear change of coordinates](GSWOneCircular.md#adaptive-queries-after-a-nonlinear-change-of-coordinates)
 allows any reversible encoding of the orientation bits,
 chosen from an exponential family, followed by adaptive reads
