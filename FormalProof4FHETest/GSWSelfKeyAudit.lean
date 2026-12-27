@@ -2707,6 +2707,9 @@ import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsApproximation
 import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsLifting
 import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsObserver
 import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRelationNoiseAveraging
+import FormalProof4FHE.LWE.GSWOneCircularRelationNoiseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRelationNoiseStructure
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18199,6 +18202,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.measured
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.labeled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AffineRelations.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.maximize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.rotate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.prices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.single_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.coordinate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.symmetric
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.public_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.shape
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

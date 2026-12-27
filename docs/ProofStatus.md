@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Uniform shifts from the relations on a secret class](GSWOneCircular.md#uniform-shifts-from-the-relations-on-a-secret-class)
+proves the shifted game secure for unrestricted polynomial
+tests and identifies the gap to the original key.
+
 [Integer relations on arbitrary secret classes](GSWOneCircular.md#integer-relations-on-arbitrary-secret-classes)
 lifts additive observations on arbitrary secret classes and
 bounds the cost of rounding using the existing fresh errors.

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Uniform shifts from the relations on a secret class](#uniform-shifts-from-the-relations-on-a-secret-class)
+gives a comparison for every polynomial observer after a
+uniform shift. Each shift preserves every linear moment
+that is fixed on the chosen class.
+
 [Integer relations on arbitrary secret classes](#integer-relations-on-arbitrary-secret-classes)
 proves security of the original fresh key for tests determined
 by additive measurements that become affine within possibly
@@ -20417,6 +20422,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Uniform shifts from the relations on a secret class
+
+[RelationNoise.security](../FormalProof4FHE/LWE/GSWOneCircularRelationNoiseSecurity.lean)
+allows arbitrary polynomial-size observers under `Hard dims`
+and the same label budget as the next section. Each label
+selects any class C containing the sampled secret and a test.
+Write Q(s) for the original response signal. Add to the
+responses a uniform element of the group
+
+    { ∑ₜ zₜ Q(t) | t in C, zₜ integers, ∑ₜ zₜ (1,t) = 0 over the integers }.
+
+The [absolute acceptance gap](../FormalProof4FHE/LWE/GSWOneCircularRelationNoiseAveraging.lean)
+from the ordinary zero branch is negligible on average.
+The absolute value is taken separately at each secret, label
+and sampled shift. A further translation fixed by the label
+is allowed. In the proof, translating the group by the shift
+from the integer lift preserves the uniform law. One fixed
+element per label suffices to bound the resulting average.
+
+[The shape of every shift](../FormalProof4FHE/LWE/GSWOneCircularRelationNoiseStructure.lean)
+is determined by Z = ∑ₜ zₜ t tᵀ modulo q. This matrix is
+symmetric with zero diagonal. The shift changes only the
+response on each ordered pair i,j at level b by −2ᵇ Zᵢⱼ.
+All masks, public rows and direct terms are preserved.
+For every u such that tᵀu is constant on C, Zu = 0.
+For example, fixing the number of ones in each part of
+a partition preserves every row sum within every part.
+
+For any admissible fixed family of classes and label laws,
+`circular_iff` leaves one comparison. It asks whether the
+uniform shift changes the observer's mean acceptance on
+the genuine key by a negligible amount. The proof does
+not establish that comparison for general observers.
 
 ### Integer relations on arbitrary secret classes
 
