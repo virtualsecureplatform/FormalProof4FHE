@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Leaving the exterior of a set of positions unrestricted](GSWOneCircular.md#leaving-the-exterior-of-a-set-of-positions-unrestricted)
+allows all public and control data outside
+the selected internal products.
+
 [A label selecting the observer and the complete columns](GSWOneCircular.md#a-label-selecting-the-observer-and-the-complete-columns)
 bounds the error for adaptive column reports
 chosen after an arbitrary secret label.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Leaving the exterior of a set of positions unrestricted](#leaving-the-exterior-of-a-set-of-positions-unrestricted)
+uses the adaptive column condition only on
+high products internal to a set of secret positions.
+
 [A label selecting the observer and the complete columns](#a-label-selecting-the-observer-and-the-complete-columns)
 bounds the sum of squared errors across secrets
 before choosing the observer from a label.
@@ -20945,6 +20949,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Leaving the exterior of a set of positions unrestricted
+
+[InsideRows.security](../FormalProof4FHE/LWE/GSWOneCircularInsideRowsSecurity.lean)
+uses the original fresh game and `Hard dims` with
+dims bounded by the native dimension. Choose a set T
+of t secret positions. Fix arbitrary values for all
+columns except the off-diagonal products within T
+at levels from the cutoff upwards. In those remaining
+columns a plan can depend on the fixed data. Its
+unused row sets must have size h and lie in T.
+
+Put r = dims(atRoot k) and L = (n+1)^r. In addition
+to the size requirement of the
+[overlap comparison](#retaining-only-the-internal-upper-pairs-with-overlap-counts),
+the theorem asks that both terms below be at most
+2⁻ᵏ, with A from the
+[second moment](#a-label-selecting-the-observer-and-the-complete-columns).
+
+    M W L / 2ʰ
+    sqrt(4 L A / 2ᵗ)
+
+[InsideRows.independent](../FormalProof4FHE/LWE/GSWOneCircularInsideRowsLabels.lean)
+proves that revealing all exterior bits leaves a fixed
+set of internal bits uniform. Thus only the additional
+label is charged in the first term. In the second
+term the number of exterior strings cancels against
+the total number of secrets. The criterion still
+restricts access to the high internal products.
 
 ### A label selecting the observer and the complete columns
 
