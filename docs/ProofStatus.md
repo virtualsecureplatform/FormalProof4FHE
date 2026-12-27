@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Keeping a response summary fixed during a block average](GSWOneCircular.md#keeping-a-response-summary-fixed-during-a-block-average)
+bounds the block average even with a separate
+summary computed on the original responses.
+
 [Rare exceptions in the fresh and interval games](GSWOneCircular.md#rare-exceptions-in-the-fresh-and-interval-games)
 proves security with certificates on typical inputs
 for both reusable samplers.

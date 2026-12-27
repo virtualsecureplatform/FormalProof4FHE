@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Keeping a response summary fixed during a block average](#keeping-a-response-summary-fixed-during-a-block-average)
+allows a label of the original responses to remain
+available when a second copy is translated.
+
 [Rare exceptions in the fresh and interval games](#rare-exceptions-in-the-fresh-and-interval-games)
 allows the certificate condition to fail on inputs
 flagged with negligible probability in both games.
@@ -20794,6 +20798,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Keeping a response summary fixed during a block average
+
+[LabelledBlock.bounds](../FormalProof4FHE/LWE/GSWOneCircularLabelledBlockRows.lean)
+allows a block of size at least d(atRoot k) under
+Hard d for d at most dimension. For each fixed
+response b and fixed exterior secret, consider the
+centered reaction as a function of the mask after
+the internal upper shift. A polynomial number of
+possible reactions suffices. The bound is uniform
+over blocks and over observers with the stated
+conditional gate bound.
+
+[LabelledBlock.uniform_bound](../FormalProof4FHE/LWE/GSWOneCircularLabelledBlockAverages.lean)
+applies to a family of observers F(v). Given the
+real or zero key with mask A and response x, F(v)
+may use A, the free data of `FreshCertificates`,
+a short label K(x) and a second copy x+v. The
+label can be any function of the responses with
+polynomially many possible outputs. The family
+must obey one polynomial gate bound for every
+fixed offset. For each block, average v over the
+public pair translations in that block. Reindexing
+the multipliers removes the internal change on
+the second copy while preserving the first label.
+The resulting signed difference of the real and
+zero acceptance probabilities is uniformly small
+for every initial offset.
 
 ### Rare exceptions in the fresh and interval games
 
