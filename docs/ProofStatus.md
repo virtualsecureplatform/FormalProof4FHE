@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[How many shifts can have large advantage](GSWOneCircular.md#how-many-shifts-can-have-large-advantage)
+allows an arbitrary set of common translations and preserves
+the additive approximation error at the original point.
+
 [A common shift of the real and zero responses](GSWOneCircular.md#a-common-shift-of-the-real-and-zero-responses)
 combines the real and zero response profiles before measuring
 how many linearly independent translates remain.

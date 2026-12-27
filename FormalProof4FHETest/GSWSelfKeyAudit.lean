@@ -2641,6 +2641,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHintProfileEstimate
 import FormalProof4FHE.LWE.GSWOneCircularHintProfileSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCommonResponseEstimate
 import FormalProof4FHE.LWE.GSWOneCircularCommonResponseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularResponseSpreadDensity
+import FormalProof4FHE.LWE.GSWOneCircularResponseSpreadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17576,6 +17578,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.arithmetic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.integrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.norm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.nonempty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.shift_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.shifted_advantage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.maximizing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.small_near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.at_origin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.origin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.of_circular
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseSpread.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

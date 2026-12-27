@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[How many shifts can have large advantage](#how-many-shifts-can-have-large-advantage)
+bounds the frequency of large gaps for every observer and
+relates the original game to approximate agreement over sets of shifts.
+
 [A common shift of the real and zero responses](#a-common-shift-of-the-real-and-zero-responses)
 bounds the mean square of the signed gap by 2^(−n) and
 uses one real rank after all secrets are averaged together.
@@ -20303,6 +20307,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### How many shifts can have large advantage
+
+Let Y be the entire response space. Whenever 2k ≤ n, the
+[finite bound](../FormalProof4FHE/LWE/GSWOneCircularResponseSpreadDensity.lean)
+applies to any observer and any T ⊆ Y satisfying
+
+    |Y| ≤ 2^(n−2k) · |T|.
+
+The mean of |G(w)| on T is at most 2^(−k). In particular,
+the fraction of shifts with |G(w)| greater than 2^(−k)
+is strictly smaller than 2^(−n+2k). The argument also
+allows signed weights with uniform second moment at most
+2^(n−2k).
+
+If |G(0)| ≤ δ + |G(w)| throughout one such T,
+the original advantage is at most δ + 2^(−k). There is
+no cost for selecting T based on G. Theorem `origin`
+gives the asymptotic conclusion for negligible δ.
+
+[ResponseSpread.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularResponseSpreadSecurity.lean)
+characterizes full security by this agreement property
+at every u in place of zero, with one negligible allowance
+per polynomial observer. For necessity, hardwire a
+maximizing shift at each parameter using the polynomial
+addition circuit on the complete stored input. For
+sufficiency, use only the set for u = 0. The counting
+result alone does not provide these sets.
 
 ### A common shift of the real and zero responses
 
