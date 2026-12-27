@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[An averaging estimate for detecting queried pairs](GSWOneCircular.md#an-averaging-estimate-for-detecting-queried-pairs)
+bounds an accelerated averaging recurrence using a
+quadratic invariant on finite spaces.
+
 [A uniform set with protected pairs](GSWOneCircular.md#a-uniform-set-with-protected-pairs)
 averages over permutations to obtain a uniform set
 of positions and an exact circular-security criterion.

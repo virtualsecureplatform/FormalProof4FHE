@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An averaging estimate for detecting queried pairs](#an-averaging-estimate-for-detecting-queried-pairs)
+proves a Chebyshev estimate for approximating the
+absence of a queried pair by short walks.
+
 [A uniform set with protected pairs](#a-uniform-set-with-protected-pairs)
 allows a uniformly random set of ⌈3(k+1)/2⌉
 positions and identifies the remaining real-to-changed
@@ -20555,6 +20559,24 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An averaging estimate for detecting queried pairs
+
+[WalkFilter.small](../FormalProof4FHE/LWE/GSWOneCircularWalkFilterEstimate.lean)
+is a finite estimate for use in tests that choose pair
+columns adaptively. For a symmetric averaging operator T
+with E(Tf)² ≤ (1−3/m²) E f² on every real function f,
+the normalized output at length mj has magnitude at most
+2(mj+1)2^(−j). When T preserves constants the same output
+is exactly one.
+
+Write a = 1+1/m and S = (a+1/a)T/2. Start with the
+constant one, apply S once and then use the recurrence
+vₙ₊₂ = 2S vₙ₊₁ − vₙ. Divide the mean at length mj by
+(a^(mj)+a^(−mj))/2. The proof bounds the squared norm
+of vₙ by (n+1)² in the contraction case, using an invariant
+of two consecutive vectors. This estimate alone imposes
+no condition on a stored-key observer.
 
 ### A uniform set with protected pairs
 

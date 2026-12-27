@@ -2772,6 +2772,7 @@ import FormalProof4FHE.LWE.GSWOneCircularNativeMarksLinear
 import FormalProof4FHE.LWE.GSWOneCircularNativeMarksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformMarksPermutation
 import FormalProof4FHE.LWE.GSWOneCircularUniformMarksSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWalkFilterEstimate
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18823,6 +18824,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.advance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.preserved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.scalar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.recurrence
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.growth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.scale_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.scaled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
