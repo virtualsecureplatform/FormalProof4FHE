@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Many projection collisions with the opposite bit](GSWOneCircular.md#many-projection-collisions-with-the-opposite-bit)
+gives a high probability lower bound on the number of
+alternative keys with the opposite bit at a chosen pivot
+and exactly the same short projection.
+
 [Interleaved queries on growing groups of orientation bits](GSWOneCircular.md#interleaved-queries-on-growing-groups-of-orientation-bits)
 permits arbitrary Boolean predicates of a group of
 orientation bits. Groups grow with the security parameter,

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Many projection collisions with the opposite bit](#many-projection-collisions-with-the-opposite-bit)
+counts alternative binary keys in the same projection
+for each fixed original key and each prescribed pivot.
+
 [Interleaved queries on growing groups of orientation bits](#interleaved-queries-on-growing-groups-of-orientation-bits)
 allows nearly n questions on the orientations. Each
 question can be any predicate of any one group after
@@ -20158,6 +20162,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Many projection collisions with the opposite bit
+
+[ProjectionFibers.abundant](../FormalProof4FHE/LWE/GSWOneCircularProjectionFibersCount.lean)
+uses the native projection with g = `NativeAux.bits k`
+bits and binary secrets of length n. Fix any s and any pivot p
+before choosing the projection C uniformly. Except with
+probability at most 2⁻ᵏ there are at least 2^(n−g−2)
+different t satisfying
+
+    tₚ ≠ sₚ,      tᵀC = sᵀC.
+
+The condition g + k + 3 ≤ n holds eventually. The theorem
+`full_rate` shows that (g+2)/n tends to zero.
+
+For any set U of alternatives excluding s let Z count matches
+in U and write K = 2ᵍ. The orthogonal centered collision
+indicators give E[(K Z − |U|)²] ≤ K |U|. A count below
+|U|/(2K) costs at most 4K/|U| in probability. For the
+opposite bit, |U| = 2^(n−1). This is a statement about
+the projection in the proof experiment.
 
 ### Interleaved queries on growing groups of orientation bits
 

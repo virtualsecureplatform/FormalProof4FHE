@@ -2573,6 +2573,7 @@ import FormalProof4FHE.LWE.GSWOneCircularBoxReportsPrograms
 import FormalProof4FHE.LWE.GSWOneCircularBoxReportsRefinement
 import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesAccess
 import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularProjectionFibersCount
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17004,6 +17005,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.fit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.rectangular
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.variance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.scarce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.halves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.member
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.as_set
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.full_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionFibers.abundant
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
