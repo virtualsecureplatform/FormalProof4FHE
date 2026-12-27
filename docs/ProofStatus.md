@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A fresh GSW message within a linear number of flips](GSWOneCircular.md#a-fresh-gsw-message-within-a-linear-number-of-flips)
+bounds the fresh GSW gap after a sparse change of the control
+message and isolates the exact effect of that change.
+
 [Lists of control messages for each secret](GSWOneCircular.md#lists-of-control-messages-for-each-secret)
 derives stored GSW message security with a guessing bound
 and reduces the original game to high products within a block.

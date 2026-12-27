@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fresh GSW message within a linear number of flips](#a-fresh-gsw-message-within-a-linear-number-of-flips)
+allows the full candidate message and extra advice to be known
+after changing 11(k+1) random bits of the secret.
+
 [Lists of control messages for each secret](#lists-of-control-messages-for-each-secret)
 allows the observer to know the selected control message.
 Each secret can use a different list of candidates.
@@ -20376,6 +20380,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fresh GSW message within a linear number of flips
+
+[FreshSphere.all](../FormalProof4FHE/LWE/GSWOneCircularFreshSphereComparison.lean)
+uses `Hard PrecisionGates.twoWidths`. Let κ = k+1, n = 2κ⁵,
+h = 11κ and g = ⌊log₂ κ⌋. Draw a uniform n-bit secret s and
+choose t by flipping a uniform set of j coordinates, where
+
+    h ≤ j ≤ n − h.
+
+Give the observer t and up to (g − 70)κ bits of arbitrary extra
+advice depending on (s,t). Use this same information to select
+two control messages. Compare the stored fresh GSW views under s
+with those two messages, keeping every same-key public row.
+The mean absolute difference in acceptance probabilities,
+computed at fixed s and t and then averaged, is negligible for
+any common polynomial gate bound. The proof uses [a binomial
+coefficient estimate](../FormalProof4FHE/LWE/GSWOneCircularFreshSphereCount.lean)
+to pay for the extra advice.
+
+For example, `adjacent` takes t as the first message, zero as
+the second, j = h and an observer held fixed. The fraction of
+changed controls is 11/(2κ⁴). By `circular_iff`, the original
+goal is equivalent to showing that this change in the message
+has negligible effect on the mean acceptance probability for
+every polynomial observer. This comparison uses the original
+fresh sampler. It does not require the perturbed message to
+work as a bootstrapping key.
 
 ### Lists of control messages for each secret
 

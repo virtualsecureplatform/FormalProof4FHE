@@ -2682,6 +2682,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFreshEntropyProjection
 import FormalProof4FHE.LWE.GSWOneCircularFreshEntropySecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshLabelsEstimates
 import FormalProof4FHE.LWE.GSWOneCircularFreshLabelsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFreshSphereComparison
+import FormalProof4FHE.LWE.GSWOneCircularFreshSphereCount
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17959,6 +17961,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.remaining
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.iff_internal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.circular_iff_internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.size_tagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.avg_tagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.hints
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.adjacent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.flip_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.flip_inv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.choose_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.band
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.aux
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.places
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.exponent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshSphere.room
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
