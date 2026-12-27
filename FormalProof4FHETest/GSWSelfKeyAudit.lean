@@ -2583,6 +2583,7 @@ import FormalProof4FHE.LWE.GSWOneCircularZeroResponseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiberPlantCost
 import FormalProof4FHE.LWE.GSWOneCircularSameResponseRow
 import FormalProof4FHE.LWE.GSWOneCircularSameResponseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOrdinaryTestComparison
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17111,6 +17112,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SameResponse.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SameResponse.reduction
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SameResponse.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.zero_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.test_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.test_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.entered_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.free_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.free_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.real_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.reduction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryTest.of_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One projection condition on an ordinary zero test](GSWOneCircular.md#one-projection-condition-on-an-ordinary-zero-test)
+reduces the full fresh advantage to the change caused by
+forcing one projection equality on the ordinary zero test table.
+
 [Identical responses in both branches](GSWOneCircular.md#identical-responses-in-both-branches)
 reduces the full fresh comparison under native binary LWE
 to a change in one mask row. Every response agrees pointwise

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One projection condition on an ordinary zero test](#one-projection-condition-on-an-ordinary-zero-test)
+isolates the effect of conditioning the projection on
+a table defined entirely by ordinary zero samples.
+
 [Identical responses in both branches](#identical-responses-in-both-branches)
 strengthens the one-row reduction so the complete response
 vector is identical for each shared draw, with an ordinary
@@ -20187,6 +20191,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One projection condition on an ordinary zero test
+
+[OrdinaryTest.reduction](../FormalProof4FHE/LWE/GSWOneCircularOrdinaryTestComparison.lean)
+uses the acceptance table
+
+    T(t,A) = Eₑ Pr[D(store(A,tᵀA + e)) = true].
+
+Here e is the original full fresh error vector. Both
+experiments draw the same pair s,t from the class coupling
+and use the same row translation determined by s. Each
+evaluates T at the translated expanded mask. The only
+difference is whether the projection C is independent or
+conditioned on sᵀC = tᵀC.
+
+For the independent comparison the theorem `bound` permits
+an arbitrary mask translation chosen separately for each t.
+Add the corresponding linear response to the binary LWE
+batch. The uniform mask absorbs the translation exactly,
+and the compressed mask pays one fresh-error comparison.
+Maximizing the discrepancy over translations for each t
+also permits a correlated choice via s. The proof uses
+the uniform marginal of t. The conditioned comparison
+uses the common-response theorem.
+
+The error in the resulting advantage estimate is negligible
+under native binary LWE. This leaves a quantitative question
+about how sensitive the ordinary zero test is to conditioning
+one projection.
 
 ### Identical responses in both branches
 
