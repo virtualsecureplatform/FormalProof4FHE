@@ -2568,6 +2568,9 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCellsQueries
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveCellsReports
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveQuestionsAccess
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveQuestionsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBoxReportsParts
+import FormalProof4FHE.LWE.GSWOneCircularBoxReportsPrograms
+import FormalProof4FHE.LWE.GSWOneCircularBoxReportsRefinement
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16952,6 +16955,39 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveQuestions.long_count
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveQuestions.long_cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveQuestions.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.split_set
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.bucket_spec
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.encode_bucket
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.space_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.volume
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.fewer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.choose_free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.thin_inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.thin_volume
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.thin_replay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.keep_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.keep_space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.keep_full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.Tree.trace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.Tree.boxes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.Layout.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.Layout.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.alternatives_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.encoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.slice_mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.slice_replay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.slice_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.slice_menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.fiber_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.few_big
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.few_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.refine_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.replay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.refine_boxes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.precompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.pure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.dominated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.pass
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

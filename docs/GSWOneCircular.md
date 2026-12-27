@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive reports with rectangular answer classes](#adaptive-reports-with-rectangular-answer-classes)
+counts the classes of an adaptive report when each
+class is a product in a selected encoding.
+
 [Nearly n adaptive answers from a linear number of questions](#nearly-n-adaptive-answers-from-a-linear-number-of-questions)
 allows a fixed multiple of n arbitrary Boolean questions
 about the orientation bits, with almost n adaptive answers.
@@ -20149,6 +20153,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive reports with rectangular answer classes
+
+[BoxReports.pass](../FormalProof4FHE/LWE/GSWOneCircularBoxReportsRefinement.lean)
+is a finite bound for the random projection. Write E for an
+injective encoding of n bits into n words of at most w bits.
+Unused words may be fixed. Given the projection table, choose
+a report with at most 2ᵛ values. Each answer class must map
+onto a Cartesian product of subsets of the word alphabets.
+The encoding can vary from class to class within a family of
+Z encodings. The response can be a mixture of such strategies.
+
+**Refinement.** Assume v + wu + u ≤ n. A class with fewer
+than u nonconstant words has at most 2^(wu) members. Split
+these classes into singletons. This gives at most 2^(n−u)
+singletons in total. For every other class, choose u nonconstant
+words. [Partition their allowed values](../FormalProof4FHE/LWE/GSWOneCircularBoxReportsParts.lean)
+into pairs and triples and fix all other words. Each resulting
+class has at least 2ᵘ elements. There are at most 2^(n−u)
+such classes, too.
+
+At fixed input x a nonsingleton class is determined by its
+encoding, the u word positions and two alternatives per position
+besides the current value, with repetition allowed. Consequently
+the [report estimate](#report-classes-with-variable-numbers-of-completions)
+applies with n − u + 1 bits of report and at most
+1 + Z binom(n,u) 2^(2wu) possible classes per input. This still
+works after precomposing the report with any fixed map on n bits.
+
+**Adaptive questions.** [Tree.boxes](../FormalProof4FHE/LWE/GSWOneCircularBoxReportsPrograms.lean)
+proves that asking a predicate of one word at each step
+gives such a partition whenever the initial image is a product.
+Questions about different words may be interleaved. The
+predicate and the word can depend on every earlier answer.
+The same file implements layouts of disjoint groups of bits
+after an arbitrary reversible change of coordinates.
 
 ### Nearly n adaptive answers from a linear number of questions
 
