@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Two endpoint tests for a cyclic high bit](GSWOneCircular.md#two-endpoint-tests-for-a-cyclic-high-bit)
+establishes an elementary cyclic smoothing lemma for
+an arbitrary Boolean function of a high bit.
+
 [Smooth linear measurements chosen by the mask](GSWOneCircular.md#smooth-linear-measurements-chosen-by-the-mask)
 constructs polynomial covers for smooth measurements of
 all response words with arbitrary dependence on invariant data.

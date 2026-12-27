@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two endpoint tests for a cyclic high bit](#two-endpoint-tests-for-a-cyclic-high-bit)
+proves the smooth upper and lower tests for a cyclic high bit and
+bounds the gap on uniform input.
+
 [Smooth linear measurements chosen by the mask](#smooth-linear-measurements-chosen-by-the-mask)
 allows a fixed number of mask-selected additive measurements of
 all response words with polynomial smoothness along linked shifts.
@@ -20251,6 +20255,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two endpoint tests for a cyclic high bit
+
+[CyclicIntervals.sandwich](../FormalProof4FHE/LWE/GSWOneCircularCyclicIntervalsEnvelope.lean)
+takes an even modulus q and an integer 0 ≤ m ≤ q/2.
+For a uniform j from 0 through m, evaluate a Boolean function
+of the high bit at x+j−m and x+j. Their conjunction and
+disjunction give lower and upper acceptance rates for the
+same function at x. Equal endpoint bits imply that the bit
+is constant between them, including at wraparound.
+
+The two rates change by at most 1/(m+1) per residue step.
+Their gap averaged over uniform x is at most 2m/q, from
+the two boundary intervals of size m. These are scalar
+estimates for use with the mask-selected measurements.
 
 ### Smooth linear measurements chosen by the mask
 
