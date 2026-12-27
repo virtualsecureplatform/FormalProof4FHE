@@ -2779,6 +2779,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWalkLocalBound
 import FormalProof4FHE.LWE.GSWOneCircularPairRecordBound
 import FormalProof4FHE.LWE.GSWOneCircularRecordEnergyProbe
 import FormalProof4FHE.LWE.GSWOneCircularNativeRecordProbe
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveProjectionHybrid
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveProjectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18921,6 +18923,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.reading
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.record
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.probe_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.coefficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.translated_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.homogeneous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveProjection.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

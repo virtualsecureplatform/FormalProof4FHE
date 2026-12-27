@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Truncated decisions in both native games](GSWOneCircular.md#truncated-decisions-in-both-native-games)
+transfers the read estimate to both branches and
+charges the computational error before expanding the record.
+
 [Recording the GSW pair responses](GSWOneCircular.md#recording-the-gsw-pair-responses)
 identifies the genuine GSW view through recorded pair
 corrections and proves consistency of its adaptive decisions.

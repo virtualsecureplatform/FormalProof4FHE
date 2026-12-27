@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Truncated decisions in both native games](#truncated-decisions-in-both-native-games)
+compares the two native branches with the same
+filter on the inspected pairs. The LWE loss is outside
+the sum over possible records.
+
 [Recording the GSW pair responses](#recording-the-gsw-pair-responses)
 uses the exact native signal to apply the adaptive
 Walsh estimate. Masks, public rows, direct and diagonal
@@ -20582,6 +20587,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Truncated decisions in both native games
+
+[AdaptiveProjection.uniform](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveProjectionSecurity.lean)
+chooses a uniform set U of r positions and keeps the
+observer's decision only when at most d inspected pairs
+are internal to U. Apply this filter in both the real
+and the zero experiment. Let ε be a uniform bound for
+the usual fixed-secret projection comparison on these
+filtered observers. Write B for the finite record
+bound using the projection label. Then the mean absolute
+gap, taken at fixed secret and U, is at most
+
+    2 · FreshEntropy.loss(k) · (ε+B).
+
+For the real branch the earlier identity supplies
+exactly the selected changes. The zero branch uses a
+constant table as a function of the proposed record.
+In both cases the instability of the mask distribution
+is charged before [estimating the projected responses](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveProjectionHybrid.lean).
+Consequently only B contains the number of records.
+The theorem allows any disjoint embedding of the blocks
+and hence uniform U. Removing the filter still requires
+control of how many internal pairs the observer reads.
 
 ### Recording the GSW pair responses
 
