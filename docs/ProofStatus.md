@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive reads approaching the full pair count in the exponent](GSWOneCircular.md#adaptive-reads-approaching-the-full-pair-count-in-the-exponent)
+proves the interval comparison after unrestricted mask
+reads and adaptive reads of nearly n² pairs in the
+exponent.
+
 [Bounded sums computed from the stored key](GSWOneCircular.md#bounded-sums-computed-from-the-stored-key)
 allows the approximation error and the sum of
 magnitudes to be bounded on average over uniform masks.

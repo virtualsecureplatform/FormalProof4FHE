@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive reads approaching the full pair count in the exponent](#adaptive-reads-approaching-the-full-pair-count-in-the-exponent)
+allows all mask bits and relative responses followed by
+adaptive reads of O(k^(10−c)) pairs for any fixed c > 0.
+
 [Bounded sums computed from the stored key](#bounded-sums-computed-from-the-stored-key)
 checks the larger pair allowance on the observer
 itself, with supports and errors chosen for each mask.
@@ -20746,6 +20750,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive reads approaching the full pair count in the exponent
+
+[PairPaths.combined](../FormalProof4FHE/LWE/GSWOneCircularPairPathsSecurity.lean)
+uses `Hard dimension` with the reusable interval sampler.
+Use the same growing schedule a and the same range of r
+as in `PairMass`. All mask bits, all public rows and
+the following responses are available from the start.
+
+* Direct and diagonal entries and levels below W−h.
+* At level d ≥ W−h for an off-diagonal pair, the lowest
+  d+a+1 bits and every relative measurement of
+  `LocalLevels.Agrees`. These include differences between
+  orientations and scaled differences across levels.
+  In particular the top a+1 levels are complete.
+
+At most r additional pairs may be recorded at any input
+with nonzero acceptance. Each pair gives every level in
+both orientations. Changing other responses while preserving
+the initial data and those pairs must leave the record and
+the acceptance probability unchanged. This permits adaptive
+choice of the pairs. The alternative `RawReads` uses actual
+bits without the relative measurements. The theorem `coins`
+allows a distribution of readers at each mask. The mean
+probability of an exception over masks and private coins
+must be negligible.
+
+[The path decomposition](../FormalProof4FHE/LWE/GSWOneCircularPairPathsRecords.lean)
+assigns one term to each possible record. At any input
+at most one term is nonzero. Invariance for a nonzero
+value in either direction follows by negating all the
+random multipliers. The proof needs no circuit bound for
+computing the record. All polynomial bounds on the
+stored observer are allowed. The hypotheses still limit
+which pairs can be read on each path.
 
 ### Bounded sums computed from the stored key
 
