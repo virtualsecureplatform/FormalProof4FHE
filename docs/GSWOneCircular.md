@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Signed mixtures before the rank estimate](#signed-mixtures-before-the-rank-estimate)
+allows arbitrary finite signed combinations and charges the
+rank only after combining the translated tests.
+
 [Two directions at one prescribed mask row](#two-directions-at-one-prescribed-mask-row)
 uses the independent-key comparison to reduce the fresh game
 to two translation ranks at a single prescribed row.
@@ -20271,6 +20275,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Signed mixtures before the rank estimate
+
+[PairBlend.source](../FormalProof4FHE/LWE/GSWOneCircularPairBlendSecurity.lean)
+allows the source advantage against ideal to be represented
+by a signed combination of translated tests. The normalized
+weights have sum of absolute values one. The more general
+`original` permits a polynomial factor when bounding the
+source advantage by the combined gap.
+
+Each test can depend on the source and on an index selected
+from a menu after seeing the second secret. The observer
+sizes and the menu sizes have common bounds. There is no
+bound on the number of terms in the combination. The
+[linear identity](../FormalProof4FHE/LWE/GSWOneCircularPairBlendLinear.lean)
+moves the combination through conditioning and projection
+forcing. The [estimate](../FormalProof4FHE/LWE/GSWOneCircularPairBlendEstimate.lean)
+controls the absolute error by the weighted sum of absolute
+errors. The rank hypothesis on the resulting test allows
+cancellation among terms of individually large rank.
+
+In particular `from_shifts` accepts any finite probability
+mixture of translations satisfying b = sᵀB + Q(s) at the
+source. Each translation alone realizes the original fresh
+key. Security still needs a rank estimate for the averaged
+test, after fixing each second secret.
 
 ### Two directions at one prescribed mask row
 

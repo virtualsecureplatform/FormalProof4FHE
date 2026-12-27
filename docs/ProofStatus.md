@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Signed mixtures before the rank estimate](GSWOneCircular.md#signed-mixtures-before-the-rank-estimate)
+controls signed mixtures of translated tests with a single
+rank bound on the result.
+
 [Two directions at one prescribed mask row](GSWOneCircular.md#two-directions-at-one-prescribed-mask-row)
 allows a prescribed mask row and charges separately for two
 translation directions according to its secret bit.
