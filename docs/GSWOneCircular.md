@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Protected pairs in the full stored key](#protected-pairs-in-the-full-stored-key)
+keeps a graph of original pair responses even inside
+the changed set. The nearby key can select this graph.
+
 [An arbitrary sparse graph of table changes](#an-arbitrary-sparse-graph-of-table-changes)
 proves the bound for any fixed set of up to
 ⌊(k+1)/64⌋ b² / 6 positions when each block has
@@ -20546,6 +20550,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Protected pairs in the full stored key
+
+[NativeMarks.security](../FormalProof4FHE/LWE/GSWOneCircularNativeMarksSecurity.lean)
+assumes `Hard twoWidths`. Write κ = k+1. In any disjoint
+layout of r = ⌈6κ/l⌉ blocks of b = κˡ positions,
+pick one position independently per block, forming U.
+Draw s uniformly and set t to s flipped on U. Choose
+a graph G(t) on all n = 2κ⁵ secret positions with
+
+    6 |G(t)| ≤ ⌊κ/64⌋ b².
+
+Let σᵢ = 2sᵢ−1. In a fresh encryption of s under itself,
+add 2ᵃ σᵢ σⱼ to every level a response with distinct
+i,j in U whose unordered pair is outside G(t).
+[The column identities](../FormalProof4FHE/LWE/GSWOneCircularNativeMarksLinear.lean)
+keep the public, direct and diagonal columns, all pairs
+in G(t) and every pair with an endpoint outside U.
+All masks and fresh errors keep their original laws.
+
+The mean absolute acceptance gap from a fresh zero
+encryption is negligible for each polynomial gate budget.
+The stronger comparison lets the nearby key t, a chosen
+cover and up to κ⌊⌊log₂ κ⌋/16⌋ additional bits select
+the observer and offsets. For each protected pair the
+affine expression uses t flipped back on the cover.
+Other columns use t. Failure to find a cover costs at
+most 2^(−⌊κ/64⌋). At l = 4 this leaves changes inside
+a set of ⌈3κ/2⌉ positions. Security of the unchanged
+self encryption is still required.
 
 ### An arbitrary sparse graph of table changes
 

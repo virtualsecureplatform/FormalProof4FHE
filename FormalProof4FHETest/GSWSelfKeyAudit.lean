@@ -2768,6 +2768,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMarkedCellsCover
 import FormalProof4FHE.LWE.GSWOneCircularMarkedCellsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMarkMatchingCounting
 import FormalProof4FHE.LWE.GSWOneCircularMarkMatchingSecurity
+import FormalProof4FHE.LWE.GSWOneCircularNativeMarksLinear
+import FormalProof4FHE.LWE.GSWOneCircularNativeMarksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18787,6 +18789,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkMatching.limit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkMatching.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkMatching.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.fixed_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.fixed_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.fixed_diag
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.keep_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.inactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.direction_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.remove
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.exceptional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.graph
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.entropy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

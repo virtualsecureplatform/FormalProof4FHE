@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Protected pairs in the full stored key](GSWOneCircular.md#protected-pairs-in-the-full-stored-key)
+transfers the cover argument to fresh GSW with all
+public samples and allows graph selection by the nearby key.
+
 [An arbitrary sparse graph of table changes](GSWOneCircular.md#an-arbitrary-sparse-graph-of-table-changes)
 counts disjoint selected pairs and proves a uniform
 security bound for arbitrary sparse graphs of changes.
