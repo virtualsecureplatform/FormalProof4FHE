@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Bounding changes in a fully read row](GSWOneCircular.md#bounding-changes-in-a-fully-read-row)
+compares two bounds on the decision under mask shifts.
+Their mean gap is evaluated on a uniform stored key.
+
 [A separate unused mask row for each block](GSWOneCircular.md#a-separate-unused-mask-row-for-each-block)
 uses one designated mask row per block and proves
 that disjoint blocks fit the original parameters.

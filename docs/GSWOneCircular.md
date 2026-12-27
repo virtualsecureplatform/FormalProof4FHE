@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Bounding changes in a fully read row](#bounding-changes-in-a-fully-read-row)
+permits the decision to vary over the possible mask
+shifts when efficient lower and upper bounds have a
+small gap on an independent uniform input.
+
 [A separate unused mask row for each block](#a-separate-unused-mask-row-for-each-block)
 fixes a set of omitted bits touching at most one mask
 row in each column. Every polynomial observer that
@@ -20661,6 +20666,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Bounding changes in a fully read row
+
+[ShiftBounds.sparse](../FormalProof4FHE/LWE/GSWOneCircularShiftBoundsCandidates.lean)
+uses `Hard twoWidths`. Choose a block T of at least
+`twoWidths (atRoot k)` coordinates and at least
+`(Nat.log 2 k + 1)^2` candidate rows outside T. For
+each candidate p, bound the acceptance probability from
+below and above by polynomial circuits on the original
+input. They must work for every possible subset S of T
+when increasing the mask entry at p by the gadget weight
+in every high off-diagonal column internal to S. All
+other words stay fixed. This includes S empty. The same
+S determines the changes at both orders and all levels.
+
+The difference of the mean bounds on a uniform stored
+input must be negligible, uniformly over candidate rows.
+The observer may read every word. The existence of such
+bounds for an arbitrary polynomial observer remains open.
+
+[ShiftBounds.security](../FormalProof4FHE/LWE/GSWOneCircularShiftBoundsSecurity.lean)
+permits other allocations of the omitted response to
+mask entries. Each bounding test may use secret bits
+outside its own reserved subset of T. If the uniform
+gap is η and a single ordinary comparison costs δ,
+the finite bound is the lower-level penalty plus η
+plus four times δ. In the candidate case add the
+probability that all candidate bits are zero.
 
 ### A separate unused mask row for each block
 

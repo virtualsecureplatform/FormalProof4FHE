@@ -2807,6 +2807,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockCertificatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockSelectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockPivotsLayout
 import FormalProof4FHE.LWE.GSWOneCircularBlockPivotsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShiftBoundsCandidates
+import FormalProof4FHE.LWE.GSWOneCircularShiftBoundsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19205,6 +19207,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.cost_eval
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockPivots.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.anchor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.holds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.two_values
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.fallback
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.enclosed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.candidates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.interval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
