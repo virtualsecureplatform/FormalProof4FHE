@@ -2698,6 +2698,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedEntropySecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairedCouplingExamples
 import FormalProof4FHE.LWE.GSWOneCircularPairedCouplingMarginals
 import FormalProof4FHE.LWE.GSWOneCircularPairedCouplingReplacement
+import FormalProof4FHE.LWE.GSWOneCircularMiddleSphereCounting
+import FormalProof4FHE.LWE.GSWOneCircularMiddleSphereMessages
+import FormalProof4FHE.LWE.GSWOneCircularMiddleSphereSigned
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18124,6 +18127,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.to_independent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.maximize
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.back
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.transfer_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.shell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.inclusion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.incidence
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.middle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.complement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.opposite_sphere
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.layers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.fresh_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.prior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.radius_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.fits_radius
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.hints
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.direction_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.convert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.changed_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MiddleSphere.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

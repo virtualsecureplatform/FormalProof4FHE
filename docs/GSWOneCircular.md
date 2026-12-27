@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditioning the fresh key on a Hamming sphere](#conditioning-the-fresh-key-on-a-hamming-sphere)
+bounds the error for every fixed center, starting at about
+four times the parameter under the two-width assumption.
+It leaves a signed change on pairs inside that smaller set.
+
 [Two correlated binary keys on transposed masks](#two-correlated-binary-keys-on-transposed-masks)
 allows arbitrary dependence between two uniform binary keys
 on exact transposes. The translated version uses separate
@@ -20403,6 +20408,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditioning the fresh key on a Hamming sphere
+
+[MiddleSphere.prior](../FormalProof4FHE/LWE/GSWOneCircularMiddleSphereMessages.lean)
+fixes any binary center c. Take the secret uniformly at
+distance j from c. A label with polynomially many values
+can select the observer and two translations of the fresh
+batch before storage. The mean absolute acceptance gap is
+negligible when 2j and 2(n−j) are both at least the LWE
+dimension evaluated at `atRoot k`. This includes two GSW
+messages chosen from the label. In `hints`, draw a uniform
+secret and make a uniformly selected neighbor public instead.
+
+[The counting argument](../FormalProof4FHE/LWE/GSWOneCircularMiddleSphereCounting.lean)
+first takes j ≤ n/2. Choose a block of 2j bits uniformly
+and resample those bits independently. Conditioning on
+exactly j changes gives the uniform sphere. This costs at
+most n+1 in the nonnegative error estimate. For j > n/2
+use the complementary center. The binary LWE reduction
+is the one for uniform bits within an arbitrary block.
+
+[MiddleSphere.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularMiddleSphereSigned.lean)
+uses `Hard PrecisionGates.twoWidths`. Choose a uniform set
+U of h = (2(⌊√k⌋+1)+1)² coordinates. On the original
+fresh encryption of the secret, add
+
+    2^b (2sᵢ−1)(2sⱼ−1)
+
+to the body at gadget level b for each ordered pair of
+distinct indices i,j in U. Every mask, public row, direct
+term, diagonal and other pair stays unchanged. Here the
+signs are prescribed by the actual key. If c is s flipped
+on U, the change replaces sᵢsⱼ by cᵢsⱼ + sᵢcⱼ − cᵢcⱼ.
+The shifted experiment has negligible mean absolute gap
+from the zero key. The unresolved step is the signed
+change in the observer's average on the real key itself.
 
 ### Two correlated binary keys on transposed masks
 
