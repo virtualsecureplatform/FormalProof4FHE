@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A label selecting the observer and the complete columns](#a-label-selecting-the-observer-and-the-complete-columns)
+bounds the sum of squared errors across secrets
+before choosing the observer from a label.
+
 [Counting complete product columns in the stored key](#counting-complete-product-columns-in-the-stored-key)
 tests the adaptive access condition directly
 on the original stored key.
@@ -20941,6 +20945,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A label selecting the observer and the complete columns
+
+[ColumnEnergy.compare](../FormalProof4FHE/LWE/GSWOneCircularColumnEnergySelection.lean)
+allows an arbitrary label of the n-bit key with L
+possible values. Each value can supply a different
+observer and valid plan. The mean absolute gap from
+uniform, at any prescribed phase for each secret,
+is bounded by the low-bit error, the expected
+number of missed sets of rows under the chosen
+label, and
+
+    sqrt(4 L A / 2ⁿ).
+
+Write M for the number of columns, W for the word
+width, C for the number of allowed sets of at most d
+complete columns and R for one plus the number of
+sets of at most h rows. Then
+
+    A = C (M W R + 1) 8 · 2^((k+1)d) (1 + M W).
+
+The bound charges nothing for the size of the
+record type. The missed sets are still tested against
+the actual secret, which also supplies the label.
+
+[ColumnEnergy.retained_bound](../FormalProof4FHE/LWE/GSWOneCircularColumnEnergyMoments.lean)
+uses the second moment for additive measurements
+and the original fresh error on the retained columns.
+The sum of squares over all secrets costs at most
+8 · 2^((k+1)d) times acceptance on an independent
+uniform input. Summing those acceptances counts one
+column choice and one report per bit position.
 
 ### Counting complete product columns in the stored key
 

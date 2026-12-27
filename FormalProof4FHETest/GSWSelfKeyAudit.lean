@@ -2954,6 +2954,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSpareEventsProjection
 import FormalProof4FHE.LWE.GSWOneCircularSpareEventsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProductColumnsRecords
 import FormalProof4FHE.LWE.GSWOneCircularProductColumnsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularColumnEnergyMoments
+import FormalProof4FHE.LWE.GSWOneCircularColumnEnergySelection
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20544,6 +20546,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.of_subsets
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.trial_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.oscillation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.uniform_mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.mean_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.recenter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.retained_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.square_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.square_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.tally
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.mass_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.each
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.square_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.pair_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.square_overrun
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.witness
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnEnergy.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
