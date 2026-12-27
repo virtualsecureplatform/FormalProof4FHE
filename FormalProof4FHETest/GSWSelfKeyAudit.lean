@@ -2664,6 +2664,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGridRankParameters
 import FormalProof4FHE.LWE.GSWOneCircularGridRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRowColumnCoefficient
 import FormalProof4FHE.LWE.GSWOneCircularRowColumnEstimate
+import FormalProof4FHE.LWE.GSWOneCircularPivotalHybrid
+import FormalProof4FHE.LWE.GSWOneCircularPivotalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17774,6 +17776,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.unit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.via_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.disjoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.last
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.present
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.increment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.accumulate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.price_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.full_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.loss_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.responses
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.at_column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.at_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.elsewhere
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Pivotal.interactive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

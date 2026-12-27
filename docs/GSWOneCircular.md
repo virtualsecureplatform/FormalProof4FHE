@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A disjoint row and column in the original mask](#a-disjoint-row-and-column-in-the-original-mask)
+bounds communication between two disjoint subsets of
+mask entries with every response freely available.
+
 [A pivotal mask row and one column increment](#a-pivotal-mask-row-and-one-column-increment)
 uses a single row to hold a secret-dependent offset and
 one column to test its interaction with a mask digit.
@@ -20344,6 +20348,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A disjoint row and column in the original mask
+
+[Pivotal.interactive](../FormalProof4FHE/LWE/GSWOneCircularPivotalSecurity.lean)
+uses native binary LWE. It applies to the original real and zero
+laws, including every public row encrypted under the same key.
+Choose any order of the columns. For each high off-diagonal
+column c at pair (i,j) and gadget level b, choose p = i or p = j.
+Construct the following local matrix for every fixed base
+transcript and b ≤ l < width k.
+
+* One input s specifies the high quadratic offsets of all
+  **earlier** columns. Subtract those offsets from mask row p.
+* The other input x adds 2ˡ x to mask column c. Each entry of x
+  is a bit and addition is modular.
+* Evaluate the original stored observer on this transcript.
+  All responses are fixed. The changes have disjoint support.
+  Public, linear, diagonal and low-level columns stay fixed too.
+
+For each matrix allow a different two-party protocol with shared
+coins and a product of bounded local scores at each leaf.
+Both parties know the base transcript. If its mean output equals
+the acceptance probability, the following communication bound
+suffices, where n = dimension k and d = dimension (atRoot k).
+
+    n − d·⌈log₂(n+1)⌉ − 2k bits per path.
+
+This is n − o(n) by `full_rate`. Theorem `by_rank` allows
+real rank up to two raised to that exponent. Both results
+require a polynomial gate bound on the original observer.
+Nothing forces general polynomial observers to have this
+local communication bound.
+
+**Why either endpoint works.** Add the [high products in order](../FormalProof4FHE/LWE/GSWOneCircularPivotalHybrid.lean).
+When the next column changes, both endpoint bits are one.
+Reindexing the uniform masks transfers all earlier offsets
+to either endpoint row at once. The single-column estimate
+then applies. The proof sums the losses over columns and
+uses the existing low-level and affine comparisons.
 
 ### A pivotal mask row and one column increment
 

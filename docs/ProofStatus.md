@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A disjoint row and column in the original mask](GSWOneCircular.md#a-disjoint-row-and-column-in-the-original-mask)
+isolates the interaction between one row of earlier offsets
+and a single digit increment in a different column.
+
 [A pivotal mask row and one column increment](GSWOneCircular.md#a-pivotal-mask-row-and-one-column-increment)
 uses one mask row to handle the other offsets in a
 single-column comparison while the entire response stays fixed.
