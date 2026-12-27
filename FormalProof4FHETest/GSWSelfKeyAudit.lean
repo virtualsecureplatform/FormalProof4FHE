@@ -2578,6 +2578,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSharedErrorsInterval
 import FormalProof4FHE.LWE.GSWOneCircularSimultaneousKeysModel
 import FormalProof4FHE.LWE.GSWOneCircularSimultaneousKeysOpenings
 import FormalProof4FHE.LWE.GSWOneCircularOppositePlantProjection
+import FormalProof4FHE.LWE.GSWOneCircularZeroResponseCoupling
+import FormalProof4FHE.LWE.GSWOneCircularZeroResponseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17063,6 +17065,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.selected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.hide
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.hide_flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.eq_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.refresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.paid_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.stay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.source_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.zero_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.branches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.real_game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.zero_game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.reduction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.first_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

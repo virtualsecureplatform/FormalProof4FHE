@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fresh zero responses and a single translated mask row](#fresh-zero-responses-and-a-single-translated-mask-row)
+reduces the unrestricted fresh game under native binary LWE to
+one mask-row change. Both experiments generate fresh zero responses.
+
 [A coupling to a uniform second secret](#a-coupling-to-a-uniform-second-secret)
 bounds the cost of planting a collision with a
 uniform alternative secret whose pivot bit is opposite.
@@ -20174,6 +20178,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fresh zero responses and a single translated mask row
+
+[ZeroResponse.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularZeroResponseSecurity.lean)
+applies to any fixed choice of pivot p at each parameter,
+including the first row. The observer sees the complete
+stored transcript. Choose t uniformly and then s uniformly
+with sₚ ≠ tₚ. Condition the short projection C on sᵀC = tᵀC
+by filling one row. Expand the compressed mask A using the
+ordinary auxiliary coins. The two branches use
+
+    B₀ = A,    B₁ = A + rowMask p δ(s),
+    δ(s) = if sₚ then −signal(s) else signal(s).
+
+In each branch [the sampler](../FormalProof4FHE/LWE/GSWOneCircularZeroResponseCoupling.lean)
+draws the whole fresh error vector e independently and stores
+(Bᵤ, tᵀBᵤ + e). The second secret is uniform in both branches.
+The only change occurs before computing this ordinary zero
+response. All public columns remain in the table.
+
+`branches` allows tests chosen separately by the source
+secret for the first comparison and by the second secret for
+the second comparison. For each leg the statistical cost
+after the native binary LWE comparison is at most
+2⁻ᵏ + `HelperEntropy.charge k`. The first term pays for
+the projection and the second for the response. The proof
+does not use an enumeration of the opening set. For a
+single common test, `reduction` bounds the absolute change
+in advantage by a negligible function of the circuit budget.
+
+**Remaining obligation.** The source s determining the
+translated row participates in the condition on C. Neither
+the uniform marginal of t nor the fresh error law removes
+that dependence. `Secure first` is a target to prove.
 
 ### A coupling to a uniform second secret
 

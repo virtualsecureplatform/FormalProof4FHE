@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Fresh zero responses and a single translated mask row](GSWOneCircular.md#fresh-zero-responses-and-a-single-translated-mask-row)
+proves an equivalence with a one-row comparison under
+native binary LWE. Both branches sample the second secret uniformly
+and use the same genuine fresh response law.
+
 [A coupling to a uniform second secret](GSWOneCircular.md#a-coupling-to-a-uniform-second-secret)
 gives the exact second-secret marginal and a quantitative
 bound on conditioning the projection, even for short labels.
