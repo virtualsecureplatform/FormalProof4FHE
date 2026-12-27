@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Occasional long conversations about disjoint key data](#occasional-long-conversations-about-disjoint-key-data)
+charges the probability of exceeding a local
+communication bound on the joint comparison draw.
+
 [Averaged local estimates for the original stored key](#averaged-local-estimates-for-the-original-stored-key)
 transfers the local error under the sampled
 compressed experiment to the full fresh comparison.
@@ -20889,6 +20893,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Occasional long conversations about disjoint key data
+
+[SplitMean.Tail](../FormalProof4FHE/LWE/GSWOneCircularSplitMeanProtocol.lean)
+uses the same shared information as SplitKey. A public
+random choice selects a two-party protocol. Its mean
+output on compatible inputs must be the acceptance
+probability of the stored observer. Stop a conversation
+after |U|−r bits and return zero on unfinished paths.
+The pointwise error is bounded by the probability that
+the path was longer, since the outputs lie in [0,1].
+
+[SplitMean.overflows](../FormalProof4FHE/LWE/GSWOneCircularSplitMeanSecurity.lean)
+requires this probability to be negligible on average
+for each required comparison. The average includes the
+compressed draw at the sampled secret, the mask bits and
+the public coins. A uniform bound after averaging only
+the private mask bits also suffices. The error bound
+must work for each response offset. Theorem
+SplitMean.security also allows arbitrary approximating
+protocols with the same mean error. These are sufficient
+conditions on the original polynomial observer.
 
 ### Averaged local estimates for the original stored key
 

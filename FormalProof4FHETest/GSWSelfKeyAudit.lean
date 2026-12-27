@@ -2923,6 +2923,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLocalAverageApproximation
 import FormalProof4FHE.LWE.GSWOneCircularLocalAverageMean
 import FormalProof4FHE.LWE.GSWOneCircularMeanDigitLaw
 import FormalProof4FHE.LWE.GSWOneCircularMeanDigitSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSplitMeanProtocol
+import FormalProof4FHE.LWE.GSWOneCircularSplitMeanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20243,6 +20245,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MeanDigit.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.panel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.overflows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

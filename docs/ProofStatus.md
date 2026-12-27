@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Occasional long conversations about disjoint key data](GSWOneCircular.md#occasional-long-conversations-about-disjoint-key-data)
+permits long paths with negligible probability
+on the comparison inputs and public coins.
+
 [Averaged local estimates for the original stored key](GSWOneCircular.md#averaged-local-estimates-for-the-original-stored-key)
 charges the mean error once per digit comparison
 on the sampled compressed experiment.
