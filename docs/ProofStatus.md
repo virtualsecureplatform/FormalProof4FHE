@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Independent choices in disjoint blocks](GSWOneCircular.md#independent-choices-in-disjoint-blocks)
+proves the transfer for a product distribution with
+one secret position per block.
+
 [The original fresh key with a uniform sparse secret](GSWOneCircular.md#the-original-fresh-key-with-a-uniform-sparse-secret)
 proves sparse zero pseudorandomness and gives a
 sufficient uniform sparse instance of the original game.

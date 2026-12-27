@@ -2754,6 +2754,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSparseFlipCost
 import FormalProof4FHE.LWE.GSWOneCircularSparseFlipTransport
 import FormalProof4FHE.LWE.GSWOneCircularSparseBlankTransfer
 import FormalProof4FHE.LWE.GSWOneCircularSparseBlankUniform
+import FormalProof4FHE.LWE.GSWOneCircularBlockChoicePositions
+import FormalProof4FHE.LWE.GSWOneCircularBlockChoiceTransfer
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18655,6 +18657,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseBlank.exists_support
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseBlank.weight
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseBlank.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.volume
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.public_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.unused
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.margin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.groups
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.volume_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.slots_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.admissible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockChoice.zero
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

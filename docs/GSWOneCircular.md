@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Independent choices in disjoint blocks](#independent-choices-in-disjoint-blocks)
+reduces the original fresh game to independent symbol
+choices in disjoint blocks, with one active position
+per block and all unused bits fixed to zero.
+
 [The original fresh key with a uniform sparse secret](#the-original-fresh-key-with-a-uniform-sparse-secret)
 reduces full circular security to the identical fresh
 key game under a hidden support of size 2(k+1), with
@@ -20516,6 +20521,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Independent choices in disjoint blocks
+
+[BlockChoice.sufficient](../FormalProof4FHE/LWE/GSWOneCircularBlockChoiceTransfer.lean)
+lets the sparse key have independent symbols. Write
+κ = k+1, choose any integer l from 1 through 4, and
+use ⌈6κ/l⌉ blocks of κˡ positions. In each block choose
+one position uniformly and independently. Set its bit
+to one and all other bits to zero, including every bit
+outside the blocks. The theorem applies asymptotically.
+
+For l = 1 this uses just 6κ² positions in a key of
+length 2κ⁵. For l = 4 there are only ⌈3κ/2⌉ ones.
+The zero branch is proved pseudorandom under
+`Hard twoWidths`, even with κ⌊⌊log₂ κ⌋/4⌋ bits
+of advice. The fresh self-versus-zero comparison for
+any one of the four families suffices for the full
+goal. It remains open. The equivalent form
+`circular_iff` uses the randomized observers.
+
+[The row identities](../FormalProof4FHE/LWE/GSWOneCircularBlockChoicePositions.lean)
+show that the mask contribution to every response is
+the sum of its selected entries, one per block. At level
+d the direct control contributes 2ᵈ for its selected
+symbol. An ordered pair contributes −2ᵈ precisely when
+both symbols are selected. Different symbols in one
+block never contribute together. All same-key public
+rows retain their masks and errors.
 
 ### The original fresh key with a uniform sparse secret
 
