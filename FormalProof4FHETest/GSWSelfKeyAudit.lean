@@ -2662,6 +2662,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSourceRankSelection
 import FormalProof4FHE.LWE.GSWOneCircularGridRankComparison
 import FormalProof4FHE.LWE.GSWOneCircularGridRankParameters
 import FormalProof4FHE.LWE.GSWOneCircularGridRankSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRowColumnCoefficient
+import FormalProof4FHE.LWE.GSWOneCircularRowColumnEstimate
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17749,6 +17751,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.row
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.exact_slice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.probe_avg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.avg_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.table_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.arbitrary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.indexed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.model_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.continuity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.rate_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.sum_layers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.line_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.on_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.via_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowColumn.pivot
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

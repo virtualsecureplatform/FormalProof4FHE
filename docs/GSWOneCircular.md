@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A pivotal mask row and one column increment](#a-pivotal-mask-row-and-one-column-increment)
+uses a single row to hold a secret-dependent offset and
+one column to test its interaction with a mask digit.
+
 [Interaction with three fully visible levels](#interaction-with-three-fully-visible-levels)
 adds two-way communication about the remaining symmetric
 shifts after all masks and three whole levels are available.
@@ -20340,6 +20344,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A pivotal mask row and one column increment
+
+[RowColumn.pivot](../FormalProof4FHE/LWE/GSWOneCircularRowColumnEstimate.lean)
+compares two offsets at a single column c. For each secret s
+there is a common response offset f(s). The difference u(s)
+at c is either zero or the same fixed multiple of 2^b. Assume
+that sₚ = 1 whenever the difference is nonzero.
+
+For each base transcript X and digit b ≤ j < W form a matrix
+indexed by two binary strings s and x. Subtract f(s) from mask
+row p, then add 2^j x to mask column c. The entries are the
+observer's acceptance probabilities. This is modular addition,
+including possible carries. The responses, all other mask rows
+outside c and any common translation are fixed. If f(s) vanishes
+at c the two alterations have disjoint support.
+
+Suppose all these matrices have real rank at most r with
+
+    (n+1)^d r ≤ 2^(n−2k),    2k ≤ n.
+
+Here d is the projection dimension. If ε bounds the pointwise
+comparison to that projection, the mean absolute change of
+acceptance is at most 4W(ε + 2⁻ᵏ). A bound on the sum of
+squared diagonal Walsh coefficients also suffices.
+
+The [Walsh identity](../FormalProof4FHE/LWE/GSWOneCircularRowColumnCoefficient.lean)
+uses the genuine masks first. Only after this identity is the
+binary projection used to select a common base X. Each digit
+costs at most twice the projection error plus 2·2⁻ᵏ. Summing
+these costs compares the shifted and unshifted responses to
+the same average over multiples of 2^b.
 
 ### Interaction with three fully visible levels
 
