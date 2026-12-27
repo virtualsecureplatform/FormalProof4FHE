@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Pointwise certificates on the original fresh GSW key](#pointwise-certificates-on-the-original-fresh-gsw-key)
+proves fresh security under a certificate bound at
+each input, without a stable or efficient access record.
+
 [Transferring difference bounds through the stored key](#transferring-difference-bounds-through-the-stored-key)
 takes difference bounds on the observer with the mask
 fixed and averages them through the GSW experiment.
@@ -20774,6 +20778,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Pointwise certificates on the original fresh GSW key
+
+[FreshCertificates.combined](../FormalProof4FHE/LWE/GSWOneCircularFreshCertificatesSecurity.lean)
+uses Hard twoWidths, the original fresh sampler and
+its reusable correctness theorem. It includes the
+unrestricted degree-14 bound. For polynomial observers
+of any degree it also gives security if every input
+admits a fractional certificate of total weight at
+most ⌊(k+1)^8 / (324 band k)⌋ after the free data.
+The theorem `security` accepts any dimension in
+`BlockChance.Range`, and `coins` allows mixtures
+with negligible mean approximation error.
+
+[FreshCertificates.admits](../FormalProof4FHE/LWE/GSWOneCircularFreshCertificatesView.lean)
+verifies the free data directly. They include the
+entire mask and the output of `NativeHints.expose`
+on all positions. This preserves the public, direct,
+diagonal and lower responses, the low part of one
+reference per unordered pair, and relative responses
+at every upper level. One extra reference determines
+the entire pair in both orientations.
+
+For the ordinary certificate in `reads`, every input
+can choose a different set of pairs. Any other input
+with the same free data and the same responses on
+those pairs must have the same acceptance probability.
+Its certificate may be different. The theorem does
+not assert such certificates for all polynomial
+observers.
 
 ### Transferring difference bounds through the stored key
 

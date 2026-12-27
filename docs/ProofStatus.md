@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Pointwise certificates on the original fresh GSW key](GSWOneCircular.md#pointwise-certificates-on-the-original-fresh-gsw-key)
+applies the fractional certificate estimate to the
+full fresh GSW key with its same-key public rows.
+
 [Transferring difference bounds through the stored key](GSWOneCircular.md#transferring-difference-bounds-through-the-stored-key)
 applies the fresh comparison to signed sums whose
 pair sets and error allowances can depend on the mask.
