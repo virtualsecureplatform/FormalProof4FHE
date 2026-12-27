@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Independent residue words for the upper changes](#independent-residue-words-for-the-upper-changes)
+identifies each independent coordinate of an upper grid
+change and counts the random bits needed for a uniform draw.
+
 [Exact shifts from higher seed moments](#exact-shifts-from-higher-seed-moments)
 constructs an integer relation for every table of higher
 seed moments, giving a converse to the expansion formula.
@@ -20447,6 +20451,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Independent residue words for the upper changes
+
+For a tuple length r ≥ 2 and t seed bits write
+D = width k − cutoff k. A table of higher moments
+defines an upper response change as described below.
+[GridPrecision.complete](../FormalProof4FHE/LWE/GSWOneCircularGridPrecisionCoordinates.lean)
+shows that two tables give the same change exactly when
+their entries for every j-element subset, r < j ≤ 2r,
+agree modulo 2^max(0,D−j+2).
+
+The first active level determines every larger level. For
+each support U of size at most 2r a pair of that support
+exists. Removing the known sign at this pair gives the
+sum of scaled moments over subsets of U. [Induction on
+the size of U](../FormalProof4FHE/LWE/GSWOneCircularGridPrecisionResidues.lean)
+recovers each scaled moment by subtracting all proper
+subsets. The proof handles the case of a coefficient that
+vanishes entirely at the given modulus.
+
+The additive equivalence `parameters` gives a uniform
+shift from independent uniform words. [The exact count](../FormalProof4FHE/LWE/GSWOneCircularGridPrecisionCardinality.lean)
+for r = 4 is the following number of bits, with each
+difference truncated at zero.
+
+    binom(t,5)·(D−3) + binom(t,6)·(D−4)
+    + binom(t,7)·(D−5) + binom(t,8)·(D−6)
+
+This counts the group at one fixed translation. The
+translation can affect the signs of the group elements.
 
 ### Exact shifts from higher seed moments
 

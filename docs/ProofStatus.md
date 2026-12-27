@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Independent residue words for the upper changes](GSWOneCircular.md#independent-residue-words-for-the-upper-changes)
+proves an additive equivalence with independent words of
+explicit lengths indexed by the seed subsets.
+
 [Exact shifts from higher seed moments](GSWOneCircular.md#exact-shifts-from-higher-seed-moments)
 characterizes the full group of grid shifts by freely
 prescribed integer moments on the larger subsets.

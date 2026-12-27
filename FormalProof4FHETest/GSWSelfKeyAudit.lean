@@ -2726,6 +2726,9 @@ import FormalProof4FHE.LWE.GSWOneCircularGridExposurePairs
 import FormalProof4FHE.LWE.GSWOneCircularGridExposureSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGridLiftChanges
 import FormalProof4FHE.LWE.GSWOneCircularGridLiftInterpolation
+import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionCardinality
+import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionCoordinates
+import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionResidues
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18357,6 +18360,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.on_bit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.criterion
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.realized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.count_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.words_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.four
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.exact_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.coordinates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.canonical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.sum_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.draw_residues
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.bijective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.additive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.dyadic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.square_sign
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.remove_sign
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.subsets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.row_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.entry_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.sums_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
