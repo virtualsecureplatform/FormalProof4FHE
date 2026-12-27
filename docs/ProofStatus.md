@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[An exact bound for biased Hamming levels](GSWOneCircular.md#an-exact-bound-for-biased-hamming-levels)
+removes a factor of two per row from a counting estimate
+for adaptive disclosure.
+
 [Unrestricted report counts for actual marker bits](GSWOneCircular.md#unrestricted-report-counts-for-actual-marker-bits)
 removes the report count condition for actual markers with
 a larger, still vanishing, unread fraction.

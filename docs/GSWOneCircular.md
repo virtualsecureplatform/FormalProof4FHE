@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An exact bound for biased Hamming levels](#an-exact-bound-for-biased-hamming-levels)
+bounds each weighted Hamming level by one, eliminating
+a factor of two that would accumulate at every row.
+
 [Unrestricted report counts for actual marker bits](#unrestricted-report-counts-for-actual-marker-bits)
 permits any number of unread lists on the released GSW
 key. Polynomial circuits deciding membership in the list
@@ -20126,6 +20130,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An exact bound for biased Hamming levels
+
+[LevelExact.level](../FormalProof4FHE/LWE/GSWOneCircularLevelExactBound.lean)
+takes m independent bits with laws pᵢ. Let a be a natural
+number with m ≥ (16·2^(a+10))² and put δ = a/m. At every
+fixed Hamming weight c,
+
+    ∑_{|x|=c} ∏ᵢ pᵢ(xᵢ)^(1−δ) ≤ 1.
+
+Point masses attain equality. The [previous bound](#a-sharper-bound-for-biased-hamming-levels)
+of two applies at smaller moment sizes. When counting arrays
+with a prescribed weight in each of n rows, reducing the bound
+to one saves a factor of 2ⁿ.
+
+**Parity.** Write tᵢ for the smaller of the two probabilities
+at coordinate i and S for their sum. The [parity estimate](../FormalProof4FHE/LWE/GSWOneCircularLevelExactParityBound.lean)
+bounds twice the weight of the level by the product of the
+sums of the two powered probabilities plus the product of the
+absolute differences. If S ≤ 1/65536, put T = ∑ᵢ tᵢ^(1−δ).
+Concavity gives T² ≤ S/4. The two products are at most
+exp(−S/2+T) and exp(−S/2−T), whose sum is at most two.
+
+**Concentration.** For larger S normalize the two powered
+probabilities at each coordinate. The product of normalizing
+factors is at most 1 + √S/2048. For the probability P of
+the level under this normalized law, parity gives
+2P ≤ 1 + exp(−S). Combining this with √S P ≤ 2 yields
+(1 + √S/2048)P ≤ 1. This is a counting lemma. The full
+stored-key security claim remains open.
 
 ### Unrestricted report counts for actual marker bits
 
