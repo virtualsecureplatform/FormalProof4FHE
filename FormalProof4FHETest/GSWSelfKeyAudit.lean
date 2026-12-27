@@ -2553,6 +2553,9 @@ import FormalProof4FHE.LWE.GSWOneCircularActiveShiftAffine
 import FormalProof4FHE.LWE.GSWOneCircularActiveShiftComparison
 import FormalProof4FHE.LWE.GSWOneCircularActiveShiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularActiveShiftSupport
+import FormalProof4FHE.LWE.GSWOneCircularActiveMarkersGates
+import FormalProof4FHE.LWE.GSWOneCircularActiveMarkersReports
+import FormalProof4FHE.LWE.GSWOneCircularActiveMarkersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16816,6 +16819,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.gate_value
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.gate_stable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.gate_support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.map_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.low_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.fixed_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.by_column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.charge_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.dynamic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.reader_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.test_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.constant_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.marked_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.marked_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.checks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.count_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.from_membership
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.raw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveMarkers.adaptive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

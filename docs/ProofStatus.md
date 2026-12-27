@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Unrestricted report counts for actual marker bits](GSWOneCircular.md#unrestricted-report-counts-for-actual-marker-bits)
+removes the report count condition for actual markers with
+a larger, still vanishing, unread fraction.
+
 [Adaptive shift requests without counting reports](GSWOneCircular.md#adaptive-shift-requests-without-counting-reports)
 allows any number of reports if a threshold test on the
 reported positions has polynomial-size circuits.

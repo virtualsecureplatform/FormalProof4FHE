@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Unrestricted report counts for actual marker bits](#unrestricted-report-counts-for-actual-marker-bits)
+permits any number of unread lists on the released GSW
+key. Polynomial circuits deciding membership in the list
+suffice under native binary LWE.
+
 [Adaptive shift requests without counting reports](#adaptive-shift-requests-without-counting-reports)
 removes the bound on the number of possible reports under
 native binary LWE. The tradeoff is a larger but still
@@ -20121,6 +20126,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Unrestricted report counts for actual marker bits
+
+[ActiveMarkers.adaptive](../FormalProof4FHE/LWE/GSWOneCircularActiveMarkersSecurity.lean)
+uses `Hard dimension` for the original joint fresh key. Give
+a reader the complete release for n−1 owners with markers in
+the last mask row. All responses and public rows are available
+in place. The reader may request marker bits after seeing
+these data, leaving h = 3(`NativeMoment.reserve k` + k) unread.
+For any fixed c eventually ch ≤ n−1.
+
+**What can depend on the batch.** The unread positions and
+the result can depend on the entire release and on the
+marker bits read. At fixed release, varying the reported
+unread bits must keep the report and acceptance probability
+fixed. Membership in the unread set and the original observer
+require polynomial circuits. The number of possible
+reports across releases is unrestricted. The [linear unread
+count](#adaptive-access-to-the-actual-marker-bits) theorem
+allows fewer unread bits with a polynomial average report
+count and a different binary LWE dimension.
+
+**Circuit implementation.** Each marker is the low bit of a
+mask entry. For a fixed target vector and exterior secret bit,
+the [map on stored keys](../FormalProof4FHE/LWE/GSWOneCircularActiveMarkersGates.lean)
+clears the current markers, installs the target bits and
+applies the mask shifts and body correction. Each output bit
+uses at most one current marker to choose between two fixed
+translations. For every fixed input the whole family of outputs
+consists of completions of a single release. This preserves the
+reader condition. The [report circuit](../FormalProof4FHE/LWE/GSWOneCircularActiveMarkersReports.lean)
+counts the unread positions in a fixed subset using membership
+indicators. Applying the active-position comparison gives
+negligible real versus zero advantage and reusable correctness.
+The case of arbitrary access to every marker remains open.
 
 ### Adaptive shift requests without counting reports
 
