@@ -2575,6 +2575,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesAccess
 import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectionFibersCount
 import FormalProof4FHE.LWE.GSWOneCircularSharedErrorsInterval
+import FormalProof4FHE.LWE.GSWOneCircularSimultaneousKeysModel
+import FormalProof4FHE.LWE.GSWOneCircularSimultaneousKeysOpenings
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17026,6 +17028,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.simultaneous
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.native_room
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedErrors.all_shifts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.bound_seeds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.draw_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.expand_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.residual_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.numerous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.default_many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.model_support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.actual_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.simulated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.add_source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.translated_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.valid_of
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.ordinary_of
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.realize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.realize_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.common
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

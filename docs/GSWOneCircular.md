@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A full stored key with simultaneous zero openings](#a-full-stored-key-with-simultaneous-zero-openings)
+gives a computational model for the full fresh stored
+key in which each output has exponentially many zero openings.
+
 [A common noise event for all candidate secrets](#a-common-noise-event-for-all-candidate-secrets)
 bounds the probability that any allowed displacement
 leaves the fresh error support.
@@ -20166,6 +20170,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A full stored key with simultaneous zero openings
+
+[SimultaneousKeys.simulated](../FormalProof4FHE/LWE/GSWOneCircularSimultaneousKeysModel.lean)
+starts from native binary LWE. For each secret s choose
+a pivot p and a randomized polynomial-size observer Dₛ.
+The mean over uniform s of the absolute acceptance gap
+between the fresh stored key at s and `model` at (s,p)
+is negligible. The size bound is common to all observers.
+
+By `model_support`, every output has positive probability
+in the actual fresh key experiment at s. The *same* stored
+output also has positive probability in the ordinary fresh
+zero experiment for each of at least 2^(n−g−2) other secrets.
+All these secrets differ from s at p. The count includes a
+single choice of secret for the entire table of controls
+and same-key public rows.
+
+[The translation](../FormalProof4FHE/LWE/GSWOneCircularSimultaneousKeysOpenings.lean)
+moves one mask row by δ, the joint signal if sₚ = 0 and its
+negative otherwise. It moves the response by (1−sₚ)δ. At s
+this adds exactly the joint signal to the phase. At every t
+with tₚ ≠ sₚ it adds zero. Reindexing the uniform mask proves
+the source law exactly. Under compression a common projection
+makes the noiseless part identical for s and t. The two endpoint
+tests then provide valid errors for all of them at once.
+
+The unrepaired experiment `joint` fails this support guarantee
+with probability at most 2⁻ᵏ + 2·`HelperEntropy.charge k` for
+each s. The proof distribution replaces exceptional outputs
+by a fixed valid opening. This replacement need not be efficient.
+Support alone leaves the distribution of the masks and the
+sampling weights of the openings unresolved.
 
 ### A common noise event for all candidate secrets
 
