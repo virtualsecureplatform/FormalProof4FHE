@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Packing the key with blocks that share no pair](#packing-the-key-with-blocks-that-share-no-pair)
+constructs a large family of blocks so that any one
+pair occurs in at most one of them.
+
 [Uniform comparison over all other response offsets](#uniform-comparison-over-all-other-response-offsets)
 proves one bound for every nonempty list of randomized
 blocks, including overlapping blocks, with an unrestricted
@@ -20718,6 +20722,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Packing the key with blocks that share no pair
+
+[PairPacking.design](../FormalProof4FHE/LWE/GSWOneCircularPairPackingSupport.lean)
+uses the block size m = dimension(j) of the local comparison.
+Let n be the full key length and let r satisfy rᵇ k ≤ nᵇ
+eventually for some fixed positive integer b. Put
+h = (⌊log₂ k⌋+1)² and q = hr. For all sufficiently large
+indices there is a family of q² blocks of size m with no
+pair of distinct positions occurring twice. The same
+uniform comparison applies to every block.
+
+[The construction](../FormalProof4FHE/LWE/GSWOneCircularPairPackingLines.lean)
+uses integer lines y = u + vx on m successive positions,
+with u,v in [0,q). The rectangle of height q(m+1)
+fits in the full key eventually. Distinct lines meet
+in at most one point.
+
+A term supported on pairs V stays fixed under any allowed
+shift in a block containing no pair from V. The lemma
+`count` bounds the number of block averages changing
+such a term by |V|. The condition permits arbitrary
+measurements invariant under these shifts.
 
 ### Uniform comparison over all other response offsets
 

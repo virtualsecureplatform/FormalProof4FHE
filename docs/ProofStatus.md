@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Packing the key with blocks that share no pair](GSWOneCircular.md#packing-the-key-with-blocks-that-share-no-pair)
+counts how many separate block averages can change
+a term involving a prescribed set of pairs.
+
 [Uniform comparison over all other response offsets](GSWOneCircular.md#uniform-comparison-over-all-other-response-offsets)
 applies one negligible error to arbitrary response offsets
 and every nonempty collection of randomized blocks.
