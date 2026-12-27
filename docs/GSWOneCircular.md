@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive questions with the responses already visible](#adaptive-questions-with-the-responses-already-visible)
+allows all responses and exterior mask entries
+to select a decision tree for the remaining entries.
+
 [Fixing all responses before the group tests](#fixing-all-responses-before-the-group-tests)
 uses a mask row to let every response be
 fixed before evaluating an expansion.
@@ -20981,6 +20985,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive questions with the responses already visible
+
+[VisibleBodies.security](../FormalProof4FHE/LWE/GSWOneCircularVisibleBodiesSecurity.lean)
+applies to polynomial observers of the entire original
+fresh key. Choose t secret positions T. Give away all
+responses, the masks of all public and external columns
+and all mask entries outside T. Only mask entries inside
+T on high internal products have an answer limit.
+
+[Access](../FormalProof4FHE/LWE/GSWOneCircularVisibleBodiesConditions.lean)
+lets all the given data determine the entire discussion,
+including the partition into groups of columns. Allow
+m ≤ 2ᵏ disjoint groups of size at most d, each answering
+at most b Boolean questions on a path. Let n be the
+secret length and r the binary LWE dimension at the
+smaller index. The limit is
+
+    r ceil(log₂(n+1)) + b + (k+1)d + 4k + 5 ≤ t.
+
+The proof uses the
+[exchange of mask and response](#fixing-all-responses-before-the-group-tests)
+after fixing the columns outside the internal comparison.
+The term involving r accounts for the count vector.
+Theorem `statistical` gives an unconditional variant
+with r = 0 and the same limit for T across all columns.
+Neither result establishes that arbitrary polynomial
+observers satisfy the discussion bound.
 
 ### Fixing all responses before the group tests
 
