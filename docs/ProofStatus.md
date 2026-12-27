@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[The original fresh key with a uniform sparse secret](GSWOneCircular.md#the-original-fresh-key-with-a-uniform-sparse-secret)
+proves sparse zero pseudorandomness and gives a
+sufficient uniform sparse instance of the original game.
+
 [Public randomization of a fixed fresh key](GSWOneCircular.md#public-randomization-of-a-fixed-fresh-key)
 uses public bit flips to compare any fixed fresh
 self-encryption with the uniform-secret average.

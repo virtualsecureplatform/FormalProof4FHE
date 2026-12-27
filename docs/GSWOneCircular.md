@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The original fresh key with a uniform sparse secret](#the-original-fresh-key-with-a-uniform-sparse-secret)
+reduces full circular security to the identical fresh
+key game under a hidden support of size 2(k+1), with
+no extra input for the observer.
+
 [Public randomization of a fixed fresh key](#public-randomization-of-a-fixed-fresh-key)
 bounds the effect of a public random bit flip for each
 fixed self-encrypting key and constructs the corresponding
@@ -20511,6 +20516,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The original fresh key with a uniform sparse secret
+
+[SparseBlank.of_sparse](../FormalProof4FHE/LWE/GSWOneCircularSparseBlankTransfer.lean)
+assumes `Hard twoWidths` and reduces the original goal
+to the following sufficient statement.
+
+* Choose a uniform support of size 2(k+1) out of
+  n = 2(k+1)⁵ positions and let x be its indicator.
+* Draw the original fresh stored key under x, with all
+  public rows under the same x. Compare encrypting x
+  with encrypting the all-zero message.
+* Give the stored key alone to a polynomial observer.
+  Average the signed difference over the hidden support
+  before taking the absolute value.
+
+The sufficient statement is open. The equivalent form
+`circular_iff` only requires testing this sparse game
+with the public randomized transformation followed by
+an arbitrary polynomial observer. The theorem `all`
+also works with any injective family of supports that
+meets the projected-count volume bound.
+
+[SparseBlank.weight](../FormalProof4FHE/LWE/GSWOneCircularSparseBlankUniform.lean)
+proves the sparse zero branch indistinguishable from
+uniform under binary-secret LWE alone, uniformly from
+weight 2(k+1) to n/2. Even 2(k+1)⌊log₂(k+1)⌋ bits
+of advice about the support may select the observer.
+The bound controls the average absolute gap at each
+fixed secret. A zero-preserving public flip brings the
+sample into the earlier projected-count argument.
+The transfer uses this result for the randomized
+observer and the fixed-key estimate for its real score.
 
 ### Public randomization of a fixed fresh key
 
