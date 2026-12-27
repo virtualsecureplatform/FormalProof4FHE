@@ -2714,6 +2714,9 @@ import FormalProof4FHE.LWE.GSWOneCircularClassRankBounds
 import FormalProof4FHE.LWE.GSWOneCircularClassRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularClassRankSignal
 import FormalProof4FHE.LWE.GSWOneCircularClassRankWeighted
+import FormalProof4FHE.LWE.GSWOneCircularGridMomentsCharacters
+import FormalProof4FHE.LWE.GSWOneCircularGridMomentsExpansion
+import FormalProof4FHE.LWE.GSWOneCircularGridMomentsLeading
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18247,6 +18250,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.selected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.approximate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.replace_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.xor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.realize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.scale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.integrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.sign_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.polar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.length_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.card_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.interaction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.pair_character
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.invert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.low_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.expand_high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.affine_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.sign_free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.cast
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.all_pairs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.congruent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridMoments.leading
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

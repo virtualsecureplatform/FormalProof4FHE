@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Integer relations on a translated parity grid](GSWOneCircular.md#integer-relations-on-a-translated-parity-grid)
+identifies the moments of a translated parity grid and
+proves a common formula for the first unresolved digit.
+
 [Local ranks on secret classes](GSWOneCircular.md#local-ranks-on-secret-classes)
 bounds the original advantage when local ranks and
 conditional collision probabilities have a small weighted sum.

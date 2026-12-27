@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Integer relations on a translated parity grid](#integer-relations-on-a-translated-parity-grid)
+expresses every pair shift through a common family of seed
+moments. At the first unresolved digit only one bit per
+subset of size r+1 remains.
+
 [Local ranks on secret classes](#local-ranks-on-secret-classes)
 bounds the original game by a sum of matrix ranks, one per
 class. Only changes from integer relations in that class
@@ -20427,6 +20432,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Integer relations on a translated parity grid
+
+[GridMoments.all_pairs](../FormalProof4FHE/LWE/GSWOneCircularGridMomentsExpansion.lean)
+works on one translated parity grid of tuple length r ≥ 1.
+Write l for its translation. Each grid coordinate is the
+parity of a list of at most r seed bits, XORed with its
+translation bit. For i,j write S for the set of seed
+indices occurring an odd number of times in the two
+concatenated lists. An integer relation z on the class
+defines M(T) = ∑ₛ zₛ ∏ₕ∈T xₕ(s), with x(s) the seed.
+
+[The character calculation](../FormalProof4FHE/LWE/GSWOneCircularGridMomentsCharacters.lean)
+gives zero for every M(T) with |T| ≤ r. In the matrix of
+pair shifts the i,j entry is the following integer reduced
+modulo q.
+
+    (−1)^(lᵢ XOR lⱼ) ∑_{T ⊆ S, |T| > r} (−2)^(|T|−2) M(T)
+
+Pairs with |S| ≤ r are unchanged at every level. Other
+pairs with the same S have the same coefficient up to the
+displayed sign. The proof cancels 4 over the integers
+before reducing into the power-of-two residue ring.
+
+[GridMoments.leading](../FormalProof4FHE/LWE/GSWOneCircularGridMomentsLeading.lean)
+reduces this formula modulo 2ʳ. The sign disappears and
+only subsets of size r+1 contribute. At r = 4, the
+coefficient modulo 16 is eight times the parity of the
+M(T) for the five-element subsets of S. This statement
+is simultaneous over all pairs and uses no hardness
+assumption.
 
 ### Local ranks on secret classes
 
