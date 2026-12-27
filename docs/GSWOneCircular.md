@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Approximation by randomized protocols on zero samples](#approximation-by-randomized-protocols-on-zero-samples)
+allows public coins and approximation of the ordinary
+zero test, including negligible average overflow.
+
 [Rank and interaction on ordinary zero samples](#rank-and-interaction-on-ordinary-zero-samples)
 proves full fresh-key security under binary LWE for
 observers satisfying a rank bound on their zero test alone.
@@ -20195,6 +20199,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Approximation by randomized protocols on zero samples
+
+[OrdinaryMix.protocols](../FormalProof4FHE/LWE/GSWOneCircularOrdinaryMixSecurity.lean)
+uses the ordinary zero test T(t,A) and the same budget
+b = n−g−3k−1. Allow shared randomness before computing T.
+Each random draw can use its own protocol with at most
+2^b leaves and outputs in [−1,1]. Only the resulting
+average needs to approximate T uniformly to negligible
+error. Under native binary LWE the original polynomial
+observer has negligible fresh advantage. The rank
+condition in `original` can replace the protocol condition.
+
+The finite estimate charges twice the uniform approximation
+error plus 2⁻ᵏ. Alternatively, `sandwich` allows a lower
+and upper bound of this form with zero approximation error.
+They need only be close in mean on the independent projection
+experiment with the selected mask translation. For example,
+unresolved protocol leaves can be charged by their probability
+in that experiment using acceptance bounds of zero and one.
 
 ### Rank and interaction on ordinary zero samples
 

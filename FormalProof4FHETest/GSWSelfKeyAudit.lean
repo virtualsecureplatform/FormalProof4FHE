@@ -2586,6 +2586,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSameResponseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryTestComparison
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryRankEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryRankSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOrdinaryMixSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17143,6 +17144,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryRank.projected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryRank.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryRank.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.score_mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.bias_mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.run_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.squeeze
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.sandwich
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryMix.protocols
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Approximation by randomized protocols on zero samples](GSWOneCircular.md#approximation-by-randomized-protocols-on-zero-samples)
+uses a separate rank bound after each fixing of shared
+randomness. A negligible mean gap in the independent experiment
+also suffices between upper and lower approximations.
+
 [Rank and interaction on ordinary zero samples](GSWOneCircular.md#rank-and-interaction-on-ordinary-zero-samples)
 proves negligible advantage for a polynomial observer
 when its ordinary zero test has rank at most 2^(n−g−3k−1).
