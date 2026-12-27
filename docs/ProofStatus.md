@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[An input-dependent change to the mask](GSWOneCircular.md#an-input-dependent-change-to-the-mask)
+constructs a partial injection of mask draws and
+charges only the failures under the initial distribution.
+
 [Adaptive mask reads with all responses available](GSWOneCircular.md#adaptive-mask-reads-with-all-responses-available)
 averages the row exchanges, removes the failed
 decisions and proves negligible advantage for the original

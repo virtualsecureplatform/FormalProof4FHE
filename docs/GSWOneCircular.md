@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An input-dependent change to the mask](#an-input-dependent-change-to-the-mask)
+controls a response shift by the chance of failure
+on the initial observation when the correction survives
+its own application.
+
 [Adaptive mask reads with all responses available](#adaptive-mask-reads-with-all-responses-available)
 proves the original comparison with every response
 available. In a chosen list of at least 4k mask rows,
@@ -20626,6 +20631,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An input-dependent change to the mask
+
+[AdaptiveOmission.transport](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveOmissionTransport.lean)
+compares two fixed response offsets u and u+v under
+a fixed key s. From the stored observation in the first
+experiment choose a matrix B. Outside a specified failure
+event, require that
+
+* the mask product sᵀB equals v,
+* subtracting B from the masks, while leaving every
+  response fixed, preserves both B and the decision.
+
+At each fixed error tape, subtracting B gives an
+injection on successful inputs. An image determines
+which matrix to add back. Applying this fact to the
+acceptance probability and its complement bounds the
+absolute score change by the failure probability in the
+first experiment alone. Only this failure probability
+needs to be estimated.
 
 ### Adaptive mask reads with all responses available
 

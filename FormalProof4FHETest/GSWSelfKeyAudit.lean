@@ -2796,6 +2796,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskExchangeRows
 import FormalProof4FHE.LWE.GSWOneCircularMaskAverageComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskAverageRows
 import FormalProof4FHE.LWE.GSWOneCircularMaskAverageSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveOmissionTransport
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19098,6 +19099,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.of_total
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveOmission.inject
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveOmission.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveOmission.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveOmission.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveOmission.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveOmission.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveOmission.transport
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
