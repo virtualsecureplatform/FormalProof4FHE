@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two correlated binary keys on transposed masks](#two-correlated-binary-keys-on-transposed-masks)
+allows arbitrary dependence between two uniform binary keys
+on exact transposes. The translated version uses separate
+entropy bounds for the two keys.
+
 [Paired LWE with prior information on the common binary secret](#paired-lwe-with-prior-information-on-the-common-binary-secret)
 proves pseudorandomness for exact transposes with prior
 information and a collision bound. It also covers translations
@@ -20398,6 +20403,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two correlated binary keys on transposed masks
+
+[PairedCoupling.exact_transpose](../FormalProof4FHE/LWE/GSWOneCircularPairedCouplingExamples.lean)
+assumes `Hard PrecisionGates.twoWidths`. With exact transposes,
+any joint distribution of two uniform binary strings s,t
+works, including t obtained from s by any permutation of the
+space of binary strings. No efficiency condition on the
+permutation is needed. The comparison uses independent uniform
+responses for the same public masks. Take the absolute gap at
+fixed s,t before averaging over their joint distribution.
+
+For a translated transpose the general theorem is
+[PairedCoupling.security](../FormalProof4FHE/LWE/GSWOneCircularPairedCouplingMarginals.lean).
+A public label a selects the translation and the observer.
+A hidden label i describes the effect of correcting the
+first response on the joint support at (a,i). With dimension
+d at most cubic in the sense d ≤ (k+1)³, use `Hard` at d,
+n = 2(k+1)⁵, W = (k+1)² and
+r = d·(W + ⌈log₂(n+1)⌉) + 2k. Require mean conditional
+collision probability at most 2⁻ʳ separately for
+
+* s given a,
+* t given a and i.
+
+[The first replacement](../FormalProof4FHE/LWE/GSWOneCircularPairedCouplingReplacement.lean)
+chooses a worst first key for each second key on this
+support. The second replacement can forget i entirely.
+
+In particular take s uniform, i = s and t uniform on any
+list of at least 2ʳ keys chosen from s. The translation is
+unrestricted. With d = 2W, `gadget` includes the actual GSW
+translation at Hamming distances j between h and n−h, where
+h = ⌊r/⌊log₂(k+1)⌋⌋ + 1. These are bounds for the full
+paired experiment. The fresh GSW conversion needs the
+translated experiment at t = s.
 
 ### Paired LWE with prior information on the common binary secret
 

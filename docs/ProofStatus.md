@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Two correlated binary keys on transposed masks](GSWOneCircular.md#two-correlated-binary-keys-on-transposed-masks)
+proves the exact transpose result for any coupling of uniform
+keys and the translated result with separate entropy bounds.
+
 [Paired LWE with prior information on the common binary secret](GSWOneCircular.md#paired-lwe-with-prior-information-on-the-common-binary-secret)
 bounds the absolute conditional error for paired transposes
 with arbitrary prior information subject to a collision bound.

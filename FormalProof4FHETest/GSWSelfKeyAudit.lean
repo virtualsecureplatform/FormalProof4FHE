@@ -2695,6 +2695,9 @@ import FormalProof4FHE.LWE.GSWOneCircularCliqueTestsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairedEntropyComparison
 import FormalProof4FHE.LWE.GSWOneCircularPairedEntropyProjection
 import FormalProof4FHE.LWE.GSWOneCircularPairedEntropySecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairedCouplingExamples
+import FormalProof4FHE.LWE.GSWOneCircularPairedCouplingMarginals
+import FormalProof4FHE.LWE.GSWOneCircularPairedCouplingReplacement
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18083,6 +18086,44 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.compatible
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.randomized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.deterministic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.prior_left
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.prior_right
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.prior_const
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.prior_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.kernel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.lists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.flat_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.coupling
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.permutation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.reserve_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.choices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.nearby
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.gadget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.exact_transpose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.first_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.second_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.cost_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.error_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.two_widths
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.replacement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.fixed_second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.to_independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.maximize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedCoupling.joint
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
