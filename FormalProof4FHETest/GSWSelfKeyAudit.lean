@@ -2867,6 +2867,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredDifferencesMasks
 import FormalProof4FHE.LWE.GSWOneCircularStoredDifferencesSums
 import FormalProof4FHE.LWE.GSWOneCircularFreshCertificatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshCertificatesView
+import FormalProof4FHE.LWE.GSWOneCircularIntervalCertificatesBlocks
+import FormalProof4FHE.LWE.GSWOneCircularIntervalCertificatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19809,6 +19811,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshCertificates.agreement
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshCertificates.full
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshCertificates.certified
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.projection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.agree_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.admits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.amount
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.coins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

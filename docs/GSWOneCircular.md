@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fractional certificates with the reusable interval sampler](#fractional-certificates-with-the-reusable-interval-sampler)
+allows a fractional certificate of total weight
+O(k^(10−c)) at each input for any fixed c > 0.
+
 [Pointwise certificates on the original fresh GSW key](#pointwise-certificates-on-the-original-fresh-gsw-key)
 proves fresh security under a certificate bound at
 each input, without a stable or efficient access record.
@@ -20778,6 +20782,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fractional certificates with the reusable interval sampler
+
+[IntervalCertificates.combined](../FormalProof4FHE/LWE/GSWOneCircularIntervalCertificatesSecurity.lean)
+assumes Hard dimension. The interval sampler and
+schedule are those of `LocalLevels`. At each mask
+and response, assign a separate weight to each pair
+of positions. Whenever the acceptance probability
+changes while the free data remain fixed, the pairs
+with changed responses must have weight at least one
+in total. The certificate can depend on the entire
+input. The theorem applies for any polynomial gate
+bound and total certificate weight O(k^(10−c)) for
+any fixed c > 0. The zero-one case `reads` removes
+the record stability requirement of `PairPaths`
+when certificates are supplied for both outcomes.
+
+[IntervalCertificates.admits](../FormalProof4FHE/LWE/GSWOneCircularIntervalCertificatesBlocks.lean)
+uses every mask bit and the relative and low data of
+`LocalLevels.Agrees` on all positions. It gives one
+coordinate for all levels and both orientations of
+a pair. The result `mean` implements the random
+block as a uniform permutation with fresh uniform
+multipliers on that block. The certificate hypothesis
+still restricts the observer.
 
 ### Pointwise certificates on the original fresh GSW key
 

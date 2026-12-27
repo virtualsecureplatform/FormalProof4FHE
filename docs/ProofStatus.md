@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Fractional certificates with the reusable interval sampler](GSWOneCircular.md#fractional-certificates-with-the-reusable-interval-sampler)
+gives the interval analogue with a separate fractional
+certificate at every mask and response.
+
 [Pointwise certificates on the original fresh GSW key](GSWOneCircular.md#pointwise-certificates-on-the-original-fresh-gsw-key)
 applies the fractional certificate estimate to the
 full fresh GSW key with its same-key public rows.
