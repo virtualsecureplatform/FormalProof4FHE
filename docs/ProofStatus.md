@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A separate communication bound for each selected mask row](GSWOneCircular.md#a-separate-communication-bound-for-each-selected-mask-row)
+splits off one row at a time and charges one bit for the
+intersection with the changing column.
+
 [Choosing the pivotal row independently of the product](GSWOneCircular.md#choosing-the-pivotal-row-independently-of-the-product)
 bounds the probability that every candidate bit is zero
 and sums the individual row estimates.

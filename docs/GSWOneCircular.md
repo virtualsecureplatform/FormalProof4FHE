@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A separate communication bound for each selected mask row](#a-separate-communication-bound-for-each-selected-mask-row)
+leaves every response and all unselected rows free and allows
+nearly n bits of two-way communication for each selected row.
+
 [Choosing the pivotal row independently of the product](#choosing-the-pivotal-row-independently-of-the-product)
 allows any small set of candidate mask rows,
 chosen separately for each high product column.
@@ -20352,6 +20356,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A separate communication bound for each selected mask row
+
+[RowView.interactive](../FormalProof4FHE/LWE/GSWOneCircularRowViewSecurity.lean)
+uses native binary LWE and the original stored real and zero laws.
+Select at least `RowChoices.number k` mask rows. This is about
+log k · log log k rows. For **each** selected p, split the inputs
+as follows.
+
+* One party gets row p of the mask. The other gets every other row.
+* Both get every response. Both also get the masks of all columns
+  outside the high off-diagonal terms, including the same-key
+  public rows, the linear terms, the diagonal and the low levels.
+
+For every fixed shared input allow a separate public-coin protocol
+with products of bounded local scores at the leaves. Its expected
+score must agree with the observer on inputs with those shared
+values. Write n = dimension k and d = dimension (atRoot k). A
+sufficient bound on communication along each path is
+
+    n − d·⌈log₂(n+1)⌉ − 2k − 1 bits.
+
+This bound applies separately to each split. Other selected rows
+are available in full to the second party when checking p. The
+`by_rank` version allows real rank up to two raised to the same
+exponent. The `encoded` version allows an arbitrary summary of row
+p of the indicated length, followed by arbitrary use of the summary
+and the remaining rows. All three theorems require the original
+observer to have polynomial size.
+
+**The extra bit.** In the [local comparison](../FormalProof4FHE/LWE/GSWOneCircularRowViewSplit.lean),
+only the first party needs the earlier offsets. The second party
+returns the bit of the column increment that lands in row p.
+The simulated protocol spends one extra bit, or the matrix rank
+at most doubles. Every remaining entry can be computed locally.
 
 ### Choosing the pivotal row independently of the product
 
