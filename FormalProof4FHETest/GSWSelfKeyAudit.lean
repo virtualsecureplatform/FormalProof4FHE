@@ -2893,6 +2893,9 @@ import FormalProof4FHE.LWE.GSWOneCircularStableKeyAverages
 import FormalProof4FHE.LWE.GSWOneCircularStableKeyBlocks
 import FormalProof4FHE.LWE.GSWOneCircularStoredAccessLift
 import FormalProof4FHE.LWE.GSWOneCircularStoredAccessMasks
+import FormalProof4FHE.LWE.GSWOneCircularPairAccessCounts
+import FormalProof4FHE.LWE.GSWOneCircularPairAccessSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairAccessWeights
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20001,6 +20004,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.access
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.exact_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.pairs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.length_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.row_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.pair_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.hit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.uses
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.pair_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.row_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.equal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.vertex_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.pair_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.endpoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.prob
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

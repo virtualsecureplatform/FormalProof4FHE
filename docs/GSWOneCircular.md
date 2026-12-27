@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Complete rows and scattered pair records](#complete-rows-and-scattered-pair-records)
+charges overlapping reads by either endpoint or
+by the pair itself, with explicit polynomial allowances.
+
 [Stating the record condition on the original observer](#stating-the-record-condition-on-the-original-observer)
 constructs the translated observer from the stored
 test and proves the required comparison at each mask.
@@ -20833,6 +20837,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Complete rows and scattered pair records
+
+[PairAccess.price](../FormalProof4FHE/LWE/GSWOneCircularPairAccessWeights.lean)
+uses a uniform m-element subset of n positions.
+Give the positions nonnegative weights w and the
+recorded pairs nonnegative weights b. Require
+wᵢ + wⱼ + bᵢⱼ ≥ 1 for each recorded off-diagonal pair.
+The probability of touching the record is at most
+
+    (m/n) ∑ wᵢ + [m(m−1)/(n(n−1))] ∑ bᵢⱼ.
+
+[PairAccess.together](../FormalProof4FHE/LWE/GSWOneCircularPairAccessCounts.lean)
+uses m = twoWidths(atRoot k). With κ = k+1 one
+can take ⌊κ⁸/486⌋ isolated pairs, or all pairs
+incident to ⌊κ⁴/27⌋ positions. Taking half of
+each allowance, rounded down, works together.
+These are sufficient bounds for a hit probability
+at most one third.
+
+[PairAccess.combined](../FormalProof4FHE/LWE/GSWOneCircularPairAccessSecurity.lean)
+proves reusable correctness, security through degree
+fourteen, and negligible advantage for all polynomial
+stored observers with such stable records. The test
+can use all masks and the free information from
+FreshCertificates. It may select different records
+and weights at each input with nonzero acceptance.
+The choice of record and the answer must be unchanged
+when the free information and recorded pairs agree.
+A pair supplies all levels in both orientations.
+The proof uses Hard twoWidths and the original fresh
+noise law throughout.
 
 ### Stating the record condition on the original observer
 

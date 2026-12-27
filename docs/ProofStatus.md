@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Complete rows and scattered pair records](GSWOneCircular.md#complete-rows-and-scattered-pair-records)
+gives constant-factor bounds on the number of
+complete rows and scattered pairs in stable records.
+
 [Stating the record condition on the original observer](GSWOneCircular.md#stating-the-record-condition-on-the-original-observer)
 moves the record condition to the stored observer
 and proves the additional gate bound.
