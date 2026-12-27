@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Local response products against one mask digit](#local-response-products-against-one-mask-digit)
+keeps the earlier products within a chosen
+block in the responses while varying one mask digit.
+
 [A digit estimate with the actual mask bits](#a-digit-estimate-with-the-actual-mask-bits)
 averages away the carries above one digit in a
 translated response experiment.
@@ -20873,6 +20877,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Local response products against one mask digit
+
+[LocalPanels.matrix](../FormalProof4FHE/LWE/GSWOneCircularLocalPanelsDisplaced.lean)
+fixes the public rows, a base mask and a base response.
+For each active column c and each digit at or above its
+gadget level, choose a set U of rows. One input changes
+only that digit at c in those rows. The other shifts
+responses for earlier products whose two indices belong
+to U. Products with an endpoint outside U are affine
+once the exterior bits are fixed. The proof accounts for
+the number of possible exterior labels.
+
+[LocalPanels.original](../FormalProof4FHE/LWE/GSWOneCircularLocalPanelsSecurity.lean)
+uses Hard d for any d bounded by the native dimension n.
+Write r = ⌈log₂(n+1)⌉·d(atRoot k)+2k. Require at least
+r rows and energy at most 2^(|U|−r) for every such
+matrix. The same bound on real rank suffices. Another
+option is an interactive protocol with |U|−r bits of
+communication per path and public randomness. These
+are sufficient observer restrictions for fresh GSW.
+The bound still assumes polynomial size for the
+original stored observer.
 
 ### A digit estimate with the actual mask bits
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Local response products against one mask digit](GSWOneCircular.md#local-response-products-against-one-mask-digit)
+compares a single bit per selected mask row with
+earlier response products internal to those rows.
+
 [A digit estimate with the actual mask bits](GSWOneCircular.md#a-digit-estimate-with-the-actual-mask-bits)
 gives the digit estimate with actual mask bits
 for arbitrary translations.
