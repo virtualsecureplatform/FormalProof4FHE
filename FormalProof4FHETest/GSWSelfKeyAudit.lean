@@ -2843,6 +2843,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairDegreeExtrapolation
 import FormalProof4FHE.LWE.GSWOneCircularPairDegreeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairFunctionsClosure
 import FormalProof4FHE.LWE.GSWOneCircularPairFunctionsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSweepComparisonPowers
+import FormalProof4FHE.LWE.GSWOneCircularSweepComparisonRates
+import FormalProof4FHE.LWE.GSWOneCircularSweepComparisonSupport
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19581,6 +19584,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairFunctions.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairFunctions.exact
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairFunctions.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.lipschitz
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.powers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.excess
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.avg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.rest
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.floor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.bernoulli
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.shrink
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.supports_abs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.local_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.sum_delta
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.iterate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

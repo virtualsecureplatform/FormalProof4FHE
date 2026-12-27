@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Contraction using two block randomization rates](#contraction-using-two-block-randomization-rates)
+bounds a sum of many terms using the sum of their
+absolute values at the same input.
+
 [Choosing the expansion after reading every mask](#choosing-the-expansion-after-reading-every-mask)
 transfers the pair degree estimate to the stored
 observer with a separate expansion for each mask.
@@ -20734,6 +20738,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Contraction using two block randomization rates
+
+Write Sₓ for independent block averaging at rate x.
+Suppose 0 ≤ x ≤ y ≤ 1 and x ≤ τy. For a term g
+supported on r pairs with ry ≤ 1/2, the packing gives
+
+    |g − Sₓ g| ≤ 2τ Sᵧ |g|.
+
+[The comparison](../FormalProof4FHE/LWE/GSWOneCircularSweepComparisonRates.lean)
+separates the case that all relevant blocks stay unchanged.
+For the other cases it uses the larger rate to dominate
+the contribution at the smaller rate.
+
+For a sum G of such terms assume that at every offset the
+sum of their absolute values is at most B. This can hold
+even for a large collection of disjoint events.
+[The iteration](../FormalProof4FHE/LWE/GSWOneCircularSweepComparisonSupport.lean)
+applies I−Sₓ to each term without enlarging its support.
+The new bound on the sum of magnitudes is 2τB.
+
+[Theorem finite](../FormalProof4FHE/LWE/GSWOneCircularSweepComparisonPowers.lean)
+compares a function F with a uniform approximation G of
+error δ. If |Sₓ F| ≤ ε everywhere, then at every offset
+
+    |F| ≤ (2^t−1)ε + 2^t δ + (2τ)^t B.
+
+This holds for every natural number t.
 
 ### Choosing the expansion after reading every mask
 

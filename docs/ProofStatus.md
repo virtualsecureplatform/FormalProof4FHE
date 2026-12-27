@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Contraction using two block randomization rates](GSWOneCircular.md#contraction-using-two-block-randomization-rates)
+proves an iterated estimate for a pointwise bound on
+summand magnitudes, including disjoint cases.
+
 [Choosing the expansion after reading every mask](GSWOneCircular.md#choosing-the-expansion-after-reading-every-mask)
 lets the support and coefficients of the expansion
 depend arbitrarily on the entire mask matrix.
