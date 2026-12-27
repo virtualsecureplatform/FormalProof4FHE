@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Uniform comparison over all other response offsets](GSWOneCircular.md#uniform-comparison-over-all-other-response-offsets)
+applies one negligible error to arbitrary response offsets
+and every nonempty collection of randomized blocks.
+
 [Testing only the change at a response bit](GSWOneCircular.md#testing-only-the-change-at-a-response-bit)
 permits a local rank or communication condition on
 the response contrast and a separate test at each

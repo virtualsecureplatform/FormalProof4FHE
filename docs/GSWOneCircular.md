@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Uniform comparison over all other response offsets](#uniform-comparison-over-all-other-response-offsets)
+proves one bound for every nonempty list of randomized
+blocks, including overlapping blocks, with an unrestricted
+polynomial observer.
+
 [Testing only the change at a response bit](#testing-only-the-change-at-a-response-bit)
 allows a separate condition at each reference bit,
 including a rank bound on just the change in the
@@ -20713,6 +20718,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Uniform comparison over all other response offsets
+
+[BlockMean.combined](../FormalProof4FHE/LWE/GSWOneCircularBlockMeanSecurity.lean)
+uses `Hard dimension` and the interval family. Write F(v)
+for the signed acceptance difference between the true key
+with offset v added to the responses and the original zero
+key. Use the schedule j,a of `LocalLevels.growing`. For
+any block H of dimension(j) indices let A_H average over
+independent uniform multiples of the following changes,
+one per unordered pair in H.
+
+* Write L = W−h where h = (⌊log₂ k⌋+1)².
+* At each level d ≥ L add 2^(d+a+1) times the same
+  multiplier to both responses of that pair.
+
+For every polynomial gate budget, `simultaneous` gives
+one negligible bound for the absolute value of
+A₁ ··· Aᵣ F(v) whenever r ≥ 1. It works for all offsets
+and arbitrary lists of blocks, including overlapping ones.
+The observer reads the entire stored key. All masks
+and the same-key public rows keep their original law.
+
+[BlockMean.fixed](../FormalProof4FHE/LWE/GSWOneCircularBlockMeanAverages.lean)
+proves a stronger estimate for one block, taking absolute
+values before the average over secrets. The additional
+offset can be affine separately on each translated class.
+The independent multipliers absorb the whole correction
+by translation on a finite group.
+
+For 2^r polynomial in k, `complete_iff` compares the
+unmodified advantage with the absolute value of
+(I−A₁) ··· (I−Aᵣ) F at zero. The comparison costs at
+most 2^r−1 times the common error. Controlling this
+last term for unrestricted tests remains open.
 
 ### Testing only the change at a response bit
 

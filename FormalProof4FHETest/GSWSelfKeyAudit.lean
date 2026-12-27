@@ -2833,6 +2833,8 @@ import FormalProof4FHE.LWE.GSWOneCircularResponseBasisPairs
 import FormalProof4FHE.LWE.GSWOneCircularResponseBasisSecurity
 import FormalProof4FHE.LWE.GSWOneCircularResponseDetailProjection
 import FormalProof4FHE.LWE.GSWOneCircularResponseDetailSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBlockMeanAverages
+import FormalProof4FHE.LWE.GSWOneCircularBlockMeanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19481,6 +19483,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseDetail.allows
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseDetail.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseDetail.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.lift_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.lift_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.remove
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.discard
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.collect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.many_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.residual_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.simultaneous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockMean.complete_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
