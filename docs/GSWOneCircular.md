@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A random shift that rarely affects any fixed term](#a-random-shift-that-rarely-affects-any-fixed-term)
+allows overlapping blocks by counting how often a
+random translation can change a fixed summand.
+
 [Adaptive reads approaching the full pair count in the exponent](#adaptive-reads-approaching-the-full-pair-count-in-the-exponent)
 allows all mask bits and relative responses followed by
 adaptive reads of O(k^(10−c)) pairs for any fixed c > 0.
@@ -20750,6 +20754,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A random shift that rarely affects any fixed term
+
+[RareShift.lower](../FormalProof4FHE/LWE/GSWOneCircularRareShiftAverage.lean)
+works on any additive commutative group. Write Sf for
+the mean of f after an independent random translation.
+Suppose f is invariant outside a set of coins of
+probability p. For nonnegative f, write Tf for the
+contribution from that set without renormalizing.
+Keeping just the cases of zero or one selected coin in
+ℓ draws gives
+
+    S^ℓ f ≥ (1−p)^ℓ (f + ℓ Tf).
+
+It follows that ℓ |f−Sf| ≤ 2 S^ℓ |f| for signed f
+when ℓp ≤ 1/2.
+
+[RareShift.finite](../FormalProof4FHE/LWE/GSWOneCircularRareShiftEstimate.lean)
+allows a different exceptional set for every summand.
+Suppose F is within δ of such a sum, the sum of absolute
+values at each point is at most B, and |SF| ≤ ε
+everywhere. For every natural t and positive ℓ satisfying
+the condition on p in each summand it gives
+
+    |F| ≤ (2^t−1)ε + 2^t δ + (2/ℓ)^t B.
+
+There is no disjointness condition on the random changes.
 
 ### Adaptive reads approaching the full pair count in the exponent
 

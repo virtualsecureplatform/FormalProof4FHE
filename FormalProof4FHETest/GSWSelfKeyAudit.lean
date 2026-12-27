@@ -2852,6 +2852,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairViewAverages
 import FormalProof4FHE.LWE.GSWOneCircularPairViewSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairPathsRecords
 import FormalProof4FHE.LWE.GSWOneCircularPairPathsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRareShiftAverage
+import FormalProof4FHE.LWE.GSWOneCircularRareShiftEstimate
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19665,6 +19667,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairPaths.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairPaths.coins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairPaths.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.step_sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.step_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.diff_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.step_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.step_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.diff_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.chance_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.chance_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.touch_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.touch_abs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.touch_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.iter_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.iter_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.iter_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.repeated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.powers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RareShift.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
