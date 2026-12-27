@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Low bits suffice for the overlap comparison](GSWOneCircular.md#low-bits-suffice-for-the-overlap-comparison)
+proves a simultaneous tail bound and replaces each
+count by a shorter modular linear form.
+
 [A signed comparison on the short secret alone](GSWOneCircular.md#a-signed-comparison-on-the-short-secret-alone)
 reduces the remaining signed comparison to a
 uniform h-bit secret with d counts on its own positions.

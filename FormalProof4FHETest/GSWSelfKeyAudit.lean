@@ -2740,6 +2740,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairRaiseColumns
 import FormalProof4FHE.LWE.GSWOneCircularPairRaiseComparison
 import FormalProof4FHE.LWE.GSWOneCircularPairRaiseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularInsideKeySecurity
+import FormalProof4FHE.LWE.GSWOneCircularCountTailsConcentration
+import FormalProof4FHE.LWE.GSWOneCircularCountTailsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18489,6 +18491,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.enough
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.coin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.power_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.calc_exp
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.word_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.decode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.pick_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.bad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.inner_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.apply_loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.fee_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

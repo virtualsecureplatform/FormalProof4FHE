@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Low bits suffice for the overlap comparison](#low-bits-suffice-for-the-overlap-comparison)
+replaces the d integer counts by d modular linear
+forms on the short key. The two sufficient conditions
+are equivalent up to a negligible error.
+
 [A signed comparison on the short secret alone](#a-signed-comparison-on-the-short-secret-alone)
 removes the exterior bits from the sufficient
 comparison. The secret and the uniform masks now have
@@ -20481,6 +20486,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Low bits suffice for the overlap comparison
+
+[CountTails.equivalent](../FormalProof4FHE/LWE/GSWOneCircularCountTailsSecurity.lean)
+shows that in the preceding sufficient condition
+one may keep only low bits. Let t = ⌊log₂(k+1)⌋ + 1,
+p = t ⌊log₂ t⌋ and take the smallest power of two L
+strictly larger than √(2hp). Each fixed binary row c
+selects one word
+
+    ∑ᵢ cᵢ xᵢ  mod L.
+
+An arbitrary function of the d words may still select
+the base. An upper bound δ on the signed game with
+these words gives the bound δ + 4d 2^(−p) with the
+full counts. Conversely, a bound for the full counts
+applies without loss to the words. The extra term is
+negligible for the stated d.
+
+[The tail estimate](../FormalProof4FHE/LWE/GSWOneCircularCountTailsConcentration.lean)
+uses the exponential moment of twice a count less
+the number of positions in its row. If the absolute
+value is below L, the residue uniquely determines the
+count. The probability of any exception is at most
+2d 2^(−p) under a uniform h-bit secret. This estimate
+does not require independence between the rows.
+The signed comparison with modular words remains open.
 
 ### A signed comparison on the short secret alone
 
