@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Local ranks after removing small pair signals](#local-ranks-after-removing-small-pair-signals)
+compares the genuine game to a local rank criterion that
+keeps all lower response words and permits a variable
+number of seed bits on a translated parity grid.
+
 [Integer relations on a translated parity grid](#integer-relations-on-a-translated-parity-grid)
 expresses every pair shift through a common family of seed
 moments. At the first unresolved digit only one bit per
@@ -20432,6 +20437,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Local ranks after removing small pair signals
+
+[UpperClass.original](../FormalProof4FHE/LWE/GSWOneCircularUpperClassReduction.lean)
+keeps the original fresh GSW advantage. The comparison to
+a stored uniform batch first pays the existing negligible
+noise estimate `NativeHints.penalty_small`. This removes
+only the off-diagonal pair signals at levels below the
+cutoff. The observer still sees the entire batch.
+
+In the [remaining changes](../FormalProof4FHE/LWE/GSWOneCircularUpperClassStructure.lean),
+the public, direct, diagonal and low-level coordinates
+are all zero. An upper off-diagonal pair change at level
+ℓ is −2^ℓ times the same integer pair moment as for the
+untruncated signal.
+
+[UpperClass.family](../FormalProof4FHE/LWE/GSWOneCircularUpperClassSecurity.lean)
+uses ordinary binary LWE in dimension d = dims (atRoot k).
+Choose t and r ≥ 2 with (t+1)ʳ ≤ n, for n = dimension k.
+Set h = d·⌈log₂(n+1)⌉ + 2k + 3. For a layout of the
+r-tuples, each key has exactly 2ᵗ labels, each giving a
+grid translate containing that key. Choose one uniformly
+in the proof. The label is never sent to the observer.
+If t ≥ h, ranks up to 2^(t−h) on the resulting groups
+are allowed, including convex approximations with
+negligible uniform error. These ranks may be checked
+separately at each translation and each base transcript.
+The criterion alone does not establish security for all
+polynomial observers.
 
 ### Integer relations on a translated parity grid
 
