@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Selected patterns in the first public mask](#selected-patterns-in-the-first-public-mask)
+gives an equivalent second moment for arbitrary
+patterns with negligible collision probability.
+
 [Counting exceptional stored mask patterns](#counting-exceptional-stored-mask-patterns)
 gives a sufficient condition that counts patterns
 in the actual private mask bits.
@@ -20897,6 +20901,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Selected patterns in the first public mask
+
+[SelectedOrbit.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularSelectedOrbitEquivalence.lean)
+uses Hard dimension. Choose any nonempty finite set of
+indices J and patterns p(j) in the binary cube. Require
+the chance that independent uniform indices give the
+same pattern to be negligible. For a genuine fresh key
+Y with secret s let A(j,b) be the acceptance probability
+after adding (q/2)p(j) to the first public mask and
+(q/2)b to its response. Keep every other row of Y.
+
+Circular is equivalent to negligibility for every
+polynomial observer of
+
+    E_{s,Y} ( E_j (−1)^(s·p(j)) (A(j,0)−A(j,1)) )².
+
+Every term inside the square uses the same Y. There
+is no regularity condition on the observer. The mean
+before squaring recovers the signed public response
+comparison for every choice of patterns.
+
+[The converse estimate](../FormalProof4FHE/LWE/GSWOneCircularSelectedOrbitMoment.lean)
+expands the square for any family of bounded-size tests,
+one per index. The conditional score bound for one pair
+of tests controls the nonuniform part. Orthogonality
+leaves only the collision probability in the uniform
+part. This equals 1/|J| for injective patterns. Theorem
+SelectedOrbit.zero_secure proves the comparison on
+zero keys from binary LWE alone. Its counterpart on
+genuine keys remains open.
 
 ### Counting exceptional stored mask patterns
 

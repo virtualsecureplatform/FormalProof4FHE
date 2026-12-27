@@ -2927,6 +2927,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSplitMeanProtocol
 import FormalProof4FHE.LWE.GSWOneCircularSplitMeanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSplitDigitsMasks
 import FormalProof4FHE.LWE.GSWOneCircularSplitDigitsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSelectedOrbitEquivalence
+import FormalProof4FHE.LWE.GSWOneCircularSelectedOrbitMoment
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20270,6 +20272,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.count_security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.contrast_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.first_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.identical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.secure_of_hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.zero_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.circular_of_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.circular_iff_hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.point_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.injected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

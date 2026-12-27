@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Selected patterns in the first public mask](GSWOneCircular.md#selected-patterns-in-the-first-public-mask)
+retains an equivalence for all observers using
+selected changes to one public mask.
+
 [Counting exceptional stored mask patterns](GSWOneCircular.md#counting-exceptional-stored-mask-patterns)
 checks the tail bound by counting a fraction
 of private bit patterns at fixed remaining data.
