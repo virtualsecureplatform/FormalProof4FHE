@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Counting complete product columns in the stored key](GSWOneCircular.md#counting-complete-product-columns-in-the-stored-key)
+counts unrestricted columns directly on the
+fresh key, including every same-key public row for free.
+
 [Full public rows and adaptive complete product columns](GSWOneCircular.md#full-public-rows-and-adaptive-complete-product-columns)
 proves the adaptive column comparison after an
 unrestricted same-key affine observation.

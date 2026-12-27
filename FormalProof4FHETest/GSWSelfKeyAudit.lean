@@ -2952,6 +2952,8 @@ import FormalProof4FHE.LWE.GSWOneCircularProjectedEventsSampler
 import FormalProof4FHE.LWE.GSWOneCircularSpareEventsConditional
 import FormalProof4FHE.LWE.GSWOneCircularSpareEventsProjection
 import FormalProof4FHE.LWE.GSWOneCircularSpareEventsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularProductColumnsRecords
+import FormalProof4FHE.LWE.GSWOneCircularProductColumnsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20528,6 +20530,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.auxiliary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.conditional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.saved_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.word_ext
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.decision
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.idle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.inherit_free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.certify
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.inactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.public_free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.of_subsets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductColumns.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

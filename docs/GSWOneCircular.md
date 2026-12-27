@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Counting complete product columns in the stored key](#counting-complete-product-columns-in-the-stored-key)
+tests the adaptive access condition directly
+on the original stored key.
+
 [Full public rows and adaptive complete product columns](#full-public-rows-and-adaptive-complete-product-columns)
 retains the entire same-key public and affine data
 before the adaptive column and bit choices.
@@ -20937,6 +20941,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Counting complete product columns in the stored key
+
+[ProductColumns.combined](../FormalProof4FHE/LWE/GSWOneCircularProductColumnsSecurity.lean)
+uses `Hard PrecisionGates.twoWidths`. It combines
+reusable correctness and degree fourteen with
+security at any polynomial size for observers
+satisfying `Eligible`. The latter security theorem
+alone uses `Hard dimension`.
+
+Take any finite record of the original input.
+For each record value, count the columns having a
+nonzero cross term for some secret and at least
+one bit position at or above the cutoff where
+both conditions hold.
+
+* Flipping the response bit may change the record
+  or the acceptance probability.
+* Fewer than `IntervalBits.band` mask bits at
+  that position preserve both quantities.
+
+Preservation is required on every flip having that
+record at either endpoint. The count must be at
+most `Sketch.Rectangle.Envelope.depth` for each
+record. Public rows, direct terms and diagonal
+products are unrestricted. No bound on record
+complexity is used. This still leaves open a
+polynomial circuit that needs too many complete
+product columns.
+
+[ProductColumns.inherit_free](../FormalProof4FHE/LWE/GSWOneCircularProductColumnsRecords.lean)
+proves the flip rule survives fixing every affine
+column. Theorem `certify` selects the requisite
+sets of rows, giving the
+[conditional rule](#full-public-rows-and-adaptive-complete-product-columns).
 
 ### Full public rows and adaptive complete product columns
 
