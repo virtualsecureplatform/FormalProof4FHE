@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive access to the actual marker bits](#adaptive-access-to-the-actual-marker-bits)
+allows adaptive requests for all but ⌊55k/2⌋ of n−1
+actual marker bits after seeing the release. The list of
+unread markers may depend on the whole released key.
+
 [Choosing the unread shift bits after seeing the batch](#choosing-the-unread-shift-bits-after-seeing-the-batch)
 allows the choice of unread bits to depend on the entire
 shifted batch. The number of possible reports for a fixed
@@ -20106,6 +20111,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive access to the actual marker bits
+
+[MarkerReports.linear_family](../FormalProof4FHE/LWE/GSWOneCircularMarkerReportsSecurity.lean)
+gives negligible advantage for an adaptive reader of the
+original key under `Hard PrecisionGates.twoWidths`. It also
+gives reusable correctness of `fresh`.
+
+**Access.** At any one gadget level take the marker in the
+last mask row of the body-coordinate column of every owner
+except the last. Start with the [release](../FormalProof4FHE/LWE/GSWOneCircularMaskCoinsMarkers.lean)
+for these n−1 owners. It includes every original response,
+every same-key public row and the corrected control masks.
+The reader may use this entire input before requesting
+marker bits. Leave ⌊55k/2⌋ bits unread, eventually a valid
+choice by `space`. The report lists their positions.
+
+**Restrictions.** The [reader condition](../FormalProof4FHE/LWE/GSWOneCircularMarkerReportsAdaptive.lean)
+is on the original observer and its report. Altering only
+the reported bits at a fixed release preserves the report
+and acceptance probability. For each fixed marker vector
+count the possible reports across releases. The average
+of these counts over fair vectors must be polynomial. The
+original observer and equality tests for fixed reports must
+have polynomial gate bounds.
+
+**Averaging.** Split acceptance according to the report and
+hold all markers outside that report fixed. [The bound](../FormalProof4FHE/LWE/GSWOneCircularMarkerReportsCost.lean)
+uses the correction for the last mask row in both the real and
+the uniform experiments. Each possible report costs a common
+binary LWE term plus 2⁻ᵏ. An impossible report contributes
+zero throughout that set of completions. Averaging over the
+markers therefore charges the average number of reports.
+This statement still requires a restriction on how the
+observer uses the marker bits.
 
 ### Choosing the unread shift bits after seeing the batch
 

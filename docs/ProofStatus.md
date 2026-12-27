@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive access to the actual marker bits](GSWOneCircular.md#adaptive-access-to-the-actual-marker-bits)
+proves security with adaptive requests for the actual marker
+bits, with polynomial average report count.
+
 [Choosing the unread shift bits after seeing the batch](GSWOneCircular.md#choosing-the-unread-shift-bits-after-seeing-the-batch)
 bounds observers choosing their unread positions after seeing
 the full shifted key, subject to an average count of reports.

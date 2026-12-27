@@ -2544,6 +2544,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSharedShiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShiftReportsChoice
 import FormalProof4FHE.LWE.GSWOneCircularShiftReportsCost
 import FormalProof4FHE.LWE.GSWOneCircularShiftReportsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsAdaptive
+import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsCost
+import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16746,6 +16749,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.read_original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.linear_joint
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.linear_original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.replay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.branch_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.branch_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.same_report
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.branch_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.live_same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.total_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.same_votes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.local_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.linear_family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
