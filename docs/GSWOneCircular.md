@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Rank bounds inside an injectively encoded class](#rank-bounds-inside-an-injectively-encoded-class)
+allows arbitrary shifts on any set of 2^t different secrets.
+The rank allowance depends on t and the overlap counts.
+
 [A count vector for each fixed secret](#a-count-vector-for-each-fixed-secret)
 replaces the first draw by a random map with at most
 (n+1)^d outputs. The same error bound applies to every
@@ -20332,6 +20336,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Rank bounds inside an injectively encoded class
+
+[SourceRank.uniform](../FormalProof4FHE/LWE/GSWOneCircularSourceRankComparison.lean)
+uses the same binary LWE assumption as the count-vector comparison.
+Let s be uniform on any injective encoding of t bits into n secret
+bits, and write d = dims (atRoot k). Fix an arbitrary base offset z
+and an additive map H from a finite group G to response words.
+Compare two arbitrary further offsets H(u(s)) and H(v(s)) added
+to the responses. The mean absolute change of the acceptance
+probability, conditioning on s, is negligible when
+
+    2k ≤ t,    (n+1)^d · 4(r+1) ≤ 2^(t−2k)
+
+and every [local matrix](#interactive-access-after-fixing-relative-words-in-every-mask-row)
+for H has rank at most r. The result also allows a convex mixture of
+bounded rank-r tests and charges twice the pointwise approximation
+error. The observer must have polynomial gate complexity. No
+efficiency hypothesis is imposed on the encoding or either offset.
+
+For a fixed auxiliary draw the count vector selects the center of
+the local matrix. [Selection](../FormalProof4FHE/LWE/GSWOneCircularSourceRankSelection.lean)
+bounds the sum of squared deviations on the image of the encoding
+by the sum over the entire cube. The additional unit of rank in
+the estimate pays for the one possible occurrence of the all-zero
+secret, where the comparison of the two shifts can be arbitrary.
 
 ### A count vector for each fixed secret
 

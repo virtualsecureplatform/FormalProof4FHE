@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Rank bounds inside an injectively encoded class](GSWOneCircular.md#rank-bounds-inside-an-injectively-encoded-class)
+compares shifts on any injective encoding of t free bits and
+allows the two shifts to differ even at the all-zero secret.
+
 [A count vector for each fixed secret](GSWOneCircular.md#a-count-vector-for-each-fixed-secret)
 bounds the size of a common auxiliary observation by
 counting overlaps with d binary vectors.

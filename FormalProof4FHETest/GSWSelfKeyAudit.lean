@@ -2657,6 +2657,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskMotion
 import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBinaryAuxProjection
 import FormalProof4FHE.LWE.GSWOneCircularBinaryAuxTransfer
+import FormalProof4FHE.LWE.GSWOneCircularSourceRankComparison
+import FormalProof4FHE.LWE.GSWOneCircularSourceRankSelection
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17713,6 +17715,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.read
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.replacement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.any_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.restrict_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.selected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
