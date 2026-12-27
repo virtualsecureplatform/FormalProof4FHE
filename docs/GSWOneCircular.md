@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Lists of control messages for each secret](#lists-of-control-messages-for-each-secret)
+allows the observer to know the selected control message.
+Each secret can use a different list of candidates.
+
 [Fresh LWE with average conditional collision entropy](#fresh-lwe-with-average-conditional-collision-entropy)
 bounds the average absolute error for arbitrary noisy labels
 and counts exceptional keys for every fixed offset and observer.
@@ -20372,6 +20376,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Lists of control messages for each secret
+
+[FreshLabels.controls](../FormalProof4FHE/LWE/GSWOneCircularFreshLabelsSecurity.lean)
+bounds the mean absolute gap between two fresh GSW keys with
+the same uniform binary secret s, including the same-key public
+rows. Use n, d and r from the conditional collision bound below.
+
+For each s, choose any list A(s) of at least 2ʳ distinct n-bit
+strings. Draw a uniformly from this list. The two control messages
+and the observer can all depend on a. In particular, one can take
+the first message to be a itself and the second to be zero.
+Compute the absolute difference of the two acceptance probabilities
+at fixed s and a, then average. A single negligible bound works for
+every choice of lists, messages and observers with a common
+polynomial gate bound.
+
+[The randomized version](../FormalProof4FHE/LWE/GSWOneCircularFreshLabelsEstimates.lean)
+allows any distribution p(a | s) on any finite set satisfying
+
+    ∑ₐ maxₛ p(a | s) ≤ 2ⁿ / 2ʳ.
+
+For deterministic advice a range of at most 2ⁿ / 2ʳ values
+suffices. Theorem `remaining` applies this to a fresh GSW key
+with genuine controls outside a set U of at least r indices
+and zero controls inside U.
+
+For the exact self-key game, `circular_iff_internal` shows that
+only the high internal products on U still require a proof.
+The other products give an affine function of the secret once
+the exterior bits are fixed. The low internal terms are covered
+by the existing flooding estimate. These steps use `Hard dims`
+for any auxiliary dimension function bounded by the native one.
+The singleton list containing s does not meet the list size
+hypothesis.
 
 ### Fresh LWE with average conditional collision entropy
 

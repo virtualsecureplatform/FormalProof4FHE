@@ -2680,6 +2680,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSharedRowsView
 import FormalProof4FHE.LWE.GSWOneCircularFreshEntropyBatch
 import FormalProof4FHE.LWE.GSWOneCircularFreshEntropyProjection
 import FormalProof4FHE.LWE.GSWOneCircularFreshEntropySecurity
+import FormalProof4FHE.LWE.GSWOneCircularFreshLabelsEstimates
+import FormalProof4FHE.LWE.GSWOneCircularFreshLabelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17938,6 +17940,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.tail
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.count_exceptions
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshEntropy.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.card_keys
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.rewrite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.deterministic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.messages
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.lists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.controls
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.remaining
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.iff_internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshLabels.circular_iff_internal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
