@@ -2593,6 +2593,9 @@ import FormalProof4FHE.LWE.GSWOneCircularDifferencePricePair
 import FormalProof4FHE.LWE.GSWOneCircularDifferenceLawGates
 import FormalProof4FHE.LWE.GSWOneCircularDifferenceLawImage
 import FormalProof4FHE.LWE.GSWOneCircularDifferenceLawPolar
+import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyOrigin
+import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyTest
+import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyVariance
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17202,6 +17205,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.signal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.narrow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.origin_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.original_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.joint_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.joint_build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.clear_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.test_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.real_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.uniform_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.right_scalar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.reindex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.variance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseEnergy.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

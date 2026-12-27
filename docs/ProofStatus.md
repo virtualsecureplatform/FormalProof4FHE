@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Mean square over all response shifts](GSWOneCircular.md#mean-square-over-all-response-shifts)
+proves a conditional variance bound for every polynomial
+circuit on the original stored format, with the original
+decision problem recovered at zero shift.
+
 [Two fresh responses at one common mask](GSWOneCircular.md#two-fresh-responses-at-one-common-mask)
 establishes binary LWE security for the difference
 of two independently keyed responses to one mask, including

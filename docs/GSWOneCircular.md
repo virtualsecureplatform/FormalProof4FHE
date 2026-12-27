@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mean square over all response shifts](#mean-square-over-all-response-shifts)
+bounds the conditional mean square over response shifts for every
+polynomial observer, and identifies the unshifted value in the game.
+
 [Two fresh responses at one common mask](#two-fresh-responses-at-one-common-mask)
 proves pseudorandomness of a difference of two fresh GSW responses
 at a common mask, for arbitrary polynomial circuits.
@@ -20211,6 +20215,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mean square over all response shifts
+
+[ResponseEnergy.secure](../FormalProof4FHE/LWE/GSWOneCircularResponseEnergyVariance.lean)
+applies to every polynomial stored-view observer under native
+binary LWE. Write f(A,y) for its acceptance after storing mask A
+and response y. Set
+
+    b(A,w) = E_{s,e} f(A,Y(s,A,e)+w) − E_y f(A,y).
+
+The mean of b(A,w)^2 over uniform A and w is negligible.
+This is the second moment after fixing A and w. It bounds
+the variation that could disappear on averaging masks first.
+
+For an auxiliary response z, run the observer on both
+(A,z+w) and (A,w), using independent coins. For a difference
+of two fresh responses, a change of variable in w gives
+the square of the fresh mean. For a uniform z the same
+test gives the square of the uniform mean. Subtraction
+gives the stated second moment exactly.
+
+[ResponseEnergy.original_iff](../FormalProof4FHE/LWE/GSWOneCircularResponseEnergyOrigin.lean)
+identifies the original decision goal with negligibility
+of |E_A b(A,0)| under the same assumption. Control at
+a uniform shift alone leaves open the value at zero.
 
 ### Two fresh responses at one common mask
 
