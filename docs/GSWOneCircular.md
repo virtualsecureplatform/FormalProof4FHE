@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Charging an average error in a local estimate](#charging-an-average-error-in-a-local-estimate)
+counts exterior labels only for the bounded
+coefficients in a local approximation.
+
 [Separating selected mask bits from disjoint response products](#separating-selected-mask-bits-from-disjoint-response-products)
 requires comparisons only on columns for one block,
 with a disjoint set of private mask positions.
@@ -20881,6 +20885,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Charging an average error in a local estimate
+
+[LocalAverage.localMean](../FormalProof4FHE/LWE/GSWOneCircularLocalAverageMean.lean)
+averages over a uniform binary secret s, a draw F from
+the compressed experiment, the higher mask digits and
+an exterior mask assignment. The local table receives
+F(s), the exterior secret bits and the two mask draws.
+Its row index is s restricted to the private block U.
+In particular, the experiment keeps the dependence
+between the secret and F(s).
+
+Theorem LocalAverage.estimate bounds the mean absolute
+diagonal Walsh coefficient by δ+2⁻ᵏ. It suffices to
+upper bound the coefficient up to mean excess δ by
+values with sum of squares at most 2^(|U|−r) on each
+table. Counting the projections and exterior labels
+applies only to the square bound.
+
+[LocalAverage.approximate](../FormalProof4FHE/LWE/GSWOneCircularLocalAverageApproximation.lean)
+uses mean absolute error on the same distribution and
+a uniform choice of the private mask bits. A bounded
+approximation of low real rank or a protocol of the
+allowed cost supplies the coefficient bound. This
+estimate concerns a single comparison.
 
 ### Separating selected mask bits from disjoint response products
 

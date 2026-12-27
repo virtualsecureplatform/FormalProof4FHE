@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Charging an average error in a local estimate](GSWOneCircular.md#charging-an-average-error-in-a-local-estimate)
+takes the error on the joint compressed distribution
+without multiplying it by the label count.
+
 [Separating selected mask bits from disjoint response products](GSWOneCircular.md#separating-selected-mask-bits-from-disjoint-response-products)
 lets the two parties share every other mask bit
 and the exposed responses of a disjoint block.

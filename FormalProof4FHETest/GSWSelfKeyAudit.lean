@@ -2919,6 +2919,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLocalPanelsDisplaced
 import FormalProof4FHE.LWE.GSWOneCircularLocalPanelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSplitKeySecurity
 import FormalProof4FHE.LWE.GSWOneCircularSplitKeyShared
+import FormalProof4FHE.LWE.GSWOneCircularLocalAverageApproximation
+import FormalProof4FHE.LWE.GSWOneCircularLocalAverageMean
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20209,6 +20211,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitKey.exposed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitKey.protocol
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitKey.collapse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.part
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.interactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.exact_fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.mean_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.mean_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.local_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.local_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.local_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalAverage.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
