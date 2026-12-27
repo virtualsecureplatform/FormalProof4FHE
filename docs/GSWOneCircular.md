@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Orthogonal averages over every row assignment](#orthogonal-averages-over-every-row-assignment)
+proves an exact variance decomposition over binary row
+assignments and an exponential bound at a uniform shift.
+
 [A polynomial observer separating the row criteria](#a-polynomial-observer-separating-the-row-criteria)
 gives a polynomial stored observer of rank one after averaging
 that exceeds the two-direction budget at every pivot.
@@ -20287,6 +20291,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Orthogonal averages over every row assignment
+
+[RowAverages.exact_energy](../FormalProof4FHE/LWE/GSWOneCircularRowAveragesEnergy.lean)
+applies to any real test D(A,b) on independent uniform
+rows A and a uniform body b in a finite abelian group.
+For each binary choice of rows s define
+
+    f_s(w) = E_A D(A, w + sᵀA) − E_{A,b} D(A,b).
+
+The sum over s of E_w f_s(w)² plus the mean square of the
+remaining component equals the variance of D. The remaining
+component averages to zero at every s and every fixed w.
+The [independence argument](../FormalProof4FHE/LWE/GSWOneCircularRowAveragesProfile.lean)
+uses one row where two assignments differ. Translating that
+row varies the difference of the two phases bijectively.
+
+If D takes values in [0,1], the sum is at most 1/4. Even
+after replacing f_s(w) by E_{e~P_s} f_s(w+e) for arbitrary
+laws P_s, the mean square over uniform s and w is at most
+1/(4·2^n) for n rows. There is no circuit-size hypothesis.
+The uniform average over w is essential to this estimate.
 
 ### A polynomial observer separating the row criteria
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Orthogonal averages over every row assignment](GSWOneCircular.md#orthogonal-averages-over-every-row-assignment)
+bounds mean square over a uniform shift for every test using
+orthogonal conditional expectations over mask rows.
+
 [A polynomial observer separating the row criteria](GSWOneCircular.md#a-polynomial-observer-separating-the-row-criteria)
 separates the two row criteria with a concrete polynomial
 observer of exactly zero advantage.

@@ -2632,6 +2632,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairBalanceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckGates
 import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckObserver
 import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckRanks
+import FormalProof4FHE.LWE.GSWOneCircularRowAveragesEnergy
+import FormalProof4FHE.LWE.GSWOneCircularRowAveragesProfile
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17501,6 +17503,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.common_pos
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.constant_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRowCheck.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.centered_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.profile_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.sum_inner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.exact_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.variance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.quarter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.uniform_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.square_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.adjoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.off
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
