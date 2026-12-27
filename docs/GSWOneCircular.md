@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exchanging a mask row and the responses](#exchanging-a-mask-row-and-the-responses)
+proves an exact signed exchange for each secret
+having a one at the chosen row and compiles the exchanged
+observer and all its flags.
+
 [A ninth-power allowance for adaptive pair responses](#a-ninth-power-allowance-for-adaptive-pair-responses)
 proves security of the original key for stable
 adaptive records of up to ⌊(k+1)⁹/2⁵⁸⌋ response pairs
@@ -20615,6 +20620,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exchanging a mask row and the responses
+
+[MaskExchange.observe_eq](../FormalProof4FHE/LWE/GSWOneCircularMaskExchangeRows.lean)
+holds for every fixed binary secret s with sⱼ = 1 and
+every message. In every column replace the j-th mask
+entry a and the response y by −y and −a. This preserves
+y−a. For fixed errors and other mask rows it is an
+involution on the uniform random mask. The law holds
+jointly for the whole batch including all public rows.
+
+An observer now has a record for each mask row.
+When only row j changes and that row agrees at the
+recorded pairs, public, direct and diagonal entries,
+the entire record and decision must be unchanged.
+All responses are free. The exchange moves the record
+at row j to a response record. The theorem `one`
+thus controls the average absolute gap with the
+indicator sⱼ = 1 when row j meets the response limit.
+The gate bounds include the exchange for each flag.
 
 ### A ninth-power allowance for adaptive pair responses
 

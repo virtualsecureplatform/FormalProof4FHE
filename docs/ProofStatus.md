@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exchanging a mask row and the responses](GSWOneCircular.md#exchanging-a-mask-row-and-the-responses)
+transfers the response bound to a mask row
+on the part of the secret space where its bit is one.
+
 [A ninth-power allowance for adaptive pair responses](GSWOneCircular.md#a-ninth-power-allowance-for-adaptive-pair-responses)
 applies the endpoint estimate at a linear internal
 read cutoff and proves negligible advantage for the

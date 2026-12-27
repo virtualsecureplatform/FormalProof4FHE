@@ -2792,6 +2792,7 @@ import FormalProof4FHE.LWE.GSWOneCircularEndpointRecordEnergy
 import FormalProof4FHE.LWE.GSWOneCircularEndpointRecordSplit
 import FormalProof4FHE.LWE.GSWOneCircularEndpointGatesFinite
 import FormalProof4FHE.LWE.GSWOneCircularEndpointGatesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMaskExchangeRows
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19047,6 +19048,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EndpointGates.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EndpointGates.uniform_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EndpointGates.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.on_save
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.involution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.inner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.exact_sample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.permutation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.observe_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.prepare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.flags
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.cost_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.exchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.records
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.slice_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.one
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
