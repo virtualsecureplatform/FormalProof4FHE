@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Local certificates restricted to a set of inputs](#local-certificates-restricted-to-a-set-of-inputs)
+restricts the mixed difference argument to inputs
+outside an exceptional set and counts the discarded terms.
+
 [Fractional certificates with the reusable interval sampler](#fractional-certificates-with-the-reusable-interval-sampler)
 allows a fractional certificate of total weight
 O(k^(10−c)) at each input for any fixed c > 0.
@@ -20782,6 +20786,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Local certificates restricted to a set of inputs
+
+[GoodChanges.decay](../FormalProof4FHE/LWE/GSWOneCircularGoodChangesRestricted.lean)
+keeps only cubes of translations all of whose vertices
+belong to a set P. The certificate at x is needed
+only when x belongs to P, and only needs to account
+for other vertices in P. Cutting in a direction u
+replaces P by the requirement that both y and y+u
+belong to P. These requirements commute across
+different directions.
+
+[GoodChanges.estimate](../FormalProof4FHE/LWE/GSWOneCircularGoodChangesPenalty.lean)
+takes a nonnegative function g at least one outside P.
+Let S denote the average translation. For |f| ≤ 1
+and mean certificate weight bounded by q on P, the
+additional term for discarded cubes is bounded by
+
+    2^t (I+S)^t g(x).
+
+If Sg ≤ M everywhere, the error is at most
+2^t [g(x) + (2^t−1)M]. This comparison can average
+the test and g together over the randomness of an
+experiment before applying the bound on Sg.
 
 ### Fractional certificates with the reusable interval sampler
 

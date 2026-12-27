@@ -2869,6 +2869,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFreshCertificatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshCertificatesView
 import FormalProof4FHE.LWE.GSWOneCircularIntervalCertificatesBlocks
 import FormalProof4FHE.LWE.GSWOneCircularIntervalCertificatesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGoodChangesPenalty
+import FormalProof4FHE.LWE.GSWOneCircularGoodChangesRestricted
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19821,6 +19823,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.reads
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCertificates.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.distribute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.cap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.more
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.penalty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.reset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.blend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.cut_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.alternate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.cut_pays
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GoodChanges.decay
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
