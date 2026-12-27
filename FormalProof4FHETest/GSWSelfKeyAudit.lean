@@ -2710,6 +2710,10 @@ import FormalProof4FHE.LWE.GSWOneCircularAffineRelationsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRelationNoiseAveraging
 import FormalProof4FHE.LWE.GSWOneCircularRelationNoiseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRelationNoiseStructure
+import FormalProof4FHE.LWE.GSWOneCircularClassRankBounds
+import FormalProof4FHE.LWE.GSWOneCircularClassRankSecurity
+import FormalProof4FHE.LWE.GSWOneCircularClassRankSignal
+import FormalProof4FHE.LWE.GSWOneCircularClassRankWeighted
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18221,6 +18225,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.public_value
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.value
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelationNoise.shape
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.of_approx
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.nonnegative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.pooled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.of_kernel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.simulate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.three
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.batch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ClassRank.replace_sum
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

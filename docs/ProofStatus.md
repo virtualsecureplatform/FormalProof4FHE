@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Local ranks on secret classes](GSWOneCircular.md#local-ranks-on-secret-classes)
+bounds the original advantage when local ranks and
+conditional collision probabilities have a small weighted sum.
+
 [Uniform shifts from the relations on a secret class](GSWOneCircular.md#uniform-shifts-from-the-relations-on-a-secret-class)
 proves the shifted game secure for unrestricted polynomial
 tests and identifies the gap to the original key.
