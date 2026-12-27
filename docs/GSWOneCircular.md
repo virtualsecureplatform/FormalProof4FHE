@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stating the record condition on the original observer](#stating-the-record-condition-on-the-original-observer)
+constructs the translated observer from the stored
+test and proves the required comparison at each mask.
+
 [All labels and a constant fraction of the blocks](#all-labels-and-a-constant-fraction-of-the-blocks)
 allows records occupying any fixed fraction below
 one half of the packed blocks, with a label from
@@ -20829,6 +20833,24 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stating the record condition on the original observer
+
+[StoredAccess.score_eq](../FormalProof4FHE/LWE/GSWOneCircularStoredAccessLift.lean)
+unpacks the stored key, adds a response offset, and
+runs the original test after storing the result.
+At zero offset the resulting advantage agrees with
+the original one. The gate overhead is bounded by
+the same polynomial for every fixed offset. This
+extension needs just one possible label.
+
+[StoredAccess.security](../FormalProof4FHE/LWE/GSWOneCircularStoredAccessMasks.lean)
+now lets the expansion depend on the entire mask.
+The expansion is needed only on the acceptance
+function of the actual stored observer, viewed as a
+function of the response with that mask fixed.
+Translation of the expansion supplies all offsets.
+The block sampling law is common to all masks.
 
 ### All labels and a constant fraction of the blocks
 

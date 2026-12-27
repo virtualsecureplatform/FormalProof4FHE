@@ -2891,6 +2891,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStableChangesMixtures
 import FormalProof4FHE.LWE.GSWOneCircularStableChangesRecords
 import FormalProof4FHE.LWE.GSWOneCircularStableKeyAverages
 import FormalProof4FHE.LWE.GSWOneCircularStableKeyBlocks
+import FormalProof4FHE.LWE.GSWOneCircularStoredAccessLift
+import FormalProof4FHE.LWE.GSWOneCircularStoredAccessMasks
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19987,6 +19989,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.third
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.third_exists
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.native_third
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.response_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.summary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.extends_of_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.translate_budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.access
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredAccess.exact_security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Stating the record condition on the original observer](GSWOneCircular.md#stating-the-record-condition-on-the-original-observer)
+moves the record condition to the stored observer
+and proves the additional gate bound.
+
 [All labels and a constant fraction of the blocks](GSWOneCircular.md#all-labels-and-a-constant-fraction-of-the-blocks)
 proves fresh security for a fixed fraction below
 half of the blocks in a stable access record.
