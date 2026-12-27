@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Recording only the endpoints of active reads](#recording-only-the-endpoints-of-active-reads)
+counts the sets of touched blocks for the projected
+decision. All pairs between the recorded blocks can be
+tested together.
+
 [Testing for a pair with exponentially small error](#testing-for-a-pair-with-exponentially-small-error)
 proves an alternative to the walk estimate when
 a fixed fraction of the positions may stay hidden.
@@ -20605,6 +20610,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Recording only the endpoints of active reads
+
+[EndpointRecord.split_test](../FormalProof4FHE/LWE/GSWOneCircularEndpointRecordSplit.lean)
+expands an adaptive decision truncated after d active
+reads. Each term specifies a set U of at most 2d block
+indices. Supply the full correction on pairs internal to
+U. Require that the resulting active reads have exactly
+U as their set of endpoints and meet the original bound.
+One test of an empty relation checks whether any active
+read was missed. Stability of the record gives exactly
+the original truncated decision after summing over U.
+
+[EndpointRecord.diagonal](../FormalProof4FHE/LWE/GSWOneCircularEndpointRecordEnergy.lean)
+bounds the mean absolute Walsh coefficient by 2^(−t)
+when at most 2^t choices of U are possible. Each local
+term needs the symbols of U and at most r−7t other
+symbols. The projection and these symbols must fit in
+the label budget for accuracy 2^(−42t). No list of
+pairs or selected cell values enters the count of U.
 
 ### Testing for a pair with exponentially small error
 

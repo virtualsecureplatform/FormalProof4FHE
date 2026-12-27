@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Recording only the endpoints of active reads](GSWOneCircular.md#recording-only-the-endpoints-of-active-reads)
+expands the truncated decision by endpoint sets
+and proves a Walsh estimate using the two subset tests.
+
 [Testing for a pair with exponentially small error](GSWOneCircular.md#testing-for-a-pair-with-exponentially-small-error)
 uses signed subset tests on the rows and columns of
 a varying relation, leaving many positions unobserved.
