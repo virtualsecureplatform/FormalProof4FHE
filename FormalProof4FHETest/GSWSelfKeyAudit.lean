@@ -2773,6 +2773,8 @@ import FormalProof4FHE.LWE.GSWOneCircularNativeMarksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformMarksPermutation
 import FormalProof4FHE.LWE.GSWOneCircularUniformMarksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWalkFilterEstimate
+import FormalProof4FHE.LWE.GSWOneCircularPairWalkEstimate
+import FormalProof4FHE.LWE.GSWOneCircularPairWalkResample
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18842,6 +18844,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.empty
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.one
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkFilter.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.at_most_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.present
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.entering
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.inserted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.contracts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.mask_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.mask_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.symmetric
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.contraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.accuracy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.self
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.symm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.variance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.balance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.norm_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.loss
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Detecting a pair by a walk on lists](#detecting-a-pair-by-a-walk-on-lists)
+approximates the absence of a marked pair among
+r indices by an average that changes one list entry
+per step.
+
 [An averaging estimate for detecting queried pairs](#an-averaging-estimate-for-detecting-queried-pairs)
 proves a Chebyshev estimate for approximating the
 absence of a queried pair by short walks.
@@ -20559,6 +20564,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Detecting a pair by a walk on lists
+
+[PairWalk.accuracy](../FormalProof4FHE/LWE/GSWOneCircularPairWalkEstimate.lean)
+works for any binary relation R on r indices. Form lists
+of h independent uniform indices, with 2 ≤ h ≤ r.
+Stop a list when it contains both endpoints of a pair
+in R. Otherwise choose one position uniformly, draw
+a new uniform index and test for a pair again.
+
+For m²h ≥ 48r² the normalized average at length mj
+approximates the indicator of R being empty. The error
+is at most 2(mj+1)2^(−j), uniformly over the relation.
+At h of order r^(2/3), m can have the same order.
+
+[The resampling calculation](../FormalProof4FHE/LWE/GSWOneCircularPairWalkResample.lean)
+controls the loss of squared norm by the mean squared
+change. If (i,j) belongs to R, consider a function
+vanishing on stopped lists. From a list containing i,
+inserting j forces this function to zero at all but
+possibly one choice of position. From a list missing i,
+first insert i. Each resulting list has a unique occurrence
+of i, which saves a factor h in the count. These two
+estimates give the required contraction. The relation can
+encode a graph of queried pairs. Its link to the stored
+test requires a separate argument.
 
 ### An averaging estimate for detecting queried pairs
 

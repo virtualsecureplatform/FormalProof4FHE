@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Detecting a pair by a walk on lists](GSWOneCircular.md#detecting-a-pair-by-a-walk-on-lists)
+proves the contraction estimate from a single marked
+pair and applies the finite averaging theorem.
+
 [An averaging estimate for detecting queried pairs](GSWOneCircular.md#an-averaging-estimate-for-detecting-queried-pairs)
 bounds an accelerated averaging recurrence using a
 quadratic invariant on finite spaces.
