@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Planting a second key from an arbitrary class](GSWOneCircular.md#planting-a-second-key-from-an-arbitrary-class)
+bounds the effect of conditioning the second secret
+on an arbitrary label before forcing projection equality.
+
 [Fresh zero responses and a single translated mask row](GSWOneCircular.md#fresh-zero-responses-and-a-single-translated-mask-row)
 proves an equivalence with a one-row comparison under
 native binary LWE. Both branches sample the second secret uniformly

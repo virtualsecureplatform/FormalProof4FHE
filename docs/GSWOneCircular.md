@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Planting a second key from an arbitrary class](#planting-a-second-key-from-an-arbitrary-class)
+allows the pair to share a short label with arbitrary
+class sizes, preserving uniform marginals.
+
 [Fresh zero responses and a single translated mask row](#fresh-zero-responses-and-a-single-translated-mask-row)
 reduces the unrestricted fresh game under native binary LWE to
 one mask-row change. Both experiments generate fresh zero responses.
@@ -20178,6 +20182,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Planting a second key from an arbitrary class
+
+[FiberPlant.plant_bound](../FormalProof4FHE/LWE/GSWOneCircularFiberPlantCost.lean)
+starts with a uniform x. Choose y uniformly among all keys
+with the same class a, and apply any permutation τ to y.
+The second key τ(y) is exactly uniform, even for unbalanced
+classes. Consider a bounded test indexed by x and one extra
+label j(x,y). The cost of imposing equality of the projections
+of σ(x) and τ(y) is at most 2⁻ᵏ in mean absolute score,
+provided
+
+    |range type of a| · |range type of j| ≤ 2^(n−g−2k−1).
+
+The first map σ can be arbitrary. To get the bound, restrict
+the sum of squared changes to each class. Its size in the
+denominator cancels on summing over the first key in the
+same class. No minimum class size is needed. The lemmas
+`hide` and `reverse` handle tests that use only one of the
+two keys.
 
 ### Fresh zero responses and a single translated mask row
 

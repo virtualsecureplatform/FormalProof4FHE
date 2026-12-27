@@ -2580,6 +2580,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSimultaneousKeysOpenings
 import FormalProof4FHE.LWE.GSWOneCircularOppositePlantProjection
 import FormalProof4FHE.LWE.GSWOneCircularZeroResponseCoupling
 import FormalProof4FHE.LWE.GSWOneCircularZeroResponseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFiberPlantCost
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17083,6 +17084,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.reduction
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroResponse.first_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.abs_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.sum_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.plant_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.hide
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberPlant.reverse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
