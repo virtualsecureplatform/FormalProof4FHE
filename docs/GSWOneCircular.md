@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An arbitrary sparse graph of table changes](#an-arbitrary-sparse-graph-of-table-changes)
+proves the bound for any fixed set of up to
+⌊(k+1)/64⌋ b² / 6 positions when each block has
+b cells. The uncovered fraction is exponentially small.
+
 [Changes incident to selected cells](#changes-incident-to-selected-cells)
 proves security on all pairs incident to a set of up
 to ⌊(k+1)/32⌋ selected cells, even when the observer
@@ -20541,6 +20546,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An arbitrary sparse graph of table changes
+
+[MarkMatching.security](../FormalProof4FHE/LWE/GSWOneCircularMarkMatchingSecurity.lean)
+applies under `Hard twoWidths` to any fixed graph G of
+table positions. With κ = k+1, t = ⌊κ/64⌋ and b = κˡ,
+assume 6 |G| ≤ t b². Include the true quadratic term
+on G and the ordinary response elsewhere. For each
+polynomial gate budget, the mean absolute deviation of
+the derived table test from the uniform stored benchmark
+is negligible, uniformly over the graph and observer.
+The matching estimate adds at most 2^(−t).
+
+[The counting proof](../FormalProof4FHE/LWE/GSWOneCircularMarkMatchingCounting.lean)
+extracts t disjoint marked pairs whenever a cover using
+⌊κ/32⌋ selected endpoints is impossible. For each fixed
+set of t such pairs, selection requires 2t specified cells.
+If two distinct required cells belong to the same block
+the count is zero. Otherwise fixing these cells costs
+a factor b^(2t) in the number of assignments. Summing
+over subsets of G gives the claimed tail. No independence
+of the events for different pairs is assumed.
+
+For l = 1 the bound permits a number of positions
+of order κ³ in any arrangement. The full set has order
+κ⁴. A bound for the latter set would supply the remaining
+comparison for this family.
 
 ### Changes incident to selected cells
 

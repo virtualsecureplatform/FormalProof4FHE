@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[An arbitrary sparse graph of table changes](GSWOneCircular.md#an-arbitrary-sparse-graph-of-table-changes)
+counts disjoint selected pairs and proves a uniform
+security bound for arbitrary sparse graphs of changes.
+
 [Changes incident to selected cells](GSWOneCircular.md#changes-incident-to-selected-cells)
 bounds changes incident to an adaptive set of selected
 cells, and charges the uncovered probability for a fixed graph.
