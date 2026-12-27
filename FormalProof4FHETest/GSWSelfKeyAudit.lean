@@ -2839,6 +2839,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairPackingLines
 import FormalProof4FHE.LWE.GSWOneCircularPairPackingSupport
 import FormalProof4FHE.LWE.GSWOneCircularBlockSweepDegree
 import FormalProof4FHE.LWE.GSWOneCircularBlockSweepMixtures
+import FormalProof4FHE.LWE.GSWOneCircularPairDegreeExtrapolation
+import FormalProof4FHE.LWE.GSWOneCircularPairDegreeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19545,6 +19547,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.stable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.skip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.nodes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.interpolate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.count_fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDegree.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Security from limited dependence on pairs in each summand](GSWOneCircular.md#security-from-limited-dependence-on-pairs-in-each-summand)
+proves the interval comparison for a profile uniformly
+approximated by an unrestricted sum of functions with
+limited dependence on pairs.
+
 [Independent randomization at a common rate](GSWOneCircular.md#independent-randomization-at-a-common-rate)
 proves that randomizing blocks independently gives
 a polynomial whose degree counts the affected blocks.

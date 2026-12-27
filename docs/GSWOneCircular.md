@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Security from limited dependence on pairs in each summand](#security-from-limited-dependence-on-pairs-in-each-summand)
+allows any sum of functions of response offsets,
+with each term depending on relatively few pairs.
+
 [Independent randomization at a common rate](#independent-randomization-at-a-common-rate)
 obtains one polynomial in the rate for an unlimited
 sum of terms with limited pair dependence.
@@ -20726,6 +20730,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Security from limited dependence on pairs in each summand
+
+[PairDegree.combined](../FormalProof4FHE/LWE/GSWOneCircularPairDegreeSecurity.lean)
+uses `Hard dimension` with reusable interval noise.
+For a polynomial observer write F(v) for its signed
+acceptance difference when adding v to the real
+responses only. Include every public row, with its
+original mask. Suppose F is uniformly approximated to
+negligible error by a sum of terms, each supported on
+at most r unordered pairs in the block comparison.
+The support condition allows full use of all other
+measurements invariant under the public directions.
+
+For every fixed positive integer b, the condition
+(r+1)ᵇ k ≤ nᵇ eventually suffices, where n = 2(k+1)⁵.
+This includes every rate O(k^(5−c)) for fixed c > 0.
+The polynomial gate bound is arbitrary. The expansion
+may have any finite number of summands, real coefficients
+of either sign and different supports for each term.
+The theorem `estimate` gives a bound for all v,
+including the original choice v = 0.
+
+[PairDegree.finite](../FormalProof4FHE/LWE/GSWOneCircularPairDegreeExtrapolation.lean)
+uses M ≥ h(r+1)² blocks where h = (⌊log₂ k⌋+1)².
+At rates j/(r+1)², for 1 ≤ j ≤ (r+1)², the probability
+of leaving every block unchanged is at most 2^(−h).
+Interpolation at the origin gives the bound
+
+    δ + 2(r+1) (δ + 2^(−h) + ε),
+
+where δ is the approximation error and ε the uniform
+error for one randomized block. The existence of an
+appropriate approximation for every polynomial observer
+remains open.
 
 ### Independent randomization at a common rate
 
