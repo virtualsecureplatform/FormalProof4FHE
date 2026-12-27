@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Hamming distance in the translated pair](GSWOneCircular.md#hamming-distance-in-the-translated-pair)
+proves the paired comparison for polynomial advice and
+Hamming distances from (k+1)² to n−(k+1)².
+
 [Conditioning the fresh key on a Hamming sphere](GSWOneCircular.md#conditioning-the-fresh-key-on-a-hamming-sphere)
 uses the middle layer of a random block for fresh GSW with
 a known nearby message and for a change on internal pairs.

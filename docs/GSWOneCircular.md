@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Hamming distance in the translated pair](#hamming-distance-in-the-translated-pair)
+allows the first key to lie on a sphere around any function
+of the second key. The two-width case reaches distance (k+1)².
+
 [Conditioning the fresh key on a Hamming sphere](#conditioning-the-fresh-key-on-a-hamming-sphere)
 bounds the error for every fixed center, starting at about
 four times the parameter under the two-width assumption.
@@ -20408,6 +20412,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Hamming distance in the translated pair
+
+[PairedSphere.security](../FormalProof4FHE/LWE/GSWOneCircularPairedSphereSecurity.lean)
+uses the entire pair of LWE batches, including both public
+masks. The interiors are T and Tᵀ+E. Sample a uniform second
+key t. As arbitrary functions of t choose a center c and a
+radius j. Draw the first key uniformly at distance j from c.
+Under `Hard dims`, with dims bounded by the native dimension,
+it suffices that 2j and 2(n−j) are both at least dims k.
+The mean of the absolute acceptance gap at fixed keys is
+negligible against two independent uniform response vectors
+with the same mask law. In `both` the second key can itself
+be uniform on any sphere satisfying the same inequalities.
+
+[The first comparison](../FormalProof4FHE/LWE/GSWOneCircularPairedSphereComparison.lean)
+fixes t, its separate mask and its noise. This leaves an
+ordinary binary LWE test on the first batch, with the second
+response computed using its known secret and the transposed
+mask. Averaging over the first sphere costs at most n+1
+times the bound for a block. After the first replacement
+the second one uses only the marginal law of t.
+
+For `Hard PrecisionGates.twoWidths`, `menu` chooses the
+translation E and the test using any polynomial-size list
+indexed by both keys. In `gadget` the translation is the
+specific one for the full GSW conversion. The distance
+range is (k+1)² through n−(k+1)². This estimate is for
+arbitrary polynomial observers of both batches. The
+identical-key case with that translation is still open.
 
 ### Conditioning the fresh key on a Hamming sphere
 
