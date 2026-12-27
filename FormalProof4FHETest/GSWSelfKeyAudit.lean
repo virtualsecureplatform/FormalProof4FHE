@@ -2967,6 +2967,7 @@ import FormalProof4FHE.LWE.GSWOneCircularProductLossProducts
 import FormalProof4FHE.LWE.GSWOneCircularColumnProductsMoments
 import FormalProof4FHE.LWE.GSWOneCircularColumnProductsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGroupDialogsPaths
+import FormalProof4FHE.LWE.GSWOneCircularGroupReadersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20669,6 +20670,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.answer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.complement
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.omitted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.decision
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.uses
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.load
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.expand_tree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.access
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupReaders.single
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

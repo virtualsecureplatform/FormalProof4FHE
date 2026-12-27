@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive discussions of whole mask and response columns](#adaptive-discussions-of-whole-mask-and-response-columns)
+allows nearly n adaptive Boolean answers from
+each complete column of the fresh stored key.
+
 [Omitting one group of answers in a decision tree](#omitting-one-group-of-answers-in-a-decision-tree)
 permits repeated adaptive questions about
 the same group and counts its Boolean answers.
@@ -20973,6 +20977,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive discussions of whole mask and response columns
+
+[GroupReaders.single](../FormalProof4FHE/LWE/GSWOneCircularGroupReadersSecurity.lean)
+gives statistical security for the original fresh
+stored key. Allow each whole column to send up to
+n − 5(k+1) Boolean answers on any path of the
+[decision tree](#omitting-one-group-of-answers-in-a-decision-tree).
+A single question can use every bit of the mask
+and response in that column. The tree may select
+its next column and question from all earlier answers
+and revisit a column repeatedly. Leaves may give
+arbitrary acceptance probabilities.
+
+Theorem `statistical` uses up to 2ᵏ disjoint groups
+of at most d whole columns each and allows b answers
+per group if b + (k+1) d + 4k + 4 ≤ n.
+All columns including the public samples can
+participate. Each group checks only its own answers
+on a given path. This gives both
+[product expansions](#statistical-security-from-products-of-complete-group-tests)
+with the required omitted-factor bound. The proof
+does not require an efficient tree. It does require
+a representation respecting the answer limits.
 
 ### Omitting one group of answers in a decision tree
 
