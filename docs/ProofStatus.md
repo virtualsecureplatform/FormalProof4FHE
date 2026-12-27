@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Shorter prefixes from the low-bit estimate](GSWOneCircular.md#shorter-prefixes-from-the-low-bit-estimate)
+uses concentration during compression to shorten
+the prefix for the modular comparison.
+
 [Low bits suffice for the overlap comparison](GSWOneCircular.md#low-bits-suffice-for-the-overlap-comparison)
 proves a simultaneous tail bound and replaces each
 count by a shorter modular linear form.

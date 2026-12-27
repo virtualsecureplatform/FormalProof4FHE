@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Shorter prefixes from the low-bit estimate](#shorter-prefixes-from-the-low-bit-estimate)
+proves that the one-column comparison needs at most
+half the previous prefix length and at most one quarter
+of the previous number of pairs, eventually.
+
 [Low bits suffice for the overlap comparison](#low-bits-suffice-for-the-overlap-comparison)
 replaces the d integer counts by d modular linear
 forms on the short key. The two sufficient conditions
@@ -20486,6 +20491,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Shorter prefixes from the low-bit estimate
+
+[LocalReserve.combined](../FormalProof4FHE/LWE/GSWOneCircularLocalReserveSecurity.lean)
+uses `Hard twoWidths` with the unchanged fresh sampler.
+Choose the first h positions, taking the least h ≤ n
+that satisfies
+
+    b(k,h) d + 2k ≤ h.
+
+Here d = twoWidths (atRoot k), and b(k,h) is the
+number of low bits per count in the previous estimate.
+The criterion has a solution eventually. Compared with
+the earlier h₀ = d ⌈log₂(n+1)⌉ + 2k, the selected h
+satisfies 2h ≤ h₀ and 4 binom(h,2) ≤ binom(h₀,2).
+Minimality is for this sufficient criterion.
+
+[The projection estimate](../FormalProof4FHE/LWE/GSWOneCircularLocalReserveInterior.lean)
+fixes every exterior bit. Restricting the sum of squares
+of the Walsh coefficients to the resulting cube preserves
+its upper bound of one. The selected base can be recovered
+from at most 2^(bd) indices on the simultaneous central
+intervals. This leaves a term at most 2^(−k) and a tail
+cost at most 4d 2^(−p) per coefficient.
+
+[The fresh batch bound](../FormalProof4FHE/LWE/GSWOneCircularLocalReserveOrdinary.lean)
+sums over all digits and columns, permitting a different
+observer for each exterior string. The original advantage
+then has the sufficient signed game above with just the
+new h bits. The conclusion retains reusability and the
+degree-14 theorem. Arbitrary polynomial observers still
+require security of the smaller comparison.
 
 ### Low bits suffice for the overlap comparison
 

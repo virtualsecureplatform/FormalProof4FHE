@@ -2742,6 +2742,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairRaiseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularInsideKeySecurity
 import FormalProof4FHE.LWE.GSWOneCircularCountTailsConcentration
 import FormalProof4FHE.LWE.GSWOneCircularCountTailsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLocalReserveInterior
+import FormalProof4FHE.LWE.GSWOneCircularLocalReserveOrdinary
+import FormalProof4FHE.LWE.GSWOneCircularLocalReserveSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18513,6 +18516,43 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.fee_small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.equivalent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CountTails.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.convex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.selection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.price_loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.coefficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.exact_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.sizes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.square_budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.fewer_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.halves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.least_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.chosen_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.minimal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.quarters
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.chosen_ok
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalReserve.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
