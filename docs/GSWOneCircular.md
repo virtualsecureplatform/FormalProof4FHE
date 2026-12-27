@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Packing many blocks of the required size](#packing-many-blocks-of-the-required-size)
+constructs blocks sharing at most one vertex and
+counts all pairs in a selection of whole blocks.
+
 [A response summary together with selected pair information](#a-response-summary-together-with-selected-pair-information)
 allows the full masks and a nonlinear response
 summary together with a certificate on additional pairs.
@@ -20802,6 +20806,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Packing many blocks of the required size
+
+[FieldBlocks.lines](../FormalProof4FHE/LWE/GSWOneCircularFieldBlocksLines.lean)
+assumes 2m² ≤ n and m positive. Choose a prime p
+with m ≤ p and mp ≤ n < 2mp. Embed m rows of p
+positions in the n secret positions. One block is
+the graph of an affine function on those rows over
+the field of order p. There are p² blocks, each of
+size m. Any two blocks have at most one position
+in common, so share no off-diagonal pair.
+
+[FieldBlocks.fits_key](../FormalProof4FHE/LWE/GSWOneCircularFieldBlocksDesign.lean)
+verifies the sizes for k ≥ 9, n = dimension k and
+m = twoWidths(atRoot k). With s blocks and
+h = band k, a choice of ⌊s/(2h)⌋ whole blocks
+covers at least n²/(32h) ordered off-diagonal
+pairs. The bound holds for every selection of
+that size. It counts pairs in whole blocks and
+does not give the same count for arbitrary
+scattered pairs.
 
 ### A response summary together with selected pair information
 
