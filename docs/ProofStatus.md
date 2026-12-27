@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A fixed count of blocks preserving acceptance](GSWOneCircular.md#a-fixed-count-of-blocks-preserving-acceptance)
+uses repeated tests when the number of blocks
+preserving acceptance is fixed.
+
 [Moments of conditional block acceptance](GSWOneCircular.md#moments-of-conditional-block-acceptance)
 proves a comparison for signed polynomials in
 the conditional acceptance probabilities of tests.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fixed count of blocks preserving acceptance](#a-fixed-count-of-blocks-preserving-acceptance)
+allows an accepting input to leave different blocks
+unused without reporting their indices.
+
 [Moments of conditional block acceptance](#moments-of-conditional-block-acceptance)
 allows polynomial combinations of acceptance
 probabilities after resampling individual blocks.
@@ -20861,6 +20865,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fixed count of blocks preserving acceptance
+
+Call a block stable at a stored input if every
+upper translation on that block gives acceptance
+probability one. Each positive outcome must be
+deterministic, with exactly q stable blocks among r
+candidates. The positive integer q can vary with the
+security parameter. For every other block, a uniform
+translation must give rejection probability at least
+1/m. The hypotheses are needed only at positive inputs.
+
+[StableMeans.separate](../FormalProof4FHE/LWE/GSWOneCircularStableMeansStability.lean)
+extends the separation bound to all inputs. If a
+translation reaches any positive input, the two inputs
+have the same conditional acceptance probability.
+Otherwise the conditional acceptance probability is zero.
+
+[StableMeans.combined](../FormalProof4FHE/LWE/GSWOneCircularStableMeansSecurity.lean)
+allows any polynomial-size stored test under Hard
+twoWidths with r and m polynomially bounded and every
+block large enough for the ordinary comparison.
+The decision is approximated by summing the m·k powers
+of the conditional probabilities and dividing by q.
+The error is at most r·2⁻ᵏ. This covers a single
+unreported stable block and all the public rows.
+The fixed count and separation remain hypotheses.
 
 ### Moments of conditional block acceptance
 

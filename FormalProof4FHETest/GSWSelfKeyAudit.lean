@@ -2909,6 +2909,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskComparisonLists
 import FormalProof4FHE.LWE.GSWOneCircularMaskComparisonSpectrum
 import FormalProof4FHE.LWE.GSWOneCircularRepeatedTestsApproximation
 import FormalProof4FHE.LWE.GSWOneCircularRepeatedTestsMoments
+import FormalProof4FHE.LWE.GSWOneCircularStableMeansSecurity
+import FormalProof4FHE.LWE.GSWOneCircularStableMeansStability
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20124,6 +20126,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.nonneg
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.le_one
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.at_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.all_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.sum_perfect
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
