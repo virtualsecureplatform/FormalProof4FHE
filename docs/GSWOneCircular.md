@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One row bit for each unordered pair](#one-row-bit-for-each-unordered-pair)
+confines the column tests to a single block and links the row
+changes across all levels and both orientations of a pair.
+
 [A separate block at each column digit](#a-separate-block-at-each-column-digit)
 compares one row of earlier products within a block with
 one column increment restricted to the same block.
@@ -20360,6 +20364,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One row bit for each unordered pair
+
+[PairRows.interactive](../FormalProof4FHE/LWE/GSWOneCircularPairRowsSecurity.lean)
+uses the same fresh-key game and native binary LWE. Choose any
+block U of t secret indices with t > r, where n = dimension k,
+d = dimension (atRoot k) and r = d·⌈log₂(n+1)⌉ + 2k.
+Only columns with both endpoints in U need a test.
+
+Fix a high column c at (i,j) in U, its level b and a digit
+b ≤ l < width k. Use the same choices of pivotal row p as in
+PanelBlock. For every fixed transcript and fixed exterior string,
+form this two-party input.
+
+* One party has **one bit per unordered pair** of distinct indices
+  in U. A set bit adds 2ᵃ to row p of each column at high level a
+  for that pair, in both orientations. The bits are independent
+  inputs to the table. They need no consistency with a secret.
+* The other party adds 2ˡ times a bit per row of U except i in
+  column c. On the remaining rows that increment is fixed.
+
+All additions are modular. The two changes are added together
+even if they meet. Every response stays fixed. A separate
+public-coin protocol with bounded product scores at the leaves
+and t − 1 − r bits of communication suffices. The theorem
+`by_rank` allows real rank at most 2^(t−1−r).
+
+**Order of the proof.** [Sort the columns](../FormalProof4FHE/LWE/GSWOneCircularPairRowsOrder.lean)
+outside the block first, then group by the common reference of
+each unordered pair. At c remove i from the block used in
+PanelBlock. Earlier products inside the smaller block now cover
+either every high column of a pair or none. Choosing the input
+bit as the product for a completed pair realizes precisely the
+required row change. Before the first internal column the row
+change vanishes and its Walsh energy is at most one.
 
 ### A separate block at each column digit
 

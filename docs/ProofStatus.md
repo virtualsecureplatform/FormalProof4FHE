@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One row bit for each unordered pair](GSWOneCircular.md#one-row-bit-for-each-unordered-pair)
+groups the high columns by a common reference and sets the
+other columns first.
+
 [A separate block at each column digit](GSWOneCircular.md#a-separate-block-at-each-column-digit)
 moves all exterior terms into an affine mask change and
 counts the exterior strings in a squared Walsh estimate.
