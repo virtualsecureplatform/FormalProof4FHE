@@ -2974,6 +2974,7 @@ import FormalProof4FHE.LWE.GSWOneCircularVisibleBodiesConditions
 import FormalProof4FHE.LWE.GSWOneCircularVisibleBodiesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularVisibleBoundsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLowMasksComparison
+import FormalProof4FHE.LWE.GSWOneCircularHighMasksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20749,6 +20750,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LowMasks.two
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LowMasks.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LowMasks.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.low_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.visible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.combined_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HighMasks.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

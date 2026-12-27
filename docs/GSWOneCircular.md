@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive questions only about the top mask digits](#adaptive-questions-only-about-the-top-mask-digits)
+limits discussion only of the upper 2(k+1)
+bits on a small rectangle of the fresh masks.
+
 [Resampling all low bits of the masks](#resampling-all-low-bits-of-the-masks)
 pays a negligible fresh error cost to reveal
 the low parts of all masks in advance.
@@ -20993,6 +20997,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive questions only about the top mask digits
+
+[HighMasks.combined_family](../FormalProof4FHE/LWE/GSWOneCircularHighMasksSecurity.lean)
+uses exactly the [short list and group sizes](#a-short-list-of-rows-with-visible-responses)
+under binary LWE at `PrecisionGates.twoWidths`. Before
+the decision tree is chosen, the observer has
+
+* all the responses and all same-key public rows,
+* every mask word whose row is outside T or whose column is
+  not a high internal product,
+* the low (k+1)² − 2(k+1) bits of every remaining mask word.
+
+Only the upper 2(k+1) bits in the selected rectangle
+need a representation by the adaptive questions.
+The operation `fill` fixes the low parts throughout
+the tree. [Resampling them](#resampling-all-low-bits-of-the-masks)
+costs two negligible fees. No new noise is added to
+the original key distribution. Theorem `single`
+has the same low-bit improvement for the statistical
+bound on individual columns across the entire key.
+
+The result still requires `ReadsHigh` for the selected
+entries. Polynomial circuit size alone has not supplied
+this representation.
 
 ### Resampling all low bits of the masks
 
