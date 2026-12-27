@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A hard threshold across all response words](#a-hard-threshold-across-all-response-words)
+covers a high-bit test of a mask-selected linear combination of
+all response words with one fixed unit coefficient.
+
 [Two endpoint tests for a cyclic high bit](#two-endpoint-tests-for-a-cyclic-high-bit)
 proves the smooth upper and lower tests for a cyclic high bit and
 bounds the gap on uniform input.
@@ -20255,6 +20259,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A hard threshold across all response words
+
+[QuadraticThreshold.linear_bit](../FormalProof4FHE/LWE/GSWOneCircularQuadraticThresholdSecurity.lean)
+proves negligible advantage in the original full fresh game
+under native binary LWE for a polynomial Boolean test of
+
+    highBit(⟨c(A),y⟩ + a(A)).
+
+The coefficients and offset may depend on all mask entries.
+One fixed response position has coefficient one for every
+mask. This permits the proof to advance the phase by any
+chosen amount with a constant response translation.
+
+The theorem `original` uses the more general
+[Form](../FormalProof4FHE/LWE/GSWOneCircularQuadraticThresholdTest.lean).
+The phase must vary linearly on linked shifts and admit
+the prescribed constant moves. A Boolean function of the
+bit can depend on all features invariant under those
+moves and the linked shifts.
+
+For each accuracy a take m = floor(q/(2(k+1)^(a+1))).
+The smooth comparisons use two calls to the given circuit,
+with the corresponding changes to the stored input. Their
+cyclic Lipschitz factor is at most 2(k+1)^(a+1), and their
+uniform gap at most 1/(k+1)^(a+1). Squeezing the original
+test at each accuracy handles the discontinuous threshold.
 
 ### Two endpoint tests for a cyclic high bit
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A hard threshold across all response words](GSWOneCircular.md#a-hard-threshold-across-all-response-words)
+uses the endpoint tests to cover a high bit of a sum across
+all responses, including mask-selected weights and an offset.
+
 [Two endpoint tests for a cyclic high bit](GSWOneCircular.md#two-endpoint-tests-for-a-cyclic-high-bit)
 establishes an elementary cyclic smoothing lemma for
 an arbitrary Boolean function of a high bit.

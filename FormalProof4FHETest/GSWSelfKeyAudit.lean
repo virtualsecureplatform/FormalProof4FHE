@@ -2613,6 +2613,8 @@ import FormalProof4FHE.LWE.GSWOneCircularQuadraticApproximationSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticMeasurementsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCyclicIntervalsEnvelope
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticThresholdSecurity
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticThresholdTest
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17355,6 +17357,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CyclicIntervals.sandwich
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CyclicIntervals.band
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CyclicIntervals.gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.sandwich
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.endpoint_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.linear_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.probe_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.at_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.rate_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.even
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.gap_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticThreshold.gap
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
