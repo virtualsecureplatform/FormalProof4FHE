@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Fresh messages at distance twice the scale](#fresh-messages-at-distance-twice-the-scale)
+proves the nearby-key theorem for every distance from
+2(k+1) to n−2(k+1), even with a public nearby key
+and 2(k+1)⌊log₂(k+1)⌋ extra bits.
+
 [A projected energy bound for general labels](#a-projected-energy-bound-for-general-labels)
 allows a small exceptional probability when recovering
 a projected count tuple on a random support. The
@@ -20496,6 +20501,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Fresh messages at distance twice the scale
+
+[HiddenPositions.all](../FormalProof4FHE/LWE/GSWOneCircularHiddenPositionsSecurity.lean)
+assumes `Hard twoWidths`. Write κ = k+1 and n = 2κ⁵.
+Draw a uniform binary secret s and then a uniform t at
+Hamming distance j from s. The observer may know t
+and 2κ ⌊log₂ κ⌋ extra bits chosen from (s,t). This
+information can select both messages and the observer.
+The original fresh GSW controls under s, together with
+the same-key public rows, have negligible mean absolute
+acceptance gap between the messages. Take the absolute
+value separately at each pair (s,t). The bound is uniform
+for all 2κ ≤ j ≤ n−2κ and each polynomial gate budget.
+
+[The projection calculation](../FormalProof4FHE/LWE/GSWOneCircularHiddenPositionsRecovery.lean)
+first samples t and hides the positions U of the flips.
+For any binary row the change in its overlap count
+is a sum of signs on selected positions. Averaging over
+t at fixed U controls the tails. A residue modulo twice
+the previous radix at h = j recovers each typical change.
+[The volume estimate](../FormalProof4FHE/LWE/GSWOneCircularHiddenPositionsVolume.lean)
+pays for the extra bit per count, the advice and the
+error margin. Complementing t handles large distances.
+
+For the original goal `circular_iff` compares encrypting
+s with encrypting t at distance 2κ. The observer is fixed,
+the positions are hidden, and the absolute value is taken
+after averaging. Negligibility of this last comparison
+for arbitrary polynomial observers remains open.
 
 ### A projected energy bound for general labels
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Fresh messages at distance twice the scale](GSWOneCircular.md#fresh-messages-at-distance-twice-the-scale)
+reduces the number of random flips in the nearby-key
+comparison to 2(k+1) while increasing the advice budget.
+
 [A projected energy bound for general labels](GSWOneCircular.md#a-projected-energy-bound-for-general-labels)
 prices arbitrary labeled fresh comparisons by a
 projected sum of squares and a mean decoding error.

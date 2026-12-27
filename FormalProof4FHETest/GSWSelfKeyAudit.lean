@@ -2746,6 +2746,9 @@ import FormalProof4FHE.LWE.GSWOneCircularLocalReserveInterior
 import FormalProof4FHE.LWE.GSWOneCircularLocalReserveOrdinary
 import FormalProof4FHE.LWE.GSWOneCircularLocalReserveSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectionTestSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsRecovery
+import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18563,6 +18566,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.pooled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.private_at
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectionTest.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.identify
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.recovers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.risk_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.iff_band
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.volume
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.spread
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.inverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.next_log
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.long
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenPositions.room
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
