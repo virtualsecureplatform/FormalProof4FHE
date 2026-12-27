@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Almost quadratic pair counts with bounded total magnitude](#almost-quadratic-pair-counts-with-bounded-total-magnitude)
+allows each term to depend on nearly n² pairs if the
+sum of magnitudes at each offset is polynomially bounded.
+
 [Contraction using two block randomization rates](#contraction-using-two-block-randomization-rates)
 bounds a sum of many terms using the sum of their
 absolute values at the same input.
@@ -20738,6 +20742,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Almost quadratic pair counts with bounded total magnitude
+
+[PairMass.combined](../FormalProof4FHE/LWE/GSWOneCircularPairMassSecurity.lean)
+applies under `Hard dimension` to the interval-noise family.
+Let n = 2(k+1)⁵. Approximate the signed response profile
+F by a sum of terms, each supported on at most r pairs
+in the block comparison. Require negligible uniform error
+and a polynomial bound on the sum of their absolute values
+at each offset. Every polynomial gate budget is allowed.
+
+Here (r+1)ᵇ k ≤ n^(2b) eventually suffices for any fixed
+positive integer b. This covers O(k^(10−c)) pairs per
+term for fixed c > 0. The lemma `ninth` includes every
+fixed multiple of (k+1)⁹. The bound on the sum of magnitudes
+is additional to the earlier degree hypothesis when using
+this larger range.
+
+[The rates](../FormalProof4FHE/LWE/GSWOneCircularPairMassParameters.lean)
+are x = 1/(h(r+1)) and y = 1/(2(r+1)), with h equal
+to the square of ℓ = ⌊log₂ k⌋+1. Use at least h²(r+1)
+blocks. The first randomization leaves every block intact
+with probability at most 2^(−h). After ℓ iterations
+the multiplier on the comparison and approximation
+errors is at most 2k. The multiplier on the sum of
+magnitudes is (4/h)^ℓ, which is negligible.
 
 ### Contraction using two block randomization rates
 

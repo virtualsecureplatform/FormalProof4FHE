@@ -2846,6 +2846,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairFunctionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSweepComparisonPowers
 import FormalProof4FHE.LWE.GSWOneCircularSweepComparisonRates
 import FormalProof4FHE.LWE.GSWOneCircularSweepComparisonSupport
+import FormalProof4FHE.LWE.GSWOneCircularPairMassParameters
+import FormalProof4FHE.LWE.GSWOneCircularPairMassSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19609,6 +19611,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.sum_delta
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.contract
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SweepComparison.iterate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.side_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.side_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.rates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.first_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.leaves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.grows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.tail_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.repetitions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.penalty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.ninth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMass.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

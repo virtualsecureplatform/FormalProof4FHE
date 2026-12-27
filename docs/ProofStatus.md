@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Almost quadratic pair counts with bounded total magnitude](GSWOneCircular.md#almost-quadratic-pair-counts-with-bounded-total-magnitude)
+reaches pair counts O(k^(10−c)) for each positive c
+with a pointwise polynomial bound on the sum of
+absolute values.
+
 [Contraction using two block randomization rates](GSWOneCircular.md#contraction-using-two-block-randomization-rates)
 proves an iterated estimate for a pointwise bound on
 summand magnitudes, including disjoint cases.
