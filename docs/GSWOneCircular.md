@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A short list of rows with visible responses](#a-short-list-of-rows-with-visible-responses)
+gives concrete bounds for the number of rows,
+columns per group and answers per group.
+
 [Adaptive questions with the responses already visible](#adaptive-questions-with-the-responses-already-visible)
 allows all responses and exterior mask entries
 to select a decision tree for the remaining entries.
@@ -20985,6 +20989,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A short list of rows with visible responses
+
+[VisibleBounds.combined](../FormalProof4FHE/LWE/GSWOneCircularVisibleBoundsSecurity.lean)
+instantiates the [visible response theorem](#adaptive-questions-with-the-responses-already-visible)
+under binary LWE at `PrecisionGates.twoWidths`. Let
+u = ⌊log₂ k⌋+1, let r be this dimension at the
+smaller index, and put h = r ceil(log₂(n+1)) + 2k.
+The set T can be any set of at least
+
+    2h + (k+1)u + 2k + 5
+
+positions. This threshold is at most 226(k+1)u for
+k ≥ 4096. Groups can contain up to u complete columns
+and send h Boolean answers each. Theorem `fixed`
+supplies the initial segment of this size. Reusable
+correctness and the existing degree fourteen result
+hold for the same original fresh family.
+
+Theorem `statistical` gives all responses up front
+and then allows n − 5(k+1) − 1 Boolean answers
+about each individual mask column, including all
+public columns. It has no computational assumption.
 
 ### Adaptive questions with the responses already visible
 

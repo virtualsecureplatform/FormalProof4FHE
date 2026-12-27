@@ -2972,6 +2972,7 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskSectionsComparison
 import FormalProof4FHE.LWE.GSWOneCircularMaskSectionsRows
 import FormalProof4FHE.LWE.GSWOneCircularVisibleBodiesConditions
 import FormalProof4FHE.LWE.GSWOneCircularVisibleBodiesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularVisibleBoundsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20721,6 +20722,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBodies.decay
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBodies.statistical
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBodies.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.limit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.initial_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VisibleBounds.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

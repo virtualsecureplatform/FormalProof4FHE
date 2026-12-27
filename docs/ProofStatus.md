@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A short list of rows with visible responses](GSWOneCircular.md#a-short-list-of-rows-with-visible-responses)
+allows logarithmic groups after all responses
+and exterior mask entries are given.
+
 [Adaptive questions with the responses already visible](GSWOneCircular.md#adaptive-questions-with-the-responses-already-visible)
 combines the answer limits with ordinary binary
 LWE for the internal product columns.
