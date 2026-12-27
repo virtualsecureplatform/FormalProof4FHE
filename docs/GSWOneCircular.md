@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Smooth linear measurements chosen by the mask](#smooth-linear-measurements-chosen-by-the-mask)
+allows a fixed number of mask-selected additive measurements of
+all response words with polynomial smoothness along linked shifts.
+
 [A polynomial cover of linked shifts](#a-polynomial-cover-of-linked-shifts)
 proves security under approximate shift equivalence with a
 polynomial average number of classes at each accuracy.
@@ -20247,6 +20251,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Smooth linear measurements chosen by the mask
+
+[QuadraticMeasurements.original](../FormalProof4FHE/LWE/GSWOneCircularQuadraticMeasurementsSecurity.lean)
+uses a fixed number n of additive maps from the full response
+to the ciphertext ring. The maps may be chosen using the
+entire mask. The observer must have polynomial size and
+the following smoothness bound for some polynomial L.
+
+Compare any two responses obtained from a common response
+by linked shifts. If all n measurements are within cyclic
+distance q/m, acceptance may change by at most L(k)/m,
+for each positive integer m. Features invariant under the
+shifts, including all public, linear and diagonal responses,
+are unrestricted.
+
+The proof divides each measured shift into m equal-width
+bins with integer rounding. Two shifts in the same cell
+satisfy the distance bound for every common response.
+For accuracy exponent a take m = (L(k)+1)(k+1)^(a+1).
+The number of bins m^n is polynomial. This proves the
+fresh decision goal under native binary LWE.
 
 ### A polynomial cover of linked shifts
 
