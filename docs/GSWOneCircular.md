@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common shift of the real and zero responses](#a-common-shift-of-the-real-and-zero-responses)
+bounds the mean square of the signed gap by 2^(−n) and
+uses one real rank after all secrets are averaged together.
+
 [Conditional response ranks with a same-secret hint](#conditional-response-ranks-with-a-same-secret-hint)
 allows the entire affine part of the existing key to select a
 test of the quadratic part and measures conditional phase ranks.
@@ -20299,6 +20303,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common shift of the real and zero responses
+
+Translate every body in the original stored key by the same
+vector w in both experiments. Write G(w) for the real acceptance
+probability minus the zero acceptance probability. Both terms
+use the original errors and the complete same-key public rows.
+The [origin identity](../FormalProof4FHE/LWE/GSWOneCircularCommonResponseEstimate.lean)
+gives exactly the requested advantage as |G(0)|.
+
+Theorem `energy` gives E_w G(w)² ≤ 2^(−n) over uniform w
+for arbitrary observers. Both terms can be centered at the
+same ideal mean. Jensen's inequality then reduces the estimate
+to the statistical second moment of the individual secret
+profiles. Translation by the signal is a permutation at each
+secret.
+
+[CommonResponse.point](../FormalProof4FHE/LWE/GSWOneCircularCommonResponseSecurity.lean)
+bounds every G(w)² by the real rank of (G(y−x)) indexed by
+x and y, divided by 2^n. Theorem `original` proves negligible
+advantage when this one rank is eventually at most 2^(n−2k).
+It allows cancellation between secrets and between branches.
+The mean square estimate alone leaves open whether an efficient
+observer could have a large gap at the specific point w = 0.
 
 ### Conditional response ranks with a same-secret hint
 

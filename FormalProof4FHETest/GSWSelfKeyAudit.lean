@@ -2639,6 +2639,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRowShiftRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintProfileBudget
 import FormalProof4FHE.LWE.GSWOneCircularHintProfileEstimate
 import FormalProof4FHE.LWE.GSWOneCircularHintProfileSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCommonResponseEstimate
+import FormalProof4FHE.LWE.GSWOneCircularCommonResponseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17564,6 +17566,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.per_view
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.per_profile
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.full_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.origin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.average_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.jensen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.diff_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonResponse.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

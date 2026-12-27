@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A common shift of the real and zero responses](GSWOneCircular.md#a-common-shift-of-the-real-and-zero-responses)
+combines the real and zero response profiles before measuring
+how many linearly independent translates remain.
+
 [Conditional response ranks with a same-secret hint](GSWOneCircular.md#conditional-response-ranks-with-a-same-secret-hint)
 combines the statistical profile estimate with binary LWE for
 a genuine same-secret observation before the quadratic columns.
