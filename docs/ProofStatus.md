@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Comparing long mask and response labels](GSWOneCircular.md#comparing-long-mask-and-response-labels)
+allows membership in response-dependent lists
+of long mask labels for the original fresh family.
+
 [Mask tests with signed response coefficients](GSWOneCircular.md#mask-tests-with-signed-response-coefficients)
 handles signed factorizations into polynomial
 mask tests without bounding the overall circuit.

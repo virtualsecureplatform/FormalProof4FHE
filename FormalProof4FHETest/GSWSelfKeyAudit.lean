@@ -2905,6 +2905,8 @@ import FormalProof4FHE.LWE.GSWOneCircularResponseChoiceChoice
 import FormalProof4FHE.LWE.GSWOneCircularResponseChoiceRegion
 import FormalProof4FHE.LWE.GSWOneCircularMaskResponseFactors
 import FormalProof4FHE.LWE.GSWOneCircularMaskResponseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMaskComparisonLists
+import FormalProof4FHE.LWE.GSWOneCircularMaskComparisonSpectrum
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20091,6 +20093,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskResponse.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskResponse.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskResponse.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.inversion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.kernels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.lists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.equality
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.factored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.parity_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.indicator
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.factors
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

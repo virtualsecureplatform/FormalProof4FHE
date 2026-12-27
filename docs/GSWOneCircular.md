@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Comparing long mask and response labels](#comparing-long-mask-and-response-labels)
+proves security when a full-response list is
+compared with a polynomial-length mask label.
+
 [Mask tests with signed response coefficients](#mask-tests-with-signed-response-coefficients)
 charges for individual mask circuits in a
 signed expansion with polynomial total weight.
@@ -20853,6 +20857,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Comparing long mask and response labels
+
+[MaskComparison.factors](../FormalProof4FHE/LWE/GSWOneCircularMaskComparisonSpectrum.lean)
+allows Walsh expansions on polynomial-length mask
+labels. The response controls the coefficients.
+Each label bit costs at most r gates given the
+exposed response for that term's block. A parity
+of n label bits costs at most n(r+1) gates.
+The coefficient envelopes must have polynomial total
+mass on average over the exposed responses.
+
+[MaskComparison.combined](../FormalProof4FHE/LWE/GSWOneCircularMaskComparisonLists.lean)
+applies this to membership in a polynomial-size list
+of strings chosen from the full response. The label
+can depend on the entire mask and the exposed response.
+For equality with a single target, all Walsh coefficients
+have absolute value 2⁻ⁿ. Their total mass is one even
+when the label space is exponential. Turning signs into
+acceptance probabilities costs a factor of two.
+
+The original key and all same-key public rows are
+present. The list can be computed without a gate bound.
+The number of targets and the parity circuit cost must
+be polynomial. The theorem does not require all
+polynomial circuits to admit this form.
 
 ### Mask tests with signed response coefficients
 
