@@ -2588,6 +2588,8 @@ import FormalProof4FHE.LWE.GSWOneCircularOrdinaryRankEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryMixSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryEnergySecurity
+import FormalProof4FHE.LWE.GSWOneCircularDifferencePriceBound
+import FormalProof4FHE.LWE.GSWOneCircularDifferencePricePair
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17167,6 +17169,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.fluctuation
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryEnergy.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.movement_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.loss_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.loss_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.lift_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.pricing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

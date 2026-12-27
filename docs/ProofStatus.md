@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Binary LWE conditioned on the sum of two secrets](GSWOneCircular.md#binary-lwe-conditioned-on-the-sum-of-two-secrets)
+bounds the average absolute conditional gap for ordinary
+LWE when a circuit is chosen from the coordinatewise sum
+of the hidden secret and a fresh independent binary secret.
+
 [Exceptions depending on the full zero mask](GSWOneCircular.md#exceptions-depending-on-the-full-zero-mask)
 establishes a squared-error criterion on the ordinary
 zero table, allowing high-rank errors

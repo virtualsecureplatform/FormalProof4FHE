@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Binary LWE conditioned on the sum of two secrets](#binary-lwe-conditioned-on-the-sum-of-two-secrets)
+bounds ordinary LWE tests selected by the sum of two independent
+binary secrets, at an intermediate noise scale.
+
 [Exceptions depending on the full zero mask](#exceptions-depending-on-the-full-zero-mask)
 allows an arbitrary set of exceptional secrets under each
 mask in the ordinary zero test, subject to a size bound.
@@ -20203,6 +20207,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Binary LWE conditioned on the sum of two secrets
+
+[DifferencePrice.family](../FormalProof4FHE/LWE/GSWOneCircularDifferencePricePair.lean)
+uses the native binary LWE assumption. Sample binary s and r
+independently. Set u = s+r in the ciphertext ring. For each
+u choose any randomized circuit of the prescribed polynomial
+size. Average the absolute difference between its acceptance
+on an ordinary LWE sample at s and on a uniform sample,
+over s and r. This average is negligible. The sample uses
+the intermediate interval law `NativeDouble.noise`.
+
+To see why the disclosure is allowed, first fix y = s XOR r.
+On the coordinates with y equal to one, the sum stays one
+as the corresponding bits of s vary independently. The complement
+can be fixed as circuit advice. Too few free coordinates costs
+at most 2^(-k) on average. The block estimate uses a smaller
+parameter of the same native LWE assumption and bounds
+the loss from changing the noise interval. This result applies
+to an ordinary LWE input. A difference of two fresh GSW
+responses also includes their two signals and fresh errors.
 
 ### Exceptions depending on the full zero mask
 
