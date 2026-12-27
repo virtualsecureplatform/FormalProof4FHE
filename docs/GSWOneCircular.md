@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An increasing number of complete gadget levels](#an-increasing-number-of-complete-gadget-levels)
+proves security on the reusable interval family for
+polynomial observers with all masks, all public rows
+and an unbounded number of top gadget levels. A single
+schedule works for all polynomial bounds.
+
 [Interval noise and affine secret classes](#interval-noise-and-affine-secret-classes)
 proves the affine comparison at any fixed number of
 square-root reductions for the existing reusable
@@ -20688,6 +20694,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An increasing number of complete gadget levels
+
+[IntervalGrid.combined](../FormalProof4FHE/LWE/GSWOneCircularIntervalGridSecurity.lean)
+assumes `Hard dimension`. It proves reusable correctness,
+security through degree fourteen on the unrestricted
+stored input, and a comparison without a degree limit
+for the following observations of `IntervalCover.noise`.
+
+* All mask bits and all public, direct and diagonal
+  responses.
+* All product responses below the cutoff and the
+  relative measurements in `NativeHints.expose`.
+* The lowest ℓ+a+1 bits of every product response at
+  level ℓ. By `ParityGrid.top_eq` this includes the full
+  word at each of the top a+1 levels.
+
+For every fixed a use `fixed_levels`. The theorem
+`growing` also supplies a nondecreasing sequence r
+tending to infinity. Any a(k) eventually at most r(k)
+works, with the same sequence for all budgets and
+observers. The existence proof supplies no lower bound
+on the growth rate beyond divergence.
+
+[IntervalGrid.room](../FormalProof4FHE/LWE/GSWOneCircularIntervalGridComparison.lean)
+fits the distance estimate for order a+2 by using
+a fixed reduction depth depending on a. For fixed a
+the reduced index still grows as a positive power of k.
+The noise sampler is independent of a. The schedule
+uses the eventual estimates simultaneously for
+countably many polynomials and inverse powers.
+
+For unrestricted observers, `complete_iff` reduces
+security at all degrees to bounding the signed mean
+change from the remaining symmetric corrections. That
+comparison is still open.
 
 ### Interval noise and affine secret classes
 

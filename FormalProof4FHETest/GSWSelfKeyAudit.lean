@@ -2821,6 +2821,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWindowMaskResponse
 import FormalProof4FHE.LWE.GSWOneCircularWindowMaskSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalLiftBounds
 import FormalProof4FHE.LWE.GSWOneCircularIntervalLiftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalGridComparison
+import FormalProof4FHE.LWE.GSWOneCircularIntervalGridSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19355,6 +19357,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.fix_label
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.stored_at
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.radius_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.advantage_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.invisible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.error_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.iff_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.complete_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.fixed_levels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[An increasing number of complete gadget levels](GSWOneCircular.md#an-increasing-number-of-complete-gadget-levels)
+keeps an unbounded number of complete gadget levels
+using one fixed reusable interval-noise family.
+
 [Interval noise and affine secret classes](GSWOneCircular.md#interval-noise-and-affine-secret-classes)
 extends the comparison for affine messages on classes
 of binary secrets to the reusable interval sampler.
