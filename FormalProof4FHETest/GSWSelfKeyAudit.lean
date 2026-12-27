@@ -2929,6 +2929,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSplitDigitsMasks
 import FormalProof4FHE.LWE.GSWOneCircularSplitDigitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSelectedOrbitEquivalence
 import FormalProof4FHE.LWE.GSWOneCircularSelectedOrbitMoment
+import FormalProof4FHE.LWE.GSWOneCircularSelectedMaskComparison
+import FormalProof4FHE.LWE.GSWOneCircularSelectedMaskPatterns
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20289,6 +20291,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.center
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedOrbit.injected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.adjustment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.rotate_flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.of_hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.both_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.zero_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.circular_of_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.chosen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.collision
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SelectedMask.ordinary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

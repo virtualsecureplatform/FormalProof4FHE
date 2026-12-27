@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing one top mask bit in each of a few groups](#changing-one-top-mask-bit-in-each-of-a-few-groups)
+keeps every response fixed and uses just one
+changed top bit per group in the first public mask.
+
 [Selected patterns in the first public mask](#selected-patterns-in-the-first-public-mask)
 gives an equivalent second moment for arbitrary
 patterns with negligible collision probability.
@@ -20901,6 +20905,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing one top mask bit in each of a few groups
+
+[SelectedMask.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularSelectedMaskComparison.lean)
+uses the same patterns p as SelectedOrbit. Leave all
+response words and control ciphertexts fixed. Write
+A(j) for acceptance after adding (q/2)p(j) to the first
+public mask. Under Hard dimension, Circular is equivalent
+to negligibility for every polynomial observer of
+
+    E_{s,Y} ( E_j (−1)^(s·p(j)) A(j) )².
+
+The comparison with a response change follows by using
+the same estimate for an observer composed with a fixed
+public translation. There is no communication bound.
+
+[SelectedMask.original](../FormalProof4FHE/LWE/GSWOneCircularSelectedMaskPatterns.lean)
+allows any sequence r tending to infinity. Use
+m = min(r(k),k+1) disjoint groups of k+1 rows. Choose
+one row independently from each and change just its
+top mask bit. These patterns have weight exactly m and
+collision probability (k+1)^(−m), which is negligible
+even for arbitrarily slow growth of r. Theorem
+SelectedMask.ordinary supplies the bound for the
+corresponding zero key. The genuine moment still
+requires a proof.
 
 ### Selected patterns in the first public mask
 
