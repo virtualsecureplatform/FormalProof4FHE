@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Paired LWE with prior information on the common binary secret](#paired-lwe-with-prior-information-on-the-common-binary-secret)
+proves pseudorandomness for exact transposes with prior
+information and a collision bound. It also covers translations
+that have short descriptions on each conditional support.
+
 [Approximations on individual keys and absolute conditional error](#approximations-on-individual-keys-and-absolute-conditional-error)
 allows a separate approximation for every draw of the fresh
 key and bounds the mean absolute gap at fixed secrets.
@@ -20393,6 +20398,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Paired LWE with prior information on the common binary secret
+
+[PairedEntropy.transpose](../FormalProof4FHE/LWE/GSWOneCircularPairedEntropySecurity.lean)
+uses the binary LWE assumption `Hard cubic`. Sample a label a
+and a binary secret s jointly, before the public masks and
+the two independent sets of response errors. In the paired
+experiment with an exact transpose, a can select the entire
+polynomial-size observer. Compare with independent uniform
+responses on the same public masks. The mean absolute
+difference in acceptance probabilities at fixed (a,s) is
+negligible if the mean conditional collision probability is
+at most 2⁻ʳ. Here n = 2(k+1)⁵, q = 2^W, W = (k+1)²,
+d = (k+1)³ and r = d·(W + ⌈log₂(n+1)⌉) + 2k.
+
+For a public translation E(a), [the finite bound](../FormalProof4FHE/LWE/GSWOneCircularPairedEntropyComparison.lean)
+also allows L possible descriptions of the effect of the
+response correction on each conditional support. If c is
+the mean conditional collision probability, the additional
+error after the circuit reductions is bounded by
+2√(c·L·(n+1)ᵈ·qᵈ). The theorem `advice` uses
+c·L·(n+1)ᵈ·qᵈ ≤ 2⁻²ᵏ. With joint mass μ(a,s), the
+[projection estimate](../FormalProof4FHE/LWE/GSWOneCircularPairedEntropyProjection.lean)
+uses Cauchy–Schwarz with weights μ(a,s) and then sums over
+a. Exchanging the two batches uses the negative transpose
+of the translation. In that step the first key is fixed,
+so no additional description of the correction is needed.
+
+The label may describe the correction completely, as in
+`randomized` and `deterministic`. For the exact transpose
+this condition holds automatically. For the GSW gadget
+translation, the correction still needs a description that
+fits the collision budget.
 
 ### Approximations on individual keys and absolute conditional error
 

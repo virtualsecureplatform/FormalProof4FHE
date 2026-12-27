@@ -2692,6 +2692,9 @@ import FormalProof4FHE.LWE.GSWOneCircularCliqueRangeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCliqueTestsComparison
 import FormalProof4FHE.LWE.GSWOneCircularCliqueTestsFit
 import FormalProof4FHE.LWE.GSWOneCircularCliqueTestsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairedEntropyComparison
+import FormalProof4FHE.LWE.GSWOneCircularPairedEntropyProjection
+import FormalProof4FHE.LWE.GSWOneCircularPairedEntropySecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18053,6 +18056,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.by_cover
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.by_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.fixed_second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.to_independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.root_mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.chain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.square_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.same_point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.partial_estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.inverse_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.reverse_sample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.swap_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.advice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.transpose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.compatible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedEntropy.deterministic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
