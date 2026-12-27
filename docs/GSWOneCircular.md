@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full public rows and adaptive complete product columns](#full-public-rows-and-adaptive-complete-product-columns)
+retains the entire same-key public and affine data
+before the adaptive column and bit choices.
+
 [Choosing the unused rows after seeing a projection of the key](#choosing-the-unused-rows-after-seeing-a-projection-of-the-key)
 allows the secret projection to determine which
 sets of unread mask bits to use.
@@ -20933,6 +20937,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full public rows and adaptive complete product columns
+
+[SpareEvents.original](../FormalProof4FHE/LWE/GSWOneCircularSpareEventsSecurity.lean)
+uses Hard dimension. First fix all the public
+and affine columns of a stored observation.
+In the remaining columns use the
+[adaptive rule](#adaptive-access-to-complete-columns-at-the-statistical-cutoff)
+with the same allowance for full columns and the
+same squared-logarithmic number of unused bits.
+The rule can vary with the first observation.
+The original observer must have polynomial size.
+There is no efficiency bound on the records.
+
+Theorem `conditional` bounds the mean absolute
+real versus zero gap at fixed secret. It permits
+rare exceptions on the independent second transcript
+with a common negligible bound for every first
+observation. The result leaves open observers
+reading every bit in all the product columns.
+
+[SpareEvents.point](../FormalProof4FHE/LWE/GSWOneCircularSpareEventsConditional.lean)
+separates the fixed-secret cost of missing a bit
+from the remaining error in the retained columns.
+[SpareEvents.compare](../FormalProof4FHE/LWE/GSWOneCircularSpareEventsProjection.lean)
+uses the projection count only for that remaining
+error. For the missed bits it uses the
+[projection estimate](#choosing-the-unused-rows-after-seeing-a-projection-of-the-key).
+The public rows and the second observation still
+use the very same secret.
 
 ### Choosing the unused rows after seeing a projection of the key
 

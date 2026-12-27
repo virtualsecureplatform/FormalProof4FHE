@@ -2949,6 +2949,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsComparison
 import FormalProof4FHE.LWE.GSWOneCircularSpareColumnsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectedEventsBounds
 import FormalProof4FHE.LWE.GSWOneCircularProjectedEventsSampler
+import FormalProof4FHE.LWE.GSWOneCircularSpareEventsConditional
+import FormalProof4FHE.LWE.GSWOneCircularSpareEventsProjection
+import FormalProof4FHE.LWE.GSWOneCircularSpareEventsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20498,6 +20501,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.flags_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.errors
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedEvents.groups
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.charges
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.change_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.cost_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.slack_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.slack_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.bill_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.basic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.overrun_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.pays
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.pair_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.simulated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.rate_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.auxiliary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SpareEvents.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

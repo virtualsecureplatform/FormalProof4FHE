@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Full public rows and adaptive complete product columns](GSWOneCircular.md#full-public-rows-and-adaptive-complete-product-columns)
+proves the adaptive column comparison after an
+unrestricted same-key affine observation.
+
 [Choosing the unused rows after seeing a projection of the key](GSWOneCircular.md#choosing-the-unused-rows-after-seeing-a-projection-of-the-key)
 bounds missed mask rows selected using the auxiliary
 projection of the same secret.
