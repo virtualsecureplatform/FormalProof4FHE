@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A short set for the internal comparison](#a-short-set-for-the-internal-comparison)
+confines the condition to products within
+O(k log² k) positions under the two-width assumption.
+
 [Leaving the exterior of a set of positions unrestricted](#leaving-the-exterior-of-a-set-of-positions-unrestricted)
 uses the adaptive column condition only on
 high products internal to a set of secret positions.
@@ -20949,6 +20953,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A short set for the internal comparison
+
+[InsideBudget.original](../FormalProof4FHE/LWE/GSWOneCircularInsideBudgetSecurity.lean)
+uses `Hard PrecisionGates.twoWidths` and allows
+a polynomial observer of any degree. Apply the
+[internal comparison](#leaving-the-exterior-of-a-set-of-positions-unrestricted)
+with d = (⌊log₂ k⌋ + 1)², b = ⌈log₂(n+1)⌉,
+r = twoWidths(atRoot k), and h = b r + 2k.
+The chosen set T must have at least
+
+    (b + 1) h + (2k + 1) d + 2k + 5
+
+positions. This threshold is at most 1440 (k+1) d
+for k ≥ 4096. It is eventually at most the bit length
+(k+1)² of a single mask word. Theorem `initial_size`
+gives an explicit prefix of the requested length.
+
+[InsideBudget.fits](../FormalProof4FHE/LWE/GSWOneCircularInsideBudgetParameters.lean)
+also allows other values of d and r. The bound
+accounts for all choices of complete columns and
+unused rows, with enough room for the overlap counts.
+The comparison still requires unused rows or a free
+response bit at the remaining high internal positions.
 
 ### Leaving the exterior of a set of positions unrestricted
 

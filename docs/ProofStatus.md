@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A short set for the internal comparison](GSWOneCircular.md#a-short-set-for-the-internal-comparison)
+provides explicit lengths and column counts
+for the internal comparison.
+
 [Leaving the exterior of a set of positions unrestricted](GSWOneCircular.md#leaving-the-exterior-of-a-set-of-positions-unrestricted)
 allows all public and control data outside
 the selected internal products.
