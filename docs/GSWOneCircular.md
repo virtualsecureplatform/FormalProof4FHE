@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Interval noise and affine secret classes](#interval-noise-and-affine-secret-classes)
+proves the affine comparison at any fixed number of
+square-root reductions for the existing reusable
+interval-noise family.
+
 [Window summaries in the full fresh game](#window-summaries-in-the-full-fresh-game)
 lets the observer read all bits at the affected
 position if it saves enough bits elsewhere in a
@@ -20683,6 +20688,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Interval noise and affine secret classes
+
+[IntervalLift.affine](../FormalProof4FHE/LWE/GSWOneCircularIntervalLiftSecurity.lean)
+works with `IntervalCover.noise` under `Hard dims`, with
+dims at most the native dimension. Apply the index map
+`atRoot` a fixed positive number of times, obtaining j.
+A label l selects a class of secrets X(l,a), an observer
+and an affine shift in the responses. Average first over
+the uniform index a and then over the uniform label l.
+If the average `NativeShort.price` of the classes at
+dimension dims(j) is polynomial, the mean absolute
+difference from the zero shift is negligible.
+
+The [parameter bounds](../FormalProof4FHE/LWE/GSWOneCircularIntervalLiftBounds.lean)
+control the displacement relative to the interval radius
+and the circuit size at j. The reduction depth can be
+chosen independently of the noise sampler. The proof
+requires a fixed depth so that k is polynomial in j.
+Neither the label nor the class representation needs
+an efficient sampler.
 
 ### Window summaries in the full fresh game
 

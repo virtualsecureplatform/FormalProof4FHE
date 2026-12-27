@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Interval noise and affine secret classes](GSWOneCircular.md#interval-noise-and-affine-secret-classes)
+extends the comparison for affine messages on classes
+of binary secrets to the reusable interval sampler.
+
 [Window summaries in the full fresh game](GSWOneCircular.md#window-summaries-in-the-full-fresh-game)
 uses summaries of windows of mask bits under binary
 LWE and allows exceptional masks.

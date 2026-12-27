@@ -2819,6 +2819,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWindowMaskMeans
 import FormalProof4FHE.LWE.GSWOneCircularWindowMaskResampling
 import FormalProof4FHE.LWE.GSWOneCircularWindowMaskResponse
 import FormalProof4FHE.LWE.GSWOneCircularWindowMaskSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalLiftBounds
+import FormalProof4FHE.LWE.GSWOneCircularIntervalLiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19335,6 +19337,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.via_typical
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.summary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WindowMask.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.dominated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.unit_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.toll_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.toll_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.fee_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.below_root
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.dim_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.gate_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.length_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.binary_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.batches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.query
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.pure_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.fix_label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.stored_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalLift.affine
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
