@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Subset sums after an arbitrary injective encoding](GSWOneCircular.md#subset-sums-after-an-arbitrary-injective-encoding)
+gives a high moment bound for all injections of u bits
+into n bits, including nonlinear maps.
+
 [An exact bound for biased Hamming levels](GSWOneCircular.md#an-exact-bound-for-biased-hamming-levels)
 removes a factor of two per row from a counting estimate
 for adaptive disclosure.

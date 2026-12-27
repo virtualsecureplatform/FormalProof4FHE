@@ -7,7 +7,7 @@ namespace FormalProof4FHE.LWE.GSWOneCircular.NativeSparse
 open Prediction NativeMoment
 open NativeCube (Balanced)
 open LeftoverHash (binarySubsetSum)
-open NativeLevel (Fit flag column density density_nonneg columns)
+open NativeLevel (Fit flag column density density_nonneg Estimate estimate_two)
 
 section
 
@@ -18,17 +18,17 @@ local notation "K" => (Fintype.card G : ℝ)
 local notation "pt" => (Fin n → G) → Bits n → ℝ
 local notation "M" => 2^r
 
-variable {b g k : ℕ}
+variable {b g k c : ℕ}
 
-theorem small (hp : b+n+m*(2*g+k) ≤ a*n) :
-    ((2:ℝ)^g)^m * (2^b * (((2:ℝ)^g)^(m-1) * (2/2^a)^n)) ≤ ((1/2:ℝ)^k)^m := by
+theorem small_bound (hp : b+c*n+m*(2*g+k) ≤ a*n) :
+    ((2:ℝ)^g)^m * (2^b * (((2:ℝ)^g)^(m-1) * (2^c/2^a)^n)) ≤ ((1/2:ℝ)^k)^m := by
   calc
-    _ ≤ ((2:ℝ)^g)^m * (2^b * (((2:ℝ)^g)^m * (2/2^a)^n)) := by
+    _ ≤ ((2:ℝ)^g)^m * (2^b * (((2:ℝ)^g)^m * (2^c/2^a)^n)) := by
       have hu : (1:ℝ) ≤ 2^g := one_le_pow₀ (by norm_num)
       gcongr
       omega
-    _ = (2:ℝ)^(b+n+g*m+g*m) / 2^(a*n) := by
-      rw [pow_add,pow_add,pow_add,pow_mul,pow_mul,div_pow]
+    _ = (2:ℝ)^(b+c*n+g*m+g*m) / 2^(a*n) := by
+      rw [pow_add,pow_add,pow_add,pow_mul,pow_mul,pow_mul,div_pow]
       ring
     _ ≤ _ := by
       rw [← pow_mul,div_pow,one_pow,div_le_div_iff₀ (by positivity) (by positivity),one_mul,
@@ -37,25 +37,37 @@ theorem small (hp : b+n+m*(2*g+k) ≤ a*n) :
       convert hp using 1
       ring
 
-theorem tree_pass (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
-    (hg : Fintype.card G = 2^g) (hp : b+n+M*(2*g+k) ≤ a*n)
+theorem small (hp : b+n+m*(2*g+k) ≤ a*n) :
+    ((2:ℝ)^g)^m * (2^b * (((2:ℝ)^g)^(m-1) * (2/2^a)^n)) ≤ ((1/2:ℝ)^k)^m :=
+  by
+    simpa using small_bound (n := n) (b := b) (m := m) (g := g) (k := k)
+      (a := a) (c := 1) (by simpa using hp)
+
+theorem tree_pass_bound (hr : 0 < r) (fit : Estimate M a δ (2^c)) (hG : Covers r G)
+    (hg : Fintype.card G = 2^g) (hp : b+c*n+M*(2*g+k) ≤ a*n)
     {P : pt} (h : Tree a b P) : NativeRows.Pass r k P := by
   intro f hf hb
   refine le_trans (mul_le_mul_of_nonneg_left (le_abs_self _) (by positivity : 0 ≤ K)) ?_
   apply le_of_pow_le_pow_left₀ fit.pos.ne' (by positivity)
   rw [mul_pow]
-  refine (mul_le_mul_of_nonneg_left (adaptive hr fit hG f hf hb h)
+  refine (mul_le_mul_of_nonneg_left (adaptive_estimate hr fit hG f hf hb h)
     (by positivity : 0 ≤ K^M)).trans ?_
   rw [hg,Nat.cast_pow,Nat.cast_ofNat]
-  exact small hp
+  exact small_bound hp
+
+theorem tree_pass (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
+    (hg : Fintype.card G = 2^g) (hp : b+n+M*(2*g+k) ≤ a*n)
+    {P : pt} (h : Tree a b P) : NativeRows.Pass r k P :=
+  tree_pass_bound (a := a) (δ := δ) (c := 1) hr
+    (by simpa using estimate_two fit) hG hg (by simpa using hp) h
 
 def Random {X Y : Type} (a b : ℕ) (P : X → Y → ℝ) :=
   ∃ (I : Type) (_ : Fintype I) (p : I → ℝ) (F : I → X → Y → ℝ),
     (∀ i, 0 ≤ p i) ∧ (∑ i, p i) = 1 ∧ (∀ i, Tree a b (F i)) ∧
     ∀ x y, P x y = ∑ i, p i * F i x y
 
-theorem random_pass (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
-    (hg : Fintype.card G = 2^g) (hp : b+n+M*(2*g+k) ≤ a*n)
+theorem random_pass_bound (hr : 0 < r) (fit : Estimate M a δ (2^c)) (hG : Covers r G)
+    (hg : Fintype.card G = 2^g) (hp : b+c*n+M*(2*g+k) ≤ a*n)
     {P : pt} (h : Random a b P) : NativeRows.Pass r k P := by
   intro f hf hb
   obtain ⟨J,hJ,p,B,hp',hs,hl,he⟩ := h
@@ -63,8 +75,14 @@ theorem random_pass (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
     ← Finset.mul_expect,mul_left_comm K (p _)]
   calc
     _ ≤ ∑ i, p i * (1/2:ℝ)^k := Finset.sum_le_sum fun i _ ↦
-      mul_le_mul_of_nonneg_left (tree_pass hr fit hG hg hp (hl i) f hf hb) (hp' i)
+      mul_le_mul_of_nonneg_left (tree_pass_bound hr fit hG hg hp (hl i) f hf hb) (hp' i)
     _ = _ := by rw [← Finset.sum_mul,hs,one_mul]
+
+theorem random_pass (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
+    (hg : Fintype.card G = 2^g) (hp : b+n+M*(2*g+k) ≤ a*n)
+    {P : pt} (h : Random a b P) : NativeRows.Pass r k P :=
+  random_pass_bound (a := a) (δ := δ) (c := 1) hr
+    (by simpa using estimate_two fit) hG hg (by simpa using hp) h
 
 end
 

@@ -7,11 +7,11 @@ namespace FormalProof4FHE.LWE.GSWOneCircular.NativeSparse
 open Prediction NativeMoment
 open NativeCube (Balanced)
 open LeftoverHash (binarySubsetSum)
-open NativeLevel (Fit flag column density density_nonneg columns)
+open NativeLevel (Fit flag column density density_nonneg Estimate estimate_two columns_bound)
 
 section
 
-variable {n r a m : ℕ} {δ d : ℝ} {I : Type} [Fintype I]
+variable {n r a m : ℕ} {δ d C : ℝ} {I : Type} [Fintype I]
 variable {G : Type} [AddCommGroup G] [Fintype G]
 local notation "Rows" => Fin n → G
 local notation "K" => (Fintype.card G : ℝ)
@@ -48,14 +48,14 @@ theorem copy_sparse {S : Sets} {F : (A) → G → ℝ}
     simp only [merge,auto,h _ h₂,mul_zero,Finset.expect_const_zero]
   simp only [merge,auto,h _ h₁,zero_mul,Finset.expect_const_zero]
 
-theorem base (hG : Covers r G) (fit : Fit sz a δ) (hr : sz ≤ 2^r)
+theorem base_bound (hG : Covers r G) (fit : Estimate sz a δ C) (hr : sz ≤ 2^r)
     (c : ℕ) (hc : c ≤ sz) (S : Sets) (hs : ∀ i, density (S i) = d)
     (F : (A) → G → ℝ) (hf : ∀ x z, |F x z| ≤ 1)
     (hb : ∀ x, Balanced r (F x)) (he : Sparse S F) :
-    (𝔼 T : Rows, mean c F T) ≤ (2/(2:ℝ)^a)^n * d^(sz-a) := by
+    (𝔼 T : Rows, mean c F T) ≤ (C/(2:ℝ)^a)^n * d^(sz-a) := by
   unfold mean
   rw [Finset.expect_comm]
-  refine (Finset.expect_le_expect (fun x _ ↦ ?_)).trans (columns fit c S hs)
+  refine (Finset.expect_le_expect (fun x _ ↦ ?_)).trans (columns_bound fit c S hs)
   unfold flag
   split
   · exact Finset.expect_le Finset.univ_nonempty fun T _ ↦ (le_abs_self _).trans (hf _ _)
@@ -69,17 +69,24 @@ theorem base (hG : Covers r G) (fit : Fit sz a δ) (hr : sz ≤ 2^r)
       exact le_of_eq (zero_row hG c x _ (hb _) i hn (by unfold NativeMoment.weight; omega))
     simp [he x hx]
 
-theorem iterated (hG : Covers r G) (fit : Fit m a δ) (hr : m ≤ 2^r)
+theorem base (hG : Covers r G) (fit : Fit sz a δ) (hr : sz ≤ 2^r)
+    (c : ℕ) (hc : c ≤ sz) (S : Sets) (hs : ∀ i, density (S i) = d)
+    (F : (A) → G → ℝ) (hf : ∀ x z, |F x z| ≤ 1)
+    (hb : ∀ x, Balanced r (F x)) (he : Sparse S F) :
+    (𝔼 T : Rows, mean c F T) ≤ (2/(2:ℝ)^a)^n * d^(sz-a) :=
+  base_bound hG (estimate_two fit) hr c hc S hs F hf hb he
+
+theorem iterated_bound (hG : Covers r G) (fit : Estimate m a δ C) (hr : m ≤ 2^r)
     (h : ℕ) (hs : 2^h * sz = m) (c : ℕ) (hc : c ≤ sz)
     (S : Sets) (hd : ∀ i, density (S i) = d)
     (F : (A) → G → ℝ) (hf : ∀ x z, |F x z| ≤ 1)
     (hb : ∀ x, Balanced r (F x)) (he : Sparse S F) :
-    (𝔼 T : Rows, mean c F T ^ (2^h)) ≤ K^(2^h-1) * ((2/(2:ℝ)^a)^n * d^(m-a)) := by
+    (𝔼 T : Rows, mean c F T ^ (2^h)) ≤ K^(2^h-1) * ((C/(2:ℝ)^a)^n * d^(m-a)) := by
   induction h generalizing I c with
   | zero =>
     rw [pow_zero,one_mul] at hs
     subst m
-    simpa using base hG fit hr c hc S hd F hf hb he
+    simpa using base_bound hG fit hr c hc S hd F hf hb he
   | succ h ih =>
     have hj : 2^h * Fintype.card (I ⊕ I) = m := by
       rw [← hs,Fintype.card_sum,pow_succ]; ring
@@ -94,12 +101,20 @@ theorem iterated (hG : Covers r G) (fit : Fit m a δ) (hr : m ≤ 2^r)
         exact pow_le_pow_left₀ (sq_nonneg _) (square _ _ _) _
       _ = K^(2^h) * (𝔼 T : Rows, mean (Fintype.card I) (merge F) T ^ (2^h)) := by
         simp only [mul_pow,← Finset.mul_expect]
-      _ ≤ K^(2^h) * (K^(2^h-1) * ((2/(2:ℝ)^a)^n * d^(m-a))) :=
+      _ ≤ K^(2^h) * (K^(2^h-1) * ((C/(2:ℝ)^a)^n * d^(m-a))) :=
         mul_le_mul_of_nonneg_left hu (by positivity)
       _ = _ := by
         rw [← mul_assoc,← pow_add,pow_succ 2 h,show 2^h+(2^h-1) = 2^h*2-1 from by
           have : 0 < 2^h := by positivity
           omega]
+
+theorem iterated (hG : Covers r G) (fit : Fit m a δ) (hr : m ≤ 2^r)
+    (h : ℕ) (hs : 2^h * sz = m) (c : ℕ) (hc : c ≤ sz)
+    (S : Sets) (hd : ∀ i, density (S i) = d)
+    (F : (A) → G → ℝ) (hf : ∀ x z, |F x z| ≤ 1)
+    (hb : ∀ x, Balanced r (F x)) (he : Sparse S F) :
+    (𝔼 T : Rows, mean c F T ^ (2^h)) ≤ K^(2^h-1) * ((2/(2:ℝ)^a)^n * d^(m-a)) :=
+  iterated_bound hG (estimate_two fit) hr h hs c hc S hd F hf hb he
 
 end
 
@@ -107,20 +122,20 @@ end
 
 section
 
-variable {n r a m : ℕ} {δ d : ℝ} {I : Type} [Fintype I]
+variable {n r a m : ℕ} {δ d C : ℝ} {I : Type} [Fintype I]
 variable {G : Type} [AddCommGroup G] [Fintype G]
 local notation "Rows" => Fin n → G
 local notation "K" => (Fintype.card G : ℝ)
 
-theorem moment (fit : Fit (2^r) a δ) (hG : Covers r G) (R : Bits n → Prop)
+theorem moment_bound (fit : Estimate (2^r) a δ C) (hG : Covers r G) (R : Bits n → Prop)
     (f : Bits n → G → ℝ) (hf : ∀ x z, |f x z| ≤ 1)
     (hb : ∀ x, Balanced r (f x)) (hs : ∀ x, ¬ R x → ∀ z, f x z = 0) :
     (𝔼 T : Rows, (𝔼 x, f x (-binarySubsetSum T x)) ^ (2^r)) ≤
-      K^(2^r-1) * ((2/(2:ℝ)^a)^n * (density R)^(2^r-a)) := by
+      K^(2^r-1) * ((C/(2:ℝ)^a)^n * (density R)^(2^r-a)) := by
   let F := fun x : Fin n → Unit → Bool ↦ f (singletonRow.symm x)
   have he : Sparse (fun _ : Unit ↦ R) F :=
     fun x hx ↦ hs (singletonRow.symm x) (fun h ↦ hx fun _ ↦ h)
-  refine le_trans ?_ (iterated hG fit le_rfl r (by rw [Fintype.card_unit,mul_one])
+  refine le_trans ?_ (iterated_bound hG fit le_rfl r (by rw [Fintype.card_unit,mul_one])
     0 (Nat.zero_le _) _ (fun _ ↦ rfl) F (fun _ ↦ hf _) (fun _ ↦ hb _) he)
   apply le_of_eq
   apply Finset.expect_congr rfl
@@ -134,6 +149,13 @@ theorem moment (fit : Fit (2^r) a δ) (hG : Covers r G) (R : Bits n → Prop)
   rw [hu]
   unfold mean
   exact expect_same
+
+theorem moment (fit : Fit (2^r) a δ) (hG : Covers r G) (R : Bits n → Prop)
+    (f : Bits n → G → ℝ) (hf : ∀ x z, |f x z| ≤ 1)
+    (hb : ∀ x, Balanced r (f x)) (hs : ∀ x, ¬ R x → ∀ z, f x z = 0) :
+    (𝔼 T : Rows, (𝔼 x, f x (-binarySubsetSum T x)) ^ (2^r)) ≤
+      K^(2^r-1) * ((2/(2:ℝ)^a)^n * (density R)^(2^r-a)) :=
+  moment_bound (estimate_two fit) hG R f hf hb hs
 
 variable {X : Type} [Fintype X]
 

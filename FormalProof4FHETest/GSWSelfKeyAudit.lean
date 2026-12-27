@@ -2558,6 +2558,8 @@ import FormalProof4FHE.LWE.GSWOneCircularActiveMarkersReports
 import FormalProof4FHE.LWE.GSWOneCircularActiveMarkersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLevelExactBound
 import FormalProof4FHE.LWE.GSWOneCircularLevelExactParityBound
+import FormalProof4FHE.LWE.GSWOneCircularExactMomentAdaptive
+import FormalProof4FHE.LWE.GSWOneCircularExactMomentInjection
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16858,6 +16860,35 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelExact.offset
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelExact.gap
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LevelExact.moderate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeLevel.estimate_two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeLevel.scaled_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeLevel.grow_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeLevel.factor_count_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeLevel.columns_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.base_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.iterated_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.moment_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.leaf_estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.tree_estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.adaptive_estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.small_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.tree_pass_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeSparse.random_pass_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.vary_inj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.per_table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.pass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.unit_estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.random_pass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.image_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.density_image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.normalize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactMoment.injection
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

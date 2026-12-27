@@ -7,7 +7,7 @@ namespace FormalProof4FHE.LWE.GSWOneCircular.NativeSparse
 open Prediction NativeMoment
 open NativeCube (Balanced)
 open LeftoverHash (binarySubsetSum)
-open NativeLevel (Fit flag column density density_nonneg columns)
+open NativeLevel (Fit flag column density density_nonneg Estimate estimate_two)
 
 section
 
@@ -78,7 +78,7 @@ end
 
 section
 
-variable {n r a m : ℕ} {δ d : ℝ} {I : Type} [Fintype I]
+variable {n r a m : ℕ} {δ d C : ℝ} {I : Type} [Fintype I]
 variable {G : Type} [AddCommGroup G] [Fintype G]
 local notation "Rows" => Fin n → G
 local notation "K" => (Fintype.card G : ℝ)
@@ -109,11 +109,13 @@ theorem protect (hr : 0 < r) (L : (Rows) → Prop) (p : (Rows) → ℝ)
     (mul_le_of_le_one_left (abs_nonneg _)
       ((mul_le_of_le_one_right (abs_nonneg _) (hp T)).trans (flag_bound _))) _
 
-theorem at_leaf (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
+local notation "costAt" B:max => K^(M-1) * (B/(2:ℝ)^a)^n
+
+theorem leaf_estimate (hr : 0 < r) (fit : Estimate M a δ C) (hG : Covers r G)
     (f : fn) (hf : ∀ x z, |f x z| ≤ 1) (hb : ∀ x, Balanced r (f x))
     (L : (Rows) → Prop) (R : Bits n → Prop)
     (p : (Rows) → ℝ) (q : Bits n → ℝ) (hp : ∀ T, |p T| ≤ 1) (hq : ∀ x, |q x| ≤ 1) :
-    |rect f L R (fun T x ↦ p T * q x)|^M ≤ H * density L^(M-1) * density R^(M-a) := by
+    |rect f L R (fun T x ↦ p T * q x)|^M ≤ (costAt C) * density L^(M-1) * density R^(M-a) := by
   let g := fun x z ↦ flag (R x)*q x*f x z
   have hg (x z) : |g x z| ≤ 1 := by
     unfold g
@@ -124,7 +126,7 @@ theorem at_leaf (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
     intro z
     unfold g
     rw [← Finset.mul_expect,hb x z,mul_zero]
-  have hv := moment fit hG R g hg hbal (fun x hx _ ↦ by simp [g,flag,hx])
+  have hv := moment_bound fit hG R g hg hbal (fun x hx _ ↦ by simp [g,flag,hx])
   have he : rect f L R (fun T x ↦ p T*q x) =
       𝔼 T, flag (L T)*p T*(𝔼 x, g x (-binarySubsetSum T x)) := by
     unfold rect g
@@ -134,6 +136,13 @@ theorem at_leaf (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
   refine (protect hr L p hp _).trans ?_
   convert mul_le_mul_of_nonneg_left hv (pow_nonneg (density_nonneg L) (M-1)) using 1
   ring
+
+theorem at_leaf (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
+    (f : fn) (hf : ∀ x z, |f x z| ≤ 1) (hb : ∀ x, Balanced r (f x))
+    (L : (Rows) → Prop) (R : Bits n → Prop)
+    (p : (Rows) → ℝ) (q : Bits n → ℝ) (hp : ∀ T, |p T| ≤ 1) (hq : ∀ x, |q x| ≤ 1) :
+    |rect f L R (fun T x ↦ p T * q x)|^M ≤ H * density L^(M-1) * density R^(M-a) :=
+  leaf_estimate hr (estimate_two fit) hG f hf hb L R p q hp hq
 
 theorem rect_left (f : fn) (L : (Rows) → Prop) (R : Bits n → Prop) (P Q : pt)
     (t : (Rows) → Bool) :
@@ -153,20 +162,21 @@ theorem rect_right (f : fn) (L : (Rows) → Prop) (R : Bits n → Prop) (P Q : p
 
 variable {b : ℕ}
 
-theorem tree_bound (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
+theorem tree_estimate (hr : 0 < r) (fit : Estimate M a δ C) (hG : Covers r G)
     (f : fn) (hf : ∀ x z, |f x z| ≤ 1) (hb : ∀ x, Balanced r (f x))
     (L : (Rows) → Prop) (R : Bits n → Prop) {P : pt} (h : Tree a b P) :
-    |rect f L R P|^M ≤ (2:ℝ)^b * H * density L^(M-1) * density R^(M-a) := by
+    |rect f L R P|^M ≤ (2:ℝ)^b * (costAt C) * density L^(M-1) * density R^(M-a) := by
   have hm : 0 < (M : ℕ) := by positivity
-  have hd : 0 ≤ H := by positivity
+  have hC := fit.nonneg
+  have hd : 0 ≤ (costAt C) := by positivity
   induction h generalizing L R with
   | @leaf b p q hp hq =>
     have ht : (1:ℝ) ≤ 2^b := one_le_pow₀ (by norm_num)
     have hl := density_nonneg L
     have hu := density_nonneg R
-    refine (at_leaf hr fit hG f hf hb L R p q hp hq).trans ?_
+    refine (leaf_estimate hr fit hG f hf hb L R p q hp hq).trans ?_
     calc
-      _ ≤ 2^b * (H * density L^(M-1) * density R^(M-a)) :=
+      _ ≤ 2^b * ((costAt C) * density L^(M-1) * density R^(M-a)) :=
         le_mul_of_one_le_left (by positivity) ht
       _ = _ := by ring
   | @left b P Q t _ _ ih ig =>
@@ -182,17 +192,29 @@ theorem tree_bound (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
   | @right b P Q t _ _ ih ig =>
     have hl := density_nonneg L
     rw [rect_right]
-    refine (children hm fit.le (by positivity) (density_nonneg _) (density_nonneg _)
+    refine (children hm fit.toFit.le (by positivity) (density_nonneg _) (density_nonneg _)
       (ih L (branch R t true)) (ig L (branch R t false))).trans ?_
     rw [halves,pow_add]
     exact le_of_eq (by ring)
 
+theorem tree_bound (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
+    (f : fn) (hf : ∀ x z, |f x z| ≤ 1) (hb : ∀ x, Balanced r (f x))
+    (L : (Rows) → Prop) (R : Bits n → Prop) {P : pt} (h : Tree a b P) :
+    |rect f L R P|^M ≤ (2:ℝ)^b * H * density L^(M-1) * density R^(M-a) :=
+  tree_estimate hr (estimate_two fit) hG f hf hb L R h
+
+theorem adaptive_estimate (hr : 0 < r) (fit : Estimate M a δ C) (hG : Covers r G)
+    (f : fn) (hf : ∀ x z, |f x z| ≤ 1) (hb : ∀ x, Balanced r (f x))
+    {P : pt} (h : Tree a b P) :
+    |𝔼 T, 𝔼 x, f x (-binarySubsetSum T x) * P T x|^M ≤ (2:ℝ)^b * (costAt C) := by
+  have hv := tree_estimate hr fit hG f hf hb (fun _ ↦ True) (fun _ ↦ True) h
+  simpa [rect,density,flag] using hv
+
 theorem adaptive (hr : 0 < r) (fit : Fit M a δ) (hG : Covers r G)
     (f : fn) (hf : ∀ x z, |f x z| ≤ 1) (hb : ∀ x, Balanced r (f x))
     {P : pt} (h : Tree a b P) :
-    |𝔼 T, 𝔼 x, f x (-binarySubsetSum T x) * P T x|^M ≤ (2:ℝ)^b * H := by
-  have hv := tree_bound hr fit hG f hf hb (fun _ ↦ True) (fun _ ↦ True) h
-  simpa [rect,density,flag] using hv
+    |𝔼 T, 𝔼 x, f x (-binarySubsetSum T x) * P T x|^M ≤ (2:ℝ)^b * H :=
+  adaptive_estimate hr (estimate_two fit) hG f hf hb h
 
 end
 

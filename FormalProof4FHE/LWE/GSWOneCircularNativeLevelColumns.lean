@@ -40,9 +40,25 @@ structure Fit (m a : ℕ) (δ : ℝ) : Prop where
   eq : δ * (m:ℝ) = a
   room : (8*a*2^a)^2 ≤ m ∨ (16*2^a)^2 ≤ m
 
-theorem scaled (h : Fit sz a δ) (F : Weights) (hf : ∀ i x, 0 ≤ F i x) (c : ℕ) :
+/-- A uniform upper bound on a tilted level for each type of the given size. -/
+structure Estimate (m a : ℕ) (δ C : ℝ) : Prop extends Fit m a δ where
+  nonneg : 0 ≤ C
+  level : ∀ {J : Type} [Fintype J], Fintype.card J = m → ∀ {p : J → Bool → ℝ}, Normal p →
+    ∀ c, (∑ x, (∏ i, (p i (x i))^(1-δ)) * hit c x) ≤ C
+
+theorem estimate_two {m : ℕ} (h : Fit m a δ) : Estimate m a δ 2 where
+  toFit := h
+  nonneg := by norm_num
+  level := by
+    intro J _ hs p hp c
+    subst m
+    exact LevelBudget.level h.lower h.upper h.pos h.eq h.room hp c
+
+variable {C : ℝ}
+
+theorem scaled_bound (h : Estimate sz a δ C) (F : Weights) (hf : ∀ i x, 0 ≤ F i x) (c : ℕ) :
     (∑ x : L, (∏ i, (F i (x i))^(1-δ)) * hit c x) ≤
-      2 * ∏ i, (∑ b, F i b)^(1-δ) := by
+      C * ∏ i, (∑ b, F i b)^(1-δ) := by
   let p := fun i ↦ coin (F i)
   have hp : Normal p := ⟨fun i ↦ (coin_spec _ (hf i)).1,
     fun i ↦ (coin_spec _ (hf i)).2.1⟩
@@ -50,9 +66,14 @@ theorem scaled (h : Fit sz a δ) (F : Weights) (hf : ∀ i x, 0 ≤ F i x) (c : 
     rw [← Real.mul_rpow (Finset.sum_nonneg fun j _ ↦ hf i j) (hp.1 i b)]
     exact congrArg (fun x : ℝ ↦ x^(1-δ)) ((coin_spec _ (hf i)).2.2 b)
   simp_rw [he,Finset.prod_mul_distrib,mul_assoc,← Finset.mul_sum]
-  rw [mul_comm (2:ℝ)]
-  exact mul_le_mul_of_nonneg_left (LevelBudget.level h.lower h.upper h.pos h.eq h.room hp c)
+  rw [mul_comm C]
+  exact mul_le_mul_of_nonneg_left (h.level rfl hp c)
     (Finset.prod_nonneg fun i _ ↦ Real.rpow_nonneg (Finset.sum_nonneg fun b _ ↦ hf i b) _)
+
+theorem scaled (h : Fit sz a δ) (F : Weights) (hf : ∀ i x, 0 ≤ F i x) (c : ℕ) :
+    (∑ x : L, (∏ i, (F i (x i))^(1-δ)) * hit c x) ≤
+      2 * ∏ i, (∑ b, F i b)^(1-δ) :=
+  scaled_bound (estimate_two h) F hf c
 
 variable {n : ℕ}
 local notation "Samples" => Fin n → I → Bool
@@ -79,9 +100,9 @@ theorem head_layer (c : ℕ) (b : L) (x : Samples) :
     layer c (append b x) = hit c b * layer c x := by
   simp [layer,Fin.prod_univ_succ,append]
 
-theorem grow (h : Fit sz a δ) (c : ℕ) (F : I → Bits n → ℝ) (hf : ∀ i x, 0 ≤ F i x) :
+theorem grow_bound (h : Estimate sz a δ C) (c : ℕ) (F : I → Bits n → ℝ) (hf : ∀ i x, 0 ≤ F i x) :
     (∑ x : Samples, (∏ i, F i (column x i) ^ (1-δ)) * layer c x) ≤
-      2^n * ∏ i, (∑ z, F i z)^(1-δ) := by
+      C^n * ∏ i, (∑ z, F i z)^(1-δ) := by
   induction n with
   | zero =>
     simp [layer]
@@ -96,7 +117,7 @@ theorem grow (h : Fit sz a δ) (c : ℕ) (F : I → Bits n → ℝ) (hf : ∀ i 
     have hh (i b) : 0 ≤ g i b := Finset.sum_nonneg fun z _ ↦ hf _ _
     rw [first]
     calc
-      _ ≤ ∑ b : L, 2^n * ((∏ i, g i (b i)^(1-δ))*hit c b) := by
+      _ ≤ ∑ b : L, C^n * ((∏ i, g i (b i)^(1-δ))*hit c b) := by
         apply Finset.sum_le_sum
         intro b _
         simp only [head_col,head_layer]
@@ -107,7 +128,12 @@ theorem grow (h : Fit sz a δ) (c : ℕ) (F : I → Bits n → ℝ) (hf : ∀ i 
         rw [← Finset.mul_sum,pow_succ,mul_assoc]
         have ht (i) : (∑ z, F i z) = ∑ b, g i b := first _
         simp_rw [ht]
-        exact mul_le_mul_of_nonneg_left (scaled h g hh c) (by positivity)
+        exact mul_le_mul_of_nonneg_left (scaled_bound h g hh c) (pow_nonneg h.nonneg _)
+
+theorem grow (h : Fit sz a δ) (c : ℕ) (F : I → Bits n → ℝ) (hf : ∀ i x, 0 ≤ F i x) :
+    (∑ x : Samples, (∏ i, F i (column x i) ^ (1-δ)) * layer c x) ≤
+      2^n * ∏ i, (∑ z, F i z)^(1-δ) :=
+  grow_bound (estimate_two h) c F hf
 
 end
 
@@ -118,7 +144,7 @@ section
 variable {I : Type} [Fintype I]
 local notation "sz" => Fintype.card I
 
-variable {n a : ℕ} {δ d : ℝ}
+variable {n a : ℕ} {δ d C : ℝ}
 local notation "Samples" => Fin n → I → Bool
 
 noncomputable def flag (p : Prop) : ℝ := if p then 1 else 0
@@ -138,22 +164,27 @@ theorem Fit.pow {m a : ℕ} {δ x : ℝ} (h : Fit m a δ) (hx : 0 ≤ x) :
     (x^(1-δ))^m = x^(m-a) := by
   rw [← Real.rpow_mul_natCast hx,sub_mul,h.eq,one_mul,← Nat.cast_sub h.le,Real.rpow_natCast]
 
-theorem factor_count (h : Fit sz a δ) (y : ℝ) (hy : 0 ≤ y) :
-    (2:ℝ)^n * (((2:ℝ)^n * y)^(1-δ))^sz / (2^sz)^n =
-      (2/(2:ℝ)^a)^n * y^(sz-a) := by
-  rw [h.pow (by positivity),mul_pow,div_pow (2:ℝ),← pow_mul,← pow_mul,← pow_mul]
+theorem factor_count_bound (C : ℝ) (h : Fit sz a δ) (y : ℝ) (hy : 0 ≤ y) :
+    C^n * (((2:ℝ)^n * y)^(1-δ))^sz / (2^sz)^n =
+      (C/(2:ℝ)^a)^n * y^(sz-a) := by
+  rw [h.pow (by positivity),mul_pow,div_pow C,← pow_mul (2:ℝ),← pow_mul (2:ℝ),← pow_mul (2:ℝ)]
   have hu : (2:ℝ)^(sz*n) = 2^(n*(sz-a)) * 2^(a*n) := by
     rw [← pow_add,mul_comm a,← mul_add,Nat.sub_add_cancel h.le,mul_comm]
   rw [hu]
   field_simp
 
-theorem columns (h : Fit sz a δ) (c : ℕ) (S : I → Bits n → Prop)
+theorem factor_count (h : Fit sz a δ) (y : ℝ) (hy : 0 ≤ y) :
+    (2:ℝ)^n * (((2:ℝ)^n * y)^(1-δ))^sz / (2^sz)^n =
+      (2/(2:ℝ)^a)^n * y^(sz-a) :=
+  factor_count_bound 2 h y hy
+
+theorem columns_bound (h : Estimate sz a δ C) (c : ℕ) (S : I → Bits n → Prop)
     (hs : ∀ i, density (S i) = d) :
     (𝔼 x : Samples, flag ((∀ i, S i (column x i)) ∧ (∀ j, ones (x j) = c))) ≤
-      (2/(2:ℝ)^a)^n * d^(sz-a) := by
+      (C/(2:ℝ)^a)^n * d^(sz-a) := by
   let F := fun i z ↦ flag (S i z)
   have hf (i z) : 0 ≤ F i z := by unfold F flag; split <;> norm_num
-  have hu := grow h c F hf
+  have hu := grow_bound h c F hf
   have he (x : Samples) : flag ((∀ i, S i (column x i)) ∧ (∀ j, ones (x j) = c)) =
       (∏ i, F i (column x i) ^ (1-δ)) * layer c x := by
     by_cases hi : ∀ i, S i (column x i)
@@ -183,7 +214,13 @@ theorem columns (h : Fit sz a δ) (c : ℕ) (S : I → Bits n → Prop)
   have hd : 0 ≤ d := (density_nonneg _).trans_eq (hs i)
   simp only [he,Fintype.expect_eq_sum_div_card,Fintype.card_fun,Fintype.card_bool,
     Fintype.card_fin,Nat.cast_pow,Nat.cast_ofNat]
-  exact (div_le_div_of_nonneg_right hu (by positivity)).trans_eq (factor_count h d hd)
+  exact (div_le_div_of_nonneg_right hu (by positivity)).trans_eq (factor_count_bound C h.toFit d hd)
+
+theorem columns (h : Fit sz a δ) (c : ℕ) (S : I → Bits n → Prop)
+    (hs : ∀ i, density (S i) = d) :
+    (𝔼 x : Samples, flag ((∀ i, S i (column x i)) ∧ (∀ j, ones (x j) = c))) ≤
+      (2/(2:ℝ)^a)^n * d^(sz-a) :=
+  columns_bound (estimate_two h) c S hs
 
 end
 

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Subset sums after an arbitrary injective encoding](#subset-sums-after-an-arbitrary-injective-encoding)
+applies the exact level estimate to the projection used
+for fresh GSW. It permits nonlinear encodings when the
+reader can choose positions adaptively.
+
 [An exact bound for biased Hamming levels](#an-exact-bound-for-biased-hamming-levels)
 bounds each weighted Hamming level by one, eliminating
 a factor of two that would accumulate at every row.
@@ -20130,6 +20135,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Subset sums after an arbitrary injective encoding
+
+[ExactMoment.injection](../FormalProof4FHE/LWE/GSWOneCircularExactMomentInjection.lean)
+allows any injective map ι from u bits into n bits. Let G
+be a finite additive group of size K satisfying
+`NativeMoment.Covers r G`, and put m = 2ʳ ≥ (16·2^(a+10))².
+Take functions fₓ on G bounded in absolute value by one and
+balanced at the same scale r. For n independent uniform rows
+Tᵢ of G, write S(T,s) for the sum selected by s. Then
+
+    E_T (Eₓ fₓ(−S(T,ι(x))))ᵐ ≤ K^(m−1) · 2^(−au).
+
+In particular the exponent depends on the number u of free
+input bits, even when no output coordinate copies an input bit.
+
+**Image density.** The [column count](../FormalProof4FHE/LWE/GSWOneCircularNativeLevelColumns.lean)
+and [moment argument](../FormalProof4FHE/LWE/GSWOneCircularNativeSparseMoment.lean)
+now accept a uniform bound on one tilted Hamming level. The
+previous estimates still use two. With the unit bound, restricting
+the functions to a set of density d gives the right side
+K^(m−1) 2^(−an) d^(m−a) before renormalization. On the image of
+ι the density is 2^(u−n). Dividing by dᵐ proves the estimate.
+
+**Adaptive positions.** [ExactMoment.room](../FormalProof4FHE/LWE/GSWOneCircularExactMomentAdaptive.lean)
+takes a family of up to 2ᵇ reversible encodings of n bits.
+At each T choose one encoding. Use a randomized adaptive reader
+leaving u positions free on every branch. Each set of completions
+decodes injectively. Averaging over those completions costs one
+factor of binom(n,u) in the moment and a factor of 2ᵇ for choosing
+the encoding. For K = 2ᵍ and even r > 0, the projection error
+is at most 2⁻ᵏ when 6n ≤ 2ᵃu, b + m(2g+k) ≤ u and a > 0.
+This estimate still needs free positions.
 
 ### An exact bound for biased Hamming levels
 
