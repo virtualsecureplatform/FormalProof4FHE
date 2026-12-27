@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A digit estimate with the actual mask bits](GSWOneCircular.md#a-digit-estimate-with-the-actual-mask-bits)
+gives the digit estimate with actual mask bits
+for arbitrary translations.
+
 [When the first stable block keeps its priority](GSWOneCircular.md#when-the-first-stable-block-keeps-its-priority)
 allows a variable number of stable blocks when
 resampling the first preserves its selection.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A digit estimate with the actual mask bits](#a-digit-estimate-with-the-actual-mask-bits)
+averages away the carries above one digit in a
+translated response experiment.
+
 [When the first stable block keeps its priority](#when-the-first-stable-block-keeps-its-priority)
 permits the number of stable blocks to vary with
 the input under a condition on the first such block.
@@ -20869,6 +20873,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A digit estimate with the actual mask bits
+
+[DigitPanel.layer_upper](../FormalProof4FHE/LWE/GSWOneCircularDigitPanelBits.lean)
+shows that adding multiples of 2ʲ⁺¹ to the chosen mask
+column preserves the difference of the two successive
+response averages at digit j. Reindexing the random
+higher digits by the carry then lets the test vary only
+the actual bits at digit j. This works with arbitrary
+secret-dependent translations, which may change both
+masks and responses.
+
+[DigitPanel.layer_bound](../FormalProof4FHE/LWE/GSWOneCircularDigitPanelBound.lean)
+uses the binary compression estimate and an energy
+bound for each fixed table of those bits. The proof
+averages over the higher digits before transferring the
+result to the original translation experiment. This is
+a one-digit lemma. Its energy condition still needs to
+be verified for the observer being studied.
 
 ### When the first stable block keeps its priority
 

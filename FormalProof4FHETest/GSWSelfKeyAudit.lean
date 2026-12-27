@@ -2913,6 +2913,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStableMeansSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStableMeansStability
 import FormalProof4FHE.LWE.GSWOneCircularFirstStableSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFirstStableTests
+import FormalProof4FHE.LWE.GSWOneCircularDigitPanelBits
+import FormalProof4FHE.LWE.GSWOneCircularDigitPanelBound
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20156,6 +20158,21 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.formula
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.circuit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.selector
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.shifted_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.rate_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.layer_upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.exact_layer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.change_mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.probe_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.table_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.model_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitPanel.layer_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
