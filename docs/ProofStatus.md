@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Recording the GSW pair responses](GSWOneCircular.md#recording-the-gsw-pair-responses)
+identifies the genuine GSW view through recorded pair
+corrections and proves consistency of its adaptive decisions.
+
 [Walsh coefficients for truncated adaptive reads](GSWOneCircular.md#walsh-coefficients-for-truncated-adaptive-reads)
 uses the projection label, selected cells and a
 membership bit to bound the truncated Walsh test.

@@ -2778,6 +2778,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPairWalkResample
 import FormalProof4FHE.LWE.GSWOneCircularWalkLocalBound
 import FormalProof4FHE.LWE.GSWOneCircularPairRecordBound
 import FormalProof4FHE.LWE.GSWOneCircularRecordEnergyProbe
+import FormalProof4FHE.LWE.GSWOneCircularNativeRecordProbe
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18909,6 +18910,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.card
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.restricted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RecordEnergy.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.columns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.active_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.put_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.reading
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.record
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeRecord.probe_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

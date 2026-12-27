@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Recording the GSW pair responses](#recording-the-gsw-pair-responses)
+uses the exact native signal to apply the adaptive
+Walsh estimate. Masks, public rows, direct and diagonal
+responses are free to read.
+
 [Walsh coefficients for truncated adaptive reads](#walsh-coefficients-for-truncated-adaptive-reads)
 proves the local functional bound by counting
 labels and applying the Walsh identity for a single
@@ -20577,6 +20582,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Recording the GSW pair responses
+
+[NativeRecord.real](../FormalProof4FHE/LWE/GSWOneCircularNativeRecordProbe.lean)
+expresses the score of the original fresh self-encrypting
+key by a translation determined by a nearby key t and a
+correction on the actual active pairs. Flipping all the
+selected positions negates both signs at each active pair.
+Their product is unchanged. The identity includes both
+orientations and every digit.
+
+A record contains the distinct unordered pairs whose
+responses are inspected. The observer can use every
+mask and every public, direct and diagonal response.
+The record and decision must be stable when the inputs
+agree on this information and on the recorded responses.
+This condition allows the record to depend on earlier reads.
+
+The theorem `probe_bound` applies the truncated Walsh
+estimate to these responses. It requires a bound on the
+size of the projection label and still omits decisions
+reading too many selected pairs. The graph recording a
+read is an analysis tool. The fresh sampler stays fixed.
 
 ### Walsh coefficients for truncated adaptive reads
 
