@@ -2675,6 +2675,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPanelBlockRestriction
 import FormalProof4FHE.LWE.GSWOneCircularPanelBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairRowsOrder
 import FormalProof4FHE.LWE.GSWOneCircularPairRowsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSharedRowsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSharedRowsView
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17885,6 +17887,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRows.rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRows.interactive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRows.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.encoded_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.interactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.encoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.fraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.limited
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.visible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.anchor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.invisible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.preserved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.same_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.chosen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.agrees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedRows.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

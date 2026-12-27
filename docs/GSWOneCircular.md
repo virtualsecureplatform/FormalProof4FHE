@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Shared relative words on a sublinear block](#shared-relative-words-on-a-sublinear-block)
+protects the original key with separate communication bounds
+on a small set of mask rows, after sharing the relative words.
+
 [One row bit for each unordered pair](#one-row-bit-for-each-unordered-pair)
 confines the column tests to a single block and links the row
 changes across all levels and both orientations of a pair.
@@ -20364,6 +20368,48 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Shared relative words on a sublinear block
+
+[SharedRows.family](../FormalProof4FHE/LWE/GSWOneCircularSharedRowsSecurity.lean)
+combines reusable correctness of the original fresh sampler
+with a security result under native binary LWE. Write n =
+dimension k, d = dimension (atRoot k) and
+
+    r = d·⌈log₂(n+1)⌉ + 2k.
+
+Choose a set U of 2r+1 secret indices. Pick at least
+`RowChoices.number k` mask rows outside U. This requires about
+log k · log log k rows. Theorem `available` proves existence of
+the two disjoint sets and `fraction` shows |U| = o(n).
+
+For each selected row p independently, consider the following
+two-party computation of the observer's acceptance probability.
+
+* Both get all response words and every mask column except the
+  high off-diagonal columns with both indices in U. This includes
+  the entire same-key public key.
+* On the remaining columns both get all rows outside U except p.
+  At p share the low bits of one reference per unordered pair
+  and every difference from a scaled reference. This uses
+  `NativeHints.expose` on the mask row.
+* One party also gets all of p. The other gets every other row
+  in full, including U. They can exchange up to r bits per path
+  with public coins and bounded product scores at the leaves.
+
+The condition is separate for each fixed shared input. There
+is no restriction on how the observer uses the shared values.
+Its circuit size must still be polynomial. The key and the
+advantage use every stored word, including all references.
+
+**More choices.** For t = |U| > r, theorem `interactive` permits
+t − r − 1 bits. Theorems `by_rank` and `encoded` use the same
+exponent for real rank and the same bit count for a summary
+of row p. For each i in U it also suffices to use row i alone
+in place of the set of exterior rows. [The view calculation](../FormalProof4FHE/LWE/GSWOneCircularSharedRowsView.lean)
+uses the cancellation of the simultaneous pair changes in
+the relative words. The column increment on U excludes i,
+so the two private inputs can be formed separately.
 
 ### One row bit for each unordered pair
 

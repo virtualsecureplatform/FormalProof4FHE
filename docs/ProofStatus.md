@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Shared relative words on a sublinear block](GSWOneCircular.md#shared-relative-words-on-a-sublinear-block)
+combines reusable correctness with a security criterion that
+only limits interaction between selected mask rows and a small
+block of high product columns.
+
 [One row bit for each unordered pair](GSWOneCircular.md#one-row-bit-for-each-unordered-pair)
 groups the high columns by a common reference and sets the
 other columns first.
