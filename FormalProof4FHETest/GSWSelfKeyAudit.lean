@@ -2547,6 +2547,8 @@ import FormalProof4FHE.LWE.GSWOneCircularShiftReportsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsAdaptive
 import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsCost
 import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularZeroLeavesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularZeroLeavesSupport
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16768,6 +16770,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.outside
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.space
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MarkerReports.linear_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.to_pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.leaf_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

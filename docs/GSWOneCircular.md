@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Certificates only on accepting completions](#certificates-only-on-accepting-completions)
+needs a set of freely changeable positions only at nonzero
+acceptance probabilities. The number of distinct sets is
+unrestricted.
+
 [Adaptive access to the actual marker bits](#adaptive-access-to-the-actual-marker-bits)
 allows adaptive requests for all but ⌊55k/2⌋ of n−1
 actual marker bits after seeing the release. The list of
@@ -20111,6 +20116,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Certificates only on accepting completions
+
+[ZeroLeaves.original](../FormalProof4FHE/LWE/GSWOneCircularZeroLeavesSecurity.lean)
+proves reusable correctness and negligible advantage under
+`Hard dimension`. The test is a polynomial observer of the
+complete fresh key. Fix a translation Z(s) realizing the GSW
+phase, as in `NativeShift.Correct`. For every fixed starting
+batch X consider the acceptance probability J(s) on the stored
+view of X + Z(s).
+
+Where J(s) is nonzero, assign a set of `NativeMoment.reserve k`
+positions. Every change in those bits must preserve the set
+and J(s). There is no efficiency or range bound on the choice
+of sets. At zero values no preservation property is required.
+The reserve is O((k+1)⁴·(⌊√k⌋+1)), a vanishing fraction of n.
+
+**Averaging over the support.** The [moment proof](../FormalProof4FHE/LWE/GSWOneCircularZeroLeavesSupport.lean)
+flips any fixed subset of the selected bits where J is
+nonzero and acts as the identity everywhere else. This is an
+involution because the selected set and J stay fixed within
+each nonzero part. The zero terms contribute nothing, so the
+same moment estimate applies without partitioning the zero
+set into subcubes. The theorem `price` gives a common bound
+for every family of tests meeting these conditions after
+translation, at a fixed polynomial gate budget.
 
 ### Adaptive access to the actual marker bits
 

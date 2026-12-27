@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Certificates only on accepting completions](GSWOneCircular.md#certificates-only-on-accepting-completions)
+uses adaptive certificates on the support of the translated
+acceptance function. Rejections need no certificate.
+
 [Adaptive access to the actual marker bits](GSWOneCircular.md#adaptive-access-to-the-actual-marker-bits)
 proves security with adaptive requests for the actual marker
 bits, with polynomial average report count.
