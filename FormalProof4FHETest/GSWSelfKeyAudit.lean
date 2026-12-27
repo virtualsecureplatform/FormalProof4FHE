@@ -2925,6 +2925,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMeanDigitLaw
 import FormalProof4FHE.LWE.GSWOneCircularMeanDigitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSplitMeanProtocol
 import FormalProof4FHE.LWE.GSWOneCircularSplitMeanSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSplitDigitsMasks
+import FormalProof4FHE.LWE.GSWOneCircularSplitDigitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20254,6 +20256,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.overflows
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitMean.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.read_turn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.varying
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.inj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.vector_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.vector_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.count_patterns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.count_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitDigits.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

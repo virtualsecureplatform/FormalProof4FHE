@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Counting exceptional stored mask patterns](GSWOneCircular.md#counting-exceptional-stored-mask-patterns)
+checks the tail bound by counting a fraction
+of private bit patterns at fixed remaining data.
+
 [Occasional long conversations about disjoint key data](GSWOneCircular.md#occasional-long-conversations-about-disjoint-key-data)
 permits long paths with negligible probability
 on the comparison inputs and public coins.

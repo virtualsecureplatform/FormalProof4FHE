@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Counting exceptional stored mask patterns](#counting-exceptional-stored-mask-patterns)
+gives a sufficient condition that counts patterns
+in the actual private mask bits.
+
 [Occasional long conversations about disjoint key data](#occasional-long-conversations-about-disjoint-key-data)
 charges the probability of exceeding a local
 communication bound on the joint comparison draw.
@@ -20893,6 +20897,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Counting exceptional stored mask patterns
+
+[SplitDigits.turn](../FormalProof4FHE/LWE/GSWOneCircularSplitDigitsMasks.lean)
+toggles one bit in each selected row of a single mask
+column. The other bits are unchanged. Theorem
+SplitDigits.vector_mean proves that a uniform toggle
+vector produces uniform private bit patterns, even if
+the initial mask is fixed.
+
+[SplitDigits.count_security](../FormalProof4FHE/LWE/GSWOneCircularSplitDigitsSecurity.lean)
+uses the disjoint sets and communication allowance
+of SplitKey. At each fixed response and setting of
+the other mask bits, allow paths longer than the
+allowance on an arbitrary fraction at most 2⁻ᵏ of
+the private patterns. The exceptional set can change
+with the fixed data. The average version charges the
+mean overflow probability over private patterns and
+public coins. Neither condition refers to the internal
+compressed experiment. The original stored observer
+still has a polynomial gate bound.
 
 ### Occasional long conversations about disjoint key data
 
