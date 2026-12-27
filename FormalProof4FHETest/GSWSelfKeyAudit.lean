@@ -2646,6 +2646,8 @@ import FormalProof4FHE.LWE.GSWOneCircularResponseSpreadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsBasis
 import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsEnergy
 import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsImage
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveWordsReplay
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveWordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17628,6 +17630,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.law
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.point
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdditiveColumns.image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.sum_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.accept_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.accept_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.squares
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.adaptive_observed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.measured
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.sum_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.finite_game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.of_tree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.quartic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.adaptive_secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Quartic adaptive queries of dense response words](GSWOneCircular.md#quartic-adaptive-queries-of-dense-response-words)
+extends the statistical quartic-depth bound from individual
+coordinates to arbitrary adaptive additive measurements.
+
 [Noise retained by arbitrary additive measurements](GSWOneCircular.md#noise-retained-by-arbitrary-additive-measurements)
 identifies a generating set among the original columns and
 uses the error distribution on just those coordinates.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Quartic adaptive queries of dense response words](#quartic-adaptive-queries-of-dense-response-words)
+allows (k+1)^4 adaptive additive measurements from a library
+of up to 2^k maps, with unrestricted computation on all masks.
+
 [Noise retained by arbitrary additive measurements](#noise-retained-by-arbitrary-additive-measurements)
 bounds the sum of squared conditional gaps for d additive
 response words at a cost of 2·2^((k+1)d), with every mask visible.
@@ -20311,6 +20315,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Quartic adaptive queries of dense response words
+
+[AdaptiveWords.adaptive_secure](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveWordsSecurity.lean)
+gives negligible advantage for randomized trees of depth at
+most (k+1)^4. The tree sees all masks before its first query.
+Each query can be any additive function of the entire response
+vector to one word modulo q, chosen from a library of size at
+most 2^k. Selection can use all earlier answers and private
+coins. All public and control columns participate in the same
+game. Access to their response words counts toward the budget.
+
+The result is statistical. For a library of size at most 2^e
+and a tree of depth d, it suffices that
+
+    (e + k + 1)d + 1 + 2k ≤ n.
+
+The [replay argument](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveWordsReplay.lean)
+assigns one test to each possible query sequence. For every
+fixed input their acceptance probabilities are nonnegative
+and sum to at most one, so their squared sum is also at most
+one. Applying the additive measurement estimate and then
+Cauchy–Schwarz charges the number of sequences only once in
+the squared bound. No independence of the chosen measurements
+is required. The finite result permits real summands whenever
+their squares sum to at most one on each input.
 
 ### Noise retained by arbitrary additive measurements
 
