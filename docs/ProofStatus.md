@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Moments of conditional block acceptance](GSWOneCircular.md#moments-of-conditional-block-acceptance)
+proves a comparison for signed polynomials in
+the conditional acceptance probabilities of tests.
+
 [Comparing long mask and response labels](GSWOneCircular.md#comparing-long-mask-and-response-labels)
 allows membership in response-dependent lists
 of long mask labels for the original fresh family.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Moments of conditional block acceptance](#moments-of-conditional-block-acceptance)
+allows polynomial combinations of acceptance
+probabilities after resampling individual blocks.
+
 [Comparing long mask and response labels](#comparing-long-mask-and-response-labels)
 proves security when a full-response list is
 compared with a polynomial-length mask label.
@@ -20857,6 +20861,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Moments of conditional block acceptance
+
+Fix all masks and responses and add the random
+upper translations of FreshBlockMean on a chosen
+block. Let p be the resulting acceptance probability
+of a randomized polynomial-size test. The original
+mask, the unshifted responses and the public rows
+are shared by all repetitions.
+
+[RepeatedTests.uniform](../FormalProof4FHE/LWE/GSWOneCircularRepeatedTestsMoments.lean)
+proves indistinguishability of the means of pʲ for
+every polynomially bounded j. Repeating the shifted
+test j times with independent randomness and accepting
+only on unanimous acceptance gives this power exactly.
+Its gate cost is at most j times the shifted test
+budget plus j. Its acceptance probability is unchanged
+by adding the upper signal on that block.
+
+[RepeatedTests.security](../FormalProof4FHE/LWE/GSWOneCircularRepeatedTestsApproximation.lean)
+allows signed sums of these powers. Each term can use
+a different circuit, block and exponent. The sum of
+absolute coefficients must be polynomial. Uniform
+approximation to negligible error suffices. This is a
+sufficient criterion for the fresh game. It does not
+provide such an approximation for arbitrary circuits.
 
 ### Comparing long mask and response labels
 

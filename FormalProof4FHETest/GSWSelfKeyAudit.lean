@@ -2907,6 +2907,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskResponseFactors
 import FormalProof4FHE.LWE.GSWOneCircularMaskResponseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskComparisonLists
 import FormalProof4FHE.LWE.GSWOneCircularMaskComparisonSpectrum
+import FormalProof4FHE.LWE.GSWOneCircularRepeatedTestsApproximation
+import FormalProof4FHE.LWE.GSWOneCircularRepeatedTestsMoments
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20105,6 +20107,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.gates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.indicator
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskComparison.factors
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.uniform_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.phase_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.combined_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.accept_both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.at_mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.le_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedTests.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
