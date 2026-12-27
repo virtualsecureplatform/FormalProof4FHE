@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One changed bit and one product of acceptance probabilities](#one-changed-bit-and-one-product-of-acceptance-probabilities)
+uses just one pair of views that differ in a
+single fixed public mask bit.
+
 [A constant number of views of the first public mask](#a-constant-number-of-views-of-the-first-public-mask)
 cancels the diagonal terms using three versions of
 the same public mask and no asymptotic pattern count.
@@ -20909,6 +20913,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One changed bit and one product of acceptance probabilities
+
+[SingleOrbit.first](../FormalProof4FHE/LWE/GSWOneCircularSingleOrbitSecurity.lean)
+uses Hard dimension. Write a(Y) for the acceptance
+probability on a real fresh key Y. Let Y′ differ only
+in the top bit of the first coefficient of the first
+public mask. In particular every control and every
+response word stays fixed. Circular is equivalent to
+negligibility for all polynomial observers of
+
+    |E_{s,Y} (−1)^s₀ a(Y) a(Y′)|.
+
+The signs are part of the expectation. The observer has
+no secret input. The theorem also allows any fixed
+nonzero binary mask pattern with its corresponding
+parity sign. The ordinary zero version follows from
+binary LWE. The genuine estimate is still open.
+
+[SingleOrbit.finite](../FormalProof4FHE/LWE/GSWOneCircularSingleOrbitTransport.lean)
+takes the difference of the product for the observer
+and its complement, with and without the public
+response offset. This weights the conditional response
+gap by one plus the parity sign, of mean one. Public
+randomization of the secret commutes with the response
+offset and makes the conditional gap uniform up to
+twice the sampler error. The converse uses conditional
+security for the product of the two tests.
 
 ### A constant number of views of the first public mask
 
