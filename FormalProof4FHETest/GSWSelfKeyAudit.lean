@@ -2793,6 +2793,9 @@ import FormalProof4FHE.LWE.GSWOneCircularEndpointRecordSplit
 import FormalProof4FHE.LWE.GSWOneCircularEndpointGatesFinite
 import FormalProof4FHE.LWE.GSWOneCircularEndpointGatesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskExchangeRows
+import FormalProof4FHE.LWE.GSWOneCircularMaskAverageComparison
+import FormalProof4FHE.LWE.GSWOneCircularMaskAverageRows
+import FormalProof4FHE.LWE.GSWOneCircularMaskAverageSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19065,6 +19068,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.records
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.slice_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskExchange.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.add_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.steps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.xor_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.unique
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.low_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.active_univ
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.early_tracks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.late_tracks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.early_few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.late_few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.expectation_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.reduced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.negligible_toll
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.of_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskAverage.total
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

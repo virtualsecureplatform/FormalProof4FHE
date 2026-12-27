@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive mask reads with all responses available](#adaptive-mask-reads-with-all-responses-available)
+proves the original comparison with every response
+available. In a chosen list of at least 4k mask rows,
+at most a sixteenth may exceed the pair budget on
+each accepting input.
+
 [Exchanging a mask row and the responses](#exchanging-a-mask-row-and-the-responses)
 proves an exact signed exchange for each secret
 having a one at the chosen row and compiles the exchanged
@@ -20620,6 +20626,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive mask reads with all responses available
+
+[MaskAverage.security](../FormalProof4FHE/LWE/GSWOneCircularMaskAverageSecurity.lean)
+uses `Hard PrecisionGates.twoWidths` for the same fresh
+stored key as before. Give the observer every response.
+Fix a list of m distinct mask rows with m ≥ 4k. In
+these rows count the distinct unordered off-diagonal
+pairs read, grouping both directions and all levels.
+Assume stable records with polynomial-size membership
+flags for the listed rows. On each input with positive
+acceptance probability require
+
+    16 · #{rows in the list with more than ⌊(k+1)^9/2^58⌋ pairs} ≤ m.
+
+All rows outside the list, all public samples and all
+direct and diagonal entries are available. For the list
+of all rows, the theorem `total` also gives a sufficient
+sum of the counts over the rows of at most (k+1)^14/2^61.
+
+[The weight estimate](../FormalProof4FHE/LWE/GSWOneCircularMaskAverageRows.lean)
+charges at most 2^(−k) for a secret with at most m/8
+ones on the list. On any other secret average over the
+possible rows and pay a factor eight. A decision kept
+only when the row exceeds the threshold has at most
+one sixteenth of the original acceptance mass on average.
+[The iteration](../FormalProof4FHE/LWE/GSWOneCircularMaskAverageComparison.lean)
+therefore halves the remaining term. Choosing the number
+of steps bounds the eighth power of the mean absolute
+gap by a negligible quantity. The list condition remains
+a restriction on the observer.
 
 ### Exchanging a mask row and the responses
 

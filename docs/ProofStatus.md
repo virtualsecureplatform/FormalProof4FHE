@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive mask reads with all responses available](GSWOneCircular.md#adaptive-mask-reads-with-all-responses-available)
+averages the row exchanges, removes the failed
+decisions and proves negligible advantage for the original
+game with all responses accessible.
+
 [Exchanging a mask row and the responses](GSWOneCircular.md#exchanging-a-mask-row-and-the-responses)
 transfers the response bound to a mask row
 on the part of the secret space where its bit is one.
