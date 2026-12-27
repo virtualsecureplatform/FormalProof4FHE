@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Testing for a pair with exponentially small error](#testing-for-a-pair-with-exponentially-small-error)
+proves an alternative to the walk estimate when
+a fixed fraction of the positions may stay hidden.
+
 [Security for adaptive reads of pair responses](#security-for-adaptive-reads-of-pair-responses)
 proves the original fresh-key comparison under
 binary-secret LWE for adaptive response records with a
@@ -20601,6 +20605,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Testing for a pair with exponentially small error
+
+[OmittedSites.pairs](../FormalProof4FHE/LWE/GSWOneCircularOmittedSitesRelation.lean)
+uses a real linear functional bounded by the uniform norm.
+Suppose its absolute value on each bounded local test is at
+most 2^(−42t). A local test can see the relation restricted
+to any r−7t positions. For t positive and r ≥ 2^24 t, the
+absolute value on the indicator that the entire relation
+is empty is at most 2^(−2t).
+
+[The subset estimate](../FormalProof4FHE/LWE/GSWOneCircularOmittedSitesSubsets.lean)
+first treats the emptiness of a set X of witnesses. Take
+a uniform a-subset U of a larger ground set. For T inside
+U with at most m elements, use the alternating sum over
+B inside T of the indicator X ⊆ U ∖ B. This gives one
+precisely when T ⊆ X ⊆ U. A second alternating sum over
+T is exact for |X| ≤ m. Otherwise an error requires X ⊆ U,
+whose probability is at most d^(−m) when the ground set
+has size at least ad.
+
+Apply this estimate to nonempty rows and then to the
+columns they can reach from outside the first omitted
+set. The second sample is taken inside the first.
+Every term omits at least 7t common positions. The
+coefficient bound pays for both signed sums, including
+amplification of the second error by the first sum.
 
 ### Security for adaptive reads of pair responses
 

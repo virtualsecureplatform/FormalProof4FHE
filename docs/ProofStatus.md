@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Testing for a pair with exponentially small error](GSWOneCircular.md#testing-for-a-pair-with-exponentially-small-error)
+uses signed subset tests on the rows and columns of
+a varying relation, leaving many positions unobserved.
+
 [Security for adaptive reads of pair responses](GSWOneCircular.md#security-for-adaptive-reads-of-pair-responses)
 chooses the walk parameters, controls the number
 of records and proves negligible advantage for the original
