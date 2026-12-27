@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Unread mask entries in individual control columns](GSWOneCircular.md#unread-mask-entries-in-individual-control-columns)
+proves security when each relevant column has sufficiently
+many unused mask entries, chosen by polynomial circuits.
+
 [Checking for failures using an independent uniform input](GSWOneCircular.md#checking-for-failures-using-an-independent-uniform-input)
 moves a collection of checks on the affine experiment
 to the uniform input using binary LWE.

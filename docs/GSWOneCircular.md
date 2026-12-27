@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Unread mask entries in individual control columns](#unread-mask-entries-in-individual-control-columns)
+allows every response and all but a squared-logarithmic
+number of entries per affected mask column. The reported
+rows may depend on the stored input.
+
 [Checking for failures using an independent uniform input](#checking-for-failures-using-an-independent-uniform-input)
 bounds the original game by failure tests on a
 uniform stored input. Each test can use a different
@@ -20636,6 +20641,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Unread mask entries in individual control columns
+
+[HiddenEntries.sparse](../FormalProof4FHE/LWE/GSWOneCircularHiddenEntriesSecurity.lean)
+uses `Hard twoWidths`. Take a fixed set T of at least
+`2 * twoWidths (atRoot k)` secret coordinates. Only
+columns of distinct ordered pairs in T at gadget levels
+b at least `cutoff k` need restrictions. In each such
+column a polynomial circuit reports at least
+`2 * (Nat.log 2 k + 1)^2` mask rows. The rows can vary
+across columns and inputs. All responses, public rows,
+and lower levels remain available.
+
+The decision and reports must be unchanged when adding
+2^b to any subset of the indicated entries, including
+simultaneous changes to several rows per column.
+[HiddenEntries.unused](../FormalProof4FHE/LWE/GSWOneCircularHiddenEntriesCorrection.lean)
+shows it suffices to leave bits from b upwards unread in
+the reported entries. Every lower bit can be read.
+
+To verify coverage, keep two disjoint reserves inside T.
+For each column and each reserve, check for a sufficiently
+large set of reported rows outside that reserve with
+all corresponding secret bits zero. The two tests together detect
+any uncovered column. For each test on a uniform input
+the reported locations are independent of the uniform
+key, so the bad probability is at most two raised to
+minus the squared bit length. A covered column can absorb
+its omitted product in one reported mask entry. The
+condition on the observer is still needed.
 
 ### Checking for failures using an independent uniform input
 

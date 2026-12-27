@@ -2798,6 +2798,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskAverageRows
 import FormalProof4FHE.LWE.GSWOneCircularMaskAverageSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveOmissionTransport
 import FormalProof4FHE.LWE.GSWOneCircularOmissionTestsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHiddenEntriesCorrection
+import FormalProof4FHE.LWE.GSWOneCircularHiddenEntriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19119,6 +19121,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OmissionTests.decay
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OmissionTests.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OmissionTests.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.needed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.possible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.unused
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.absent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.missed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.unlikely
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.reserves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.budget_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenEntries.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
