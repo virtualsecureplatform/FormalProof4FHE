@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Counting possibilities when one factor is omitted](#counting-possibilities-when-one-factor-is-omitted)
+bounds the loss of a sum of products even
+with a large number of summands.
+
 [Tests of disjoint groups of whole columns](#tests-of-disjoint-groups-of-whole-columns)
 keeps the mask and response together in each
 group of complete columns.
@@ -20961,6 +20965,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Counting possibilities when one factor is omitted
+
+[ProductLoss.loss](../FormalProof4FHE/LWE/GSWOneCircularProductLossProducts.lean)
+compares sums of products with nonnegative weights w.
+Use m factors per term. Write P for the sum using
+factors p and Q(s) for the sum using factors q(s).
+All factors are nonnegative and P ≤ 1. Suppose
+each individual factor satisfies
+
+    ∑ₛ (p − q(s))² ≤ K p.
+
+Omit one factor position from every term in P.
+If the resulting sum is at most B for each possible
+omission then
+
+    ∑ₛ max(0, P − Q(s))² ≤ m² B K.
+
+The proof first bounds a loss at one product by
+a sum of changes weighted by all the remaining
+p factors. Weighted Cauchy–Schwarz uses the upper
+bound on the omitted sum. This one-sided estimate
+can be applied separately to acceptance and rejection.
 
 ### Tests of disjoint groups of whole columns
 

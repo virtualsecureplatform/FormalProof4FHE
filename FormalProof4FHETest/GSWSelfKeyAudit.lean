@@ -2963,6 +2963,7 @@ import FormalProof4FHE.LWE.GSWOneCircularInsideBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularInternalRecordsConditions
 import FormalProof4FHE.LWE.GSWOneCircularInternalRecordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshFactorsProducts
+import FormalProof4FHE.LWE.GSWOneCircularProductLossProducts
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20634,6 +20635,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshFactors.fair_product
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshFactors.positive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreshFactors.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.more
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.sum_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.movement_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProductLoss.loss
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
