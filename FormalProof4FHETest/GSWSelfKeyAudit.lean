@@ -2901,6 +2901,8 @@ import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseTerms
 import FormalProof4FHE.LWE.GSWOneCircularResponseCoverLists
 import FormalProof4FHE.LWE.GSWOneCircularResponseCoverSecurity
+import FormalProof4FHE.LWE.GSWOneCircularResponseChoiceChoice
+import FormalProof4FHE.LWE.GSWOneCircularResponseChoiceRegion
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20066,6 +20068,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.overlap_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.lists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.unassigned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseChoice.covered
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

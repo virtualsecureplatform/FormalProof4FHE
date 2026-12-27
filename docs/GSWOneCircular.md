@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Summarizing a block chosen from the response](#summarizing-a-block-chosen-from-the-response)
+allows a response-dependent choice of the only block
+on which the test uses a summary.
+
 [A fractional cover of response and secret pairs](#a-fractional-cover-of-response-and-secret-pairs)
 combines lists of centered tests using weights
 with a small mean deficit at uniform responses.
@@ -20845,6 +20849,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Summarizing a block chosen from the response
+
+[ResponseChoice.Region](../FormalProof4FHE/LWE/GSWOneCircularResponseChoiceRegion.lean)
+assigns responses to regions, one per block. Within
+a region, expose every word outside the internal
+off-diagonal pairs, and the relative data on those
+pairs. A label of the full response with polynomially
+many values can specify the centered mask test together
+with the exposed data. The count of regions reachable
+from a uniform base response has to be polynomial on
+average. A negligible fraction of uniform responses
+may lie in no region.
+
+[ResponseChoice.combined](../FormalProof4FHE/LWE/GSWOneCircularResponseChoiceChoice.lean)
+lets the entire response select a single region.
+A polynomial list of candidate blocks suffices with
+no stability or efficiency condition on the choice.
+There can be arbitrarily many candidates if selecting
+a block after adding its own upper signal implies it
+was already selected. In that case the overlap cost
+is at most one.
+
+This result is for the original stored observer under
+Hard twoWidths. It allows every response outside the
+selected block, every mask and every public row. It
+requires the list condition on each region.
 
 ### A fractional cover of response and secret pairs
 

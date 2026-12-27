@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Summarizing a block chosen from the response](GSWOneCircular.md#summarizing-a-block-chosen-from-the-response)
+proves security when an arbitrary function of the
+full response chooses the block to be summarized.
+
 [A fractional cover of response and secret pairs](GSWOneCircular.md#a-fractional-cover-of-response-and-secret-pairs)
 allows incomplete coverage, with the deficit measured
 at uniform responses and secrets.
