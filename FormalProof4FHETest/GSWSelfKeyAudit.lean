@@ -2938,6 +2938,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSingleOrbitTransport
 import FormalProof4FHE.LWE.GSWOneCircularErasedRowsAverage
 import FormalProof4FHE.LWE.GSWOneCircularErasedRowsConditional
 import FormalProof4FHE.LWE.GSWOneCircularErasedRowsScale
+import FormalProof4FHE.LWE.GSWOneCircularUniformCoverBounds
+import FormalProof4FHE.LWE.GSWOneCircularUniformCoverRecords
+import FormalProof4FHE.LWE.GSWOneCircularUniformCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20385,6 +20388,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.unconditional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.logarithmic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ErasedRows.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.flat_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.sandwich
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.recorded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.absent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.detect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.count_miss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.unconditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCover.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

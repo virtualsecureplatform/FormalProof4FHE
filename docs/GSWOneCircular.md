@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Unread bits reported on a uniform stored input](#unread-bits-reported-on-a-uniform-stored-input)
+charges for missing mask bits using a uniform input
+without a circuit requirement on the reports.
+
 [Omitting complete mask rows from the stored key](#omitting-complete-mask-rows-from-the-stored-key)
 gives an exact formula for averaging over a fixed set
 of complete mask rows.
@@ -20917,6 +20921,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Unread bits reported on a uniform stored input
+
+[UniformCover.statistical](../FormalProof4FHE/LWE/GSWOneCircularUniformCoverSecurity.lean)
+uses all columns, including the same-key public columns.
+On an independent uniform transcript, consider each
+position from the cutoff through the highest bit.
+Either the response bit is free, or h mask bits in
+that column at that position are free. Flipping a
+free bit must preserve both the record and acceptance
+at either endpoint carrying that record. The rows
+may vary across positions and records.
+
+Let ε be the probability that the uniform transcript
+fails this requirement, M the column count, and W the
+word width. The fresh advantage is at most
+
+    ε + M W 2^(−h) + 2 NativeHints.penalty.
+
+This gives statistical security for negligible ε and
+h = (floor(log₂ k)+1)². The observer and the records
+need no efficiency bound. This differs from the
+computational result on a selected block, where
+public columns are unrestricted.
+
+[UniformCover.recorded](../FormalProof4FHE/LWE/GSWOneCircularUniformCoverRecords.lean)
+allows a different record even for each secret in
+the proof. When the records are independent of the
+secret, the chance that all h free rows carry zero
+secret bits is exactly 2^(−h) for h chosen rows.
+
+[UniformCover.comparison](../FormalProof4FHE/LWE/GSWOneCircularUniformCoverBounds.lean)
+sandwiches a test between two bounds invariant in
+mean under all high response shifts. It charges the
+expected width on uniform data. The two fresh noise
+errors are paid for the bounds as a whole, regardless
+of how many records occur.
 
 ### Omitting complete mask rows from the stored key
 
