@@ -2571,6 +2571,8 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveQuestionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBoxReportsParts
 import FormalProof4FHE.LWE.GSWOneCircularBoxReportsPrograms
 import FormalProof4FHE.LWE.GSWOneCircularBoxReportsRefinement
+import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesAccess
+import FormalProof4FHE.LWE.GSWOneCircularBoxQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16988,6 +16990,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.pure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.dominated
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxReports.pass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.access
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.count_words
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.free_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.allocate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.scaled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.missed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.vanishing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.rectangular
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxQueries.adaptive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

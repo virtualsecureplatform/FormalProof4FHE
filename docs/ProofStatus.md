@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Interleaved queries on growing groups of orientation bits](GSWOneCircular.md#interleaved-queries-on-growing-groups-of-orientation-bits)
+permits arbitrary Boolean predicates of a group of
+orientation bits. Groups grow with the security parameter,
+and the reader can return to them in any order.
+
 [Adaptive reports with rectangular answer classes](GSWOneCircular.md#adaptive-reports-with-rectangular-answer-classes)
 turns interleaved questions on separate words into
 reports with few possible classes at each input.

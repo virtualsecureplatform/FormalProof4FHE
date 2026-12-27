@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Interleaved queries on growing groups of orientation bits](#interleaved-queries-on-growing-groups-of-orientation-bits)
+allows nearly n questions on the orientations. Each
+question can be any predicate of any one group after
+a reversible recoding.
+
 [Adaptive reports with rectangular answer classes](#adaptive-reports-with-rectangular-answer-classes)
 counts the classes of an adaptive report when each
 class is a product in a selected encoding.
@@ -20153,6 +20158,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Interleaved queries on growing groups of orientation bits
+
+[BoxQueries.adaptive](../FormalProof4FHE/LWE/GSWOneCircularBoxQueriesSecurity.lean)
+gives negligible advantage in the fresh real versus zero game,
+including all public rows and reusable correctness, under
+`Hard dimension`. The complete observer has polynomial size.
+For n orientation bits define
+
+    a = AdaptiveCoding.price k
+    w = ⌊a/4⌋
+    u = 2^(2w+2) · AdaptiveCoding.leave k
+    v = n − (w+1)u.
+
+The subtraction is truncated. The theorem `growing` proves
+that w eventually exceeds every constant. The theorem
+`vanishing` gives c(w+1)u ≤ n eventually for every fixed c.
+
+**Access to the key.** At fixed normalized responses and low
+mask digits, choose a family of up to 2ᵘ layouts. Each
+layout specifies an arbitrary reversible encoding of the n
+bits and a partition of the encoded positions into groups
+of size at most w. After seeing the full normalized key, the
+observer can choose a layout and ask up to v Boolean questions.
+It chooses a group and any predicate on that group at each
+step using the entire normalized key and all previous answers.
+The predicates need no fixed list. A group can be revisited
+after asking questions about any other groups.
+
+**Calculation.** The [transfer](../FormalProof4FHE/LWE/GSWOneCircularBoxQueriesAccess.lean)
+uses the [rectangular refinement](#adaptive-reports-with-rectangular-answer-classes)
+with at most 1 + 2ᵘ binom(n,u) 2^(2wu) choices per input.
+The factor 2^(2w+2) in u leaves room for the two alternative
+values at each of u positions. The more general theorem
+`rectangular` also allows mixtures and permits different
+layouts at different leaves if each answer class is a product
+in its own layout. The access condition remains a restriction
+on the observer.
 
 ### Adaptive reports with rectangular answer classes
 
