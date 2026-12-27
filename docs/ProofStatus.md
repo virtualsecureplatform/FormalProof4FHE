@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Balancing correlated quadratic shifts](GSWOneCircular.md#balancing-correlated-quadratic-shifts)
+proves a two-evaluation comparison for opposite changes in the
+linked quadratic shifts, with selection by the sum of the secrets.
+
 [Shifts confined to distinct quadratic pairs](GSWOneCircular.md#shifts-confined-to-distinct-quadratic-pairs)
 separates the high off-diagonal quadratic part from the other
 responses and verifies the shared shift and fresh noise estimates.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Balancing correlated quadratic shifts](#balancing-correlated-quadratic-shifts)
+compares opposite changes to the two linked shifts while retaining
+all public, linear and diagonal responses.
+
 [Shifts confined to distinct quadratic pairs](#shifts-confined-to-distinct-quadratic-pairs)
 identifies a common translation for two fresh responses, supported
 only on high gadget levels of unordered off-diagonal pairs.
@@ -20223,6 +20227,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Balancing correlated quadratic shifts
+
+[QuadraticPair.balanced](../FormalProof4FHE/LWE/GSWOneCircularQuadraticPairPrice.lean)
+compares two evaluations with common mask A and independent
+original errors. Take the linked shifts w+c(s,r) and v+c(s,r).
+Adding t to the first shift and subtracting t from the second
+changes the joint acceptance probability by a negligible
+amount on average over s and r. The bound takes absolute
+values before averaging. The observer and w,v,t may all
+be chosen by the sum u = s+r.
+
+For an intermediate binary LWE input (L,z), the two
+evaluations start from z and uᵀL−z. Both use the full
+mask L−B(u) and have independent additional fresh errors.
+On a uniform input, the shift changes are absorbed by a
+translation of z, with no division by two. The real
+comparison uses both noise estimates above.
+The accompanying `single_price` handles the reference
+evaluation with a doubled shift after removing the
+off-diagonal products.
 
 ### Shifts confined to distinct quadratic pairs
 
