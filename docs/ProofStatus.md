@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Rank and interaction on ordinary zero samples](GSWOneCircular.md#rank-and-interaction-on-ordinary-zero-samples)
+proves negligible advantage for a polynomial observer
+when its ordinary zero test has rank at most 2^(n−g−3k−1).
+An interactive protocol with this many leaves suffices.
+
 [One projection condition on an ordinary zero test](GSWOneCircular.md#one-projection-condition-on-an-ordinary-zero-test)
 reduces the full fresh advantage to the change caused by
 forcing one projection equality on the ordinary zero test table.

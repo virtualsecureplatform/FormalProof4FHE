@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Rank and interaction on ordinary zero samples](#rank-and-interaction-on-ordinary-zero-samples)
+proves full fresh-key security under binary LWE for
+observers satisfying a rank bound on their zero test alone.
+
 [One projection condition on an ordinary zero test](#one-projection-condition-on-an-ordinary-zero-test)
 isolates the effect of conditioning the projection on
 a table defined entirely by ordinary zero samples.
@@ -20191,6 +20195,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Rank and interaction on ordinary zero samples
+
+[OrdinaryRank.original](../FormalProof4FHE/LWE/GSWOneCircularOrdinaryRankSecurity.lean)
+uses native binary LWE. Fix a polynomial observer D of
+the original full fresh key. Put the secret t on one
+axis and the full mask A on the other axis of the table
+
+    T(t,A) = Eₑ Pr[D(store(A,tᵀA + e)) = true].
+
+This table uses ordinary zero samples only. If its real
+matrix rank is eventually at most 2^b with
+b = n−g−3k−1, the original fresh advantage is negligible.
+Here g = `NativeAux.bits k`, and `full_rate` proves
+(n−b)/n tends to zero. The theorem `protocol` allows
+two parties given t and A separately to compute T by
+a binary protocol with up to 2^b leaves. Either party may
+speak at each node. The protocol has no runtime restriction.
+
+[The finite estimate](../FormalProof4FHE/LWE/GSWOneCircularOrdinaryRankEstimate.lean)
+first fixes the source s and averages the translated masks
+given the projection. Form a change matrix whose (t,u)
+entry measures the difference at test secret t caused by
+forcing u to match the projection of s. Its rank cannot
+exceed that of T. Orthogonality bounds each row's squared
+norm by 2ᵍ. Projecting onto the row space shows that the sum
+of squared diagonal entries is at most 2ᵍ times the rank.
+Averaging inside the classes gives the squared bias bound
+
+    2n · rank(T) · 2ᵍ / 2ⁿ.
+
+It suffices to bound the ranks of the change matrices
+directly, as stated in `projected`. A polynomial circuit
+size bound alone has not established this condition.
 
 ### One projection condition on an ordinary zero test
 
