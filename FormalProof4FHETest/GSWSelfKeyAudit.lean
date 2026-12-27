@@ -2911,6 +2911,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRepeatedTestsApproximation
 import FormalProof4FHE.LWE.GSWOneCircularRepeatedTestsMoments
 import FormalProof4FHE.LWE.GSWOneCircularStableMeansSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStableMeansStability
+import FormalProof4FHE.LWE.GSWOneCircularFirstStableSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFirstStableTests
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20136,6 +20138,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.all_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.separate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableMeans.sum_perfect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.unique
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.partition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.resample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.cost_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.complement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.square_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.product_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstStable.selector
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

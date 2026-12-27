@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[When the first stable block keeps its priority](#when-the-first-stable-block-keeps-its-priority)
+permits the number of stable blocks to vary with
+the input under a condition on the first such block.
+
 [A fixed count of blocks preserving acceptance](#a-fixed-count-of-blocks-preserving-acceptance)
 allows an accepting input to leave different blocks
 unused without reporting their indices.
@@ -20865,6 +20869,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### When the first stable block keeps its priority
+
+[FirstStable.Conditions](../FormalProof4FHE/LWE/GSWOneCircularFirstStableSecurity.lean)
+orders r candidate blocks. Each positive input must
+have at least one block where every upper translation
+preserves acceptance with certainty. Every other block
+must cause rejection with probability at least 1/m.
+The first stable block can depend on the whole mask
+and response. Its upper translations must preserve that
+selection. The number of stable blocks may vary.
+
+[The selecting circuit](../FormalProof4FHE/LWE/GSWOneCircularFirstStableTests.lean)
+tests each candidate using m·k independent repetitions
+of the observer on resampled inputs. It also requires
+a failed repetition on every earlier candidate. The
+cost is polynomial with no supplied selection flags.
+The pointwise error per candidate is at most (r+1)2⁻ᵏ.
+
+Theorem FirstStable.combined averages the approximate
+selector again on the candidate block. Summing the
+result over candidates recovers the original decision
+up to r(r+1)2⁻ᵏ. This gives negligible advantage under
+Hard twoWidths, with all public rows, for polynomial
+r and m. The selection and separation conditions still
+limit the observers covered.
 
 ### A fixed count of blocks preserving acceptance
 
