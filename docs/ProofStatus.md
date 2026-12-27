@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[All labels and a constant fraction of the blocks](GSWOneCircular.md#all-labels-and-a-constant-fraction-of-the-blocks)
+proves fresh security for a fixed fraction below
+half of the blocks in a stable access record.
+
 [Adaptive records for nonzero values](GSWOneCircular.md#adaptive-records-for-nonzero-values)
 derives the geometric bound from stable records
 and handles mixtures with private coins.

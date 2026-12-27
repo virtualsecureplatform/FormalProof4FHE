@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[All labels and a constant fraction of the blocks](#all-labels-and-a-constant-fraction-of-the-blocks)
+allows records occupying any fixed fraction below
+one half of the packed blocks, with a label from
+every block still available.
+
 [Adaptive records for nonzero values](#adaptive-records-for-nonzero-values)
 decomposes a stable record into functions with
 a prescribed probability of being touched.
@@ -20824,6 +20829,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### All labels and a constant fraction of the blocks
+
+[StableKey.security](../FormalProof4FHE/LWE/GSWOneCircularStableKeyAverages.lean)
+samples a block from any finite indexed family
+with every block large enough for the ordinary LWE
+comparison. At every stored input, the translated
+acceptance function must have a bounded expansion
+whose terms each can change only on a set of shifts
+of probability at most q, for a fixed q < 1/2.
+
+[StableKey.combined](../FormalProof4FHE/LWE/GSWOneCircularStableKeyBlocks.lean)
+applies this to the fresh GSW key under Hard twoWidths.
+For polynomial budgets of every fixed degree, keep
+all the labels in PackedSecurity and inspect full
+blocks chosen adaptively. At each nonzero output, the
+record must stay the same if the free data and all
+recorded blocks agree. There is no circuit bound for
+finding the record. A fixed fraction q below one half
+of the blocks may be recorded. This stability condition
+is additional to the earlier pointwise certificates.
+
+For k ≥ 9, theorem `native_third` gives a packing and a
+selection of at most a third of its blocks covering at
+least n²/64 ordered pairs. This count is for whole blocks.
+The same theorem on security also gives the unrestricted
+degree-fourteen result and reusable correctness.
 
 ### Adaptive records for nonzero values
 

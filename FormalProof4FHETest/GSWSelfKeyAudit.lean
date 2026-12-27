@@ -2889,6 +2889,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWeightedChangesDecay
 import FormalProof4FHE.LWE.GSWOneCircularWeightedChangesPower
 import FormalProof4FHE.LWE.GSWOneCircularStableChangesMixtures
 import FormalProof4FHE.LWE.GSWOneCircularStableChangesRecords
+import FormalProof4FHE.LWE.GSWOneCircularStableKeyAverages
+import FormalProof4FHE.LWE.GSWOneCircularStableKeyBlocks
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19972,6 +19974,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableChanges.budget
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableChanges.union_le
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableChanges.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.exact_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.of_paths
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.total_area
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.third
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.third_exists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableKey.native_third
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
