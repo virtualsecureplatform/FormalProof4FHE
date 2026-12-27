@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Local parity tables in a complete GSW key](GSWOneCircular.md#local-parity-tables-in-a-complete-gsw-key)
+allows the affine comparison to use a parity table
+confined to a small block of the original secret.
+
 [An increasing number of complete gadget levels](GSWOneCircular.md#an-increasing-number-of-complete-gadget-levels)
 keeps an unbounded number of complete gadget levels
 using one fixed reusable interval-noise family.

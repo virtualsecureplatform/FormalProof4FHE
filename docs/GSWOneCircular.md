@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Local parity tables in a complete GSW key](#local-parity-tables-in-a-complete-gsw-key)
+separates the size of the chosen secret block from
+the number of levels handled by a parity table.
+
 [An increasing number of complete gadget levels](#an-increasing-number-of-complete-gadget-levels)
 proves security on the reusable interval family for
 polynomial observers with all masks, all public rows
@@ -20694,6 +20698,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Local parity tables in a complete GSW key
+
+[LocalInterval.price_at](../FormalProof4FHE/LWE/GSWOneCircularLocalIntervalPlacement.lean)
+uses `Hard dimension` and `IntervalCover.noise`. Take
+any two fixed natural numbers b and a. Apply the
+square-root index map b times to k, obtaining j. A
+block of dimension(j) positions can host a parity table
+of order a+2. The theorem bounds the mean absolute
+difference from zero for responses affine on each
+translated table, including all the exterior coordinates
+and every public row.
+
+The [batch comparison](../FormalProof4FHE/LWE/GSWOneCircularLocalIntervalBounded.lean)
+uses the smaller dimension for the distance bound and
+the original sample count and modulus for the circuit
+and noise bounds. Padding installs fresh masks outside
+the block with the fixed exterior secret coordinates.
+An additional fixed reduction depth pays for the table
+order. In particular the size of the block can be
+chosen below any fixed positive power of k.
 
 ### An increasing number of complete gadget levels
 

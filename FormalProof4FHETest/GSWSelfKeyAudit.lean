@@ -2823,6 +2823,8 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalLiftBounds
 import FormalProof4FHE.LWE.GSWOneCircularIntervalLiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalGridComparison
 import FormalProof4FHE.LWE.GSWOneCircularIntervalGridSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLocalIntervalBounded
+import FormalProof4FHE.LWE.GSWOneCircularLocalIntervalPlacement
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19376,6 +19378,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.complete_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.fixed_levels
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalGrid.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.move_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.gate_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.price_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.pure_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.fix_test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.block_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.at_left
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.untouched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.fixed_record
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.representation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.index_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.price_at
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
