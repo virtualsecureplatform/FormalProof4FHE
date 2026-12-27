@@ -2687,6 +2687,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFreshSphereCount
 import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueCenter
 import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueSignal
+import FormalProof4FHE.LWE.GSWOneCircularCliqueRangeBand
+import FormalProof4FHE.LWE.GSWOneCircularCliqueRangeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18008,6 +18010,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.fixed_public
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.fixed_first
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseClique.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.grow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.curve_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.later
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.interpolate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.tiny
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.exact_degree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

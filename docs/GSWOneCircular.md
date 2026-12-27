@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Extrapolation from signed changes on internal pairs](#extrapolation-from-signed-changes-on-internal-pairs)
+proves the original game secure when the average score as a
+function of the number of selected indices has a sufficiently
+accurate polynomial approximation.
+
 [Changing only responses on a small random set of pairs](#changing-only-responses-on-a-small-random-set-of-pairs)
 bounds the fresh GSW gap after a signed shift on the pairs
 among 22(k+1) indices. Every mask and public row is unchanged.
@@ -20384,6 +20389,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Extrapolation from signed changes on internal pairs
+
+[CliqueRange.gap](../FormalProof4FHE/LWE/GSWOneCircularCliqueRangeBand.lean)
+extends the signed perturbation theorem to every even support
+size from 22κ to n/4, with κ = k+1 and n = 2κ⁵. It compares
+successive binomial coefficients with the growth of the number
+of possible disagreement sets. The same negligible error bound
+works over this entire range, under `Hard PrecisionGates.twoWidths`.
+
+For a fixed observer choose signs as a function of the set U.
+Write F(j) for the signed acceptance gap against the zero key
+after changing all distinct pairs in a uniform set of 2j indices.
+Then |F(0)| is the original advantage. With H = 11κ and
+r = ⌊κ²/7⌋, the support sizes 2H, 2H·2², …, 2H·r² are
+all covered by the bound for sufficiently large k.
+
+[CliqueRange.secure](../FormalProof4FHE/LWE/GSWOneCircularCliqueRangeSecurity.lean)
+applies if a real polynomial of degree less than r approximates
+F(j) with negligible uniform error δ for integer 0 ≤ j ≤ H·r².
+The finite estimate is
+
+    |F(0)| ≤ δ + 2r(δ + ε),
+
+where ε is the common bound above. The square spacing lets the
+central difference cancel this polynomial with only polynomial
+loss. The degree here concerns the one-variable average. A
+polynomial bound on the observer's gate count alone does not
+supply this approximation.
 
 ### Changing only responses on a small random set of pairs
 

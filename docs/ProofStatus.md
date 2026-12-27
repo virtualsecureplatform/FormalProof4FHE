@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Extrapolation from signed changes on internal pairs](GSWOneCircular.md#extrapolation-from-signed-changes-on-internal-pairs)
+extends the signed shifts through one quarter of the indices.
+A low-degree approximation to the resulting curve suffices for
+the unmodified key.
+
 [Changing only responses on a small random set of pairs](GSWOneCircular.md#changing-only-responses-on-a-small-random-set-of-pairs)
 bounds the full fresh game with one random shift on internal
 pairs and identifies the remaining comparison to the exact game.
