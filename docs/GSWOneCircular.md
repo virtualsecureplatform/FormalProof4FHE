@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A rank estimate with both kinds of shifts restricted](#a-rank-estimate-with-both-kinds-of-shifts-restricted)
+allows variation of all mask rows and of the response in the
+same finite group, with an arbitrary center for each experiment.
+
 [Choosing dense queries after all affine columns](#choosing-dense-queries-after-all-affine-columns)
 preserves the quartic depth after unrestricted access to the
 public, direct secret and diagonal columns under native binary LWE.
@@ -20319,6 +20323,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A rank estimate with both kinds of shifts restricted
+
+Let G be any finite abelian group. Write A for n rows in G,
+s for n bits and sA for the sum of the selected rows. For
+a function D(A,b) with uniform second moment at most one,
+let R be the real rank of the matrix with entries D(A,b),
+indexed by A and b. Allow arbitrary u(s),v(s) in G that
+agree at the all-zero secret. The [finite estimate](../FormalProof4FHE/LWE/GSWOneCircularRowResponseRank.lean)
+is
+
+    ∑_s (E_A [D(A,sA+u(s)) − D(A,sA+v(s))])² ≤ 4R.
+
+Use the orthogonal projector onto the row space of D.
+For unequal s and t, varying one mask row cancels the
+cross term of the two differences of projected evaluations.
+For each nonzero s, the subset sum is uniform. Its mean
+squared contribution is controlled by the squared norm of
+the projector, which equals R.
+
+Theorem [selected](../FormalProof4FHE/LWE/GSWOneCircularRowResponseSelected.lean)
+permits a secret-dependent choice among L tests. Each test
+may be within η uniformly of a convex combination of tests
+bounded by one in magnitude with rank at most R. The mean
+absolute gap is at most 2η + √(4LR/2^n). The approximation
+error has no factor depending on the rank or the number
+of possible labels.
 
 ### Choosing dense queries after all affine columns
 
