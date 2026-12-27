@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two fresh responses at one common mask](#two-fresh-responses-at-one-common-mask)
+proves pseudorandomness of a difference of two fresh GSW responses
+at a common mask, for arbitrary polynomial circuits.
+
 [Binary LWE conditioned on the sum of two secrets](#binary-lwe-conditioned-on-the-sum-of-two-secrets)
 bounds ordinary LWE tests selected by the sum of two independent
 binary secrets, at an intermediate noise scale.
@@ -20207,6 +20211,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two fresh responses at one common mask
+
+[DifferenceLaw.secure](../FormalProof4FHE/LWE/GSWOneCircularDifferenceLawGates.lean)
+uses native binary LWE. Write Y(s,A,e) = sᵀA + Q(s) + e
+for the original response, with all public and encrypted
+columns present. Draw s and r independently, draw one
+uniform A, and use independent original errors e and g.
+For polynomial circuits the following two inputs have
+negligible distinguishing advantage.
+
+    (A, Y(s,A,e) − Y(r,A,g))
+    (A, U)
+
+U is uniform and independent. The bound averages absolute
+gaps over s and r and allows the circuit to depend on u = s+r.
+The test may read every coordinate of both inputs.
+
+For each monomial, Q(s)−Q(r) = sᵀC(u)−Q(u), with the
+same formula for squares and for ordered pairs. Write C = 2B+E
+with E entrywise zero or one. Given intermediate LWE (L,z),
+set A = L−B. The simulated response is
+
+    2z − uᵀA − Q(u) + low(v) + e − g.
+
+Here v is an independent uniform word vector. Reindexing
+the two uniform vectors proves exact uniformity on the
+uniform branch even for the power-of-two modulus. On the
+LWE branch the difference from the desired response is
+twice the intermediate error plus low(v)−sᵀE. The fresh
+error absorbs this displacement with negligible loss.
+The circuit proof accounts for all mask products and additions.
+
+The auxiliary experiment releases a difference, with neither
+individual response released. A separate argument is needed
+to transfer a decision about a single fresh stored key.
 
 ### Binary LWE conditioned on the sum of two secrets
 

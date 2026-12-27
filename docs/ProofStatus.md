@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Two fresh responses at one common mask](GSWOneCircular.md#two-fresh-responses-at-one-common-mask)
+establishes binary LWE security for the difference
+of two independently keyed responses to one mask, including
+public columns. The two keys are auxiliary to the single-key game.
+
 [Binary LWE conditioned on the sum of two secrets](GSWOneCircular.md#binary-lwe-conditioned-on-the-sum-of-two-secrets)
 bounds the average absolute conditional gap for ordinary
 LWE when a circuit is chosen from the coordinatewise sum

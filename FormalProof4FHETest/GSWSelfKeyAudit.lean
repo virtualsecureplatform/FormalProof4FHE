@@ -2590,6 +2590,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOrdinaryMixSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryEnergySecurity
 import FormalProof4FHE.LWE.GSWOneCircularDifferencePriceBound
 import FormalProof4FHE.LWE.GSWOneCircularDifferencePricePair
+import FormalProof4FHE.LWE.GSWOneCircularDifferenceLawGates
+import FormalProof4FHE.LWE.GSWOneCircularDifferenceLawImage
+import FormalProof4FHE.LWE.GSWOneCircularDifferenceLawPolar
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17180,6 +17183,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.pair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferencePrice.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.rounding
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.ideal_image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.local_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.loss_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.polar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.divide
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DifferenceLaw.narrow
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
