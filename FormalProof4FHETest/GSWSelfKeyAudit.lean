@@ -2538,6 +2538,9 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsMarkers
 import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsPrice
 import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsReader
 import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSharedShiftAffine
+import FormalProof4FHE.LWE.GSWOneCircularSharedShiftDisclosure
+import FormalProof4FHE.LWE.GSWOneCircularSharedShiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16685,6 +16688,41 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.available
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.linear_family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCoins.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.undo_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.average_view
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.score_view
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.at_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.score_moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.match_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.agrees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.loss_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.flip_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.refresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.differ
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.observed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.score_undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.baseline_undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.distance_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.random_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.used_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.upper_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.of_circular
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.circular_of_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.small_ok
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.all_ok
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.linear_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.all_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.linear_hidden
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Disclosing random shifts of the control masks](GSWOneCircular.md#disclosing-random-shifts-of-the-control-masks)
+proves a two-way reduction to disclosing the actual shifts
+versus an independent copy. It bounds adaptive partial
+disclosure under binary LWE.
+
 [One missing mask bit per selected control](GSWOneCircular.md#one-missing-mask-bit-per-selected-control)
 allows all responses, the full public key and a polynomial-range
 summary of the ⌊55k/2⌋ omitted control-mask bits.

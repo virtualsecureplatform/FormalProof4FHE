@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Disclosing random shifts of the control masks](#disclosing-random-shifts-of-the-control-masks)
+compares disclosing the mask shifts that were used with
+disclosing independent bits. The joint game is equivalent
+to full circular security. Adaptive partial disclosure has
+a direct binary LWE bound.
+
 [One missing mask bit per selected control](#one-missing-mask-bit-per-selected-control)
 retains every response and all public rows in order. Only one
 bit per selected control is needed to undo coordinated shifts
@@ -20095,6 +20101,48 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Disclosing random shifts of the control masks
+
+[SharedShift.linear_iff](../FormalProof4FHE/LWE/GSWOneCircularSharedShiftSecurity.lean)
+gives an equivalent game for the original fresh GSW key
+under `Hard PrecisionGates.twoWidths`. The remaining
+comparison concerns which bits are handed to the observer.
+Both experiments use exactly the same ciphertext sampler.
+
+**Sampling.** Choose the first l = min(⌊55k/2⌋, n) owners or,
+for `all_iff`, all n owners. Draw independent uniform bits r
+for these owners. [Shift](../FormalProof4FHE/LWE/GSWOneCircularSharedShiftAffine.lean)
+the original mask at each selected off-diagonal slot (i,j,d)
+by adding rᵢ·2ᵈ in row j. Keep every response, exterior
+column and public row in order. For a given r the equivalent
+sampler `view` draws fresh masks and uses the phase
+−2ᵈ sⱼ(sᵢ+rᵢ) at those slots. The phase becomes affine in the
+bits where sᵢ differs from rᵢ once the other bits are fixed.
+
+**Comparison.** Give the observer a vector w before it sees
+this batch. In `shared`, w = r. In `independent`, w is a fresh
+independent copy. Allow an arbitrary choice of a polynomial
+observer for every w, with a common polynomial budget.
+`random_bound` compares the independent branch to uniform
+using binary LWE. In the shared branch fixing r reduces
+each test to a translated observer of the real key. In the
+other direction `undo` subtracts the shift specified by w.
+It recovers the original score exactly when w = r. On
+uniform data it preserves the uniform score. The bound on
+the original zero-key branch completes both reductions.
+
+**What binary LWE already covers.** For the all-owner
+experiment, `linear_hidden` proves reusable correctness
+and negligible advantage when the reader leaves l bits
+unread and gets a polynomial-range summary of them.
+The [condition on disclosure](../FormalProof4FHE/LWE/GSWOneCircularSharedShiftDisclosure.lean)
+allows the unread positions to depend on the answers to
+earlier bit requests. Overwriting just those positions must
+keep the same list of unread positions. On each resulting
+set of completions only polynomially many distinct observers
+may be selected. The bit requests precede the batch. Full
+disclosure with unrestricted use of w remains open.
 
 ### One missing mask bit per selected control
 
