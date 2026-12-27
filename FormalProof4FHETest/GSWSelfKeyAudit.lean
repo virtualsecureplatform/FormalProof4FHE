@@ -2809,6 +2809,9 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockPivotsLayout
 import FormalProof4FHE.LWE.GSWOneCircularBlockPivotsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShiftBoundsCandidates
 import FormalProof4FHE.LWE.GSWOneCircularShiftBoundsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBitPlaneAverage
+import FormalProof4FHE.LWE.GSWOneCircularBitPlaneComparison
+import FormalProof4FHE.LWE.GSWOneCircularBitPlaneSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19224,6 +19227,35 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftBounds.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.cold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.keep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.varies
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.average_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.slice_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.envelope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.collect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.all_columns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.batch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.rank_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.via_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.via_protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.compressed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.low_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.summary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.interactive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

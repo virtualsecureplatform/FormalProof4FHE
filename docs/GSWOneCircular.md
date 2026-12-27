@@ -26,6 +26,12 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Summarizing actual bits across a mask column](#summarizing-actual-bits-across-a-mask-column)
+allows every input bit to affect the decision. For each
+relevant position the vector across the mask rows can be
+summarized by an arbitrary function saving a squared
+logarithmic number of bits.
+
 [Bounding changes in a fully read row](#bounding-changes-in-a-fully-read-row)
 permits the decision to vary over the possible mask
 shifts when efficient lower and upper bounds have a
@@ -20666,6 +20672,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Summarizing actual bits across a mask column
+
+[BitPlane.summary](../FormalProof4FHE/LWE/GSWOneCircularBitPlaneSecurity.lean)
+uses `Hard twoWidths`. Take a block T of at least
+`twoWidths (atRoot k)` coordinates. In each column of a
+distinct ordered pair in T at level b at least `cutoff k`,
+consider each position t from b upwards separately. The n
+bits in position t across the mask rows can be summarized
+by any function with at most
+`n - 2 * (Nat.log 2 k + 1)^2` output bits. The test may
+use all other mask bits and the entire response together
+with this summary. The condition is imposed on each
+position separately. It permits every bit to matter, for
+example through a parity of all n bits.
+
+The same file gives two alternatives. For each fixed
+setting of all mask bits outside the specified position,
+one party may hold the responses and the other the n
+bits. The randomized communication bound in bits is the
+same as for the summary. Alternatively, require the
+matrix of acceptance probabilities across the two inputs
+to have real rank at most two raised to that bound.
+
+[BitPlane.average_eq](../FormalProof4FHE/LWE/GSWOneCircularBitPlaneAverage.lean)
+changes variables in the resampling of higher mask bits.
+Adding a gadget weight can then be replaced by a signed
+change, preserving every other bit. The Walsh energy
+bound now concerns the actual stored digits.
+[BitPlane.finite](../FormalProof4FHE/LWE/GSWOneCircularBitPlaneComparison.lean)
+charges the lower levels once and sums the remaining
+errors over high positions. The rank condition is still
+a restriction on the original circuit.
 
 ### Bounding changes in a fully read row
 
