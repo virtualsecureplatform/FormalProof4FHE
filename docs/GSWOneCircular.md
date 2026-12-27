@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A separate block at each column digit](#a-separate-block-at-each-column-digit)
+compares one row of earlier products within a block with
+one column increment restricted to the same block.
+
 [A separate communication bound for each selected mask row](#a-separate-communication-bound-for-each-selected-mask-row)
 leaves every response and all unselected rows free and allows
 nearly n bits of two-way communication for each selected row.
@@ -20356,6 +20360,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A separate block at each column digit
+
+[PanelBlock.interactive](../FormalProof4FHE/LWE/GSWOneCircularPanelBlockSecurity.lean)
+uses the original fresh key, the same-key public rows and native
+binary LWE. Fix a column order. For a high off-diagonal column c
+at pair (i,j) and level b consider each digit b ≤ l < width k.
+Choose one of i,j as the pivotal mask row p, or choose at least
+`RowChoices.number k` candidate rows and check each p separately.
+
+Choose a set U of secret indices independently for each c,l,p.
+Put t = |U|, n = dimension k, d = dimension (atRoot k), and
+
+    r = d·⌈log₂(n+1)⌉ + 2k.
+
+Require t ≥ r. For each fixed base transcript and fixed exterior
+string w, form a matrix of acceptance probabilities as follows.
+
+* One party subtracts from row p the earlier high products with
+  **both endpoints in U**, evaluated on a string s. The other
+  mask rows do not change in this step.
+* The other party adds 2ˡ x to column c on U and the fixed
+  increment 2ˡ w on the complement. All responses stay fixed.
+
+A separate public-coin protocol with products of bounded local
+scores and at most t − r communicated bits per path suffices for
+each matrix. Its expected value must equal the matrix. Theorem
+`by_rank` allows real rank up to 2^(t−r). The observer still
+requires a polynomial gate bound.
+
+**Why both restrictions work.** [Fixing the exterior of s](../FormalProof4FHE/LWE/GSWOneCircularPanelBlockRestriction.lean)
+makes the earlier exterior products affine, so they move into
+a base mask depending only on the exterior. The squared Walsh
+coefficient is bounded by the mean of its restrictions obtained
+by fixing the exterior of x. Each of the 2^(n−t) exteriors of s
+then costs one restricted energy bound. The factor cancels
+against the change from n to t in the communication allowance.
+[Summing over digits](../FormalProof4FHE/LWE/GSWOneCircularPanelBlockDigits.lean)
+allows a new choice of pivotal rows and blocks each time.
 
 ### A separate communication bound for each selected mask row
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A separate block at each column digit](GSWOneCircular.md#a-separate-block-at-each-column-digit)
+moves all exterior terms into an affine mask change and
+counts the exterior strings in a squared Walsh estimate.
+
 [A separate communication bound for each selected mask row](GSWOneCircular.md#a-separate-communication-bound-for-each-selected-mask-row)
 splits off one row at a time and charges one bit for the
 intersection with the changing column.

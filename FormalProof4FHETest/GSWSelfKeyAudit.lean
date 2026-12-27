@@ -2670,6 +2670,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRowChoicesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRowChoicesSelection
 import FormalProof4FHE.LWE.GSWOneCircularRowViewSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRowViewSplit
+import FormalProof4FHE.LWE.GSWOneCircularPanelBlockDigits
+import FormalProof4FHE.LWE.GSWOneCircularPanelBlockRestriction
+import FormalProof4FHE.LWE.GSWOneCircularPanelBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17835,6 +17838,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowView.send_random
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowView.send_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowView.encode_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.average_line
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.effect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.increment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.signs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.high_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.split_earlier
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.label_inj
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.restored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.local_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.account
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.negligible_fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelBlock.interactive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
