@@ -2634,6 +2634,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckObserver
 import FormalProof4FHE.LWE.GSWOneCircularPairRowCheckRanks
 import FormalProof4FHE.LWE.GSWOneCircularRowAveragesEnergy
 import FormalProof4FHE.LWE.GSWOneCircularRowAveragesProfile
+import FormalProof4FHE.LWE.GSWOneCircularRowShiftRankEstimate
+import FormalProof4FHE.LWE.GSWOneCircularRowShiftRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17524,6 +17526,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.adjoint
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.diagonal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowAverages.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.real_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.subtract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.strong
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.advantage_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.per_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

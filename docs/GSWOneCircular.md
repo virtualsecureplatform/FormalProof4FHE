@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A statistical bound at both fresh phases](#a-statistical-bound-at-both-fresh-phases)
+bounds the squared advantage by the mean translation rank
+of the noise-averaged phase profiles divided by 2^n.
+
 [Orthogonal averages over every row assignment](#orthogonal-averages-over-every-row-assignment)
 proves an exact variance decomposition over binary row
 assignments and an exponential bound at a uniform shift.
@@ -20291,6 +20295,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A statistical bound at both fresh phases
+
+[RowShiftRank.finite](../FormalProof4FHE/LWE/GSWOneCircularRowShiftRankSecurity.lean)
+holds for any randomized observer D of the original stored
+batch. For each s put
+
+    F_s(w) = E_{A,e} Pr[D(store(A,sᵀA+e+w))] − Pr[D(ideal)]
+    R = E_s rank((F_s(y−x))_{x,y}).
+
+The probability in the first term is for acceptance and
+e has exactly the fresh error law. The squared original
+advantage is at most R/2^n. The same bound holds when the
+absolute value of the acceptance gap is taken for each s
+before averaging over s. There is one common observer.
+
+The [pointwise estimate](../FormalProof4FHE/LWE/GSWOneCircularRowShiftRankEstimate.lean)
+applies to both Q(s) and zero. Cauchy–Schwarz combines the
+rank at each s with the sum of the profile energies. Each
+point contributes at most half the final bound on the
+absolute gap.
+
+The theorem `original` therefore gives negligible advantage
+if R ≤ 2^(n−2k) eventually. This is a statistical result,
+with no size or LWE hypothesis. The rank bound itself has
+not been proved for unrestricted polynomial observers.
 
 ### Orthogonal averages over every row assignment
 
