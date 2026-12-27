@@ -2776,6 +2776,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWalkFilterEstimate
 import FormalProof4FHE.LWE.GSWOneCircularPairWalkEstimate
 import FormalProof4FHE.LWE.GSWOneCircularPairWalkResample
 import FormalProof4FHE.LWE.GSWOneCircularWalkLocalBound
+import FormalProof4FHE.LWE.GSWOneCircularPairRecordBound
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18887,6 +18888,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.divide
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.slot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.iff_empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.split_record
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.tested
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.related
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.local_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRecord.local_unit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

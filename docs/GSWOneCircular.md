@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Consistency of adaptive pair records](#consistency-of-adaptive-pair-records)
+reduces a test on adaptive reads to local tests when
+only a limited number of active pairs are read.
+
 [How many positions the walk needs](#how-many-positions-the-walk-needs)
 bounds a test of the entire relation by tests on
 h+mj positions, including the cost of the coefficients.
@@ -20568,6 +20572,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Consistency of adaptive pair records
+
+[PairRecord.tested](../FormalProof4FHE/LWE/GSWOneCircularPairRecordBound.lean)
+uses a graph G(S) recording the pairs inspected when S
+is the set of changed positions. The record and decision
+must stay fixed when the changed set agrees on G(S).
+This allows the next read to depend on all earlier answers.
+
+Let H be the graph of all pairs among the selected cells
+of independent blocks. Keep the decision on H if at most
+d members of H were inspected. Otherwise return zero.
+For each proposed record T of at most d pairs, evaluate
+the decision at T. Keep it only when H ∩ G(T) = T.
+Stability gives a disjoint expansion of the truncated
+decision, with at most one nonzero term.
+
+The consistency test requires T ⊆ H, T ⊆ G(T), and no
+active pair in G(T) outside T. The last part is precisely
+the absence of a pair in a relation on block indices.
+For each T the local estimate uses the selected cells at
+h+mj positions and the single predicate T ⊆ H. The final
+bound sums the walk cost over possible T. A later use
+on ciphertexts must account for the omitted decisions.
 
 ### How many positions the walk needs
 

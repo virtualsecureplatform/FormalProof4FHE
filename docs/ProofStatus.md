@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Consistency of adaptive pair records](GSWOneCircular.md#consistency-of-adaptive-pair-records)
+decomposes a truncated adaptive decision into disjoint
+records and bounds each consistency test by the walk.
+
 [How many positions the walk needs](GSWOneCircular.md#how-many-positions-the-walk-needs)
 proves a locality estimate for the walk using its
 recurrence and one newly read position per step.
