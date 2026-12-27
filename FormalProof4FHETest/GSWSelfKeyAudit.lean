@@ -2729,6 +2729,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGridLiftInterpolation
 import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionCardinality
 import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionCoordinates
 import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionResidues
+import FormalProof4FHE.LWE.GSWOneCircularGridUniformFixed
+import FormalProof4FHE.LWE.GSWOneCircularGridUniformSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18380,6 +18382,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.row_sum
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.entry_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridPrecision.sums_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.discard
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.blank_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.uniform_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.coset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.strong
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.average_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.comparison_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.translate_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.translated_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridUniform.translated_linear
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

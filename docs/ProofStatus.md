@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Uniform comparison at a fixed translation](GSWOneCircular.md#uniform-comparison-at-a-fixed-translation)
+proves the independent-word comparison at every fixed
+translation and isolates its remaining gap on genuine keys.
+
 [Independent residue words for the upper changes](GSWOneCircular.md#independent-residue-words-for-the-upper-changes)
 proves an additive equivalence with independent words of
 explicit lengths indexed by the seed subsets.

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Uniform comparison at a fixed translation](#uniform-comparison-at-a-fixed-translation)
+proves the comparison for every fixed translation, even
+when it selects the observer. A signed comparison against
+independent words remains on the original key.
+
 [Independent residue words for the upper changes](#independent-residue-words-for-the-upper-changes)
 identifies each independent coordinate of an upper grid
 change and counts the random bits needed for a uniform draw.
@@ -20451,6 +20456,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Uniform comparison at a fixed translation
+
+[GridUniform.security](../FormalProof4FHE/LWE/GSWOneCircularGridUniformSecurity.lean)
+uses `Hard twoWidths`. Use four-tuples and t = `seeds k`.
+Fix the translation l, the layout and a polynomial
+observer, then choose a uniform t-bit seed x. The binary
+secret s is the translated encoding of x. Draw the genuine
+fresh key under s. Add the response changes below at and
+above the cutoff, with independent uniform words M(T) for
+the subsets of sizes five through eight. Here S is the
+pair support. A fixed additional offset is permitted.
+
+    −2^ℓ · (−1)^(lᵢ XOR lⱼ) · ∑_{T ⊆ S, |T| > 4} (−2)^(|T|−2) M(T).
+
+The modified key has negligible acceptance gap from a
+stored uniform batch. Average the absolute gap over x
+and the words after first averaging over masks and errors.
+The bound holds simultaneously at every fixed translation,
+so the observer may know l. The random words remain hidden.
+[The fixed-class estimate](../FormalProof4FHE/LWE/GSWOneCircularGridUniformFixed.lean)
+uses collision probability 2⁻ᵗ and works for any tuple
+length at least two when t pays the entropy reserve.
+
+For the original uniform secret, `circular_iff` gives an
+equivalence. Use the same formula with l = s on the real
+key and compare acceptance before and after the changes.
+This works because every key on the grid defines the same
+translate, hence the same law of changes. The public and
+direct responses and the entire mask are unchanged.
+Negligibility of this last comparison for polynomial
+observers is still needed.
 
 ### Independent residue words for the upper changes
 
