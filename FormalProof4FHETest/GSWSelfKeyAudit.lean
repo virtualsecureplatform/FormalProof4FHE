@@ -2541,6 +2541,9 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskCoinsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSharedShiftAffine
 import FormalProof4FHE.LWE.GSWOneCircularSharedShiftDisclosure
 import FormalProof4FHE.LWE.GSWOneCircularSharedShiftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShiftReportsChoice
+import FormalProof4FHE.LWE.GSWOneCircularShiftReportsCost
+import FormalProof4FHE.LWE.GSWOneCircularShiftReportsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16723,6 +16726,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.linear_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.all_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedShift.linear_hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.reported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.part_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.reader
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.budget_of_reader
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.mean_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.mean_scale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.mean_vote
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.scale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.row_estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.sum_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.budget_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.simultaneous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.read_original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.linear_joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftReports.linear_original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

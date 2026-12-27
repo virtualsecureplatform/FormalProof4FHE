@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing the unread shift bits after seeing the batch](GSWOneCircular.md#choosing-the-unread-shift-bits-after-seeing-the-batch)
+bounds observers choosing their unread positions after seeing
+the full shifted key, subject to an average count of reports.
+
 [Disclosing random shifts of the control masks](GSWOneCircular.md#disclosing-random-shifts-of-the-control-masks)
 proves a two-way reduction to disclosing the actual shifts
 versus an independent copy. It bounds adaptive partial

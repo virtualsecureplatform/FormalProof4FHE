@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing the unread shift bits after seeing the batch](#choosing-the-unread-shift-bits-after-seeing-the-batch)
+allows the choice of unread bits to depend on the entire
+shifted batch. The number of possible reports for a fixed
+bit vector need only be polynomial on average.
+
 [Disclosing random shifts of the control masks](#disclosing-random-shifts-of-the-control-masks)
 compares disclosing the mask shifts that were used with
 disclosing independent bits. The joint game is equivalent
@@ -20101,6 +20106,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing the unread shift bits after seeing the batch
+
+[ShiftReports.linear_joint](../FormalProof4FHE/LWE/GSWOneCircularShiftReportsSecurity.lean)
+allows an adaptive reader to see the full shifted batch
+before deciding which bits to request. The joint experiment
+uses all n owners. Leave min(⌊55k/2⌋, n) bits unread. Under
+`Hard PrecisionGates.twoWidths` the reader has negligible
+advantage between the actual shift vector and an independent
+copy if it meets the following requirements.
+
+* For fixed batch X and supplied vector w the reader reports
+  an ordered list of unread positions. Changing the bits there
+  preserves the list and the acceptance probability.
+* For each w, vary X over all stored views and count the
+  distinct lists. Only the **average** of these counts over
+  uniform w must be polynomial. There need be no common
+  polynomial list of possible reports across w.
+* The reader and the tests for equality with any particular
+  report have polynomial-size circuits for fixed w. The
+  [conditional test](../FormalProof4FHE/LWE/GSWOneCircularShiftReportsChoice.lean)
+  uses one extra Boolean gate to combine their answers.
+
+**How the count enters.** Split acceptance into a sum by
+reported list. For each list average over fresh completions of
+just its positions in w. Stability makes the contribution
+zero if this list is impossible at w. For a possible list
+the affine comparison applies within the completions.
+Exchanging the sum and the average charges exactly the
+average count. The [signed version](../FormalProof4FHE/LWE/GSWOneCircularShiftReportsCost.lean)
+also permits a polynomial-range choice of test within each
+set of completions, and charges an upper bound on the absolute
+coefficient throughout that set.
+
+**Original game.** The theorem `linear_original` applies the
+reader condition to the response obtained by subtracting the
+supplied shifts and then running the original observer. It
+gives reusable correctness and negligible real versus zero
+advantage with all same-key public rows. An arbitrary
+polynomial circuit may still use every shift bit or have
+too many possible reports.
 
 ### Disclosing random shifts of the control masks
 
