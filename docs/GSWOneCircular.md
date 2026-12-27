@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Separating selected mask bits from disjoint response products](#separating-selected-mask-bits-from-disjoint-response-products)
+requires comparisons only on columns for one block,
+with a disjoint set of private mask positions.
+
 [Local response products against one mask digit](#local-response-products-against-one-mask-digit)
 keeps the earlier products within a chosen
 block in the responses while varying one mask digit.
@@ -20877,6 +20881,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Separating selected mask bits from disjoint response products
+
+[SplitKey.Screen](../FormalProof4FHE/LWE/GSWOneCircularSplitKeyShared.lean)
+gives both parties the same public rows and every mask
+bit except one bit per row in U at a single column.
+They also share the exposed responses for U. This
+includes the direct, diagonal and exterior responses and
+the relative measurements of the remaining products.
+One party has the full response, the other the full
+mask.
+
+[SplitKey.interactive](../FormalProof4FHE/LWE/GSWOneCircularSplitKeySecurity.lean)
+requires this protocol only for high product columns
+with both endpoints in one set T, and digits at or
+above the respective gadget level. The set U must be
+disjoint from T and may depend on the column and digit.
+Each set must contain at least the r rows specified by
+LocalPanels. The protocol may communicate |U|−r bits
+per path. The rank and energy versions only compare
+response shifts indexed by the bits in U.
+
+The proof processes the columns outside T first. Their
+local tables are independent of the secret argument.
+For columns inside T all products in U have already
+been included, so their translations cancel exactly in
+the shared response data. Theorem SplitKey.combined
+pairs the energy criterion with reusable correctness
+and the degree fourteen theorem under Hard twoWidths.
+The unrestricted polynomial observer case remains open.
 
 ### Local response products against one mask digit
 

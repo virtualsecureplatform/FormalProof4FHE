@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Separating selected mask bits from disjoint response products](GSWOneCircular.md#separating-selected-mask-bits-from-disjoint-response-products)
+lets the two parties share every other mask bit
+and the exposed responses of a disjoint block.
+
 [Local response products against one mask digit](GSWOneCircular.md#local-response-products-against-one-mask-digit)
 compares a single bit per selected mask row with
 earlier response products internal to those rows.
