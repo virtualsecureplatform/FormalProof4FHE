@@ -2896,6 +2896,9 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredAccessMasks
 import FormalProof4FHE.LWE.GSWOneCircularPairAccessCounts
 import FormalProof4FHE.LWE.GSWOneCircularPairAccessSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairAccessWeights
+import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseAffine
+import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseTerms
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20028,6 +20031,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.point
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.price
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairAccess.prob
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.linear_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.empty_record
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.subtract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.measured
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.nonnegative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.component
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.total_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

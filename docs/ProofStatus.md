@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One truncated phase for many block choices](GSWOneCircular.md#one-truncated-phase-for-many-block-choices)
+allows the cost of distinct block choices to be
+averaged after undoing each block's own shift.
+
 [Complete rows and scattered pair records](GSWOneCircular.md#complete-rows-and-scattered-pair-records)
 gives constant-factor bounds on the number of
 complete rows and scattered pairs in stable records.

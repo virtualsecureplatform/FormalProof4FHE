@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One truncated phase for many block choices](#one-truncated-phase-for-many-block-choices)
+permits a signed expansion using a different hidden
+block for each term, with a common noise estimate.
+
 [Complete rows and scattered pair records](#complete-rows-and-scattered-pair-records)
 charges overlapping reads by either endpoint or
 by the pair itself, with explicit polynomial allowances.
@@ -20837,6 +20841,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One truncated phase for many block choices
+
+[CommonPhase.subtract](../FormalProof4FHE/LWE/GSWOneCircularCommonPhaseAffine.lean)
+drops low off-diagonal terms once for the whole key.
+From this common phase subtract the upper signal for
+any chosen block T. The remaining phase is linear in
+the secret once the bits outside T are fixed.
+
+[CommonPhase.total_bound](../FormalProof4FHE/LWE/GSWOneCircularCommonPhaseTerms.lean)
+expands the centered acceptance function on masks
+at each response y and secret s. Each term has its
+own block T. Substitute y = b + upperPart(T,s) for
+that term. At each b and fixed exterior, the term
+must be a real multiple of one of polynomially many
+centered mask tests, with a common polynomial gate
+budget. The coefficient may depend on the entire
+secret. Bound its magnitude by w(T,b) for each term.
+
+[CommonPhase.security](../FormalProof4FHE/LWE/GSWOneCircularCommonPhaseSecurity.lean)
+requires only a polynomial bound on the sum of these
+weights averaged over uniform b. The expansion can
+have arbitrarily many terms. With every block at
+least d(atRoot k) in size and polynomial mask tests
+at each fixed response, Hard d gives negligible
+advantage on the original fresh key. The common
+truncation pays the existing error once, independent
+of the number of terms.
 
 ### Complete rows and scattered pair records
 
