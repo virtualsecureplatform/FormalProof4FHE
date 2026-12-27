@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Nearly n adaptive answers from a linear number of questions](#nearly-n-adaptive-answers-from-a-linear-number-of-questions)
+allows a fixed multiple of n arbitrary Boolean questions
+about the orientation bits, with almost n adaptive answers.
+Repeated or dependent questions are allowed.
+
 [Report classes with variable numbers of completions](#report-classes-with-variable-numbers-of-completions)
 controls the small classes of an adaptive report even
 when some answers leave just one possible orientation.
@@ -20144,6 +20149,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Nearly n adaptive answers from a linear number of questions
+
+[AdaptiveQuestions.linear](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveQuestionsSecurity.lean)
+uses `Hard dimension` and gives reusable correctness and
+negligible advantage for the fresh real versus zero game.
+Let n be the secret dimension and c ≥ 1 any fixed integer.
+Give a polynomial observer the normalized key with all public
+rows. It can ask about the n bits that restore the original
+orientations in the following way.
+
+* At fixed responses and low mask digits choose up to 2ⁿ
+  tables. A table is a list of cn arbitrary Boolean functions
+  of all n orientation bits. These functions may be dependent,
+  constant or identical.
+* At each full normalized view choose one of those tables.
+  Ask at most n − u questions from it, choosing each question
+  after seeing earlier answers. A randomized tree is allowed.
+  Write a = `AdaptiveCoding.price k`. Here
+  u = ⌊(c+2)n/a⌋ + 1 and u/n tends to zero.
+
+The [access condition](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveQuestionsAccess.lean)
+is a property of the acceptance probability. Individual tables
+and trees have no circuit requirement. The [report estimate](#report-classes-with-variable-numbers-of-completions)
+counts possible sets of queried positions by 2^(cn) and
+choices of the table by 2ⁿ. The `grows` and `vanishing`
+lemmas justify the asymptotic claim even though the numerical
+query bound can be zero at small parameters.
+
+**Shorter table.** For exactly n questions,
+`AdaptiveQuestions.adaptive` gives a smaller asymptotic
+omission. Put R = `NativeMoment.reserve k`. With up to
+2^(510R) tables it permits n − 1024R adaptive reads. This
+uses the binomial bound on position sets. A bijection on n bits
+also satisfies the [reversible encoding theorem](#adaptive-queries-after-a-nonlinear-change-of-coordinates),
+which allows more tables. No result here permits an arbitrary
+observer to retrieve all n answers.
 
 ### Report classes with variable numbers of completions
 

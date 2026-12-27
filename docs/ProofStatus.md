@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Nearly n adaptive answers from a linear number of questions](GSWOneCircular.md#nearly-n-adaptive-answers-from-a-linear-number-of-questions)
+lets the observer ask nearly n questions adaptively from
+a fixed multiple of n arbitrary Boolean questions about the
+orientation bits. The functions need no independence.
+
 [Report classes with variable numbers of completions](GSWOneCircular.md#report-classes-with-variable-numbers-of-completions)
 handles arbitrary report classes in the projected
 comparison, including classes whose sizes depend on the input.
