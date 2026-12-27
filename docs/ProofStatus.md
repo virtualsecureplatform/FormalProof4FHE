@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A signed comparison on the short secret alone](GSWOneCircular.md#a-signed-comparison-on-the-short-secret-alone)
+reduces the remaining signed comparison to a
+uniform h-bit secret with d counts on its own positions.
+
 [One smaller column per unordered pair in the prefix](GSWOneCircular.md#one-smaller-column-per-unordered-pair-in-the-prefix)
 uses one lower-modulus column per unordered pair,
 with a common compressed base in the two branches.

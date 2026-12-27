@@ -2739,6 +2739,7 @@ import FormalProof4FHE.LWE.GSWOneCircularInternalCountsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairRaiseColumns
 import FormalProof4FHE.LWE.GSWOneCircularPairRaiseComparison
 import FormalProof4FHE.LWE.GSWOneCircularPairRaiseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularInsideKeySecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18475,6 +18476,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.standard_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairRaise.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.restrict_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.record_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.count_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.blank_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InsideKey.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

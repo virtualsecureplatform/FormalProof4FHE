@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A signed comparison on the short secret alone](#a-signed-comparison-on-the-short-secret-alone)
+removes the exterior bits from the sufficient
+comparison. The secret and the uniform masks now have
+h entries and every count lies between zero and h.
+
 [One smaller column per unordered pair in the prefix](#one-smaller-column-per-unordered-pair-in-the-prefix)
 equates original security with a signed comparison
 using one smaller column per unordered prefix pair.
@@ -20476,6 +20481,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A signed comparison on the short secret alone
+
+[InsideKey.original](../FormalProof4FHE/LWE/GSWOneCircularInsideKeySecurity.lean)
+uses the following sufficient condition under
+`Hard twoWidths`. For k large, take r = atRoot k,
+w = (r+1)², d = 2w, h = d ⌈log₂(n+1)⌉ + 2k.
+Draw only h independent bits x. Use the independent
+columns of the preceding comparison, each with an
+h-entry mask and a fresh `medium r` error.
+
+Fix d subsets of the h positions. For each tuple of
+counts of ones, choose an arbitrary base mask and
+response batch. In either branch add the lifted
+inner columns to this base, store and apply the
+original polynomial observer. Bound the absolute
+difference of mean acceptance probabilities uniformly
+over the subsets and the choice of base. Both means
+average over x and the inner coins before subtraction.
+The base need not be efficiently computable.
+
+The proof factors the uniform full key into independent
+exterior and interior strings. Each exterior contribution
+to a full count is a constant for fixed exterior bits.
+Absorb all those constants into the choice of base.
+The inner range has at most (h+1)ᵈ values.
+A negligible bound here would give full circular security.
+`InsideKey.combined` includes reusability and security
+through degree 14 without this extra bound.
 
 ### One smaller column per unordered pair in the prefix
 
