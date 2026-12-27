@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A response summary together with selected pair information](GSWOneCircular.md#a-response-summary-together-with-selected-pair-information)
+combines short global labels with fractional pair
+certificates or bounded signed sums in the fresh game.
+
 [Keeping a response summary fixed during a block average](GSWOneCircular.md#keeping-a-response-summary-fixed-during-a-block-average)
 bounds the block average even with a separate
 summary computed on the original responses.

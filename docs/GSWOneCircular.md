@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A response summary together with selected pair information](#a-response-summary-together-with-selected-pair-information)
+allows the full masks and a nonlinear response
+summary together with a certificate on additional pairs.
+
 [Keeping a response summary fixed during a block average](#keeping-a-response-summary-fixed-during-a-block-average)
 allows a label of the original responses to remain
 available when a second copy is translated.
@@ -20798,6 +20802,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A response summary together with selected pair information
+
+[SummaryPairs.read](../FormalProof4FHE/LWE/GSWOneCircularSummaryPairsSecurity.lean)
+starts with the original fresh observer D. Give an
+extension F(v) with F(0) = D and one polynomial gate
+bound for every fixed offset v. The input to F(v)
+may include all masks, all the free response data,
+a nonlinear label K(x) with polynomially many values
+computed from the full response x, and the shifted
+second copy x+v.
+
+At every stored input, fixing v gives a certificate
+of at most r pairs for the dependence of F on v.
+Other offsets agreeing on the free data of v and
+those pairs must give the same acceptance probability.
+The certificate can depend on the input and offset.
+The theorem uses `BlockChance.Range` under Hard d.
+The result `combined` specializes to d = twoWidths
+and includes reusable correctness.
+
+[SummaryPairs.gap_le](../FormalProof4FHE/LWE/GSWOneCircularSummaryPairsViews.lean)
+controls repeated differences of the scores in both
+games. Even for a zero key, the first label and the
+second copy can be correlated. The proof keeps both
+terms through the block average. Theorems `coins`
+and `sums` also allow mixtures of fractionally
+certified functions and approximations by signed
+sums of polynomial pointwise absolute mass.
 
 ### Keeping a response summary fixed during a block average
 
