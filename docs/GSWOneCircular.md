@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive records for nonzero values](#adaptive-records-for-nonzero-values)
+decomposes a stable record into functions with
+a prescribed probability of being touched.
+
 [A fixed probability below one half](#a-fixed-probability-below-one-half)
 gets geometric decay for signed expansions whenever
 a random shift misses each summand with probability
@@ -20820,6 +20824,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive records for nonzero values
+
+[StableChanges.budget](../FormalProof4FHE/LWE/GSWOneCircularStableChangesRecords.lean)
+fixes the free information and a record of the
+coordinates inspected at each nonzero value.
+Preserving that information and those coordinates
+must preserve both the value and its record.
+There is no requirement on the record at a zero.
+For each record keep only the outputs with that
+record, obtaining an expansion where at most one
+term contributes at any input. Use either the exact
+probability of changing a recorded coordinate or
+the sum of the individual probabilities.
+
+[StableChanges.negligible_bound](../FormalProof4FHE/LWE/GSWOneCircularStableChangesMixtures.lean)
+handles two experiments with a common estimate for
+their averaged difference. The expansions can be
+chosen separately for each outcome of private coins.
+A negligible uniform approximation error and a
+polynomial bound on the sum of magnitudes suffice.
 
 ### A fixed probability below one half
 

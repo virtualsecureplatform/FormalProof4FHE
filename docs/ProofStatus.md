@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive records for nonzero values](GSWOneCircular.md#adaptive-records-for-nonzero-values)
+derives the geometric bound from stable records
+and handles mixtures with private coins.
+
 [A fixed probability below one half](GSWOneCircular.md#a-fixed-probability-below-one-half)
 uses a weighted sum of differences to handle a fixed
 probability of touching each term below one half.
