@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exact balance of the two response coordinates](GSWOneCircular.md#exact-balance-of-the-two-response-coordinates)
+proves exact cancellation for balanced response tables and a
+statistical error estimate for imperfect balance.
+
 [Two conditional means at a single row](GSWOneCircular.md#two-conditional-means-at-a-single-row)
 uses random shifts on one prescribed row to reduce the test
 to its two conditional means.

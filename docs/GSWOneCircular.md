@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exact balance of the two response coordinates](#exact-balance-of-the-two-response-coordinates)
+expresses the exact distinguishing gap as a difference of
+conditional means, with no computational hypothesis.
+
 [Two conditional means at a single row](#two-conditional-means-at-a-single-row)
 measures only the conditional means of the observer when
 one of two response coordinates is averaged uniformly.
@@ -20279,6 +20283,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exact balance of the two response coordinates
+
+[PairBalance.formula](../FormalProof4FHE/LWE/GSWOneCircularPairBalanceFormula.lean)
+expands the signed fresh-versus-zero gap directly. A separate
+pivot p can be selected for each source s. Average the test
+in coordinates u = b and v = b − A_p over v if s_p = 0 and
+over u otherwise. At a fresh zero sample, evaluate this mean
+with and without adding the signal Q(s) to the body. The
+expectation of the difference is the exact signed gap.
+
+[PairBalance.bound](../FormalProof4FHE/LWE/GSWOneCircularPairBalanceSecurity.lean)
+bounds the advantage by the mean of any per-secret bounds
+on this residual. Equal residuals give equal advantages.
+Neither result needs a circuit bound or an LWE assumption.
+
+For example, if the table on (u,v) is balanced in both
+coordinates for every choice of the other rows, the real
+and zero acceptance probabilities coincide. The theorem
+`latin` covers an arbitrary function of a Latin square on the
+two coordinates. Both the function and square may depend
+on all the other mask rows.
 
 ### Two conditional means at a single row
 
