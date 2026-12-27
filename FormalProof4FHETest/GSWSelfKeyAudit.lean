@@ -2689,6 +2689,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSparseCliqueSignal
 import FormalProof4FHE.LWE.GSWOneCircularCliqueRangeBand
 import FormalProof4FHE.LWE.GSWOneCircularCliqueRangeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCliqueTestsComparison
+import FormalProof4FHE.LWE.GSWOneCircularCliqueTestsFit
+import FormalProof4FHE.LWE.GSWOneCircularCliqueTestsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18023,6 +18026,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.tiny
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueRange.exact_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.dominates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.later
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.blend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.sign_abs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.total_fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.remainder
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.reads_tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.by_cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliqueTests.by_mass
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

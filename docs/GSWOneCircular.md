@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Approximations on individual keys and absolute conditional error](#approximations-on-individual-keys-and-absolute-conditional-error)
+allows a separate approximation for every draw of the fresh
+key and bounds the mean absolute gap at fixed secrets.
+
 [Extrapolation from signed changes on internal pairs](#extrapolation-from-signed-changes-on-internal-pairs)
 proves the original game secure when the average score as a
 function of the number of selected indices has a sufficiently
@@ -20389,6 +20393,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Approximations on individual keys and absolute conditional error
+
+[CliqueTests.conditional](../FormalProof4FHE/LWE/GSWOneCircularCliqueTestsComparison.lean)
+uses the same two-width binary LWE assumption and the original
+fresh GSW law. For each secret s compare the acceptance
+probabilities for the true self-key and a zero key under s.
+Take the absolute difference before averaging over s. This
+stronger quantity bounds the original advantage by `dominates`.
+
+Here is a sufficient condition. Use H = 11(k+1) and
+r = ⌊(k+1)²/7⌋. For every s and full unmodified draw X, let
+F(U) be the observer's acceptance probability on X after the
+signed changes on pairs inside U. The signs can be selected
+from s and U, before sampling masks and errors. Average F over
+sets of size 2j. For integer 0 ≤ j ≤ H·r², approximate this
+mean by a polynomial in j of degree less than r. [Each X can
+use its own polynomial](../FormalProof4FHE/LWE/GSWOneCircularCliqueTestsFit.lean).
+Only the expectation of the uniform approximation error needs
+to be negligible under the actual fresh law.
+
+[Two ways to check the condition](../FormalProof4FHE/LWE/GSWOneCircularCliqueTestsSecurity.lean)
+use inclusion indicators. The first, `by_cover`, permits a sum
+of real multiples of 1[V ⊆ U] with |V| < r. The coefficients
+can depend on the entire draw. For each layer bound the mean
+absolute approximation error, then average the maximum of those
+bounds over the draw.
+
+For `by_mass`, expand F in all inclusion indicators. For each
+order m from r through ⌊n/2⌋, sum the absolute coefficients
+of order m with weight 2⁻⁽ᵐ⁻ʳ⁾. An expected total at most
+2ʳ⁻ᵏ suffices. The proof uses the previously verified
+`Interaction.high_le` estimate. The bound on this total
+remains a hypothesis.
 
 ### Extrapolation from signed changes on internal pairs
 

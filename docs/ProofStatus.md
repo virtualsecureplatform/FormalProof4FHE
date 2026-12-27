@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Approximations on individual keys and absolute conditional error](GSWOneCircular.md#approximations-on-individual-keys-and-absolute-conditional-error)
+handles polynomial approximations on individual transcripts
+and bounds the absolute gap before averaging over binary keys.
+
 [Extrapolation from signed changes on internal pairs](GSWOneCircular.md#extrapolation-from-signed-changes-on-internal-pairs)
 extends the signed shifts through one quarter of the indices.
 A low-degree approximation to the resulting curve suffices for
