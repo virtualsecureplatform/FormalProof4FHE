@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Checking for failures using an independent uniform input](GSWOneCircular.md#checking-for-failures-using-an-independent-uniform-input)
+moves a collection of checks on the affine experiment
+to the uniform input using binary LWE.
+
 [An input-dependent change to the mask](GSWOneCircular.md#an-input-dependent-change-to-the-mask)
 constructs a partial injection of mask draws and
 charges only the failures under the initial distribution.

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Checking for failures using an independent uniform input](#checking-for-failures-using-an-independent-uniform-input)
+bounds the original game by failure tests on a
+uniform stored input. Each test can use a different
+part of the secret.
+
 [An input-dependent change to the mask](#an-input-dependent-change-to-the-mask)
 controls a response shift by the chance of failure
 on the initial observation when the correction survives
@@ -20631,6 +20636,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Checking for failures using an independent uniform input
+
+[OmissionTests.security](../FormalProof4FHE/LWE/GSWOneCircularOmissionTestsSecurity.lean)
+uses `Hard dims` and a set T of coordinates. Start with
+the affine experiment omitting the off-diagonal products
+internal to T. The lower digits cost `NativeHints.penalty`.
+On each successful observation there must be a mask
+change as in the preceding section for the omitted
+upper digits. Its choice may depend on the whole secret
+and need not be computed by a circuit.
+
+Cover failures by polynomially many Boolean tests.
+Each has polynomial size for a fixed secret. For each
+test choose its own subset of T containing at least
+dims(atRoot k) coordinates. The test may depend on every
+secret bit outside its subset. Its probability on an
+independent uniform secret and uniform stored input
+must be negligible, uniformly over tests.
+
+The finite bound is the lower-digit penalty plus two
+ordinary comparisons and one term per test. Each term
+costs its uniform probability plus one ordinary comparison.
+The proof pays for the tests separately. Their joint
+description may involve the entire secret.
 
 ### An input-dependent change to the mask
 
