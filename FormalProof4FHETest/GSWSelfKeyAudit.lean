@@ -2775,6 +2775,7 @@ import FormalProof4FHE.LWE.GSWOneCircularUniformMarksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWalkFilterEstimate
 import FormalProof4FHE.LWE.GSWOneCircularPairWalkEstimate
 import FormalProof4FHE.LWE.GSWOneCircularPairWalkResample
+import FormalProof4FHE.LWE.GSWOneCircularWalkLocalBound
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18872,6 +18873,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.norm_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.lower
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairWalk.loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.retain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.scalar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.subtract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.factor_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.applyStep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.levels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.divide
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WalkLocal.test
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

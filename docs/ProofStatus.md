@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[How many positions the walk needs](GSWOneCircular.md#how-many-positions-the-walk-needs)
+proves a locality estimate for the walk using its
+recurrence and one newly read position per step.
+
 [Detecting a pair by a walk on lists](GSWOneCircular.md#detecting-a-pair-by-a-walk-on-lists)
 proves the contraction estimate from a single marked
 pair and applies the finite averaging theorem.

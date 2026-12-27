@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[How many positions the walk needs](#how-many-positions-the-walk-needs)
+bounds a test of the entire relation by tests on
+h+mj positions, including the cost of the coefficients.
+
 [Detecting a pair by a walk on lists](#detecting-a-pair-by-a-walk-on-lists)
 approximates the absence of a marked pair among
 r indices by an average that changes one list entry
@@ -20564,6 +20568,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### How many positions the walk needs
+
+[WalkLocal.test](../FormalProof4FHE/LWE/GSWOneCircularWalkLocalBound.lean)
+takes a varying relation on r positions and a real
+linear functional L bounded by the uniform norm.
+Suppose |L(f)| ≤ ε for every f of magnitude at most one
+depending on the restriction of the relation to any
+fixed set of at most h+mj positions. Then
+
+    |L(1{the relation is empty})|
+      ≤ 2(mj+1)2^(−j) + 2·4^(mj) ε
+
+for 2 ≤ h ≤ r and m²h ≥ 48r². The list initially
+uses at most h positions. Replacing one entry and
+checking for a pair on both sides of the step adds
+at most one position. The proof handles both evaluations
+of the recurrence, bounding the sum of the absolute
+weights by 4 per step. The cost multiplies the bound
+on the local functional. Any computational error that
+is already incurred before this estimate must be
+accounted for separately.
 
 ### Detecting a pair by a walk on lists
 
