@@ -2549,6 +2549,10 @@ import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsCost
 import FormalProof4FHE.LWE.GSWOneCircularMarkerReportsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularZeroLeavesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularZeroLeavesSupport
+import FormalProof4FHE.LWE.GSWOneCircularActiveShiftAffine
+import FormalProof4FHE.LWE.GSWOneCircularActiveShiftComparison
+import FormalProof4FHE.LWE.GSWOneCircularActiveShiftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularActiveShiftSupport
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -16777,6 +16781,41 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.leaf_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.adaptive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ZeroLeaves.accurate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.included
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.fixed_same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.reinsert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.chart_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.raw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.corrected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.truncated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.arithmetic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.absent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.restore_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.absent_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.tag_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.trial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.vanishing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.leaf_space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.subset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.miss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.miss_coins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.gate_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.gate_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.gate_stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveShift.gate_support
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

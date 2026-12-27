@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive shift requests without counting reports](GSWOneCircular.md#adaptive-shift-requests-without-counting-reports)
+allows any number of reports if a threshold test on the
+reported positions has polynomial-size circuits.
+
 [Certificates only on accepting completions](GSWOneCircular.md#certificates-only-on-accepting-completions)
 uses adaptive certificates on the support of the translated
 acceptance function. Rejections need no certificate.

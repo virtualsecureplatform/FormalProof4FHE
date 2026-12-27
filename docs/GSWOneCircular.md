@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive shift requests without counting reports](#adaptive-shift-requests-without-counting-reports)
+removes the bound on the number of possible reports under
+native binary LWE. The tradeoff is a larger but still
+vanishing fraction of unread shift bits.
+
 [Certificates only on accepting completions](#certificates-only-on-accepting-completions)
 needs a set of freely changeable positions only at nonzero
 acceptance probabilities. The number of distinct sets is
@@ -20116,6 +20121,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive shift requests without counting reports
+
+[ActiveShift.joint](../FormalProof4FHE/LWE/GSWOneCircularActiveShiftSecurity.lean)
+proves negligible advantage in the joint shift game with
+all n owners under `Hard dimension`. Leave
+h = 3(`NativeMoment.reserve k` + k) bits unread.
+For every fixed c eventually c(h+1) ≤ n. There is no bound
+on the number of possible lists of unread positions.
+
+**Reader.** For fixed supplied vector w and batch X, changing
+just the h reported bits must preserve the list and acceptance
+probability. The test for fewer than `NativeMoment.reserve k`
+reported positions belonging to a given set must have a common
+polynomial gate bound for fixed w and set. The observer at
+each w is polynomial as well. `original` gives the real versus
+zero bound and reusable correctness when these conditions hold
+after composing an original observer with `SharedShift.undo`.
+The unrestricted disclosure equivalence `circular_iff` also
+holds here under native binary LWE.
+
+**Free positions.** Let y mark the positions where w differs
+from the corresponding secret bit. For fixed y and secret bits
+outside these positions, the entire shifted signal is
+[affine](../FormalProof4FHE/LWE/GSWOneCircularActiveShiftAffine.lean)
+in the remaining bits. A report succeeds if enough of its
+unread positions are marked. On success choose that many marked
+positions within the report. Changing the secret at these
+positions preserves the translation, the report and the response
+of the reader. These positions give the required
+[certificate](../FormalProof4FHE/LWE/GSWOneCircularActiveShiftSupport.lean).
+
+**Why the observer may choose after seeing X.** Test success
+and acceptance on success separately. Both responses are zero
+on failure, so neither needs a certificate there. In the ideal
+experiment the batch is independent of y and w, which are
+independent of each other. Each fixed report therefore fails
+with probability at most 2⁻ᵏ. The [comparison](../FormalProof4FHE/LWE/GSWOneCircularActiveShiftComparison.lean)
+allows an additional exterior secret bit to select the reader
+and charges twice this probability. This keeps the result
+applicable to the correction for the exterior marker row.
 
 ### Certificates only on accepting completions
 
