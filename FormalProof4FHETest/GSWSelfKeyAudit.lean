@@ -2873,6 +2873,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGoodChangesPenalty
 import FormalProof4FHE.LWE.GSWOneCircularGoodChangesRestricted
 import FormalProof4FHE.LWE.GSWOneCircularGameCertificatesMixtures
 import FormalProof4FHE.LWE.GSWOneCircularGameCertificatesRestricted
+import FormalProof4FHE.LWE.GSWOneCircularTypicalPairsFresh
+import FormalProof4FHE.LWE.GSWOneCircularTypicalPairsInterval
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19860,6 +19862,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GameCertificates.fractional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GameCertificates.local_on
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GameCertificates.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.fresh_coins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.fresh_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.fresh_combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.interval_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.interval_coins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.interval_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TypicalPairs.interval_combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

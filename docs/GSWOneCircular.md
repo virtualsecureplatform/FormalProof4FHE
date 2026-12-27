@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Rare exceptions in the fresh and interval games](#rare-exceptions-in-the-fresh-and-interval-games)
+allows the certificate condition to fail on inputs
+flagged with negligible probability in both games.
+
 [Charging exceptions only in the two original games](#charging-exceptions-only-in-the-two-original-games)
 allows certificates restricted to good inputs and
 controls exceptions with a second stored observer.
@@ -20790,6 +20794,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Rare exceptions in the fresh and interval games
+
+[TypicalPairs.fresh_combined](../FormalProof4FHE/LWE/GSWOneCircularTypicalPairsFresh.lean)
+uses Hard twoWidths with the original fresh GSW
+distribution. Let D be a polynomial observer and B
+a polynomial test on the same stored input. Require
+the probability of B to be negligible both on the
+real key and on the zero key. At any fixed mask,
+restrict the responses to those for which B accepts
+with probability less than one. On this set require
+the fractional certificates of `FreshCertificates`
+with total weight at most ⌊(k+1)^8 / (324 band k)⌋.
+No condition relates the decision on an excluded
+response to the decision on a retained one.
+
+[TypicalPairs.interval_combined](../FormalProof4FHE/LWE/GSWOneCircularTypicalPairsInterval.lean)
+uses Hard dimension with the reusable interval
+sampler and the free data of `IntervalCertificates`.
+The corresponding total weight can be O(k^(10−c))
+for any fixed c > 0. Both results include reusable
+correctness and the unrestricted degree-14 bound.
+The two theorems with suffix `coins` allow private
+randomness shared between the decision and the flag.
+Existence of the certificates on the retained set
+remains a hypothesis.
 
 ### Charging exceptions only in the two original games
 

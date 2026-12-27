@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Rare exceptions in the fresh and interval games](GSWOneCircular.md#rare-exceptions-in-the-fresh-and-interval-games)
+proves security with certificates on typical inputs
+for both reusable samplers.
+
 [Charging exceptions only in the two original games](GSWOneCircular.md#charging-exceptions-only-in-the-two-original-games)
 uses the same block comparison on an exception flag
 to bound its cost after translations.
