@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Variance confined to the high quadratic shifts](GSWOneCircular.md#variance-confined-to-the-high-quadratic-shifts)
+bounds the conditional variance on doubled shifts and
+reduces the real-versus-zero goal to the value at zero within
+this smaller group.
+
 [Balancing correlated quadratic shifts](GSWOneCircular.md#balancing-correlated-quadratic-shifts)
 proves a two-evaluation comparison for opposite changes in the
 linked quadratic shifts, with selection by the sum of the secrets.

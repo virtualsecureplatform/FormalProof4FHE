@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Variance confined to the high quadratic shifts](#variance-confined-to-the-high-quadratic-shifts)
+proves a mean-square estimate with all shifts confined to the
+high levels of off-diagonal pairs, plus a zero-shift equivalence.
+
 [Balancing correlated quadratic shifts](#balancing-correlated-quadratic-shifts)
 compares opposite changes to the two linked shifts while retaining
 all public, linear and diagonal responses.
@@ -20227,6 +20231,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Variance confined to the high quadratic shifts
+
+[QuadraticEnergy.secure](../FormalProof4FHE/LWE/GSWOneCircularQuadraticEnergyVariance.lean)
+uses all original responses. With H as above, set
+
+    F_A(w) = E_{s,e} f(A,Y(s,A,e)+H(w))
+    C_A(w) = F_A(w) − E_t F_A(w+2t).
+
+For every polynomial circuit, the mean over A,w of C_A(w)^2
+is negligible under native binary LWE. The common shift
+c(s,r) cancels by reindexing w. Comparing the products at
+(w,w) and (w+t,w−t) bounds the squared difference along
+the doubled shifts. Centering takes place within each
+coset, so the proof uses no inverse of two.
+
+[QuadraticEnergy.original_iff](../FormalProof4FHE/LWE/GSWOneCircularQuadraticEnergyReference.lean)
+shows equivalence of the original goal and negligible
+|E_A C_A(0)|. Averaging the doubled shifts at zero absorbs
+the high quadratic part. The affine terms remain ordinary
+LWE up to the small remainder. In particular `active` proves
+the original decision goal if the average translation rank
+of C_A is polynomial. This rank concerns only the linked
+off-diagonal shifts.
 
 ### Balancing correlated quadratic shifts
 

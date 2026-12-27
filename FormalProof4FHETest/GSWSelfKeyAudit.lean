@@ -2603,6 +2603,8 @@ import FormalProof4FHE.LWE.GSWOneCircularQuadraticSpacePolar
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticSpaceScore
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticPairGates
 import FormalProof4FHE.LWE.GSWOneCircularQuadraticPairPrice
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticEnergyReference
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticEnergyVariance
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17277,6 +17279,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticPair.pair_price
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticPair.balanced
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticPair.single_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.reference_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.origin_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.original_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.recovery
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.active
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.joint_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.total_variation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.variations
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticEnergy.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
