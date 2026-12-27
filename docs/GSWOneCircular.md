@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fractional cover of response and secret pairs](#a-fractional-cover-of-response-and-secret-pairs)
+combines lists of centered tests using weights
+with a small mean deficit at uniform responses.
+
 [One truncated phase for many block choices](#one-truncated-phase-for-many-block-choices)
 permits a signed expansion using a different hidden
 block for each term, with a common noise estimate.
@@ -20841,6 +20845,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fractional cover of response and secret pairs
+
+[ResponseCover.ListAt](../FormalProof4FHE/LWE/GSWOneCircularResponseCoverLists.lean)
+fixes a block T and a base response b. Choose a set
+of eligible secrets and a nonnegative weight w(T,b).
+Among eligible secrets with the same exterior, the
+centered mask tests at b + upperPart(T,s) must take
+at most polynomially many values. The sets and
+labels may depend on b.
+
+For a secret s and actual response y, evaluate each
+weight at its own b = y − upperPart(T,s), using zero
+when s is ineligible. Divide all these contributions
+by the larger of one and their sum. The uncovered
+fraction is the positive part of one minus that sum.
+
+[ResponseCover.combined](../FormalProof4FHE/LWE/GSWOneCircularResponseCoverSecurity.lean)
+allows negligible average uncovered fraction over
+independent uniform s and y. Require only polynomial
+average total weight over uniform b, with each block
+large enough for the binary LWE comparison. The bound
+for the fresh key includes a term of n times the
+average uncovered fraction. It needs no circuit to
+decide eligibility and no estimate of the deficit
+under the cryptographic experiment.
 
 ### One truncated phase for many block choices
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A fractional cover of response and secret pairs](GSWOneCircular.md#a-fractional-cover-of-response-and-secret-pairs)
+allows incomplete coverage, with the deficit measured
+at uniform responses and secrets.
+
 [One truncated phase for many block choices](GSWOneCircular.md#one-truncated-phase-for-many-block-choices)
 allows the cost of distinct block choices to be
 averaged after undoing each block's own shift.

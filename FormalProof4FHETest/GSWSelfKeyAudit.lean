@@ -2899,6 +2899,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairAccessWeights
 import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseAffine
 import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCommonPhaseTerms
+import FormalProof4FHE.LWE.GSWOneCircularResponseCoverLists
+import FormalProof4FHE.LWE.GSWOneCircularResponseCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20048,6 +20050,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.component
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.pivot
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CommonPhase.total_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.representatives
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.balance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.amount_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.active
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.total_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseCover.combined
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
