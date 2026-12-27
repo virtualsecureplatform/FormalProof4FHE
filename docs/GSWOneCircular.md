@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Replacing the same-key public rows by overlap counts](#replacing-the-same-key-public-rows-by-overlap-counts)
+splits the stored view exactly at a fixed secret. A bound
+on the genuine controls with a public key selected by
+overlap counts suffices for the original full game.
+
 [Keeping a whole batch during a second comparison](#keeping-a-whole-batch-during-a-second-comparison)
 allows a fresh LWE batch under the same binary secret
 when the second comparison tolerates a list of binary
@@ -20461,6 +20466,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Replacing the same-key public rows by overlap counts
+
+[PublicSplit.security](../FormalProof4FHE/LWE/GSWOneCircularPublicSplitSecurity.lean)
+leaves all GSW controls in the challenge. Draw a uniform
+secret s. Compare the existing fresh controls encrypting s
+with those encrypting zero under s. In both branches give
+the observer a public key chosen by an arbitrary function
+of d counts of ones of s on fixed, possibly overlapping
+subsets. Here d = dims (atRoot k).
+
+Take the absolute acceptance gap at fixed s and average
+over s. If this is negligible uniformly over the subsets
+and functions, the full original advantage including the
+genuine same-key public rows is negligible under `Hard dims`.
+This is a sufficient condition, with no efficiency
+requirement on the function of the counts.
+
+[The splitting identity](../FormalProof4FHE/LWE/GSWOneCircularPublicSplitBlocks.lean)
+uses two independent draws at the same fixed secret.
+Take the public rows of the first and the actual stored
+controls of the second. The resulting acceptance law agrees
+exactly with one draw. Fixing the controls gives a circuit
+on the first draw at the original gate bound. Every input
+wire becomes a constant or retains its value.
 
 ### Keeping a whole batch during a second comparison
 

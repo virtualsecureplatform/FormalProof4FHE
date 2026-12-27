@@ -2732,6 +2732,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGridPrecisionResidues
 import FormalProof4FHE.LWE.GSWOneCircularGridUniformFixed
 import FormalProof4FHE.LWE.GSWOneCircularGridUniformSecurity
 import FormalProof4FHE.LWE.GSWOneCircularJointCompressionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPublicSplitBlocks
+import FormalProof4FHE.LWE.GSWOneCircularPublicSplitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18412,6 +18414,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.replace
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.JointCompression.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.blocks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.duplicate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.public_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.controls
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.unmarked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.substitute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.split_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicSplit.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
