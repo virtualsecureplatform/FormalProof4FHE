@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Security for adaptive reads of pair responses](GSWOneCircular.md#security-for-adaptive-reads-of-pair-responses)
+chooses the walk parameters, controls the number
+of records and proves negligible advantage for the original
+observer with the stated response budget.
+
 [Circuit cost of checking the records](GSWOneCircular.md#circuit-cost-of-checking-the-records)
 compiles successive filters by counting the read flags
 and applies the projection comparison at a common gate bound.

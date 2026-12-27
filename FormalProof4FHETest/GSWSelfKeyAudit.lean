@@ -2784,6 +2784,8 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveProjectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReadFilterCount
 import FormalProof4FHE.LWE.GSWOneCircularReadFilterRestore
 import FormalProof4FHE.LWE.GSWOneCircularReadGatesFinite
+import FormalProof4FHE.LWE.GSWOneCircularReadRateParameters
+import FormalProof4FHE.LWE.GSWOneCircularReadRateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18962,6 +18964,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.price
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadGates.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.area
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.spectrum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.steps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.labels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.records
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.raw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.cost_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.slower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.negligible_charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.extra_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReadRate.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Security for adaptive reads of pair responses](#security-for-adaptive-reads-of-pair-responses)
+proves the original fresh-key comparison under
+binary-secret LWE for adaptive response records with a
+growing allowance on accepting paths.
+
 [Circuit cost of checking the records](#circuit-cost-of-checking-the-records)
 proves the finite comparison for an unrestricted
 number of possible records with a gate bound for each
@@ -20596,6 +20601,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Security for adaptive reads of pair responses
+
+[ReadRate.security](../FormalProof4FHE/LWE/GSWOneCircularReadRateSecurity.lean)
+uses `Hard PrecisionGates.twoWidths` and the original
+fresh GSW sampler, including the public rows at the same
+secret. The decision is a polynomial-size circuit mixture.
+Each membership flag of a stable read record must have
+polynomial size with a common bound. Write κ = k+1 and
+L = 1+⌊log₂ κ⌋. On inputs with positive acceptance
+probability, the number of distinct unordered pairs of
+off-diagonal responses in the record must be at most
+
+    floor((d+1) κ^8 / 1152),   d = floor(⌊√k⌋ / (32768 L)).
+
+All masks, public rows, direct responses and diagonal
+responses remain available. Both orders and every level
+of a recorded pair count together. The theorem `uniform`
+bounds the mean of the absolute gaps at fixed secret.
+
+[The schedule](../FormalProof4FHE/LWE/GSWOneCircularReadRateParameters.lean)
+uses 24κ groups of κ³ symbols, a walk on κ positions,
+and at most 2κ revealed symbols for each local term.
+The record count multiplies only the statistical error.
+After k filters both the remaining mass and the total
+error are negligible. The allowance grows as
+κ^(17/2)/log κ. An observer reading all Θ(κ^10) pairs
+still lies outside this theorem.
 
 ### Circuit cost of checking the records
 
