@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[An absolute comparison for two independent keys](GSWOneCircular.md#an-absolute-comparison-for-two-independent-keys)
+bounds the absolute error for each choice from an exponential
+menu of translated tests using two independent secrets.
+
 [Real rank under single mask-row translations](GSWOneCircular.md#real-rank-under-single-mask-row-translations)
 reverses the order of the projection comparison to prove a rank
 criterion under single mask-row translations.

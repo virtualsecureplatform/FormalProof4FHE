@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An absolute comparison for two independent keys](#an-absolute-comparison-for-two-independent-keys)
+compares the fresh advantage to one projection collision in
+mean absolute error, allowing shifts selected using both keys.
+
 [Real rank under single mask-row translations](#real-rank-under-single-mask-row-translations)
 moves the rank condition onto a translated mask row, retaining
 all response words in the test.
@@ -20263,6 +20267,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An absolute comparison for two independent keys
+
+[PairTranslation.fresh_bound](../FormalProof4FHE/LWE/GSWOneCircularPairTranslationSecurity.lean)
+takes two independent uniform keys s and t and uses native
+binary LWE. For each s choose a polynomial-size observer Dₛ
+and at most 2^(n−g−2k−1) translations z = (B,b). After seeing
+both s and t, select any translation satisfying
+
+    b = sᵀB + Q(s).
+
+Write F(C) for the acceptance of Dₛ on the compressed sample
+generated at t using projection C and translated by z before
+storage. Write Δ for the change in mean F from forcing t and
+s to have equal projections, using zero change for s = t.
+The following quantity is negligible uniformly over choices.
+
+    E_{s,t} |Pr[Dₛ(fresh at s)] − Pr[Dₛ(ideal)] − Δ|
+
+This is an absolute value before averaging either key.
+The [exchange](../FormalProof4FHE/LWE/GSWOneCircularPairTranslationExchange.lean)
+uses equality of the generated samples on the forced event.
+The [stability theorem](../FormalProof4FHE/LWE/GSWOneCircularPairTranslationStability.lean)
+also handles arbitrary translated inputs and observers
+indexed by the selected entry. It accounts for forcing from
+the s side and uses the label bound on the t side.
+
+For a common observer, `of_bound` transfers a negligible
+bound on E |Δ| to real versus zero for the full stored
+key. All translations are internal to the proof. Establishing
+such a bound for every polynomial observer remains open.
 
 ### Real rank under single mask-row translations
 
