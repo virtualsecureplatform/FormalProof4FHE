@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Resampling all low bits of the masks](#resampling-all-low-bits-of-the-masks)
+pays a negligible fresh error cost to reveal
+the low parts of all masks in advance.
+
 [A short list of rows with visible responses](#a-short-list-of-rows-with-visible-responses)
 gives concrete bounds for the number of rows,
 columns per group and answers per group.
@@ -20989,6 +20993,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Resampling all low bits of the masks
+
+[LowMasks.change](../FormalProof4FHE/LWE/GSWOneCircularLowMasksComparison.lean)
+compares the fresh experiment at a fixed secret and
+phase with a copy where every mask word gets the low
+bits of an independent uniform word. All responses stay
+fixed. The low part consists of the residue modulo
+W = 2^((k+1)²−2(k+1)), with natural subtraction
+in the exponent.
+
+Exchanging the two low parts is an involution on
+pairs of uniform masks. After this exchange each
+response needs a correction of centered magnitude
+at most 2nW. The original interval noise absorbs
+that change with negligible cost `fee`.
+
+Theorem `finite` allows the entire new mask of low
+parts to select the group tests in the
+[fixed-response comparison](#fixing-all-responses-before-the-group-tests).
+The proof takes absolute differences conditional on
+the secret and pays the fee once per branch.
 
 ### A short list of rows with visible responses
 

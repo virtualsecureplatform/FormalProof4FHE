@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Resampling all low bits of the masks](GSWOneCircular.md#resampling-all-low-bits-of-the-masks)
+checks a simultaneous exchange of every low mask
+part and the associated error estimate.
+
 [A short list of rows with visible responses](GSWOneCircular.md#a-short-list-of-rows-with-visible-responses)
 allows logarithmic groups after all responses
 and exterior mask entries are given.
