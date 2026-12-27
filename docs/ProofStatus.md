@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Omitting one group of answers in a decision tree](GSWOneCircular.md#omitting-one-group-of-answers-in-a-decision-tree)
+proves the omitted-factor bound for a finite
+interaction with a separate budget per group.
+
 [Statistical security from products of complete group tests](GSWOneCircular.md#statistical-security-from-products-of-complete-group-tests)
 bounds the original advantage for nonnegative
 expansions over disjoint groups of whole columns.

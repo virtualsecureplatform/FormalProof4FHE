@@ -2966,6 +2966,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFreshFactorsProducts
 import FormalProof4FHE.LWE.GSWOneCircularProductLossProducts
 import FormalProof4FHE.LWE.GSWOneCircularColumnProductsMoments
 import FormalProof4FHE.LWE.GSWOneCircularColumnProductsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGroupDialogsPaths
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20660,6 +20661,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnProducts.room
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnProducts.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnProducts.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.answer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.complement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupDialogs.omitted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

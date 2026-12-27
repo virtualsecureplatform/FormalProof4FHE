@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Omitting one group of answers in a decision tree](#omitting-one-group-of-answers-in-a-decision-tree)
+permits repeated adaptive questions about
+the same group and counts its Boolean answers.
+
 [Statistical security from products of complete group tests](#statistical-security-from-products-of-complete-group-tests)
 allows every bit in a group with a limit on
 the total weight after omitting each group.
@@ -20969,6 +20973,24 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Omitting one group of answers in a decision tree
+
+[GroupDialogs.omitted](../FormalProof4FHE/LWE/GSWOneCircularGroupDialogsPaths.lean)
+allows a decision tree to ask a Boolean question
+of a group chosen from earlier answers. Each leaf
+has a probability of accepting. For a fixed input
+check every answer on a path except answers from
+one particular group. If that group speaks at most
+b times on any path, the sum of the weights of the
+remaining paths is at most 2ᵇ whenever every leaf
+weight is at most one.
+
+Theorems `answer` and `complement` recover acceptance
+and rejection by checking every group. Theorem
+`fixed` ensures that each group's checks depend only
+on the inputs made available to it. These statements
+are independent of the distribution of the input.
 
 ### Statistical security from products of complete group tests
 
