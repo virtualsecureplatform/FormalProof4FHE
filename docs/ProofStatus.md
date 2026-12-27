@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Interaction with three fully visible levels](GSWOneCircular.md#interaction-with-three-fully-visible-levels)
+combines the three-level theorem with communication about
+the remaining changes to both mask rows and responses.
+
 [Rank bounds inside an injectively encoded class](GSWOneCircular.md#rank-bounds-inside-an-injectively-encoded-class)
 compares shifts on any injective encoding of t free bits and
 allows the two shifts to differ even at the all-zero secret.

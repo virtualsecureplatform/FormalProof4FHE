@@ -2659,6 +2659,9 @@ import FormalProof4FHE.LWE.GSWOneCircularBinaryAuxProjection
 import FormalProof4FHE.LWE.GSWOneCircularBinaryAuxTransfer
 import FormalProof4FHE.LWE.GSWOneCircularSourceRankComparison
 import FormalProof4FHE.LWE.GSWOneCircularSourceRankSelection
+import FormalProof4FHE.LWE.GSWOneCircularGridRankComparison
+import FormalProof4FHE.LWE.GSWOneCircularGridRankParameters
+import FormalProof4FHE.LWE.GSWOneCircularGridRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17725,6 +17728,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.any_shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.restrict_sum
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SourceRank.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.symmetric
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.log_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.overhead_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.rate_three
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.rate_two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.two_levels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.three_levels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.interactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridRank.reads
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Interaction with three fully visible levels](#interaction-with-three-fully-visible-levels)
+adds two-way communication about the remaining symmetric
+shifts after all masks and three whole levels are available.
+
 [Rank bounds inside an injectively encoded class](#rank-bounds-inside-an-injectively-encoded-class)
 allows arbitrary shifts on any set of 2^t different secrets.
 The rank allowance depends on t and the overlap counts.
@@ -20336,6 +20340,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Interaction with three fully visible levels
+
+[GridRank.combined](../FormalProof4FHE/LWE/GSWOneCircularGridRankSecurity.lean)
+uses binary LWE at `PrecisionGates.twoWidths` and the original
+fresh sampler. It retains reusable correctness, the degree-14
+bound and the following guarantee for polynomial observers
+of any degree.
+
+Write n = dimension k, d = twoWidths (atRoot k) and
+t = floor(n^(1/4)) − 1. For each fixed base transcript X,
+vary each mask row and the response by the same *kind* of
+translation, using a separate symmetric table E for each.
+At an eligible pair (i,j) and level ℓ the translation is
+−2^(ℓ+3) Eᵢⱼ. It is zero elsewhere. These translations
+preserve the public columns, linear and diagonal columns,
+low levels, relative words, and the lowest ℓ+3 digits of
+each such word. This includes all three highest levels.
+The lemmas `hidden` and `row` check this for every word.
+
+Give the mask tables to one party and the response table
+to the other. Both know X. Suppose the resulting function
+of acceptance probabilities has a protocol with at most
+
+    2^(t − d·⌈log₂(n+1)⌉ − 2k − 3)
+
+leaves for every X. Then the advantage in the original
+real-versus-zero experiment is negligible. The protocol can
+depend on X. In particular any observer of all masks and
+the previously exposed responses needs just one leaf by
+`reads`. Theorem `three_levels` permits real rank up to
+the same bound in place of the protocol.
+
+**Why the exponent is positive.** The [symmetric carries](../FormalProof4FHE/LWE/GSWOneCircularGridRankComparison.lean)
+that remain after fitting the affine model are all in this
+translation group. Each translated grid is injective, as
+its coordinates include every padded singleton. Inside each
+grid the previous comparison applies with t free bits.
+The [overhead estimate](../FormalProof4FHE/LWE/GSWOneCircularGridRankParameters.lean)
+shows that the exponent is t − o(t). The analogous
+`two_levels` theorem uses cubic binary LWE and
+t = floor(n^(1/3)) − 1. The argument does not bound the
+rank of every polynomial observer.
 
 ### Rank bounds inside an injectively encoded class
 
