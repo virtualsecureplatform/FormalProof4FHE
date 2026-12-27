@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Independent randomization at a common rate](#independent-randomization-at-a-common-rate)
+obtains one polynomial in the rate for an unlimited
+sum of terms with limited pair dependence.
+
 [Packing the key with blocks that share no pair](#packing-the-key-with-blocks-that-share-no-pair)
 constructs a large family of blocks so that any one
 pair occurs in at most one of them.
@@ -20722,6 +20726,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Independent randomization at a common rate
+
+For each block operator Aᵢ replace F by (1−x)F + x AᵢF.
+Apply these operations in sequence.
+[BlockSweep.estimate](../FormalProof4FHE/LWE/GSWOneCircularBlockSweepMixtures.lean)
+bounds the absolute result at every offset by
+(1−x)^M + ε for M blocks and 0 ≤ x ≤ 1.
+Here |F| ≤ 1 and |AᵢF| ≤ ε for every i and offset.
+The estimate uses commutation and the probability
+that all blocks stay unchanged.
+
+[BlockSweep.expansion](../FormalProof4FHE/LWE/GSWOneCircularBlockSweepDegree.lean)
+applies to a sum of functions on response offsets.
+Each term has its own set of at most r pairs and is
+invariant under the allowed changes in any block
+missing those pairs. If no pair occurs twice across
+blocks, the result at each offset is a polynomial in x
+of degree at most r. The number and magnitudes of the
+summands are unrestricted. Uniform approximation of
+the sum to error δ gives the same approximation error
+at every rate in [0,1].
 
 ### Packing the key with blocks that share no pair
 

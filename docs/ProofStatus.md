@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Independent randomization at a common rate](GSWOneCircular.md#independent-randomization-at-a-common-rate)
+proves that randomizing blocks independently gives
+a polynomial whose degree counts the affected blocks.
+
 [Packing the key with blocks that share no pair](GSWOneCircular.md#packing-the-key-with-blocks-that-share-no-pair)
 counts how many separate block averages can change
 a term involving a prescribed set of pairs.

@@ -2837,6 +2837,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockMeanAverages
 import FormalProof4FHE.LWE.GSWOneCircularBlockMeanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairPackingLines
 import FormalProof4FHE.LWE.GSWOneCircularPairPackingSupport
+import FormalProof4FHE.LWE.GSWOneCircularBlockSweepDegree
+import FormalProof4FHE.LWE.GSWOneCircularBlockSweepMixtures
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19521,6 +19523,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairPacking.outside
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairPacking.supports
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairPacking.design
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.weaken
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.sweep_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.local_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.distribute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockSweep.skip
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
