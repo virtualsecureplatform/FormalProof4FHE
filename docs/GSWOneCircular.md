@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exact shifts from higher seed moments](#exact-shifts-from-higher-seed-moments)
+constructs an integer relation for every table of higher
+seed moments, giving a converse to the expansion formula.
+
 [The fourth level up to one bit per five-element subset](#the-fourth-level-up-to-one-bit-per-five-element-subset)
 retains all top three levels, all adjusted fourth-level
 responses and the complete words on pairs with small
@@ -20443,6 +20447,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exact shifts from higher seed moments
+
+[GridLift.realized](../FormalProof4FHE/LWE/GSWOneCircularGridLiftInterpolation.lean)
+works over the integers. A signed combination of translated
+grid points is an affine relation exactly when its seed
+moments of sizes zero through r vanish. Every assignment of
+the remaining moments occurs. To see the interpolation,
+evaluate all square-free monomials at the binary vector
+of a set U. This yields the sum of unit vectors indexed by
+subsets of U. Subtract the previously obtained unit vectors
+for the proper subsets to obtain the unit vector at U.
+
+[GridLift.full and GridLift.restricted](../FormalProof4FHE/LWE/GSWOneCircularGridLiftChanges.lean)
+describe both groups of response shifts exactly. Given
+a table M on seed subsets, at pair i,j and level ℓ apply
+
+    −2^ℓ · (−1)^(lᵢ XOR lⱼ) · ∑_{T ⊆ S, |T| > r} (−2)^(|T|−2) M(T).
+
+Here l is the translation and S the pair support. In the
+upper group also set the shifts below the cutoff to zero.
+Every table produces an allowed shift, and every allowed
+shift has this form. The coefficients are common to all
+levels, pairs and orientations. Only subsets of sizes
+r+1 through 2r enter this calculation.
 
 ### The fourth level up to one bit per five-element subset
 

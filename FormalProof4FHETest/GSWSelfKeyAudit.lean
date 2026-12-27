@@ -2724,6 +2724,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGridExposureMeasurement
 import FormalProof4FHE.LWE.GSWOneCircularGridExposureMoments
 import FormalProof4FHE.LWE.GSWOneCircularGridExposurePairs
 import FormalProof4FHE.LWE.GSWOneCircularGridExposureSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGridLiftChanges
+import FormalProof4FHE.LWE.GSWOneCircularGridLiftInterpolation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -18333,6 +18335,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.price
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GridExposure.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.obtain_table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.at_public
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.at_linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.at_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.applies
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.trim_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.trim_group
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.offset_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.high_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.high_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.indicator
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.unit_mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.prescribe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.onto
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.on_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GridLift.realized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

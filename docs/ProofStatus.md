@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exact shifts from higher seed moments](GSWOneCircular.md#exact-shifts-from-higher-seed-moments)
+characterizes the full group of grid shifts by freely
+prescribed integer moments on the larger subsets.
+
 [The fourth level up to one bit per five-element subset](GSWOneCircular.md#the-fourth-level-up-to-one-bit-per-five-element-subset)
 retains the fourth level modulo a shared set of bits and
 proves an exact reconstruction bound for that level.
