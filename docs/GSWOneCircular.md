@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Shifts confined to distinct quadratic pairs](#shifts-confined-to-distinct-quadratic-pairs)
+identifies a common translation for two fresh responses, supported
+only on high gadget levels of unordered off-diagonal pairs.
+
 [Translation rank averaged over masks](#translation-rank-averaged-over-masks)
 recovers the actual zero-shift decision from polynomial mean
 translation rank under native binary LWE.
@@ -20219,6 +20223,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Shifts confined to distinct quadratic pairs
+
+[QuadraticSpace.shared](../FormalProof4FHE/LWE/GSWOneCircularQuadraticSpacePolar.lean)
+uses a smaller group of shifts. At an off-diagonal quadratic
+column with integer weight a, let h = b floor(a/(2b)), where
+b is `GSWOneCircular.weight k`. Multiply h by one shift
+coordinate for the unordered pair. This defines the map H
+in `QuadraticSpace.embed`. Public, linear and diagonal
+columns have zero shift. The same coordinate controls both
+orientations and all gadget levels for the pair.
+
+Write C for the mask correction that absorbs exactly the
+linear columns and binary squares. For the vector p(s) of
+pair products, Q(s) = sᵀC + 2H(p(s)) + r(s), where the
+centered remainder is bounded by 2b. For two secrets s,t,
+there is a single matrix B(s+t) for which
+
+    sᵀB(s+t) + r(s) = Q(s) + H(c(s,t))
+    tᵀB(s+t) + r(t) = Q(t) + H(c(s,t)).
+
+The coordinate c(s,t) at {i,j} is sᵢtⱼ+sⱼtᵢ. Both
+rows get the same correction, even with all same-key
+public rows retained. Adding the intermediate LWE error
+with either sign incurs at most 3b in each column,
+which the original interval sampler absorbs at negligible cost.
 
 ### Translation rank averaged over masks
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Shifts confined to distinct quadratic pairs](GSWOneCircular.md#shifts-confined-to-distinct-quadratic-pairs)
+separates the high off-diagonal quadratic part from the other
+responses and verifies the shared shift and fresh noise estimates.
+
 [Translation rank averaged over masks](GSWOneCircular.md#translation-rank-averaged-over-masks)
 recovers the original game under a mean rank bound on
 response translations, allowing the observer to depend on

@@ -2598,6 +2598,9 @@ import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyTest
 import FormalProof4FHE.LWE.GSWOneCircularResponseEnergyVariance
 import FormalProof4FHE.LWE.GSWOneCircularResponseRankRecover
 import FormalProof4FHE.LWE.GSWOneCircularResponseRankTranslate
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticSpaceDirections
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticSpacePolar
+import FormalProof4FHE.LWE.GSWOneCircularQuadraticSpaceScore
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17237,6 +17240,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.value
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.lift_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseRank.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.tail_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.cross_comm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.self_cross
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.cross_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.polar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.error_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.shared
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.swapped
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.square_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.linear_part
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.negligible_fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.small_noise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.plus_match
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.minus_match
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QuadraticSpace.single_match
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
