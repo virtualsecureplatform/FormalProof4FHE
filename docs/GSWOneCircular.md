@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A uniform set with protected pairs](#a-uniform-set-with-protected-pairs)
+allows a uniformly random set of ⌈3(k+1)/2⌉
+positions and identifies the remaining real-to-changed
+comparison for every allowed graph.
+
 [Protected pairs in the full stored key](#protected-pairs-in-the-full-stored-key)
 keeps a graph of original pair responses even inside
 the changed set. The nearby key can select this graph.
@@ -20550,6 +20555,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A uniform set with protected pairs
+
+[UniformMarks.uniform](../FormalProof4FHE/LWE/GSWOneCircularUniformMarksSecurity.lean)
+gives the next protected-pair bound with U uniform among
+**all** sets of r positions. It holds for 1 ≤ l ≤ 4 and
+r = ⌈6(k+1)/l⌉. The absolute value is taken before
+averaging over the original binary secret s and U.
+The graph can still depend on t, the key obtained by
+flipping s on U. The variant `all` keeps the additional
+advice, observer selection and translations.
+
+[The averaging identity](../FormalProof4FHE/LWE/GSWOneCircularUniformMarksPermutation.lean)
+permutes a fixed layout. Any two sets of r positions
+are related by a permutation, so the average over layouts
+is exactly the uniform average on U.
+
+Under `Hard twoWidths`, `circular_iff` reduces the full
+game to comparing the genuine key to this changed key,
+for any one admissible family of graphs. In this last
+comparison the support stays hidden and the observer is
+fixed before s and U are sampled. The bound from the
+changed key to zero is proved. The first comparison
+remains open.
 
 ### Protected pairs in the full stored key
 

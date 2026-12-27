@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A uniform set with protected pairs](GSWOneCircular.md#a-uniform-set-with-protected-pairs)
+averages over permutations to obtain a uniform set
+of positions and an exact circular-security criterion.
+
 [Protected pairs in the full stored key](GSWOneCircular.md#protected-pairs-in-the-full-stored-key)
 transfers the cover argument to fresh GSW with all
 public samples and allows graph selection by the nearby key.

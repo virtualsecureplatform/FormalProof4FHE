@@ -2770,6 +2770,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMarkMatchingCounting
 import FormalProof4FHE.LWE.GSWOneCircularMarkMatchingSecurity
 import FormalProof4FHE.LWE.GSWOneCircularNativeMarksLinear
 import FormalProof4FHE.LWE.GSWOneCircularNativeMarksSecurity
+import FormalProof4FHE.LWE.GSWOneCircularUniformMarksPermutation
+import FormalProof4FHE.LWE.GSWOneCircularUniformMarksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -18808,6 +18810,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.graph
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.entropy
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeMarks.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.mean_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.support_map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.symmetrize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMarks.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
