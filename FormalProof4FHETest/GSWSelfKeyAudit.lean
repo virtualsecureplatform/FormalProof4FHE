@@ -2655,6 +2655,8 @@ import FormalProof4FHE.LWE.GSWOneCircularRowResponseSelected
 import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskAdvice
 import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskMotion
 import FormalProof4FHE.LWE.GSWOneCircularRelativeMaskSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBinaryAuxProjection
+import FormalProof4FHE.LWE.GSWOneCircularBinaryAuxTransfer
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17703,6 +17705,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.by_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.interactive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RelativeMask.full_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.overlap_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.project_code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.image_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.draw_short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryAux.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

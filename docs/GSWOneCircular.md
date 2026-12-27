@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A count vector for each fixed secret](#a-count-vector-for-each-fixed-secret)
+replaces the first draw by a random map with at most
+(n+1)^d outputs. The same error bound applies to every
+secret, additive translation and efficient observer.
+
 [Interactive access after fixing relative words in every mask row](#interactive-access-after-fixing-relative-words-in-every-mask-row)
 uses arbitrary local tests of the remaining mask and response
 changes, with nearly n bits of communication for the full set.
@@ -20327,6 +20332,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A count vector for each fixed secret
+
+[BinaryAux.transfer](../FormalProof4FHE/LWE/GSWOneCircularBinaryAuxTransfer.lean)
+uses binary LWE at dimensions `dims i ≤ dimension i`.
+Set j = atRoot k, d = dims j and n = dimension k.
+For every polynomial gate budget there is a single negligible
+error bound on the following replacement, simultaneously for
+every fixed binary secret s and every additive offset z.
+
+* Sample the fresh batch for s, add z and apply the stored
+  transcript map.
+* Sample a [random function X](../FormalProof4FHE/LWE/GSWOneCircularBinaryAuxProjection.lean)
+  independently of s and z, add z to X(s) and apply the
+  same map.
+
+The bound is on the absolute difference of acceptance
+probabilities of any randomized observer within budget.
+Every X in the support factors through d counts in [0,n].
+The i-th count is the overlap of s with the i-th sampled
+binary vector. Thus (n+1)^d is enough even when the
+auxiliary modulus is much larger than n.
+
+The proof compares the masks using binary LWE and absorbs
+the matrix errors in the fresh interval. It stops with the
+projected secret in the response. Further reasoning is
+needed to remove a secret-dependent offset.
 
 ### Interactive access after fixing relative words in every mask row
 

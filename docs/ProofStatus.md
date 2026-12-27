@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A count vector for each fixed secret](GSWOneCircular.md#a-count-vector-for-each-fixed-secret)
+bounds the size of a common auxiliary observation by
+counting overlaps with d binary vectors.
+
 [Interactive access after fixing relative words in every mask row](GSWOneCircular.md#interactive-access-after-fixing-relative-words-in-every-mask-row)
 varies both the mask rows and the responses within the kernel
 of the existing map that retains all relative words.
