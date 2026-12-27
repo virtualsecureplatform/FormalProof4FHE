@@ -2648,6 +2648,8 @@ import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsEnergy
 import FormalProof4FHE.LWE.GSWOneCircularAdditiveColumnsImage
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveWordsReplay
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveWordsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHintWordsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHintWordsTransfer
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17648,6 +17650,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.quartic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.original
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveWords.adaptive_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.projection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.quartic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.adaptive_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.individual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.per_view
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.of_budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.simulated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintWords.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

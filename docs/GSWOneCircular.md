@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing dense queries after all affine columns](#choosing-dense-queries-after-all-affine-columns)
+preserves the quartic depth after unrestricted access to the
+public, direct secret and diagonal columns under native binary LWE.
+
 [Quartic adaptive queries of dense response words](#quartic-adaptive-queries-of-dense-response-words)
 allows (k+1)^4 adaptive additive measurements from a library
 of up to 2^k maps, with unrestricted computation on all masks.
@@ -20315,6 +20319,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing dense queries after all affine columns
+
+[HintWords.adaptive_secure](../FormalProof4FHE/LWE/GSWOneCircularHintWordsSecurity.lean)
+uses `Hard dimension` and the actual fresh key. The polynomial
+observer can first see all columns with affine signal. These
+include the same-key public rows, the direct secret bits and
+all diagonal products, with masks and original errors. Each
+such first observation may select a different library of up
+to 2^k additive maps. With all remaining masks available, the
+observer may then use (k+1)^4 adaptive queries to this library.
+The condition is imposed on the acceptance probabilities of
+`NativeAux.afterAffine` at each first view.
+
+Theorem `original` allows the more general square bound of
+AdaptiveWords. For a library with at most 2^e maps it suffices
+that the depth d satisfy
+
+    (e + k + 1)d + 1 + g + 2k ≤ n,
+
+where g = NativeAux.bits k. Theorem `projection` proves that
+g + 2k + 1 ≤ (k+1)^4 eventually. This is enough for e = k
+and d = (k+1)^4 together.
+
+[The transfer](../FormalProof4FHE/LWE/GSWOneCircularHintWordsTransfer.lean)
+compresses the first batch to a choice among 2^g views in the
+proof. Sum the squared conditional gaps over all secrets for
+each fixed second test, then pay for those views once before
+taking a square root. The reduction keeps the full masks and
+genuine errors of the second batch. It leaves the general
+polynomial observer unrestricted in size degree but limits
+how it can use the remaining quadratic responses.
 
 ### Quartic adaptive queries of dense response words
 

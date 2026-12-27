@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing dense queries after all affine columns](GSWOneCircular.md#choosing-dense-queries-after-all-affine-columns)
+charges the first observation once and retains a library of
+up to 2^k measurements at the full quartic depth.
+
 [Quartic adaptive queries of dense response words](GSWOneCircular.md#quartic-adaptive-queries-of-dense-response-words)
 extends the statistical quartic-depth bound from individual
 coordinates to arbitrary adaptive additive measurements.
