@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Transferring difference bounds through the stored key](#transferring-difference-bounds-through-the-stored-key)
+takes difference bounds on the observer with the mask
+fixed and averages them through the GSW experiment.
+
 [A certificate using free data and a few extra pairs](#a-certificate-using-free-data-and-a-few-extra-pairs)
 bounds repeated differences when each input has a
 small fractional certificate after the free data.
@@ -20770,6 +20774,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Transferring difference bounds through the stored key
+
+[StoredDifferences.transfer](../FormalProof4FHE/LWE/GSWOneCircularStoredDifferencesMasks.lean)
+averages the bound on repeated differences over the
+actual masks, the sampled noise, and the secret.
+The difference operator removes the zero experiment
+after one step. The estimate `finite` handles mixtures
+of bounded functions with fractional certificates.
+The uniform approximation error for each mask may
+vary as long as its mean is small.
+
+[StoredDifferences.security](../FormalProof4FHE/LWE/GSWOneCircularStoredDifferencesSums.lean)
+gives the signed sum theorem on the observer of the
+original fresh GSW key under Hard d. For each mask
+choose a separate signed sum with the pair count
+of `BlockChance` in each term. Each term can use
+all data invariant under changes to the other pairs.
+The mean over masks of the pointwise absolute mass
+bound must be polynomial and the mean over masks of
+the uniform approximation error negligible. Only
+the stored observer needs an efficient implementation.
 
 ### A certificate using free data and a few extra pairs
 

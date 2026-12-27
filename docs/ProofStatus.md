@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Transferring difference bounds through the stored key](GSWOneCircular.md#transferring-difference-bounds-through-the-stored-key)
+applies the fresh comparison to signed sums whose
+pair sets and error allowances can depend on the mask.
+
 [A certificate using free data and a few extra pairs](GSWOneCircular.md#a-certificate-using-free-data-and-a-few-extra-pairs)
 converts a bound on the total pair weight of each
 certificate into negligible repeated differences.
