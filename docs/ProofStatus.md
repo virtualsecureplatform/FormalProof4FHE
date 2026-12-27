@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Conditional response ranks with a same-secret hint](GSWOneCircular.md#conditional-response-ranks-with-a-same-secret-hint)
+combines the statistical profile estimate with binary LWE for
+a genuine same-secret observation before the quadratic columns.
+
 [A statistical bound at both fresh phases](GSWOneCircular.md#a-statistical-bound-at-both-fresh-phases)
 bounds the exact full advantage at its two target shifts by
 mean real rank after averaging all masks and fresh errors.

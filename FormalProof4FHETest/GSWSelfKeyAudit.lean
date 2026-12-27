@@ -2636,6 +2636,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRowAveragesEnergy
 import FormalProof4FHE.LWE.GSWOneCircularRowAveragesProfile
 import FormalProof4FHE.LWE.GSWOneCircularRowShiftRankEstimate
 import FormalProof4FHE.LWE.GSWOneCircularRowShiftRankSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHintProfileBudget
+import FormalProof4FHE.LWE.GSWOneCircularHintProfileEstimate
+import FormalProof4FHE.LWE.GSWOneCircularHintProfileSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17540,6 +17543,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.per_key
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowShiftRank.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.of_pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.of_branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.simulated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.rank_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.energy_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.selected_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.messages
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.auxiliary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.per_view
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.per_profile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintProfile.full_rate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

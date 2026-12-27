@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditional response ranks with a same-secret hint](#conditional-response-ranks-with-a-same-secret-hint)
+allows the entire affine part of the existing key to select a
+test of the quadratic part and measures conditional phase ranks.
+
 [A statistical bound at both fresh phases](#a-statistical-bound-at-both-fresh-phases)
 bounds the squared advantage by the mean translation rank
 of the noise-averaged phase profiles divided by 2^n.
@@ -20295,6 +20299,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditional response ranks with a same-secret hint
+
+[HintProfile.original](../FormalProof4FHE/LWE/GSWOneCircularHintProfileSecurity.lean)
+uses native binary LWE. Allow the observer to inspect the
+entire affine part of the stored key, including the same-key
+public samples. With that part fixed, `NativeAux.afterAffine`
+feeds an independent batch under the same secret into the
+remaining positions in the original order. Measure the real
+translation rank of each resulting conditional phase profile
+as in RowShiftRank.
+
+Put g = NativeAux.bits k. Either condition suffices for a
+polynomial observer.
+
+* Theorem `per_profile` allows rank up to 2^(n−g−2k) at
+  every first observation and secret.
+* Theorem `per_view` allows the mean rank over secrets to
+  be at most 2^(n−2g−2k) at each first observation.
+
+Both exponents are n − o(n). The more general
+[budget](../FormalProof4FHE/LWE/GSWOneCircularHintProfileBudget.lean)
+only tests assignments of first observations made using a
+hint with at most 2^g values. For an arbitrary hint with L
+values, the [finite estimate](../FormalProof4FHE/LWE/GSWOneCircularHintProfileEstimate.lean)
+bounds the square of the mean absolute gap by L times the
+mean of the selected ranks divided by 2^n. Compression
+of the first batch gives the required hint. The second
+batch retains its full masks and original errors throughout
+this statistical estimate.
 
 ### A statistical bound at both fresh phases
 
