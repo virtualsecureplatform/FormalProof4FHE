@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A summary of several mask bits per row](GSWOneCircular.md#a-summary-of-several-mask-bits-per-row)
+gives a finite estimate for jointly summarized digits
+with an explicit bound on the required savings.
+
 [Summarizing actual bits across a mask column](GSWOneCircular.md#summarizing-actual-bits-across-a-mask-column)
 uses rank, communication, or a summary of the actual
 mask bits across a column at each affected position.

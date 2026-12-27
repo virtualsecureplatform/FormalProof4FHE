@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A summary of several mask bits per row](#a-summary-of-several-mask-bits-per-row)
+bounds the correlation of a summary of a whole window
+with any bounded test that changes sign under a shift
+by half the window modulus.
+
 [Summarizing actual bits across a mask column](#summarizing-actual-bits-across-a-mask-column)
 allows every input bit to affect the decision. For each
 relevant position the vector across the mask rows can be
@@ -20672,6 +20677,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A summary of several mask bits per row
+
+[CarryWindow.compressed](../FormalProof4FHE/LWE/GSWOneCircularCarryWindowSummary.lean)
+is a finite estimate. Let x be n independent uniform
+words of g+1 bits, and s an independent uniform binary
+vector. Write v for their dot product modulo 2^(g+1).
+A summary maps x to one of L classes. For each s and
+class take a function f of v with absolute value at most
+one and f(v+2^g) = -f(v). Average f over x, take the
+absolute value and then average over s. The result is
+at most 2^(-t) provided the following inequality holds.
+
+    r = g + 1 + 2t
+    K = 4^g (2r + 1)
+    L (n 2^(g+1) + 1)^K 2^r ≤ 2^((g+1)n)
+
+The same file gives an integer bit bound in
+`bits_fit`. Empty classes and uneven class sizes are
+allowed. No independence of the digits given the
+summary is needed.
+
+[CarryWindow.weighted](../FormalProof4FHE/LWE/GSWOneCircularCarryWindowContraction.lean)
+uses a path to the half turn to bound the contraction
+of each nonzero increment. The increments can differ
+from row to row.
+[CarryWindow.total_sq](../FormalProof4FHE/LWE/GSWOneCircularCarryWindowCounts.lean)
+uses the contraction on pairs differing in at least K
+rows and counts the other pairs directly. Connecting
+this estimate to a GSW column also requires a change of
+variables that keeps the bits outside the window fixed.
 
 ### Summarizing actual bits across a mask column
 

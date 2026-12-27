@@ -2812,6 +2812,9 @@ import FormalProof4FHE.LWE.GSWOneCircularShiftBoundsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBitPlaneAverage
 import FormalProof4FHE.LWE.GSWOneCircularBitPlaneComparison
 import FormalProof4FHE.LWE.GSWOneCircularBitPlaneSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCarryWindowContraction
+import FormalProof4FHE.LWE.GSWOneCircularCarryWindowCounts
+import FormalProof4FHE.LWE.GSWOneCircularCarryWindowSummary
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19256,6 +19259,46 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.low_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.summary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BitPlane.interactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.kernel_anti
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.kernel_abs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.rest_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.rest_toggle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.nn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.translated_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.walk
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.anti_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.base_ge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.base_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.kernel_norm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.raw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.far
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.bias_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.written
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.ball
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.row_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.dual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.signed_anti
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.energy_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.total_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.part_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.distribute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.normalize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.compressed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryWindow.bits_fit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
