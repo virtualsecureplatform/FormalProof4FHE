@@ -22,6 +22,11 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Complete top levels with few omitted response bits](GSWOneCircular.md#complete-top-levels-with-few-omitted-response-bits)
+keeps increasingly many top levels and all but a
+subpolynomial number of raw response bits in the same
+interval-noise game.
+
 [Local parity tables in a complete GSW key](GSWOneCircular.md#local-parity-tables-in-a-complete-gsw-key)
 allows the affine comparison to use a parity table
 confined to a small block of the original secret.

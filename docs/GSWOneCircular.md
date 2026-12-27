@@ -26,6 +26,11 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Complete top levels with few omitted response bits](#complete-top-levels-with-few-omitted-response-bits)
+allows all masks, all but a subpolynomial number of
+actual response bits, and a growing number of complete
+top levels simultaneously.
+
 [Local parity tables in a complete GSW key](#local-parity-tables-in-a-complete-gsw-key)
 separates the size of the chosen secret block from
 the number of levels handled by a parity table.
@@ -20698,6 +20703,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Complete top levels with few omitted response bits
+
+[LocalLevels.raw_family](../FormalProof4FHE/LWE/GSWOneCircularLocalLevelsSecurity.lean)
+uses `Hard dimension` and the reusable `IntervalCover.noise`.
+There is a nondecreasing a(k) tending to infinity and a
+block size m(k) growing more slowly than any fixed
+positive power of k. These sequences work simultaneously
+for every polynomial gate budget. Choose any block of m
+secret positions. Let W denote the modulus width and
+h = (⌊log₂ k⌋+1)². Only the following raw bits need be
+omitted, with zero-based numbering.
+
+* Choose distinct i and j in the block.
+* In the product column for (i,j) at level d ≥ W−h,
+  omit response positions t satisfying d+a+1 ≤ t < W.
+
+There are at most (mh)² such positions. For each fixed
+b their count raised to b is eventually at most k.
+Every mask bit and every public response is available.
+So are all responses at the top a+1 gadget levels and
+all responses outside the indicated pairs. The family
+is existential. For fixed reduction depth and fixed
+level count, `explicit` gives a separate comparison.
+
+[LocalLevels.inside](../FormalProof4FHE/LWE/GSWOneCircularLocalLevelsProducts.lean)
+gives the exact correction. Its value agrees in the two
+orientations of a pair and scales by a power of two
+between levels.
+[LocalLevels.Agrees](../FormalProof4FHE/LWE/GSWOneCircularLocalLevelsComparison.lean)
+also allows the resulting differences of responses.
+The theorem `combined` includes reusable correctness
+and the degree-fourteen comparison with every input bit
+available. The signed change `gap` remains to be bounded
+for unrestricted polynomial observers.
 
 ### Local parity tables in a complete GSW key
 

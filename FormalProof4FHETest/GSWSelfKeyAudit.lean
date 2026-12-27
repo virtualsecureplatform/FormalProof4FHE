@@ -2825,6 +2825,9 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalGridComparison
 import FormalProof4FHE.LWE.GSWOneCircularIntervalGridSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLocalIntervalBounded
 import FormalProof4FHE.LWE.GSWOneCircularLocalIntervalPlacement
+import FormalProof4FHE.LWE.GSWOneCircularLocalLevelsComparison
+import FormalProof4FHE.LWE.GSWOneCircularLocalLevelsProducts
+import FormalProof4FHE.LWE.GSWOneCircularLocalLevelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -19395,6 +19398,35 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.affine
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.index_add
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalInterval.price_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.agrees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.absent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.phases
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.active_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.symmetric
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.low_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.relative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.top
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.exists_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.explicit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.count_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.bit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.raw_reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.subpoly
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LocalLevels.raw_family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
