@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A coupling to a uniform second secret](GSWOneCircular.md#a-coupling-to-a-uniform-second-secret)
+gives the exact second-secret marginal and a quantitative
+bound on conditioning the projection, even for short labels.
+
 [A full stored key with simultaneous zero openings](GSWOneCircular.md#a-full-stored-key-with-simultaneous-zero-openings)
 compares the genuine stored key with an experiment where
 every output can be opened under its source secret and also as an

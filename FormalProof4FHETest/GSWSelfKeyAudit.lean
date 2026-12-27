@@ -2577,6 +2577,7 @@ import FormalProof4FHE.LWE.GSWOneCircularProjectionFibersCount
 import FormalProof4FHE.LWE.GSWOneCircularSharedErrorsInterval
 import FormalProof4FHE.LWE.GSWOneCircularSimultaneousKeysModel
 import FormalProof4FHE.LWE.GSWOneCircularSimultaneousKeysOpenings
+import FormalProof4FHE.LWE.GSWOneCircularOppositePlantProjection
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstIsolation
@@ -17049,6 +17050,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.realize
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.realize_zero
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SimultaneousKeys.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.nonempty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.planted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.flip_plant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.full_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.measure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.hide
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OppositePlant.hide_flip
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

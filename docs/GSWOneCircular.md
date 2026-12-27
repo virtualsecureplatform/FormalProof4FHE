@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A coupling to a uniform second secret](#a-coupling-to-a-uniform-second-secret)
+bounds the cost of planting a collision with a
+uniform alternative secret whose pivot bit is opposite.
+
 [A full stored key with simultaneous zero openings](#a-full-stored-key-with-simultaneous-zero-openings)
 gives a computational model for the full fresh stored
 key in which each output has exponentially many zero openings.
@@ -20170,6 +20174,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A coupling to a uniform second secret
+
+[OppositePlant.exchange](../FormalProof4FHE/LWE/GSWOneCircularOppositePlantProjection.lean)
+shows that sampling a uniform s followed by a uniform t
+with tₚ ≠ sₚ has the same law as sampling t first and
+s second. Both secrets are exactly uniform. The projection
+`plant k s t C` fills one row of C to enforce tᵀC = sᵀC.
+
+For each fixed s and p, let a(t) have at most 2^(n−g−2k−1)
+possible labels. For any family of tests on the projection
+with values in [−1,1] indexed by these labels, `selected`
+bounds the mean over t of the absolute difference of
+the planted and uniform scores by 2⁻ᵏ. Orthogonality
+bounds the sum of squared differences for a single test
+by 2ᵍ. Restricting this sum to the opposite bit and summing
+over all labels gives the result. In particular, `hide`
+and `hide_flip` apply when one secret is fixed and the
+test is independent of the other secret.
 
 ### A full stored key with simultaneous zero openings
 
