@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[The auxiliary binary LWE game for the interval sampler](GSWOneCircular.md#the-auxiliary-binary-lwe-game-for-the-interval-sampler)
+builds the projected experiment from two batches of
+ordinary binary LWE at an explicit auxiliary dimension.
+
 [Many choices of positions for a single observer](GSWOneCircular.md#many-choices-of-positions-for-a-single-observer)
 proves the combinatorial estimate for all fixed multiples
 of the fifteenth power of the shifted parameter.

@@ -3065,6 +3065,9 @@ import FormalProof4FHE.LWE.GSWOneCircularModularProductSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreeSetCount
 import FormalProof4FHE.LWE.GSWOneCircularFreeSetProjection
 import FormalProof4FHE.LWE.GSWOneCircularFreeSetSupply
+import FormalProof4FHE.LWE.GSWOneCircularOuterLWEConditional
+import FormalProof4FHE.LWE.GSWOneCircularOuterLWEExpansion
+import FormalProof4FHE.LWE.GSWOneCircularOuterLWEProjection
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21588,6 +21591,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.through
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.ready
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.supply_of_gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.cross_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.unitScore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.uniform_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.cost_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.shift_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.loss_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.residual_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.factors
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

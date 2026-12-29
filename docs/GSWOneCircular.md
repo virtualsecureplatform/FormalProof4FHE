@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The auxiliary binary LWE game for the interval sampler](#the-auxiliary-binary-lwe-game-for-the-interval-sampler)
+derives a common projected experiment from ordinary
+binary LWE indexed by the outer parameter.
+
 [Many choices of positions for a single observer](#many-choices-of-positions-for-a-single-observer)
 counts independent sets for the mask bits read by a circuit
 and bounds how many overlap labels remain around a fixed key.
@@ -21137,6 +21141,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The auxiliary binary LWE game for the interval sampler
+
+[OuterLWE.Secure](../FormalProof4FHE/LWE/GSWOneCircularOuterLWEConditional.lean)
+allows the modulus and noise index J and dimension D
+to depend on the outer parameter k. At k the circuit
+receives 2 · count(k) ordinary samples, with a uniform
+binary secret of length D(k), modulus 2^width(J(k))
+and independent errors narrow(J(k)), or an entirely
+uniform input. Gate polynomials and negligibility use
+k. Setting J to the identity gives exactly Hard D.
+
+Use J(k) = j and D(k) = d from the preceding section.
+This changes the assumption. In particular the circuit
+bound can be superpolynomial in the auxiliary dimension.
+There is no implication here from Hard dimension to this
+instance of Secure. The finite argument tests two halves
+of a batch with a common secret, then bounds the second
+moment of the conditional acceptance gap. Thus the mean
+of absolute gaps for single batches follows from ordinary
+decisional advantage.
+
+[OuterLWE.family](../FormalProof4FHE/LWE/GSWOneCircularOuterLWEProjection.lean)
+uses that assumption for the interval sampler. For any
+fixed polynomial gate budget there is a common negligible
+bound for all Boolean circuits in the budget, all binary
+secrets s and all fixed translations z of the joint
+transcript. Compare a fixed-secret sample translated by
+z with a projected observation translated by the same z.
+At each fixed choice of projection coins this observation
+depends on s only through the d overlap counts with some
+binary matrix. The projected law is independent of z.
+
+[The expansion estimate](../FormalProof4FHE/LWE/GSWOneCircularOuterLWEExpansion.lean)
+bounds the interval translation losses by polynomials in
+k times 2⁻ʷ. This comparison makes no claim that a
+secret-dependent translation is itself hidden.
 
 ### Many choices of positions for a single observer
 
