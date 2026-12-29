@@ -287,7 +287,7 @@ theorem dispatch_state (sel : HayateRustUllbcUnitSites.Selected i)
   have family : i ∈ HayateRustSource.digestBodies := by
     rcases sel with rfl|rfl <;> decide +kernel
   exact HayateRustUllbcDigestReceiver.step_state
-    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w id)
+    (HayateRustUllbcDigestReceiver.nested system.helpers system.orders (system.hashes w)
       (system.other w id) system.cleanup fuel depth)
     family (source_mem h.ran.source) h.ran.run
 end StackRun

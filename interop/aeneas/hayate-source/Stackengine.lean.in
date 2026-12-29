@@ -207,11 +207,20 @@ structure System (G : Type) where
   safe : HayateRustUllbcGuardTail.SafeDrop cleanup
   auxiliary : HayateRustUllbcLocalLibrary.Local
   orders : HayateRustUllbcParallel.Order G
-  hashes : World → Block → HayateRustUllbcDigestSites.Digests
+  blake : Input → Digest
   other : World → Block → Handler G
 
+/-- The SHAKE wrapper and the protocol consult the same indexed world.
+    BLAKE3 has its own byte function on the alternate profile branch. -/
+def System.readHash (system : System G) (w : World) : HayateRustUllbcHashState.Read
+  | .shake => HayateOracleSetup.hash w
+  | .blake => system.blake
+
+def System.hashes (system : System G) (w : World) : HayateRustUllbcDigestSites.Digests :=
+  HayateRustUllbcHashState.service (system.readHash w)
+
 def System.support (system : System G) (w : World) (id : Block) : Handler G :=
-  HayateRustUllbcDigestSites.separate (system.hashes w id) (system.other w id)
+  HayateRustUllbcDigestSites.separate (system.hashes w) (system.other w id)
 
 def System.helpers (system : System G) :=
   HayateRustUllbcVectors.install system.auxiliary
@@ -283,6 +292,22 @@ theorem invoked (step :
   rw [step.returned.lower,SourceRun.invoked]
   exact ⟨_,_,_,_,entered,step.returned.frame.executed,
     (HayateRustUllbcStackReturn.good_iff step.returned.frame).mpr success,returned⟩
+theorem hash_reply {decl target unwind : Nat} {family : HayateRustSource.HashFamily}
+    {op : HayateRustSource.HashOp} (top : i < HayateRustSource.count)
+    (hit : raw ∈ (HayateRustSource.sourceBody i).blocks)
+    (term : raw.exit = .call inv target unwind)
+    (sel : HayateRustUllbcHashSites.raw inv.func = some (decl,family,op))
+    (moved : prepare heap inv = some (req,after)) :
+    system.engine.handler w id fuel depth i raw.number state after req =
+      (HayateRustUllbcHashState.eval (system.readHash w) after family op req.values).map
+        (fun r => (r,state)) :=
+  HayateRustUllbcHashCall.run top hit term sel moved
+
+theorem shake_reset (msg : Input) (system : System G) (w : World) :
+    Shake.reset w msg = ok (system.readHash w .shake msg,[]) ∧
+      HayateRustUllbcHashState.digest (system.readHash w .shake msg) =
+        ProofMemory.digest (HayateOracleSetup.hash w msg) :=
+  ⟨Shake.reset_eq w msg,rfl⟩
 end StackRun
 end Native
 
@@ -290,5 +315,8 @@ end Native
 #print axioms Native.StackRun.invoked
 
 #print axioms Native.StackRun.vector_reply
+
+#print axioms Native.StackRun.hash_reply
+#print axioms Native.StackRun.shake_reset
 end
 end RustMachine
