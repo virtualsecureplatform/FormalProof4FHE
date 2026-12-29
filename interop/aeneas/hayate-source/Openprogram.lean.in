@@ -1,0 +1,272 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+variable {sample : Slice U8} {ind : Vec Usize} {domain count : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustMir (events)
+open Sequential (abiSlice abi_read)
+variable {task : Routine} {pending : List Routine} {svc : Services α}
+open Sequential (Reads)
+open Borrowed (Walk Change EffectsUsing)
+open SourceHashes (contexts)
+variable {mem₂ : Memory}
+local notation "lines₀" => line w id base
+open Runtime.Packets (fieldsOf)
+open HayateRustBoolean (required)
+variable {l : Line (Item α) (Point T)} {u₀ u₁ u₂ : Point T} {tokens : List Token}
+    {startLog endLog : List Token}
+variable {exit : Visit α} {label : Slice U8} {procs : Procedures α}
+    {num width : Usize}
+open curves (tauTag)
+open HayateRustFlow (Follows)
+variable {allowed : List Nat} {degree : Usize} {regs : Local (Item α)}
+open HayateRustSource.Messages (Tag format)
+open HayateRustChannel (reply)
+variable {top : Slice tuples.Pair} {coin : Sextic} {vals : List Nat} {stamp : Tag}
+    {e₁ e₂ e₃ : Visit α} {pt cur : Vec Sextic}
+open HayateRustAtFrame (Facts)
+open HayateRustFrameResults (Post ensures)
+variable {earlier laterRecords : List (Return α)} {P : Return α → Prop}
+    {post : Post (Item α) (Point T)}
+open Sequential (Before after LocalState)
+open Borrowed (EffectsAt)
+open SourceHashes (ResultAt Stacked)
+variable {u₃ : Point T}
+variable {B O U : Type} {a₀ a₁ : Result A} {f₀ f₁ : A → Result B}
+    {step₀ step₁ : A → Result (ControlFlow A B)} {u₄ : A}
+    {io₀ io₁ : tuples.HasContext U O}
+open HayateRustMarshal (store)
+open WhirMultiProof (Raw)
+variable {params : List (V α)} {idx : Nat} {dg : Digest} {rule : Supply α}
+variable {okSite : ContextSite record.method b}
+    {oracles : Slice (tuples.Oracle Digest (V α))} {mask : Slice Bool} {columns : RawColumns}
+    {contexts₀ : Vec (Digest × Digest)} {values₀ : Vec Digest} {parameters₀ : Slice (V α)}
+variable {X Y Z E₀ E₁ : Type} {s₁ : X} {s₂ : Y}
+    {R : X → Y → Prop} {G : A → B → Prop}
+    {body₁ : X → Result (ControlFlow X A)} {body₂ : Y → Result (ControlFlow Y B)}
+    {src₁ : Result X} {src₂ : Result Y} {f : X → Result A} {g : Y → Result B}
+open HayateRustGkr (issue binder)
+variable {requests : Slice (tuples.Request Raw)} {request : tuples.Request Raw}
+    {locals : Vec (tuples.Oracle Digest (V α))} {ix : Usize}
+    {cfg₀ : tuples.Config Raw} {pair₀ : Usize × Usize} {cols : Slice (tuples.Oracle Digest (V α))}
+    {atCall : V α × V α}
+open Probe (Frontier)
+open branches (MerkleMultiProof Rows)
+variable {lvl : U8} {node : U32} {treeDepth auxPos layer row : Usize}
+    {proof₀ : MerkleMultiProof Digest} {root₀ d₀ d₁ : Digest}
+    {ids : Slice Usize} {leaves₀ : Slice Digest} {rows₀ next₀ : Rows}
+variable {nodes₀ : Probe.Table ParentInput Digest} {key₀ : ParentInput}
+    {reader₀ : Probe.Reader ParentInput Digest}
+    {prog : Probe.Query ParentInput Digest Bool}
+variable {round₀ size₀ : Usize} {sent₀ : Option opening.Data}
+    {auth₀ : opening.Hash Unit Sextic Digest} {out₀ : opening.Data}
+    {values₀' : Vec (Vec Sextic)} {hashes₀ : Vec Digest} {vec₀ : Slice Sextic}
+variable {t₀ : Probe.Table OpeningInput OpeningReply} {op₀ : OpenProgram}
+    {req₀ : OpeningInput} {reply₀ : OpeningReply} {input₀ : MultiInput}
+    {block₀ : BlockInput}
+def openingValue (v : opening.Data) : V α :=
+  details (opening.rows v.blocks) v.multiproof.aux_hashes.val
+
+theorem opening_inj : Function.Injective (openingValue (α := α)) := by
+  rintro ⟨u,⟨s⟩⟩ ⟨v,⟨t⟩⟩ h
+  obtain ⟨blocks,aux⟩ := List.cons.inj (Value.fields.inj h)
+  have blocks_inj : Function.Injective (scalars (α := α)) := array_injective scalar_inj
+  have rows_eq := List.map_injective_iff.mpr blocks_inj (Value.fields.inj blocks)
+  have val_inj : Function.Injective (fun v : Vec Sextic => v.val) :=
+    fun _ _ => Subtype.ext
+  have sets : u = v := Subtype.ext (List.map_injective_iff.mpr val_inj rows_eq)
+  have proof : s = t := Subtype.ext (roots_injective
+    (List.cons.inj (Value.fields.inj (List.cons.inj aux).1)).1)
+  rw [sets,proof]
+
+theorem optionOpening_inj : Function.Injective (optionOpening (α := α)) := by
+  rintro (_|x) (_|y) eq
+  · rfl
+  · cases eq
+  · cases eq
+  have a := (Value.variant.inj eq).2
+  rw [opening_inj (List.cons.inj a).1]
+
+def openingProgram (a : C α) : Option OpenProgram := do
+  let ctx ← read dig (a.arg 0)
+  let round ← read sizes (a.arg 1)
+  let root ← read dig (a.arg 2)
+  let depth ← read sizes (a.arg 3)
+  let size ← read sizes (a.arg 4)
+  let ids ← read indicesOf (a.arg 5)
+  let submitted ← read optionOpening (a.arg 6)
+  return checkOpen ctx round root depth size ids submitted
+
+theorem opening_program :
+    openingProgram a = some op₀ ↔ ∃ ctx round root depth size ids sent,
+      a.arg 0 = dig ctx ∧ a.arg 1 = sizes round ∧ a.arg 2 = dig root ∧
+      a.arg 3 = sizes depth ∧ a.arg 4 = sizes size ∧ a.arg 5 = indicesOf ids ∧
+      a.arg 6 = optionOpening sent ∧
+      op₀ = checkOpen ctx round root depth size ids sent := by
+  constructor
+  · intro h
+    obtain ⟨ctx,h₀,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨round,h₁,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨root,h₂,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨depth,h₃,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨size,h₄,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨ids,h₅,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨sent,h₆,eq⟩ := Option.bind_eq_some_iff.mp h
+    exact ⟨_,_,_,_,_,_,_,decoded h₀,decoded h₁,decoded h₂,decoded h₃,decoded h₄,decoded h₅,
+      decoded h₆,(Option.some.inj eq).symm⟩
+  rintro ⟨_,_,_,_,_,_,_,a₀,a₁,a₂,a₃,a₄,a₅,a₆,rfl⟩
+  rw [openingProgram,canonical digest_injective a₀,canonical sizes_inj a₁,
+    canonical digest_injective a₂,canonical sizes_inj a₃,canonical sizes_inj a₄,
+    canonical indicesOf_inj a₅,canonical optionOpening_inj a₆]
+  rfl
+def readOpen : OpeningInput → V α → Option OpeningReply
+  | .inl _, v => (read dig v).map Sum.inl
+  | .inr _, v => (read Value.flag v).map Sum.inr
+
+def openCode : RoutineCode α := fun a prior => do
+  let program ← openingProgram a
+  let Ok v ← Probe.finish program readOpen prior.dropLast | none
+  return openingValue v
+
+theorem open_result :
+    openCode a vs = some val ↔ ∃ program v, openingProgram a = some program ∧
+      val = openingValue v ∧ Probe.finish program readOpen vs.dropLast = some (Ok v) := by
+  constructor
+  · intro h
+    obtain ⟨program,read,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨out,done,eq⟩ := Option.bind_eq_some_iff.mp h
+    cases out with
+    | Ok v => exact ⟨_,_,read,(Option.some.inj eq).symm,done⟩
+    | Err _ => cases eq
+  rintro ⟨program,v,h,rfl,done⟩
+  exact Option.bind_eq_some_iff.mpr ⟨_,h,Option.bind_eq_some_iff.mpr ⟨_,done,rfl⟩⟩
+
+theorem open_available (defined : ∀ k, openedReader auth₀ k ≠ .div)
+    (ok₀ : opening.verify_ext_opening auth₀ d₀ round₀ root₀ treeDepth size₀ ids sent₀
+      ((),(),(),()) = ok (Ok out₀)) :
+    let program := checkOpen d₀ round₀ root₀ treeDepth size₀ ids sent₀
+    ∃ vs : List (V α), ∃ t, Probe.collect program readOpen vs = some t ∧
+      Probe.Supports t (openedReader auth₀) ∧ Probe.finish program readOpen vs = some (Ok out₀) := by
+  let := opening_finite
+  refine Probe.exists_replay (fun _ => opened_ready) defined ?_ ?_
+  · rintro (⟨ctx,r,i,v⟩|⟨root,depth,idx,leaves,aux⟩) reply h
+    · rw [openedReader] at h
+      obtain ⟨d,_,done⟩ := advance h
+      cases done
+      exact ⟨dig d,by rw [readOpen,read_image digest_injective];rfl⟩
+    rw [openedReader] at h
+    obtain ⟨b,_,done⟩ := advance h
+    cases done
+    exact ⟨.flag b,by rw [readOpen,read_image flag_inj];rfl⟩
+  rw [checkOpen,opened_hash]
+  exact ok₀
+end Native
+
+#print axioms Native.opening_inj
+#print axioms Native.optionOpening_inj
+#print axioms Native.opening_program
+#print axioms Native.open_result
+#print axioms Native.open_available
+end
+end RustMachine

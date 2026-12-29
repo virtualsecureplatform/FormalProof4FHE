@@ -121,10 +121,11 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
   if i = directIssue.id then some {compute := issueCode, supply := supplyIssue} else
   if i = stackedIssue.id then some {compute := issueCode, supply := supplyIssue} else
   if i = multiPath.id then some {compute := treeCode, supply := supplyTree} else
+  if i = extensionPath.id then some {compute := openCode, supply := supplyOpen} else
   none
 
 def outstanding : List Routine :=
-  [.quadratic,.evaluation,.ext,.roots,.worker,.top,
+  [.quadratic,.evaluation,.roots,.worker,.top,
     .levels,.checks,.zero]
 
 def verifierSource (machine : Machine α) (svc : Services α) :=
@@ -150,6 +151,7 @@ theorem source_coverage (machine : Machine α) (svc : Services α) :
   | closed => exact Procedures.closed procedure_table rfl rfl
   | probed => exact Procedures.probed rfl rfl
   | tree => exact Procedures.tree rfl
+  | ext => exact Procedures.ext rfl rfl
   | _ => exfalso; apply missing; decide
 
 theorem Source.Accepts.outstanding_iff
