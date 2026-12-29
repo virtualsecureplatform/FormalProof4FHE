@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A unit change in the carry between the two halves](GSWOneCircular.md#a-unit-change-in-the-carry-between-the-two-halves)
+gives an exact split into a common lower table and
+an upper table with a one-unit change in its carry.
+
 [Ordinary rounded equations for all polynomial tests](GSWOneCircular.md#ordinary-rounded-equations-for-all-polynomial-tests)
 proves the ordinary rounded law under binary LWE and
 leaves a comparison differing only by the pair term.

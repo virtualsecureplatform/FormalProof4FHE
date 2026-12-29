@@ -3026,6 +3026,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinaryError
 import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinaryGates
 import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinaryRounding
 import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinarySecurity
+import FormalProof4FHE.LWE.GSWOneCircularRoundCarryHalves
+import FormalProof4FHE.LWE.GSWOneCircularRoundCarryRepresentation
+import FormalProof4FHE.LWE.GSWOneCircularRoundCarrySecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21269,6 +21272,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.carry_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.total_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.rounded_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.first_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.packed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.unpack_pack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.rebuild
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.pack_unpack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.low_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.top_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.unpack_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.pack_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.widths
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.mask_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.body_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.joined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.plain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.equal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

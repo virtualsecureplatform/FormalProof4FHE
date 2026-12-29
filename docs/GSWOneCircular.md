@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A unit change in the carry between the two halves](#a-unit-change-in-the-carry-between-the-two-halves)
+separates a common lower table from an upper response
+that changes by a single unit on each marked pair.
+
 [Ordinary rounded equations for all polynomial tests](#ordinary-rounded-equations-for-all-polynomial-tests)
 proves pseudorandomness without the pair term and
 isolates the effect of the term in the rounded game.
@@ -21077,6 +21081,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A unit change in the carry between the two halves
+
+[RoundCarry.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularRoundCarrySecurity.lean)
+uses the same ordinary binary LWE assumption as the rounded
+comparison. Put e = ⌊√k⌋+1, r = k+1+2e, V = 2ʳ and M = 2ᵉ V.
+For each i < l draw independent uniform masks X modulo M
+and D modulo V. Compute the **integer** sum
+T = ∑ⱼ sⱼ Xⱼ using canonical representatives in [0,M).
+The observer receives both rows below for every pair.
+
+    X,   ⌊T / 2ᵉ⌋ mod V
+    D,   sᵀD + ⌊T / M⌋ − flag · sᵢsₗ  mod V
+
+The first rows coincide under both flags. The carry
+⌊T / M⌋ is at most the secret length. It uses the very
+same X and s as the first row. [The calculation](../FormalProof4FHE/LWE/GSWOneCircularRoundCarryHalves.lean)
+keeps that dependence. [Packing the words and splitting
+them again](../FormalProof4FHE/LWE/GSWOneCircularRoundCarryRepresentation.lean)
+are inverse permutations of the input bits with zero
+additional gates.
+
+For flag zero the joint observations satisfy the
+conditional pseudorandomness estimate for all polynomial
+observers. The full fresh game is equivalent to comparing
+the two flags for converted polynomial observers. The
+missing step is security of the unit changes in the upper
+rows while retaining the lower rows.
 
 ### Ordinary rounded equations for all polynomial tests
 
