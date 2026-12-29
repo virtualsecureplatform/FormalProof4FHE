@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A reserved first response for the stored observers](#a-reserved-first-response-for-the-stored-observers)
+reserves a whole short-table column and proves an
+equivalent uniform-response test for compiled stored observers.
+
 [Privacy of the table from one ordinary sample](#privacy-of-the-table-from-one-ordinary-sample)
 equates privacy of the triangular table to an
 ordinary sample against uniform after fixing a logarithmic block.
@@ -21270,6 +21274,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A reserved first response for the stored observers
+
+[OmitChallenge.full_iff](../FormalProof4FHE/LWE/GSWOneCircularOmitChallengeSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. On the
+unmodified short triangular source, hide the replacement
+of only the first response by an independent uniform word
+from every compiled stored-key observer and every block
+embedding. This is equivalent to Full. The circuit family
+and the negligible bound are quantified in the original
+index k. This criterion concerns a particular class of
+table observers. Privacy for arbitrary table observers
+would also suffice.
+
+[The new sampler](../FormalProof4FHE/LWE/GSWOneCircularOmitChallengeEstimate.lean)
+keeps the first column for the quadratic correction but
+excludes it from the seed for the random subset sums.
+Deleting one column preserves uniform masks in the seed.
+[The cost estimate](../FormalProof4FHE/LWE/GSWOneCircularOmitChallengeWires.lean)
+uses the same polynomial circuit budget and at most twice
+the old approximation loss.
+
+Every response increment now induces a public translation
+of the stored observation. Security implies invariance by
+comparison to uniform. Conversely, test both the original
+observer and the translated one against the same uniform
+pad. The triangle inequality controls the special high
+gadget increment of FirstPair, which suffices for Full.
+The actual GSW sampler and the same-key public rows stay
+unchanged. Proving the uniform-response test is open.
 
 ### Privacy of the table from one ordinary sample
 

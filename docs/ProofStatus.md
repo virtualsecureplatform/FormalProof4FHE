@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A reserved first response for the stored observers](GSWOneCircular.md#a-reserved-first-response-for-the-stored-observers)
+gives an exact security criterion for replacing one
+short-table response by a uniform word.
+
 [Privacy of the table from one ordinary sample](GSWOneCircular.md#privacy-of-the-table-from-one-ordinary-sample)
 isolates a fresh ordinary LWE sample against uniform
 in the stronger triangular game.
