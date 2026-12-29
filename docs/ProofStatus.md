@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Changing at most m²w high product responses](GSWOneCircular.md#changing-at-most-m²w-high-product-responses)
+limits the remaining all-degree interval comparison
+to at most m²w stored product responses.
+
 [Removing products on a few uniformly chosen one bits](GSWOneCircular.md#removing-products-on-a-few-uniformly-chosen-one-bits)
 reduces the all-degree interval question to restoring
 products on randomly selected active positions.

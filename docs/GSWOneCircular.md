@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing at most m²w high product responses](#changing-at-most-m²w-high-product-responses)
+localizes the remaining comparison to at most m²w
+responses at high gadget levels in the existing fresh game.
+
 [Removing products on a few uniformly chosen one bits](#removing-products-on-a-few-uniformly-chosen-one-bits)
 reduces full interval security to restoring the products
 among a small set of uniformly chosen one bits.
@@ -21161,6 +21165,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing at most m²w high product responses
+
+[ActiveProducts.full_iff](../FormalProof4FHE/LWE/GSWOneCircularActiveProductsSecurity.lean)
+retains the same assumption as ActiveSet.full_iff.
+The modified sampler is now allowed to keep all
+products except at the w highest levels, where
+w = (FreeSet.index k + 1)². It draws exactly the
+same set A. A changed raw response adds 2ˡ to the
+genuine response at the column for i, j and l.
+Both endpoints must belong to A and i ≠ j. Every
+mask and every other response stays fixed.
+
+[The support bound](../FormalProof4FHE/LWE/GSWOneCircularActiveProductsColumns.lean)
+is m²w for each draw, including the exceptional
+cases. It counts whole responses. The proof compares
+the two modified games statistically using the interval
+law on the lower levels. The normalized loss is bounded
+by a polynomial times 2⁻ʷ. The new modified key is
+indistinguishable from uniform for all polynomial stored
+observers. The comparison with the genuine key remains
+open.
 
 ### Removing products on a few uniformly chosen one bits
 

@@ -3082,6 +3082,8 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalTraceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularActiveSetExchange
 import FormalProof4FHE.LWE.GSWOneCircularActiveSetGame
 import FormalProof4FHE.LWE.GSWOneCircularActiveSetSecurity
+import FormalProof4FHE.LWE.GSWOneCircularActiveProductsColumns
+import FormalProof4FHE.LWE.GSWOneCircularActiveProductsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21719,6 +21721,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.observer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.all_degrees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.loss_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.observer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
