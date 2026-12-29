@@ -287,6 +287,7 @@ def concrete(c, rust):
             seen.add(key)
             todo.extend(targets[key])
     require(seen == set(bodies), "disconnected functions", sorted(set(bodies) - seen))
+    modules.ullbc_coercions = ullbc.layouts(c, modules)
     modules.external = foreign.inventory(c, rust, modules, source)
     calls = dispatch.projected(c, modules, instances)
     modules.support = support.inventory(c, modules, instances, calls)

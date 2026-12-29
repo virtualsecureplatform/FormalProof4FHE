@@ -35,6 +35,51 @@ class Reader(unittest.TestCase):
         for n in ["-1", "+7", "05", " 1", 1, 1.5, True, "２"]:
             self.assertRaises(ValueError, ir.literal, literal(n))
 
+    def test_copy_layout(self):
+        def adt(n):
+            return {"Adt": {"id": {"Adt": n}, "generics": {"regions": [], "types": []}}}
+        src, dst = {"Deduplicated": 24}, {"Deduplicated": 25}
+        types = [{"def_id": i, "kind": "same"} for i in range(2)]
+        c = SimpleNamespace(types=types, resolve=lambda t: adt(t["Deduplicated"] - 24))
+        self.assertEqual(ir.copy_layout(c, src, dst), (24, 25, 0, 1))
+        types[1]["kind"] = "changed"
+        self.assertRaisesRegex(ValueError, "different copy layouts", ir.copy_layout, c, src, dst)
+
+    def test_unsize(self):
+        src, dst = {"Deduplicated": 24}, {"Deduplicated": 25}
+        elem = {"Literal": {"UInt": "U32"}}
+        array = {"Array": [elem, literal("5")]}
+        view = {"Slice": elem}
+        refs = {24: {"Ref": ["a", array, "Shared"]}, 25: {"Ref": ["b", view, "Shared"]},
+                26: {"Ref": ["c", view, "Shared"]}}
+        c = SimpleNamespace(resolve=lambda t: refs[t["Deduplicated"]] if "Deduplicated" in t else t)
+        md = {"Length": literal("5")}
+        spec = [src, {"Deduplicated": 26}, md]
+        ir.unsize(c, spec, src, dst)
+        md["Length"] = literal("6")
+        self.assertRaises(ValueError, ir.unsize, c, spec, src, dst)
+        md["Length"] = literal("5")
+        view["Slice"] = {"Literal": {"UInt": "U8"}}
+        self.assertRaises(ValueError, ir.unsize, c, spec, src, dst)
+        view["Slice"] = elem
+        refs[24]["Ref"][2] = "Mut"
+        self.assertRaises(ValueError, ir.unsize, c, spec, src, dst)
+
+    def test_pointer_cast(self):
+        src = {"Deduplicated": 24}
+        dst = {"Deduplicated": 25}
+        types = {24: "core::ptr::non_null::NonNull", 26: "core::mem::maybe_uninit::MaybeUninit"}
+        raw = {"RawPtr": [{"Deduplicated": 26}, "Shared"]}
+        c = SimpleNamespace(ty_name=lambda t: types[t["Deduplicated"]], resolve=lambda _: raw)
+        term = {"UnaryOp": [{"Cast": {"Transmute": [src, dst]}}, {"Copy": slot(4)}]}
+        ir.pointer_cast(c, slot(2, 25), term)
+        self.assertRaises(ValueError, ir.pointer_cast, c, slot(2, 24), term)
+        raw["RawPtr"][1] = "Mut"
+        self.assertRaises(ValueError, ir.pointer_cast, c, slot(2, 25), term)
+        raw["RawPtr"][1] = "Shared"
+        types[24] = "anything_else"
+        self.assertRaises(ValueError, ir.pointer_cast, c, slot(2, 25), term)
+
     def test_assign(self):
         rhs = {"BinaryOp": [{"Add": "Wrap"}, {"Move": slot(3)}, {"Const": literal("7")}]}
         self.assertEqual(ir.step({"kind": {"Assign": [slot(1), rhs]}}),

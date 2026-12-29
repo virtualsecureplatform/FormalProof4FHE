@@ -8,6 +8,7 @@ the site labels separately. Region arguments and spans are omitted.
 import json
 
 from . import mir
+from .foreign import type_key
 from .project import local, path, reachable, require
 
 
@@ -264,6 +265,25 @@ def end(c, term):
     return f".call {inv} {cont}"
 
 
+def pointer_cast(c, lhs, rhs):
+    """Recognize only the pointer-preserving box initialization casts."""
+    if "UnaryOp" not in rhs:
+        return
+    op, arg = rhs["UnaryOp"]
+    spec = op.get("Cast", {}) if isinstance(op, dict) else {}
+    if "Transmute" not in spec:
+        return
+    src, dst = spec["Transmute"]
+    mode, val = single(arg)
+    require(mode == "Copy" and ty(val["ty"]) == ty(src) and ty(lhs["ty"]) == ty(dst),
+            "transmute operand types")
+    ptr = c.resolve(dst)
+    require(c.ty_name(src) == "core::ptr::non_null::NonNull" and
+            set(ptr) == {"RawPtr"} and ptr["RawPtr"][1] == "Shared" and
+            c.ty_name(ptr["RawPtr"][0]) == "core::mem::maybe_uninit::MaybeUninit",
+            "unsupported pointer conversion", src, dst)
+
+
 def block(c, f, j):
     bb = f.blocks[j]
     lines = ",".join(map(step, bb["statements"]))
@@ -386,4 +406,70 @@ def generate(modules, parts):
         lines.extend(f"  | {i} => exact {key}.{proof}" for i, key in enumerate(keys))
         lines.extend([f"  | _+{len(keys)} => exact v16.{proof}", ""])
     files["Ullbc"] = module(["Blocks", *files], lines)
+    files["UllbcCoercions"] = modules.ullbc_coercions
     return files
+
+
+def adt_id(c, t):
+    tag, data = single(c.resolve(t))
+    require(tag == "Adt" and set(data["id"]) == {"Adt"}, "incompatible copy", t)
+    return data["id"]["Adt"]
+
+
+def copy_layout(c, src, dst):
+    """Return an explicit retagging only for identical Charon declarations."""
+    if ty(src) == ty(dst) or type_key(c, src) == type_key(c, dst):
+        return None
+    a, b = adt_id(c, src), adt_id(c, dst)
+    left, right = c.types[a], c.types[b]
+    require(a != b and left["def_id"] == a and right["def_id"] == b and
+            {**left, "def_id": b} == right and
+            type_key(c, c.resolve(src)["Adt"]["generics"]) ==
+            type_key(c, c.resolve(dst)["Adt"]["generics"]),
+            "different copy layouts", a, b)
+    return int(ty(src)), int(ty(dst)), a, b
+
+
+def unsize(c, spec, src, dst):
+    before, after, md = spec
+    require(ty(before) == ty(src) and type_key(c, after) == type_key(c, dst),
+            "unsize operand types")
+    _, array, kind = c.resolve(before)["Ref"]
+    _, view, target_kind = c.resolve(after)["Ref"]
+    element, length = c.resolve(array)["Array"]
+    target = c.resolve(view)["Slice"]
+    require(kind == target_kind and type_key(c, element) == type_key(c, target) and
+            natural(length) == natural(md["Length"]), "unsize layout", spec)
+
+
+def layouts(c, modules):
+    aliases, pointers = set(), set()
+    for group in modules.values():
+        for f, *_ in group:
+            for j in reachable(f):
+                for st in f.blocks[j]["statements"]:
+                    if "Assign" not in st["kind"]:
+                        continue
+                    lhs, rhs = st["kind"]["Assign"]
+                    if "Use" in rhs:
+                        _, arg = single(rhs["Use"][0])
+                        layout = copy_layout(c, arg["ty"], lhs["ty"])
+                        if layout is not None:
+                            aliases.add(layout)
+                    if "UnaryOp" in rhs:
+                        op, operand0 = rhs["UnaryOp"]
+                        _, arg = single(operand0)
+                        tag, cast0 = single(op["Cast"])
+                        if tag == "Unsize":
+                            unsize(c, cast0, arg["ty"], lhs["ty"])
+                        elif tag == "Transmute":
+                            pointer_cast(c, lhs, rhs)
+                            pointers.add((int(ty(arg["ty"])), int(ty(lhs["ty"]))))
+    return module([], [
+        "def equivalentDecls : Nat → Nat → Option (Nat × Nat)",
+        *(f"  | {src},{dst} => some ({a},{b})" for src, dst, a, b in sorted(aliases)),
+        "  | _,_ => none", "",
+        "def boxPointer : Nat → Nat → Bool",
+        *(f"  | {src},{dst} => true" for src, dst in sorted(pointers)),
+        "  | _,_ => false",
+    ])
