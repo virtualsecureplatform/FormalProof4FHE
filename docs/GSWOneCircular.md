@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An exact Walsh identity on the full stored key](#an-exact-walsh-identity-on-the-full-stored-key)
+proves an exact identity for arbitrary noise
+on the full real and zero distributions.
+
 [Security from the rank of the signed subset responses](#security-from-the-rank-of-the-signed-subset-responses)
 bounds stored advantage by mean squared error and
 the fraction of missing rank across all row subsets.
@@ -21734,6 +21738,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An exact Walsh identity on the full stored key
+
+[StoredShuffle.identity](../FormalProof4FHE/LWE/GSWOneCircularStoredShuffleIdentity.lean)
+uses the actual full length N secret and all stored
+columns. Let Δ be real acceptance minus zero acceptance
+for a fixed stored observer. Use one uniform mask A
+and two raw tables with this mask and the same fixed
+secret s. One has the genuine signal, the other has
+zero signal. At this stage there are no errors.
+The public matrix evaluates a signed combination of
+two tests at this table pair and a subset x.
+Its mean over A is exactly
+
+    Δ (−1)^(sum of the bits of s on x).
+
+The matrix is a tool in the proof. The observer in
+the security game still sees only one fresh key.
+
+[The public permutation](../FormalProof4FHE/LWE/GSWOneCircularStoredShuffleChange.lean)
+changes s to s XOR r before sampling errors. For every
+linear or product column it reflects the sign when
+needed and translates the mask and response to restore
+the signal. This includes repeated indices and retains
+the public rows. Applying the actual noise after this
+change works for every fresh error law, even without
+sign symmetry. Averaging over r gives the respective
+stored score at each fixed s. The ideal scores agree.
+TableParity.centred then yields the displayed formula
+without a computational premise or asymptotic cost.
 
 ### Security from the rank of the signed subset responses
 

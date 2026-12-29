@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An exact Walsh identity on the full stored key](GSWOneCircular.md#an-exact-walsh-identity-on-the-full-stored-key)
+removes the approximation loss in the Walsh
+identity by permuting the full secret before adding noise.
+
 [Security from the rank of the signed subset responses](GSWOneCircular.md#security-from-the-rank-of-the-signed-subset-responses)
 allows a common matrix approximation missing
 only an inverse polynomial fraction of the rank.
