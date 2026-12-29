@@ -62,6 +62,8 @@ def obligations(c, f, sites):
     gates, clean, bad = {}, set(), set()
     for b in reachable(f):
         term = terminator(f, b)
+        if b in sites and sites[b][2] in ("mir::version", "mir::dimension"):
+            bad.add(term["Switch"]["targets"]["If"][0])
         if "Call" not in term:
             continue
         edge = term["Call"]

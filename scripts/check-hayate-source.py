@@ -376,7 +376,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardTail",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardCalls",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardBack",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardRun"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardRun",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardLocal",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardCompare",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGuardEvent"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
