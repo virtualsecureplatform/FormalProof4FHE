@@ -3059,6 +3059,8 @@ import FormalProof4FHE.LWE.GSWOneCircularScaledProductCorrection
 import FormalProof4FHE.LWE.GSWOneCircularScaledProductSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactColumnsCorrection
 import FormalProof4FHE.LWE.GSWOneCircularExactColumnsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21519,6 +21521,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.feasible
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.advice_runs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.majority
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.separates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.most
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.inhabited
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.display
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.size_of_keys
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.at_three
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.at_five
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.all_five
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactProjection.all_three
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

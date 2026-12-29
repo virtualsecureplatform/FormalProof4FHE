@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Five exact responses with no ambiguity about the inner key](#five-exact-responses-with-no-ambiguity-about-the-inner-key)
+conditions the error estimate on injectivity for
+every selection of five exact responses.
+
 [Exact inner products in the ordinary input](#exact-inner-products-in-the-ordinary-input)
 allows any fixed number of responses to be made
 exact before the correction is selected.
@@ -21125,6 +21129,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Five exact responses with no ambiguity about the inner key
+
+[ExactProjection.menu](../FormalProof4FHE/LWE/GSWOneCircularExactProjectionSecurity.lean)
+uses `Hard twoWidths`. Write w = (j+1)² for j = atRoot k,
+p = 2ʷ and d = 2w. Condition the ordinary input on
+the following property of its mask table. For every
+choice of five distinct columns, the five exact
+inner products separate all d-bit strings. Let the
+correction circuit receive the true inner products at
+any such positions, even when selected after seeing
+the secret and all input coins. The expected absolute
+difference of the resulting score from the uniform
+stored score is still negligible. Conditioning on
+the mask property costs at most a factor of two
+eventually. The stored observer sees the usual
+compiler output.
+
+[The separation proof](../FormalProof4FHE/LWE/GSWOneCircularExactProjectionSeparation.lean)
+uses two-universality of the binary subset sum.
+For c distinct positions, the probability of a tie
+at a fixed binary string is at most 2ᵈ/pᶜ. For any
+tie between distinct strings it is at most 2²ᵈ/pᶜ.
+The first estimate at c = 3 and the second at c = 5
+are both 1/p. Theorems `all_three` and `all_five`
+give negligible failure probability even after
+summing over all choices of positions.
+
+This supplies security of the correction calculation
+with statistically separating inputs. The circuit
+bound remains essential. There is no estimate here
+for the fixed self-key product phase itself.
 
 ### Exact inner products in the ordinary input
 

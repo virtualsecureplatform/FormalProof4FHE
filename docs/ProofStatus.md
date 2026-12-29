@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Five exact responses with no ambiguity about the inner key](GSWOneCircular.md#five-exact-responses-with-no-ambiguity-about-the-inner-key)
+conditions on simultaneous injectivity of the
+five-response projections used for the corrections.
+
 [Exact inner products in the ordinary input](GSWOneCircular.md#exact-inner-products-in-the-ordinary-input)
 permits a fixed number of exact inner products
 in the calculation of the quadratic correction.
