@@ -871,6 +871,42 @@ reverse theorem requires validation. Applying it to a Rust execution
 requires the argument layout, library calls and drop glue, marshalling
 of protocol values, callback ordering and visible replies to follow
 the model. The compiler and extraction boundary also remains.
+
+### The public Rust entry points
+
+`Native.PublicRun.invokeEntry` starts from a typed submission and
+executes the raw public caller. The four prepared methods can be
+entered directly or through the four example wrappers.
+`HayateRustUllbcEntry.returned` computes their return condition on
+the release bodies. The wrapper passes the three objects read from
+memory to its prepared method. A prepared method passes the profile,
+verifier key, statement and proof to the declaration for its version.
+The direct method uses two blocks, the other three use five on an
+accepting path, and each optional wrapper uses two more.
+
+`PublicRun.invoke_iff` characterizes the result at arbitrary block
+budgets. It requires sufficient blocks, an in-range statement and
+one successful `RawRun.call` on those four verifier arguments.
+`PublicRun.gate_window_iff` relates the count test to the extracted
+Aeneas function. The only successful result is Rust's `Ok(())`.
+`PublicRun.simulated` constructs the actions, arguments, register
+updates and control edges of the outer frames from that result.
+It needs no validation record for a wrapper or prepared method.
+
+`PublicRun.Accepted` adds initialization by the extracted constructor.
+`PublicRun.Accepted.verifier` recovers the inner heap return and
+`.calls` recovers the charged requests. `PublicRun.any_return`
+and `.pq128` cover all public layouts together for each platform
+and selector, with the resource limits below.
+
+The inner call is a relational interpretation of the verifier
+declaration. It checks the forwarded memory values against the
+public encoding and uses the original typed arguments for the
+inner execution. The verifier library has its own frame layouts
+and still requires validated replies. The public proof does not
+establish that a Rust deserializer or a library layout implements
+the encoding. The argument starts with typed proof objects.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
