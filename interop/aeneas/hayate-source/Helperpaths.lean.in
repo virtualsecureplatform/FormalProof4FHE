@@ -1,0 +1,139 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Direct
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open HayateRustWhirProfile (Roles Role Main safe)
+open HayateRustAtFrame (Facts)
+open Weights (fixed)
+open Indexed (enabled permitted split_calls)
+open HayateRustExternalSites (localMarker Resolved resolved)
+open HayateRustSource.External (Declaration atBlock)
+variable {e : Visit α} {item : Return α} {code : Code α} {decl : Declaration}
+open HayateRustSource.Support (Node Route graph roots)
+open HayateRustSupportCoverage (Reaches Suitable)
+variable {route : Route} {node : Node}
+/-- Local helper edges are disjoint from the dispatch sets used by
+    the ordinary machine, including at arbitrary callback depth. -/
+theorem helper_silent (top : i < 183) (site : route ∈ HayateRustSource.Support.roots i)
+    (path : Reaches route node) : silent node.symbol := by
+  have away := (HayateRustSupportCoverage.safe top site path).1
+  simp only [HayateRustSupportGraph.reserved,List.mem_cons,List.not_mem_nil,
+    or_false,not_or] at away
+  simp only [silent,Unlogged.interactive,Unlogged.sponge,List.contains_cons,
+    Bool.or_eq_false_iff,beq_eq_false_iff_ne,List.contains_nil]
+  tauto
+theorem helper_unchanged (top : i < 183) (site : route ∈ HayateRustSource.Support.roots i)
+    (path : Reaches route node)
+    (run : Ordinary.Primitive w id node.symbol c mem slot left dst mem' right) :
+    dst = c ∧ mem' = mem ∧ right = left ∧ Ordinary.Arithmetic node.symbol c :=
+  quiet_result (helper_silent top site path) run
+theorem helper_never_method (top : i < 183) (site : route ∈ HayateRustSource.Support.roots i)
+    (path : Reaches route node) :
+    ¬ Method w id c node.symbol left dst right ∧
+      ¬ Hash w c mem j k node.symbol dst mem' := by
+  have off := helper_silent top site path
+  exact ⟨fun h => Bool.noConfusion (off.1.symm.trans h.names.1),
+    fun h => Bool.noConfusion (off.2.symm.trans h.names)⟩
+end Direct
+end Native
+
+#print axioms Native.Direct.helper_silent
+#print axioms Native.Direct.helper_unchanged
+#print axioms Native.Direct.helper_never_method
+end
+end RustMachine
