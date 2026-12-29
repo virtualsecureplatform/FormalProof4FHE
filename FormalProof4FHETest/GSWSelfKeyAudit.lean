@@ -3394,6 +3394,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairSupplyLoad
 import FormalProof4FHE.LWE.GSWOneCircularPairSupplySecurity
 import FormalProof4FHE.LWE.GSWOneCircularCellBalancePair
 import FormalProof4FHE.LWE.GSWOneCircularCellBalanceSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersGrid
+import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersMean
+import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24973,6 +24976,32 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.choose_endpoint
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.approximation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.fiber
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.margin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.anchored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.locate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.needed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.necessary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.exact_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

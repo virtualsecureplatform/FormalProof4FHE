@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One omitted mask coordinate per term after a change of variables](#one-omitted-mask-coordinate-per-term-after-a-change-of-variables)
+gives a mean criterion on pairs and permits
+signed sums with a different omission in each term.
+
 [Choosing the mask endpoint after seeing the other fields](#choosing-the-mask-endpoint-after-seeing-the-other-fields)
 compares two averages over opposite mask shifts
 at the endpoints of an ordered pair.
@@ -21758,6 +21762,51 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One omitted mask coordinate per term after a change of variables
+
+[MaskCylinders.full_iff](../FormalProof4FHE/LWE/GSWOneCircularMaskCylindersSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+For a stored observer let fₛ(v) be the acceptance probability
+given secret s on the fresh interval key with v added to the
+responses. Write uᵢⱼ for the 2^t shifts at every level
+t ≥ W−w of the ordered product pair i,j. The condition
+[Mean](../FormalProof4FHE/LWE/GSWOneCircularMaskCylindersMean.lean)
+uses a common negligible bound on
+
+    Eₛ 1[sᵢ = sⱼ = 1] |fₛ(v + uᵢⱼ) − fₛ(v)|
+
+for every public v and all distinct i,j outside a set B of
+ordered pairs with |B| m² ≤ K^10. B can depend on the observer
+and parameter. Necessity even allows B empty by the second
+moment bound. Sufficiency adds the conditional differences
+at the pairs of a single selected set, then uses disjoint
+sets of secret positions. This remains a criterion for
+unrestricted security.
+
+[MaskCylinders.family](../FormalProof4FHE/LWE/GSWOneCircularMaskCylindersSecurity.lean)
+proves security when the following requirement holds for
+each nonexceptional pair. Put v = uᵢⱼ/2 by halving each
+power of two and choose an endpoint p. From every fixed
+raw input vary z over all N-tuples of words. Change the masks
+by the outer product of z − 2(∑ zₜ)eₚ with v and leave the
+responses fixed. Require acceptance as a function of z to be
+a sum of real functions each omitting at least one coordinate.
+All other N−1 coordinates may be used. The terms need no
+gate or magnitude bound. They can depend on the fixed input.
+Theorem approximate permits a negligible uniform error.
+A third choice adds z times v to the masks and 2(∑ zₜ)v to
+the responses.
+
+[MaskCylinders.fiber](../FormalProof4FHE/LWE/GSWOneCircularMaskCylindersGrid.lean)
+takes a separate translation for each summand inside the
+average. With sₚ = 1, a step along coordinate t changes the
+phase by (2−sₜ)v. One or two steps therefore produce uᵢⱼ.
+Each term has the same mean at the two phases. Comparing
+acceptance to the sum at both phases costs twice the
+approximation error, independently of the term count.
+The result retains the full stored view and reusable
+correctness.
 
 ### Choosing the mask endpoint after seeing the other fields
 
