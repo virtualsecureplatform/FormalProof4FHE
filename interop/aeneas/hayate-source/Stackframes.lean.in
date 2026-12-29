@@ -260,7 +260,8 @@ def groups (enc : Encoding α) (api : Platform α) (ctx : Context α)
 def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
     (heap : Heap) (op : Operands) : Option (C α) :=
   let packet :=
-    if ctx.method = tablePaths.id ∨ ctx.method = tableCallback.id then some (blank α)
+    if ctx.method = tablePaths.id ∨ ctx.method = tableCallback.id ∨
+        ctx.method = tableWorker.id then some (blank α)
     else api.marshal ctx heap op
   let normal := packet.map (stamp enc ctx heap op)
   match op with

@@ -230,9 +230,9 @@ open HayateRustUllbcUnitFrames (IsUnit)
 open HayateRustUllbcDriver (block)
 /-- The callback does not handle or replace the group result.
     Carry this fact at the first block, with its entry heap. -/
-structure CallbackEntry (meaning : Interpretation α G) (h : Handler G) (dis : Dispose)
+structure CallbackEntry (h : Handler G) (dis : Dispose)
     (a : C α) (heap : Heap) (state : G) : Prop where
-  input : ∃ host xs, WorkerInput meaning a host xs ∧
+  input : ∃ host xs, WorkerInput a host xs ∧
     heap = HayateRustUllbcMirror.enter tableCallback.id host xs
   returned : ∀ step, HayateRustUllbcDriver.block h dis tableCallback.id invokeBlock heap state =
     some step → step.heap (.localSlot 0) = accepted.value
@@ -243,7 +243,7 @@ def DispatchStart (meaning : Interpretation α G) (h : Handler G) (dis : Dispose
     meaning.state state left ∧ acc = [] ∧
     (∀ n, pc = some n → HayateRustUllbcUnitSites.Ready i n 0 → s.reg 0 = 0) ∧
     (i = tableCallback.id → pc = some 0 →
-      CallbackEntry meaning h dis a heap state ∧
+      CallbackEntry h dis a heap state ∧
       s.bank = HayateRustUllbcCallbackBank.atStep env a 0)
 
 def DispatchMark (meaning : Interpretation α G) (h : Handler G) (dis : Dispose)
@@ -252,7 +252,7 @@ def DispatchMark (meaning : Interpretation α G) (h : Handler G) (dis : Dispose)
     meaning.state x.state left ∧ acc = [] ∧
     (HayateRustUllbcUnitSites.Ready i x.raw.number k → s.reg 0 = 0) ∧
     (i = tableCallback.id → x.raw = invokeBlock →
-      CallbackEntry meaning h dis a x.before x.state ∧
+      CallbackEntry h dis a x.before x.state ∧
       s.bank = HayateRustUllbcCallbackBank.atStep env a k)
 theorem dispatch_initial (sel : HayateRustUllbcUnitSites.Selected i)
     (entered : (convention enc meaning).entering i a left heap state)

@@ -230,7 +230,7 @@ open HayateRustUllbcUnitFrames (IsUnit)
 open HayateRustUllbcDriver (block)
 variable {library₀ : Imports G}
 theorem CallbackEntry.call
-    (entry : CallbackEntry meaning handler dis a x₀.before x₀.state)
+    (entry : CallbackEntry handler dis a x₀.before x₀.state)
     (raw₀ : x₀.raw = invokeBlock)
     (ran : HayateRustUllbcDriver.block handler dis tableCallback.id x₀.raw
       x₀.before x₀.state = some x₀.step)
@@ -244,7 +244,7 @@ theorem CallbackEntry.call
   rw [HayateRustUllbcStackReturn.result ret.frame,eq]
   rfl
 theorem CallbackEntry.operands
-    (entry : CallbackEntry meaning handler dis a x₀.before x₀.state)
+    (entry : CallbackEntry handler dis a x₀.before x₀.state)
     (raw₀ : x₀.raw = invokeBlock)
     (pos : (phases tableCallback.id x₀.raw)[21]? = some ph)
     (prior : ((phases tableCallback.id x₀.raw).take 21).foldlM (tick lib) x₀.before = some heap)
@@ -259,7 +259,7 @@ theorem CallbackEntry.operands
   obtain ⟨sent,same⟩ := HayateRustUllbcUnitFrames.forwarded_values bound
     typed.arity typed.words raw₀ pos prior term moved
   rw [banked,sent]
-  refine ⟨_,group_operands held index,?_,?_,fun eq => by contradiction⟩
+  refine ⟨_,group_operands held index,?_,?_⟩
   · exact HayateRustUllbcGroupBound.words bound typed.arity typed.words (lt.trans small)
   · obtain ⟨args,idx,_⟩ := HayateRustUllbcCallbackBank.delivered parent free n
     exact ⟨parent,base,xs,host,n,typed,bound,same,lt,small,rfl,args,idx⟩

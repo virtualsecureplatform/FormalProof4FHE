@@ -229,7 +229,7 @@ def Range (i : Nat) (a : C α) (pc : Option Nat) (heap : Heap) :=
 def Carried (meaning : Interpretation α G) (i : Nat) (a : C α) (pc : Option Nat)
     (heap : Heap) (state : G) (left : Session) :=
   Range i a pc heap ∧ (i = tablePaths.id → ∀ n, pc = some n → n ≤ 4 →
-    meaning.state state left ∧ ∃ mem xs, TableInput meaning a mem xs ∧
+    meaning.state state left ∧ ∃ mem xs, TableInput a mem xs ∧
       HayateRustUllbcTableRoots.Same (HayateRustUllbcMirror.enter tablePaths.id mem xs) heap)
 
 def sized (meaning : Interpretation α G) (i : Nat) (a : C α) (R : SourceRun.Rel α G) :
@@ -247,10 +247,10 @@ theorem origin (entering : (convention enc meaning).entering i a left heap state
   constructor
   · intro eq
     subst i
-    exact HayateRustUllbcTableInput.loaded arity (typed.table rfl)
+    exact HayateRustUllbcTableInput.loaded arity (Tables.Batch.length typed.data)
   · intro eq _ _ _
     subst i
-    exact ⟨receiver,mem,values,⟨arity,typed.words,typed.data,typed.table rfl⟩,
+    exact ⟨receiver,mem,values,⟨arity,typed.words,typed.data⟩,
       HayateRustUllbcTableRoots.Same.refl _⟩
 
 theorem public_size (surface : Surface) (a : C α) (heap : Heap) :
@@ -372,13 +372,13 @@ theorem worker_data (top : i < count)
   have fn := (worker_input (c := a) (plan := plan) (k := k) rfl label ran.target).1
   subst j
   obtain ⟨slot,closure⟩ := HayateRustUllbcTableEnvironment.event
-    parent.arity parent.length locals hit spot.prior ran
+    parent.arity parent.data.length locals hit spot.prior ran
   have range := exact_range spot ran bound.1 rfl
   have size := exact_size spot ran bound.1 rfl
   refine ⟨start,?_⟩
   intro n lt
   have fits := HayateRustUllbcGroupBound.bounded closure parent.arity parent.words
-    parent.length slot range ran.completed.frames
+    parent.data.length slot range ran.completed.frames
   have args := ticket_arguments enc a after plan n
   refine ⟨?_,fun _ result => ?_⟩
   · rw [Interpretation.inputs,ite_eq_left rfl]

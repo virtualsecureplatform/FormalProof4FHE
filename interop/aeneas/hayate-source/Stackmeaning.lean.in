@@ -214,19 +214,18 @@ def Interpretation.state (model : Interpretation α G) (s : G) (left : Session) 
   model.view s = some left
 
 /-- The ordinary typed inputs of the Rust function that creates the closure. -/
-structure TableInput (model : Interpretation α G) (a : C α) (mem : Heap)
+structure TableInput (a : C α) (mem : Heap)
     (values : List Datum) : Prop where
   arity : values.length = (HayateRustSource.sourceBody tablePaths.id).arity
   words : Words tablePaths.id a values
-  data : model.arguments tablePaths.id a mem values
-  length : HayateRustUllbcTableInput.Input mem values (parallelSize a)
+  data : Tables.Batch a mem values
 
 /-- Fn::call has an explicit closure and a singleton tuple. The two
     typed arguments and their Rust counterparts use the same parent
     inputs, the same slice metadata and the same in-range group. -/
-def WorkerInput (model : Interpretation α G) (c : C α) (host : Heap)
+def WorkerInput (c : C α) (host : Heap)
     (values : List Datum) : Prop :=
-  ∃ a mem xs n, TableInput model a mem xs ∧
+  ∃ a mem xs n, TableInput a mem xs ∧
     HayateRustUllbcTableEnvironment.Bound mem xs host ∧
     n < parallelSize a ∧ parallelSize a < 2^64 ∧
     values = HayateRustUllbcTableEnvironment.args n ∧
@@ -236,9 +235,9 @@ def WorkerInput (model : Interpretation α G) (c : C α) (host : Heap)
 
 /-- The worker receives the original arguments at their relocated
     addresses and the index as a fifth ordinary machine word. -/
-def GroupInput (model : Interpretation α G) (c : C α) (after : Heap)
+def GroupInput (c : C α) (after : Heap)
     (values : List Datum) : Prop :=
-  ∃ a mem xs host n, TableInput model a mem xs ∧
+  ∃ a mem xs host n, TableInput a mem xs ∧
     HayateRustUllbcTableEnvironment.Bound mem xs host ∧
     HayateRustUllbcMirror.Mirror host after ∧
     n < parallelSize a ∧ parallelSize a < 2^64 ∧
@@ -247,8 +246,11 @@ def GroupInput (model : Interpretation α G) (c : C α) (after : Heap)
 
 def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop :=
-  if j = tableCallback.id then WorkerInput model c mem values
-  else if j = tableWorker.id then GroupInput model c mem values
+  if j = tableCallback.id then WorkerInput c mem values
+  else if j = tableWorker.id then GroupInput c mem values
+  else if j = tablePaths.id then Tables.Batch c mem values
+  else if j = tableLeaves.id then Tables.LeafInput c mem values
+  else if j = multiPath.id then Tables.PathInput c mem values
   else model.arguments j c mem values
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
@@ -288,7 +290,6 @@ structure Inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop where
   words : Words j c values
   data : model.inputs j c mem values
-  table : j = tablePaths.id → HayateRustUllbcTableInput.Input mem values (parallelSize c)
 
 def convention (enc : Encoding α) (model : Interpretation α G) : ABI α G where
   entering j c left heap s :=
