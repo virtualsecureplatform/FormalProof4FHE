@@ -489,7 +489,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafFinish",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafIteration",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafScan",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafExecution"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafExecution",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafWords"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

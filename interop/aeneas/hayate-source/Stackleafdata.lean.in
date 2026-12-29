@@ -1,0 +1,154 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : tablescan.Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+open RustPack (sizes_inj)
+open Aeneas.Std.core.result.Result (Ok Err)
+variable {blk : Slice Raw} {dg : Digest} {vs : List (V α)} {j : Nat}
+open HayateRustUllbcLeafLayout (Operations)
+local notation "LeafLayout" => HayateRustUllbcLeafLayout.Layout
+/-- Both helper results come from evaluating the extracted functions
+    on the operands read from the caller's heap. -/
+theorem operations : Operations eval := by
+  refine ⟨fun _ _ _ _ ran => no_changes ran,?_,?_⟩
+  · intro m xs ans run ok₀
+    obtain ⟨cols,mode,members,n,rfl⟩ : ∃ cols mode members n, xs = [cols,mode,members,n] := by
+      unfold eval at run
+      split at run <;> first | contradiction | exact ⟨_,_,_,_,rfl⟩
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,eq⟩ := counted run ok₀
+    exact eq
+  intro m xs ans run ok₀
+  obtain ⟨cols,heights,mode,members,p,w,acc,rfl⟩ :
+      ∃ cols heights mode members p w acc, xs = [cols,heights,mode,members,p,w,acc] := by
+    unfold eval at run
+    split at run <;> first | contradiction | exact ⟨_,_,_,_,_,_,_,rfl⟩
+  obtain ⟨_,_,_,_,_,_,_,r,_,_,_,_,_,_,_,_,_,eq⟩ := assembled run ok₀
+  exact ⟨r.val.map field,eq⟩
+structure LeafData where
+  ctx : Digest
+  cs : tablescan.Columns
+  hs : Slice Usize
+  lifted : Bool
+  ids : Slice Usize
+  width : Usize
+  ms : Slice Usize
+  context : Address
+  columns : Address
+  heights : Address
+  queries : Address
+  members : Address
+
+variable {b : LeafData}
+
+def LeafData.layout (b : LeafData) : LeafLayout :=
+  ⟨b.context,b.columns,b.heights,b.lifted.toNat,b.queries,b.width.val,b.members,
+    b.cs.val.length,b.hs.val.length,branches.keys b.ids,b.ms.val.length⟩
+
+structure LeafStored (a : C α) (mem : Heap) (b : LeafData) : Prop where
+  fields : LeafFields a b.ctx b.cs b.hs b.lifted b.ids b.width b.ms
+  context : b.context.load mem = some (digest b.ctx)
+  columns : (Address.slice b.columns b.cs.val.length).load mem =
+    some (array (vec (vec field)) b.cs)
+  heights : (Address.slice b.heights b.hs.val.length).load mem = some (array word b.hs)
+  queries : (Address.slice b.queries b.ids.val.length).load mem = some (array word b.ids)
+  members : (Address.slice b.members b.ms.val.length).load mem = some (array word b.ms)
+  checked : CheckedQueries b.ids
+theorem LeafInput.view (h : LeafInput a mem vals) :
+    ∃ b, LeafStored a mem b ∧ vals = b.layout.args := by
+  obtain ⟨ctx,cs,hs,mode,ids,width,ms,p,q,r,s,t,fields,rfl,hp,hq,hr,hs₀,ht,checked⟩ := h
+  refine ⟨⟨ctx,cs,hs,mode,ids,width,ms,p,q,r,s,t⟩,⟨fields,hp,hq,hr,hs₀,ht,checked⟩,?_⟩
+  simp only [LeafData.layout,HayateRustUllbcLeafLayout.Layout.args,branches.keys,
+    List.length_map,word,flag]
+
+theorem LeafStored.valid (loaded : LeafStored a mem b) : b.layout.Valid mem := by
+  refine ⟨?_,?_⟩
+  · change (b.ids.val.map UScalar.val).length < 2^64
+    rw [List.length_map]
+    exact fits _
+  change (Address.slice b.queries (b.ids.val.map UScalar.val).length).load mem =
+    some (.array ((b.ids.val.map UScalar.val).map Datum.bits))
+  rw [List.length_map,List.map_map]
+  exact loaded.queries
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.operations
+#print axioms Native.StackRun.Tables.LeafInput.view
+#print axioms Native.StackRun.Tables.LeafStored.valid
+end
+end RustMachine
