@@ -110,6 +110,9 @@ theorem hashed (safe : SafeDrop cleanup) (quiet : Quiet eval)
     r.pc = some 6 ∧ ∃ ds after,
       r.receipt = some ⟨after,request l k members.length,⟨result ds,[]⟩⟩ ∧
       Mirror base after ∧ ds.length = l.nq % 2^64 ∧ each read ds ∧
+      (∃ n post, depth = n+1 ∧ Frame (library (helpers eval p) orders read env)
+        cleanup fuel n tableLeaves.id s after (l.shift.leaves k members.length)
+          post ⟨result ds,[]⟩ r.state) ∧
       Rooted base l k r.heap ∧ r.heap (.localSlot 15) = result ds := by
   obtain ⟨old,image,rfl⟩ := sel.slots
   obtain ⟨cur,dest,body,called,last⟩ := completed ran
@@ -133,7 +136,7 @@ theorem hashed (safe : SafeDrop cleanup) (quiet : Quiet eval)
       some (.pointer l.shift.queries (some l.nq)) from rfl)
   subst ans
   have kept := held_image image l k members.length
-  refine ⟨pc.symm,ds,_,ret.record,kept,len,each₀,?_⟩
+  refine ⟨pc.symm,ds,_,ret.record,kept,len,each₀,⟨n,post,ret.lower,ret.frame⟩,?_⟩
   have effects := ret.updates
   cases effects
   have write₀ : replace (transferredArgs old l k members.length) (.localSlot 15)

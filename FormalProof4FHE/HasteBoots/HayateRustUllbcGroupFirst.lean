@@ -95,7 +95,8 @@ theorem measuring (ctx : Context base l k mem) :
 theorem measured (ctx : Context base l k mem)
     (ran : block h cleanup worker firstBlock mem s = some r) :
     r.pc = some 2 ∧ Context base l k r.heap ∧
-      r.heap (.localSlot 9) = .bits k ∧ k % 2^64 < l.ng % 2^64 := by
+      r.heap (.localSlot 9) = .bits k ∧ r.heap (.localSlot 11) = .bits l.ng ∧
+      k % 2^64 < l.ng % 2^64 := by
   obtain ⟨cur,next,body,called,last⟩ := completed ran
   rw [measuring ctx] at body
   cases body
@@ -110,7 +111,7 @@ theorem measured (ctx : Context base l k mem)
   have dest : r.heap = replace (tested mem l k) (.localSlot 12) .vacant :=
     (Prod.mk.inj (Option.some.inj got)).2.symm
   rw [dest]
-  refine ⟨pc,ctx.put _ ?_ rfl rfl rfl rfl rfl,rfl,flag_lt ok⟩
+  refine ⟨pc,ctx.put _ ?_ rfl rfl rfl rfl rfl,rfl,rfl,flag_lt ok⟩
   intro root
   refine Eq.trans ?_ (ctx.image root)
   cases root <;> rfl

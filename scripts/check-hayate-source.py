@@ -447,7 +447,13 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupMembers",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupLeafArgs",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupHashed",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupUnwrap"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupUnwrap",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupDigests",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupPathBound",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupPathArgs",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupVote",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupRoute",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupExecution"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
