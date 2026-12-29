@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Rank of the joint reader and of its conditional errors](GSWOneCircular.md#rank-of-the-joint-reader-and-of-its-conditional-errors)
+extends the list criterion to low real rank on
+average over the auxiliary string.
+
 [Every triangle parity and a short record of the hint](GSWOneCircular.md#every-triangle-parity-and-a-short-record-of-the-hint)
 permits every triangle parity and a logarithmic
 record in the joint affine table comparison.

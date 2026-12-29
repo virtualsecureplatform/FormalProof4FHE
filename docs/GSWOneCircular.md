@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Rank of the joint reader and of its conditional errors](#rank-of-the-joint-reader-and-of-its-conditional-errors)
+bounds joint readers by real rank, including
+approximate rank with separate diagonal error.
+
 [Every triangle parity and a short record of the hint](#every-triangle-parity-and-a-short-record-of-the-hint)
 covers all cycle information and a logarithmic
 record, even with both tables present.
@@ -21422,6 +21426,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Rank of the joint reader and of its conditional errors
+
+[HintRank.secure](../FormalProof4FHE/LWE/GSWOneCircularHintRankSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. At fixed
+auxiliary bits t, let x supply the hint t XOR cut(x)
+and let y supply the secret in the two noisy affine tables.
+Entry (x,y) of the panel is the resulting acceptance
+probability minus the acceptance probability with two
+uniform tables and the same hint. Every polynomial-size
+joint test whose mean panel rank over t is polynomial
+has negligible gap. The rank is over the reals.
+
+[The diagonal bound](../FormalProof4FHE/LWE/GSWOneCircularHintRankVolume.lean)
+takes a basis of columns of maximum absolute determinant
+in coordinates on their span. Replacing one column shows
+that every expansion coefficient has magnitude at most one.
+Thus the average absolute diagonal entry is at most the
+sum of the mean absolute entries of the basis columns.
+Each fixed hint has a common ordinary binary LWE estimate.
+
+[Theorem test_rank](../FormalProof4FHE/LWE/GSWOneCircularHintRankTables.lean)
+bounds this rank using the span of the reader's acceptance
+functions at the hints indexed by x, before sampling the
+tables. The spanning functions may be arbitrary and need
+no circuit or coefficient bound. Theorem includes recovers
+the list criterion as a special case.
+
+Theorem approx_secure allows approximations of polynomial
+mean rank. It charges the mean absolute diagonal error once
+and the worst mean absolute column error times the rank bound.
+Theorem compiled states the resulting exact-rank criterion
+for stored keys. The required rank bound for unrestricted
+compiled readers remains open.
 
 ### Every triangle parity and a short record of the hint
 
