@@ -313,7 +313,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGateState",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLoaded",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcDelegation",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMethod"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMethod",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcEntry"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
