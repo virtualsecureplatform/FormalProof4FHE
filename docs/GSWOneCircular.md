@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Near-linear numbers of pairs in each summand](#near-linear-numbers-of-pairs-in-each-summand)
+covers sums of terms with nearly linear numbers
+of pairs per term via a uniform packing.
+
 [A uniform packing of hidden sets of vertices](#a-uniform-packing-of-hidden-sets-of-vertices)
 allows simultaneous changes on many blocks
 with no repeated pair.
@@ -21482,6 +21486,58 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Near-linear numbers of pairs in each summand
+
+[PackingDegree.approximate](../FormalProof4FHE/LWE/GSWOneCircularPackingDegreeSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+For one polynomial reader D write F(v) for its
+acceptance probability on the genuine fresh key
+with v added to the responses, minus its acceptance
+probability on the uniform view. The full real
+versus zero comparison for D holds if F is uniformly
+approximated to negligible error by a finite sum of
+terms, each supported on at most r ordered pairs.
+Every term can have a different support. The bound
+on the gate count applies only to D.
+
+[Supported](../FormalProof4FHE/LWE/GSWOneCircularPackingDegreeSupport.lean)
+asks for invariance under a signed block change
+when the block contains no pair of the term.
+Dependence on the high responses of the chosen
+pairs alone suffices. With t and K as above,
+the exact range condition is eventually
+
+    8 (r+1)² t³ ≤ K¹⁰.
+
+In particular put R = FreeSet.rounds k. Theorem
+of_divisor permits (r+1) times
+
+    4096 R³ (1 + floor(log₂ R))²
+
+up to K⁵. Theorem small proves that every fixed
+multiple of this divisor eventually fits within
+floor(log₂ K). Thus the new support range can reach
+the dimension divided by a factor growing more
+slowly than log K.
+
+Take (r+1)² packed blocks. No pair is repeated,
+so each term depends on at most r selection bits.
+[The layer calculation](../FormalProof4FHE/LWE/GSWOneCircularPackingDegreeInterpolation.lean)
+uses the uniform mean at each selection size j.
+The indicator of containing a particular subset
+of size a has a polynomial mean of degree at most a.
+Averaging over packings preserves the degree bound.
+Theorem sequence only needs the resulting scalar
+sequence to admit a degree-r approximation with
+negligible error. Interpolation at squares
+recovers j = 0 with polynomial cost.
+
+For an arbitrary polynomial reader, theorem compiled
+isolates a normalized difference using only terms
+of order at least r+1 in the selection bits.
+Showing that this remaining difference is negligible
+without a support or approximation condition is open.
 
 ### A uniform packing of hidden sets of vertices
 

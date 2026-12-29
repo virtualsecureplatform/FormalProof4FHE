@@ -3253,6 +3253,9 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredReflectionAction
 import FormalProof4FHE.LWE.GSWOneCircularStoredReflectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCliquePackingBlocks
 import FormalProof4FHE.LWE.GSWOneCircularCliquePackingSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeInterpolation
+import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeSupport
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23668,6 +23671,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.joint
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.depends
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.of_divisor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.sequence
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.uses
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.in_packing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.polynomial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.origin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.samples
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

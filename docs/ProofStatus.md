@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Near-linear numbers of pairs in each summand](GSWOneCircular.md#near-linear-numbers-of-pairs-in-each-summand)
+isolates the remaining terms above that order
+for every stored reader.
+
 [A uniform packing of hidden sets of vertices](GSWOneCircular.md#a-uniform-packing-of-hidden-sets-of-vertices)
 retains the LWE estimate after conditioning on
 all other blocks.
