@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stable records containing almost every vertex](GSWOneCircular.md#stable-records-containing-almost-every-vertex)
+allows even a vanishing unrecorded fraction
+if each mask column induces few different records.
+
 [Avoidance tests on most uniform inputs](GSWOneCircular.md#avoidance-tests-on-most-uniform-inputs)
 charges the matrix rank to the record tests
 without charging for the reader on each input.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stable records containing almost every vertex](#stable-records-containing-almost-every-vertex)
+allows any fixed fraction below one for a
+record with limited variation in each mask column.
+
 [Avoidance tests on most uniform inputs](#avoidance-tests-on-most-uniform-inputs)
 requires only inverse polynomial success
 for a stable family of tests with bounded matrix rank.
@@ -21518,6 +21522,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stable records containing almost every vertex
+
+[PanelVertices.constant](../FormalProof4FHE/LWE/GSWOneCircularPanelVerticesSecurity.lean)
+proves the full stored comparison for a restricted class
+of readers. Keep the stability and membership requirements
+of StableVertices. For each fixed raw input, column and
+digit j, add 2^j times a binary vector to that mask
+column. Allow at most (k+1)^m distinct vertex records as
+the vector varies. Here m = FreeSet.amount k. There is
+no bound on how much the decision itself can vary.
+
+Now any fixed p < 1 suffices in |B(x)| ≤ pN outside
+a negligible set of uniform inputs. The theorem
+response_record covers the case where the record uses
+only responses. The reader still has all the masks,
+all public rows, the free response fields and all
+reference words touching a vertex in B(x).
+
+[Theorem secure](../FormalProof4FHE/LWE/GSWOneCircularPanelVerticesCount.lean)
+only needs
+
+    choose(N,m) ≤ Q(k) choose(N−|B(x)|,m)
+
+for a fixed polynomial Q except on that uniform
+exception. Theorem size_bound allows
+
+    |B(x)| + m + N / 2^floor(b floor(log₂(k+1)) / m) ≤ N
+
+for any fixed positive integer b. The required
+unrecorded fraction tends to zero. The disjointness
+tests are efficient and each matrix factors through
+the possible records, so PanelRecords applies under
+OuterLWE.Secure FreeSet.index FreeSet.aux. Neither the
+record nor its stability has been established for all
+polynomial readers.
 
 ### Avoidance tests on most uniform inputs
 
