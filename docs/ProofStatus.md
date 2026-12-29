@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Choosing either mask endpoint in every ordered pair](GSWOneCircular.md#choosing-either-mask-endpoint-in-every-ordered-pair)
+permits one mask endpoint per ordered pair,
+with arbitrary polynomial gate budgets and exceptions.
+
 [One joint direction on each ordered product pair](GSWOneCircular.md#one-joint-direction-on-each-ordered-product-pair)
 allows one translation period for all high
 levels of a pair with only a one-bit condition.

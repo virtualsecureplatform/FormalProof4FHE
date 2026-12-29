@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing either mask endpoint in every ordered pair](#choosing-either-mask-endpoint-in-every-ordered-pair)
+counts usable supports when directions repeat
+and allows a specified number of unrestricted pairs.
+
 [One joint direction on each ordered product pair](#one-joint-direction-on-each-ordered-product-pair)
 reduces a signed shift to a common mask or
 response direction across the high levels of a pair.
@@ -21750,6 +21754,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing either mask endpoint in every ordered pair
+
+[PairSupply.family](../FormalProof4FHE/LWE/GSWOneCircularPairSupplySecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Take K = k+1, N = 2K^5, m = FreeSet.amount k
+and w = width (FreeSet.index k). Allow a set B
+of unrestricted ordered pairs with |B| m² ≤ K^10.
+
+At each remaining off-diagonal ordered pair i,j
+choose either i or j. Add 2^t to that mask row
+in the product column of level t for this pair,
+simultaneously for all t ≥ W−w. Require the
+observer's acceptance probability on every raw
+input to stay unchanged. The observer can read
+all responses, same-key public rows and other
+entries. Correlated use of the affected entries
+is allowed. The bound applies to every polynomial
+degree and includes reusable interval correctness.
+
+[PairSupply.enough](../FormalProof4FHE/LWE/GSWOneCircularPairSupplyLoad.lean)
+allows general directions with at most K^7 ordered
+pairs assigned to any one bit. Either endpoint
+rule meets that bound. More generally, at each set
+of previously used bits the directions may be
+selected afresh. If at most N(N−1)/(2m²) pairs
+cannot be served, the
+[counting proof](../FormalProof4FHE/LWE/GSWOneCircularPairSupplyEnough.lean)
+leaves at least half of all m-subsets. It uses the
+exact frequency of an ordered pair. The observer
+restriction remains essential to this argument.
 
 ### One joint direction on each ordered product pair
 
