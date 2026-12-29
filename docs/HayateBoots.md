@@ -343,52 +343,60 @@ a canonical serialization on the proof file itself.
 ### What an ordinary verifier return establishes
 
 The source check uses the four `Prepared::verify_pq128_*` methods and
-the corresponding release examples in HasteBoots at `8df979a`. The
+the corresponding release examples in HasteBoots at `4336c60`. The
 verifier rebuilds the public setup from the supplied NTT key. An
 application still has to authenticate that key and select the profile.
 The submitted proof can depend on the public setup. The claim concerns
 the typed Rust proof objects, so any proof file decoder used by an
 application is a separate boundary.
 
-The Lean modules under `HayateRustSource` describe the selected release
-control flow. The source checker re-extracts it from Charon and compares
-it with the checked-in tables. The kernel checker combines Aeneas output
-with the proof fragments in `interop/aeneas/hayate-source`. The following
-results are in the generated Lean file, under `RustMachine`.
+The source checker re-extracts the release control flow for 183
+monomorphized methods from Charon and compares it with the Lean tables
+under `HayateRustSource`. The kernel checker combines Aeneas output with
+the fragments in `interop/aeneas/hayate-source`. The following results
+are in the generated Lean file, under `RustMachine`.
 
 | Result | What is checked |
 | --- | --- |
-| `Native.Call.simulate` | Each finite call tree in the ordinary semantics follows the projected interpreter. Its observations must satisfy the local checks below. There is no global loop or recursion bound. |
-| `Native.Accepted.verify` | The prepared constructor, arguments, statement and proof reach the same unit return in the interpreter. |
-| `Native.Accepted.live` and `Native.Accepted.reconstructed` | A causal driver is constructed from the interpreter. The return gives an instrumented execution and exactly one length for the replay. |
-| `Native.concrete` and `Native.arbitrary_return` | The first bounds incorrect results for checked executions within budget. The second lists the precise alternatives outside the exceptional event for any finite return of the ordinary model. |
+| `Native.Call.simulate` | A finite call tree satisfying the local checks follows the projected interpreter. There is no global loop or recursion bound. |
+| `Native.Accepted.profile` | Each request respects the reserved labels, the maximum of 548 base-field coefficients per request and separation of hash and challenge addresses. |
+| `Native.Accepted.assigned`, `.writes` and `.buffers_at` | Hash receiver assignments, serialized updates and buffer contents agree at the call sites. |
+| `Native.Accepted.effects`, `.ordered` and `.context_at` | Each call makes the recorded moves, children finish before their parent, and context lookups use the computed hash. |
+| `Native.Accepted.verify`, `.live` and `.reconstructed` | With the local equations, the unit return gives an interpreter execution, a causal driver and a unique replay length. |
+| `Native.Source.Accepts.native` and `.values` | A source execution gives an ordinary return. Installed procedures compute their returned values from their arguments and earlier child replies. |
+| `Native.Source.Accepts.outstanding_iff` | For `verifierSource`, the local checks are equivalent to the remaining routine equations at the returned frames. |
 
-The ordinary model uses the extracted wrapper methods for transcript
-reads, child creation and completion, and a shared ideal byte oracle
-for SHAKE. It tracks the owner of each hash receiver. The control-flow
-proof checks the capacity of each block and proves a maximum of four
-child openings on the selected paths. The model still relies on a local
-interpretation of erased operands and arithmetic, successful polls and
-the chosen order of worker callbacks. These are boundaries of the
-projection from Rust.
+The model uses the extracted transcript methods and a shared ideal
+byte oracle for SHAKE. It proves that polls on the selected accepting
+paths succeed and that at most four child transcripts open. It checks
+six visitor obligations and the indexed worker schedule. The procedure
+table also supplies the calculations for the sparse weights, index
+samples, matrix point, powers, product-tree seed, parameter manifest,
+selected oracle contexts, used sources and both lookup request binders.
+The computations have no access to the reconstructed event log.
 
-Two kinds of observation remain to be justified for all executions.
-`Native.InProfile` checks the use of reserved labels, a limit of 548
-base-field coefficients per request and separation of hash addresses
-from challenge addresses. `Native.Linked` checks the local buffer and
-arithmetic equations against each returned frame. They include the
-writes consumed by SHAKE, callback operands, widths and results of
-the extracted routines. `Native.arbitrary_return` exhibits a failed
-request or frame if one of these checks fails. Such a failure is
-outside the probability guarantee.
+Ten routine equations remain in `Native.outstanding` in
+`Sourcecoverage.lean.in`. These cover sumcheck rounds (`quadratic`),
+the evaluation point (`evaluation`), Merkle verification (`tree`,
+`ext`, `roots`, `worker`), product-tree checks (`top`, `levels`) and
+packed zero checks (`checks`, `zero`). The proof of `source_coverage`
+checks the case split against the full list of requirements. The
+source model still abstracts erased operands and local arithmetic
+through `Machine` and `Services`, and uses a linearization of Rayon
+callbacks. A claim about the native binary would additionally require
+the projection, compiler and optimized arithmetic to be faithful.
 
-For checked executions the explicit resource alternatives are more
-than $2^{40}$ total setup and verifier requests, or a verifier address
-longer than the chosen limit $m$. The bound assumes $m \ge 1830$
-and at most $2^{64}$ adversary queries. Its probability is over the
-ideal byte experiment. The correspondence does not establish a
-concrete SHAKE reduction, a running time bound, or correctness of
-the Rust compiler and the optimized native arithmetic.
+`Native.arbitrary_source_return` gives one exceptional event for all
+finite accepting source executions. Outside the event, a failure of
+a remaining equation is localized to a particular frame and routine.
+When all equations hold, the statement is in range, the key has the
+required dimensions and the proof header is bound. The result is
+correct unless the total number of setup and verifier requests exceeds
+$2^{40}$ or a verifier address is longer than $m$. With $m \ge 1830$
+and at most $2^{64}$ adversary queries, the exceptional probability
+is at most $2^{-131}$ in the ideal byte experiment. That bound
+excludes correspondence failures and resource overruns. It gives
+no concrete SHAKE reduction or running time guarantee.
 
 ### Reproducing the source checks
 
