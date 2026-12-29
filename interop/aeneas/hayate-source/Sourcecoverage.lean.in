@@ -150,8 +150,14 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
 
 def outstanding : List Routine := []
 
+/-- A successful Rust `Result<(), E>` or plain `()` has a fixed payload.
+    Its value cannot be supplied by an erased local calculation. -/
+def Machine.unitResults (machine : Machine α) : Machine α :=
+  {machine with value := fun i a t =>
+    if returnsUnit i then .fields [] else machine.value i a t}
+
 def verifierSource (machine : Machine α) (svc : Services α) :=
-  Procedures.build (procedureTable svc) machine
+  Procedures.build (procedureTable svc) machine.unitResults
 
 theorem procedure_table : Procedures.Disjoint (procedureTable svc) := by
   intro i which

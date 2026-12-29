@@ -3221,6 +3221,9 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.Ordinary.submission_unit", "RustMachine.Native.Ordinary.unit_off",
+    "RustMachine.Native.Ordinary.unit_procedures", "RustMachine.Native.Ordinary.unit_local",
+    "RustMachine.Native.Ordinary.unit_payload", "RustMachine.Native.Ordinary.call_unit",
     "RustMachine.Native.Ordinary.Blocks.result_eq",
     "RustMachine.Native.Ordinary.Apply.written", "RustMachine.Native.Ordinary.Apply.silent",
     "RustMachine.Native.Ordinary.Batch.silent", "RustMachine.Native.Ordinary.Step.clean",

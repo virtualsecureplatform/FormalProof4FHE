@@ -218,9 +218,8 @@ theorem Blocks.agree (bound : i < 183) (clean : Clear s.bank)
 theorem Blocks.consistent (bound : i < 183)
     (h : Blocks w id machine subcall i a fuel 1 (machine.start i a) left t vs right) :
     HayateRustReturnAgreement.Same vs := by
-  have agree := h.agree bound (HayateRustUnmarked.initial _ _)
-  rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp (HayateRustReturnCheck.all bound)).1] at agree
-  exact agree
+  exact HayateRustReturnAgreement.at_entry bound
+    (h.agree bound (HayateRustUnmarked.initial _ _))
 end Ordinary
 end Native
 

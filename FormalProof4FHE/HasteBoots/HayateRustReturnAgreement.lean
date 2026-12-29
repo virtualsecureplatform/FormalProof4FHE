@@ -215,5 +215,18 @@ theorem observed (good : Clear bank) (h : Holds bank v vs n) :
       exact zero found
     | _ => trivial
   | reject => cases n <;> trivial
+theorem at_entry (hi : i < 183) (h : Holds bank last vs (entry i 1)) : Same vs := by
+  have start := beq_iff_eq.mp (Bool.and_eq_true_iff.mp (HayateRustReturnCheck.all hi)).1
+  rw [start] at h
+  split at h
+  · change vs = [] at h
+    rw [h]
+    intro x hx;cases hx
+  exact h
+
+theorem unit_empty (unit : returnsUnit i = true)
+    (h : Holds bank last vs (entry i 1)) : vs = [] := by
+  rw [entry,ite_eq_left (Or.inr unit)] at h
+  exact h
 end
 end FormalProof4FHE.HasteBoots.HayateRustReturnAgreement

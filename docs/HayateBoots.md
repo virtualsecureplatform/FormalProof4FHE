@@ -352,7 +352,7 @@ a canonical serialization on the proof file itself.
 
 The main result is `RustMachine.Native.Ordinary.arbitrary_return`,
 in `Ordinarybounds.lean.in`. The input is a successful prepared key
-constructor and an ordinary unit return of the selected typed method.
+constructor and a successful return of the selected typed method.
 The execution carries the transcript receiver, hash memory, registers,
 local call results and return writes. A caller supplies neither a log
 of oracle requests nor a proof that a proposed replay is correct.
@@ -384,9 +384,18 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Source.Accepts.live` and `.reconstructed` | The accepted computation follows the causal driver and has a unique replay length. |
 | `Native.Ordinary.arithmetic_iff` | For a silent call the original primitive contract reduces to equations about its inputs and outputs. |
 | `Native.Ordinary.Blocks.consistent` and `.result_eq` | All observations of the return place agree. Reading its value directly gives the same result as the checked replay. |
+| `Native.Ordinary.call_unit` | A successful call to a method returning `()` or `Result<(), E>` returns the encoded unit value. This includes all prepared verifier entry points. |
 | `Native.Ordinary.accepted_iff` | Adding and removing the private request and return histories preserves acceptance and the final receiver. |
 | `Native.Ordinary.Accepted.replay` and `.unique` | An ordinary return determines the replay point. All accepting derivations on the same input give the same setup and usage. |
 | `Native.Ordinary.failure_eq` | The measured false acceptance event is identical with or without the private histories. |
+
+The source checker compares the declared return type with Rust local
+zero and checks the fields and discriminants of `Result`. Of the 183
+methods, 62 return `Result<(), E>` and one returns `()` directly.
+`Machine.unitResults` fixes their successful payloads. The two methods
+in this group with installed procedures, the packed claim binder and
+the table worker, still run their respective checks. The Lean proof
+derives the unit payload from success in each case.
 
 An ordinary frame reads the first direct write to its return place.
 Only a frame with no such write calls the local result computation.
@@ -480,8 +489,8 @@ The execution in these results is `Native.Ordinary.Accepted`. It requires
 a successful extracted constructor and a finite call tree using the
 installed procedures. For an unwritten result, the selected local
 computation must produce a value. The theorem derives all the local
-frame obligations from that execution. The projection still uses `Machine` for erased
-operands and other local calculations, `Services` for the transform
+frame obligations from that execution. The projection still uses `Machine`
+for erased operands and other local calculations, `Services` for the transform
 cache and fallback, and `Native.Ordinary.Arithmetic` for the contracts of silent
 external calls. It models a linearization of Rayon callbacks. Applying
 the result to an arbitrary return of a compiled verifier requires

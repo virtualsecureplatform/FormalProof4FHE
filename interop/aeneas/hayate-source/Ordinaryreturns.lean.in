@@ -149,27 +149,94 @@ theorem call_corresponds (src : Source α) (w : World) (id : Block) :
     exact ⟨q,eq,fuel,depth,recorded⟩
   rintro i a p val q ⟨fuel,depth,run⟩
   exact ⟨fuel,depth,(tree_corresponds fuel depth).forgetCall run⟩
+theorem submission_unit (p : Submission) : returnsUnit p.method = true := by
+  rcases p with ⟨b,s,_,_⟩
+  cases s <;> cases b <;> rfl
+
+theorem unit_off (on : returnsUnit i = true) (off : returnsUnit j = false) : i ≠ j := by
+  rintro rfl
+  rw [on] at off
+  cases off
+
+theorem unit_procedures (on : returnsUnit i = true)
+    (bind : i ≠ helper55.id) (worker : i ≠ tableWorker.id) :
+    procedureTable svc i = none := by
+  unfold procedureTable
+  repeat' first
+    | rw [ite_eq_right bind]
+    | rw [ite_eq_right worker]
+    | rw [ite_eq_right (unit_off on (by decide +kernel))]
+theorem unit_local (on : returnsUnit i = true) :
+    (verifierSource machine svc).control.value i a t = .fields [] := by
+  have eg : ¬ visiting i := by
+    rintro ((rfl|rfl|rfl)|rfl|rfl) <;> cases on
+  have wh : ¬ roundDriver i := by
+    rintro (rfl|rfl) <;> cases on
+  simp only [verifierSource,Procedures.build,Machine.parallel,Machine.whir,
+    Machine.visitors,Machine.unitResults,ite_eq_right eg,ite_eq_right wh,on,ite_true]
+
+theorem unit_payload (on : returnsUnit i = true)
+    (run : (verifierSource machine svc).compute i a t = some val) :
+    val = .fields [] := by
+  by_cases b : i = helper55.id
+  · subst i
+    change packedBindCode a t.returns = some val at run
+    unfold packedBindCode at run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    exact (Option.some.inj h).symm
+  by_cases g : i = tableWorker.id
+  · subst i
+    change workerCode a t.returns = some val at run
+    unfold workerCode at run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    split at h <;> cases h
+    rfl
+  have off : (verifierSource machine svc).code i = none := by
+    simp only [verifierSource,Procedures.build,unit_procedures on b g,Option.map_none]
+  simp only [Source.compute,off,unit_local on,Option.some.injEq] at run
+  exact run.symm
+theorem call_unit (on : returnsUnit i = true)
+    (h : call (verifierSource machine svc) w id i a left val right) :
+    val = .fields [] := by
+  obtain ⟨fuel,depth,h⟩ := h
+  cases depth with
+  | zero => exact False.elim h
+  | succ d =>
+    rw [tree] at h
+    obtain ⟨t,vs,bound,blocks,result⟩ := h
+    have empty := HayateRustReturnAgreement.unit_empty on
+      (blocks.agree bound (HayateRustUnmarked.initial _ _))
+    rw [empty,readResult] at result
+    exact unit_payload on result
 /-- A typed return of the verifier. The selector may use the public result
-    of setup. A successful verification returns Rust unit. -/
+    of setup. The Rust return type determines the payload. -/
 structure Accepted (src : Source α) (bundle : InputBundle) (keys : Keys)
     (select : Select T) (w : World) (key : T) (r : Ready) (endOf : Session) : Prop where
   constructorOk : preparation.Prepared.new
     (Assembly.configure keys w (PublicCodecs.bincode (α := α))) bundle = ok (.Ok r)
   invoked :
     let p := select (fields r.setup) key
-    call src w (identifier r) p.method
-      (ProjectedRun.entry r p.surface p.statement p.proof) .empty (.fields []) endOf
+    ∃ val, call src w (identifier r) p.method
+      (ProjectedRun.entry r p.surface p.statement p.proof) .empty val endOf
 
 theorem accepted_iff :
-    Accepted src v₀ keys select w key ready right ↔
-      ∃ s, s.receiver = right ∧ src.Accepts v₀ keys select w key ready s := by
+    Accepted (verifierSource machine svc) v₀ keys select w key ready right ↔
+      ∃ s, s.receiver = right ∧
+        (verifierSource machine svc).Accepts v₀ keys select w key ready s := by
+  have links := call_corresponds (verifierSource machine svc) w (identifier ready)
   constructor
-  · rintro ⟨prepared,run⟩
-    obtain ⟨s,eq,recorded⟩ :=
-      (call_corresponds src w (identifier ready)).recordCall (p := Store.initial) run
+  · rintro ⟨prepared,val,run⟩
+    have eq := call_unit (submission_unit (select (fields ready.setup) key)) run
+    subst val
+    obtain ⟨s,eq,recorded⟩ := links.recordCall (p := Store.initial) run
     exact ⟨s,eq,prepared,recorded⟩
   rintro ⟨s,rfl,prepared,run⟩
-  exact ⟨prepared,(call_corresponds src w (identifier ready)).forgetCall run⟩
+  exact ⟨prepared,_,links.forgetCall run⟩
 theorem Accepted.replay
     (h : Accepted (verifierSource machine svc) v₀ keys select w key ready right) :
     ∃! last : Point T,
@@ -205,5 +272,12 @@ end Native
 #print axioms Native.Ordinary.Accepted.driver
 
 #print axioms Native.Ordinary.Blocks.result_eq
+
+#print axioms Native.Ordinary.submission_unit
+#print axioms Native.Ordinary.unit_off
+#print axioms Native.Ordinary.unit_procedures
+#print axioms Native.Ordinary.unit_local
+#print axioms Native.Ordinary.unit_payload
+#print axioms Native.Ordinary.call_unit
 end
 end RustMachine

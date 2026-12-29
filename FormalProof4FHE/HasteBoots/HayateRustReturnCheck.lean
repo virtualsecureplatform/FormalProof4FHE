@@ -1,6 +1,7 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateRustUnmarked
 public import FormalProof4FHE.HasteBoots.HayateRustSource.Receivers
+public import FormalProof4FHE.HasteBoots.HayateRustSource.Returns
 
 @[expose] public section
 /-!
@@ -60,7 +61,7 @@ def afterDigest : Nat → Need × List Nat
   | _ => (.silent,[])
 
 def entry (i pc : Nat) : Need :=
-  if pc = 0 then .silent else
+  if pc = 0 ∨ returnsUnit i then .silent else
     let h := afterDigest i
     if h.2.contains pc then h.1 else .any
 
@@ -134,7 +135,7 @@ def valid (i : Nat) (b : Block) : Bool :=
     edge i b (j+1) && table.all (fun z => edge i b (z.2+1))
 
 def verified (i : Nat) : Bool :=
-  entry i 1 == .any && (methods i).blocks.all (valid i)
+  entry i 1 == (if returnsUnit i then .silent else .any) && (methods i).blocks.all (valid i)
 
 set_option maxHeartbeats 250000000 in
 set_option maxRecDepth 65000 in
