@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing centered mask tests at shifted responses](#choosing-centered-mask-tests-at-shifted-responses)
+bounds the best conditional bias among a
+menu of mask tests at each shifted response.
+
 [Stable records containing almost every vertex](#stable-records-containing-almost-every-vertex)
 allows any fixed fraction below one for a
 record with limited variation in each mask column.
@@ -21522,6 +21526,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing centered mask tests at shifted responses
+
+[ShiftedMenus.small](../FormalProof4FHE/LWE/GSWOneCircularShiftedMenusSecurity.lean)
+works under OuterLWE.Secure FreeSet.index FreeSet.aux.
+Use the conditional masks and base b from ResponseQuantile.
+Draw a uniform m-subset A independently of b and s, where
+m = FreeSet.amount k. Choose signs from s and A as in
+SparseSigns. The shifted response x equals b + Q(s) plus
+the signed product shift on the high levels internal to A.
+Write t for s with the positions in A flipped.
+
+At each x,t supply up to (k+1)^m tests. Only the centered
+mask function of each test at x needs a polynomial circuit.
+Take its mean on the ordinary masks conditioned on b under
+s, with the zero-secret row defined as zero. The expectation
+over b,s,A of the largest absolute such mean is negligible.
+The choice among the tests may use b,s,A in full.
+
+[Theorem point](../FormalProof4FHE/LWE/GSWOneCircularShiftedMenusBias.lean)
+first fixes x. Conditioning on b then costs one pivot
+for each possible secret position. SparseSigns bounds
+the resulting tests, and translation in b removes the
+conditioning on x without a factor for the size of the
+response space.
+
+Theorem comparison keeps a signed diagonal contribution
+only if it passes the rarity test of ResponseQuantile and
+its magnitude exceeds a chosen polynomial times the mean
+of the maxima over A. Theorem secure gives a sufficient
+condition for the genuine game, including every public row.
+For each b,s approximate the original centered mask function
+at b + Q(s) by an average over A of signed linear combinations
+from the corresponding menus. Bound the sum of the absolute
+coefficients for each A by a polynomial and require negligible
+mean over b,s of the uniform approximation error on masks.
+The coefficients can depend on b,s,A without any efficiency
+condition. Existence of such representations for arbitrary
+polynomial readers remains open.
 
 ### Stable records containing almost every vertex
 

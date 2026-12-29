@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Choosing centered mask tests at shifted responses](GSWOneCircular.md#choosing-centered-mask-tests-at-shifted-responses)
+permits signed averages of mask tests
+selected separately at each shifted response.
+
 [Stable records containing almost every vertex](GSWOneCircular.md#stable-records-containing-almost-every-vertex)
 allows even a vanishing unrecorded fraction
 if each mask column induces few different records.

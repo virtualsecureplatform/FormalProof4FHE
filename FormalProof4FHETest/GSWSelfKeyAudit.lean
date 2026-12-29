@@ -3276,6 +3276,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPanelRecordsRank
 import FormalProof4FHE.LWE.GSWOneCircularPanelRecordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPanelVerticesCount
 import FormalProof4FHE.LWE.GSWOneCircularPanelVerticesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShiftedMenusBias
+import FormalProof4FHE.LWE.GSWOneCircularShiftedMenusSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23861,6 +23863,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelVertices.constant
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelVertices.responses
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelVertices.response_record
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.relocate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.of_onMasks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.le_peak
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.peak_nn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.gain_nn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.gain_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.discard
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.read_cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.read_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.read_mul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.read_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.contraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
