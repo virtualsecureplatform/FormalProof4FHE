@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An additional exact low residue with the full table](GSWOneCircular.md#an-additional-exact-low-residue-with-the-full-table)
+controls exact low digits in the presence of an
+entire private table, with a different reader for each residue and mask.
+
 [High bits of an exact sample with the other hints](GSWOneCircular.md#high-bits-of-an-exact-sample-with-the-other-hints)
 equates triangular privacy with a high-bit test on
 one exact sample given the other quadratic hints.

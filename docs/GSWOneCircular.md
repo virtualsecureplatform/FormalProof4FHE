@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An additional exact low residue with the full table](#an-additional-exact-low-residue-with-the-full-table)
+hides a polynomial range of low inner-product residues
+for arbitrary private tables, including ordinary binary LWE.
+
 [High bits of an exact sample with the other hints](#high-bits-of-an-exact-sample-with-the-other-hints)
 isolates the exact inner product of a fresh mask
 by averaging over odd multiples of a noisy sample.
@@ -21282,6 +21286,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An additional exact low residue with the full table
+
+[LowInnerProduct.visible](../FormalProof4FHE/LWE/GSWOneCircularLowInnerProductSecurity.lean)
+starts with TableParity.Private Z for any table correction Z.
+An independent uniform mask a and one response select a
+polynomial table reader. The response has the low L bits
+of the exact inner product with the secret and fresh uniform
+bits above them. Replacing it by an independent uniform
+word costs negligible advantage when 2ᴸ is polynomial.
+The original table can be read in full. The bound even
+averages absolute differences over the secret separately.
+One may fix up to a logarithmic block of bits to zero.
+Theorem ordinary obtains this directly under the stated
+outer-index binary LWE assumption with zero correction.
+
+[The digit identity](../FormalProof4FHE/LWE/GSWOneCircularLowInnerProductCharacter.lean)
+translates a by minus 2ʲ times a uniform binary vector x.
+At the j-th digit this changes the sign of a difference
+of adjacent high-digit averages exactly for odd overlap
+between x and the secret. The resulting Walsh coefficient
+is controlled by TableMoment. A dependence on the inner
+product modulo 2ˡ costs a factor of at most 2ˡ by summing
+over all possible residues. The total factor through L
+digits is at most 3 · 2ᴸ before the fixed-bit cost. The
+theorem below supplies precisely the precision retained
+in CleanSample. It still needs privacy of the underlying
+table, which is open for the complete quadratic tags.
 
 ### High bits of an exact sample with the other hints
 
