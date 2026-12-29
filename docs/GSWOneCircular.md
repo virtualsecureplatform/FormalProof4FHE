@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Privacy of the table from one ordinary sample](#privacy-of-the-table-from-one-ordinary-sample)
+equates privacy of the triangular table to an
+ordinary sample against uniform after fixing a logarithmic block.
+
 [A vanishing fraction of quadratic hints](#a-vanishing-fraction-of-quadratic-hints)
 leaves 2w free bits in the auxiliary table and
 makes the first challenge an ordinary sample.
@@ -21266,6 +21270,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Privacy of the table from one ordinary sample
+
+[ResponsePad.triangle_iff](../FormalProof4FHE/LWE/GSWOneCircularResponsePadUniform.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. In the
+auxiliary table set the first floor(log₂(k+1)) secret bits
+to zero and choose the rest uniformly. Prepare the table
+with its first column omitted. In the real branch fill
+that slot by an independent fresh ordinary LWE sample
+under this same secret, with a uniform d-word mask and
+narrow error. In the other branch fill it by an independent
+uniform mask and response. Hiding this choice for every
+polynomial table reader is equivalent to
+IntervalTriangle.Private. Theorem high_iff permits adding
+a uniform multiple of 2^(w−floor(w/3)) to the fresh response
+instead, keeping all lower bits.
+
+[The finite comparison](../FormalProof4FHE/LWE/GSWOneCircularResponsePadCover.lean)
+can move the challenge from one column to any other.
+Clear one endpoint of each pair, swap the resulting ordinary
+columns, then average away at most two rows. The cost
+factor is at most four. An independent public pad at
+each position then erases every product exactly. The
+ordinary table with these same pads is covered by binary
+LWE. The loss is linear in the number of positions.
+
+[The general version](../FormalProof4FHE/LWE/GSWOneCircularResponsePadSecurity.lean)
+allows any block and any step dividing the product
+coefficient. Sufficiency for Full holds without a block
+size restriction. Theorem front gives the case with
+only 2w free bits. The equivalence for all polynomial
+table tests requires a polynomial bound on 2^(block size).
+Proving this challenge private with all the quadratic
+side information is still open.
 
 ### A vanishing fraction of quadratic hints
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Privacy of the table from one ordinary sample](GSWOneCircular.md#privacy-of-the-table-from-one-ordinary-sample)
+isolates a fresh ordinary LWE sample against uniform
+in the stronger triangular game.
+
 [A vanishing fraction of quadratic hints](GSWOneCircular.md#a-vanishing-fraction-of-quadratic-hints)
 reduces the comparison to a fresh ordinary sample
 with only a vanishing fraction of quadratic columns.

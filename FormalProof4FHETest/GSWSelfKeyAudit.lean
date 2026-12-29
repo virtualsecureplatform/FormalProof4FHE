@@ -3142,6 +3142,10 @@ import FormalProof4FHE.LWE.GSWOneCircularSharedMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFixedBlockCircuit
 import FormalProof4FHE.LWE.GSWOneCircularFixedBlockDelayed
 import FormalProof4FHE.LWE.GSWOneCircularFixedBlockSecurity
+import FormalProof4FHE.LWE.GSWOneCircularResponsePadAverage
+import FormalProof4FHE.LWE.GSWOneCircularResponsePadCover
+import FormalProof4FHE.LWE.GSWOneCircularResponsePadSecurity
+import FormalProof4FHE.LWE.GSWOneCircularResponsePadUniform
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22433,6 +22437,49 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedBlock.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedBlock.delayed_first
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FixedBlock.prefix_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.pulse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.to_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.insert_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.blind_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.permute_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.given_run
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.switched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.last
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.telescope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.all_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.untag
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.covering
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.fixed_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.uniform_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.necessary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.scaled_tags
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.rotate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.forget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.idealized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.challenge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.fresh_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.logarithmic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.ordinary_first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.triangle_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.high_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponsePad.front
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
