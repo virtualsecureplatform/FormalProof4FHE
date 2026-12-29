@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An extra exact sample beside the full triangular table](#an-extra-exact-sample-beside-the-full-triangular-table)
+reduces the stored game to one exact inner product
+beside all original columns of the auxiliary table.
+
 [Reading errors adaptively after seeing the noisy table](#reading-errors-adaptively-after-seeing-the-noisy-table)
 proves ordinary auxiliary LWE security for a growing
 number of adaptive error requests after the entire table is visible.
@@ -21302,6 +21306,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An extra exact sample beside the full triangular table
+
+[ExtraSample.full_iff](../FormalProof4FHE/LWE/GSWOneCircularExtraSampleSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux. Give
+the observer the full auxiliary table. Independently
+sample a fresh uniform mask a. Append a and the exact
+inner product with the same binary secret, or a and a
+fresh uniform scalar. Every original column stays in
+place, with its actual tag and noise.
+
+Theorem advantage proves an equality of advantages for
+observers that add the challenge pair to column c before
+running a table test. Translating a uniform mask absorbs
+the new mask. Only the residual in the response survives.
+Theorem build charges for this addition and for compiling
+the stored observer. Thus Stored for these combined tests
+is equivalent to ActiveSet.Full under the stated assumption.
+
+For general joint tests of the table and appended pair,
+Private on the quadratic tags would also imply
+IntervalTriangle.Private by theorem triangle. This
+additional privacy statement remains to be proved.
 
 ### Reading errors adaptively after seeing the noisy table
 

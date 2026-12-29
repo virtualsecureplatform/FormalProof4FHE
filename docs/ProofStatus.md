@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An extra exact sample beside the full triangular table](GSWOneCircular.md#an-extra-exact-sample-beside-the-full-triangular-table)
+keeps all quadratic columns and the same secret when
+appending a challenge for the compiled observers.
+
 [Reading errors adaptively after seeing the noisy table](GSWOneCircular.md#reading-errors-adaptively-after-seeing-the-noisy-table)
 permits adaptive disclosure of actual errors after the
 full auxiliary table is given to the observer.
