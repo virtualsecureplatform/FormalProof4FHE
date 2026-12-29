@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One noisy linear vector per pair without side inputs](#one-noisy-linear-vector-per-pair-without-side-inputs)
+uses one list of noisy linear observations alone.
+The unshifted case holds for all polynomial tests.
+
 [Restoring the changes outside a hidden block](#restoring-the-changes-outside-a-hidden-block)
 restores every change touching the exterior and reduces
 the remaining comparison to entries inside one block.
@@ -21053,6 +21057,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One noisy linear vector per pair without side inputs
+
+[VectorOnly.same_size](../FormalProof4FHE/LWE/GSWOneCircularVectorOnlySecurity.lean)
+compares one list of noisy vectors with independent
+uniform words. There are no other observations.
+Let j = atRoot k, w = (j+1)², p = 2ʷ, H = 2^(w−2(k+1)).
+Choose a binary LWE dimension d at j between two widths
+and the native dimension and use its `Hard` assumption.
+The cap in `useRange` only affects small indices.
+
+Take a uniform d-bit secret s and put x = (1,s).
+For each pair i < l of free coordinates draw a hidden
+independent uniform (d+1) by (d+1) matrix T modulo p.
+Write E for the matrix unit at row i, column l, both
+indices shifted past the constant coordinate. Compute
+
+    y = (T − Tᵀ − H E)x.
+
+The test gets y₀ + f and the entries −yⱼ + Gⱼ at
+all free coordinates, with all errors independent
+draws of `narrow j`. The test sees neither T nor x.
+For the compiled tests, indistinguishability from
+uniform is equivalent to the full fresh `Circular`.
+[The reduction](../FormalProof4FHE/LWE/GSWOneCircularVectorOnlyReduction.lean)
+also works with arbitrary secrets, orientations and
+[polynomially bounded vector errors](../FormalProof4FHE/LWE/GSWOneCircularVectorOnlyCost.lean)
+chosen before the hidden matrices are sampled.
+
+[The exact law](../FormalProof4FHE/LWE/GSWOneCircularVectorOnlyLinear.lean)
+at a fixed key and errors has a fresh uniform A per pair.
+The vector is A + G + H sₗ eᵢ, and the scalar is sᵀA + f.
+Subtracting the inner product with the observed vector
+leaves f − sᵀG − H sᵢsₗ. The polynomial bound on
+f − sᵀG suffices for the original compiler.
+
+The theorem `untagged` proves pseudorandomness for
+all polynomial tests with the H E term omitted.
+In this case the simulation adds G to ordinary LWE
+masks and leaves the responses unchanged. The effect
+of the H E term remains open.
 
 ### Restoring the changes outside a hidden block
 

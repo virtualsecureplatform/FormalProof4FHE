@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One noisy linear vector per pair without side inputs](GSWOneCircular.md#one-noisy-linear-vector-per-pair-without-side-inputs)
+eliminates the separate ordinary samples from the linear
+observation game and proves its unshifted case.
+
 [Restoring the changes outside a hidden block](GSWOneCircular.md#restoring-the-changes-outside-a-hidden-block)
 permits all alternating changes outside a hidden block
 and leaves one entry per internal pair to compare.

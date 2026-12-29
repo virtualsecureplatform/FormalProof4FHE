@@ -3006,6 +3006,10 @@ import FormalProof4FHE.LWE.GSWOneCircularCoveredHintComparison
 import FormalProof4FHE.LWE.GSWOneCircularCoveredHintMasks
 import FormalProof4FHE.LWE.GSWOneCircularCoveredHintPairs
 import FormalProof4FHE.LWE.GSWOneCircularCoveredHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularVectorOnlyCost
+import FormalProof4FHE.LWE.GSWOneCircularVectorOnlyLinear
+import FormalProof4FHE.LWE.GSWOneCircularVectorOnlyReduction
+import FormalProof4FHE.LWE.GSWOneCircularVectorOnlySecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21083,6 +21087,41 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.number
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.block_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.cap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.fee_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.fee_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.at_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.adjusted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.later
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.mean_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.true_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.compile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.tagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.tagged_suffices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.apply_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.size_eq_inner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.untagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VectorOnly.same_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
