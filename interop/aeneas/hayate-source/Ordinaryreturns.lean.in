@@ -92,6 +92,18 @@ variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
     {select : Select T} {object : Submission} {svc : Services α}
 namespace Ordinary
 variable {subcall : BodyCall α}
+/-- Read a directly written result. Local procedures compute the payload
+    only when the path did not already write the result. -/
+def readResult (src : Source α) (i : Nat) (a : C α) (t : Locals α) : List (V α) → Option (V α)
+  | [] => src.compute i a t
+  | x :: _ => some x
+
+theorem Blocks.result_eq (bound : i < 183)
+    (h : Blocks w id src.lower subcall i a fuel 1 (src.lower.start i a) left t vs right) :
+    src.finish i a t vs = readResult src i a t vs := by
+  cases vs with
+  | nil => rfl
+  | cons v vs => exact (h.consistent bound).finish v
 /-- The ordinary caller has no argument or result carrying a request list,
     event list or return history. The two indices bound a single finite
     execution. They need not be uniform in either the proof or the oracle. -/
@@ -99,7 +111,7 @@ def frame (src : Source α) (w : World) (id : Block) (sub : BodyCall α) (fuel :
     BodyCall α := fun i a s val t =>
   ∃ last writes, i < 183 ∧
     Blocks w id src.lower sub i a fuel 1 (src.lower.start i a) s last writes t ∧
-    src.finish i a last writes = some val
+    readResult src i a last writes = some val
 
 def tree (src : Source α) (w : World) (id : Block) (fuel : Nat) : Nat → BodyCall α
   | 0 => fun _ _ _ _ _ => False
@@ -112,9 +124,12 @@ theorem frame_corresponds (links : Corresponds subcall nested) :
   constructor
   · rintro i a p val right ⟨t,ws,bound,run,returns⟩
     obtain ⟨q,xs,eq,path⟩ := run.record links (p₀ := p) rfl
+    rw [← run.result_eq bound] at returns
     exact ⟨q.close ⟨i,a,val,p.requests,q.requests,xs⟩,eq,t,ws,xs,q,bound,path,returns,rfl⟩
   rintro i a p val q ⟨t,ws,xs,final,bound,path,returns,rfl⟩
-  exact ⟨t,ws,bound,blocks_of_path (p₁ := final) links path,returns⟩
+  have run := blocks_of_path (p₁ := final) links path
+  rw [run.result_eq bound] at returns
+  exact ⟨t,ws,bound,run,returns⟩
 
 theorem tree_corresponds (fuel depth : Nat) :
     Corresponds (tree src w id fuel depth) (src.tree w id fuel depth) := by
@@ -134,27 +149,124 @@ theorem call_corresponds (src : Source α) (w : World) (id : Block) :
     exact ⟨q,eq,fuel,depth,recorded⟩
   rintro i a p val q ⟨fuel,depth,run⟩
   exact ⟨fuel,depth,(tree_corresponds fuel depth).forgetCall run⟩
+theorem submission_unit (p : Submission) : returnsUnit p.method = true := by
+  rcases p with ⟨b,s,_,_⟩
+  cases s <;> cases b <;> rfl
+
+theorem unit_off (on : returnsUnit i = true) (off : returnsUnit j = false) : i ≠ j := by
+  rintro rfl
+  rw [on] at off
+  cases off
+
+theorem unit_procedures (on : returnsUnit i = true)
+    (bind : i ≠ helper55.id) (worker : i ≠ tableWorker.id) :
+    procedureTable svc i = none := by
+  unfold procedureTable
+  repeat' first
+    | rw [ite_eq_right bind]
+    | rw [ite_eq_right worker]
+    | rw [ite_eq_right (unit_off on (by decide +kernel))]
+theorem unit_local (on : returnsUnit i = true) :
+    (verifierSource machine svc).control.value i a t = .fields [] := by
+  have eg : ¬ visiting i := by
+    rintro ((rfl|rfl|rfl)|rfl|rfl) <;> cases on
+  have wh : ¬ roundDriver i := by
+    intro vr
+    rcases HayateRustReturnedObjects.rounds vr with
+      rfl|rfl|rfl|rfl|rfl|rfl <;> cases on
+  simp only [verifierSource,Procedures.build,Machine.parallel,Machine.whir,
+    Machine.visitors,Machine.fixedResults,ite_eq_right eg,ite_eq_right wh,on,Bool.true_or,ite_true]
+
+theorem unit_payload (on : returnsUnit i = true)
+    (run : (verifierSource machine svc).compute i a t = some val) :
+    val = .fields [] := by
+  by_cases b : i = helper55.id
+  · subst i
+    change packedBindCode a t.returns = some val at run
+    unfold packedBindCode at run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    exact (Option.some.inj h).symm
+  by_cases g : i = tableWorker.id
+  · subst i
+    change workerCode a t.returns = some val at run
+    unfold workerCode at run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp run
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
+    split at h <;> cases h
+    rfl
+  have off : (verifierSource machine svc).code i = none := by
+    simp only [verifierSource,Procedures.build,unit_procedures on b g,Option.map_none]
+  simp only [Source.compute,off,unit_local on,Option.some.injEq] at run
+  exact run.symm
+/-- These signatures carry their result in the session or compute it
+    locally. No path through the MIR can supply a competing direct write. -/
+theorem call_local (flag : HayateRustReturnCheck.localResult i = true)
+    (h : call src w id i a left val right) :
+    ∃ fuel d t, Blocks w id src.lower (tree src w id fuel d) i a fuel 1
+      (src.lower.start i a) left t [] right ∧ src.compute i a t = some val := by
+  obtain ⟨fuel,depth,h⟩ := h
+  cases depth with
+  | zero => exact False.elim h
+  | succ d =>
+    rw [tree] at h
+    obtain ⟨t,vs,bound,blocks,result⟩ := h
+    have empty := HayateRustReturnAgreement.local_empty flag
+      (blocks.agree bound (HayateRustUnmarked.initial _ _))
+    subst vs
+    exact ⟨fuel,d,t,blocks,result⟩
+
+theorem call_unit (on : returnsUnit i = true)
+    (h : call (verifierSource machine svc) w id i a left val right) :
+    val = .fields [] := by
+  obtain ⟨_,_,_,_,result⟩ :=
+    call_local (by simp [HayateRustReturnCheck.localResult,on]) h
+  exact unit_payload on result
+
+theorem call_receiver (on : returnsTranscript i = true)
+    (h : call (verifierSource machine svc) w id i a left val right) :
+    (0,(i != trustedParent.id)) ∈ (Transcripts.book i).summary.ports ∧ val = .fields [] := by
+  obtain ⟨_,_,t,_,result⟩ :=
+    call_local (by simp [HayateRustReturnCheck.localResult,on]) h
+  obtain ⟨port,value⟩ := receiver_payload (machine := machine) (svc := svc) (a := a) (t := t) on
+  exact ⟨port,Option.some.inj (result.symm.trans value)⟩
+
+theorem call_round (on : visitsWhirRounds i = true)
+    (h : call (verifierSource machine svc) w id i a left val right) :
+    let src := verifierSource machine svc
+    ∃ fuel d t, Blocks w id src.lower (tree src w id fuel d) i a fuel 1
+      (src.lower.start i a) left t [] right ∧ val = currentRound a t.returns.dropLast := by
+  obtain ⟨fuel,d,t,blocks,result⟩ :=
+    call_local (by simp [HayateRustReturnCheck.localResult,on]) h
+  rw [(verifier_round on).2.2] at result
+  exact ⟨_,_,_,blocks,(Option.some.inj result).symm⟩
 /-- A typed return of the verifier. The selector may use the public result
-    of setup. A successful verification returns Rust unit. -/
+    of setup. The Rust return type determines the payload. -/
 structure Accepted (src : Source α) (bundle : InputBundle) (keys : Keys)
     (select : Select T) (w : World) (key : T) (r : Ready) (endOf : Session) : Prop where
   constructorOk : preparation.Prepared.new
     (Assembly.configure keys w (PublicCodecs.bincode (α := α))) bundle = ok (.Ok r)
   invoked :
     let p := select (fields r.setup) key
-    call src w (identifier r) p.method
-      (ProjectedRun.entry r p.surface p.statement p.proof) .empty (.fields []) endOf
+    ∃ val, call src w (identifier r) p.method
+      (ProjectedRun.entry r p.surface p.statement p.proof) .empty val endOf
 
 theorem accepted_iff :
-    Accepted src v₀ keys select w key ready right ↔
-      ∃ s, s.receiver = right ∧ src.Accepts v₀ keys select w key ready s := by
+    Accepted (verifierSource machine svc) v₀ keys select w key ready right ↔
+      ∃ s, s.receiver = right ∧
+        (verifierSource machine svc).Accepts v₀ keys select w key ready s := by
+  have links := call_corresponds (verifierSource machine svc) w (identifier ready)
   constructor
-  · rintro ⟨prepared,run⟩
-    obtain ⟨s,eq,recorded⟩ :=
-      (call_corresponds src w (identifier ready)).recordCall (p := Store.initial) run
+  · rintro ⟨prepared,val,run⟩
+    have eq := call_unit (submission_unit (select (fields ready.setup) key)) run
+    subst val
+    obtain ⟨s,eq,recorded⟩ := links.recordCall (p := Store.initial) run
     exact ⟨s,eq,prepared,recorded⟩
   rintro ⟨s,rfl,prepared,run⟩
-  exact ⟨prepared,(call_corresponds src w (identifier ready)).forgetCall run⟩
+  exact ⟨prepared,_,links.forgetCall run⟩
 theorem Accepted.replay
     (h : Accepted (verifierSource machine svc) v₀ keys select w key ready right) :
     ∃! last : Point T,
@@ -188,5 +300,18 @@ end Native
 #print axioms Native.Ordinary.accepted_iff
 #print axioms Native.Ordinary.Accepted.replay
 #print axioms Native.Ordinary.Accepted.driver
+
+#print axioms Native.Ordinary.Blocks.result_eq
+
+#print axioms Native.Ordinary.submission_unit
+#print axioms Native.Ordinary.unit_off
+#print axioms Native.Ordinary.unit_procedures
+#print axioms Native.Ordinary.unit_local
+#print axioms Native.Ordinary.unit_payload
+#print axioms Native.Ordinary.call_unit
+
+#print axioms Native.Ordinary.call_local
+#print axioms Native.Ordinary.call_receiver
+#print axioms Native.Ordinary.call_round
 end
 end RustMachine

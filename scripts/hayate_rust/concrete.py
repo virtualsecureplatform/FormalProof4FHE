@@ -7,7 +7,7 @@ same printed path. Resolve regular calls by their ULLBC definition IDs.
 from collections import defaultdict
 from pathlib import Path
 
-from . import assignments, initialized, literals, loans, messages, mir, proofs, switches, values as registers
+from . import assignments, initialized, literals, loans, messages, mir, proofs, return_types, switches, values as registers
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
@@ -178,6 +178,7 @@ def concrete(c, rust):
     instances = {key: c.functions[i] for i, key in keys.items()}
     modules, targets = mir.Modules(), defaultdict(set)
     modules.proofs = proofs.generate(c, instances)
+    modules.returns = {k: return_types.shape(c, k, f) for k, f in instances.items()}
     regular_names = {path(item) for item in instances.values()}
     groups = dict(PLANS)
     ready = groups.pop("ready")

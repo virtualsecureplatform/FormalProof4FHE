@@ -118,7 +118,7 @@ structure RoundCode (machine : Machine α) : Prop where
   guards : ∀ b a, machine.tests (iterationId b) 22 a (roundTest a)
   result : ∀ b a t, machine.value (iterationId b) a t = currentRound a t.returns.dropLast
 
-def roundDriver (i : Nat) := i = iterationId false ∨ i = iterationId true
+def roundDriver (i : Nat) := visitsWhirRounds i = true
 
 def Machine.whir (machine : Machine α) : Machine α where
   initial := machine.initial
@@ -133,17 +133,23 @@ def Machine.whir (machine : Machine α) : Machine α where
 theorem iteration_driver (b : Bool) : roundDriver (iterationId b) := by
   cases b <;> unfold roundDriver <;> decide
 
-theorem Machine.rounds (machine : Machine α) : RoundCode machine.whir := by
-  refine ⟨?_,?_,?_⟩
-  · intro b a j k s os
-    obtain ⟨raw,eq⟩ := machine.feeds_supply (iterationId b) supplyRound a j k s os
+theorem Machine.visit (machine : Machine α) (h : roundDriver i) :
+    machine.whir.feeds i supplyRound ∧
+    (∀ a, machine.whir.tests i 22 a (roundTest a)) ∧
+    (∀ a t, machine.whir.value i a t = currentRound a t.returns.dropLast) := by
+  refine ⟨?_,?_,fun _ _ => ite_eq_left h⟩
+  · intro a j k s os
+    obtain ⟨raw,eq⟩ := machine.feeds_supply i supplyRound a j k s os
     refine ⟨raw,?_⟩
-    simp only [whir,iteration_driver,ite_true]
+    simp only [whir,ite_eq_left h]
     split <;> exact eq
-  · intro b a k s
-    simp only [whir,iteration_driver,ite_true]
-  intro b a t
-  exact ite_eq_left (iteration_driver b)
+  intro a k s
+  simp only [whir,ite_eq_left h,ite_true]
+
+theorem Machine.rounds (machine : Machine α) : RoundCode machine.whir :=
+  ⟨fun b => (machine.visit (iteration_driver b)).1,
+    fun b => (machine.visit (iteration_driver b)).2.1,
+    fun b => (machine.visit (iteration_driver b)).2.2⟩
 def Machine.Agrees (machine other : Machine α) (i : Nat) :=
   (∀ a j k s, machine.operands i a j k s = other.operands i a j k s) ∧
     (∀ a t, machine.value i a t = other.value i a t)
@@ -208,5 +214,7 @@ end Native
 #print axioms Native.Visitors.transfer
 #print axioms Native.Machine.previous
 #print axioms Native.ReadAt.round
+
+#print axioms Native.Machine.visit
 end
 end RustMachine

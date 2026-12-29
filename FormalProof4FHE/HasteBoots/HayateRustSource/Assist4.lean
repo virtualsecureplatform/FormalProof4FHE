@@ -164,7 +164,7 @@ def sites : Nat → Site
   | 1 => ⟨.foreign "pcs::matrix_weighted::whir::batchfold::final_cube", true, false,
     [[.field 0 (.arg 0), .field 0 (.arg 1), .field 5 (.field 3 (.field 1 (.arg 0)))]]⟩
   | 2 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 1)]]⟩
   | _ => ⟨.foreign "", false, false, []⟩
 
 def plan : Plan :=
@@ -390,7 +390,7 @@ def sites : Nat → Site
   | 35 => ⟨.foreign "pcs::whir::whir_lift_total", true, false,
     [[.ret 20, .field 10 (.arg 4), .field 5 (.field 3 (.arg 0)), .ret 34, .ret 4, .ret 14, .ret 6, .ret 15, .hole, .hole, .hole]]⟩
   | 36 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 10)]]⟩
   | 37 => ⟨.body 158, false, false,
     [[.hole, .hole]]⟩
   | _ => ⟨.foreign "", false, false, []⟩

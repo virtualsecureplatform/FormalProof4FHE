@@ -352,7 +352,7 @@ a canonical serialization on the proof file itself.
 
 The main result is `RustMachine.Native.Ordinary.arbitrary_return`,
 in `Ordinarybounds.lean.in`. The input is a successful prepared key
-constructor and an ordinary unit return of the selected typed method.
+constructor and a successful return of the selected typed method.
 The execution carries the transcript receiver, hash memory, registers,
 local call results and return writes. A caller supplies neither a log
 of oracle requests nor a proof that a proposed replay is correct.
@@ -378,14 +378,41 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Accepted.assigned`, `.writes` and `.buffers_at` | Hash receiver assignments, serialized updates and buffer contents agree at the call sites. |
 | `Native.Accepted.effects`, `.ordered` and `.context_at` | Each call makes the recorded moves, children finish before their parent, and context lookups use the computed hash. |
 | `Native.Accepted.verify`, `.live` and `.reconstructed` | With the local equations, the unit return gives an interpreter execution, a causal driver and a unique replay length. |
-| `Native.Source.Accepts.native` and `.values` | A source execution gives an ordinary return. Installed procedures compute their returned values from their arguments and earlier child replies. |
+| `Native.Source.Accepts.native` and `.values` | A source execution gives an ordinary return. Procedures with locally collected results compute them from their arguments and earlier child replies. |
 | `Native.source_coverage` | The installed procedure table covers all 19 cases of `Native.Routine`. Its list of outstanding cases is empty. |
 | `Native.Source.Accepts.valid` and `.verify` | Acceptance by `verifierSource` implies the local checks and returns the same ready state and final point in `Runtime.verify`. |
 | `Native.Source.Accepts.live` and `.reconstructed` | The accepted computation follows the causal driver and has a unique replay length. |
 | `Native.Ordinary.arithmetic_iff` | For a silent call the original primitive contract reduces to equations about its inputs and outputs. |
+| `Native.Ordinary.Blocks.consistent` and `.result_eq` | All observations of the return place agree. Reading its value directly gives the same result as the checked replay. |
+| `Native.Ordinary.call_unit` | A successful call to a method returning `()` or `Result<(), E>` returns the encoded unit value. This includes all prepared verifier entry points. |
 | `Native.Ordinary.accepted_iff` | Adding and removing the private request and return histories preserves acceptance and the final receiver. |
 | `Native.Ordinary.Accepted.replay` and `.unique` | An ordinary return determines the replay point. All accepting derivations on the same input give the same setup and usage. |
 | `Native.Ordinary.failure_eq` | The measured false acceptance event is identical with or without the private histories. |
+
+The source checker compares the declared return type with Rust local
+zero and checks the fields and discriminants of `Result`. Of the 183
+methods, 62 return `Result<(), E>` and one returns `()` directly.
+`Machine.fixedResults` fixes their successful payloads. The two methods
+in this group with installed procedures, the packed claim binder and
+the table worker, still run their respective checks. The Lean proof
+derives the unit payload from success in each case.
+
+Four other methods return transcripts. `Native.Ordinary.call_receiver`
+identifies the parent or child port at Rust local zero. The session
+carries the updated receiver. The six WHIR round visitors pass the
+running state to their callbacks. `Native.Ordinary.call_round` reads
+the final state from those replies or from the input for an empty loop.
+The checker compares the projected loop bodies and return types of
+all six instantiations.
+
+An ordinary frame reads the first direct write to its return place.
+Only a frame with no such write calls the local result computation.
+`HayateRustReturnCheck` checks every normal edge of the 183 methods.
+In five digest methods both the child call and the marker at return
+report the result. `Blocks.consistent` proves that these observations
+coincide, including across intermediate assignments and drops. The
+proof requires neither successful replay nor a comparison between
+the observations in the ordinary execution.
 
 The quantity `Native.Ordinary.Accepted.usage` is determined by this
 replay. `Native.Ordinary.Accepted.input_count` connects its verifier
@@ -468,10 +495,10 @@ in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
 The execution in these results is `Native.Ordinary.Accepted`. It requires
 a successful extracted constructor and a finite call tree using the
-installed procedures. Each such procedure must successfully compute
-its return value. The theorem derives all the local frame obligations
-from that execution. The projection still uses `Machine` for erased
-operands and other local calculations, `Services` for the transform
+installed procedures. For an unwritten result, the selected local
+computation must produce a value. The theorem derives all the local
+frame obligations from that execution. The projection still uses `Machine`
+for erased operands and other local calculations, `Services` for the transform
 cache and fallback, and `Native.Ordinary.Arithmetic` for the contracts of silent
 external calls. It models a linearization of Rayon callbacks. Applying
 the result to an arbitrary return of a compiled verifier requires

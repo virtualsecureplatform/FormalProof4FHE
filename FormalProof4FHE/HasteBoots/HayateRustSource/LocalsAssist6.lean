@@ -166,6 +166,7 @@ end helper101
 
 namespace helper102
 def definitions : Nat → Term
+  | 0 => .unary .ok (.reg 448)
   | 2 => .arg 1
   | 3 => .field 0 (.reg 2)
   | 4 => .field 1 (.reg 2)
@@ -262,6 +263,7 @@ def definitions : Nat → Term
   | 420 => .reg 357
   | 421 => .reg 390
   | 427 => .unary .shared (.field 4 (.reg 418))
+  | 448 => .reg 418
   | 457 => .field 1 (.unary .deref (.reg 9))
   | 464 => .field 0 (.unary .deref (.reg 11))
   | 465 => .field 1 (.unary .deref (.reg 9))
@@ -302,9 +304,9 @@ def arguments : Nat → List Term
   | 274 => [.reg 419,.reg 420,.reg 421]
   | 334 => [.opaque,.reg 260,.opaque]
   | 342 => [.opaque,.reg 270]
-  | 376 => []
-  | 412 => []
-  | 414 => []
+  | 376 => [.unary .result (.reg 0)]
+  | 412 => [.unary .result (.reg 0)]
+  | 414 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | 57 => .reg 149
@@ -519,6 +521,7 @@ end helper109
 
 namespace helper110
 def definitions : Nat → Term
+  | 0 => .unary .ok (.reg 331)
   | 2 => .arg 1
   | 3 => .field 0 (.reg 2)
   | 4 => .field 1 (.reg 2)
@@ -608,6 +611,7 @@ def definitions : Nat → Term
   | 303 => .reg 240
   | 304 => .reg 273
   | 310 => .unary .shared (.field 4 (.reg 301))
+  | 331 => .reg 301
   | 340 => .field 1 (.unary .deref (.reg 9))
   | 342 => .field 0 (.unary .deref (.reg 11))
   | 343 => .field 1 (.unary .deref (.reg 9))
@@ -641,9 +645,9 @@ def arguments : Nat → List Term
   | 208 => [.reg 242,.reg 244,.reg 245,.reg 246,.reg 247,.opaque,.reg 255,.opaque,.opaque,.opaque,.reg 262,.opaque,.reg 264,.opaque,.opaque]
   | 224 => [.opaque,.reg 277,.reg 281,.reg 285,.reg 286,.reg 287,.reg 288,.opaque,.opaque]
   | 234 => [.reg 302,.reg 303,.reg 304]
-  | 298 => []
-  | 308 => []
-  | 310 => []
+  | 298 => [.unary .result (.reg 0)]
+  | 308 => [.unary .result (.reg 0)]
+  | 310 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | 57 => .reg 149

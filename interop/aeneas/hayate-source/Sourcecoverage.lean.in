@@ -150,12 +150,51 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
 
 def outstanding : List Routine := []
 
+/-- Unit carries no data. A transcript is represented by the session
+    receiver, leaving the scalar return place empty as well. -/
+def Machine.fixedResults (machine : Machine α) : Machine α :=
+  {machine with value := fun i a t =>
+    if returnsUnit i || returnsTranscript i then .fields [] else machine.value i a t}
+
 def verifierSource (machine : Machine α) (svc : Services α) :=
-  Procedures.build (procedureTable svc) machine
+  Procedures.build (procedureTable svc) machine.fixedResults
 
 theorem procedure_table : Procedures.Disjoint (procedureTable svc) := by
   intro i which
-  rcases which with (((rfl|rfl|rfl)|rfl|rfl)|rfl)|(rfl|rfl)|rfl <;> rfl
+  rcases which with (((rfl|rfl|rfl)|rfl|rfl)|rfl)|visit|rfl <;> try rfl
+  rcases HayateRustReturnedObjects.rounds visit with
+    rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+
+/-- For every extracted WHIR visitor, the loop index is the number of
+    earlier callback replies. The final marker is not a callback. -/
+theorem verifier_round (h : roundDriver i) :
+    (verifierSource machine svc).lower.feeds i supplyRound ∧
+    (∀ a, (verifierSource machine svc).lower.tests i 22 a (roundTest a)) ∧
+    (∀ a t, (verifierSource machine svc).compute i a t =
+      some (currentRound a t.returns.dropLast)) := by
+  have off := procedure_table (svc := svc) i (.inr (.inl h))
+  have notTable : i ≠ tablePaths.id := by rintro rfl;cases h
+  have first := Procedures.off (machine := machine.fixedResults) off
+  have second := machine.fixedResults.withoutParallel notTable
+  have active := machine.fixedResults.visit h
+  refine ⟨first.feeds (second.feeds active.1),
+    fun a => first.tests (second.tests (active.2.1 a)),?_⟩
+  intro a t
+  simp only [Source.compute,verifierSource,Procedures.build,off,Option.map_none]
+  exact congrArg some ((second.2 a t).trans (active.2.2 a t))
+
+/-- The transcript itself is carried by the session. The loan analysis
+    identifies the returned owner at Rust local zero. -/
+theorem receiver_payload (h : returnsTranscript i = true) :
+    (0,(i != trustedParent.id)) ∈ (Transcripts.book i).summary.ports ∧
+    (verifierSource machine svc).compute i a t = some (.fields []) := by
+  refine ⟨(HayateRustReturnedObjects.port h).1,?_⟩
+  have unused : procedureTable svc i = none ∧ ¬ roundDriver i ∧ ¬ visiting i := by
+    rcases HayateRustReturnedObjects.receivers h with rfl|rfl|rfl|rfl <;>
+      exact ⟨rfl,by unfold roundDriver;decide,by unfold visiting gateDriver;decide⟩
+  simp only [Source.compute,verifierSource,Procedures.build,unused.1,Option.map_none,
+    Machine.parallel,Machine.whir,Machine.visitors,Machine.fixedResults,
+    ite_eq_right unused.2.1,ite_eq_right unused.2.2,h,Bool.or_true,ite_true]
 
 theorem source_coverage (machine : Machine α) (svc : Services α) :
     (verifierSource machine svc).Covers [] := by
@@ -298,5 +337,8 @@ end Native
 #print axioms Native.Source.Accepts.reconstructed
 #print axioms Native.source_concrete
 #print axioms Native.source_pq128
+
+#print axioms Native.verifier_round
+#print axioms Native.receiver_payload
 end
 end RustMachine

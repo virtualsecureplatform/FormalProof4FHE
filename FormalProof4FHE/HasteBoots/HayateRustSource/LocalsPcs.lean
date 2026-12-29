@@ -1224,6 +1224,7 @@ end plainOutsideFold
 
 namespace liftChecksOutsideFold
 def definitions : Nat → Term
+  | 0 => .unary .ok (.reg 966)
   | 1 => .arg 0
   | 3 => .arg 2
   | 4 => .arg 3
@@ -1465,6 +1466,7 @@ def definitions : Nat → Term
   | 953 => .reg 307
   | 954 => .reg 193
   | 955 => .reg 312
+  | 966 => .reg 285
   | 995 => .bytes [72,97,115,116,101,66,111,111,116,115,32,76,105,102,116,87,72,73,82,32,109,117,108,116,105,45,114,111,111,116,32,118,51]
   | 996 => .unary .shared (.reg 995)
   | 997 => .bytes [76,105,102,116,87,72,73,82,32,98,97,116,99,104,32,68,69,69,80,32,97,108,112,104,97]
@@ -1538,10 +1540,10 @@ def arguments : Nat → List Term
   | 726 => [.reg 567,.opaque,.opaque]
   | 820 => [.opaque,.reg 626,.opaque]
   | 834 => [.opaque,.reg 636]
-  | 894 => []
+  | 894 => [.unary .result (.reg 0)]
   | 908 => [.opaque,.opaque,.opaque,.opaque,.reg 657]
-  | 956 => []
-  | 958 => []
+  | 956 => [.unary .result (.reg 0)]
+  | 958 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | 6 => .reg 14
@@ -1563,6 +1565,7 @@ end liftChecksOutsideFold
 
 namespace plainChecksOutsideFold
 def definitions : Nat → Term
+  | 0 => .unary .ok (.reg 526)
   | 1 => .arg 0
   | 3 => .arg 2
   | 4 => .arg 3
@@ -1716,6 +1719,7 @@ def definitions : Nat → Term
   | 518 => .unary .shared (.unary .deref (.reg 519))
   | 519 => .unary .shared (.field 8 (.unary .deref (.reg 5)))
   | 520 => .field 5 (.unary .deref (.reg 1))
+  | 526 => .reg 140
   | 551 => .bytes [87,72,73,82,32,115,104,97,114,101,100,32,109,117,108,116,105,45,114,111,111,116,32,105,110,115,116,97,110,99,101,32,118,50]
   | 552 => .unary .shared (.reg 551)
   | 553 => .bytes [87,72,73,82,32,115,104,97,114,101,100,32,109,117,108,116,105,45,114,111,111,116,32,101,116,97,32,118,49]
@@ -1748,9 +1752,9 @@ def arguments : Nat → List Term
   | 344 => [.opaque,.opaque]
   | 358 => [.reg 473,.reg 477,.opaque,.opaque,.opaque,.reg 484,.reg 488,.reg 492]
   | 444 => [.reg 514,.reg 516,.reg 520,.opaque]
-  | 522 => []
-  | 532 => []
-  | 534 => []
+  | 522 => [.unary .result (.reg 0)]
+  | 532 => [.unary .result (.reg 0)]
+  | 534 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | 3 => .reg 12

@@ -135,7 +135,7 @@ def sites : Nat → Site
   | 1 => ⟨.body 60, true, false,
     [[.arg 0, .field 1 (.arg 1)]]⟩
   | 2 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 1)]]⟩
   | _ => ⟨.foreign "", false, false, []⟩
 
 def plan : Plan :=
@@ -174,7 +174,7 @@ def sites : Nat → Site
   | 1 => ⟨.body 80, true, false,
     [[.arg 0, .field 2 (.arg 1)]]⟩
   | 2 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 1)]]⟩
   | _ => ⟨.foreign "", false, false, []⟩
 
 def plan : Plan :=

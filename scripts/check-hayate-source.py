@@ -256,7 +256,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustLoopOrder",
                     "FormalProof4FHE.HasteBoots.HayateRustSchedules",
                     "FormalProof4FHE.HasteBoots.HayateRustExpenses",
-                    "FormalProof4FHE.HasteBoots.HayateRustNormalPaths"])
+                    "FormalProof4FHE.HasteBoots.HayateRustNormalPaths",
+                    "FormalProof4FHE.HasteBoots.HayateRustReturnCheck",
+                    "FormalProof4FHE.HasteBoots.HayateRustReturnAgreement",
+                    "FormalProof4FHE.HasteBoots.HayateRustReturnedObjects"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

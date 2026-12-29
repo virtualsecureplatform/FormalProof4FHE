@@ -52,14 +52,20 @@ def writes : Nat → Nat → Option Term
     | 3 => some (.unary .shared (.unary .deref (.reg 1))) -- _4
     | 6 => some (.unary .shared (.field 1 (.unary .deref (.reg 2)))) -- _6
     | 7 => some (.unary .shared (.unary .deref (.reg 6))) -- _5
+    | 8 => some (.ret 1) -- _3
+    | _ => none
+  | 2 => fun
+    | 0 => some (.unary .mapErr (.reg 3)) -- _0
     | _ => none
   | _ => fun _ => none
 
 def registers : HayateRustAssignments.Program :=
   ⟨[1, 2],writes,arguments,observations⟩
 def proposed : File
+  | 0 => .ret 1
   | 1 => .arg 0
   | 2 => .arg 1
+  | 3 => .ret 1
   | 4 => .arg 0
   | 5 => .field 1 (.arg 1)
   | 6 => .field 1 (.arg 1)
@@ -78,14 +84,20 @@ def writes : Nat → Nat → Option Term
     | 3 => some (.unary .shared (.unary .deref (.reg 1))) -- _4
     | 6 => some (.unary .shared (.field 2 (.unary .deref (.reg 2)))) -- _6
     | 7 => some (.unary .shared (.unary .deref (.reg 6))) -- _5
+    | 8 => some (.ret 1) -- _3
+    | _ => none
+  | 2 => fun
+    | 0 => some (.unary .mapErr (.reg 3)) -- _0
     | _ => none
   | _ => fun _ => none
 
 def registers : HayateRustAssignments.Program :=
   ⟨[1, 2],writes,arguments,observations⟩
 def proposed : File
+  | 0 => .ret 1
   | 1 => .arg 0
   | 2 => .arg 1
+  | 3 => .ret 1
   | 4 => .arg 0
   | 5 => .field 2 (.arg 1)
   | 6 => .field 2 (.arg 1)
