@@ -1,0 +1,196 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupPoint (jobs depth)
+open HayateRustVirtual (Batch Direct batchLead batchTail baseStack helperStack exponent cut rounded)
+open HayateLookupRequests (Sources Spec)
+open WhirMultiProof (Raw)
+open RustPack (sizes arrayVec)
+open HayateRustChecks (batchId)
+open HayateRustFlow (Plan)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open HayateLookupRead (Manifest)
+open HayateRustChecks (lookupId)
+open HayateRustOrdinary (leaf)
+
+variable {ctx : Contexts α} {k l e : Nat} {rs : Slice (tuples.Request Raw)}
+    {t : List (HayateRustFlow.Event (C α))}
+
+variable {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {u : State S}
+
+open HayateRustVirtual (digitName boundInputs directLead directTail)
+open HayateRustChecks (directId)
+open tuples (Oracle)
+
+variable {ds : List Digest}
+
+structure DigitSetup (b : Bool) (a : C α) (ds : List Digest) : Prop where
+  config : VirtualConfig b (a.arg 1)
+  length : (a.arg 1).get 1 = .word (spanSize b 1 0)
+  parameters : PackedParameters b (a.arg 2)
+  digits : Refers b (a.arg 4) (a.arg 2) ds
+
+structure DigitLead (p : S → Op S) (w : World) (x y : State S) (a : C α)
+    (b : Bool) (ds : List Digest) (r : Local (Item α)) where
+  rs : Slice (tuples.Request Raw)
+  ms : List Input
+  msg : Input
+  bs : Vec Digest
+  roots : Fin (slotCount b) → Digest
+  borrows : (a.arg 5).get 0 = arrayVec RustPack.commitment bs
+  order : List.ofFn roots = ds ++ bs.val
+  sent : r 7 = catalog (a.arg 2) roots
+  tasks : (r 8).get 0 = jobRequests rs
+  flags : (r 8).get 1 = virtualClaims b
+  scheme : Uniform rs (questions b) (spanSize b 1 0)
+  notice : SentList p w x y (digitMessages ms ++ [(utf8 (HayateRustVirtual.singles b),msg)])
+
+theorem digit_lead (h : DigitSetup b a ds)
+    (head : Chain (Direct (source cfg bundle w globals)
+      (stackFx ctx codec id p w) b a r t) (boundInputs b) x u)
+    (calls : Chain (Direct (source cfg bundle w globals)
+      (stackFx ctx codec id p w) b a r t) directLead u y) :
+    Nonempty (DigitLead p w x y a b ds r) := by
+  obtain ⟨num,valid,ms,prefix'⟩ := digit_head h.config.basis head
+  obtain ⟨v',special,next⟩ := calls.next
+  obtain ⟨z,borrows,next⟩ := next.next
+  obtain ⟨u',sent,next⟩ := next.next
+  obtain ⟨z',sources,next⟩ := next.next
+  obtain ⟨_,jobs,last⟩ := next.next
+  rw [last.done] at jobs
+  obtain ⟨s,sb,sn,sc⟩ := Direct.radix special
+  have sx := without_stack sc
+  have tag := sn.trans (gate_radix valid h.config.basis sb sx)
+  obtain ⟨_,d,r8,pair,len,_,pass⟩ := Direct.counted borrows
+  have size := borrow_count pass (d.trans num) (r8.trans tag) pair len
+  obtain ⟨l,lt,lv,_,post⟩ := Direct.posted sent
+  obtain ⟨msg,_,posted'⟩ := posted (v := (a.arg 5).get 0) (name := HayateRustVirtual.singles b)
+    (codec := codec) (id := id) (p := p) (w := w) (x := z) (y := u')
+    ⟨l,lt,lv,leaf (underlying (without_gates (without_stack post)))⟩
+  obtain ⟨c',c0,c1,c2,c3,cr,call⟩ := Direct.ordered sources
+  have cx := without_stack call
+  obtain ⟨bs,roots,bsEq,seq,cat⟩ := gathered_roots h.digits
+    ((gate_entry cx).gather rfl) c0 c1 c2 c3 size
+  obtain ⟨c,j0,j1,j2,jr,run⟩ := Direct.requested jobs
+  have jx := without_stack run
+  obtain ⟨rs,tasks,flags,scheme⟩ := built_questions ((gate_entry jx).built rfl) j1
+    (j2.trans tag) (j0 ▸ h.config.basis) (j0 ▸ h.config.repetitions) (j0 ▸ h.length)
+  rw [← jr] at tasks flags
+  have pre := (gate_quiet sx (by decide +kernel)).trans
+    (gate_quiet (without_stack pass) (by decide +kernel))
+  have after := (gate_quiet cx (by decide +kernel)).trans (gate_quiet jx (by decide +kernel))
+  exact ⟨⟨rs,ms,msg,bs,roots,bsEq,seq,cr.trans cat,tasks,flags,scheme,
+    prefix'.join (pre.sent.join (posted'.sent.finish after.sent))⟩⟩
+structure VerifiedDirect (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (x y : State S) (a : C α) (b : Bool) (ds : List Digest) (ctx : V α → Digest)
+    (src : Sources (slotCount b) I) where
+  c : C α
+  r : Local (Item α)
+  start : State S
+  stop : State S
+  setup : DigitSetup b a ds
+  lead : DigitLead p w x start a b ds r
+  helper : c.arg 1 = a.arg 3
+  evaluated : LookedUp codec id p w start stop c b 1 0
+    (manifest ctx (a.arg 2) (c.arg 1) lead.roots) src
+  input : ((a.arg 5).get 1).get 3 = sourceValues evaluated.finish.data
+  output : a.out = returnedClaims evaluated.finish.claims
+  tail : Quiet p w stop y
+
+theorem VerifiedDirect.bill {f : V α → Digest}
+    (h : VerifiedDirect codec id p w x y a b ds f sources) :
+    Billed p w x y (lookupDraws b 0) :=
+  h.lead.notice.bill.join (h.evaluated.bill.finish h.tail.bill)
+
+theorem verify_direct (h : DigitSetup b a ds)
+    (run : Run library (source cfg bundle w globals)
+      (stackFx ctx (lookupWire (endWire codec)) id p w) (.body (directId b)) a x y)
+    (src : Sources (slotCount b) I) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (lookupDraws b 0).length ≤ limit) :
+    Nonempty (VerifiedDirect codec id p w x y a b ds (ctx false) src) := by
+  obtain ⟨r,t,chain⟩ := HayateRustVirtual.direct run
+  obtain ⟨u,intro',next⟩ := chain.split
+  obtain ⟨v',calls,next⟩ := next.split
+  obtain ⟨z,call,next⟩ := next.next
+  obtain ⟨_,end',done⟩ := next.next
+  rw [done.done] at end'
+  obtain ⟨lead⟩ := digit_lead h intro' calls
+  obtain ⟨q,helper,cat,req,lin,pf,out,invoke⟩ := Direct.lookup call
+  obtain ⟨c,_,s,inner,hc,cs,body,ret⟩ := HayateRustVirtual.ordinary invoke
+  obtain ⟨_,finish,exit⟩ := Direct.returned end'
+  have tail := (quiet (stack_leaf ret) (fun _ t => t)).trans
+    (gate_quiet (without_stack exit) (by decide +kernel))
+  have shape : LookupGeometry false (a.arg 2) (depth b 0 + 1) := by
+    refine ⟨?_,h.parameters.width,?_⟩
+    · change ((a.arg 2).get 0).num + 3 = _
+      rw [h.parameters.scale]
+      cases b <;> rfl
+    · cases b <;> decide +kernel
+  obtain ⟨args⟩ := lookup_inputs (inner.affine.trans (lin.trans lead.flags))
+    (inner.requests.trans (req.trans lead.tasks)) (cs.trans (cat.trans lead.sent))
+    inner.unmasked shape lead.scheme
+  obtain ⟨ev⟩ := evaluate_lookup args (job_fit b) src (without_gates (without_stack body))
+    start (before.trans lead.notice.bill.progress) (tail.progress.trans after) safe
+    (by rw [lead.notice.bill.no_draws start before];exact early)
+  have proof : c.arg 5 = (a.arg 5).get 1 := inner.proof.trans pf
+  refine ⟨⟨c,r,v',s,h,lead,hc.trans helper,ev,?_,?_,tail⟩⟩
+  · rw [← proof];exact ev.finish.argument
+  · exact ((finish.trans out).trans inner.returned).trans ev.finish.submitted
+
+#print axioms digit_lead
+#print axioms VerifiedDirect.bill
+#print axioms verify_direct
+end
+end RustMachine

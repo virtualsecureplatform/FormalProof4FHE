@@ -1,0 +1,244 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustBatchPath (Passed rowName)
+open HayateRustFold (gammaIndex coeffIndex)
+open HayateRustSegments (raw)
+open HayateRustAccess (page)
+open HayateRustProof (Switch)
+open RustFold (dimension)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open HayateReadRows (Plan)
+open HayateDeferredBytes (Evaluations)
+open HayateDeferredStages (Valid stages)
+open HayateDeferredOrder (Stages)
+open HayateCallList (effective)
+open HayateReadBatch (coeff)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateStagePrefix (Size)
+open HayateSumcheck (Bytes)
+
+variable {app : Slice U8} {init : S} {f : C α} {proof trusted : V α}
+    {tape : List Input} {m : Nat} {q : Plan m} {ys : Fin m → K}
+    {original : Evaluations} {g : Tape}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+    {cache : Cache} {l : Local (Item α)} {pt : List Sextic}
+    {key : BoundRoots false a l cache rs is ns ctx cs}
+    {main : BoundRoots true a l cache rs is ns ctx cs}
+    {past : Fin rs.val.length → Cache} {saved : Nat → Cache}
+
+def Computation.ticket (h : Computation b f r p w tape x z) (g : Tape) : Bytes (dimension b+2) :=
+  HayateRustSparse.packed g (page w (sexticInput h.atRow (utf8 (rowName b)))) (raw w h.point.readers (dimension b))
+
+theorem Computation.paid (h : Computation b f r p w last.inputs x z)
+    (g : Tape) (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w z last) (safe : Covered w last.inputs) :
+    tapeAt w z = tapeAt w x ++ (List.ofFn (h.ticket g)).tail ∧
+    decode h.rho = scalar (h.ticket g ⟨1,Nat.succ_lt_succ (Nat.succ_pos _)⟩) := by
+  have pre := before.trans h.prelude.progress
+  have post := h.enter.progress.trans (h.point.progress.trans (h.leave.progress.trans after))
+  have named := h.read.named start pre
+  have actual := h.read.actual start pre post safe
+  refine ⟨?_,by rw [h.row,ticket,(HayateRustSparse.first ..).2.1];exact actual⟩
+  obtain ⟨rs,log,ins,_⟩ := h.point.linear
+  have eq := List.append_cancel_left (log.symm.trans h.point.verified.log)
+  rw [eq] at ins
+  have u := HayateRustSegments.addresses h.point.verified.batch h.ordered.initial
+    HayateRustSegments.sparse
+  have paid : effective h.afterPoint.inputs = effective h.atPoint.inputs ++
+      h.point.readers.map Prod.fst := by
+    rw [ins,← u]
+    exact List.filter_append _ _
+  rw [h.leave.onTape,← h.prelude.onTape,tapeAt,paid,List.map_append,
+    raw_list w h.point.verified.readers,← tapeAt,h.enter.onTape,tapeAt,named,List.map_append,
+    ticket,HayateRustSparse.join,List.append_assoc]
+  rfl
+
+def Computation.packet (h : Computation b f r p w tape x z)
+    (valid : Valid (h.data.source q b original) b)
+    (limit : (stages _ valid).total ≤ 320*1024+96) (values : Fin m → K) :
+    (stages _ valid).size.Sparse (dimension b) m :=
+  ⟨(stages _ valid).request (dimension b),coeff ∘ h.point.polys,values,limit,
+    (HayateDeferredStages.bounded _ valid).1.le,le_rfl⟩
+
+theorem sparse_replay {d : Nat} {size : Size}
+    {ticket : Bytes (d+2)} {batch : size.Sparse d m}
+    {t u : quadratic.Trail} {v : Fin d → HayateRustBatch.Pair}
+    {start end' : Sextic} {pairs : List sparse.Pair} {readers : List Reader}
+    {gamma rho : K}
+    (pass : sparse.Verified w t u start end' pairs pt v readers)
+    (msg : batch.sent = coeff ∘ v)
+    (g₀ : gamma = scalar (ticket ⟨0,Nat.succ_pos _⟩))
+    (g₁ : rho = scalar (ticket ⟨1,Nat.succ_lt_succ (Nat.succ_pos _)⟩))
+    (early : decode start = batch.req.target gamma rho)
+    (late : batch.req.terminal gamma rho (pt.map decode) batch.opened = decode end')
+    (available : ∀ (j : Fin d) v, readers[j.val]? = some v →
+      HayateReply.Available w v.1 (ticket ⟨j.val+2,Nat.add_lt_add_right j.isLt _⟩)) :
+    HayateRustSparse.Checked batch ticket (pt.map decode) := by
+  rw [g₀,g₁] at early late
+  exact pass.final (batch.trace ticket) msg early available late
+
+
+theorem Computation.sparse_check (h : Computation b f r p w last.inputs x z)
+    (params : BatchGeometry b f)
+    (valid : Valid (h.data.source q b original) b)
+    (limit : (stages _ valid).total ≤ 320*1024+96)
+    (opened : support.Opened q b h.lifted h.flat ys)
+    (mix : decode h.weights.coin = scalar g)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w z last) (safe : Covered w last.inputs) :
+    HayateRustSparse.Checked (h.packet valid limit ys) (h.ticket g) (h.point.pt.map decode) := by
+  obtain ⟨_,rho⟩ := h.paid g start before after safe
+  have gamma : decode h.weights.coin = scalar (h.ticket g ⟨0,Nat.succ_pos _⟩) :=
+    by rw [ticket,(HayateRustSparse.first ..).1];exact mix
+  obtain ⟨init',fin⟩ := h.equations params valid opened
+  refine sparse_replay h.point.verified rfl gamma rho init' fin ?_
+  obtain ⟨_,_,_,_,names,len,ok⟩ := safe
+  intro j v e
+  rw [ticket,(HayateRustSparse.first ..).2.2 j]
+  exact h.ordered.whereRead.available names len ok _ j v e
+theorem Computation.cons (h : Computation b f r p w tape x z) (g : Tape) (l : List Tape) :
+    g :: ((List.ofFn (h.ticket g)).tail ++ l) = List.ofFn (h.ticket g) ++ l := by
+  rw [ticket,HayateRustSparse.join]
+  rfl
+def CheckedKey {n : Nat} {size : Size}
+    (s : Switch prof n) (batch : size.Sparse 11 n)
+    (cache : Cache) (tape : List Tape) :=
+  ∀ (gates : Nat) (small : gates ≤ 1024), n = 26*gates+13 →
+    ∃ v : HayateAuthenticated.Key prof gates,
+      HEq v.source s.source ∧ HEq v.blocks s.blocks ∧ v.size = size ∧ HEq v.batch batch ∧
+      v.y = s.y ∧ v.tail = s.tail ∧ (v.check small).verify cache tape
+
+theorem check_switch {n : Nat} {size : Size}
+    (s : Switch prof n) (batch : size.Sparse 11 n)
+    {t : List Tape} {coins : Bytes (11+2)}
+    (checked : HayateRustSparse.Checked batch coins (pt.map decode))
+    (opened : s.Valid (plainWeight pt) batch.opened cache t) :
+    CheckedKey s batch cache (List.ofFn coins ++ t) := by
+  intro gates small n'
+  subst n
+  exact ⟨s.packet batch,HEq.rfl,HEq.rfl,rfl,HEq.rfl,rfl,rfl,
+    HayateRustSparse.switching _ small checked opened⟩
+theorem Computation.check_key (h : Computation false f r p w last.inputs x z)
+    (params : BatchGeometry false f)
+    (valid : Valid (h.data.source (tablePlan key) false original) false)
+    (limit : (stages _ valid).total ≤ 320*1024+96)
+    (mix : decode h.weights.coin = scalar g)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w z last) (safe : Covered w last.inputs)
+    (passed : Passed false f a r)
+    (opening : KeyOpening prof w key h.point.pt z y past saved) :
+    ∃ (blocks : (reference prof key past).Proof) (u : K) (tail : HayateSuffix.Key)
+      (vals : Slice Sextic) (length : vals.val.length = (tablePlan key).layout.size)
+      (words : List Tape),
+      let s : Switch prof _ := ⟨reference prof key past,blocks,u,tail⟩
+      let batch := h.packet valid limit (decode ∘ asFlat vals length)
+      (∃ ms, Aired w z y ms ∧ HayateRustVisibility.KeyBody ms (tablePlan key)
+        ((tablePlan key).layout.switch_size rfl).symm (decode ∘ asFlat vals length) u tail) ∧
+      blocks.desc = descriptors rs is ns ∧ a.arg 3 = scalars vals.val ∧
+      tail.first.tree.old = saved 1 ∧ tail.second.tree.old = saved 2 ∧
+      tapeAt w y = tapeAt w x ++ words ∧ CheckedKey s batch cache (g :: words) := by
+  obtain ⟨blocks,u,tail,vals,length,raw,one,two,aired,eq,desc,log,opened⟩ := opening
+  have head := (h.paid g start before after safe).1
+  have checked := h.sparse_check params valid limit (h.key_opened (len := length) passed eq)
+    mix start before after safe
+  let s : Switch prof _ := ⟨reference prof key past,blocks,u,tail⟩
+  have result := check_switch s _ checked opened
+  refine ⟨blocks,u,tail,vals,length,(List.ofFn (h.ticket g)).tail ++ raw,
+    aired,desc,eq,one,two,by rw [log,head,List.append_assoc],?_⟩
+  rw [h.cons]
+  exact result
+theorem Computation.check_main (h : Computation true f r p w last.inputs x z)
+    (params : BatchGeometry true f)
+    (valid : Valid (h.data.source (tablePlan main) true original) true)
+    (limit : (stages _ valid).total ≤ 320*1024+96)
+    (mix : decode h.weights.coin = scalar g)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w z last) (safe : Covered w last.inputs)
+    (passed : Passed true f a r)
+    (opening : MainOpening prof w main h.point.pt z y past saved) :
+    ∃ (blocks : (reference prof main past).Proof) (u : K) (tail : HayateSuffix.Main)
+      (values : Coeff main) (replies : HayateOpeningScript.Replies (tablePlan main).layout.size)
+      (context : Digest) (words : List Tape),
+      let batch := h.packet valid limit values
+      let m : HayateAuthenticated.Main prof _ :=
+        ⟨reference prof main past,blocks,_,batch,replies,context,u,tail⟩
+      (∃ ms, Aired w z y ms ∧ HayateRustVisibility.LiftBody ms
+        (tablePlan main) values replies u tail) ∧
+      MainValues main values replies ∧ blocks.desc = descriptors rs is ns ∧
+      HayateRustQueries.localContext true l = dig context ∧ tail.first.tree.old = saved 1 ∧
+      tail.second.tree.old = saved 2 ∧ tail.third.tree.old = saved 3 ∧
+      tapeAt w y = tapeAt w x ++ words ∧ m.check.verify cache (g :: words) := by
+  obtain ⟨blocks,u,tail,values,replies,context,raw,aired,out,desc,ct,one,two,three,log,opened⟩ := opening
+  have head := (h.paid g start before after safe).1
+  have checked := h.sparse_check params valid limit (h.main_opened passed out)
+    mix start before after safe
+  let size := (stages _ valid).size
+  let batch := h.packet valid limit values
+  let v : HayateAuthenticated.Main prof _ :=
+    ⟨reference prof main past,blocks,size,batch,replies,context,u,tail⟩
+  have result := HayateRustSparse.rotation v checked (opened size batch)
+  refine ⟨blocks,u,tail,values,replies,context,(List.ofFn (h.ticket g)).tail ++ raw,
+    aired,out,desc,ct,one,two,three,by rw [log,head,List.append_assoc],?_⟩
+  rw [h.cons]
+  exact result
+
+#print axioms Computation.paid
+#print axioms sparse_replay
+#print axioms Computation.sparse_check
+#print axioms Computation.cons
+#print axioms check_switch
+#print axioms Computation.check_key
+#print axioms Computation.check_main
+end
+end RustMachine

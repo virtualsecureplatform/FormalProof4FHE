@@ -1,0 +1,302 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustGkr (issue binder families context preflight backend tuple dimensionsOf)
+open RustPack (arrayOf arrayVec residue sizes array_injective)
+open tuples (Oracle Submissions)
+open WhirMultiProof (Raw)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustChain (decompose)
+open HayateRustOrdinary (leaf)
+
+variable {src locals : Slice (Oracle Digest (V α))} {rs : Slice (tuples.Request Raw)}
+    {batch : Bool} {helper : V α} {dim width count : Usize} {target : Target}
+    {es rest : Lines α (State S)} {q : tuples.Config Raw}
+
+abbrev Contexts (α : Type) := Bool → V α → Digest
+
+def oracleItem (s : Oracle Digest (V α)) : V α :=
+  .fields [s.«parameters»,RustPack.commitment s.commitment]
+
+def selection (src : Slice (Oracle Digest (V α))) := arrayOf oracleItem src.val
+
+theorem oracleItem_inj : Function.Injective (oracleItem (α := α)) := by
+  rintro ⟨_,_⟩ ⟨_,_⟩ h
+  cases h
+  rfl
+
+theorem selection_inj : Function.Injective (selection (α := α)) :=
+  fun _ _ h => Subtype.ext (array_injective oracleItem_inj h)
+
+def configItem (q : tuples.Config Raw) : V α :=
+  .fields [sizes q.logical_len,arrayVec (arrayVec residue) q.table,sizes q.repetitions]
+
+def issueAction (es : Lines α (State S)) (q : tuples.Config Raw) (helper : V α)
+    (locals : Slice (Oracle Digest (V α))) :
+    Result (core.result.Result (Usize × Usize) tuples.Error × Lines α (State S)) :=
+  match es with
+  | [] => fail .panic
+  | e :: tail =>
+    if h : ∃ pair : Usize × Usize, e.letter = 1 ∧ e.passed = true ∧
+        e.data.call.arg 1 = configItem q ∧ e.data.call.arg 2 = helper ∧
+        e.data.call.arg 3 = selection locals ∧ e.data.call.out = .fields [sizes pair.1,sizes pair.2]
+    then ok (Ok h.choose,tail)
+    else fail .panic
+
+def issueFeedback : tuples.Issue (Lines α (State S)) Raw Digest (V α) := ⟨issueAction⟩
+
+theorem issuing_call
+    (h : issueFeedback.bind es q helper locals = ok (Ok (dim,width),rest)) :
+    ∃ e : Line (Item α) (State S), es = e :: rest ∧ e.letter = 1 ∧
+      e.passed = true ∧ e.data.call.arg 1 = configItem q ∧ e.data.call.arg 2 = helper ∧
+      e.data.call.arg 3 = selection locals ∧
+      e.data.call.out = .fields [sizes dim,sizes width] := by
+  cases es with
+  | nil => contradiction
+  | cons e tail =>
+    change issueAction (e :: tail) q helper locals = _ at h
+    simp only [issueAction] at h
+    split at h
+    next active =>
+      have result := active.choose_spec
+      obtain ⟨eq,rfl⟩ := Prod.mk.inj (Result.ok.inj h)
+      rw [core.result.Result.Ok.inj eq] at result
+      exact ⟨e,rfl,result⟩
+    contradiction
+
+def RegistryIssued (c : C α) (es : Lines α (State S)) :=
+  ∃ src rs, ∃ n k count : Usize, ∃ ret : Line (Item α) (State S),
+    c.arg 2 = selection src ∧ c.arg 3 = jobRequests rs ∧
+    c.out = .fields [sizes n,sizes k,sizes count] ∧
+    tuples.issue_requests tuples.raw (tuples.shared Digest) (tuples.shared (V α))
+      issueFeedback es (c.arg 1) src rs = ok (Ok (n,k,count),[ret]) ∧
+    ret.letter = 2 ∧ ret.passed = true
+
+def ArrayContexts (ctx : V α → Digest) (c : C α) :=
+  ∃ src data, c.arg 0 = selection src ∧ c.out = arrayVec contextItem data ∧
+    tuples.oracle_contexts (tuples.shared Digest) (tuples.contexts ctx) src = ok (Ok data)
+
+structure RegistryMethods (ctx : Contexts α) (name : String) (c : C α) (es : Lines α (State S)) : Prop where
+  probed : ∀ b, name = (library (issue b)).name → RegistryIssued c es
+  selected : ∀ b, name = Target.method library (families b) → ArrayContexts (ctx b) c
+  hashed : ∀ b, name = Target.method library (context b) → c.out = dig (ctx b (c.arg 0))
+
+def CopiedRequests (c : C α) :=
+  ∃ rs dest, c.arg 0 = jobRequests rs ∧
+    tuples.canonical_requests tuples.raw tuples.canonicalPcs rs () = ok (Ok dest) ∧
+    c.out = jobRequests dest
+
+def registryFx (ctx : Contexts α) (codec : Codec α) (id : Block) (p : S → Op S) (w : World) :
+    Effects (Item α) (State S) where
+  region fn c x y es := (productFx codec id p w).region fn c x y es ∧ RegistryMethods ctx fn.name c es
+  leaf name c x y := (productFx codec id p w).leaf name c x y ∧
+    (name = HayateRustGkr.canonical → CopiedRequests c)
+
+variable {ctx : Contexts α}
+
+theorem without_registry (run : Run library model (registryFx ctx codec id p w) target c x y) :
+    Run library model (productFx codec id p w) target c x y :=
+  HayateRustGkr.project (fx := registryFx ctx codec id p w) (fun _ _ _ _ _ h => h.1)
+    (fun _ _ _ _ h => h.1) run
+theorem source_contexts
+    (run : Run library model (registryFx ctx codec id p w) (families batch) c x y)
+    (args : c.arg 0 = selection locals) :
+    Same p w x y ∧ c.out = arrayOf contextItem (locals.val.map (tuples.descriptor (ctx batch))) := by
+  have pure := hash_only (fn := families batch) (by cases batch <;> rfl)
+    (ordinary_run (without_registry run))
+  have cert : ArrayContexts (ctx batch) c := by
+    cases batch
+    · cases run with
+      | frame _ _ _ h => exact h.2.selected false rfl
+    · cases run with
+      | frame _ _ _ h => exact h.2.selected true rfl
+  obtain ⟨xs,out,e,he,h⟩ := cert
+  obtain rfl := selection_inj (e.symm.trans args)
+  rw [he,arrayVec,tuples.linked_contexts h]
+  exact ⟨pure,rfl⟩
+
+theorem single_context
+    (run : Run library model (registryFx ctx codec id p w) (context batch) c x y)
+    (args : c.arg 0 = helper) :
+    Same p w x y ∧ c.out = dig (ctx batch helper) := by
+  have pure := hash_only (fn := context batch) (by cases batch <;> rfl)
+    (ordinary_run (without_registry run))
+  refine ⟨pure,?_⟩
+  rw [← args]
+  cases batch
+  · cases run with
+    | frame _ _ _ h => exact h.2.hashed false rfl
+  · cases run with
+    | frame _ _ _ h => exact h.2.hashed true rfl
+
+def backendTuple (ctx : V α → Digest) (helper : V α)
+    (q : tuples.Config Raw) (locals : Slice (Oracle Digest (V α))) : V α :=
+  .fields [configItem q,.word 6,dig (ctx helper),
+    arrayOf contextItem (locals.val.map (tuples.descriptor ctx))]
+
+def SubmittedItem (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (item : V α) (x y : State S) :=
+  ∃ u v, Same p w x u ∧ Post (fx codec id p w) backend item u v ∧ Quiet p w v y
+
+theorem submission
+    (run : Run library (source cfg bundle w globals) (registryFx ctx codec id p w)
+      (.body (binder batch)) a x y)
+    (config : a.arg 1 = configItem q) (parameter : a.arg 2 = helper)
+    (args : a.arg 3 = selection locals) (out : a.out = .fields [sizes dim,sizes width]) :
+    Value.fields [sizes dim,sizes width] =
+      dimensionsOf batch (((selection locals).get 0).get 0) ∧
+    SubmittedItem codec id p w (backendTuple (ctx batch) helper q locals) x y := by
+  obtain ⟨e,u,v,z,cs,d,ret,ca,cc,ha,hc,post,exit⟩ := HayateRustGkr.explicit run
+  obtain ⟨first,src⟩ := source_contexts cc (ca.trans args)
+  obtain ⟨second,last⟩ := single_context hc (ha.trans parameter)
+  rw [out,args] at e
+  unfold tuple at post
+  rw [config,src,last] at post
+  obtain ⟨c,h₁,h₂,hit⟩ := post
+  refine ⟨e,v,z,first.trans second,⟨c,h₁,?_,hit.1.1⟩,returned ⟨ret,exit.1.1⟩⟩
+  exact h₂
+inductive SubmittedAll (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (ctx : V α → Digest) (batch : Bool) (helper : V α)
+    (src : Slice (Oracle Digest (V α))) (n k : Usize) :
+    List (tuples.Request Raw) → State S → State S → Prop
+  | nil {x y : State S} : Quiet p w x y → SubmittedAll codec id p w ctx batch helper src n k [] x y
+  | cons {x z y : State S} {r : tuples.Request Raw} {rs : List (tuples.Request Raw)} {ls : Slice (Oracle Digest (V α))}
+      (picked : List.Forall₂ (tuples.Uses src) r.source_slots.val ls.val)
+      (dims : Value.fields [sizes n,sizes k] =
+        dimensionsOf batch (((selection ls).get 0).get 0))
+      (sent : SubmittedItem codec id p w (backendTuple ctx helper r.config ls) x z)
+      (tail : SubmittedAll codec id p w ctx batch helper src n k rs z y) :
+      SubmittedAll codec id p w ctx batch helper src n k (r::rs) x y
+
+def RunsAt (model : M α) (eff : Effects (Item α) (State S)) (i : Nat)
+    (es : Lines α (State S)) :=
+  ∀ e ∈ es, e.passed = true → Run library model eff ((library i).sites e.letter).target
+    e.data.call e.data.start e.data.stop
+
+variable {qs : List (tuples.Request Raw)} {tail : Line (Item α) (State S)}
+
+theorem replay_registry (chain : Submissions issueFeedback helper src dim width qs es rest)
+    (last : rest = [tail]) (label : tail.letter = 2) (ok : tail.passed = true)
+    (across : Across x es y)
+    (called : RunsAt (source cfg bundle w globals) (registryFx ctx codec id p w) (issue batch) es) :
+    SubmittedAll codec id p w (ctx batch) batch helper src dim width qs x y := by
+  induction chain generalizing x with
+  | finish es =>
+    subst es
+    have run := called tail List.mem_cons_self ok
+    rw [label] at run
+    have lf : (registryFx ctx codec id p w).leaf "mir::return" tail.data.call
+        tail.data.start tail.data.stop := by cases batch <;> exact leaf run
+    apply SubmittedAll.nil
+    have quiet := returned ⟨_,lf.1.1⟩
+    cases across with
+    | cons _ _ _ empty =>
+      cases empty
+      exact quiet
+  | @bind req qs es more rest ls picked sent _ ih =>
+    obtain ⟨e,rfl,letter,passed,config,param,local',out⟩ := issuing_call sent
+    have run := called e List.mem_cons_self passed
+    rw [letter] at run
+    have frame : Run library (source cfg bundle w globals) (registryFx ctx codec id p w)
+        (.body (binder batch)) e.data.call e.data.start e.data.stop := by
+      cases batch <;> exact run
+    obtain ⟨dims,submitted⟩ := submission frame config param local' out
+    have remaining : RunsAt (source cfg bundle w globals) (registryFx ctx codec id p w)
+        (issue batch) more := fun l h => called l (List.mem_cons_of_mem _ h)
+    cases across with
+    | cons _ _ _ next => exact .cons picked dims submitted (ih last next remaining)
+
+theorem registry_loop
+    (run : Run library (source cfg bundle w globals) (registryFx ctx codec id p w)
+      (.body (issue batch)) c x y)
+    (args : c.arg 3 = jobRequests rs) (one : tuples.Once rs) :
+    ∃ src, ∃ n k sum : Usize,
+      c.arg 2 = selection src ∧ c.out = .fields [sizes n,sizes k,sizes sum] ∧
+      sum.val = rs.val.length ∧
+      SubmittedAll codec id p w (ctx batch) batch (c.arg 1) src n k rs.val x y := by
+  cases run with
+  | frame _ _ _ scope _ across _ calls =>
+    obtain ⟨src,req,n,k,sum,ret,hsrc,hreq,out,pass,lab,ok⟩ := scope.2.probed batch rfl
+    obtain rfl := requests_inj (hreq.symm.trans args)
+    obtain ⟨length,chain⟩ := tuples.issued one pass
+    exact ⟨src,n,k,sum,hsrc,out,length,replay_registry chain rfl lab ok across calls⟩
+def Registered (ctx : Contexts α) (codec : Codec α) (id : Block) (p : S → Op S)
+    (w : World) (batch : Bool) (a : C α) (rs : Slice (tuples.Request Raw))
+    (x y : State S) :=
+  ∃ src u v, ∃ n k sum : Usize, a.arg 2 = selection src ∧
+    a.out = .fields [sizes n,sizes k,sizes sum] ∧ sum.val = rs.val.length ∧
+    Post (fx codec id p w) HayateRustGkr.requests (jobRequests rs) x u ∧
+    SubmittedAll codec id p w (ctx batch) batch (a.arg 1) src n k rs.val u v ∧
+    Quiet p w v y
+
+theorem register (run : Run library (source cfg bundle w globals) (registryFx ctx codec id p w)
+      (.body (preflight batch)) c x y)
+    (args : c.arg 3 = jobRequests rs) (one : tuples.Once rs) :
+    Registered ctx codec id p w batch c rs x y := by
+  obtain ⟨u,v,c',ret,⟨msg,l,v',sent⟩,help,src,requests,out,issued,exit⟩ :=
+    HayateRustGkr.preflight_path run
+  obtain ⟨xs,n,k,total,actual,dims,sum,all⟩ := registry_loop issued (requests.trans args) one
+  rw [help] at all
+  exact ⟨xs,u,v,n,k,total,src.symm.trans actual,out.trans dims,sum,
+    ⟨msg,l,v'.trans args,sent.1.1⟩,all,returned ⟨ret,exit.1.1⟩⟩
+
+#print axioms oracleItem_inj
+#print axioms selection_inj
+#print axioms issuing_call
+#print axioms without_registry
+#print axioms source_contexts
+#print axioms single_context
+#print axioms submission
+#print axioms replay_registry
+#print axioms registry_loop
+#print axioms register
+end
+end RustMachine

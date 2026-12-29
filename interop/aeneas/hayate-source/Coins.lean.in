@@ -1,0 +1,231 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateEta (beta)
+open HayateProfiles (Tape)
+open HayateSumcheck (Claim Bytes endClaim)
+open HayateRustAccess (page Answer)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open HayateBlocks (Access)
+open HayateMultiproof (Opening)
+open HayateSuffix (Layer Main Key)
+open WhirClassicalRounds (indexBits factor draws)
+open WhirAgreement (mix)
+open HayateInitial (Source)
+open HayateRustQueries (localContext)
+open WhirParameters (WhirSchedule)
+
+variable {cache : Cache} {all : List (V α)} {msg proof par : V α} {ts : Entries α}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx context : Digest} {cs : binding.Commitments}
+    {roots : BoundRoots b a r cache rs is ns ctx cs} {alpha : Coeff roots}
+    {old next : StepState} {claim target : Claim} {pt : List Sextic}
+    {sigma : Sextic} {f : Fin 64 → Sextic} {tape : List Input}
+    {q₀ q₁ q₂ q₃ q₄ q₅ q₆ : State S} {k : Nat} {turn : Turn α S k}
+    {words : List Tape} {past : Fin rs.val.length → Cache} {saved : Nat → Cache}
+
+
+open HayateQuantumFold (scalar)
+open HayateOpeningScript (Replies)
+open HayateReadRows (nested)
+open HayateStagePrefix (Size)
+open HayateRustProof (plain lifted)
+variable {app : Slice U8} {init : S} {s : NativeFieldVector.State} {xs : List Sextic}
+
+theorem Posted.onTape (msg : Posted p w x y addr out) :
+    tapeAt w y = tapeAt w x := by rw [tapeAt,tapeAt,msg.inputs]
+
+theorem SexticRead.onTape (h : SexticRead p w x y addr v s) (start : Start w app id init first)
+    (before : Steps p w first x) :
+    tapeAt w y = tapeAt w x ++ [page w (sexticInput x addr)] := by
+  rw [tapeAt,tapeAt,h.named start before,List.map_append,List.map_cons,List.map_nil]
+
+theorem RowReads.history (h : RowReads p w x xs y) : Steps p w x y := by
+  induction h with
+  | nil rest => exact rest.progress
+  | cons read _ ih => exact read.progress.trans ih
+
+theorem RowReads.tapes (h : RowReads p w x xs y) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last) (safe : Covered w last.inputs) :
+    ∃ l, tapeAt w y = tapeAt w x ++ l ∧ xs.map decode = l.map scalar := by
+  induction h with
+  | nil rest => exact ⟨[],by rw [rest.onTape,List.append_nil],rfl⟩
+  | @cons x z y t ts u read tail ih =>
+    obtain ⟨l,eq,des⟩ := ih (before.trans read.progress) after
+    have atHead : decode t = scalar (page w (sexticInput x rowTag)) := by
+      rw [scalar_same read.answer]
+      exact read.actual start before (tail.history.trans after) safe
+    exact ⟨page w (sexticInput x rowTag) :: l,by rw [eq,read.onTape start before,List.append_assoc]; rfl,
+      by rw [List.map_cons,atHead,des];rfl⟩
+
+theorem RowReads.vector {vals : Slice Sextic} (h : RowReads p w x vals.val y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs) (len : vals.val.length = n) :
+    ∃ rows : Fin n → Tape, tapeAt w y = tapeAt w x ++ List.ofFn rows ∧
+      decode ∘ asFlat vals len = scalar ∘ rows := by
+  obtain ⟨l,eq,values⟩ := h.tapes start before after safe
+  have length : l.length = n := by simpa [len] using (congrArg List.length values.symm)
+  let rows (i : Fin n) := l[i.val]'(by omega)
+  have sam : List.ofFn rows = l := by
+    apply List.ext_getElem (by rw [List.length_ofFn,length])
+    intro i hi hi'
+    rw [List.getElem_ofFn]
+  refine ⟨rows,by rw [sam,eq],?_⟩
+  apply List.ofFn_injective
+  rw [← flat_coefficients,values,← List.map_ofFn,sam]
+variable {keyRoots : BoundRoots false a r cache rs is ns ctx cs}
+    {eta : Coeff keyRoots} {q : State S}
+
+theorem same_combine {m : Nat} (vals : Slice Sextic)
+    (sz : vals.val.length = n) (sz' : vals.val.length = m) (c : K) :
+    WhirAuxLinear.combine (decode ∘ asFlat vals sz) c =
+      WhirAuxLinear.combine (decode ∘ asFlat vals sz') c := by
+  cases sz; cases sz'; rfl
+
+theorem PlainStart.tape_header (h : PlainStart keyRoots p w x y pt eta claim)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs) :
+    ∃ (coin : Tape) (vals : Slice Sextic)
+      (length : vals.val.length = (tablePlan keyRoots).layout.size),
+    let values := decode ∘ asFlat vals length
+    (∃ ms, Broadcast p w x y ms ∧ HayateRustVisibility.InitialKey ms (tablePlan keyRoots)
+      ((tablePlan keyRoots).layout.switch_size rfl).symm values) ∧
+    a.arg 3 = scalars vals.val ∧
+    eta = (fun i => scalar coin ^ i.val) ∧
+    claim = ⟨plainWeight pt,WhirAuxLinear.combine values (scalar coin)⟩ ∧
+    tapeAt w y = tapeAt w x ++ [coin] := by
+  obtain ⟨v,z,e,vals,size,coin,lead,values,post,draw,still,_,eq,out⟩ := h
+  have lead' := before.trans (lead.progress.trans post.progress)
+  have answer := draw.actual start lead' (still.progress.trans after) safe
+  have len : (tablePlan keyRoots).layout.size = rs.val.length :=
+    (tablePlan keyRoots).layout.switch_size rfl
+  refine ⟨page w (sexticInput z (utf8 etaLabel)),vals,size.trans len.symm,?_,values,
+    by rw [eq,answer],?_,?_⟩
+  · exact ⟨_,lead.broadcast.join ((draw.broadcast.before (tag := .plain) post).finish
+      still.broadcast),tags (descriptors rs is ns),asFlat vals size,rfl,rfl⟩
+  · rw [out,answer]
+    exact congrArg (HayateSumcheck.Claim.mk _) (same_combine _ _ _ _)
+  · rw [still.onTape,draw.onTape start lead',post.onTape,lead.onTape start before]
+variable {mainRoots : BoundRoots true a r cache rs is ns ctx cs}
+    {coeffs : Coeff mainRoots}
+
+def MainValues (k : BoundRoots true a r cache rs is ns ctx cs)
+    (values : Coeff k) (replies : Replies (tablePlan k).layout.size) :=
+  ∃ vals d e hs off total, RowLayout a r vals d e hs off total ∧
+  ∃ (sz : vals.val.length = rs.val.length) (hd : d.val.length = rs.val.length)
+    (he : e.val.length = rs.val.length),
+    let q := tablePlan k
+    ∃ (a0 : q.Valid (asNested vals sz)) (a1 : q.Valid (asNested d hd))
+      (a2 : q.Valid (asNested e he)),
+    total.val = q.layout.size ∧ values = q.flatten (asNested vals sz) a0 ∧
+      replies = ⟨q.flatten (asNested d hd) a1,q.flatten (asNested e he) a2⟩
+
+theorem LiftStart.tape_header (h : LiftStart mainRoots p w x y pt coeffs claim)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs) :
+    ∃ values replies z₁ z₂ rows g h,
+      (∃ ms, Broadcast p w x y ms ∧
+        HayateRustVisibility.InitialLift ms (tablePlan mainRoots) values replies) ∧
+      MainValues mainRoots values replies ∧ coeffs = scalar ∘ rows ∧
+      claim = (HayateOpeningScript.data (plainWeight pt) values replies z₁ z₂).combined
+        18 (scalar ∘ rows) (scalar g) (scalar h) ∧
+      tapeAt w y = tapeAt w x ++ (z₁ :: z₂ :: (List.ofFn rows ++ [g,h])) := by
+  obtain ⟨vals,d,e,hs,off,total,shape,sz,hd,he,a0,a1,a2,size,
+    v,z,x1,x2,x3,x4,x5,x6,x7,x8,aa,bb,coeff,gamma,delta,len,
+    lead,post,ra,one,rb,two,_,draws,rg,rh,same,still,_,alpha,out⟩ := h
+  have pre := before.trans (lead.progress.trans post.progress)
+  have pre₂ := pre.trans (ra.progress.trans one.progress)
+  have pre₃ := pre₂.trans (rb.progress.trans two.progress)
+  have pre₄ := pre₃.trans draws.history
+  have pre₅ := pre₄.trans rg.progress
+  have pre₆ := pre₅.trans rh.progress
+  have post₁ := same.progress.trans (still.progress.trans after)
+  have post₂ := rh.progress.trans post₁
+  have post₃ := rg.progress.trans post₂
+  have post₄ := two.progress.trans (draws.history.trans post₃)
+  have post₅ := one.progress.trans (rb.progress.trans post₄)
+  obtain ⟨rows,eq,flat⟩ := draws.vector start pre₃ post₃ safe len
+  let q := tablePlan mainRoots
+  refine ⟨q.flatten (asNested vals sz) a0,⟨q.flatten (asNested d hd) a1,
+    q.flatten (asNested e he) a2⟩,page w (sexticInput z (utf8 alphaLabel)),
+    page w (sexticInput x2 (utf8 alphaLabel2)),rows,page w (sexticInput x5 (utf8 gammaLabel)),
+    page w (sexticInput x6 (utf8 gammaLabel2)),
+    ?_,⟨vals,d,e,hs,off,total,shape,sz,hd,he,a0,a1,a2,size,rfl,rfl⟩,alpha.trans flat,?_,?_⟩
+  · have all := (draws.broadcast.join (rg.broadcast.join rh.broadcast)).finish
+      (same.broadcast.join still.broadcast)
+    have rep : List.replicate coeff.val.length (none : HayateRustVisibility.Item) ++
+        ([none] ++ [none]) = none :: List.replicate (q.layout.size+1) none := by
+      change _ ++ List.replicate 2 _ = _
+      rw [← List.replicate_add,len,List.replicate_succ]
+    rw [rep] at all
+    have channel := lead.broadcast.join ((ra.broadcast.before (tag := .lift) post).join
+      ((rb.broadcast.before (tag := .first) one).join (all.before (tag := .second) two)))
+    exact ⟨_,channel,tags (descriptors rs is ns),asNested vals sz,asNested d hd,asNested e he,
+      a0,a1,a2,rfl,rfl,rfl,rfl⟩
+  · rw [out,alpha.trans flat,ra.actual start pre post₅ safe,rb.actual start pre₂ post₄ safe,
+      rg.actual start pre₄ post₂ safe,rh.actual start pre₅ post₁ safe]
+    rfl
+  · rw [still.onTape,same.onTape start pre₆,rh.onTape start pre₅,rg.onTape start pre₄,
+      eq,two.onTape,rb.onTape start pre₂,one.onTape,ra.onTape start pre,post.onTape,
+      lead.onTape start before]
+    simp only [List.append_assoc,List.cons_append,List.nil_append]
+    rfl
+
+#print axioms Posted.onTape
+#print axioms SexticRead.onTape
+#print axioms RowReads.history
+#print axioms RowReads.tapes
+#print axioms RowReads.vector
+#print axioms same_combine
+#print axioms PlainStart.tape_header
+#print axioms LiftStart.tape_header
+end
+end RustMachine

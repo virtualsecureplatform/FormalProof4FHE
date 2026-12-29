@@ -1,0 +1,184 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateGoldSix (K)
+open HayateLeaves (decode)
+open HayateCandidates (Row)
+open WhirParameters (WhirSchedule)
+open WhirClassicalRounds (draws)
+open HayateSumcheck (Claim Bytes Messages challenges endClaim)
+open WhirSharedSumcheck (folds dot)
+open HayateRustWeights (term)
+open HayateShift (Points)
+open _root_.progress (termAt corrections)
+open WhirBooleanRows (table)
+
+variable {s : WhirSchedule} {i k d dim : Nat}
+    {old next : StepState} {initial : Row} {claim : Claim} {q : Shift}
+    {points : Points (draws s i)} {weight : K} {msgs : Messages k} {raw : Bytes k}
+
+def alphas (st : StepState) := st.alphas.val.map decode
+
+/-- The recursive sumcheck claim and the delayed Rust updates give
+the same linear form after every possible suffix of challenges. -/
+structure Realizes (vars remaining : Nat) (initial : Row) (st : StepState) (c : Claim) : Prop where
+  current : c.sigma = decode st.sigma
+  used : (alphas st).length + remaining = vars
+  contraction : ∀ (d : Nat) (poly : Row) (xs : List K), remaining = d + xs.length →
+    dot (2^d) poly (folds xs c.weights) =
+      dot (2^d) poly (folds (alphas st ++ xs) initial) +
+      corrections d poly (alphas st ++ xs) st.constraints.val
+
+theorem realizes_start {n : Nat}
+    (start : old.alphas.val = []) (empty : old.constraints.val = [])
+    (eq : claim.sigma = decode old.sigma) :
+    Realizes n n claim.weights old claim := by
+  refine ⟨eq,by simp [alphas,start],?_⟩
+  intro d poly xs _
+  simp [alphas,start,empty,corrections]
+
+theorem latest {n : Nat} {points : Points n}
+    (d : Nat) (poly : Row) (before xs : List K)
+    (atPos : q.var_offset.val = before.length) (g : decode q.gamma = weight)
+    (values : q.points.val.map decode = List.ofFn points.point) :
+    termAt d poly (before ++ xs) q =
+      ∑ j : Fin (n+1), term d poly xs (points.point j) (weight^(j.val+1)) := by
+  have size : q.points.val.length = n+1 := by simpa using congrArg List.length values
+  rw [termAt,atPos,List.drop_left,_root_.progress.pointSum,size,g,← Fin.sum_univ_eq_sum_range]
+  apply Finset.sum_congr rfl
+  intro j _
+  have h := congrArg (fun xs : List K => xs[j.val]?) values
+  simp only [List.getElem?_map,List.getElem?_ofFn,j.isLt,↓reduceDIte,Fin.eta] at h
+  rw [per_value (j.isLt.trans_eq size.symm)]
+  rw [List.getElem?_eq_getElem (j.isLt.trans_eq size.symm),Option.map_some,Option.some.injEq] at h
+  rw [h]
+  rfl
+theorem Update.realizes
+    (before : Realizes s.numVars (s.roundVars (i+1)) initial old claim)
+    (h : Update s i k old next claim points weight msgs raw)
+    (width : s.roundVars (i+1) = dim + k) :
+    Realizes s.numVars dim initial next
+      (endClaim k (points.shifted claim (s.roundVars (i+1)) weight) msgs raw) := by
+  have a : alphas next = alphas old ++ List.ofFn (challenges raw) := by
+    simp only [alphas,h.concat,List.map_append,h.previous]
+  have bound := before.used
+  refine ⟨h.sigma.symm,by rw [a,List.length_append,List.length_ofFn]; omega,?_⟩
+  intro d poly xs size
+  let full := List.ofFn (challenges raw) ++ xs
+  have shape : s.roundVars (i+1) = d + full.length := by
+    dsimp only [full]
+    rw [List.length_append,List.length_ofFn]
+    omega
+  obtain ⟨q,append,offset,_,g,values⟩ := h.constraint
+  have atPos : q.var_offset.val = (alphas old).length := by omega
+  rw [HayateRustWeights.previous,← HayateRustWeights.append,a,List.append_assoc,append]
+  change dot (2^d) poly (folds full (points.shifted claim _ _).weights) = _
+  rw [shape,HayateRustWeights.shifted,before.contraction _ _ _ shape,add_assoc]
+  simp only [corrections,List.map_append,List.sum_append,List.map_singleton,List.sum_singleton]
+  rw [latest d poly (alphas old) full atPos g values]
+variable {st : StepState} {pt : List Sextic} {weights : Vec Sextic}
+    {f : Fin 64 → Sextic} {vals : List K}
+
+def plainWeight (pt : List Sextic) := HayateOpening.weights (pt.map decode)
+
+def liftedWeight (pt : List Sextic) (d : Nat) (a g u h : K) :=
+  fun j => plainWeight pt j + g * table a d j + h * table u d j
+
+theorem WeightsAt.dot (h : WeightsAt st pt weights) (poly : Row) :
+    dot (2^6) poly (folds (alphas st) (plainWeight pt)) = dot (2^6) poly (claims.value weights.val) := by
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [h.2.2 _ (Finset.mem_range.mp hj),HayateRustWeights.restrict]
+  rfl
+
+theorem Realizes.plain {n : Nat}
+    (h : Realizes n 6 (plainWeight pt) st claim)
+    (ws : WeightsAt st pt weights) (tested : Equation false r st f weights) :
+    claim.correct 6 (claims.value (List.ofFn f)) := by
+  have eq := h.contraction 6 (claims.value (List.ofFn f)) [] rfl
+  simp only [folds,List.append_nil] at eq
+  rw [Claim.correct,h.current,← tested.1 rfl,eq,_root_.progress.total]
+  exact congrArg (· + corrections 6 (claims.value (List.ofFn f)) (alphas st) st.constraints.val)
+    (ws.dot _)
+
+theorem Realizes.lifted {n : Nat} {z g w' h : Sextic}
+    (ok : Realizes n 6 (liftedWeight pt n (decode z) (decode g) (decode w') (decode h)) st claim)
+    (ws : WeightsAt st pt weights) (tested : Equation true r st f weights)
+    (a₀ : r 13 = RustRounds.scalar z) (g₀ : r 23 = RustRounds.scalar g)
+    (a₁ : r 15 = RustRounds.scalar w') (g₁ : r 24 = RustRounds.scalar h) :
+    claim.correct 6 (claims.value (List.ofFn f)) := by
+  have eq := ok.contraction 6 (claims.value (List.ofFn f)) [] rfl
+  simp only [folds,List.append_nil] at eq
+  have size : n = 6 + (alphas st).length := ok.used.symm.trans (Nat.add_comm _ _)
+  rw [Claim.correct,ok.current,← tested.2 rfl _ _ _ _ a₀ g₀ a₁ g₁,eq,
+    _root_.progress.liftTotal,_root_.progress.total,size]
+  unfold liftedWeight
+  rw [HayateRustWeights.add_term,HayateRustWeights.add_term,ws.dot]
+  unfold term _root_.progress.powerTerm alphas
+  ac_rfl
+
+theorem strict_poly (f : Fin 64 → Sextic) :
+    claims.value (List.ofFn f) = HayateSuffix.target (decode ∘ f) := by
+  funext j
+  rw [claims.value,List.getElem?_ofFn,HayateSuffix.target]
+  split
+  · rfl
+  · exact claims.base_zero
+
+#print axioms realizes_start
+#print axioms latest
+#print axioms Update.realizes
+#print axioms WeightsAt.dot
+#print axioms Realizes.plain
+#print axioms Realizes.lifted
+#print axioms strict_poly
+end
+end RustMachine

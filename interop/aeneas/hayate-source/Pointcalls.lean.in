@@ -1,0 +1,182 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+theorem coordinate_spent
+    (draw : curves.Coordinates packedFeedback label width n ts us ps'₀) :
+    ∃ here, ts = here ++ us := by
+  induction draw with
+  | nil => exact ⟨[],rfl⟩
+  | cons get _ _ ih =>
+    obtain ⟨_,left,_⟩ := got_primes get
+    obtain ⟨_,right⟩ := ih
+    rw [left,right,← List.append_assoc]
+    exact ⟨_,rfl⟩
+
+def encodes (w : World) (q : MatrixPair Raw) (a : Input) :=
+  EncodedPair q (curves.paired (HayateCoins.vector 8 (page w a)))
+
+structure CoordinateReads (p : S → Op S) (w : World) (x y : State S)
+    (label : String) (n : ℕ) (qs : List (MatrixPair Raw)) (ds : List Input) : Prop where
+  sent : Reported p w x y (List.replicate n (HayateDrawPlan.base label 8))
+    (List.replicate n none) ds
+  size : ds.length = n
+  returns : ∀ {app : Slice U8} {id : Block} {init : S} {first last : State S},
+    Start w app id init first → Steps p w first x → Steps p w y last → Covered w last.inputs →
+      List.Forall₂ (encodes w) qs ds
+
+theorem draw_coordinates (tag : data label = utf8 name) (ne : utf8 name ≠ HayateFlow.identity)
+    (lanes : width.val = 8)
+    (draw : curves.Coordinates packedFeedback label width n ts us ps'₀)
+    (run : During p w x y ts us) :
+    ∃ ds, CoordinateReads p w x y name n ps'₀ ds := by
+  induction draw generalizing x y with
+  | nil => exact ⟨[],run.empty.reported,rfl,fun _ _ _ _ => .nil⟩
+  | cons get formed tail ih =>
+    obtain ⟨coins,spent,eq⟩ := got tag lanes get
+    obtain ⟨z,left,right⟩ := run.split spent (coordinate_spent tail)
+    obtain ⟨_,read⟩ := left.prime spent ne
+    obtain ⟨ds,sent,size,ret⟩ := ih right
+    refine ⟨_,(read.reported false).join sent,?_,?_⟩
+    · simp only [List.singleton_append,List.length_cons,size]
+    intro app id init first last start before after safe
+    refine .cons (curves.pair (vs := Vec.deref _) ?_ formed)
+      (ret start (before.trans read.progress) after safe)
+    exact (congrArg (List.map baseValue) eq).trans
+      (read.actual start before (sent.bill.progress.trans after) safe (by decide))
+
+def DrawPoint (c : C α) (ts : List Token) :=
+  ∃ n d label out, c.arg 1 = sizes n ∧ c.arg 2 = sizes d ∧
+    c.arg 3 = octets (data label) ∧ c.out = curvePoint out ∧
+    curves.point curves.gold packedFeedback ts n d label = ok (.Ok out,[])
+def pointFx : Rules α S where
+  region fn c x y _ :=
+    fn.name = (library matrixPoint.id).name → tracks (DrawPoint c) x y
+  leaf name c _ _ :=
+    name = "sumcheck::packed::challenge_pair" →
+      ∃ coins q, c.arg 0 = arrayVec residue coins ∧ c.out = curvePair q ∧
+        curves.challenge_pair curves.gold (Vec.deref coins) = ok (.Ok q)
+
+theorem matrix_draw (incl : Includes extra pointFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.body matrixPoint.id) c x y)
+    (len : c.arg 1 = .word n) (lanes : c.arg 2 = .word 8)
+    (label : c.arg 3 = octets (utf8 name)) (ne : utf8 name ≠ HayateFlow.identity) :
+    ∃ qs ds, c.out = curvePoint qs ∧ CoordinateReads p w x y name n qs.val ds := by
+  obtain ⟨_,h⟩ := incl.region run
+  obtain ⟨ts,order,n',k,l,out,hn,hk,hl,ret,draw⟩ := captured (h rfl) run
+  have size : n'.val = n := Value.word.inj (hn.symm.trans len)
+  have width : k.val = 8 := Value.word.inj (hk.symm.trans lanes)
+  have tag : data l = utf8 name := octets_injective (hl.symm.trans label)
+  obtain ⟨ds,reads⟩ := draw_coordinates tag ne width (curves.point_drawn draw) order
+  exact ⟨out,ds,ret,size ▸ reads⟩
+
+#print axioms coordinate_spent
+#print axioms draw_coordinates
+#print axioms matrix_draw
+end
+end RustMachine

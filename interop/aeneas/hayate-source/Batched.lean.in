@@ -1,0 +1,219 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupPoint (jobs depth)
+open HayateRustVirtual (Batch Direct batchLead batchTail baseStack helperStack exponent cut rounded)
+open HayateLookupRequests (Sources Spec)
+open WhirMultiProof (Raw)
+open RustPack (sizes arrayVec)
+open HayateRustChecks (batchId)
+open HayateRustFlow (Plan)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open HayateLookupRead (Manifest)
+open HayateRustChecks (lookupId)
+open HayateRustOrdinary (leaf)
+
+variable {ctx : Contexts α} {k l e : Nat} {rs : Slice (tuples.Request Raw)}
+    {t : List (HayateRustFlow.Event (C α))}
+
+variable {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {u : State S}
+
+def rootLabel (b : Bool) := utf8 (HayateRustVirtual.roots b)
+
+structure GateLead (p : S → Op S) (w : World) (x y : State S) (b : Bool)
+    (k e : Nat) (r : Local (Item α)) where
+  rs : Slice (tuples.Request Raw)
+  msg : Input
+  tasks : (r 6).get 0 = jobRequests rs
+  flags : (r 6).get 1 = virtualClaims b
+  scheme : Uniform rs (questions b) (spanSize b k e)
+  count : HayateRustVirtual.slots b r = slotCount b
+  notice : SentList p w x y [(rootLabel b,msg)]
+
+theorem gate_lead (h : GateSetup b k e a) (calls : Chain (Batch (source cfg bundle w globals)
+    (stackFx ctx codec id p w) b a r t) batchLead x y) :
+    Nonempty (GateLead p w x y b k e r) := by
+  obtain ⟨u,dec,next⟩ := calls.next
+  obtain ⟨v',spec,next⟩ := next.next
+  obtain ⟨z,notice,next⟩ := next.next
+  obtain ⟨z',config,next⟩ := next.next
+  obtain ⟨_,jobs,last⟩ := next.next
+  rw [last.done] at jobs
+  obtain ⟨d,db,dn,dc⟩ := Batch.decimals dec
+  have dx := without_stack dc
+  have digits := dn.trans (gate_digits h.config.basis db dx)
+  obtain ⟨s,sb,sn,sc⟩ := Batch.radix spec
+  have sx := without_stack sc
+  have tag := sn.trans (gate_radix (gate_valid h.config.basis db dx) h.config.basis sb sx)
+  obtain ⟨l,lt,lv,_,post⟩ := Batch.posted notice
+  obtain ⟨msg,_,sent⟩ := posted (v := HayateRustVirtual.packed b a)
+    (name := HayateRustVirtual.roots b) (codec := codec)
+    (id := id) (p := p) (w := w) (x := v') (y := z)
+    ⟨l,lt,lv,leaf (underlying (without_gates (without_stack post)))⟩
+  obtain ⟨c',c0,c1,c2,cr,call⟩ := Batch.enlarged config
+  have cx := without_stack call
+  have eq := cr.trans ((gate_entry cx).new rfl)
+  rw [c0,c1,c2,h.config.basis,h.length,h.config.repetitions] at eq
+  obtain ⟨c,j0,j1,j2,jr,run⟩ := Batch.requested jobs
+  have jx := without_stack run
+  obtain ⟨rs,tasks,flags,scheme⟩ := built_questions (l := spanSize b k e)
+    ((gate_entry jx).built rfl) j1 (j2.trans tag) (by rw [j0,eq];rfl)
+      (by rw [j0,eq];rfl) (by rw [j0,eq];rfl)
+  rw [← jr] at tasks flags
+  have pre := (gate_quiet dx (by decide +kernel)).trans (gate_quiet sx (by decide +kernel))
+  have after := (gate_quiet cx (by decide +kernel)).trans (gate_quiet jx (by decide +kernel))
+  exact ⟨⟨rs,msg,tasks,flags,scheme,slots_calculated digits tag,
+    pre.sent.join (sent.sent.finish after.sent)⟩⟩
+abbrev LookedUp (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (x y : State S) (c : C α) (b : Bool) (k e : Nat) (m : Manifest (slotCount b))
+    (src : Sources (slotCount b) I) :=
+  Evaluated codec id p w x y c b (questions b) (job_fit b) (spanSize b k e)
+    (depth b e) m m.roots src
+
+abbrev lookupDraws (b : Bool) (e : Nat) := HayateDrawPlan.lookup (jobs b + 1) (depth b e)
+
+structure StackedResult (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (x y : State S) (a : C α) (b : Bool) (k e : Nat) (v : V α) (matrix : Digest)
+    (cache : Cache) (src : Sources (slotCount b) I) where
+  c : C α
+  start : State S
+  stop : State S
+  m : Manifest (slotCount b)
+  logged : HayateDigestLog.Stack (HayateDigestLog.logged cache) matrix (depth b e + 1) m
+  pre : Same p w x start
+  evaluated : LookedUp codec id p w start stop c b k e m src
+  tail : Quiet p w stop y
+  point : v = arrayVec RustRounds.scalar evaluated.algorithm.pt
+  input : ((HayateRustVirtual.proof b a).get 1).get 3 = sourceValues evaluated.finish.data
+
+theorem stacked_result
+    (h : GateSetup b k e a) (prev : GateLead p w first x b k e r)
+    (call : Batch (source cfg bundle w globals) (stackFx ctx (lookupWire (endWire codec)) id p w)
+      b a r t 2 x y)
+    (src : Sources (slotCount b) I) (start : Start w app id init u) (before : Steps p w u x)
+    (after : Steps p w y last) (log : Logged w cache last.inputs)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (lookupDraws b e).length ≤ limit) :
+    Nonempty (StackedResult codec id p w x y a b k e (r 2) (ctx false (a.arg 2)) cache src) := by
+  obtain ⟨q,par,height,num,req,lin,pf,out,run⟩ := Batch.lookup call
+  rw [h.virtual_depth] at height
+  rw [prev.count] at num
+  have width := congrArg (fun v : V α => v.get 1) par |>.trans h.parameters.width
+  have small := stack_small b h.bound
+  obtain ⟨c,s,t',roots,pre,inner,_,cat,body,tail,logged⟩ :=
+    stacked_inputs run height width (by omega) num (lin.trans prev.flags)
+      (req.trans prev.tasks) prev.scheme after log
+  have shape : LookupGeometry true (baseStack q) (depth b e + 1) := by
+    rw [baseStack,height,width]
+    exact ⟨stack_height b e,rfl,by rw [← stack_height];exact small⟩
+  obtain ⟨args⟩ := lookup_inputs (inner.affine.trans (lin.trans prev.flags))
+    (inner.requests.trans (req.trans prev.tasks)) cat inner.unmasked shape prev.scheme
+  obtain ⟨eval⟩ := evaluate_lookup args (job_fit b) src (without_gates (without_stack body))
+    start (before.trans pre.progress) (tail.progress.trans after) safe
+    (by rw [pre.bill.no_draws start before];exact early)
+  rw [stack_height] at logged
+  have hit : c.arg 5 = (HayateRustVirtual.proof b a).get 1 := inner.proof.trans pf
+  refine ⟨⟨c,s,t',manifest (ctx true) (baseStack q) (c.arg 1) roots,?_,pre,eval,tail,
+    (out.trans inner.returned).trans eval.finish.point,?_⟩⟩
+  · rw [← par];exact logged
+  · rw [← hit]
+    exact eval.finish.argument
+structure VerifiedBatch (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (x y : State S) (a : C α) (b : Bool) (k e : Nat) (matrix : Digest)
+    (cache : Cache) (src : Sources (slotCount b) I) where
+  r : Local (Item α)
+  posted : State S
+  projected : State S
+  setup : GateSetup b k e a
+  lead : GateLead p w x posted b k e r
+  stack : StackedResult codec id p w posted projected a b k e (r 2) matrix cache src
+  gates : CheckedGates p w projected y b k (slotCount b) e a
+    stack.evaluated.algorithm.pt stack.evaluated.finish.data
+
+theorem VerifiedBatch.bill {matrix : Digest}
+    (h : VerifiedBatch codec id p w x y a b k e matrix cache sources) :
+    Billed p w x y (lookupDraws b e) :=
+  h.lead.notice.bill.join (h.stack.pre.bill.join
+    (h.stack.evaluated.bill.finish (h.stack.tail.bill.join h.gates.billed)))
+
+theorem verify_batch (h : GateSetup b k e a)
+    (run : Run library (source cfg bundle w globals)
+      (stackFx ctx (lookupWire (endWire codec)) id p w) (.body (batchId b)) a x y)
+    (src : Sources (slotCount b) I) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last) (log : Logged w cache last.inputs)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (lookupDraws b e).length ≤ limit) :
+    Nonempty (VerifiedBatch codec id p w x y a b k e (ctx false (a.arg 2)) cache src) := by
+  obtain ⟨r,t,tests,chain⟩ := HayateRustVirtual.batched run
+  rw [List.append_assoc] at chain
+  obtain ⟨u,intro',next⟩ := chain.split
+  obtain ⟨z,call,tail⟩ := next.next
+  obtain ⟨lead⟩ := gate_lead h intro'
+  obtain ⟨ev⟩ := stacked_result h lead call src start
+    (before.trans lead.notice.bill.progress) ((stack_chain tail).trans after) log safe
+    (by rw [lead.notice.bill.no_draws start before];exact early)
+  have gatePath : Chain (Batch (source cfg bundle w globals)
+      (gateFx ctx (lookupWire (endWire codec)) id p w) b a r t) batchTail z y := by
+    refine map_chain tail ?_
+    rintro _ _ _ ⟨c,mem,args,path⟩
+    exact ⟨c,mem,args,without_stack path⟩
+  obtain ⟨checked⟩ := project_batch gatePath tests ev.evaluated.proof.point_length
+    lead.count h.count h.fits h.parameters.width h.cut h.exp ev.point ev.input
+  exact ⟨⟨r,u,z,h,lead,ev,checked⟩⟩
+
+#print axioms gate_lead
+#print axioms stacked_result
+#print axioms VerifiedBatch.bill
+#print axioms verify_batch
+end
+end RustMachine

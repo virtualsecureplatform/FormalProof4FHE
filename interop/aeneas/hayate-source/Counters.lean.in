@@ -1,0 +1,196 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupRequests (Spec plan Sources)
+open HayateLookupWire (route describe)
+open HayateLookupEntries (lower_iff upper_iff guard_iff first_iff middle_iff last_iff)
+open HayateLookupTables (Table)
+open HayateTable (publicRow)
+open HayateMultiplicity (Counts Valid mult fill)
+open WhirMultiProof (Raw)
+open HayateGoldSix (K)
+
+variable {I : Type} {d j : Nat} {spec : Fin j → Spec d} {width : j < 2^64}
+    {req : tuples.Request Raw} {rs : Slice (tuples.Request Raw)} {ms : Slice (Vec U32)}
+    {size : U64} {words : Vec U32} {logical : Nat}
+
+def PublicSpec (t : Spec d) := ∀ r, publicRow (t.table.row r)
+
+def Ordinary (spec : Fin j → Spec d) :=
+  ∀ i, PublicSpec (spec i)
+
+theorem ordinary_main : Ordinary HayateLookupRequests.main := by
+  intro i
+  unfold HayateLookupRequests.main HayateLookupRequests.byHalf
+  split
+  · exact fun r => .inl ((lower_iff _).mp ⟨r,rfl⟩)
+  split
+  · exact fun r => .inr (.inl ((upper_iff _).mp ⟨r,rfl⟩))
+  exact fun r => .inr (.inr (.inl ((guard_iff _).mp ⟨r,rfl⟩)))
+
+theorem ordinary_key : Ordinary HayateLookupRequests.key := by
+  intro i
+  unfold HayateLookupRequests.key
+  split
+  · exact fun r => .inr (.inr (.inr (.inl ((first_iff _).mp ⟨r,rfl⟩))))
+  split
+  · exact fun r => .inr (.inr (.inr (.inr (.inr ((last_iff _).mp ⟨r,rfl⟩)))))
+  exact fun r => .inr (.inr (.inr (.inr (.inl ⟨i.val,(middle_iff _ _).mp ⟨r,rfl⟩⟩))))
+
+def localIndex (i : Usize) : NativeUsizeMessage.Usize :=
+  ⟨i.val,by
+    have le := i.hmax
+    simp only [UScalarTy.Usize_numBits_eq] at le
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] at le <;> exact le.trans_le (by decide)⟩
+
+def packedList {A B : Type} (f : A → B) (v : Vec A) : WhirProofBytes.Vec B :=
+  ⟨v.val.map f,by rw [List.length_map];exact fits v.deref⟩
+
+def requestWire (r : tuples.Request Raw) : HayateLookupWire.Record :=
+  ((localIndex r.config.logical_len,packedList (packedList _root_.id) r.config.table,
+    localIndex r.config.repetitions),packedList localIndex r.source_slots)
+
+def Uniform (rs : Slice (tuples.Request Raw)) (spec : Fin j → Spec d) (logical : Nat) :=
+  rs.val.map requestWire = List.ofFn (fun i => route logical (spec i))
+
+def unsignedIndex (v : U32) : WhirProofBytes.Index := ⟨v.val,v.hmax⟩
+def counter := packedList unsignedIndex
+
+theorem routed_table {t : Spec d} (eq : requestWire req = route logical t) :
+    req.config.repetitions.val = 1 ∧
+    req.config.table.val.length = t.table.entries ∧
+    req.config.table.val.map tuples.line = (List.ofFn t.table.values).map List.ofFn := by
+  have times := congrArg (fun v : HayateLookupWire.Record => v.1.2.2.val) eq
+  have cells := congrArg (fun v : HayateLookupWire.Record =>
+    v.1.2.1.val.map (fun w => w.val)) eq
+  have rows : req.config.table.val.map (fun x => x.val) =
+      List.ofFn (fun i => List.ofFn (t.table.words i)) := by
+    simpa only [requestWire,packedList,route,describe,HayateLookupWire.pack,List.map_map,
+      Function.comp_def,List.map_id,List.map_ofFn] using cells
+  refine ⟨times,by simpa using congrArg List.length rows,?_⟩
+  change req.config.table.val.map (List.map tuples.word ∘ (fun x => x.val)) = _
+  rw [← List.map_map,rows,List.map_ofFn,List.map_ofFn]
+  congr 1
+  funext i
+  simp only [Function.comp_apply,List.map_ofFn]
+  rfl
+theorem Uniform.length (h : Uniform rs spec logical) : rs.val.length = j := by
+  simpa using congrArg List.length h
+
+theorem Uniform.once (h : Uniform rs spec logical) : tuples.Once rs := by
+  intro r hr
+  obtain ⟨i,loc⟩ := List.mem_iff_getElem?.mp hr
+  have le := (List.getElem?_eq_some_iff.mp loc).choose
+  exact (routed_table (transitions.get h loc (le.trans_eq h.length))).1
+
+theorem counter_eq {m : Nat} (e : words.val.length = m) :
+    words.val.map UScalar.val = List.ofFn (fun i : Fin m => mult (counter words) i.val) := by
+  apply List.ext_getElem
+  · simp only [List.length_map,List.length_ofFn,e]
+  intro i l r
+  have lt : i < words.val.length := by simpa using l
+  simp only [List.getElem_map,List.getElem_ofFn,HayateMultiplicity.mult,counter,packedList,List.getElem?_map,
+    List.getElem?_eq_getElem lt,Option.map_some,Option.getD_some,unsignedIndex]
+
+structure RegisteredJobs (rs : Slice (tuples.Request Raw)) (ms : Slice (Vec U32))
+    (spec : Fin j → Spec d) (logical n : Nat) (width : j < 2^64)
+    (sources : Sources d I) (cs : Counts j) : Prop where
+  requests : Uniform rs spec logical
+  counters : ms.val.map counter = List.ofFn cs
+  valid : Valid (plan spec sources width) n cs
+
+theorem validated_totals (h : Uniform rs spec logical)
+    (pay : tuples.correct_totals tuples.raw rs ms size = ok true)
+    (depth : size.val = 2^n) (width : j < 2^64) (sources : Sources d I) :
+    ∃ cs, RegisteredJobs rs ms spec logical n width sources cs := by
+  obtain ⟨len,every⟩ := tuples.totals pay
+  obtain ⟨cs,mapped⟩ := transitions.vector (l := ms.val.map counter)
+    (by rw [List.length_map,← len,h.length])
+  refine ⟨cs,h,mapped,?_⟩
+  intro i
+  obtain ⟨q,m,req,idx,e,pass⟩ := every i.val (by rw [h.length];exact i.isLt)
+  have cast : requestWire q = route logical (spec i) := transitions.get h req i.isLt
+  have given : counter m = cs i := transitions.get mapped idx i.isLt
+  have shape : m.val.length = (spec i).table.entries :=
+    e.symm.trans (routed_table cast).2.1
+  rw [← given]
+  refine ⟨?_,?_⟩
+  · change (m.val.map unsignedIndex).length = (spec i).table.entries
+    rw [List.length_map,shape]
+  exact (tuples.total_count (mult := m.deref) (counter_eq shape) pass).trans depth
+
+theorem RegisteredJobs.aligned {sources : Sources d I} {cs : Counts j}
+    (h : RegisteredJobs rs ms spec logical n width sources cs)
+    (legal : Ordinary spec) :
+    LookupJobs rs ms (fill (plan spec sources width) n cs h.valid) := by
+  refine ⟨h.requests.length,?_⟩
+  intro i q m req idx
+  have cast : requestWire q = route logical (spec i) := transitions.get h.requests req i.isLt
+  have given : counter m = cs i := transitions.get h.counters idx i.isLt
+  have shape := (h.valid i).1
+  rw [← given] at shape
+  change (m.val.map unsignedIndex).length = (spec i).table.entries at shape
+  rw [List.length_map] at shape
+  refine ⟨(routed_table cast).2.2,?_,HayateTable.rows _ (legal i)⟩
+  change m.val.map UScalar.val = List.ofFn fun l : Fin (spec i).table.entries => mult (cs i) l.val
+  rw [← given]
+  exact counter_eq shape
+
+#print axioms ordinary_main
+#print axioms ordinary_key
+#print axioms routed_table
+#print axioms Uniform.length
+#print axioms Uniform.once
+#print axioms counter_eq
+#print axioms validated_totals
+#print axioms RegisteredJobs.aligned
+end
+end RustMachine

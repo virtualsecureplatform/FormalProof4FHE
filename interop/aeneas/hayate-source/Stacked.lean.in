@@ -1,0 +1,288 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVirtual (sourceContext slotCommitments baseStack helperStack)
+open HayateHashInputs (stackInput slotInput)
+open RustPack (arrayOf arrayVec sizes)
+open HayateRustGkr (issue binder families preflight)
+open HayateRustOrdinary (leaf)
+open HayateCallList (Logged)
+open HayateRustChecks (lookupId)
+open WhirMultiProof (Raw)
+open HayateLookupRequests (Spec)
+
+variable {ctx : Contexts α} {target : Target} {d j : Nat} {v' : V α} {cache : Cache}
+    {base : V α} {ds : Vec Digest} {nvars cols : Nat} {matrix : Digest}
+    {u : State S} {rs : Slice (tuples.Request Raw)} {linear : Bool}
+
+def StackContext (ctx : Contexts α) (c : C α) (x y : State S) :=
+  ∃ (f : nodes.Read) (q : stacklog.StackedVirtualPcs (V α)) (v : Digest),
+    c.arg 0 = .fields [q.base,sizes q.num_vars,sizes q.width] ∧ c.out = dig v ∧
+    stacklog.context (stacklog.crypto f) (stacklog.backend (ctx false)) q = ok (.Ok v) ∧
+    ∀ a z, f a = ok z → Issued x y a z
+
+def SlotCalls (c : C α) (x y : State S) :=
+  ∃ (f : nodes.Read) (base : Digest) (n : Usize) (v : Vec (stacklog.Commitment Digest)),
+    c.arg 0 = dig base ∧ c.arg 1 = sizes n ∧
+    c.out = RustPack.arrayOf (fun r => RustPack.commitment r.root) v.val ∧
+    stacklog.stacked_virtual_slot_commitments (stacklog.crypto f) base n = ok v ∧
+    ∀ a z, f a = ok z → Issued x y a z
+
+def stackFx (ctx : Contexts α) (codec : Codec α) (id : Block) (p : S → Op S) (w : World) :
+    Effects (Item α) (State S) where
+  region fn c x y es := (gateFx ctx codec id p w).region fn c x y es ∧
+    (fn.name = Target.method library sourceContext → StackContext ctx c x y) ∧
+    (fn.name = Target.method library slotCommitments → SlotCalls c x y)
+  leaf := (gateFx ctx codec id p w).leaf
+
+theorem without_stack (run : Run library model (stackFx ctx codec id p w) target c x y) :
+    Run library model (gateFx ctx codec id p w) target c x y :=
+  HayateRustGkr.project (fx := stackFx ctx codec id p w) (fun _ _ _ _ _ h => h.1)
+    (fun _ _ _ _ h => h) run
+
+theorem stack_progress (run : Run library model (stackFx ctx codec id p w) target c x y) :
+    Steps p w x y := gate_progress (without_stack run)
+
+theorem stack_context (run : Run library model (stackFx ctx codec id p w) sourceContext c x y)
+    (arg : c.arg 0 = .fields [base,.word nvars,.word cols]) :
+    Same p w x y ∧ c.out = dig (ctx true (c.arg 0)) ∧
+    Issued x y (stackInput (ctx false base) nvars cols) (ctx true (c.arg 0)) := by
+  have observed : Run library model (registryFx ctx codec id p w)
+    (HayateRustGkr.context true) c x y := without_terminal (without_gates (without_stack run))
+  have ⟨step,eq⟩ := single_context observed rfl
+  refine ⟨step,eq,?_⟩
+  have spec : StackContext ctx c x y := by
+    cases run with
+    | frame _ _ _ scope => exact scope.2.1 rfl
+  obtain ⟨rd,q,v,same,result,pass,hits⟩ := spec
+  have ⟨v0,r⟩ := List.cons.inj (Value.fields.inj (same.symm.trans arg))
+  have ⟨v1,r⟩ := List.cons.inj r
+  have v2 := (List.cons.inj r).1
+  have done := hits _ _ (stacklog.context_hash pass)
+  rw [v0,Value.word.inj v1,Value.word.inj v2,digest_injective (result.symm.trans eq)] at done
+  exact done
+
+theorem stack_committed
+    (run : Run library model (stackFx ctx codec id p w) slotCommitments c x y)
+    (arg : c.arg 0 = dig matrix) (count : c.arg 1 = .word d)
+    (result : c.out = arrayVec RustPack.commitment ds) :
+    Same p w x y ∧ ds.val.length = d ∧
+    ∀ i h, Issued x y (slotInput matrix i) (ds.val[i]'h) := by
+  refine ⟨hash_only (fn := slotCommitments) rfl
+    (underlying (without_gates (without_stack run))),?_⟩
+  have spec : SlotCalls c x y := by
+    cases run with
+    | frame _ _ _ scope => exact scope.2.2 rfl
+  obtain ⟨rd,ctx,n,out,digest,num,vals,pass,hits⟩ := spec
+  have proof := stacklog.slots pass
+  obtain rfl := digest_injective (digest.symm.trans arg)
+  obtain rfl := Value.word.inj (num.symm.trans count)
+  have same : ds.val = out.val.map stacklog.Commitment.root := by
+    apply RustPack.array_injective (commit_inj (α := α))
+    rw [show RustPack.arrayOf RustPack.commitment ds.val = c.out from result.symm,vals]
+    simp only [RustPack.arrayOf,List.map_map,Function.comp_def]
+  refine ⟨by rw [same,List.length_map,proof.size],?_⟩
+  intro i h
+  have lt : i < out.val.length := by simpa only [same,List.length_map] using h
+  have e : ds.val[i] = out.val[i].root := by simp [same,List.getElem_map]
+  rw [e]
+  exact hits _ _ (proof.hit i _ (List.getElem?_eq_getElem lt))
+open HayateRustFlow (Plan)
+open HayateRustGkr (At)
+variable {t : List (HayateRustFlow.Event (C α))} {ps : Plan} {fn : Nat}
+
+theorem stack_leaf (h : (stackFx ctx codec id p w).leaf name c x y) :
+    Leaf codec id p w name c x y := h.1.1.1.1.1
+
+theorem stack_chain
+    (h : Chain (Child library model (stackFx ctx codec id p w) fn a r t) ps x y) :
+    Steps p w x y :=
+  h.fold (fun _ => .refl) Steps.trans fun ⟨_,_,_,run⟩ => stack_progress run
+
+theorem helper_issued
+    (run : Run library model (stackFx ctx codec id p w) (.body (issue true)) c x y)
+    (arg : c.arg 1 = .fields [base,.word nvars,.word 8])
+    (args : c.arg 3 = jobRequests rs) (one : tuples.Once rs) (nonempty : rs.val ≠ [])
+    (after : Steps p w y last) (log : Logged w cache last.inputs) :
+    cache (stackInput (ctx false base) nvars 8) = some (ctx true (c.arg 1)) := by
+  cases run with
+  | frame _ es _ scope path across _ calls =>
+    have order := (library (issue true)).certified (accepts_widen
+      (g := (library (issue true)).active model c _) (fun _ h => (List.mem_filter.mp h).1) path)
+    have parts : ∀ e ∈ es, Steps p w e.data.start e.data.stop := fun e he =>
+      stack_progress (calls e he (order.passed e he))
+    obtain ⟨src,req,n,k,sum,ret,_,hreq,_,pass,_,_⟩ := scope.1.1.2.probed true rfl
+    obtain rfl := requests_inj (hreq.symm.trans args)
+    obtain ⟨_,chain⟩ := tuples.issued one pass
+    generalize hlist : req.val = qs at chain
+    cases chain with
+    | finish => exact False.elim (nonempty hlist)
+    | bind _ sent _ =>
+      obtain ⟨e,rfl,letter,passed,_,param,_,_⟩ := issuing_call sent
+      have next := calls e List.mem_cons_self passed
+      rw [letter] at next
+      obtain ⟨_,u,v,z,cs,helper,ret,_,_,ha,look,⟨_,_,_,post⟩,exit⟩ :=
+        HayateRustGkr.explicit (batch := true) next
+      have ⟨step,_,hit⟩ := stack_context look (ha.trans (param.trans arg))
+      rw [ha,param] at hit
+      have outer := (across.split (fun _ => .refl) Steps.trans parts e List.mem_cons_self).2
+      exact hit.cached step.1 ((stack_leaf post).1.trans ((stack_leaf exit).1.trans
+        (outer.trans after))) log
+theorem stack_prior (h : Chain (At model (stackFx ctx codec id p w)
+      true a r t) (HayateRustGkr.prior linear) x y) :
+    r 1 = a.arg 3 ∧ ∃ u, At model (stackFx ctx codec id p w) true a r t 2 u y := by
+  have eq : ∀ z, At model (stackFx ctx codec id p w) true a r t 1 x z → r 1 = a.arg 3 := by
+    rintro z ⟨c,mem,args,run⟩
+    exact (prior_call (model := model) (batch := true) (a := a) (r := r) (t := t)
+      ⟨c,mem,args,without_terminal (without_gates (without_stack run))⟩).2
+  cases linear
+  · obtain ⟨_,pre,rest⟩ := h.next
+    obtain ⟨_,call,last⟩ := rest.next
+    rw [last.done] at call
+    exact ⟨eq _ pre,_,call⟩
+  · obtain ⟨_,pre,rest⟩ := h.next
+    obtain ⟨_,_,rest⟩ := rest.next
+    obtain ⟨_,call,last⟩ := rest.next
+    rw [last.done] at call
+    exact ⟨eq _ pre,_,call⟩
+
+variable {spec : Fin (j+1) → Spec d} {l : Nat}
+
+theorem helper_cache (run : Run library model (stackFx ctx codec id p w)
+      (.body (lookupId true)) a x y)
+    (mode : (a.arg 6).tag = 0) (flags : a.arg 4 = virtualClaims linear)
+    (arg : a.arg 1 = .fields [base,.word nvars,.word 8])
+    (tasks : a.arg 3 = jobRequests rs) (scheme : Uniform rs spec l)
+    (after : Steps p w y last) (log : Logged w cache last.inputs) :
+    cache (stackInput (ctx false base) nvars 8) = some (ctx true (a.arg 1)) := by
+  have size : (a.arg 4).len = if linear then 18 else 0 := by
+    rw [flags]
+    cases linear <;> rfl
+  obtain ⟨r,t,u,v,_,prior,phase,tail⟩ := HayateRustGkr.sequence mode size run
+  obtain ⟨copy,z,call⟩ := stack_prior prior
+  obtain ⟨c,param,_,args,_,pre⟩ := HayateRustGkr.preflight_call call
+  obtain ⟨_,_,d,_,_,help,_,requests,_,issued,exit⟩ := HayateRustGkr.preflight_path pre
+  have next := (stack_leaf exit).1.trans ((stack_chain phase).trans
+    ((stack_chain tail).trans after))
+  have ne : rs.val ≠ [] := by
+    intro eq
+    have len := scheme.length
+    rw [eq,List.length_nil] at len
+    omega
+  have eq := helper_issued issued (help.trans (param.trans arg))
+    (requests.trans (args.trans (copy.trans tasks))) scheme.once ne next log
+  rwa [help,param] at eq
+theorem stack_catalog (par : V α) (ds : Vec Digest) (len : ds.val.length = d) :
+    arrayOf oracleItem (ds.val.map (canonicalOracle par)) =
+      catalog par (fun i : Fin d => ds.val[i.val]'(i.isLt.trans_eq len.symm)) := by
+  unfold catalog
+  congr 1
+  apply List.ext_getElem
+  · simp [len]
+  intro i hi he
+  simp only [List.getElem_map,List.getElem_ofFn]
+
+theorem stacked_inputs (run : Run library model (stackFx ctx codec id p w)
+      (.body stacked.id) a x y) (height : a.arg 2 = .word nvars)
+    (width : (a.arg 1).get 1 = .word 8) (small : nvars+3 < 2^64)
+    (count : a.arg 3 = .word d) (flags : a.arg 5 = virtualClaims linear)
+    (tasks : a.arg 4 = jobRequests rs) (scheme : Uniform rs spec l)
+    (after : Steps p w y last) (log : Logged w cache last.inputs) :
+    ∃ (c : C α) (s t : State S) (roots : Fin d → Digest),
+      Same p w x s ∧ HayateRustVirtual.Inner true a c ∧ c.arg 1 = helperStack a ∧
+      c.arg 2 = catalog (baseStack a) roots ∧
+      Run library model (stackFx ctx codec id p w) (.body (lookupId true)) c s t ∧
+      Quiet p w t y ∧
+      HayateDigestLog.Stack (HayateDigestLog.logged cache) (ctx false (a.arg 1))
+        (nvars+3) (manifest (ctx true) (baseStack a) (c.arg 1) roots) := by
+  obtain ⟨h,roots,refs,c,exit,u,v,s,t,a0,context,arg,n,commit,par,vals,copied,inner,
+    help,src,lookup,done⟩ := HayateRustVirtual.stack run
+  have p0 : baseStack a = .fields [a.arg 1,.word nvars,.word 8] := by
+    rw [baseStack,height,width]
+  have p1 : helperStack a = .fields [a.arg 1,.word (nvars+3),.word 8] := by
+    rw [helperStack,height,HayateRustVirtual.width,width]
+    rw [show (Value.word (α := Item α) 8).num.log2 = 3 from (show Nat.log2 8 = 3 by decide +kernel),
+      show (Value.word (α := Item α) nvars).num = nvars from rfl]
+    rw [Nat.mod_eq_of_lt small]
+  have ⟨hs,res,hit⟩ := stack_context context (a0.trans p0)
+  rw [a0] at hit res
+  obtain ⟨ds,wires,copy⟩ := gate_duplicated (copied.2.copied rfl)
+  have ⟨vs,len,hits⟩ := stack_committed commit (arg.trans res) (n.trans count)
+    (vals.symm.trans wires)
+  have idle : Quiet p w v s := quiet (stack_leaf copied)
+    (fun ts h => (show _ ∧ _ ∧ ts = [] from h).2.2)
+  have end' : Quiet p w t y := quiet (stack_leaf done) (fun _ h => h)
+  have rest := end'.progress.trans after
+  have mid := idle.progress.trans ((stack_progress lookup).trans rest)
+  have cat := stack_catalog (baseStack a) ds len
+  rw [par] at copy
+  refine ⟨c,s,t,_,hs.trans (vs.trans ⟨idle.progress,idle.cursor⟩),inner,help,
+    src.trans (copy.trans cat),lookup,end',?_,?_,?_⟩
+  · exact helper_cache lookup inner.unmasked (inner.affine.trans flags) (help.trans p1)
+      (inner.requests.trans tasks) scheme rest log
+  · rw [Nat.add_sub_cancel]
+    exact hit.cached hs.progress (vs.progress.trans mid) log
+  · intro i
+    exact (hits i.val (i.isLt.trans_eq len.symm)).cached vs.progress mid log
+
+#print axioms without_stack
+#print axioms stack_progress
+#print axioms stack_context
+#print axioms stack_committed
+#print axioms stack_leaf
+#print axioms stack_chain
+#print axioms helper_issued
+#print axioms stack_prior
+#print axioms helper_cache
+#print axioms stack_catalog
+#print axioms stacked_inputs
+end
+end RustMachine

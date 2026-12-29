@@ -1,0 +1,259 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open NativePrefixCodec (usize)
+open WhirProofBytes (word)
+open WhirMultiProof (Raw)
+open HayateRustDeferred (claimName layoutsName evalsName transformName)
+open Aeneas.Std.core.result.Result (Ok)
+open RustPack (arrayOf arrayVec sizes residue matrix pair stageList indexSets layouts tableValues)
+open support (vecMap usizeWord Registry Layouts Queries Values Data CopiedQueries CopiedPair
+  CopiedQuery CopiedMatrix queryList tableIndices valuesList rowList liftEntry nttList)
+
+def optionValue (v : V α) : Input :=
+  if v.tag == 1 then 1 :: indexValue (v.get 0) else [0]
+
+def rawValue (v : V α) : Input :=
+  WhirMultiProof.raw ⟨v.num % 2^64,Nat.mod_lt _ (by decide)⟩
+
+def matrixValue (v : V α) : Input :=
+  indexValue (v.get 0) ++ listValue rawValue (v.get 1)
+
+def pairValue (v : V α) := matrixValue (v.get 0) ++ matrixValue (v.get 1)
+
+def rowMapValue (v : V α) := indexValue (v.get 0) ++ listValue optionValue (v.get 1)
+
+def physicalValue := listValue (α := α) (listValue (listValue (listValue rawValue)))
+
+def questionValue := listValue (α := α) (listValue (listValue pairValue))
+
+def deferredValue (v : V α) : Input :=
+  (digestValue (v.get 0) ++ listValue digestValue (v.get 1)) ++
+    (listValue (listValue indexValue) (v.get 2) ++
+      (questionValue (v.get 3) ++ physicalValue (v.get 4)))
+
+/-- Typed serialization for the parent claim and the first messages of each
+    child. The context argument is a digest in the Rust tuple. -/
+def deferredWire (rest : Codec α) : Codec α := fun tag v msg =>
+  if tag = utf8 claimName then msg = deferredValue v ∧ ∃ ctx, v.get 0 = dig ctx
+  else if tag = utf8 layoutsName then msg = listValue rowMapValue v
+  else if tag = utf8 transformName then msg = listValue optionValue v
+  else if tag = utf8 evalsName then msg = physicalValue v
+  else rest tag v msg
+
+theorem list_value {A B : Type} (tag : A → V α) (enc : V α → Input)
+    (f : A → B) (codec' : NativePrefixCodec.Codec B) (xs : Slice A)
+    (ok : ∀ x ∈ xs.val, enc (tag x) = codec'.encode (f x)) :
+    listValue enc (arrayOf tag xs.val) = (NativePrefixCodec.vector codec').encode (vecMap f xs) := by
+  simp only [arrayOf,listValue,List.length_map,Nat.mod_eq_of_lt (support.fits xs),List.flatMap_map]
+  unfold NativePrefixCodec.vector vecMap
+  simp only [List.length_map,List.flatMap_map]
+  congr 1
+  exact List.flatMap_congr fun x mem => ok x mem
+
+theorem usize_value (x : Usize) :
+    indexValue (sizes (α := α) x) = usize.encode (usizeWord x) := by
+  simp only [indexValue,sizes,Value.num,Nat.mod_eq_of_lt (show x.val < 2^64 from
+    (usizeWord x).isLt)]
+  rfl
+
+theorem option_value (x : Option Usize) :
+    optionValue (RustPack.optional (α := α) x) =
+      (WhirEnvelope.optional usize).encode (x.map usizeWord) := by
+  cases x
+  · rfl
+  · exact congrArg (List.cons 1) (usize_value _)
+
+theorem raw_value (x : Raw) : rawValue (residue (α := α) x) = word.encode x := by
+  simp only [residue,rawValue,Value.num,Nat.mod_eq_of_lt x.isLt]
+  rfl
+
+theorem index_values (reg : Registry) :
+    listValue (listValue indexValue) (indexSets (α := α) reg) =
+      HayateDeferredBytes.tableList.encode (tableIndices reg) := by
+  apply list_value _ _ _ _ reg
+  intro t _
+  exact list_value _ _ _ _ t.table_indices.deref (fun x _ => usize_value x)
+
+theorem physical_values (xs : Values) :
+    physicalValue (tableValues (α := α) xs) =
+      HayateDeferredBytes.evaluations.encode (valuesList xs) := by
+  apply list_value _ _ _ _ xs
+  intro v _
+  apply list_value _ _ _ _ v.deref
+  intro col _
+  apply list_value _ _ _ _ col.deref
+  intro vs _
+  have ok := list_value (α := α) residue rawValue (fun x => x) word vs.deref
+    (fun x _ => raw_value x)
+  exact ok.trans (congrArg (NativePrefixCodec.vector word).encode
+    (Subtype.ext (show vs.val.map (fun x => x) = vs.val by simp)))
+theorem matrix_value {s d : support.Matrix Raw} (clean : CopiedMatrix s d) :
+    matrixValue (matrix (α := α) d) =
+      HayateDeferredBytes.matrix.encode (support.coefficients d) := by
+  have full : d.values.val = List.ofFn (support.coefficients d) := by
+    apply List.ext_getElem
+    · rw [List.length_ofFn,clean.after.2]
+    intro i h _
+    rw [List.getElem_ofFn,support.coefficients,List.getElem?_eq_getElem h,Option.getD_some]
+  have size : d.width = 8#usize := UScalar.eq_of_val_eq clean.after.1
+  change indexValue (sizes d.width) ++ listValue rawValue
+    (.fields (d.values.val.map (residue (α := α)))) = _
+  rw [size,full,vectorValue residue rawValue word raw_value _ (by decide)]
+  rfl
+
+theorem pair_value {s d : support.MatrixPair Raw} (clean : CopiedPair s d) :
+    pairValue (pair (α := α) d) =
+      (NativePrefixCodec.product HayateDeferredBytes.matrix HayateDeferredBytes.matrix).encode
+        (support.coefficients d.zero,support.coefficients d.one) :=
+  congrArg₂ List.append (matrix_value clean.1) (matrix_value clean.2)
+
+theorem question_values {reg : Registry} {qs : Queries}
+    (copy : List.Forall₂ (CopiedQueries b) reg.val qs.val) :
+    questionValue (RustPack.questions (α := α) qs) =
+      HayateDeferredBytes.questions.encode (queryList qs) := by
+  apply list_value _ _ _ _ qs
+  intro block mem
+  obtain ⟨t,_,pass⟩ := support.forall_target copy mem
+  apply list_value _ _ _ _ block.deref
+  intro row hr
+  obtain ⟨u,_,_,matched⟩ := support.forall_target pass hr
+  apply list_value _ _ _ _ row.deref
+  intro cell hc
+  obtain ⟨_,_,clean⟩ := support.forall_target matched hc
+  exact pair_value clean
+
+theorem layout_value (ls : support.LiftRowLayout) :
+    rowMapValue (RustPack.layout (α := α) ls) =
+      HayateDeferredBytes.layout.encode (liftEntry ls) := by
+  refine congrArg₂ List.append (usize_value _) ?_
+  exact list_value _ _ _ _ ls.row_map.deref (fun x _ => option_value x)
+
+theorem slot_values (ls : Layouts) {m : Nat} (q : HayateReadRows.Plan m)
+    (size : ls.val.length = q.count) :
+    listValue rowMapValue (layouts (α := α) ls) =
+      (NativePrefixCodec.fixed HayateDeferredBytes.layout q.count q.fits).encode (rowList q ls) := by
+  have all : vecMap liftEntry ls = (⟨List.ofFn (rowList q ls),
+      by simpa only [List.length_ofFn] using q.fits⟩ : NativePrefixCodec.Vector _) := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · simp [vecMap,size]
+    intro i _ _
+    rw [List.getElem_ofFn]
+    simp only [vecMap,rowList,List.getElem_map,List.getElem?_eq_getElem
+      (show i < ls.val.length by simpa [vecMap] using ‹i < (vecMap liftEntry ls).val.length›),
+      Option.map_some,Option.getD_some]
+  have e := list_value (α := α) RustPack.layout rowMapValue liftEntry
+    HayateDeferredBytes.layout ls (fun t _ => layout_value t)
+  rw [all] at e
+  exact e
+variable {a' : C α} {data : Data} {tops : support.Receipts} {rs : Slice Digest}
+    {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments} {cache : Cache}
+    {l : Local (Item α)} {k : BoundRoots b a l cache rs is ns ctx cs}
+
+theorem Admission.matrices (ok : Admission b a' r k data tops)
+    (params : PackedParameters b (a'.arg 0)) :
+    List.Forall₂ (CopiedQueries b) data.reg.val data.all.val := by
+  obtain ⟨c,cfg,rg,out,par,reg,ps,cb,nums,width,inp,ret,run⟩ := ok.record.queries
+  have re := RustPack.stageList_inj (inp.symm.trans (rg.trans ok.args.input))
+  subst reg
+  have cu := RustPack.questions_inj (ok.args.canonical.symm.trans (out.trans ret))
+  have shape : support.QueryConfig b par := by
+    rw [cfg] at nums width
+    exact ⟨Value.word.inj (width.symm.trans params.width),
+      Value.word.inj (nums.symm.trans params.scale)⟩
+  rw [cu]
+  exact support.copied_stages shape run
+
+theorem Admission.claim (ok : Admission b a' r k data tops)
+    (params : PackedParameters b (a'.arg 0))
+    (matrixCtx : Digest) (given : r 24 = dig matrixCtx) :
+    deferredValue (announced r) =
+      (HayateDeferredBytes.statement (tablePlan k) matrixCtx).encode
+        (support.registered data (tablePlan k) b tops).claim := by
+  change (digestValue (r 24) ++ listValue digestValue ((r 1).get 0)) ++
+    (listValue (listValue indexValue) (r 5) ++
+      (questionValue (r 2) ++ physicalValue (r 4))) = _
+  rw [given,ok.roots,← k.vector,k.committed,ok.sets,ok.args.canonical,ok.sent,
+    digestValue_correct (commitment cs k.length) (fits rs),index_values,question_values (ok.matrices params),
+    physical_values]
+  rfl
+
+theorem transform_values (reg : Registry) (onNTT : hasTransform reg = true) :
+    (nttList reg).map HayateDeferredBytes.ntt.encode =
+      some (listValue optionValue (blockList (α := α) reg)) := by
+  unfold hasTransform at onNTT
+  rw [nttList,ite_eq_left onNTT,Option.map_some]
+  congr 1
+  exact (list_value _ _ _ _ reg (fun t _ => option_value t.ntt_poly_size)).symm
+
+theorem Admission.plain_cells {key : BoundRoots false a l cache rs is ns ctx cs}
+    (ok : Admission false a' r key data tops) :
+    data.cells = tops.deref :=
+  RustPack.tableValues_inj (ok.args.cells.symm.trans ok.sent)
+
+#print axioms list_value
+#print axioms usize_value
+#print axioms option_value
+#print axioms raw_value
+#print axioms index_values
+#print axioms physical_values
+#print axioms matrix_value
+#print axioms pair_value
+#print axioms question_values
+#print axioms layout_value
+#print axioms slot_values
+#print axioms Admission.matrices
+#print axioms Admission.claim
+#print axioms transform_values
+#print axioms Admission.plain_cells
+end
+end RustMachine

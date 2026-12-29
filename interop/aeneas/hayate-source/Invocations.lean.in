@@ -1,0 +1,198 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening opening)
+open HayateRustRoles (singleGate)
+open HayateRustOrdinary (leaf)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open HayateRustSchedule (branch)
+open HayateRustRounds (publicParams)
+open support (Commitment Layouts Registry)
+open RustPack (inputRoots stageList layouts)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache}
+    {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α}
+
+theorem base_run (run : Run library model (roleFx ctx codec id p w) target c x y) :
+    Run library model (fx codec id p w) target c x y :=
+  underlying (without_gates (without_stack (without_role run)))
+
+def OpeningAt (h : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y) (first last : State S) (cache : Cache) (prof : Profile) (n : Nat) :=
+  ∃ (u v : State S) (c : C α) (cs : Slice (Commitment Digest)) (reg : Registry)
+    (ls : Layouts) (g : Region (deferredWire (registryWire (endWire codec))) id p w
+      first last cache prof b (branch k) n ((params b a).get 0) (opening b k a)),
+    g.start = h.beginPcs ∧ g.finish = h.endPcs ∧
+    Run library (source cfg bundle w globals) (roleFx ctx (lookupWire (endWire codec)) id p w)
+      (.foreign HayateRustSchedule.checker) c u v ∧
+    c.arg 9 = inputRoots cs ∧ c.arg 10 = stageList reg ∧ c.arg 11 = layouts ls ∧
+    h.r (HayateRustRoleOpening.stageId b k) = stageList reg ∧
+      h.r (HayateRustRoleOpening.rootResult b k) = inputRoots cs ∧
+    Confirmed b (branch k) n g.d cs reg ls
+theorem RoleRun.confirmed
+    (h : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec)) id p w b k a x y)
+    (len : gates b k a = n) (solo : singleGate k = HayateStageOrder.direct (branch k) n) :
+    ∃ (u v : State S) (c d : C α) (cs : Slice (Commitment Digest)) (reg : Registry)
+      (ls : Layouts),
+      Run library (source cfg bundle w globals) (roleFx ctx (lookupWire (endWire codec)) id p w)
+        (.foreign HayateRustSchedule.checker) c u v ∧
+      c.arg 9 = inputRoots cs ∧ c.arg 10 = stageList reg ∧ c.arg 11 = layouts ls ∧
+      h.r (HayateRustRoleOpening.stageId b k) = stageList reg ∧
+      h.r (HayateRustRoleOpening.rootResult b k) = inputRoots cs ∧
+      d.arg 0 = (params b a).get 0 ∧ d.arg 5 = opening b k a ∧
+      Confirmed b (branch k) n d cs reg ls ∧
+      Run library (source cfg bundle w globals) (roleFx ctx (lookupWire (endWire codec)) id p w)
+        (.body dispatch.id) d h.beginPcs h.endPcs := by
+  obtain ⟨u,v,c,f,call,d,arg,msg,roots,stages,layout,run⟩ :=
+    HayateRustRoleOpening.scheduled h.post h.openCall
+  obtain ⟨_,ts,_,ok⟩ := stack_leaf (leaf call).1
+  have entry : RustPack.Schedule c := (show RustPack.Schedule c ∧ ts = [] from ok).1
+  have checks : GivenSchedule c b (branch k) n :=
+    ⟨entry,f.ring.trans h.geometry.ring,f.lwe.trans h.geometry.lwe,
+      f.digits.trans (h.geometry.at_call h.pre).digits,f.degree,
+      f.count.trans (congrArg Value.word len),f.mode,
+      f.solo.trans (congrArg Value.flag solo),
+      f.prefixFlag.trans (by cases k <;> rfl),
+      fun lift => (f.rows lift).trans (h.geometry.packed.rows lift)⟩
+  have cap := len.symm.trans_le h.geometry.cap
+  obtain ⟨cs,reg,ls,census,input,src,lsIn,ret⟩ := checks.receipt cap
+  rw [src,ret] at stages
+  rw [ret] at roots layout
+  have checked : Confirmed b (branch k) n d cs reg ls :=
+    ⟨census,roots,by split at stages <;> exact stages,by cases b <;> exact layout⟩
+  exact ⟨u,v,c,d,cs,reg,ls,call,input,src,lsIn,f.assembled.symm.trans src,
+    f.listed.symm.trans input,arg,msg,checked,run⟩
+
+theorem RoleRun.opening_at
+    (h : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec)) id p w b k a x y)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs) (before : Steps p w first x) (after : Steps p w y last)
+    (len : gates b k a = n) (solo : singleGate k = HayateStageOrder.direct (branch k) n)
+    (fit : Matches prof b (publicParams b ((params b a).get 0)))
+    (tail : b = true → ((((params b a).get 0).get 7).get 0).get 4 = .word 0) :
+    OpeningAt h first last cache prof n := by
+  obtain ⟨u,v,c,d,cs,reg,ls,call,input,src,lsIn,regEq,rootEq,arg,msg,checked,run⟩ := h.confirmed len solo
+  have cap := len.symm.trans_le h.geometry.cap
+  have prior := before.trans ((role_chain h.pre).trans
+    ((role_step h.compare).trans (role_chain h.post)))
+  have later := (role_chain h.tail).trans after
+  obtain ⟨g,rfl,firstEq,lastEq⟩ :=
+    certified_region (codec := deferredWire (registryWire (endWire codec))) start log safe
+      fit h.geometry.packed h.cfg tail cap prior later arg msg checked (base_run run)
+  exact ⟨u,v,c,cs,reg,ls,g,firstEq,lastEq,call,input,src,lsIn,regEq,rootEq,checked⟩
+theorem Covered.safe {tape : List Input} (h : Covered w tape) :
+    Safe w limit (effective tape) := by
+  obtain ⟨m,ds,a,b,eq,bound,free⟩ := h
+  have ok := HayateRustPairs.of_marked eq bound free
+  have n : (effective tape).length = ds.length := by rw [← eq,List.length_map]
+  constructor
+  · intro i x _ atI
+    exact ok.enough (by rw [← n];exact List.getElem?_eq_some_iff.mp atI |>.choose) atI
+  intro i x y _ hi hj
+  exact ok.regular (by rw [← n];exact List.getElem?_eq_some_iff.mp hj |>.choose) hi hj
+
+def Compared (h : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y) (cache : Cache) :=
+  ∀ (I : Type) (src : Sources (slotCount b) I),
+    ComparisonResult ctx codec id p w cache h.beginLookup h.endLookup b k a h.r src
+
+theorem RoleRun.compared
+    (h : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec)) id p w b k a x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs) : Compared h cache :=
+  fun _ src => h.lookup src start before after log safe.safe le_rfl
+
+structure BothRoles
+    (h : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+      s setup stmt obj) (prof : Profile) (cache : Cache) : Prop where
+  mainLookup : Compared h.rotation cache
+  mainPcs : OpeningAt h.rotation first last cache prof (gateCount s stmt)
+  keyLookup : Compared h.switching cache
+  keyPcs : OpeningAt h.switching first last cache prof (gateCount s stmt)
+
+theorem Invoked.both
+    (h : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+      s setup stmt obj)
+    (start : Start w app id init first)
+    (profile : OpeningProfile prof cfg bundle setup) (range : InRange s stmt)
+    (log : Logged w cache last.inputs) (safe : Covered w last.inputs) :
+    BothRoles h prof cache := by
+  obtain ⟨par,picked,actual⟩ := h.externalInput.parameters
+  have main : params true h.mainCall = parameterValue par := actual
+  have key : params false h.keyCall = stageValue par.final_stage := by
+    change h.keyCall.arg 1 = _
+    rw [h.handoff.parameter,actual]
+    rfl
+  refine ⟨h.rotation.compared start h.before .refl log safe,
+    h.rotation.opening_at start log safe h.before .refl h.mainCount range.direct ?_ ?_,
+    h.switching.compared start h.switch_start h.returned.progress log safe,
+    h.switching.opening_at start log safe h.switch_start h.returned.progress h.keyCount
+      range.direct ?_ (by simp)⟩
+  · rw [main];exact profile.schedule.rotation _ picked.main
+  · rw [main];exact fun _ => profile.schedule.tail _ picked.main
+  · rw [key];exact profile.schedule.switching _ picked.key
+
+#print axioms base_run
+#print axioms RoleRun.opening_at
+#print axioms Covered.safe
+#print axioms RoleRun.compared
+#print axioms Invoked.both
+
+#print axioms RoleRun.confirmed
+end
+end RustMachine

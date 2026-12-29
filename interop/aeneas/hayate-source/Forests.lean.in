@@ -1,0 +1,259 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw Descriptor)
+open WhirTableSlots (table count index order)
+open WhirTableRows (height group)
+open HayateTables (Layout)
+
+variable {q : Layout n} {d : Fin n → Descriptor} {g : tablescan.Data} {cache : Cache}
+    {ids : List Nat} {j k depth : Nat}
+
+/-- The submitted columns at the positions in the deduplicated list.
+Defaults at positions that were never requested play no role in the check. -/
+def submittedValues (q : Layout n) (g : tablescan.Data) (ids : List Nat) : q.Values :=
+  fun i block row =>
+    ((tablescan.block g.columns (ids.idxOf block) i.val)[row.val]?).getD 0
+
+def submittedPaths (q : Layout n) (d : Fin n → Descriptor) (g : tablescan.Data) :
+    q.Paths d := fun i =>
+  (g.paths.val[i.val]?.map fun p => p.aux_hashes.val).getD []
+
+structure Physical (q : Layout n) (g : tablescan.Data) : Prop where
+  context : g.context = q.ctx
+  mode : g.lifted = q.lift
+  heights : q.lift = true → ∀ i : Fin n, (g.heights.val.map UScalar.val)[i.val]? = some (q.rows i)
+
+theorem Physical.size (h : Physical q g) {t : Usize} {i : Fin n}
+    (atI : t.val = i.val)
+    (valid : tablescan.Sized g.columns g.heights g.lifted j 1 t) :
+    (tablescan.block g.columns j i.val).length = q.rows i := by
+  obtain ⟨xs,v,hx,hv,shape⟩ := valid
+  rw [← atI,tablescan.block,hx]
+  simp only [Option.bind_some,hv,Option.map_some,Option.getD_some]
+  split at shape
+  next lift =>
+    obtain ⟨hgt,read,size⟩ := shape
+    have hs := h.heights (h.mode.symm.trans lift) i
+    rw [← atI,List.getElem?_map,read,Option.map_some] at hs
+    exact size.trans ((Nat.mul_one _).trans (Option.some.inj hs))
+  next off =>
+    exact shape.trans (q.single (by rw [← h.mode]; simpa using off) i).symm
+
+theorem Physical.read (h : Physical q g) (nd : ids.Nodup) (asked : ids[j]? = some k)
+    {t : Usize} {i : Fin n} (atI : t.val = i.val)
+    (valid : tablescan.Sized g.columns g.heights g.lifted j 1 t) :
+    tablescan.block g.columns j t.val = List.ofFn (submittedValues q g ids i k) := by
+  obtain ⟨lt,rfl⟩ := List.getElem?_eq_some_iff.mp asked
+  rw [atI]
+  apply List.ext_getElem (by rw [List.length_ofFn,h.size atI valid])
+  intro u hv _
+  simp [submittedValues,nd.idxOf_getElem _ lt,hv]
+def slots (q : Layout n) (d : Fin n → Descriptor) (valid : q.Good d) (i : Fin n) :=
+  List.ofFn fun j => (table (q.bind d) valid i j).val
+
+theorem Physical.ordered (h : Physical q g) (nd : ids.Nodup) (asked : ids[j]? = some k)
+    {members : Vec Usize} (valid : q.Good d) (i : Fin n)
+    (order : members.val.map UScalar.val = slots q d valid i)
+    (sizes : ∀ t ∈ members.val, tablescan.Sized g.columns g.heights g.lifted j 1 t) :
+    tablescan.row g.columns j members.val =
+      List.ofFn (q.join d valid (submittedValues q g ids) i k) := by
+  refine Eq.trans ?_ (WhirSlotFlatten.flatten (height (q.bind d) valid i)
+    (fun s => submittedValues q g ids (table (q.bind d) valid i s) k)
+    _ (q.select d valid (submittedValues q g ids) i k)).symm
+  rw [tablescan.row,List.flatMap_def]
+  unfold WhirSlotFlatten.joined
+  apply congrArg List.flatten
+  have len : members.val.length = count (q.bind d) i := by
+    simpa [slots] using congrArg List.length order
+  apply List.ext_getElem (by simp [len])
+  intro s hv hu
+  rw [List.length_ofFn] at hu
+  rw [List.length_map] at hv
+  rw [List.getElem_map,List.getElem_ofFn]
+  have same := congrArg (fun xs => xs[s]?) order
+  simp only [slots,List.getElem?_map,List.getElem?_ofFn,dite_eq_left hu,
+    List.getElem?_eq_getElem hv,Option.map_some,Option.some.injEq] at same
+  exact h.read nd asked same (sizes _ (List.getElem_mem hv))
+
+theorem Physical.width (h : Physical q g) {members : Vec Usize}
+    (valid : q.Good d) (i : Fin n)
+    (order : members.val.map UScalar.val = slots q d valid i) (plain : g.lifted = false) :
+    members.val.length = (group (q.bind d) valid i).rows := by
+  have len : members.val.length = count (q.bind d) i := by
+    simpa [slots] using congrArg List.length order
+  have one (s) : height (q.bind d) valid i s = 1 := q.single (h.mode.symm.trans plain) _
+  simp [group,one,len]
+theorem Physical.verified (h : Physical q g) (nd : ids.Nodup)
+    (resolved : packing.Resolved (q.bind d) q.cap (groupList g))
+    (checked : EveryGroup cache g ids depth)
+    (links : ∀ i, HayateRoots.linked q.lift q.ctx (q.commit i) cache (d i))
+    (old : Fin n → Cache) :
+    q.Verified d resolved.valid (submittedValues q g ids) (submittedPaths q d g)
+      old depth cache ids := by
+  refine ⟨links,?_⟩
+  intro i
+  obtain ⟨root,members,path,ds,tree⟩ :=
+    checked (index (q.bind d) i) ((WhirTableSlots.lt (q.bind d) i).trans_eq resolved.length.symm)
+  have bind := resolved.entries i
+  simp only [groupList,List.getElem?_map,tree.entry,Option.map_some,Option.some.injEq,
+    Prod.mk.injEq] at bind
+  have order : members.val.map UScalar.val = slots q d resolved.valid i := bind.2
+  have accepted := tree.verified (q.join d resolved.valid (submittedValues q g ids) i)
+    (h.width resolved.valid i order) (fun _ _ ask ok => h.ordered nd ask resolved.valid i order ok)
+  rw [h.mode,h.context,bind.1] at accepted
+  have eq : submittedPaths q d g
+      ⟨index (q.bind d) i,WhirTableSlots.lt (q.bind d) i⟩ = path.aux_hashes.val := by
+    simp only [submittedPaths,tree.proof,Option.map_some,Option.getD_some]
+  unfold HayateLeaves.Tree.checked
+  dsimp only
+  rw [eq]
+  exact accepted
+def origin (q : Layout n) (prof : Profile) (b : Bool) (mode : q.lift = b)
+    (old : Fin n → Cache) : HayateInitial.Source b (baseDepth prof b) q.size :=
+  ⟨basePositive,n,q,mode,rfl,old⟩
+
+def initialOpening (q : Layout n) (d : Fin n → Descriptor) (valid : q.Good d)
+    (prof : Profile) (b : Bool) (mode : q.lift = b) (old : Fin n → Cache)
+    (g : tablescan.Data) (ids : List Nat) : (origin q prof b mode old).Proof :=
+  ⟨d,valid,submittedValues q g ids,submittedPaths q d g⟩
+
+variable {par proof : V α} {t : Entries α} {ps : List (V α)} {u l : State S}
+    {gs : HayateRustGroups.Packed} {rs : Slice Digest} {is ns : Slice U32}
+    {ctx : Digest} {cs : binding.Commitments}
+
+structure BaseRead (cache : Cache) (prof : Profile) (b : Bool)
+    (a : C α) (r : Local (Item α)) (rs : Slice Digest) (is ns : Slice U32)
+    (ctx : Digest) (cs : binding.Commitments)
+    (roots : BoundRoots b a r cache rs is ns ctx cs) (g : tablescan.Data)
+    (ids : List Nat) : Prop where
+  sent : Submitted b a r g
+  mask : ((a.arg 4).get (HayateRustQueries.maskSlot b)).tag ≠ 1
+  measured : Physical (layout b a ctx cs roots.length) g
+  groups : packing.Resolved ((layout b a ctx cs roots.length).bind (descriptors rs is ns))
+    (upper b a) (groupList g)
+  verified : ∀ old, (initialOpening (layout b a ctx cs roots.length) (descriptors rs is ns)
+    groups.valid prof b rfl old g ids).check cache ids
+
+theorem WhirAt.base_read
+    (h : WhirAt (source cfg bundle w globals) (fx codec id p w)
+      p w first last cache prof b par proof a r t ps x u l y)
+    (q : Grouping b a r rs is ns gs)
+    (log : HayateCallList.Logged w cache last.inputs)
+    (roots : BoundRoots b a r cache rs is ns ctx cs) :
+    ∃ g js order msg rr s e, Publication p w (params prof b) 0 msg rr u s js order ∧
+      ps.head? = some msg ∧ Same p w s e ∧ Steps p w e l ∧
+      BaseRead cache prof b a r rs is ns ctx cs roots g js := by
+  let m := layout b a ctx cs roots.length
+  let d := descriptors rs is ns
+  have ok : packing.Resolved (m.bind d) m.cap gs := h.resolved q ctx m.commit
+  have nz : 0 < (r 1).len := by
+    have valid := WhirTableSlots.lt (m.bind d) ⟨0,q.nonempty⟩
+    rw [q.resolved]
+    simp only [packed,Value.len,List.length_map,ok.length]
+    exact Nat.lt_of_le_of_lt (Nat.zero_le _) valid
+  obtain ⟨g,js,order,msg,rr,s,e,posting,head,same,post,scan⟩ := h.scanned log nz
+  obtain ⟨eq,heights⟩ := h.matches q scan.sent
+  have phys : Physical m g :=
+    ⟨digest_injective (scan.sent.context.symm.trans roots.context),scan.sent.mode.symm,heights⟩
+  rw [eq] at ok
+  exact ⟨g,js,order,msg,rr,s,e,posting,head,same,post,scan.sent,
+    HayateRustOrdinary.unmasked h.ordinary h.tail h.control,phys,ok,
+    phys.verified posting.nodup ok scan.checked roots.links_at⟩
+open HayateRustRounds (publicParams)
+
+def BaseChecks (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (b : Bool) (par proof : V α) :=
+  ∃ cfg bundle globals a r t ps x u l y rs is ns gs ctx cs,
+    ∃ roots : BoundRoots b a r cache rs is ns ctx cs,
+    ∃ g ids order msg rr s e,
+      WhirAt (source cfg bundle w globals) (fx (whirWire codec) id p w)
+        p w first last cache prof b par proof a r t ps x u l y ∧
+      Grouping b a r rs is ns gs ∧ Publication p w (params prof b) 0 msg rr u s ids order ∧
+      ps.head? = some msg ∧ Same p w s e ∧ Steps p w e l ∧
+      BaseRead cache prof b a r rs is ns ctx cs roots g ids
+
+theorem WhirReads.base_checks
+    (h : WhirReads codec id p w first last cache prof b par proof)
+    (log : HayateCallList.Logged w cache last.inputs) :
+    BaseChecks codec id p w first last cache prof b par proof := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,run⟩ := h
+  obtain ⟨_,_,_,_,q⟩ := run.grouping
+  obtain ⟨_,_,roots,_⟩ := run.linked q log
+  obtain ⟨_,_,_,_,_,_,_,posting,pos,unchanged,tail,trees⟩ := run.base_read q log roots
+  exact ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,roots,_,_,_,_,_,_,_,run,q,
+    posting,pos,unchanged,tail,trees⟩
+
+variable {surface : Surface} {setup : V α} {stmt : Public surface}
+    {submitted : Proof α surface} {inner : C α} {m : Nat} {app : Slice U8}
+    {init : S}
+
+theorem Verified.base_checks
+    (h : Verified (whirWire codec) p w app id init first last cfg bundle globals
+      surface setup stmt submitted inner)
+    (schedule : PublicSchedule prof bundle) (fit : Within m last.inputs) :
+    let cache := RustCommands.cache m p w app id init last.clock
+    ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+      BaseChecks codec id p w first last cache prof true (publicParams true v) (main surface submitted) ∧
+      BaseChecks codec id p w first last cache prof false (publicParams false z) (key surface submitted) := by
+  obtain ⟨v,z,hv,hz,rot,sw⟩ := h.publications schedule fit
+  exact ⟨v,z,hv,hz,rot.base_checks (h.logged fit),sw.base_checks (h.logged fit)⟩
+
+#print axioms Physical.size
+#print axioms Physical.read
+#print axioms Physical.ordered
+#print axioms Physical.width
+#print axioms Physical.verified
+#print axioms WhirAt.base_read
+#print axioms WhirReads.base_checks
+#print axioms Verified.base_checks
+end
+end RustMachine

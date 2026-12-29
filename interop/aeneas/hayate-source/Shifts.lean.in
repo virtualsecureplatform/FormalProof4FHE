@@ -1,0 +1,338 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustOrdinary (replySite shiftSite nextSite sumSite)
+open HayateRustLayout (sizes scalar_shape)
+open WhirClassicalRounds (indexBits factor draws)
+open WhirParameters (WhirSchedule)
+open HayateProfiles (root)
+open HayateBase (up)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open RustRounds (scalar)
+open HayateRustWhir (Poly)
+open HayateRustChannel (reply)
+open HayateReadWhir (coeff)
+open HayateSumcheck (Claim endClaim)
+open _root_.progress (pending Shifted)
+
+variable {ts : Entries α} {msg params' input acc out' : V α} {all : List (V α)}
+  {ids order : List Nat} {k : Nat} {old newState : StepState} {q : Shift}
+
+theorem shift_same {x y : Shift} (eq : shiftValue (α := α) x = shiftValue y) : x = y := by
+  rcases x with ⟨i,m,z,g⟩
+  rcases y with ⟨i',m',z',g'⟩
+  simp only [shiftValue,Value.fields.injEq,List.cons.injEq,and_true,Value.word.injEq] at eq
+  obtain ⟨hi,hm,hz,hg⟩ := eq
+  have v : z = z' := Subtype.ext (scalars_same hz)
+  rw [UScalar.eq_of_val_eq hi,UScalar.eq_of_val_eq hm,v,scalar_same hg]
+
+theorem round_same {x y : StepState} (eq : roundValue (α := α) x = roundValue y) : x = y := by
+  rcases x with ⟨s,prev,as,cs,ps⟩
+  rcases y with ⟨s',prev',as',cs',ps'⟩
+  simp only [roundValue,Value.fields.injEq,List.cons.injEq,and_true] at eq
+  obtain ⟨hs,hp,ha,hc,h⟩ := eq
+  have same1 : prev = prev' := Subtype.ext (scalars_same hp)
+  have same2 : as = as' := Subtype.ext (scalars_same ha)
+  have same3 : cs = cs' := Subtype.ext (List.map_injective_iff.mpr (fun _ _ e => shift_same e) hc)
+  have same4 : ps = ps' := by
+    apply Subtype.ext
+    apply List.map_injective_iff.mpr _ h
+    rintro ⟨u,v⟩ ⟨u',v'⟩ h'
+    simp only [Value.fields.injEq,List.cons.injEq,and_true] at h'
+    exact Prod.ext (scalar_same h'.1) (scalar_same h'.2)
+  rw [scalar_same hs,same1,same2,same3,same4]
+structure ShiftAt (s : WhirSchedule) (i : Nat) (b : Bool)
+    (acc msg : V α) (r : Local (Item α)) (old : StepState)
+    (pt eval gamma : Sextic) (qs order : List Nat) (vals : List Sextic)
+    (answer : Sextic) (q : Shift) : Prop where
+  state : acc = roundValue old
+  point : r 1 = scalar pt
+  ood : msg.get 1 = scalar eval
+  weight : r 5 = scalar gamma
+  queries : r 4 = words qs
+  ranks : (r 6).get 1 = words order
+  replies : r (replySite b) = scalars vals
+  output : r (shiftSite b) = .fields [scalar answer,shiftValue q]
+  verified : Shifted (decode old.sigma) (decode pt) (decode eval) (decode gamma)
+    (root (indexBits s i + factor s i)) (factor s i) (indexBits s i)
+    s.numVars (s.roundVars (i+1)) qs order vals answer q
+
+theorem shift_at
+    (layout : Matches prof b params') (valid : i < (params prof b).numRounds)
+    (arg : a.arg 1 = .fields [.word (i+1),msg,.word k,.word 0,.fields all,params',input,acc])
+    (child : Child library model (fx codec id p w) (stepId b) a r ts (shiftSite b) x y) :
+    Quiet p w x y ∧ ∃ old pt eval gamma qs order vals answer q,
+      ShiftAt (params prof b) i b acc msg r old pt eval gamma qs order vals answer q := by
+  obtain ⟨c,_,⟨out,_,args⟩,run⟩ := child
+  have run' : Run library model (fx codec id p w) (.foreign shiftMethod) c x y := by
+    cases b <;> exact run
+  have lf := (HayateRustOrdinary.leaf run').1
+  refine ⟨quiet lf (fun _ h => (show ShiftImpl c ∧ _ from h).2),?_⟩
+  obtain ⟨_,_,_,pass⟩ := lf
+  have bind : c.arg 0 = (a.arg 1).get 7 ∧ c.arg 1 = r 1 ∧
+      c.arg 2 = ((a.arg 1).get 1).get 1 ∧ c.arg 3 = r 5 ∧
+      c.arg 4 = r 4 ∧ c.arg 5 = (r 6).get 1 ∧ c.arg 6 = r (replySite b) ∧
+      Generator (fromStep a).params (fromStep a).round (c.arg 7) ∧
+      c.arg 8 = (((fromStep a).params.get 2).get (fromStep a).round) ∧
+      c.arg 9 = .word (fromStep a).height ∧ c.arg 10 = (fromStep a).params.get 0 ∧
+      c.arg 11 = .word (remainingVars (fromStep a).params ((a.arg 1).get 0).num) ∧
+      c.arg 12 = (a.arg 1).get 3 ∧ True := by cases b <;> exact args
+  obtain ⟨zero,one,two,three,four,five,six,seven,eight,nine,ten,eleven,twelve,_⟩ := bind
+  have shape := joined layout valid arg
+  have par : (fromStep a).params = params' := by rw [fromStep,arg]; rfl
+  have idx : ((a.arg 1).get 0).num = i+1 := by rw [arg]; rfl
+  rw [arg] at zero two twelve
+  obtain ⟨st,pt,ev,g,qs,rs,vs,omega,n,bits,vars,rem,aux,extra,answer,q,
+    h0,h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11,ret,success⟩ :=
+    (show ShiftImpl c ∧ _ from pass).1 twelve
+  have hout : r (shiftSite b) = c.out := by cases b <;> exact out
+  refine ⟨_,_,_,_,_,_,_,_,_,zero.symm.trans h0,one.symm.trans h1,two.symm.trans h2,
+    three.symm.trans h3,four.symm.trans h4,five.symm.trans h5,six.symm.trans h6,
+    hout.trans ret,?_⟩
+  rw [par,shape.index] at seven
+  rw [par,layout.dimension] at ten
+  rw [par,idx,layout.remaining_eq valid] at eleven
+  have gen : up (wide.val omega) =
+      root (indexBits (params prof b) i + factor (params prof b) i) := by
+    have hv := observed_root layout valid seven
+    rw [h7] at hv
+    exact hv
+  have nf : n.val = factor (params prof b) i := by
+    rw [← shape.fold,HayateRustQueries.Input.factor,← eight,h8]; rfl
+  have ans := _root_.progress.source success
+  rw [gen,nf,Value.word.inj (h9.symm.trans nine),shape.height,
+    Value.word.inj (h10.symm.trans ten),Value.word.inj (h11.symm.trans eleven)] at ans
+  exact ans
+structure Advanced (old newState : StepState) (q : Shift)
+    (answers : List Sextic) (sigma : Sextic) : Prop where
+  current : newState.sigma = sigma
+  previous : newState.previous.val = answers
+  alphas : newState.alphas.val = old.alphas.val ++ answers
+  constraints : newState.constraints.val = old.constraints.val ++ [q]
+  extra : newState.post.val = []
+
+theorem next_at {answers : List Sextic} {sigma t : Sextic}
+    (arg : a.arg 1 = .fields [.word (i+1),msg,.word k,.word 0,.fields all,params',input,acc])
+    (state : acc = roundValue old)
+    (produced : r (shiftSite b) = .fields [scalar t,shiftValue q])
+    (done : r (sumSite b) = .fields [batchValue answers sigma,.fields [],.fields []])
+    (ret : out' = r (nextSite b))
+    (child : Child library model (fx codec id p w) (stepId b) a r ts (nextSite b) x y) :
+    Quiet p w x y ∧ ∃ next, out' = roundValue next ∧ Advanced old next q answers sigma := by
+  obtain ⟨c,_,⟨out,_,args⟩,run⟩ := child
+  have run' : Run library model (fx codec id p w) (.foreign nextMethod) c x y := by
+    cases b <;> exact run
+  have lf := (HayateRustOrdinary.leaf run').1
+  refine ⟨quiet lf (fun _ h => (show NextImpl c ∧ _ from h).2),?_⟩
+  obtain ⟨_,_,_,pass⟩ := lf
+  have bind : c.arg 0 = (a.arg 1).get 7 ∧ c.arg 1 = (r (shiftSite b)).get 1 ∧
+      c.arg 2 = r (sumSite b) ∧ True := by cases b <;> exact args
+  rw [arg,produced,done] at bind
+  obtain ⟨h0,h1,h2,_⟩ := bind
+  obtain ⟨st,constraint,ps,zs,bs,t',next,zero,one,two,hout,verified⟩ :=
+    (show NextImpl c ∧ _ from pass).1
+  have ret' : r (nextSite b) = c.out := by cases b <;> exact out
+  have hst : c.arg 0 = acc := h0
+  cases round_same (zero.symm.trans (hst.trans state))
+  cases shift_same (one.symm.trans h1)
+  have fields := two.symm.trans h2
+  simp only [batchValue,Value.fields.injEq,List.cons.injEq,and_true] at fields
+  obtain ⟨⟨ha,ht⟩,hz,_⟩ := fields
+  cases scalars_same ha
+  cases scalar_same ht
+  obtain ⟨a,b,c,d,e⟩ := _root_.progress.next (scalars_same (ys := []) hz) verified
+  exact ⟨next,ret.trans (ret'.trans hout),a,b,c,d,e⟩
+variable {cache : Cache} {u v' : State S} {s : WhirSchedule}
+  {pt ev gamma answer sigma : Sextic} {qs : List Nat} {vals xs : List Sextic}
+  {h₀ h₁ h₂ : State S} {msgs : List RustRounds.Message}
+  {polys : Fin k → Poly} {readers : List Reader} {call : C α}
+
+/-- All four native computations between opening the queried leaves
+and the next round, with shared return values and a single cursor. -/
+structure Computed (p : S → Op S) (w : World) (tape : List Input)
+    (s : WhirSchedule) (i k : Nat) (b : Bool) (a : C α) (r : Local (Item α))
+    (input acc msg out : V α) (ids order : List Nat) (x y : State S)
+    (call : C α) (old next : StepState) (pt ev gamma : Sextic)
+    (qs : List Nat) (vals : List Sextic) (answer : Sextic) (q : Shift)
+    (h₀ h₁ h₂ : State S) (c : C α) (sigma : Sextic) (msgs : List RustRounds.Message)
+    (xs : List Sextic) (polys : Fin k → Poly) (readers : List Reader) : Prop where
+  before : Quiet p w x h₀
+  replies : ReplyAt s i input acc (fromStep a).opening (r (replySite b)) ids call
+  shifted : ShiftAt s i b acc msg r old pt ev gamma qs order vals answer q
+  checked : QuadraticAt p w tape h₀ h₂ msg ((r (shiftSite b)).get 0)
+    (r (sumSite b)) (i+1) k c h₁ answer sigma msgs xs polys readers
+  transition : Advanced old next q xs sigma
+  result : out = roundValue next
+  suffix : Quiet p w h₂ y
+
+theorem RoundAt.computed
+    (layout : Matches prof b params') (valid : i < (params prof b).numRounds)
+    (h : RoundAt model (fx codec id p w) p w last cache prof b all params' input
+      i msg k x y acc out' a r ts ids order u v' z) :
+    ∃ call old next pt ev gamma qs vals answer q h₀ h₁ h₂ c sigma msgs xs polys readers,
+      Computed p w last.inputs (params prof b) i k b a r input acc msg out' ids order v' y
+        call old next pt ev gamma qs vals answer q h₀ h₁ h₂ c sigma msgs xs polys readers := by
+  obtain ⟨_,_,_,responses,change',batch,update⟩ := h.reduction
+  have rank := h.posting.history.2
+  obtain ⟨silent,call,pieces⟩ := reply_at layout valid h.operands rank responses
+  obtain ⟨still,old,pt,ev,gamma,qs,rs,vs,answer,q,eq⟩ :=
+    shift_at layout valid h.operands change'
+  have orderEq := eq.ranks
+  rw [rank] at orderEq
+  have same : rs = order := words_injective orderEq.symm
+  subst rs
+  obtain ⟨c,raw,t,d,ms,as,polys,readers,checked⟩ := batch
+  have tEq := checked.initial
+  rw [eq.output] at tEq
+  cases scalar_same (x := answer) tEq
+  obtain ⟨leave,next,out,advance⟩ := next_at h.operands eq.state eq.output checked.returned
+    h.result update
+  exact ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,silent.trans still,pieces,eq,checked,advance,out,
+    leave.trans h.leave⟩
+open HayateRustSegments (raw)
+open HayateByteDomain (D left)
+open HayateCallList (effective)
+open HayateRetries (Break)
+
+def Covered (w : World) (tape : List Input) : Prop :=
+  ∃ (m : Nat) (ds : List (D m)) (a b : List Bool), ds.map (left m) = effective tape ∧
+    ds.length ≤ a.length+b.length ∧ ¬ HayateRustSegments.Marked w a b ds
+
+def drawnAt (w : World) (s : WhirSchedule) (i : Nat) (x : State S) :=
+  NativeIndexRequest.typedDraws (indexBits s i) (draws s i)
+    (WhirNoPowQueries.observeNoPow (noPowQueryInput x.live.view.current (draws s i)) (draws s i) w)
+
+theorem drawnAt_eq : positionsAt w s i x = List.ofFn (Fin.val ∘ drawnAt w s i x) := by
+  rw [positionsAt,WhirNoPowQueries.noPowPositions_eq,List.map_ofFn]
+  rfl
+
+variable {rt : Digest} {a₁ a₂ : NativeFieldVector.State}
+  {u₁ u₂ u₃ u₄ u₅ u₆ : State S} {eval : Sextic} {tape : List Input}
+
+def shiftedPoints (w : World) (s : WhirSchedule) (i : Nat)
+    (x : State S) (z y : K) (response : Nat → K) :=
+  pending (root (indexBits s i + factor s i)) (factor s i) (indexBits s i)
+    z y (Fin.val ∘ drawnAt w s i x) response
+
+theorem ShiftAt.conforms {claim : Claim} {response : Nat → K}
+    (h : ShiftAt s i b acc msg r old pt ev gamma qs order vals answer q)
+    (pub : Published p w s i msg r x y ids order rt eval a₁ a₂ u₁ u₂ u₃ u₄ u₅ u₆)
+    (initial : claim.sigma = decode old.sigma)
+    (returned : vals.map decode = ids.map response) :
+    let points := shiftedPoints w s i u₄ (decode pt) (decode ev) response
+    q.points.val.map decode = List.ofFn points.point ∧
+      decode answer = (points.shifted claim (s.roundVars (i+1)) (decode gamma)).sigma := by
+  have eq := words_injective (h.queries.symm.trans pub.records.2.1)
+  subst qs
+  have ready := h.verified
+  rw [← initial] at ready
+  exact ready.conforms pub.records.2.2.2 returned drawnAt_eq
+
+theorem Computed.sumcheck
+    (h : Computed p w tape s i k b a r input acc msg out' ids order x y
+      call old newState pt ev gamma qs vals answer q h₀ h₁ h₂ c sigma msgs xs polys readers)
+    (safe : Covered w tape) :
+    let bs := raw w readers k
+    newState.previous.val.map decode = List.ofFn (HayateSumcheck.challenges bs) ∧
+    ∀ claim : Claim, claim.sigma = decode answer →
+      HayateSumcheckScript.endpoints k claim (coeff ∘ polys) bs ∧
+        decode newState.sigma = (endClaim k claim (coeff ∘ polys) bs).sigma := by
+  obtain ⟨_,_,_,_,names,len,good⟩ := safe
+  rw [h.transition.previous,h.transition.current]
+  exact h.checked.execution.verified.checked _ (h.checked.order.whereRead.available names len good k)
+structure Update (s : WhirSchedule) (i k : Nat) (old next : StepState)
+    (claim : Claim) (points : HayateShift.Points (draws s i)) (weight : K)
+    (messages : HayateSumcheck.Messages k) (bytes : HayateSumcheck.Bytes k) : Prop where
+  previous : next.previous.val.map decode = List.ofFn (HayateSumcheck.challenges bytes)
+  concat : next.alphas.val = old.alphas.val ++ next.previous.val
+  constraint : ∃ q : Shift, next.constraints.val = old.constraints.val ++ [q] ∧
+    q.var_offset.val = s.numVars - s.roundVars (i+1) ∧
+    q.m_i.val = s.roundVars (i+1) ∧ decode q.gamma = weight ∧
+    q.points.val.map decode = List.ofFn points.point
+  empty : next.post.val = []
+  endpoints : HayateSumcheckScript.endpoints k
+    (points.shifted claim (s.roundVars (i+1)) weight) messages bytes
+  sigma : decode next.sigma = (endClaim k
+    (points.shifted claim (s.roundVars (i+1)) weight) messages bytes).sigma
+
+theorem Computed.equations {claim : Claim} {response : Nat → K}
+    (h : Computed p w tape s i k b a r input acc msg out' ids order u y
+      call old newState pt ev gamma qs vals answer q h₀ h₁ h₂ c sigma msgs xs polys readers)
+    (pub : Published p w s i msg r x z ids order rt eval a₁ a₂ u₁ u₂ u₃ u₄ u₅ u₆)
+    (safe : Covered w tape)
+    (initial : claim.sigma = decode old.sigma)
+    (returned : vals.map decode = ids.map response) :
+    Update s i k old newState claim
+      (shiftedPoints w s i u₄ (answerOf a₁) (decode eval) response) (answerOf a₂)
+      (coeff ∘ polys) (raw w readers k) := by
+  have pEq := scalar_same (h.shifted.point.symm.trans pub.point.answer)
+  have vEq := scalar_same (h.shifted.ood.symm.trans pub.evaluation)
+  have gEq := scalar_same (h.shifted.weight.symm.trans pub.gamma.answer)
+  subst pt ev gamma
+  obtain ⟨points,shift⟩ := h.shifted.conforms pub initial returned
+  obtain ⟨previous,eq⟩ := h.sumcheck safe
+  obtain ⟨ends,fin⟩ := eq _ shift.symm
+  have hc := h.shifted.verified
+  exact ⟨previous,by rw [h.transition.alphas,h.transition.previous],
+    ⟨_,h.transition.constraints,hc.offset,hc.size,hc.gamma,points⟩,h.transition.extra,ends,fin⟩
+
+#print axioms shift_same
+#print axioms round_same
+#print axioms shift_at
+#print axioms next_at
+#print axioms RoundAt.computed
+#print axioms drawnAt_eq
+#print axioms ShiftAt.conforms
+#print axioms Computed.sumcheck
+#print axioms Computed.equations
+end
+end RustMachine

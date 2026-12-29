@@ -1,0 +1,332 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open NativeByteCodec (digest)
+open HayateReadRows (Plan Nested nested)
+open NativeRootMessage (Digest)
+open WhirProofBytes (Index)
+open WhirMultiProof (Descriptor)
+
+theorem fits {A : Type} (v : Slice A) : v.val.length < 2^64 := by
+  apply Nat.lt_of_le_of_lt v.property
+  simp only [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+  rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+
+def listValue (f : V α → Input) : V α → Input
+  | .fields xs => NativeUsizeMessage.encode ⟨xs.length % 2^64,Nat.mod_lt _ (by decide)⟩ ++
+      xs.flatMap f
+  | _ => []
+
+def digestValue : V α → Input
+  | .atom (.digest d) => digest.encode d
+  | _ => []
+
+def indexValue (v : V α) : Input :=
+  NativeUsizeMessage.encode ⟨v.num % 2^64,Nat.mod_lt _ (by decide)⟩
+
+def sexticValue : V α → Input
+  | .atom (.scalar s) => HayateMessageBytes.extension.encode s
+  | _ => []
+
+def rowValue := listValue (α := α) sexticValue
+def nestedValue := listValue (α := α) rowValue
+
+def tupleValue (b : Bool) (v : V α) : Input :=
+  (digestValue (v.get 0) ++ listValue digestValue (v.get 1)) ++
+    ((listValue digestValue (v.get 2) ++ (listValue indexValue (v.get 3) ++
+      listValue indexValue (v.get 4))) ++
+      (if b then nestedValue (v.get 5) else rowValue (v.get 5)))
+
+abbrev firstDeep := "LiftWHIR batch DEEP evals"
+abbrev secondDeep := "LiftWHIR batch DEEP evals round 2"
+
+/-- Standard bincode at the immutable message argument, with variable-length
+integers. In particular the two vectors of u32 use the same element encoding
+as usize on their common range. -/
+def initialWire (rest : Codec α) : Codec α := fun tag v bytes =>
+  if tag = utf8 (instanceTag true) then bytes = tupleValue true v
+  else if tag = utf8 (instanceTag false) then
+    bytes = tupleValue false v ∧ ∃ xs : Slice Sextic, v.get 5 = scalars xs.val
+  else if tag = utf8 firstDeep ∨ tag = utf8 secondDeep then bytes = nestedValue v
+  else rest tag v bytes
+
+theorem vectorValue {A : Type} (f : A → V α) (enc : V α → Input)
+    (codec : NativePrefixCodec.Codec A) (correct : ∀ a, enc (f a) = codec.encode a)
+    (v : Fin n → A) (bound : n < 2^64) :
+    listValue enc (.fields ((List.ofFn v).map f)) =
+      (NativePrefixCodec.fixed codec n bound).encode v := by
+  have small : (List.ofFn v).length < 2^64 := by simpa using bound
+  simp only [listValue,List.length_map,Nat.mod_eq_of_lt small,List.flatMap_map,correct]
+  rfl
+
+theorem scalarValue (v : NativePrefixCodec.Vector Sextic) :
+    rowValue (α := α) (scalars v.val) = (NativePrefixCodec.vector HayateMessageBytes.extension).encode v := by
+  simp only [rowValue,scalars,listValue,List.length_map,Nat.mod_eq_of_lt v.property,List.flatMap_map]
+  rfl
+theorem digestValue_correct (f : Fin n → Digest) (bound : n < 2^64) :
+    listValue (α := α) digestValue (roots (List.ofFn f)) =
+      (NativePrefixCodec.fixed digest n bound).encode f :=
+  vectorValue dig digestValue digest (fun _ => rfl) f bound
+
+theorem indexValue_correct (f : Fin n → Index) (bound : n < 2^64) :
+    listValue (α := α) indexValue (words ((List.ofFn f).map Fin.val)) =
+      (NativePrefixCodec.fixed WhirProofBytes.index n bound).encode f := by
+  rw [words,List.map_map]
+  apply vectorValue
+  intro x
+  have small : x.val < 2^64 := by omega
+  simp only [Function.comp_apply,indexValue,Value.num,Nat.mod_eq_of_lt small]
+  rfl
+
+def asNested (cs : heights.Claims Sextic) (size : cs.val.length = n) : Nested n := fun j =>
+  let v := cs.val[j.val]'(j.isLt.trans_eq size.symm)
+  ⟨v.val,fits v.deref⟩
+
+def asFlat (cs : Slice Sextic) (size : cs.val.length = n) (j : Fin n) :=
+  cs.val[j.val]'(j.isLt.trans_eq size.symm)
+
+theorem flatValue_correct (cs : Slice Sextic) (size : cs.val.length = n) (bound : n < 2^64) :
+    rowValue (α := α) (scalars cs.val) =
+      (NativePrefixCodec.fixed HayateMessageBytes.extension n bound).encode (asFlat cs size) := by
+  have eq : cs.val = List.ofFn (asFlat cs size) := by
+    apply List.ext_getElem (by rw [List.length_ofFn,size])
+    intro i _ _
+    rw [List.getElem_ofFn]
+    rfl
+  rw [eq]
+  exact vectorValue RustRounds.scalar sexticValue _ (fun _ => rfl) _ _
+
+theorem nestedValue_correct (cs : heights.Claims Sextic)
+    (size : cs.val.length = n) (bound : n < 2^64) :
+    nestedValue (α := α) (rows cs) = (nested bound).encode (asNested cs size) := by
+  have eq : rows (α := α) cs =
+      .fields ((List.ofFn (asNested cs size)).map fun v => scalars v.val) := by
+    apply congrArg Value.fields
+    apply List.ext_getElem (by simp [size])
+    intro i _ _
+    rw [List.getElem_map,List.getElem_map,List.getElem_ofFn]
+    rfl
+  rw [eq]
+  exact vectorValue _ _ _ scalarValue _ _
+variable {rs : Slice Digest} {is ns : Slice U32} {gs : HayateRustGroups.Packed}
+    {ctx : Digest} {cs : binding.Commitments} {cache : Cache}
+
+/-- The metadata read from this particular proof, in the submitted table order. -/
+def tags (d : Fin n → Descriptor) :=
+  (fun i => (d i).tree,fun i => (d i).slot,fun i => (d i).count)
+
+theorem slot_words {v : Slice U32} (size : v.val.length = n) :
+    v.val.map UScalar.val =
+      (List.ofFn (fun i : Fin n => group.u32 (v.val[i.val]?.getD 0#u32))).map Fin.val := by
+  apply List.ext_getElem (by simp [size])
+  intro i h _
+  rw [List.length_map] at h
+  rw [List.getElem_map,List.getElem_map,List.getElem_ofFn]
+  simp only [List.getElem?_eq_getElem h,Option.getD_some]
+  rfl
+
+theorem Grouping.metadata (q : Grouping b a r rs is ns gs) :
+    rs.val = List.ofFn (tags (descriptors rs is ns)).1 ∧
+    is.val.map UScalar.val = (List.ofFn (tags (descriptors rs is ns)).2.1).map Fin.val ∧
+    ns.val.map UScalar.val = (List.ofFn (tags (descriptors rs is ns)).2.2).map Fin.val := by
+  refine ⟨?_,slot_words q.slots,slot_words q.sizes⟩
+  apply List.ext_getElem (by simp)
+  intro i h _
+  simp [tags,descriptors,group.descriptor]
+
+theorem BoundRoots.committed (k : BoundRoots b a r cache rs is ns ctx cs) :
+    r (bindingId b) = roots (List.ofFn (commitment cs k.length)) := by
+  rw [k.vector]
+  apply congrArg roots
+  apply List.ext_getElem (by simp [k.length])
+  intro i _ _
+  rw [List.getElem_map,List.getElem_ofFn]
+  rfl
+
+def tablePlan (k : BoundRoots b a r cache rs is ns ctx cs) :=
+  let m := layout b a ctx cs k.length
+  (⟨rs.val.length,m,rfl,fits rs⟩ : Plan m.size)
+
+theorem tuple_fields {A : Type} (q : Grouping b a r rs is ns gs)
+    (k : BoundRoots b a r cache rs is ns ctx cs)
+    (f : NativePrefixCodec.Codec A) (claims : A)
+    (hc : (if b then nestedValue (a.arg 3) else rowValue (a.arg 3)) = f.encode claims) :
+    tupleValue b (payload b a r) =
+      ((tablePlan k).instanceCodec f).encode (tags (descriptors rs is ns),claims) := by
+  let d := tags (descriptors rs is ns)
+  obtain ⟨rt,sl,ct⟩ := q.metadata
+  change (digestValue (r (contextId b)) ++ listValue digestValue (r (bindingId b))) ++
+    ((listValue digestValue ((a.arg 4).get 0) ++ (listValue indexValue ((a.arg 4).get 1) ++
+      listValue indexValue ((a.arg 4).get 2))) ++
+      (if b then nestedValue (a.arg 3) else rowValue (a.arg 3))) = _
+  rw [k.context,k.committed,q.roots_eq,q.slot_eq,q.count_eq,hc]
+  have a0 : listValue (α := α) digestValue (roots rs.val) =
+      (NativePrefixCodec.fixed digest rs.val.length (fits rs)).encode d.1 :=
+    (congrArg (fun vs => listValue (α := α) digestValue (roots vs)) rt).trans
+      (digestValue_correct _ (fits rs))
+  rw [digestValue_correct _ (fits rs),a0,sl,ct,indexValue_correct _ (fits rs),
+    indexValue_correct _ (fits rs)]
+  rfl
+abbrev ordinaryWire (codec : Codec α) := whirWire (initialWire codec)
+
+theorem instance_args
+    (h : Post (fx (ordinaryWire codec) id p w) (instanceTag b) (payload b a r) x y) :
+    Posted p w x y (utf8 (instanceTag b)) (tupleValue b (payload b a r)) ∧
+      (b = false → ∃ claims : Slice Sextic, a.arg 3 = scalars claims.val) := by
+  obtain ⟨msg,rule,post⟩ := posted h
+  unfold ordinaryWire whirWire at rule
+  have ne (t : String) (diff : utf8 (instanceTag b) ≠ utf8 t) := diff
+  rw [ite_eq_right (ne rootTag (by cases b <;> decide +kernel)),
+    ite_eq_right (ne evalTag (by cases b <;> decide +kernel)),
+    ite_eq_right (ne polyTag (by cases b <;> decide +kernel))] at rule
+  unfold initialWire at rule
+  cases b
+  · rw [ite_eq_right (by decide +kernel : utf8 (instanceTag false) ≠ utf8 (instanceTag true)),
+      ite_eq_left rfl] at rule
+    rw [rule.1] at post
+    exact ⟨post,fun _ => rule.2⟩
+  · rw [ite_eq_left rfl] at rule
+    rw [rule] at post
+    exact ⟨post,by simp⟩
+
+theorem plain_instance (q : Grouping false a r rs is ns gs)
+    (k : BoundRoots false a r cache rs is ns ctx cs)
+    (len : (a.arg 3).len = (a.arg 2).len)
+    (h : Post (fx (ordinaryWire codec) id p w)
+      (instanceTag false) (payload false a r) x y) :
+    ∃ claims : Slice Sextic, ∃ size : claims.val.length = rs.val.length,
+      a.arg 3 = scalars claims.val ∧
+      Posted p w x y (utf8 (instanceTag false))
+        (((tablePlan k).instanceCodec
+          (NativePrefixCodec.fixed HayateMessageBytes.extension rs.val.length (fits rs))).encode
+          (tags (descriptors rs is ns),asFlat claims size)) := by
+  obtain ⟨post,shape⟩ := instance_args h
+  obtain ⟨claims,eq⟩ := shape rfl
+  rw [eq,← q.count] at len
+  have size : claims.val.length = rs.val.length := by simpa [scalars,Value.len] using len
+  refine ⟨claims,size,eq,?_⟩
+  have wire := tuple_fields q k (NativePrefixCodec.fixed HayateMessageBytes.extension
+    rs.val.length (fits rs)) (asFlat claims size) (by rw [eq]; exact flatValue_correct _ _ _)
+  rw [wire] at post
+  exact post
+
+variable {vals firstVals secondVals : heights.Claims Sextic} {hs off : heights.Sizes}
+    {total : Usize}
+
+theorem nested_valid (q : Grouping true a r rs is ns gs)
+    (k : BoundRoots true a r cache rs is ns ctx cs)
+    (shape : RowLayout a r vals firstVals secondVals hs off total)
+    (v : heights.Claims Sextic) (eq : heights.values hs = heights.sizes v)
+    (len : v.val.length = rs.val.length) :
+    (tablePlan k).Valid (asNested v len) := by
+  intro j
+  have l : j.val < rs.val.length := j.isLt
+  have row := shape.at_row j.val (l.trans_eq q.count)
+  rw [eq,heights.sizes,List.getElem?_map,List.getElem?_eq_getElem (l.trans_eq len.symm)] at row
+  exact Option.some.inj row
+
+theorem lift_instance (q : Grouping true a r rs is ns gs)
+    (k : BoundRoots true a r cache rs is ns ctx cs)
+    (shape : RowLayout a r vals firstVals secondVals hs off total)
+    (h : Post (fx (ordinaryWire codec) id p w) (instanceTag true) (payload true a r) x y) :
+    let v := asNested vals (shape.count.trans q.count.symm)
+    (tablePlan k).Valid v ∧ Posted p w x y (utf8 (instanceTag true))
+      (((tablePlan k).instanceCodec (nested (fits rs))).encode (tags (descriptors rs is ns),v)) := by
+  have eq : heights.values hs = heights.sizes vals := by
+    rw [shape.sizes.claims_eq,List.take_of_length_le (by simp [heights.sizes])]
+  have len := shape.count.trans q.count.symm
+  refine ⟨nested_valid q k shape vals eq len,?_⟩
+  have post := (instance_args h).1
+  have wire := tuple_fields q k (nested (fits rs)) (asNested vals len)
+    (by rw [shape.claims]; exact nestedValue_correct _ _ _)
+  rw [wire] at post
+  exact post
+theorem deep_instance (q : Grouping true a r rs is ns gs)
+    (k : BoundRoots true a r cache rs is ns ctx cs)
+    (shape : RowLayout a r vals firstVals secondVals hs off total)
+    (v : heights.Claims Sextic) (eq : heights.values hs = heights.sizes v)
+    (tag : name = firstDeep ∨ name = secondDeep)
+    (h : Post (fx (ordinaryWire codec) id p w) name (rows v) x y) :
+    ∃ len : v.val.length = rs.val.length, (tablePlan k).Valid (asNested v len) ∧
+      Posted p w x y (utf8 name) ((nested (fits rs)).encode (asNested v len)) := by
+  have len : v.val.length = rs.val.length := by
+    have l := congrArg List.length eq
+    simp only [heights.values,heights.sizes,List.length_map,shape.sizes.len,shape.count,← q.count] at l
+    exact l.symm
+  refine ⟨len,nested_valid q k shape v eq len,?_⟩
+  obtain ⟨msg,rule,post⟩ := posted h
+  have data : msg = nestedValue (α := α) (rows v) := by
+    unfold ordinaryWire whirWire initialWire at rule
+    rcases tag with rfl|rfl
+    all_goals
+      iterate 5 rw [ite_eq_right (by decide +kernel)] at rule
+      rw [ite_eq_left (by simp)] at rule
+      exact rule
+  rw [data,nestedValue_correct v len (fits rs)] at post
+  exact post
+
+#print axioms fits
+#print axioms vectorValue
+#print axioms scalarValue
+#print axioms digestValue_correct
+#print axioms indexValue_correct
+#print axioms flatValue_correct
+#print axioms nestedValue_correct
+#print axioms Grouping.metadata
+#print axioms BoundRoots.committed
+#print axioms tuple_fields
+#print axioms instance_args
+#print axioms plain_instance
+#print axioms nested_valid
+#print axioms lift_instance
+#print axioms deep_instance
+end
+end RustMachine

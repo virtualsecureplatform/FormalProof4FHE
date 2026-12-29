@@ -1,0 +1,255 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustAccess (page)
+open HayateProfiles (Tape)
+open HayateGoldSix (K)
+open HayateQuantumFold (scalar)
+open HayateCallList (effective)
+open HayateDomains (challenge)
+open HayateByteDomain (left)
+open HayateRustSegments (raw)
+open WhirParameters (WhirSchedule)
+open WhirClassicalRounds (indexBits draws factor)
+open HayateRustWhir (Poly)
+open HayateLeaves (decode)
+
+variable {app : Slice U8} {init : S} {names : List Input} {s : WhirSchedule}
+    {t : NativeFieldVector.State} {tape : List Input}
+
+def tapeAt (w : World) (x : State S) := (effective x.inputs).map (page w)
+
+theorem Steps.count (h : Steps p w first x) (start : Start w app id init first) :
+    (effective x.inputs).length = x.live.view.draws :=
+  HayateRustAccess.count (Execution.walk (h.returned start.returned) start.main)
+
+theorem Steps.more_inputs (h : Steps p w x y) :
+    ∃ xs, HayateCallList.effective y.inputs = HayateCallList.effective x.inputs ++ xs := by
+  obtain ⟨xs,_,_,eq,_⟩ := h.segment
+  exact ⟨_,by rw [eq,HayateCallList.effective,List.filter_append]; rfl⟩
+
+theorem Steps.still (h : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (eq : y.live.view.draws = x.live.view.draws) :
+    effective y.inputs = effective x.inputs := by
+  obtain ⟨xs,em⟩ := h.more_inputs
+  rw [← (before.trans h).count start,← before.count start,em,List.length_append] at eq
+  rw [em,List.eq_nil_of_length_eq_zero (show xs.length = 0 by omega),List.append_nil]
+
+theorem Steps.one (h : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (eq : y.live.view.draws = x.live.view.draws + 1)
+    (inp : y.inputs = x.inputs ++ addr :: names) (omit' : effective names = []) :
+    effective y.inputs = effective x.inputs ++ [addr] := by
+  rw [← (before.trans h).count start,← before.count start,inp] at eq
+  have split : effective (x.inputs ++ addr :: names) =
+      effective x.inputs ++ (if challenge addr then [addr] else []) := by
+    by_cases yes : challenge addr <;> simp [effective,yes] at omit' ⊢ <;> exact omit'
+  rw [inp,split]
+  rw [split] at eq
+  split
+  · rfl
+  · simp_all only [↓reduceIte,List.append_nil,Nat.left_eq_add,one_ne_zero]
+
+theorem Covered.lookup (h : Covered w tape) (mem : addr ∈ effective tape) :
+    HayateReply.Available w addr (page w addr) := by
+  obtain ⟨m,ds,a,b,eq,len,ok⟩ := h
+  rw [← eq] at mem
+  obtain ⟨d,hd,rfl⟩ := List.mem_map.mp mem
+  obtain ⟨i,read⟩ := List.mem_iff_getElem?.mp hd
+  have valid : i < a.length + b.length := (List.getElem?_eq_some_iff.mp read).choose.trans_le len
+  have enough : ¬ HayateStops.short (HayateRetries.raw w d) :=
+    fun fail => ok ⟨d,⟨i,valid,read⟩,.inl fail⟩
+  rw [HayateRetries.actual] at enough
+  exact ⟨rfl,enough⟩
+
+theorem SexticRead.named (h : SexticRead p w x y addr v t) (start : Start w app id init first)
+    (before : Steps p w first x) :
+    effective y.inputs = effective x.inputs ++ [sexticInput x addr] :=
+  h.progress.one start before (by rw [h.cursor];rfl) h.inputs (by
+    have no : ¬ challenge (HayateFlow.receipt t) := HayateDomains.receipt t.phase.consumed
+    simp [effective,no])
+
+theorem SexticRead.actual (h : SexticRead p w x y addr v t) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last) (safe : Covered w last.inputs) :
+    answerOf t = scalar (page w (sexticInput x addr)) := by
+  obtain ⟨_,eq⟩ := after.more_inputs
+  exact HayateRustChannel.value (safe.lookup (by rw [eq,h.named start before]; simp [sexticInput])) h.read
+
+def queryInput (s : WhirSchedule) (i : Nat) (x : State S) :=
+  noPowQueryInput x.live.view.current (draws s i)
+
+theorem Query.named (h : Query p w s i x y v) (start : Start w app id init first)
+    (before : Steps p w first x) :
+    effective y.inputs = effective x.inputs ++ [queryInput s i x] :=
+  h.progress.one start before (by rw [h.cursor];rfl) h.inputs rfl
+variable {k : Nat} {ps : List RustRounds.Message} {xs : List Sextic} {readers : List Reader}
+    {polys : Fin k → Poly} {msg input output : V α} {a₀ a₁ : Sextic}
+
+theorem raw_list (w : World) (size : readers.length = n) :
+    (readers.map Prod.fst).map (page w) = List.ofFn (raw w readers n) := by
+  apply List.ext_getElem (by simp [size])
+  intro j hj _
+  simp only [List.length_map] at hj
+  rw [List.getElem_map,List.getElem_map,List.getElem_ofFn,raw,List.getElem?_eq_getElem hj]
+  rfl
+
+theorem QuadraticAt.named
+    (h : QuadraticAt p w tape x y msg input output i k c z a₀ a₁ ps xs polys readers) :
+    effective y.inputs = effective x.inputs ++ readers.map Prod.fst ∧
+      tapeAt w y = tapeAt w x ++ List.ofFn (raw w readers k) := by
+  have batch := h.execution.verified
+  have names := HayateRustSegments.addresses batch.batch h.order.initial (HayateRustSegments.whir i)
+  have eq : effective y.inputs = effective x.inputs ++ readers.map Prod.fst := by
+    rw [h.inputs,← names]
+    exact List.filter_append _ _
+  exact ⟨eq,by rw [tapeAt,tapeAt,eq,List.map_append,raw_list w batch.records]⟩
+
+theorem ranked_indices {ids order : List Nat} {source result : V α}
+    (h : Sorted p w x y source result (positionsAt w s i z) ids order) :
+    ids = HayateRustAccess.ranked (indexBits s i) (draws s i) w (queryInput s i z) := by
+  rw [h.2.2.2.sorted,positionsAt,WhirNoPowQueries.noPowPositions_eq]
+  rfl
+
+variable {cache : Cache} {all : List (V α)}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+    {roots : BoundRoots b a r cache rs is ns ctx cs} {alpha : Coeff roots}
+    {old next : StepState} {claim : HayateSumcheck.Claim} {u : Turn α S k}
+
+theorem CheckedTurn.progress
+    (h : CheckedTurn p w tape prof b a r roots alpha all i k msg u x y old next claim) :
+    Steps p w x y := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,q,same,sc,rest⟩ := h.history
+  exact q.absorbRoot.progress.trans (q.point.progress.trans (q.absorbValue.progress.trans
+    (q.silent.progress.trans (q.samples.progress.trans (q.gamma.progress.trans
+      (q.records.1.progress.trans (same.progress.trans (sc.enter.trans
+        (sc.exit.progress.trans rest.progress)))))))))
+
+theorem Turns.progress {endClaim : HayateSumcheck.Claim} {more : List (V α)}
+    (h : Turns p w tape prof b a r roots alpha all i more x y old next claim endClaim) :
+    Steps p w x y := by
+  induction h with
+  | done h => exact h.progress
+  | step _ _ step _ ih => exact step.progress.trans ih
+
+structure Pages (w : World) (s : WhirSchedule) (i : Nat) (u : Turn α S k)
+    (x y : State S) (addr coin : Input) : Prop where
+  ranked : u.ids = HayateRustAccess.ranked (indexBits s i) (draws s i) w (queryInput s i u.query)
+  point : answerOf u.point = scalar (page w addr)
+  weight : answerOf u.weight = scalar (page w coin)
+  names : effective y.inputs = effective x.inputs ++
+    (addr :: queryInput s i u.query :: coin :: u.readers.map Prod.fst)
+  bytes : tapeAt w y = tapeAt w x ++ (page w addr :: page w (queryInput s i u.query) ::
+    page w coin :: List.ofFn (raw w u.readers k))
+theorem CheckedTurn.pages
+    (h : CheckedTurn p w last.inputs prof b a r roots alpha all i k msg u x y old next claim)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs) :
+    ∃ addr coin, Pages w (params prof b) i u x y addr coin := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,q,same,sc,rest⟩ := h.history
+  have p₀ := before.trans q.absorbRoot.progress
+  have p₁ := p₀.trans (q.point.progress.trans (q.absorbValue.progress.trans q.silent.progress))
+  have p₂ := p₁.trans q.samples.progress
+  have p₃ := p₂.trans (q.gamma.progress.trans q.records.1.progress)
+  have p₄ := q.records.1.progress.trans (same.progress.trans (sc.enter.trans
+    (sc.exit.progress.trans (rest.progress.trans after))))
+  have g := q.gamma.actual start p₂ p₄ safe
+  have z := q.point.actual start p₀ (q.absorbValue.progress.trans
+    (q.silent.progress.trans (q.samples.progress.trans (q.gamma.progress.trans p₄)))) safe
+  have same' := same.progress.still start p₃ (congrArg Cursor.draws same.unchanged)
+  refine ⟨_,_,ranked_indices q.records,z,g,?_,?_⟩
+  · rw [rest.reads,sc.named.1,same',q.records.1.reads,q.gamma.named start p₂,
+      q.samples.named start p₁,q.silent.reads,q.absorbValue.inputs,q.point.named start p₀,
+      q.absorbRoot.inputs]
+    simp only [List.append_assoc,List.cons_append,List.nil_append]
+  · rw [tapeAt,rest.reads,sc.named.1,same',q.records.1.reads,q.gamma.named start p₂,
+      q.samples.named start p₁,q.silent.reads,q.absorbValue.inputs,q.point.named start p₀,
+      q.absorbRoot.inputs]
+    simp only [List.map_append,List.map_cons,List.append_assoc,List.cons_append,
+      List.nil_append,tapeAt,raw_list w sc.execution.verified.records]
+
+theorem FinalAt.history {f : Fin 64 → Sextic} {ids order : List Nat} {a₁ a₂ a₃ a₄ : State S}
+    (h : FinalAt p w cache prof b a r x y f ids order a₁ a₂ a₃ a₄ z) :
+    Steps p w x y :=
+  h.post.progress.trans (h.silent.progress.trans (h.indices.progress.trans
+    (h.ranking.1.progress.trans (h.progress.trans h.exit.progress))))
+
+theorem FinalAt.pages {f : Fin 64 → Sextic} {ids order : List Nat} {a₁ a₂ a₃ a₄ : State S}
+    (h : FinalAt p w cache prof b a r x y f ids order a₁ a₂ a₃ a₄ z)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    let s := params prof b
+    let i := lastIndex s
+    let addr := queryInput s i a₂
+    ids = HayateRustAccess.ranked (indexBits s i) (draws s i) w addr ∧
+      effective y.inputs = effective x.inputs ++ [addr] ∧
+      tapeAt w y = tapeAt w x ++ [page w addr] := by
+  have past := before.trans (h.post.progress.trans h.silent.progress)
+  have same := (h.progress.trans h.exit.progress).still start
+    (past.trans (h.indices.progress.trans h.ranking.1.progress)) (congrArg Cursor.draws h.unchanged)
+  rw [h.ranking.1.reads,h.indices.named start past,h.silent.reads,h.post.inputs] at same
+  exact ⟨ranked_indices h.ranking,same,by rw [tapeAt,same,List.map_append]; rfl⟩
+
+#print axioms Steps.count
+#print axioms Steps.more_inputs
+#print axioms Steps.still
+#print axioms Steps.one
+#print axioms Covered.lookup
+#print axioms SexticRead.named
+#print axioms SexticRead.actual
+#print axioms Query.named
+#print axioms raw_list
+#print axioms QuadraticAt.named
+#print axioms ranked_indices
+#print axioms CheckedTurn.progress
+#print axioms Turns.progress
+#print axioms CheckedTurn.pages
+#print axioms FinalAt.history
+#print axioms FinalAt.pages
+end
+end RustMachine

@@ -1,0 +1,291 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupRequests (Spec Sources)
+open HayateRustChecks (lookupId)
+open HayateRustPairs (Safe)
+open HayateCallList (effective)
+open HayateLookupRead (Manifest)
+open WhirMultiProof (Raw)
+open RustPack (arrayVec)
+
+variable {I : Type} {d j l limit : Nat} {spec : Fin (j+1) → Spec d} {fit : j+1 < 2^64}
+    {sources : Sources d I} {batch linear : Bool} {m : Manifest d}
+    {ctx : Contexts α} {par : V α} {roots : Fin d → Digest}
+    {app : Slice U8} {init : S} {rs : Slice (tuples.Request Raw)}
+
+
+open HayateRustGkr (sourceName)
+open HayateRustClosed (closed Occurs)
+open HayateRustFrames (CleanLabel values)
+open HayateRustMessages (printed Note)
+open HayateCallList (Logged)
+open WhirMultiProof (Collision)
+open NativeTranscript (Transcript)
+
+variable {cache : Cache} {data : RawColumns} {u : State S}
+
+open HayateRustTreeBytes in
+theorem clean_script {j : Nat} {fit : j < 2^64} {path : HayateProductTree.Path j n}
+    {ms : List Note} (logged : HayateRustTreeBytes.Encoded fit path ms) :
+    printed sourceName (prompts 0 j ++ ms) = [] := by
+  apply List.eq_nil_of_length_eq_zero
+  change HayateRustTreeBytes.count sourceName (prompts 0 j ++ ms) = 0
+  rw [count_join,vacant (by decide +kernel),Nat.zero_add]
+  have nc : utf8 cubic ≠ utf8 sourceName := by decide +kernel
+  have nr : utf8 result ≠ utf8 sourceName := by decide +kernel
+  have ns : utf8 HayateRustTreeBytes.start ≠ utf8 sourceName := by decide +kernel
+  induction logged with
+  | first => rw [HayateRustTreeBytes.top,count_add,ite_eq_right ns,count_nil]
+  | next _ _ _ ih =>
+    rw [count_join,ih,level,count_skip,count_join,polys,counted,ite_eq_right nc,
+        count_add,ite_eq_right nr,count_nil]
+
+theorem Played.clean
+    {h : Algorithm codec id p w x z a r rs linear spec fit l m n}
+    (proof : Played h sources) (start : Start w app id init first)
+    (before : Steps p w first x) (free : ¬ Collision cache) (log : Logged w cache z.inputs) :
+    values sourceName z.live.view.current = [] := by
+  have pre := before.trans (h.registered.messages.bill.progress.trans h.silent.progress)
+  obtain ⟨root,_,header,empty,_⟩ := h.forked.counted proof.registered start pre free
+    (h.progress.prefix_log log)
+  obtain ⟨_,_,journal,_⟩ := proof.computed.paid.detail start (pre.trans h.forked.bill.progress)
+  have good : CleanLabel sourceName := by unfold CleanLabel;decide +kernel
+  rw [(journal.2 header).2.1 _ good,empty _ good,clean_script proof.computed.emitted]
+  rfl
+
+structure Sealed (p : S → Op S) (w : World) (cache : Cache) (x y : State S)
+    (data : RawColumns) where
+  close : State S
+  lead : Steps p w x close
+  rest : Steps p w close y
+  amount : children close + 1 ≤ children y
+  recorded : Occurs cache close.live.view.current (children close) (closed y.live.view)
+  sent : values sourceName close.live.view.current =
+    [HayateTerminalAnswers.rows.encode (submittedColumn data)]
+
+theorem Closing.sealed
+    (h : Closing p w x y data)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (clean : values sourceName x.live.view.current = [])
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    Nonempty (Sealed p w cache x y data) := by
+  have pre := h.idle.progress.trans h.sent.progress
+  have prior := before.trans pre
+  have endEq := h.finish.recorded start prior free (h.tail.progress.prefix_log log)
+  have post := prior.trans h.finish.progress
+  refine ⟨⟨h.posted,pre,h.finish.progress.trans h.tail.progress,?_,
+    h.tail.progress.carry start post endEq.2,?_⟩⟩
+  · rw [← endEq.1]
+    exact (h.tail.progress.children start post).2
+  rw [posted_fields h.sent start (before.trans h.idle.progress),h.idle.cursor,clean,ite_eq_left rfl]
+  rfl
+theorem Evaluated.sealed
+    (h : Evaluated codec id p w x y a linear spec fit l n m roots sources)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    Nonempty (Sealed p w cache x y h.finish.data) := by
+  have through := h.proof.bill.progress
+  have sent := h.proof.clean start before free (h.finish.order.bill.progress.prefix_log log)
+  obtain ⟨r⟩ := h.finish.order.sealed start (before.trans through) sent free log
+  exact ⟨⟨r.close,through.trans r.lead,r.rest,r.amount,r.recorded,r.sent⟩⟩
+
+theorem Sealed.strict (r : Sealed p w cache x y data)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    children x + 1 ≤ children y :=
+  (Nat.succ_le_succ (r.lead.children start before).2).trans r.amount
+
+theorem between_children (pre : Steps p w first x) (go : Steps p w x y)
+    (mid : Steps p w y z) (tail : Steps p w z u)
+    (start : Start w app id init first) (advance : children y + 1 ≤ children z) :
+    children x + 1 ≤ children u :=
+  (Nat.succ_le_succ (go.children start pre).2).trans
+    (advance.trans (tail.children start (pre.trans (go.trans mid))).2)
+
+theorem Evaluated.increments
+    (h : Evaluated codec id p w x y a linear spec fit l n m roots sources)
+    (start : Start w app id init first) (before : Steps p w first z)
+    (pre : Steps p w z x) (post : Steps p w y u)
+    (free : ¬ Collision cache) (log : Logged w cache u.inputs) :
+    children z + 1 ≤ children u := by
+  obtain ⟨receipt⟩ := h.sealed start (before.trans pre) free (post.prefix_log log)
+  exact between_children before pre h.bill.progress post start (receipt.strict start (before.trans pre))
+
+open HayateRustRoles (singleGate)
+open HayateRustVerifiers (gates)
+
+variable {k : Entry} {src : Sources (slotCount b) I}
+
+theorem ComparisonResult.increments
+    (h : ComparisonResult ctx codec id p w cache x y b k a r src)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    children x + 1 ≤ children y := by
+  obtain ⟨c,_,_,ok⟩ := h
+  split at ok
+  · obtain ⟨_,_,_,_,⟨h⟩⟩ := ok
+    exact h.evaluated.increments start before h.lead.notice.bill.progress h.tail.progress free log
+  obtain ⟨_,⟨h⟩⟩ := ok
+  exact h.stack.evaluated.increments start before
+    (h.lead.notice.bill.progress.trans h.stack.pre.progress)
+    (h.stack.tail.progress.trans h.gates.billed.progress) free log
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {h : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+      s setup stmt obj}
+
+theorem Compared.increments
+    {r : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+    (ok : Compared r cache) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs) :
+    children r.beginLookup + 1 ≤ children r.endLookup :=
+  (ok Empty (fun _ e => nomatch e)).increments start
+    (before.trans (role_chain r.pre)) free ((r.remaining.trans after).prefix_log log)
+structure Placement
+    (r : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y) : Prop where
+  enter : children r.beginLookup = if b then 0 else 2
+  exit : children r.endLookup = if b then 1 else 3
+  openAt : children r.beginPcs = if b then 1 else 3
+  opened : children r.endPcs = if b then 2 else 4
+
+theorem Joint.placement (j : Joint h prof cache) (start : Start w app id init first)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs) :
+    Placement h.rotation ∧ Placement h.switching ∧ RustMachine.children last = 4 := by
+  have r₁ := j.mainLookup.increments start h.before .refl free log
+  have r₂ := j.rotation.region.increments start log free
+  rw [j.rotation.beginEq,j.rotation.endEq] at r₂
+  have s₁ := j.keyLookup.increments start h.switch_start h.returned.progress free log
+  have s₂ := j.switching.region.increments start log free
+  rw [j.switching.beginEq,j.switching.endEq] at s₂
+  have r := h.before.trans (role_chain h.rotation.pre)
+  have s := h.switch_start.trans (role_chain h.switching.pre)
+  have u := r.trans j.mainLookup.bill.progress
+  have v := s.trans j.keyLookup.bill.progress
+  have rmid := ((role_chain h.rotation.post).children start u).2
+  have mid := ((role_chain h.switching.pre).children start h.switch_start).2
+  have smid := ((role_chain h.switching.post).children start v).2
+  have t := v.trans ((role_chain h.switching.post).trans (role_step h.switching.openCall))
+  have tail := (role_chain h.switching.tail).trans h.returned.progress
+  have endLe := (tail.children start t).2
+  have cap := ((t.trans tail).valid start free log).bound
+  unfold children at r₁ r₂ s₁ s₂
+  refine ⟨⟨?_,?_,?_,?_⟩,⟨?_,?_,?_,?_⟩,?_⟩ <;> simp only [children,↓reduceIte,Bool.false_eq_true] <;> omega
+open HayateHistory (Page)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateRustDeferred (gammaName)
+
+variable {pg : Page} {num : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k c z u}
+
+theorem MatchedRegion.finish_receipt (mr : MatchedRegion rr first last cache prof num)
+    (ev : Evaluated codec id p w x y a linear spec fit l n m roots sources)
+    (start : Start w app id init first) (before : Steps p w first z)
+    (after : Steps p w u last) (free : ¬ Collision cache) (log : Logged w cache last.inputs)
+    (place : Placement rr) (pre : Steps p w rr.beginLookup x) (post : Steps p w y rr.endLookup)
+    : ∃ s : NativeTranscript.Transcript,
+      HayateRustClosed.Occurs cache s (if b then 0 else 2)
+        (HayateRustClosed.closed mr.region.start.live.view) ∧
+      HayateParent.decoded s.input ∧ values sourceName s =
+        [HayateTerminalAnswers.rows.encode (submittedColumn ev.finish.data)] := by
+  have prior := before.trans (role_chain rr.pre)
+  have later := post.trans (rr.remaining.trans after)
+  obtain ⟨receipt⟩ := ev.sealed start (prior.trans pre) free (later.prefix_log log)
+  have early := (pre.trans receipt.lead).children start prior
+  have beginClose := prior.trans (pre.trans receipt.lead)
+  have beginY := beginClose.trans receipt.rest
+  have atEnd := (post.children start beginY).2
+  have pos : children receipt.close = if b then 0 else 2 := by
+    have lo := place.enter
+    have hi := place.exit
+    have diff := receipt.amount
+    have low := early.2
+    unfold children at *
+    cases b <;> simp only [↓reduceIte,Bool.false_eq_true] at * <;> omega
+  have between : Steps p w y mr.region.start := by
+    rw [mr.beginEq]
+    exact post.trans (role_chain rr.post)
+  have sent := between.carry start beginY receipt.recorded
+  rw [pos] at sent
+  obtain ⟨_,_,d⟩ := start.framed beginClose
+  exact ⟨_,sent,(HayateParent.decoded.of d).1,receipt.sent⟩
+
+theorem MatchedRegion.terminal (mr : MatchedRegion rr first last cache prof num)
+    (ev : Evaluated codec id p w x y a linear spec fit l n m roots sources)
+    (start : Start w app id init first) (before : Steps p w first z)
+    (after : Steps p w u last) (free : ¬ Collision cache) (log : Logged w cache last.inputs)
+    (place : Placement rr) (pre : Steps p w rr.beginLookup x) (post : Steps p w y rr.endLookup)
+    (page : (HayateHistory.read (sexticInput mr.region.v (utf8 gammaName))).read cache = some pg) :
+    atSlot (finished pg b) sourceName 0 =
+      some (HayateTerminalAnswers.rows.encode (submittedColumn ev.finish.data)) := by
+  obtain ⟨_,sent,dec,msg⟩ := mr.finish_receipt ev start before after free log place pre post
+  rw [atSlot,mr.region.retrieve start log free sent dec page,msg]
+  rfl
+
+#print axioms clean_script
+#print axioms Played.clean
+#print axioms Closing.sealed
+#print axioms Evaluated.sealed
+#print axioms Sealed.strict
+#print axioms between_children
+#print axioms Evaluated.increments
+#print axioms ComparisonResult.increments
+#print axioms Compared.increments
+#print axioms Joint.placement
+#print axioms MatchedRegion.terminal
+
+#print axioms MatchedRegion.finish_receipt
+end
+end RustMachine

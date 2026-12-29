@@ -1,0 +1,294 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open RustPack (arrayOf arrayVec sizes sizes_inj residue residue_inj scalar_inj array_injective
+  vec_injective matrix pair matrix_inj pair_inj)
+open WhirMultiProof (Raw)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustGkr (At checked)
+open HayateRustOrdinary (leaf)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+
+variable {codec' : Codec α} {ctx : Contexts α} {target : Target} {batch : Bool}
+    {t : List (HayateRustFlow.Event (C α))} {data : RawColumns}
+    {mask : Vec Bool} {form : tuples.Forms} {rs : Slice (tuples.Request Raw)}
+
+open HayateLookupRequests (Spec Sources)
+open HayateRustGkr (result used_call query_call submit_call terminal_call)
+open HayateLookupRead (Manifest)
+
+variable {I : Type} {d j l : Nat} {spec : Fin (j+1) → Spec d} {fit : j+1 < 2^64}
+    {sources : Sources d I} {linear : Bool} {m : Manifest d}
+    {h : Algorithm codec id p w first z a r rs linear spec fit l m n}
+    {q : Pull} {scalars : Vec Sextic} {vs : Fin d → K}
+
+theorem Played.point_length (proof : Played h sources) : h.pt.val.length = n+1 := by
+  simpa using congrArg List.length proof.computed.output.1
+
+theorem Algorithm.point (h : Algorithm codec id p w first z a r rs linear spec fit l m n)
+    (mode : (a.arg 6).tag = 0) :
+    (result a r).get 1 = arrayVec RustRounds.scalar h.pt ∧
+      (result a r).get 2 = arrayVec RustRounds.scalar h.cur := by
+  obtain ⟨tr,hit⟩ := h.values.result
+  rw [result,mode,hit]
+  exact ⟨rfl,rfl⟩
+
+theorem Algorithm.marked (h : Algorithm codec id p w first z a r rs linear spec fit l m n)
+    (flags : a.arg 4 = virtualClaims linear) (scheme : Uniform rs spec l)
+    (small : d < 2^64) (use : UsesLinear linear spec) (cover : Inspects spec)
+    (call : LastCall model ctx codec' id p w batch a r t 20 x y) :
+    ∃ mask : Vec Bool, r 20 = maskWire mask ∧ ∀ k < d, mask.val[k]? = some true := by
+  obtain ⟨c,_,rq,fh,out,run⟩ := used_call call
+  obtain ⟨_,qs,forms,mask,_,hq,hf,hm,pass⟩ := (leaf run).2.slots rfl
+  cases requests_inj (hq.symm.trans (rq.trans h.values.questions))
+  exact ⟨mask,out.trans hm,scheme.all_used small use cover (hf.symm.trans (fh.trans flags)) pass⟩
+
+theorem Algorithm.pulled (h : Algorithm codec id p w first z a r rs linear spec fit l m n)
+    (mode : (a.arg 6).tag = 0) (bound : 4 ≤ h.pt.val.length)
+    (call : LastCall model ctx codec' id p w batch a r t 12 x y) :
+    Quiet p w x y ∧ ∃ q : Pull, r 12 = questionWire q ∧
+      dense.Correct q (h.pt.val.map decode) := by
+  obtain ⟨c,kp,pt,out,run⟩ := query_call call
+  have stop := quiet (leaf (underlying run)).1 (fun ts g => (show _ ∧ _ ∧ ts = [] from g).2.2)
+  obtain ⟨u,k,point,q,_,hk,hp,hq,pass⟩ := (leaf run).2.dense rfl
+  have w8 : k = 8#usize := sizes_inj (α := α) (hk.symm.trans (kp.trans h.widths.columns))
+  subst k
+  have e := vec_injective scalar_inj (hp.symm.trans (pt.trans (h.point mode).1))
+  subst point
+  exact ⟨stop,q,out.trans hq,dense.source bound pass⟩
+theorem Algorithm.projected (h : Algorithm codec id p w first z a r rs linear spec fit l m n)
+    (count : ((a.arg 5).get 3).len = d)
+    (query : r 12 = questionWire q) (none' : q.post_matrix = none)
+    (call : LastCall model ctx codec' id p w batch a r t 13 x y) :
+    Quiet p w x y ∧ ∃ data : RawColumns, ∃ result : Vec Sextic, ∃ vs : Fin d → K,
+      (a.arg 5).get 3 = sourceValues data ∧ r 13 = arrayVec RustRounds.scalar result ∧
+      Projection data result.deref vs := by
+  obtain ⟨c,cq,kw,rows,out,run⟩ := submit_call call
+  have stop := quiet (leaf (underlying run)).1 (fun ts g => (show _ ∧ _ ∧ ts = [] from g).2.2)
+  have branch : ((c.arg 0).get 1).tag = 0 := by rw [cq,query,questionWire,none']; rfl
+  obtain ⟨op,k,data,result,hk,hv,hs,pass⟩ := (leaf run).2.values rfl branch
+  have w8 : k = 8#usize := sizes_inj (α := α) (hk.symm.trans (kw.trans h.widths.columns))
+  subst k
+  have length : data.val.length = d := by
+    rw [← rows,hv] at count
+    simpa only [sourceValues,arrayOf,Value.len,List.length_map] using count
+  obtain ⟨vs,proj⟩ := project_values length (tuples.no_matrix op pass)
+  exact ⟨stop,data,result,vs,rows.symm.trans hv,out.trans hs,proj⟩
+theorem Algorithm.terminal (h : Algorithm codec id p w first z a r rs linear spec fit l m n)
+    (mode : (a.arg 6).tag = 0) (flags : a.arg 4 = virtualClaims linear)
+    (vals : r 13 = arrayVec RustRounds.scalar scalars) (passed : (r 14).tag = 1)
+    (call : LastCall model ctx codec' id p w batch a r t 14 x y) :
+    Quiet p w x y ∧ ∃ forms, LeavesChecked h forms scalars.deref := by
+  obtain ⟨c,cq,cf,cs,cc,cv,out,run⟩ := terminal_call call
+  have stop := quiet (leaf (underlying run)).1 (fun ts g => (show _ ∧ _ ∧ ts = [] from g).2.2)
+  obtain ⟨qs,f,coins,cur,values,b,hq,hf,hs,hc,hv,hb,pass⟩ := (leaf run).2.terminal rfl
+  rw [out,hb] at passed
+  have e : b = true := by cases b <;> first | rfl | contradiction
+  have eq := requests_inj (hq.symm.trans (cq.trans h.values.questions))
+  have sm := vec_injective ticket_inj (hs.symm.trans (cs.trans h.values.sampled))
+  have cm := vec_injective scalar_inj (hc.symm.trans (cc.trans (h.point mode).2))
+  have vm := vec_injective scalar_inj (hv.symm.trans (cv.trans vals))
+  subst b qs coins cur values
+  exact ⟨stop,f,hf.symm.trans (cf.trans flags),pass⟩
+def Accounted (roots : Fin d → Digest) (data : RawColumns) (reps : Vec Usize) :=
+  ∀ i : Fin d, ∃ k ∈ reps.val, ∃ lt : k.val < d,
+    roots ⟨k.val,lt⟩ = roots i ∧ tuples.rowAt data k.val = tuples.rowAt data i.val
+
+variable {roots : Fin d → Digest} {par : V α} {reps : Vec Usize}
+
+theorem all_represented
+    {src : Slice (tuples.Oracle Digest (V α))}
+    (headers : selection src = catalog par roots)
+    (used : ∀ k < d, mask.val[k]? = some true)
+    (aliases : tuples.Aliases src mask.deref data reps src.val.length) :
+    Accounted roots data reps := by
+  have all := array_injective oracleItem_inj headers
+  have len : src.val.length = d := by rw [all,List.length_ofFn]
+  intro i
+  obtain ⟨k,mem,eq,values⟩ := aliases i.val (i.isLt.trans_eq len.symm) (used _ i.isLt)
+  simp only [tuples.rootAt,all,List.getElem?_ofFn,i.isLt,↓reduceDIte,Fin.eta,Option.map_some] at eq
+  split at eq
+  next h =>
+    exact ⟨k,mem,h,Option.some.inj eq,values⟩
+  contradiction
+
+theorem alias_pass (call : LastCall model ctx codec id p w batch a r t 17 x y)
+    (cs : a.arg 2 = catalog par roots) (inputs : (a.arg 5).get 3 = sourceValues data)
+    (bitmap : r 20 = maskWire mask) (used : ∀ k < d, mask.val[k]? = some true) :
+    Same p w x y ∧ ∃ reps : Vec Usize, r 17 = arrayVec sizes reps ∧
+      Accounted roots data reps := by
+  obtain ⟨c,par',bits,data',out,run⟩ := HayateRustGkr.sources_call call
+  have stop := hash_only (fn := .body (checked batch)) (by cases batch <;> rfl) (underlying run)
+  have cert : Unified (ctx batch) c := by
+    cases run with
+    | frame _ _ _ h => exact h.2 batch rfl
+  obtain ⟨src,bm,rows,reps,hsrc,hb,hv,hr,pass⟩ := cert
+  have eq := mask_inj (hb.symm.trans (bits.trans bitmap))
+  have eq' := sourceValues_inj (hv.symm.trans (data'.trans inputs))
+  subst bm rows
+  exact ⟨stop,reps,out.trans hr,all_represented (hsrc.symm.trans (par'.trans cs))
+    used (tuples.checked_aliases _ pass)⟩
+
+theorem returning (call : LastCall model ctx codec id p w batch a r t 18 x y)
+    (query : r 12 = questionWire q) (roots : r 17 = arrayVec sizes reps)
+    (inputs : (a.arg 5).get 3 = sourceValues data) :
+    Quiet p w x y ∧ ∃ result : ReturnedClaims, r 18 = returnedClaims result ∧
+      tuples.Selected reps q.query.deref data result := by
+  obtain ⟨c,ids,qs,v,out,run⟩ := HayateRustGkr.claims_call call
+  have stop := quiet (leaf (underlying run)).1 (fun ts g => (show _ ∧ _ ∧ ts = [] from g).2.2)
+  obtain ⟨rs,pt,rows,result,hr,hp,hv,ho,pass⟩ := (leaf run).2.normalized rfl
+  have eq := vec_injective sizes_inj (hr.symm.trans (ids.trans roots))
+  have eq' := sourceValues_inj (hv.symm.trans (v.trans inputs))
+  have point : arrayVec (matrixWire (α := α)) pt = arrayVec matrixWire q.query := by
+    rw [← hp,qs,query];rfl
+  have pt' := vec_injective matrixWire_inj point
+  subst pt rs rows
+  exact ⟨stop,result,out.trans ho,tuples.claimed pass⟩
+
+theorem validation (loop : Many (LastCall model ctx codec id p w batch a r t) [11] x y) :
+    Quiet p w x y := by
+  induction loop with
+  | nil => exact ⟨.refl,rfl,rfl⟩
+  | cons mem call _ ih =>
+    obtain rfl := List.mem_singleton.mp mem
+    obtain ⟨c,_,_,run⟩ := call
+    apply Quiet.trans _ ih
+    cases batch <;> exact quiet (leaf (underlying run)).1
+      (fun ts g => (show _ ∧ _ ∧ ts = [] from g).2.2)
+open HayateRustGkr (postlude sourceName post_call link_call return_call)
+
+structure Closing (p : S → Op S) (w : World) (z y : State S) (data : RawColumns) where
+  before : State S
+  posted : State S
+  closed : State S
+  idle : Quiet p w z before
+  sent : Posted p w before posted (utf8 sourceName) (HayateTerminalAnswers.rows.encode (submittedColumn data))
+  finish : Finish p w posted closed
+  tail : Same p w closed y
+
+theorem Closing.bill (c : Closing p w z y data) : Billed p w z y [] :=
+  c.idle.bill.join (c.sent.bill.join (c.finish.bill.join c.tail.bill))
+
+structure Finalized
+    (h : Algorithm (endWire codec) id p w first z a r rs linear spec fit l m n)
+    (roots : Fin d → Digest) (y : State S) where
+  q : Pull
+  data : RawColumns
+  forms : tuples.Forms
+  values : Vec Sextic
+  vector : Fin d → K
+  reps : Vec Usize
+  claims : ReturnedClaims
+  query : dense.Correct q (h.pt.val.map decode)
+  argument : (a.arg 5).get 3 = sourceValues data
+  provided : Projection data values.deref vector
+  identity : LeavesChecked h forms values.deref
+  aliases : Accounted roots data reps
+  selected : tuples.Selected reps q.query.deref data claims
+  point : a.out.get 1 = arrayVec RustRounds.scalar h.pt
+  submitted : a.out.get 2 = returnedClaims claims
+  order : Closing p w z y data
+
+local notation "endCalls" => LastCall model ctx (lookupWire (endWire codec)) id p w batch a r t
+
+theorem complete_terminal
+    (h : Algorithm (endWire codec) id p w first z a r rs linear spec fit l m n)
+    (mode : (a.arg 6).tag = 0) (flags : a.arg 4 = virtualClaims linear)
+    (cs : a.arg 2 = catalog par roots) (bound : 4 ≤ h.pt.val.length)
+    (shape : HayateRustGkr.Shape a r) (bitmap : r 20 = maskWire mask)
+    (used : ∀ k < d, mask.val[k]? = some true)
+    (chain : Chain endCalls postlude z y) : Nonempty (Finalized h roots y) := by
+  obtain ⟨_,_,checks,query,chain⟩ := chain.until
+  obtain ⟨_,projected,chain⟩ := chain.next
+  obtain ⟨pre,terminal,chain⟩ := chain.next
+  obtain ⟨post,append,chain⟩ := chain.next
+  obtain ⟨closed,link,chain⟩ := chain.next
+  obtain ⟨_,aliases,chain⟩ := chain.next
+  obtain ⟨_,claims,chain⟩ := chain.next
+  obtain ⟨_,end',done⟩ := chain.next
+  rw [done.done] at end'
+  have width := shape.rows
+  rw [cs] at width
+  have count : ((a.arg 5).get 3).len = d := by
+    simpa only [catalog,arrayOf,Value.len,List.length_map,List.length_ofFn] using width
+  obtain ⟨s₁,q,raw,correct⟩ := h.pulled mode bound query
+  obtain ⟨s₂,data,scalars,vector,input,vals,project⟩ := h.projected count raw correct.1 projected
+  obtain ⟨s₃,forms,equations⟩ := h.terminal mode flags vals shape.terminal terminal
+  obtain ⟨a',label,fields,posted⟩ := post_call append
+  have pub := printed_sources (codec := codec) (id := id) (p := p) (w := w) (x := pre)
+    (y := post) (data := data) ⟨a',label,fields.trans input,leaf (underlying posted)⟩
+  obtain ⟨_,_,finish⟩ := link_call link
+  have joined := mult_stop (without_registry (without_terminal finish))
+  obtain ⟨s₄,reps,reps',aligned⟩ := alias_pass aliases cs input bitmap used
+  obtain ⟨s₅,out,sent,chosen⟩ := returning claims raw reps' input
+  obtain ⟨e,c,ret⟩ := return_call end'
+  have s₆ := returned ⟨c,leaf (underlying ret)⟩
+  have s₇ := s₅.trans s₆
+  exact ⟨⟨q,data,forms,scalars,vector,reps,out,correct,input,project,equations,aligned,chosen,
+    by rw [e]; exact (h.point mode).1,by rw [e];exact sent,
+    ⟨pre,post,closed,(validation checks).trans (s₁.trans (s₂.trans s₃)),pub,joined,
+      s₄.trans ⟨s₇.progress,s₇.cursor⟩⟩⟩⟩
+
+#print axioms Played.point_length
+#print axioms Algorithm.point
+#print axioms Algorithm.marked
+#print axioms Algorithm.pulled
+#print axioms Algorithm.projected
+#print axioms Algorithm.terminal
+#print axioms all_represented
+#print axioms alias_pass
+#print axioms returning
+#print axioms validation
+#print axioms Closing.bill
+#print axioms complete_terminal
+end
+end RustMachine

@@ -1,0 +1,161 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open NativeTranscript (Transcript)
+open HayateRustClosed (closed Occurs)
+open HayateRustFrames (values outer)
+open HayateRustDeferred (childName childContext gammaName)
+open HayateAncestry (finishInput)
+open HayateCallList (Logged)
+open HayateHistory (Page)
+open WhirMultiProof (Collision)
+open HayatePayload (fields)
+
+variable {cache : Cache} {app : Slice U8} {init : S} {s t : Transcript}
+    {ver : HayateLocations.Version} {k : Nat} {ps proof : V α} {pg : Page}
+
+abbrev children (x : State S) := x.live.view.children
+
+theorem Steps.children (h : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) :
+    closed x.live.view <+: closed y.live.view ∧ x.live.view.children ≤ y.live.view.children := by
+  obtain ⟨_,_,trace,_⟩ := h.trace
+  exact HayateRustClosed.preserved trace (start.held before)
+
+theorem Steps.carry (h : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (paid : Occurs cache s n (closed x.live.view)) :
+    Occurs cache s n (closed y.live.view) :=
+  paid.later (h.children start before).1
+
+theorem Link.finish_log (h : Link p w childFinish x y) (start : Start w app id init first)
+    (before : Steps p w first x) (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    children y = children x + 1 ∧
+      Occurs cache x.live.view.current (children x) (closed y.live.view) := by
+  have valid := before.valid start free (h.1.prefix_log log)
+  obtain ⟨_,_,ts,tr,eq⟩ := h
+  obtain ⟨_,_,_,event,rest,split⟩ := tr.first
+  cases event with
+  | parent u a parked =>
+    obtain ⟨_,_,_,last,empty,tail⟩ := rest.first
+    cases empty
+    obtain ⟨xs,count,digest⟩ := HayateRustClosed.issued valid last
+    refine ⟨count,_,digest,?_⟩
+    apply log _ _ (HayateDomains.finish valid.input)
+    rw [eq,split,tail,xs]
+    simp
+
+theorem Finish.recorded (h : Finish p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    children y = children x + 1 ∧
+      Occurs cache x.live.view.current (children x) (closed y.live.view) := by
+  obtain ⟨u,v,pre,link,post⟩ := h
+  have sent := link.finish_log start (before.trans pre.progress) free (post.progress.prefix_log log)
+  unfold children at *
+  rw [pre.cursor] at sent
+  rw [post.cursor]
+  exact sent
+
+theorem Region.increments
+    (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache) : children h.start + 1 ≤ children h.finish := by
+  have early := h.sent.progress.trans (h.notices.unread.1.trans
+    (h.read.progress.trans (h.work.progress.trans h.opened)))
+  have eq := (h.linked.recorded start (h.before.trans early) free (h.after.prefix_log log)).1
+  rw [eq]
+  exact Nat.succ_le_succ (early.children start h.before).2
+theorem Region.finished
+    (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache)
+    (paid : Occurs cache s (if b then 0 else 2) (closed h.start.live.view))
+    (page : (HayateHistory.read (sexticInput h.v (utf8 gammaName))).read cache = some pg) :
+    HayateTerminalMessages.finished pg b = HayateHistory.frames (finishInput s) := by
+  have after := h.work.progress.trans (h.opened.trans (h.linked.progress.trans h.after))
+  have log₀ := (h.notices.unread.1.trans (h.read.progress.trans after)).prefix_log log
+  obtain ⟨m,n,u,t,pre,post,mid,link,tail⟩ := h.sent
+  obtain ⟨_,_,pub⟩ := posted post
+  have lead := pre.progress.trans (pub.progress.trans mid.progress)
+  have before := h.before.trans lead
+  obtain ⟨top,⟨es,susp⟩,header,clean⟩ := child_open link start before free
+    (tail.progress.prefix_log log₀)
+  have paid' := lead.carry start h.before paid
+  have dec := (start.held before).1
+  rw [HayateRustClosed.closed,outer,top] at paid'
+  rw [outer,top] at dec
+  unfold quoted at header
+  rw [← tail.cursor] at header clean
+  have hdr : quoted w u.live.view.current h.u := header
+  obtain ⟨last,_,_⟩ := h.notices.recorded hdr clean
+  exact HayateRustClosed.recover susp free dec (by decide +kernel) (by decide +kernel)
+    paid' last h.read.fit 6 page
+
+theorem Region.retrieve
+    (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache)
+    (paid : Occurs cache s (if b then 0 else 2) (closed h.start.live.view))
+    (dec : HayateParent.decoded s.input)
+    (page : (HayateHistory.read (sexticInput h.v (utf8 gammaName))).read cache = some pg)
+    (label : String) :
+    fields label (HayateTerminalMessages.finished pg b) = values label s := by
+  rw [h.finished start log free paid page]
+  exact HayateRustClosed.finish_fields dec
+
+#print axioms Steps.children
+#print axioms Steps.carry
+#print axioms Link.finish_log
+#print axioms Finish.recorded
+#print axioms Region.increments
+#print axioms Region.finished
+#print axioms Region.retrieve
+end
+end RustMachine

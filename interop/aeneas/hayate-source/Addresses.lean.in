@@ -1,0 +1,327 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVisibility (Script Tag initial Seen notes LiftBody KeyBody)
+open HayateRustMessages (Journal)
+open HayateRustDeferred (claimName layoutsName evalsName transformName gammaName)
+open HayateRustFrames (values CleanLabel)
+open HayatePayload (fields)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayateLocations (Version)
+open HayateStageView (Ordered equal)
+open HayateDeferredStages (stages)
+open HayateDeferredParser (dimension readEntry)
+open HayateDeferredLayout (readSource)
+open HayateProfiles (Tape)
+open HayateRustAccess (page)
+open WhirMultiProof (Collision)
+variable {app : Slice U8} {init : S} {cache : Cache}
+    {k : Nat} {ver : Version} {ps proof : V α} {ms : Script}
+    {f : C α}
+
+theorem Steps.no_charge (h : Steps p w x y) (eq : tapeAt w y = tapeAt w x) :
+    effective y.inputs = effective x.inputs := by
+  obtain ⟨xs,names⟩ := h.more_inputs
+  have sz := congrArg List.length eq
+  simp only [tapeAt,List.length_map,names,List.length_append] at sz
+  rw [names,List.eq_nil_of_length_eq_zero (show xs.length = 0 by omega),List.append_nil]
+
+theorem Computation.variables (h : Computation b f r p w last.inputs x z) :
+    Broadcast p w h.atPoint h.afterPoint
+      (HayateRustVisibility.array .sparse fun j =>
+        (HayateReadBatch.poly j.val).encode (h.point.polys j)) := by
+  obtain ⟨rs,log,ins,_⟩ := h.point.linear
+  have eq := List.append_cancel_left (log.symm.trans h.point.verified.log)
+  rw [eq] at ins
+  have u := HayateRustSegments.addresses h.point.verified.batch h.ordered.initial
+    HayateRustSegments.sparse
+  have paid : effective h.afterPoint.inputs = effective h.atPoint.inputs ++
+      h.point.readers.map Prod.fst := by
+    rw [ins,← u]
+    exact List.filter_append _ _
+  refine ⟨h.point.progress,?_⟩
+  intro _ _ _ _ _ _
+  refine ⟨_,paid,?_⟩
+  have j := HayateRustMessages.from_batch h.point.verified.batch
+  rw [HayateRustMessages.of_array] at j
+  simp only [Nat.zero_add] at j
+  simpa only [notes,HayateRustVisibility.array,List.map_ofFn,Function.comp_def] using! j
+
+variable (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+
+theorem Region.early : Steps p w first h.v :=
+  h.before.trans (h.sent.progress.trans h.notices.unread.1)
+
+theorem Region.payment (start : Start w app id init first) :
+    effective h.v.inputs = effective h.start.inputs ∧
+    effective h.finish.inputs = effective h.y.inputs := by
+  have pre := h.sent.progress.no_charge (h.sent.paid start h.before)
+  have post := h.early.trans
+    (h.read.progress.trans (h.work.progress.trans h.opened))
+  exact ⟨by rw [h.notices.unread.2,pre],h.linked.progress.no_charge (h.linked.paid start post)⟩
+
+theorem Region.early_messages (start : Start w app id init first) :
+    Aired w h.v h.z (initial h.work.point.polys) := by
+  have left := h.read.broadcast.finish h.work.prelude.broadcast
+  have right := h.work.read.broadcast.finish h.work.enter.broadcast
+  exact (((left.join right).join h.work.variables).finish h.work.leave.broadcast).issued start h.early
+def Region.Preliminary
+    (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+    (z : Page) (ct : Digest) :=
+  let plan := tablePlan h.bound
+  let e := (stages _ h.receipt.checked).entry (dimension b)
+  readSource plan ct b z = some (support.registered h.work.data plan b h.tops) ∧
+  Ordered plan ct b z (support.requested b ver k (equal plan)) ∧
+  readEntry plan ct b k z = some e ∧
+  (if b then HayateStageLimits.Main plan ver k e.1 z
+    else HayateStageLimits.Key plan ver k e.1 z)
+
+def Region.Visible
+    (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+    (ms : Script) (ds : List Input) (ct : Digest) :=
+  let script := initial h.work.point.polys ++ ms
+  h.r 24 = dig ct ∧ effective h.finish.inputs = effective h.start.inputs ++ ds ∧
+  ds.length = script.length ∧
+  ∀ {i addr}, ds[i]? = some addr →
+    ∃ z, (HayateHistory.read addr).read cache = some z ∧ h.Preliminary z ct ∧
+      HayateRustInstanceRead.Earlier z i h.work.point.polys ∧
+      Seen (HayatePayload.child z) [] i script
+
+theorem Region.visible
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache) (params : PackedParameters b ps)
+    (pos : 0 < k) (offset : claimIndex h.start = if b then 0 else 1)
+    (tail : Aired w h.z h.y ms) :
+    ∃ ds ct, h.Visible ms ds ct := by
+  have after := h.work.progress.trans (h.opened.trans (h.linked.progress.trans h.after))
+  have log₀ := (h.notices.unread.1.trans (h.read.progress.trans after)).prefix_log log
+  obtain ⟨parent,⟨_,suspension⟩,hdr,empty,⟨ct,eq⟩,atClaim⟩ :=
+    h.sent.announced start h.before free log₀
+  obtain ⟨quoted,fresh,slot,ntt,rows⟩ := h.notices.recorded hdr empty
+  rw [offset] at atClaim
+  have digest : h.r 24 = dig ct := eq
+  have prod : PackedParameters b (h.d.arg 0) := h.params.symm ▸ params
+  obtain ⟨ds,paid,journal⟩ := (h.early_messages start).join tail
+  obtain ⟨one,two⟩ := h.payment start
+  refine ⟨ds,ct,digest,by rw [two,paid,one],?_,?_⟩
+  · simpa only [notes,List.length_map] using journal.1.symm
+  intro i addr d
+  obtain ⟨z,page,before,child⟩ := (journal.2 quoted).2.2 suspension free d
+  refine ⟨z,page,?_,HayateRustInstanceRead.not_yet child fresh,
+    HayateRustVisibility.saw child fresh⟩
+  have untouched (label : String) (ok : CleanLabel label)
+      (away : HayateRustVisibility.absent label) :
+      fields label (HayatePayload.child z) = values label h.v.live.view.current := by
+    rw [child _ ok,HayateRustVisibility.no_extra away,List.append_nil]
+  have sent := h.receipt.read prod h.gamma z ct digest (by rw [before];exact atClaim)
+    ((untouched _ (by unfold CleanLabel;decide +kernel) (fun t => t.fresh.1)).trans slot)
+    (transforms_read (α := α) z h.work.weights.reg
+      ((untouched _ (by unfold CleanLabel;decide +kernel) (fun t => t.fresh.2.1)).trans ntt))
+    ((untouched _ (by unfold CleanLabel;decide +kernel) (fun t => t.fresh.2.2)).trans rows)
+  exact ⟨sent,h.ordered.parsed pos sent⟩
+open HayateStage (calls mainBill keyBill)
+open HayateReadRows (Plan)
+open HayateRustProof (Switch)
+open HayateStagePrefix (Size)
+open HayateLeaves (decode)
+open HayateRustSchedule (branch)
+
+variable {n : Nat} {ds : List Input} {ct : Digest}
+
+theorem main_count (n : Nat) :
+    (calls 18 (mainBill n)).length = 20 + (2+(n+2)+22) := by
+  have rest : (HayateWhirScript.bill 0 HayateFront.mainTail).length = 22 := by rfl
+  simp only [calls,mainBill,HayateOpeningScript.liftedBill,HayateRowScript.bill,
+    HayateBatchScript.bill,List.length_append,List.length_cons,List.length_nil,
+    List.length_replicate,rest]
+  omega
+
+theorem key_count : (calls 11 keyBill).length = 13 + 13 := rfl
+
+theorem Region.paid_words {words : List Tape} (h : Region (deferredWire codec)
+    id p w first last cache prof b ver k ps proof) (v : h.Visible ms ds ct)
+    (paid : tapeAt w h.finish = tapeAt w h.start ++ words) :
+    ds.map (page w) = words := by
+  unfold tapeAt at paid
+  rw [v.2.1,List.map_append] at paid
+  exact List.append_cancel_left paid
+
+def ReadMain (w : World) (cache : Cache) (plan : Plan n) (ver : Version) (k : Nat)
+    (ct : Digest) (ds : List Input) (m : HayateAuthenticated.Main prof n) :=
+  ds.length = (calls 18 (mainBill n)).length ∧ m.check.verify cache (ds.map (page w)) ∧
+  ∀ {i addr}, ds[i]? = some addr → ∃ z,
+    (HayateHistory.read addr).read cache = some z ∧
+    Ordered plan ct true z (support.requested true ver k (equal plan)) ∧
+    HayateStageLimits.Main plan ver k m.size z ∧
+    readEntry plan ct true k z = some ⟨m.size,m.batch.req⟩ ∧
+    HayateReadOpening.rotation (HayatePayload.child z) plan ⟨m.size,m.batch.req⟩ i =
+      some (HayateAnnouncements.main m i)
+
+def ReadKey (w : World) (cache : Cache) (plan : Plan (26*k+13)) (ver : Version)
+    (small : k ≤ 1024) (ct : Digest) (ds : List Input) (m : HayateAuthenticated.Key prof k) :=
+  ds.length = (calls 11 keyBill).length ∧ (m.check small).verify cache (ds.map (page w)) ∧
+  ∃ size : plan.count = 26*k+13, ∀ {i addr}, ds[i]? = some addr → ∃ z,
+    (HayateHistory.read addr).read cache = some z ∧
+    Ordered plan ct false z (support.requested false ver k (equal plan)) ∧
+    HayateStageLimits.Key plan ver k m.size z ∧
+    readEntry plan ct false k z = some ⟨m.size,m.batch.req⟩ ∧
+    HayateReadOpening.switching (HayatePayload.child z) plan size ⟨m.size,m.batch.req⟩ i =
+      some (HayateAnnouncements.key m i)
+
+theorem Region.main_read (h : Region (deferredWire codec) id p w first last cache prof true
+    ver k ps proof)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache) (params : PackedParameters true ps)
+    (pos : 0 < k) (offset : claimIndex h.start = 0)
+    (past : Fin h.rs.val.length → Cache) (saved : Nat → Cache) :
+    ∃ (ds : List Input) (ct : Digest)
+      (m : HayateAuthenticated.Main prof (tablePlan h.bound).layout.size),
+      effective h.finish.inputs = effective h.start.inputs ++ ds ∧
+      h.r 24 = dig ct ∧ m.source = reference prof h.bound past ∧
+      HEq m.blocks.desc (descriptors h.rs h.is h.ns) ∧
+      HayateRustQueries.localContext true h.l = dig m.inner ∧
+      m.tail.first.tree.old = saved 1 ∧ m.tail.second.tree.old = saved 2 ∧
+      m.tail.third.tree.old = saved 3 ∧
+      ReadMain w cache (tablePlan h.bound) ver k ct ds m := by
+  obtain ⟨blocks,u,tail,vals,replies,context,words,⟨ms,air,body⟩,_,desc,inner,one,two,three,
+    paid,verified⟩ := h.packet past saved
+  obtain ⟨ds,ct,seen⟩ := h.visible start log free params pos offset air
+  let batch := h.work.packet h.receipt.checked h.limit vals
+  let packet : HayateAuthenticated.Main prof _ :=
+    ⟨reference prof h.bound past,blocks,_,batch,replies,context,u,tail⟩
+  refine ⟨ds,ct,packet,seen.2.1,seen.1,rfl,heq_of_eq desc,inner,one,two,three,?_,?_,?_⟩
+  · rw [seen.2.2.1,List.length_append,HayateRustVisibility.initial_size,body.length,main_count]
+    rfl
+  · rw [h.paid_words seen paid]
+    exact verified
+  intro i addr atIndex
+  obtain ⟨z,page,⟨_,order,entry,sz⟩,_,posts⟩ := seen.2.2.2 atIndex
+  exact ⟨z,page,order,sz,entry,HayateRustVisibility.read_main (v := packet)
+    posts rfl rfl body⟩
+theorem switching_read {size : Size} {plan : Plan n}
+    (sw : Switch prof n) (batch : size.Sparse 11 n) {polys : Fin 11 → HayateRustBatch.Pair}
+    (small : k ≤ 1024) (eq : n = 26*k+13)
+    (verified : CheckedKey sw batch cache (ds.map (page w)))
+    (counts : ds.length = (calls 11 keyBill).length)
+    (spec : batch.sent = HayateReadBatch.coeff ∘ polys)
+    {simple : plan.count = n} (body : KeyBody ms plan simple batch.opened sw.y sw.tail)
+    (seen : ∀ {i addr}, ds[i]? = some addr → ∃ z,
+      (HayateHistory.read addr).read cache = some z ∧
+      Ordered plan ct false z (support.requested false ver k (equal plan)) ∧
+      readEntry plan ct false k z = some ⟨size,batch.req⟩ ∧
+      HayateStageLimits.Key plan ver k size z ∧
+      Seen (HayatePayload.child z) [] i (initial polys ++ ms)) :
+    ∃ (q : Plan (26*k+13)) (m : HayateAuthenticated.Key prof k),
+      HEq q plan ∧ HEq m.source sw.source ∧ HEq m.blocks.desc sw.blocks.desc ∧
+      m.tail = sw.tail ∧ ReadKey w cache q ver small ct ds m := by
+  subst n
+  obtain ⟨⟨q,bl,sz,bat,u,end'⟩,a,b,c,d,e,f,checked⟩ := verified k small rfl
+  change sz = size at c
+  subst sz
+  have same : bat = batch := eq_of_heq d
+  subst bat
+  have source : q = sw.source := eq_of_heq a
+  subst q
+  have blocks : bl = sw.blocks := eq_of_heq b
+  subst bl
+  change u = sw.y at e
+  change end' = sw.tail at f
+  subst u end'
+  refine ⟨plan,sw.packet batch,HEq.rfl,HEq.rfl,HEq.rfl,rfl,counts,checked,simple,?_⟩
+  intro i addr atIndex
+  obtain ⟨z,page,order,entry,sz,posts⟩ := seen atIndex
+  exact ⟨z,page,order,sz,entry,HayateRustVisibility.read_switch (v := sw.packet batch)
+    posts rfl spec body⟩
+
+theorem Region.key_read (h : Region (deferredWire codec) id p w first last cache prof false
+    ver k ps proof)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache) (params : PackedParameters false ps)
+    (pos : 0 < k) (small : k ≤ 1024) (offset : claimIndex h.start = 1)
+    (past : Fin h.rs.val.length → Cache) (saved : Nat → Cache) :
+    ∃ (ds : List Input) (ct : Digest) (q : Plan (26*k+13))
+      (m : HayateAuthenticated.Key prof k),
+      effective h.finish.inputs = effective h.start.inputs ++ ds ∧
+      h.r 24 = dig ct ∧ HEq q (tablePlan h.bound) ∧ HEq m.source (reference prof h.bound past) ∧
+      HEq m.blocks.desc (descriptors h.rs h.is h.ns) ∧
+      m.tail.first.tree.old = saved 1 ∧ m.tail.second.tree.old = saved 2 ∧
+      ReadKey w cache q ver small ct ds m := by
+  obtain ⟨blocks,u,tail,vals,len,words,⟨ms,air,body⟩,desc,_,one,two,
+    paid,verified⟩ := h.packet past saved
+  obtain ⟨ds,ct,seen⟩ := h.visible start log free params pos offset air
+  have count : ds.length = (calls 11 keyBill).length := by
+    rw [seen.2.2.1,List.length_append,HayateRustVisibility.initial_size,body.length]
+    rfl
+  rw [← h.paid_words seen paid] at verified
+  have geom : HayateGeometry.Switching k (tablePlan h.bound) := h.ordered.geometry
+  obtain ⟨q,m,hq,source,tags,eq,read⟩ :=
+    switching_read (ver := ver) (ct := ct) (polys := h.work.point.polys)
+      _ _ small geom.size verified count rfl body (fun atIndex => by
+        obtain ⟨z,page,⟨_,order,entry,sz⟩,_,posts⟩ := seen.2.2.2 atIndex
+        exact ⟨z,page,order,entry,sz,posts⟩)
+  exact ⟨ds,ct,q,m,seen.2.1,seen.1,hq,source,tags.trans (heq_of_eq desc),by rw [eq];exact one,
+    by rw [eq];exact two,read⟩
+
+#print axioms Steps.no_charge
+#print axioms Computation.variables
+#print axioms Region.early
+#print axioms Region.payment
+#print axioms Region.early_messages
+#print axioms Region.visible
+#print axioms main_count
+#print axioms key_count
+#print axioms Region.paid_words
+#print axioms Region.main_read
+#print axioms switching_read
+#print axioms Region.key_read
+end
+end RustMachine

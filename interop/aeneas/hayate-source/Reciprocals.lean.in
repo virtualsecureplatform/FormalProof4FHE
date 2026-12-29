@@ -1,0 +1,302 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustPairs (Safe)
+open HayateCallList (effective)
+open HayateDrawPlan (Draw)
+open HayateRustAccess (page)
+open HayateLeaves (decode)
+open HayateQuantumFold (scalar)
+open HayateLookup (Rows rejected)
+open HayateGoldSix (K)
+open WhirMultiProof (Raw)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+
+theorem one_token (w : World) (c : Live) (op : Op S) :
+    (emitted w c op).length ≤ 1 := by
+  cases op <;> simp only [emitted] <;> first | exact Nat.zero_le _ | exact Nat.le_refl 1 | split <;> simp
+
+theorem Steps.split_events (h : Steps p w x y) (cut : y.events = x.events ++ (ts ++ us)) :
+    ∃ z, Steps p w x z ∧ Steps p w z y ∧
+      z.events = x.events ++ ts ∧ y.events = z.events ++ us := by
+  suffices ∃ z, Steps p w x z ∧ Steps p w z y ∧ z.events = x.events ++ ts by
+    obtain ⟨z,h,k,e⟩ := this
+    exact ⟨z,h,k,e,by rw [e,cut,List.append_assoc]⟩
+  induction h generalizing us with
+  | refl =>
+    have he : ts = [] := (List.append_eq_nil_iff.mp
+      (List.append_cancel_left ((List.append_nil _).trans cut)).symm).1
+    exact ⟨x,.refl,.refl,by rw [he,List.append_nil]⟩
+  | @next z ys d t past step ih =>
+    by_cases empty : us = []
+    · simp only [empty,List.append_nil] at cut
+      exact ⟨_,past.next step,.refl,cut⟩
+    rw [← List.append_assoc] at cut
+    have lim := one_token w z.live (p z.loc)
+    change z.events ++ emitted w z.live (p z.loc) = _ at cut
+    have len := congrArg List.length cut
+    have pos := List.length_pos_of_ne_nil empty
+    simp only [List.length_append] at len
+    have le : (x.events ++ ts).length ≤ z.events.length := by
+      rw [List.length_append]; omega
+    have pr : x.events ++ ts <+: z.events := by
+      rw [← List.take_length (l := x.events ++ ts)]
+      have eq : (x.events ++ ts).take (x.events ++ ts).length =
+          z.events.take (x.events ++ ts).length := by
+        rw [← List.take_append_of_le_length (l₂ := us) (le_refl _),
+          ← cut,List.take_append_of_le_length le]
+      rw [eq]
+      exact List.take_prefix _ _
+    obtain ⟨post,eq⟩ := pr
+    obtain ⟨j,h₁,h₂,k⟩ := ih (us := post) (by rw [← List.append_assoc]; exact eq.symm)
+    exact ⟨j,h₁,h₂.next step,k⟩
+
+/-- An Aeneas callback consumes exactly its operations on the shared tape. -/
+def During (p : S → Op S) (w : World) (x y : State S) (ts us : List Token) :=
+  Steps p w x y ∧ ∃ here, ts = here ++ us ∧ y.events = x.events ++ here
+
+theorem During.split {outTokens : List Token} (h : During p w x y ts vs) (cut : ts = us ++ outTokens)
+    (rest : ∃ tail, outTokens = tail ++ vs) :
+    ∃ z, During p w x z ts outTokens ∧ During p w z y outTokens vs := by
+  obtain ⟨step,here,eq,logged⟩ := h
+  obtain ⟨tail,rfl⟩ := rest
+  rw [cut,← List.append_assoc] at eq
+  rw [← List.append_cancel_right eq] at logged
+  obtain ⟨z,left,right,e,f⟩ := step.split_events logged
+  exact ⟨z,⟨left,us,cut,e⟩,right,tail,rfl,f⟩
+
+theorem During.empty (h : During p w x y ts ts) : Quiet p w x y := by
+  obtain ⟨step,here,eq,logged⟩ := h
+  have he := List.append_cancel_right ((List.nil_append ts).trans eq)
+  rw [← he] at logged
+  obtain ⟨xs,trace,rec⟩ := step.traced logged
+  obtain ⟨same,rfl⟩ := peaceful trace
+  exact ⟨step,same,by rwa [List.append_nil] at rec⟩
+def coinTokens (label : Input) (xs : List Nat) : List Token :=
+  message (typed false) :: extension ++ [.field label 6 xs]
+
+/-- The scalar getter consumes all three type frames and the field call.
+    A mismatch of labels, arity or protocol type makes the call fail. -/
+def popCoin (ts : List Token) (label : Slice U8) : Result (Sextic × List Token) :=
+  match ts with
+  | a :: b :: c :: .field tag 6 xs :: rest =>
+    if [a,b,c] = message (typed false) :: extension ∧ tag = data label
+    then ok (HayateRustChannel.reply xs,rest) else fail .panic
+  | _ => fail .panic
+
+def play : tuples.Feedback (List Token) Sextic := ⟨popCoin⟩
+
+variable {u v' : Sextic}
+
+theorem parsed_coin (h : tuples.Draw play ts addr u us) :
+    ∃ xs, ts = coinTokens addr xs ++ us ∧ u = HayateRustChannel.reply xs := by
+  obtain ⟨a,rfl,h⟩ := h
+  change popCoin ts a = ok _ at h
+  unfold popCoin at h
+  split at h
+  next b c e label xs tail =>
+    split at h
+    next matchTag =>
+      rcases matchTag with ⟨tag,rfl⟩
+      cases h
+      refine ⟨xs,?_,rfl⟩
+      rw [coinTokens,← tag]
+      rfl
+    contradiction
+  contradiction
+
+theorem During.coin (h : During p w x y ts us) (typedRead : tuples.Draw play ts addr u us) :
+    ∃ t, SexticRead p w x y addr (RustRounds.scalar (α := Unit) u) t := by
+  obtain ⟨step,here,eq,logged⟩ := h
+  obtain ⟨xs,spent,rfl⟩ := parsed_coin typedRead
+  rw [List.append_cancel_right (eq.symm.trans spent)] at logged
+  obtain ⟨_,run,recorder⟩ := step.traced logged
+  simp only [coinTokens,extension,message,List.cons_append,List.nil_append] at run
+  obtain ⟨_,_,_,h1,t1,rfl⟩ := run.first
+  cases h1
+  obtain ⟨_,_,_,h2,t2,rfl⟩ := t1.first
+  cases h2
+  obtain ⟨_,_,_,h3,t3,rfl⟩ := t2.first
+  cases h3
+  obtain ⟨r,read,rfl,cursor,rfl,size,ordinary⟩ := t3.scalar
+  exact ⟨r,step,read,rfl,cursor,recorder,size,ordinary⟩
+variable {tbl pw : Vec Sextic} {rs : Slice (Vec Raw)} {n' : Usize}
+    {d m : Nat} {T : Rows K m d}
+
+theorem retry_tail
+    (h : tuples.tuple_draw_loop tuples.field play ts tbl u = ok (us,v')) :
+    ∃ l, ts = l ++ us := by
+  induction len : ts.length using Nat.strong_induction_on generalizing ts u with
+  | ind n ih =>
+    rw [tuples.tuple_draw_loop,loop.eq_1] at h
+    cases e : tuples.tuple_draw_loop.body tuples.field play tbl ts u with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [tuples.tuple_draw_loop.body] at e
+      obtain ⟨flag,reject,e⟩ := advance e
+      split at e
+      next he =>
+        obtain ⟨label,eq,e⟩ := advance e
+        obtain ⟨⟨r,rest⟩,read,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        obtain ⟨xs,spent,rfl⟩ :=
+          parsed_coin (ts := ts) (addr := data label) (u := r) (us := rest) ⟨label,rfl,read⟩
+        have le : rest.length < n := by
+          rw [spent,List.length_append] at len
+          change 4 + rest.length = n at len
+          omega
+        obtain ⟨l,end'⟩ := ih _ le h rfl
+        change rest = l ++ us at end'
+        exact ⟨coinTokens (data label) xs ++ l,by rw [spent,end',List.append_assoc]⟩
+      next he =>
+        rw [← Result.ok.inj e] at h
+        cases h
+        exact ⟨[],rfl⟩
+
+theorem sampled_prefix (count : n'.val = d+1)
+    (reg : rs.val.map tuples.line = (List.ofFn T).map List.ofFn)
+    (h : tuples.tuple_draw tuples.raw tuples.field tuples.scale play ts n' rs =
+      ok ((pw,tbl,v'),us)) :
+    ∃ a b l t, tuples.Draw play ts tuples.hashLabel a l ∧
+      tuples.Draw play l tuples.reciprocal b t ∧
+      pw.val.map decode = claims.powers (decode a) (d+1) ∧
+      tbl.val.map decode = List.ofFn (fun i => WhirAuxLinear.combine (T i) (decode a)) ∧
+      (∃ left, t = left ++ us) ∧ (rejected T (decode a) (decode b) ∨ t = us ∧ b = v') := by
+  obtain ⟨a,b,l,t,firstCoin,secondCoin,powers,values,loop,retry⟩ :=
+    tuples.sampled count reg h
+  exact ⟨a,b,l,t,firstCoin,secondCoin,powers,values,retry_tail loop,retry⟩
+theorem SexticRead.extend {state : NativeFieldVector.State}
+    (h : SexticRead p w x y addr v state) (q : Quiet p w y z) :
+    SexticRead p w x z addr v state :=
+  ⟨h.progress.trans q.progress,h.read,h.answer,q.cursor.trans h.cursor,
+    q.reads.trans h.inputs,h.fit,h.ordinary⟩
+
+theorem SexticRead.output {state : NativeFieldVector.State}
+    (h : SexticRead p w x y addr (RustRounds.scalar (α := α) u) state)
+    (ok : HayateReply.Available w (sexticInput x addr) (page w (sexticInput x addr))) :
+    decode u = scalar (page w (sexticInput x addr)) := by
+  have e : u = HayateRustChannel.reply state.values :=
+    Item.scalar.inj (Value.atom.inj h.answer)
+  rw [e]
+  exact HayateRustChannel.value ok h.read
+
+def hashInput (x : State S) := sexticInput x tuples.hashLabel
+def reciprocalInput (x : State S) := sexticInput x tuples.reciprocal
+def tupleBill := [HayateRustPairs.first,HayateRustPairs.second]
+
+structure TupleRead (p : S → Op S) (w : World) (x z y : State S) (T : Rows K m d)
+    (pw tbl : Vec Sextic) (u v : Sextic) : Prop where
+  first : ∃ t, SexticRead p w x z tuples.hashLabel (RustRounds.scalar (α := Unit) u) t
+  second : ∃ t, SexticRead p w z y tuples.reciprocal (RustRounds.scalar (α := Unit) v) t
+  hash : decode u = scalar (page w (hashInput x))
+  denom : decode v = scalar (page w (reciprocalInput z))
+  legal : ¬ rejected T (decode u) (decode v)
+  powers : pw.val.map decode = claims.powers (decode u) (d+1)
+  table : tbl.val.map decode = List.ofFn fun i => WhirAuxLinear.combine (T i) (decode u)
+
+theorem TupleRead.bill (h : TupleRead p w x z y T pw tbl u v') :
+    Billed p w x y tupleBill := by
+  obtain ⟨_,a⟩ := h.first
+  obtain ⟨_,b⟩ := h.second
+  exact (a.bill (name := "extension tuple hash challenge") false).join
+    (b.bill (name := "extension tuple reciprocal challenge") false)
+
+variable {limit : Nat}
+
+theorem observed_tuple (count : n'.val = d+1)
+    (reg : rs.val.map tuples.line = (List.ofFn T).map List.ofFn)
+    (cols : d ≤ 2) (small : ∀ i j, HayateStops.small (T i j))
+    (h : tuples.tuple_draw tuples.raw tuples.field tuples.scale play ts n' rs =
+      ok ((pw,tbl,v'),us))
+    (calls : During p w x y ts us)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + 2 ≤ limit) :
+    ∃ u z, TupleRead p w x z y T pw tbl u v' := by
+  obtain ⟨a,b,l,t,one,two,powers,values,⟨rest,eq⟩,retry⟩ := sampled_prefix count reg h
+  obtain ⟨xs,ea,_⟩ := parsed_coin one
+  obtain ⟨ys,eb,_⟩ := parsed_coin two
+  obtain ⟨z,left,mid⟩ := calls.split ea
+    ⟨coinTokens tuples.reciprocal ys ++ rest,by rw [eb,eq,List.append_assoc]⟩
+  obtain ⟨end',right,tail⟩ := mid.split eb ⟨rest,eq⟩
+  obtain ⟨a₀,ra⟩ := left.coin one
+  obtain ⟨b₀,rb⟩ := right.coin two
+  have adjacent : HayateFramed.adjacent (hashInput x) (reciprocalInput z) := by
+    have same : z.live.view.current = (NativeTranscript.finishField w a₀.phase).run.1 := by
+      rw [ra.cursor]; rfl
+    rw [reciprocalInput,sexticInput,same]
+    exact HayateRustPairs.consecutive (s := x.live.view.current) (start.framed before) ra.read
+  obtain ⟨next,shape⟩ := (tail.1.trans after).more_inputs
+  rw [rb.named start (before.trans ra.progress),ra.named start before,List.append_assoc
+    (effective x.inputs) [_] [_]] at shape
+  obtain ⟨ha,hb,valid⟩ := safe.first_pair early shape adjacent cols small
+  have outA := ra.output ha
+  have outB := rb.output hb
+  rw [← outA,← outB] at valid
+  obtain ⟨rfl,rfl⟩ := retry.resolve_left valid
+  exact ⟨a,z,⟨a₀,ra⟩,⟨b₀,rb.extend tail.empty⟩,outA,outB,valid,powers,values⟩
+
+#print axioms one_token
+#print axioms Steps.split_events
+#print axioms During.split
+#print axioms During.empty
+#print axioms parsed_coin
+#print axioms During.coin
+#print axioms retry_tail
+#print axioms sampled_prefix
+#print axioms SexticRead.extend
+#print axioms SexticRead.output
+#print axioms TupleRead.bill
+#print axioms observed_tuple
+end
+end RustMachine

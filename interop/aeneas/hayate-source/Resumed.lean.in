@@ -1,0 +1,250 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustFrames (outer values held)
+open HayateRustFilter (labels)
+open NativeTranscript (Transcript)
+open HayateRustGkr (requests backend multiplicities linearName)
+open TranscriptFrame (lengthLimit)
+open HayateParent (decoded)
+open HayateFlow (identity)
+open WhirMultiProof (Collision)
+open HayateCallList (Logged)
+
+variable {tag : String} {s t : Transcript} {app : Slice U8} {init : S}
+    {xs : List Input} {ts : List Token} {u v' : Cursor} {cache : Cache}
+
+/-- Without a finish an already parked transcript remains in place. -/
+theorem parked_kept
+    (tr : Trace w u ts v' xs) (init' : held u)
+    (active : u.parent = some (s,addr)) (eq : v'.children ≤ u.children) :
+    v'.parent = some (s,addr) := by
+  induction tr with
+  | nil => exact active
+  | cons event rest ih =>
+    obtain ⟨next,_,l⟩ := HayateRustClosed.growth event init'
+    have le := (HayateRustClosed.preserved rest next).2
+    refine ih next ?_ (eq.trans l)
+    cases event with
+    | fork _ _ _ _ top _ => rw [active] at top;contradiction
+    | finish =>
+      exact False.elim (Nat.not_succ_le_self _ (le.trans eq))
+    | _ => exact active
+
+theorem Steps.parked (run : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (active : x.live.view.parent = some (s,addr))
+    (le : RustMachine.children y ≤ RustMachine.children x) : y.live.view.parent = some (s,addr) := by
+  obtain ⟨_,_,tr,_⟩ := run.trace
+  exact parked_kept tr (start.held before) active le
+
+theorem Steps.parent (run : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (top : y.live.view.parent = none)
+    (le : RustMachine.children y ≤ RustMachine.children x) : x.live.view.parent = none := by
+  cases e : x.live.view.parent with
+  | none => rfl
+  | some t =>
+    have h := run.parked start before e le
+    rw [top] at h
+    contradiction
+
+theorem Link.parked {xs ys : Input} (link : Link p w (forkTokens xs ys) x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (le : RustMachine.children y ≤ RustMachine.children x) :
+    x.live.view.parent = none ∧
+    ∃ s, y.live.view.parent = some (s,xs) ∧
+      ∀ tag, values tag s = values tag x.live.view.current := by
+  obtain ⟨_,_,_,tr,_⟩ := link
+  obtain ⟨_,_,_,event,rest,_⟩ := tr.first
+  have valid := start.held before
+  have step := (HayateRustClosed.growth event valid).1
+  cases event with
+  | fork _ _ fit len top _ =>
+    refine ⟨top,_,parked_kept rest step rfl le,?_⟩
+    have dec := valid.1
+    rw [outer,top] at dec
+    have f : TranscriptFrame.Valid ⟨6,xs,ys⟩ := ⟨fit,len⟩
+    have keep := HayateRustFrames.kept_bytes w (HayateParent.next dec f).1
+      (a := utf8 "classical child seed") (by decide +kernel) 64 (by decide)
+    exact fun tag => (keep.2 tag).trans (HayateRustFrames.values_skip dec f (by decide) tag)
+
+theorem Finish.resume (h : Finish p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (active : x.live.view.parent = some (s,addr)) :
+    y.live.view.parent = none ∧ ∀ tag, values tag y.live.view.current = values tag s := by
+  obtain ⟨u,v,pre,⟨_,_,_,tr,_⟩,post⟩ := h
+  have valid := start.held before
+  have dec := valid.1
+  rw [outer,active] at dec
+  rw [pre.cursor,← post.cursor] at tr
+  obtain ⟨_,_,_,event,rest,_⟩ := tr.first
+  cases event with
+  | parent =>
+    obtain ⟨_,_,_,last,empty,_⟩ := rest.first
+    cases last with
+    | finish v' a linked =>
+      rw [active] at linked
+      cases linked
+      have legal : TranscriptFrame.Valid ⟨7,addr,
+          (NativeTranscript.challengeBytes w x.live.view.current
+            (utf8 "classical child finish") 64).run.1.1⟩ :=
+        ⟨valid.2 _ _ active,by rw [NativeTranscript.challenge_length];decide⟩
+      have equal {a b : Cursor} {xs : List Input} (tr : Trace w a [] b xs) : a = b := by
+        cases tr;rfl
+      rw [← equal empty]
+      exact ⟨rfl,HayateRustFrames.values_skip dec legal (by decide)⟩
+open HayateLookupRequests (Spec Sources)
+open HayateLookupRead (Manifest)
+
+variable {I : Type} {j d slot offset l : Nat} {rs ms} {spec : Fin (j+1) → Spec d}
+    {fit : j+1 < 2^64} {sources : Sources d I} {cs : HayateMultiplicity.Counts (j+1)}
+    {m : Manifest d} {linear : Bool} {roots : Fin d → Digest}
+
+structure Listed (s : Transcript) (slot offset : Nat) : Prop where
+  request : (values requests s).length = slot+1
+  linear : values linearName s = [HayateLookupRead.linearBytes]
+  bindings : (values backend s).length = offset
+  counters : (values multiplicities s).length = slot
+
+theorem MultFork.nested
+    (ok : RegisteredJobs rs ms spec l n fit sources cs)
+    (h : MultFork (lookupWire codec) id p w (counters ms) x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (le : children y ≤ children x) :
+    x.live.view.parent = none ∧
+    ∃ root tag, y.live.view.parent = some (root,tag) ∧
+      ∀ slot' off', Listed x.live.view.current slot' off' →
+        Incoming root false (slot'+1) off' := by
+  obtain ⟨u,z,a,b,msg,pre,post,idle,link,exit⟩ := h
+  have counts := printed_counts ok pre
+  have left := before.trans counts.progress
+  have through := counts.progress.trans (post.progress.trans idle.progress)
+  have prior := before.trans through
+  have le₀ : children x ≤ children a := (through.children start before).2
+  have le₁ : children b ≤ children y := (exit.progress.children start (prior.trans link.1)).2
+  obtain ⟨top,root,active,kept⟩ := link.parked start prior (le₁.trans (le.trans le₀))
+  refine ⟨?_,root,utf8 HayateRustGkr.childName,?_,?_⟩
+  · rw [idle.cursor,post.cursor] at top
+    change u.live.view.parent = none at top
+    rw [counts.cursor] at top
+    exact top
+  · rw [exit.cursor]
+    exact active
+  intro slot' off' atX
+  refine ⟨?_,?_,?_,?_⟩
+  all_goals
+    rw [kept,idle.cursor,posted_fields post start left,posted_fields counts start before]
+    try rw [ite_eq_left rfl]
+    repeat' rw [ite_eq_right (by decide +kernel)]
+    simp [atX.request,atX.linear,atX.bindings,atX.counters]
+
+theorem Registration.advance
+    (h : Registration p w x y linear spec fit l m)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (atX : Incoming x.live.view.current linear slot offset) :
+    Listed y.live.view.current slot (offset+(j+1)) := by
+  have data := h.messages.read start before
+  have join (tag : String) (xs ys : SentMessages) :
+      RustMachine.messages tag (xs ++ ys) = RustMachine.messages tag xs ++ RustMachine.messages tag ys :=
+    List.filterMap_append
+  refine ⟨?_,?_,?_,?_⟩
+  all_goals
+    rw [data,join,registry_entries]
+    try rw [ite_eq_left rfl]
+    repeat' rw [ite_eq_right (by decide +kernel)]
+    cases linear <;> simp only [List.length_append,List.length_map,List.length_ofFn,
+      atX.request,atX.linearPost,atX.bindings,atX.counters,linearPart,↓reduceIte,Bool.false_eq_true]
+  all_goals first | rfl | simp [RustMachine.messages]
+  decide +kernel
+theorem Evaluated.parent
+    (h : Evaluated codec id p w x y a linear spec fit l n m roots sources)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (le : children y ≤ children x + 1)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    x.live.view.parent = none ∧ y.live.view.parent = none ∧
+      ∀ slot offset, Incoming x.live.view.current linear slot offset →
+        Incoming y.live.view.current false (slot+1) (offset+(j+1)) := by
+  have register := h.algorithm.registered.messages.bill.progress.trans h.algorithm.silent.progress
+  have pre := before.trans register
+  have opened := pre.trans h.algorithm.forked.bill.progress
+  have untilEnd := h.algorithm.progress.trans
+    (h.finish.order.idle.progress.trans h.finish.order.sent.progress)
+  have close := opened.trans untilEnd
+  have post := close.trans h.finish.order.finish.progress
+  have count := (h.finish.order.finish.recorded start close free
+    (h.finish.order.tail.progress.prefix_log log)).1
+  have left := (register.children start before).2
+  have mid := (h.algorithm.forked.bill.progress.children start pre).2
+  have right := (untilEnd.children start opened).2
+  have tail := (h.finish.order.tail.progress.children start post).2
+  unfold children at le count
+  obtain ⟨top,root,label,parked,res⟩ := h.algorithm.forked.nested h.proof.registered
+    start pre (by unfold children;omega)
+  have same := untilEnd.parked start opened parked (by unfold children;omega)
+  obtain ⟨empty,seen⟩ := h.finish.order.finish.resume start close same
+  refine ⟨register.parent start before top (by unfold children;omega),?_,?_⟩
+  · rw [h.finish.order.tail.unchanged]
+    exact empty
+  intro slot offset atX
+  have prev := h.algorithm.registered.advance start before atX
+  have sent := res slot (offset+(j+1)) (by rw [h.algorithm.silent.cursor];exact prev)
+  rw [h.finish.order.tail.unchanged]
+  exact ⟨by rw [seen];exact sent.request,by rw [seen];exact sent.linearPost,
+    by rw [seen];exact sent.bindings,by rw [seen];exact sent.counters⟩
+
+#print axioms parked_kept
+#print axioms Steps.parked
+#print axioms Steps.parent
+#print axioms Link.parked
+#print axioms Finish.resume
+#print axioms MultFork.nested
+#print axioms Registration.advance
+#print axioms Evaluated.parent
+end
+end RustMachine

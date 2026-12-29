@@ -1,0 +1,220 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupPoint (jobs depth)
+open HayateRustVirtual (Batch Direct batchLead batchTail baseStack helperStack exponent cut rounded)
+open HayateLookupRequests (Sources Spec)
+open WhirMultiProof (Raw)
+open RustPack (sizes arrayVec)
+open HayateRustChecks (batchId)
+open HayateRustFlow (Plan)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open HayateLookupRead (Manifest)
+open HayateRustChecks (lookupId)
+open HayateRustOrdinary (leaf)
+
+variable {ctx : Contexts α} {k l e : Nat} {rs : Slice (tuples.Request Raw)}
+    {t : List (HayateRustFlow.Event (C α))}
+
+variable {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {u : State S}
+
+open HayateRustVirtual (digitName boundInputs directLead directTail)
+open HayateRustChecks (directId)
+open tuples (Oracle)
+
+def digitMessages (ms : List Input) : SentMessages := ms.map fun msg => (utf8 digitName,msg)
+
+theorem bound_digit (h : Direct model (stackFx ctx codec id p w) b a r t 1 x y) :
+    ∃ msg, SentList p w x y [(utf8 digitName,msg)] := by
+  obtain ⟨c,_,_,_,pass⟩ := Direct.bind_input h
+  obtain ⟨u,v,z,v',refs,src,help,exit,m,_,r1,_,r2,_,r3,⟨op,tag,value,r4⟩,r5⟩ :=
+    HayateRustVirtual.digit_notice pass
+  have pre := (hash_only (by rfl) (underlying (without_gates (without_stack r1)))).trans
+    ((hash_only (by rfl) (underlying (without_gates (without_stack r2)))).trans
+      (hash_only (by rfl) (underlying (without_gates (without_stack r3)))))
+  obtain ⟨msg,_,post⟩ := posted (v := m) (name := digitName) (codec := codec)
+    (id := id) (p := p) (w := w) (x := z) (y := v') ⟨op,tag,value,r4.1.1.1.1⟩
+  have tail := quiet (stack_leaf r5) (fun _ h => h)
+  exact ⟨msg,pre.sent.join (post.sent.finish tail.sent)⟩
+
+theorem bound_many
+    (h : Many (Direct model (stackFx ctx codec id p w) b a r t) [1] x y) :
+    ∃ ms, SentList p w x y (digitMessages ms) := by
+  induction h with
+  | nil => exact ⟨[],(Same.refl _).sent⟩
+  | cons mem call _ ih =>
+    obtain rfl := List.mem_singleton.mp mem
+    obtain ⟨msg,h⟩ := bound_digit call
+    obtain ⟨ms,rest⟩ := ih
+    exact ⟨msg :: ms,h.join rest⟩
+
+theorem digit_head (basis : (a.arg 1).get 0 = .word (bits b))
+    (h : Chain (Direct (source cfg bundle w globals) (stackFx ctx codec id p w)
+      b a r t) (boundInputs b) x y) :
+    r 2 = .word (digitsFor b) ∧ DigitsChecked (a.arg 1) ∧ ∃ ms, SentList p w x y (digitMessages ms) := by
+  have last : ∃ u ms, SentList p w x u (digitMessages ms) ∧
+      Direct (source cfg bundle w globals) (stackFx ctx codec id p w) b a r t 2 u y := by
+    cases b
+    · obtain ⟨u,bound,rest⟩ := h.next
+      obtain ⟨_,digits,done⟩ := rest.next
+      obtain ⟨msg,sent⟩ := bound_digit bound
+      rw [done.done] at digits
+      exact ⟨u,[msg],sent,digits⟩
+    · obtain ⟨u,_,bound,digits,done⟩ := h.until
+      obtain ⟨msgs,sent⟩ := bound_many bound
+      rw [done.done] at digits
+      exact ⟨u,msgs,sent,digits⟩
+  obtain ⟨u,ms,sent,call⟩ := last
+  obtain ⟨c,src,result,h⟩ := Direct.decimals call
+  have check := without_stack h
+  exact ⟨result.trans (gate_digits basis src check),gate_valid basis src check,ms,
+    sent.finish (gate_quiet check (by decide +kernel)).sent⟩
+abbrev digitMethod := "snarks::packed_decomposition::canonical::gkr::registry::digit_oracles"
+
+def DigitMethod (c : C α) :=
+  ∃ (ds : Vec Digest) (n : Usize), ∃ b first second,
+    c.arg 1 = arrayVec RustPack.commitment ds ∧ c.arg 2 = sizes n ∧ c.arg 3 = .flag b ∧
+    tuples.digit_oracles (tuples.shared Digest) (tuples.shared (V α))
+      (c.arg 0) ds n b = ok (first,second) ∧
+    c.out = .fields [selection first.deref,selection second.deref]
+
+def Refers (b : Bool) (arg ps : V α) (ds : List Digest) :=
+  ∃ a c : Slice (Oracle Digest (V α)),
+    (if b then arg.get 0 else arg) = selection a ∧
+    (if b then arg.get 1 else .fields []) = selection c ∧
+    a.val ++ c.val = ds.map (canonicalOracle ps) ∧ ds.length = rootCount b
+
+theorem digit_refs (h : DigitMethod c)
+    (num : c.arg 2 = .word (digitsFor b)) (kind : c.arg 3 = .flag b)
+    {arg : V α} (out : arg = if b then .fields [c.out.get 0,c.out.get 1] else c.out.get 0) :
+    ∃ ds : Vec Digest, c.arg 1 = arrayVec RustPack.commitment ds ∧
+      Refers b arg (c.arg 0) (ds.val.take (rootCount b)) := by
+  obtain ⟨ds,n,pair,f,s,vals,hn,hb,pass,ev⟩ := h
+  cases Value.flag.inj (hb.symm.trans kind)
+  have size : n.val = digitsFor b := Value.word.inj (hn.symm.trans num)
+  have count : (if b then n.val + n.val else n.val) = rootCount b := by
+    rw [size]
+    cases b <;> rfl
+  obtain ⟨len,order⟩ := tuples.digit_order pass
+  rw [count] at len order
+  have exactSize : (ds.val.take (rootCount b)).length = rootCount b := by
+    rw [order,tuples.prefixes,List.length_map] at len
+    exact len
+  rw [out,ev]
+  refine ⟨ds,vals,?_⟩
+  cases b
+  · have one : s.val = [] := by
+      have sz := tuples.digit_loop (param := c.arg 0) (xs := ds.deref) (n := n) (b := false)
+        (i := 0#usize) (a := Vec.with_capacity _ n) (c := Vec.new _)
+        (Nat.zero_le _) ⟨rfl,rfl⟩ rfl rfl pass
+      exact sz.2.2.2
+    refine ⟨f.deref,s.deref,rfl,?_,order,exactSize⟩
+    change Value.fields [] = Value.fields (s.val.map oracleItem)
+    rw [one,List.map_nil]
+  · exact ⟨f.deref,s.deref,rfl,rfl,order,exactSize⟩
+open RustPack (arrayOf)
+
+theorem borrow_count
+    (h : Run library (source cfg bundle w globals) (stackFx ctx codec id p w)
+      (.foreign HayateRustChecks.borrowCount) c x y)
+    (digits : c.arg 0 = .word (digitsFor b)) (tag : c.arg 1 = .flag b)
+    (pair : c.arg 2 = .flag b) (len : c.arg 3 = .word n) : n = borrowSize b := by
+  have calls : ColumnCall HayateRustChecks.borrowCount c := h.returns.primitive_call.1
+  obtain ⟨d,q,r,k,v0,v1,v2,v3,pass⟩ := calls.count rfl
+  have num := Value.word.inj (v0.symm.trans digits)
+  cases Value.flag.inj (v1.symm.trans tag)
+  cases Value.flag.inj (v2.symm.trans pair)
+  rw [← Value.word.inj (v3.symm.trans len),group.count pass,num]
+  cases b <;> rfl
+
+theorem list_catalog {ds : List Digest} (le : ds.length = n) (par : V α) :
+    ∃ roots : Fin n → Digest, List.ofFn roots = ds ∧
+    arrayOf oracleItem (ds.map (canonicalOracle par)) = catalog par roots := by
+  subst n
+  exact ⟨ds.get,List.ofFn_get _,by
+    have eq := List.map_ofFn (f := ds.get) (g := canonicalOracle par)
+    rw [List.ofFn_get] at eq
+    exact congrArg (arrayOf oracleItem) eq⟩
+
+theorem gathered_roots {ds : List Digest} (digits : Refers b (a.arg 4) (a.arg 2) ds)
+    (pass : Gathered c) (left : c.arg 0 = HayateRustVirtual.initial b a)
+    (right : c.arg 1 = HayateRustVirtual.other b a) (par : c.arg 2 = a.arg 2)
+    (refs : c.arg 3 = (a.arg 5).get 0)
+    (len : ((a.arg 5).get 0).len = borrowSize b) :
+    ∃ (bs : Vec Digest) (roots : Fin (slotCount b) → Digest),
+      (a.arg 5).get 0 = arrayVec RustPack.commitment bs ∧
+      List.ofFn roots = ds ++ bs.val ∧ c.out = catalog (a.arg 2) roots := by
+  obtain ⟨l,r,h0,h1,eq,size⟩ := digits
+  obtain ⟨l',r',bs,e0,e1,hw,out⟩ := gate_gathered pass
+  cases selection_inj (e0.symm.trans (left.trans h0))
+  cases selection_inj (e1.symm.trans (right.trans h1))
+  have val := refs.symm.trans hw
+  have bl : bs.val.length = borrowSize b := by
+    rw [val] at len
+    simpa only [arrayVec,arrayOf,Value.len,List.length_map] using len
+  have all : (ds ++ bs.val).length = slotCount b := by
+    rw [List.length_append,size,bl]
+    cases b <;> rfl
+  obtain ⟨roots,order,cat⟩ := list_catalog all (a.arg 2)
+  rw [out,eq,par,← List.map_append]
+  exact ⟨bs,roots,val,order,cat⟩
+
+#print axioms bound_digit
+#print axioms bound_many
+#print axioms digit_head
+#print axioms digit_refs
+#print axioms borrow_count
+#print axioms list_catalog
+#print axioms gathered_roots
+end
+end RustMachine

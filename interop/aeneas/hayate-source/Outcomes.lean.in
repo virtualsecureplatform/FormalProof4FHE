@@ -1,0 +1,280 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateGoldSix (K)
+open HayateLeaves (decode)
+open HayateCandidates (Row)
+open HayateSumcheck (Claim)
+open HayateRustQueries (roundInput startSlot)
+open HayateReadRows (nested)
+open HayateRustRounds (publicParams)
+open WhirAgreement (mix)
+
+variable {cache : Cache} {t : Entries α} {ps : List (V α)} {par proof : V α}
+    {u l : State S} {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest}
+    {cs : binding.Commitments} {gs : HayateRustGroups.Packed}
+    {pt : List Sextic} {sigma : Sextic} {claim : Claim}
+
+theorem flat_coefficients (xs : Slice Sextic) (size : xs.val.length = n) :
+    xs.val.map decode = List.ofFn (decode ∘ asFlat xs size) := by
+  rw [← List.map_ofFn]
+  congr 1
+  apply List.ext_getElem (by rw [List.length_ofFn,size])
+  intro j hj hj'
+  rw [List.getElem_ofFn]
+  rfl
+
+theorem plain_powers (k : BoundRoots false a r cache rs is ns ctx cs) (eta : K) :
+    claims.powers eta rs.val.length =
+      List.ofFn fun i : Fin (tablePlan k).layout.size => eta^i.val := by
+  have eq := (tablePlan k).layout.switch_size rfl
+  unfold claims.powers
+  apply List.ext_getElem (by rw [List.length_map,List.length_range,List.length_ofFn,eq];rfl)
+  intro j hj hj'
+  rw [List.getElem_map,List.getElem_range,List.getElem_ofFn]
+
+def PlainStart (k : BoundRoots false a r cache rs is ns ctx cs)
+    (p : S → Op S) (w : World) (x y : State S) (pt : List Sextic)
+    (alpha : Coeff k) (claim : Claim) :=
+  ∃ v z e, ∃ vals : Slice Sextic, ∃ size : vals.val.length = rs.val.length,
+  ∃ eta, Same p w x v ∧ a.arg 3 = scalars vals.val ∧
+    Posted p w v z (utf8 (instanceTag false))
+      (((tablePlan k).instanceCodec
+        (NativePrefixCodec.fixed HayateMessageBytes.extension rs.val.length (fits rs))).encode
+        (tags (descriptors rs is ns),asFlat vals size)) ∧
+    SexticRead p w z e (utf8 etaLabel) (r 12) eta ∧ Quiet p w e y ∧
+    (a.arg 4).get 4 = .fields [] ∧ alpha = (fun j => answerOf eta ^ j.val) ∧
+    claim = ⟨plainWeight pt,WhirAuxLinear.combine (decode ∘ asFlat vals size) (answerOf eta)⟩
+
+def LiftStart (k : BoundRoots true a r cache rs is ns ctx cs)
+    (p : S → Op S) (w : World) (x u : State S) (pt : List Sextic)
+    (alpha : Coeff k) (claim : Claim) :=
+  ∃ vals d e hs off total, ∃ _shape : RowLayout a r vals d e hs off total,
+  ∃ (sz : vals.val.length = rs.val.length) (hd : d.val.length = rs.val.length)
+    (he : e.val.length = rs.val.length),
+    let q := tablePlan k
+    ∃ (a0 : q.Valid (asNested vals sz)) (a1 : q.Valid (asNested d hd))
+      (a2 : q.Valid (asNested e he)),
+    total.val = q.layout.size ∧
+    ∃ v z x1 x2 x3 x4 x5 x6 x7 x8 aa bb, ∃ coeffs : Slice Sextic, ∃ gamma delta,
+    ∃ len : coeffs.val.length = q.layout.size,
+    Same p w x v ∧
+    Posted p w v z (utf8 (instanceTag true))
+      ((q.instanceCodec (nested (fits rs))).encode (tags (descriptors rs is ns),asNested vals sz)) ∧
+    SexticRead p w z x1 (utf8 alphaLabel) (r 13) aa ∧
+    Posted p w x1 x2 (utf8 firstDeep) ((nested (fits rs)).encode (asNested d hd)) ∧
+    SexticRead p w x2 x3 (utf8 alphaLabel2) (r 15) bb ∧
+    Posted p w x3 x4 (utf8 secondDeep) ((nested (fits rs)).encode (asNested e he)) ∧
+    r 19 = scalars coeffs.val ∧
+    RowReads p w x4 coeffs.val x5 ∧
+    SexticRead p w x5 x6 (utf8 gammaLabel) (r 23) gamma ∧
+    SexticRead p w x6 x7 (utf8 gammaLabel2) (r 24) delta ∧
+    Same p w x7 x8 ∧ Quiet p w x8 u ∧
+    (a.arg 4).get 6 = .fields [] ∧
+    alpha = decode ∘ asFlat coeffs len ∧
+    claim = ⟨liftedWeight pt 18 (answerOf aa) (answerOf gamma) (answerOf bb) (answerOf delta),
+      mix (q.flatten (asNested vals sz) a0) alpha +
+      answerOf gamma * mix (q.flatten (asNested d hd) a1) alpha +
+      answerOf delta * mix (q.flatten (asNested e he) a2) alpha⟩
+
+def HeaderAt (p : S → Op S) (w : World) (x u : State S) (pt : List Sextic) :
+    (b : Bool) → (k : BoundRoots b a r cache rs is ns ctx cs) → Coeff k → Claim → Prop
+  | true,k => LiftStart k p w x u pt
+  | false,k => PlainStart k p w x u pt
+theorem Header.atPoint {k : BoundRoots b a r cache rs is ns ctx cs}
+    (h : Header p w x u b k)
+    (q : Grouping b a r rs is ns gs)
+    (run : WhirAt model (fx codec id p w) p w first last cache prof b par proof a r t ps x u l y)
+    (pt : List Sextic) :
+    ∃ alpha sigma claim, HeaderAt p w x u pt b k alpha claim ∧
+      FirstReady prof b a r k alpha ∧ r (startSlot b) = initialValue sigma ∧
+      claim.sigma = decode sigma ∧ Weight b r pt (params prof b).numVars claim.weights := by
+  cases b
+  · obtain ⟨v,z,e,vals,size,eta,powers,sigma,lead,submitted,posted,draw,
+      still,empty,ret,eq,out,sum⟩ := PlainHeader.seed h
+    let alpha : Coeff k := fun i => answerOf eta ^ i.val
+    let c : Claim := ⟨plainWeight pt,WhirAuxLinear.combine (decode ∘ asFlat vals size) (answerOf eta)⟩
+    exact ⟨alpha,sigma,c,⟨v,z,e,vals,size,eta,lead,submitted,posted,draw,still,empty,rfl,rfl⟩,
+      run.ready q (weights := powers) ret (eq.trans (plain_powers k _)),out,sum.symm,
+      fun _ => rfl,by simp⟩
+  · obtain ⟨vals,d,e,hs,off,total,shape,sz,hd,he,a0,a1,a2,size,
+      v,z,x1,x2,x3,x4,x5,x6,x7,x8,aa,bb,coeffs,gamma,delta,sigma,len,
+      lead,posted,first,one,second,two,ret,rows,g,h',same,still,empty,out,sum⟩ :=
+      LiftHeader.seed h
+    let alpha : Coeff k := decode ∘ asFlat coeffs len
+    let layout := tablePlan k
+    let c : Claim :=
+      ⟨liftedWeight pt 18 (answerOf aa) (answerOf gamma) (answerOf bb) (answerOf delta),
+      mix (layout.flatten (asNested vals sz) a0) alpha +
+      answerOf gamma * mix (layout.flatten (asNested d hd) a1) alpha +
+      answerOf delta * mix (layout.flatten (asNested e he) a2) alpha⟩
+    refine ⟨alpha,sigma,c,⟨vals,d,e,hs,off,total,shape,sz,hd,he,a0,a1,a2,size,
+      v,z,x1,x2,x3,x4,x5,x6,x7,x8,aa,bb,coeffs,gamma,delta,len,
+      lead,posted,first,one,second,two,ret,rows,g,h',same,still,empty,rfl,rfl⟩,
+      run.ready q (weights := coeffs.val) ret (flat_coefficients _ len),out,?_,by simp,?_⟩
+    · exact (sum (plainWeight pt) 0 0 18).symm
+    · intro _
+      refine ⟨_,_,_,_,first.answer,g.answer,second.answer,h'.answer,?_⟩
+      rw [(dimensions prof true).2.2]
+      rfl
+/-- Joint transcript and arithmetic evidence for one of the two calls.
+All index lists, evaluations, replies and sumcheck messages were recovered from
+the same accepted call. The last claim is checked against its submitted polynomial. -/
+def Replayed (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (b : Bool) (par proof : V α) :=
+  ∃ cfg bundle globals a r t ps x u l y rs is ns gs ctx cs,
+    ∃ k : BoundRoots b a r cache rs is ns ctx cs,
+    ∃ pt alpha sigma claim st target f,
+      WhirAt (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+        p w first last cache prof b par proof a r t ps x u l y ∧
+      Grouping b a r rs is ns gs ∧ HeaderAt p w x u pt b k alpha claim ∧
+      Replay p w last.inputs prof b a r k alpha proof ps u l y pt sigma claim st target f
+
+theorem Reads.replay
+    (h : Reads codec id p w first last cache prof b par proof)
+    (layout : Matches prof b par)
+    (log : HayateCallList.Logged w cache last.inputs) (safe : Covered w last.inputs) :
+    Replayed codec id p w first last cache prof b par proof := by
+  obtain ⟨_,_,_,a,r,_,ps,x,u,l,y,_,_,_,_,_,_,k,_,_,_,_,_,_,_,run,grp,header,_⟩ := h
+  obtain ⟨_,pt,env,_⟩ := run.captured
+  obtain ⟨alpha,sigma,c,header',ready,seed,eq,weight⟩ := header.atPoint grp run pt
+  obtain ⟨st,target,f,path⟩ := run.replay layout log safe ready env seed eq weight
+  exact ⟨_,_,_,a,r,_,ps,x,u,l,y,_,_,_,_,_,_,k,pt,alpha,sigma,c,st,target,f,run,grp,header',path⟩
+
+variable {surface : Surface} {setup : V α} {stmt : Public surface}
+    {submitted : Proof α surface} {inner : C α} {m : Nat} {app : Slice U8}
+    {init : S}
+
+theorem Verified.replayed
+    (h : Verified (ordinaryWire codec) p w app id init first last cfg bundle globals
+      surface setup stmt submitted inner)
+    (schedule : PublicSchedule prof bundle) (fit : Within m last.inputs)
+    (safe : Covered w last.inputs) :
+    let cache := RustCommands.cache m p w app id init last.clock
+    ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+      Replayed codec id p w first last cache prof true (publicParams true v) (main surface submitted) ∧
+      Replayed codec id p w first last cache prof false (publicParams false z) (key surface submitted) := by
+  obtain ⟨v,z,hv,hz,rot,sw⟩ := h.headers schedule fit
+  exact ⟨v,z,hv,hz,rot.replay (schedule.rotation _ hv) (h.logged fit) safe,
+    sw.replay (schedule.switching _ hz) (h.logged fit) safe⟩
+open HayateByteDomain (left)
+open HayateCallList (effective)
+open HayateRetries (Break)
+
+def widthOf (inputs : List Input) := (inputs.map List.length).sum
+
+theorem within_width (inputs : List Input) : Within (widthOf inputs) inputs := by
+  induction inputs with
+  | nil => simp [Within]
+  | cons x xs ih =>
+    intro y mem
+    simp only [widthOf,List.map_cons,List.sum_cons]
+    rcases List.mem_cons.mp mem with rfl | inside
+    · omega
+    exact (ih _ inside).trans (Nat.le_add_left _ _)
+
+/-- The exceptional branch is the existing bounded-tape event on the actual
+verifier queries. No entry point assumes an independently supplied tape. -/
+def Outcomes (codec : Codec α) (p : S → Op S) (w : World) (app : Slice U8)
+    (id : Block) (init : S) (first last : State S) (bundle : Bundle α) (prof : Profile)
+    (surface : Surface) (proof : Proof α surface) (m : Nat) :=
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  let cache := RustCommands.cache m p w app id init last.clock
+  ds.map (left m) = effective last.inputs ∧
+    (Break w (List.replicate ds.length false) [] ds ∨
+    ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+      Replayed codec id p w first last cache prof true (publicParams true v) (main surface proof) ∧
+      Replayed codec id p w first last cache prof false (publicParams false z) (key surface proof))
+
+theorem Verified.outcomes
+    (h : Verified (ordinaryWire codec) p w app id init first last cfg bundle globals
+      surface setup stmt submitted inner)
+    (schedule : PublicSchedule prof bundle) (fit : Within m last.inputs) :
+    Outcomes codec p w app id init first last bundle prof surface submitted m := by
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  have names := h.history fit
+  refine ⟨names,?_⟩
+  by_cases bad : Break w (List.replicate ds.length false) [] ds
+  · exact .inl bad
+  exact .inr (h.replayed schedule fit ⟨m,ds,_,_,names,by simp,fun h => bad h.fault⟩)
+
+theorem arbitrary_whir
+    (start : Start w app id init first) (scope : PublicSetup cfg bundle setup)
+    (schedule : PublicSchedule prof bundle)
+    (input : API surface bundle setup stmt submitted c)
+    (run : Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      (.body surface.id) c first last) :
+    Outcomes codec p w app id init first last bundle prof surface submitted (widthOf last.inputs) := by
+  obtain ⟨_,h⟩ := any_proof start scope schedule.profile input run
+  exact h.outcomes schedule (within_width _)
+
+theorem compiled_whir {B : Type} {decode : B → Proof α surface → Prop} {bytes : B}
+    (start : Start w app id init first) (scope : PublicSetup cfg bundle setup)
+    (schedule : PublicSchedule prof bundle)
+    (accept : ∃ c proof, decode bytes proof ∧ API surface bundle setup stmt proof c ∧
+      Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+        (.body surface.compiled) c first last) :
+    ∃ proof, decode bytes proof ∧
+      Outcomes codec p w app id init first last bundle prof surface proof (widthOf last.inputs) := by
+  obtain ⟨proof,_,dec,h⟩ := decoded_instance start scope schedule.profile accept
+  exact ⟨proof,dec,h.outcomes schedule (within_width _)⟩
+
+#print axioms flat_coefficients
+#print axioms plain_powers
+#print axioms Header.atPoint
+#print axioms Reads.replay
+#print axioms Verified.replayed
+#print axioms within_width
+#print axioms Verified.outcomes
+#print axioms arbitrary_whir
+#print axioms compiled_whir
+end
+end RustMachine

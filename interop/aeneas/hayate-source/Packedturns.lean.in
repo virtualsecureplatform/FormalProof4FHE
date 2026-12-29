@@ -1,0 +1,224 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw baseValue)
+open HayateRustPrime (firstTag roundTag gold line matrix)
+open HayateRustAccess (page)
+open HayateCallList (effective)
+open HayateCoins (vector)
+open HayateHadamard (shape)
+open HayateProfiles (Tape)
+open HayateRustMessages (Note)
+open curves (Row MatrixPair)
+
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {k : Usize} {xs : List ℕ} {h j : Slice U8} {ds rs e o : Vec Raw}
+    {pairs : List (MatrixPair Raw)} {msgs : List (Vec Raw)} {q : MatrixPair Raw}
+
+def primeGetter (ts : List Token) (a : Slice U8) (k : Usize) :
+    Result (Vec Raw × List Token) :=
+  match ts with
+  | p :: q :: .field tag n xs :: rest =>
+    if [p,q] = [message (typed true),message (marker false)] ∧ tag = data a ∧ n = k.val
+    then if h : xs.length ≤ Usize.max then
+      ok (⟨xs.map gold,by rw [List.length_map]; exact h⟩,rest)
+      else fail .panic
+    else fail .panic
+  | _ => fail .panic
+
+def shapeBytes (sh : curves.PackedShape Raw) : Input :=
+  ordinal sh.num_vars.val ++ ordinal sh.width.val ++ ordinal sh.num_factors.val ++
+    ordinal sh.terms.val.length ++ sh.terms.val.flatMap fun t =>
+      WhirMultiProof.raw t.1 ++ ordinal t.2.val.length ++
+        t.2.val.flatMap (fun u => ordinal u.val)
+
+def packedFeedback : curves.Feedback (List Token) Raw where
+  append_message ts a v := consumeMessage ts (data a) (line v.val)
+  append_shape ts a sh := consumeMessage ts (data a) (shapeBytes sh)
+  append_matrix ts a vs := consumeMessage ts (data a) (matrix (vs.val.map (fun v => v.val)))
+  append_claim ts a v := consumeMessage ts (data a) (line v.val)
+  get_vec_challenge := primeGetter
+
+theorem got_primes (h₁ : primeGetter ts h k = ok (ds,us)) :
+    ∃ xs, ts = primeTokens (data h) k.val xs ++ us ∧ ds.val = xs.map gold := by
+  unfold primeGetter at h₁
+  split at h₁
+  next b c tag n xs tail =>
+    split at h₁
+    next eq =>
+      obtain ⟨tag,rfl,rfl⟩ := eq
+      split at h₁
+      · cases h₁
+        refine ⟨xs,?_,rfl⟩
+        rw [primeTokens,List.cons_append,List.cons_append,List.cons_append,List.nil_append]
+        simp only [List.cons.injEq,and_true] at tag
+        rw [tag.1,tag.2]
+      contradiction
+    contradiction
+  contradiction
+
+theorem During.prime (run : During p w x y ts us)
+    (cut : ts = primeTokens addr n xs ++ us)
+    (ne : addr ≠ HayateFlow.identity) :
+    ∃ t, PrimeRead p w x y addr n xs t := by
+  obtain ⟨progress,spent,eq,events⟩ := run
+  rw [List.append_cancel_right (eq.symm.trans cut)] at events
+  exact prime_read progress events ne
+
+abbrev independent := "packed independent challenges"
+
+theorem unpack_turn (step : curves.Turn packedFeedback k ts us rs e o q) :
+    ∃ xs, ∃ vs' : Vec Raw, ts = .append (utf8 roundTag) (line rs.val) ::
+      (primeTokens (utf8 independent) k.val xs ++ us) ∧ vs'.val = xs.map gold ∧
+      curves.check_round curves.gold k (Vec.deref rs) (Vec.deref e) = ok (.Ok ()) ∧
+      curves.round_values curves.gold (Vec.deref rs) (Vec.deref vs') = ok o ∧
+      curves.challenge_pair curves.gold (Vec.deref vs') = ok (.Ok q) := by
+  obtain ⟨a,b,u,v,ea,eb,check,post,request,result,query⟩ := step
+  have sent := consumed (addr := data a) (out := line rs.val) post
+  obtain ⟨xs,cut,eq⟩ := got_primes request
+  rw [ea,cut,eb] at sent
+  exact ⟨xs,v,sent,eq,check,result,query⟩
+
+theorem play_prefix (run : curves.Played packedFeedback k ts msgs e us o pairs) :
+    Consumes ts us := by
+  induction run with
+  | nil => exact ⟨[],rfl⟩
+  | cons step _ ih =>
+    obtain ⟨xs,_,cut,_⟩ := unpack_turn step
+    exact Consumes.join ⟨_ :: primeTokens _ _ xs,cut⟩ ih
+abbrev shifted (d : ℕ) :=
+  HayateZero.reduced (shape d) (show 2 ≤ 7 by decide)
+
+variable {lineData : Fin 46 → Raw}
+
+theorem unpacked (width : k.val = 8)
+    (raw : rs.val = List.ofFn lineData)
+    (step : curves.Turn packedFeedback k ts us rs e o q)
+    (run : During p w x y ts us) :
+    ∃ a, Reported p w x y [HayateDrawPlan.base independent 8]
+      [HayateRustPrime.sent lineData] [a] ∧
+      ∀ {app : Slice U8} {id : Block} {init : S} {first last : State S},
+        Start w app id init first → Steps p w first x → Steps p w y last →
+        Covered w last.inputs → ∀ (d : ℕ) (row : Row),
+        e.val.map baseValue = List.ofFn row →
+        (shifted d).checks row (HayatePackedMessages.values lineData) ∧
+        curves.EncodedPair q (curves.paired (HayateCoins.vector 8 (page w a))) ∧
+        o.val.map baseValue = List.ofFn ((shifted d).next (HayatePackedMessages.values lineData)
+          (HayateCoins.vector 8 (page w a))) := by
+  obtain ⟨xs,v,cut,eq,check,result,query⟩ := unpack_turn step
+  rw [width] at cut
+  obtain ⟨z,bef,aft⟩ := run.partition (us := primeTokens (utf8 independent) 8 xs ++ us)
+    ⟨[_],cut⟩ ⟨_,rfl⟩
+  have post := bef.post cut
+  obtain ⟨t,req⟩ := aft.prime (addr := utf8 independent) (n := 8) (xs := xs) rfl (by decide)
+  rw [raw,HayateRustPrime.line_bytes] at post
+  refine ⟨_,Reported.prepend post (req.reported false),?_⟩
+  intro app id init first last start before after safe d row initial
+  have data : (Vec.deref rs).val.map baseValue =
+      List.ofFn (HayatePackedMessages.values lineData) := by
+    change rs.val.map baseValue = _
+    rw [raw,List.map_ofFn]
+    rfl
+  have points : (Vec.deref v).val.map baseValue =
+      List.ofFn (HayateCoins.vector 8 (page w (primeInput z (utf8 independent) 8))) := by
+    change v.val.map baseValue = _
+    rw [eq]
+    exact req.actual start (before.trans bef.1) after safe (by decide)
+  exact ⟨curves.checked (s := shifted d) width data initial check,
+    curves.pair points query,curves.next_values (s := shifted d) data points result⟩
+variable {tail : Fin n → Fin 46 → Raw}
+
+theorem played (width : k.val = 8)
+    (raw : msgs.map (fun r => r.val) = List.ofFn (fun j => List.ofFn (tail j)))
+    (steps : curves.Played packedFeedback k ts msgs e us o pairs)
+    (run : During p w x y ts us) :
+    ∃ ls, Reported p w x y (List.replicate n (HayateDrawPlan.base independent 8))
+      (List.ofFn (HayateRustPrime.sent ∘ tail)) ls ∧
+      ∀ {app : Slice U8} {id : Block} {init : S} {first last : State S},
+        Start w app id init first → Steps p w first x → Steps p w y last →
+        Covered w last.inputs → ∀ (d : ℕ) (row : Row),
+        e.val.map baseValue = List.ofFn row →
+        curves.Correct (shifted d) (fun j => HayatePackedMessages.values (tail j))
+          row (ls.map (page w)) pairs o := by
+  induction n generalizing x ts msgs e pairs with
+  | zero =>
+    simp only [List.ofFn_zero,List.map_eq_nil_iff] at raw
+    subst msgs
+    cases steps
+    rw [List.ofFn_zero]
+    exact ⟨[],run.empty.reported,fun _ _ _ _ _ _ => curves.Correct.nil⟩
+  | succ n ih =>
+    rw [List.ofFn_succ] at raw
+    cases steps with
+    | nil => contradiction
+    | @cons _ u _ r rs _ mid _ item rest one more =>
+      obtain ⟨eq,raw⟩ := List.cons.inj raw
+      obtain ⟨xs,_,cut,_⟩ := unpack_turn one
+      obtain ⟨m,front,back⟩ := run.partition
+        ⟨_ :: primeTokens _ _ xs,cut⟩ (play_prefix more)
+      obtain ⟨a,fst,head⟩ := unpacked width eq one front
+      obtain ⟨ls,snd,rec'⟩ := ih (tail := Fin.tail tail) raw more back
+      rw [List.ofFn_succ,List.replicate_succ]
+      refine ⟨a::ls,fst.join snd,?_⟩
+      intro app id init first last start before after safe d row initial
+      obtain ⟨check,pair,next⟩ := head start before (back.1.trans after) safe d row initial
+      exact curves.Correct.step check pair
+        (rec' start (before.trans front.1) after safe d _ next)
+
+#print axioms got_primes
+#print axioms During.prime
+#print axioms unpack_turn
+#print axioms play_prefix
+#print axioms unpacked
+#print axioms played
+end
+end RustMachine

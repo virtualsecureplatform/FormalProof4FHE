@@ -1,0 +1,191 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustPairs (Safe)
+open HayateCallList (effective)
+open HayateDrawPlan (Draw)
+open HayateRustMessages (Note)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open transitions (Cubic coefs Recurrence)
+open HayateRustTreeBytes (Encoded)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {k j limit off : Nat} {u : Sextic}
+    {ms : List Cubic} {rs : List Sextic} {l r : K}
+    {ev : transitions.Entries j} {fit : j < 2^64}
+
+def pairBytes (xs : Slice tuples.Pair) :=
+  (NativePrefixCodec.vector HayateMessageBytes.pair).encode
+    ⟨xs.val.map transitions.separate,by rw [List.length_map];exact fits xs⟩
+
+theorem pairBytes_eq {xs : Slice tuples.Pair}
+    (e : xs.val.map transitions.separate = List.ofFn ev) (fit : j < 2^64) :
+    pairBytes xs = (HayateMessageBytes.evaluations j fit).encode ev := by
+  unfold pairBytes HayateMessageBytes.evaluations NativePrefixCodec.fixed
+  exact congrArg (NativePrefixCodec.vector HayateMessageBytes.pair).encode (Subtype.ext e)
+
+def treeReader : transitions.Feedback (List Token) Sextic where
+  FieldInst := transitions.field
+  get_challenge := popCoin
+  top ts a v := consumeMessage ts (data a) (pairBytes v)
+  pairs ts a pair :=
+    consumeMessage ts (data a) (ordinal pair.1.val ++ pairBytes pair.2.deref)
+  cubic ts a msg :=
+    consumeMessage ts (data a)
+      ((HayateGkrMessages.poly msg.1.val msg.2.1.val).encode (coefs msg.2.2))
+
+def PostCoin (ts : List Token) (label msg : Input) (name : String) (v : Sextic) (us : List Token) :=
+  ∃ rest, ts = .append label msg :: rest ∧ tuples.Draw play rest (utf8 name) v us
+
+theorem asked (h : transitions.Ask treeReader ts name u us) :
+    tuples.Draw play ts (utf8 name) u us := h
+
+theorem cubic_sent {q : Cubic} {i : Nat}
+    (tell : transitions.Tell treeReader ts k i q us)
+    (draw : transitions.Ask treeReader us "Mult-GKR sumcheck rho" u vs) :
+    PostCoin ts (utf8 HayateRustTreeBytes.cubic)
+      ((HayateGkrMessages.poly k i).encode (coefs q)) "Mult-GKR sumcheck rho" u vs := by
+  obtain ⟨label,n,m,eq,lk,ri,send⟩ := tell
+  refine ⟨us,?_,asked draw⟩
+  rw [← lk,←ri]
+  change ts = Token.append (utf8 "Mult-GKR sumcheck poly v1") _ :: _
+  rw [← eq]
+  exact consumed send
+
+theorem top_sent {v : K}
+    (h : transitions.Began treeReader ts us ev v) (fit : j < 2^64) :
+    ∃ mu, PostCoin ts (utf8 HayateRustTreeBytes.start)
+      ((HayateMessageBytes.evaluations j fit).encode ev)
+      "Mult-GKR layer fold mu" mu us ∧ decode mu = v := by
+  obtain ⟨zs,m,⟨a,raw,label,proj,send⟩,ask,eq⟩ := h
+  refine ⟨m,⟨zs,?_,asked ask⟩,eq⟩
+  rw [← pairBytes_eq proj fit]
+  change ts = Token.append (utf8 "Mult-GKR top evals v1") _ :: _
+  rw [← label]
+  exact consumed send
+
+theorem evaluations_sent (h : transitions.Present treeReader ts k ev us)
+    (draw : transitions.Ask treeReader us "Mult-GKR layer fold mu" u vs) (fit : j < 2^64) :
+    PostCoin ts (utf8 HayateRustTreeBytes.result) ((HayateGkrMessages.kids k fit).encode ev)
+      "Mult-GKR layer fold mu" u vs := by
+  obtain ⟨a,i,raw,label,eq,proj,send⟩ := h
+  refine ⟨us,?_,asked draw⟩
+  change ts = Token.append (utf8 "Mult-GKR child evals v1")
+    (ordinal k ++ (HayateMessageBytes.evaluations j fit).encode ev) :: _
+  rw [← label,← eq,← pairBytes_eq (xs := raw.deref) proj fit]
+  exact consumed send
+abbrev Consumes (ts us : List Token) := ∃ xs, ts = xs ++ us
+
+theorem Consumes.join (h : Consumes ts us) (k : Consumes us vs) : Consumes ts vs := by
+  obtain ⟨a,rfl⟩ := h
+  obtain ⟨b,rfl⟩ := k
+  exact ⟨a ++ b,(List.append_assoc _ _ _).symm⟩
+
+theorem During.partition (h : During p w x y ts vs) (a : Consumes ts us)
+    (b : Consumes us vs) : ∃ z, During p w x z ts us ∧ During p w z y us vs := by
+  obtain ⟨_,eq⟩ := a
+  exact h.split eq b
+
+theorem consumed_coin (h : tuples.Draw play ts addr u us) : Consumes ts us := by
+  obtain ⟨xs,e,_⟩ := parsed_coin h
+  exact ⟨_,e⟩
+
+theorem PostCoin.spent (h : PostCoin ts addr out name u us) : Consumes ts us := by
+  obtain ⟨_,e,draw⟩ := h
+  exact Consumes.join ⟨[_],e⟩ (consumed_coin draw)
+
+theorem rec_prefix (h : Recurrence treeReader k off ts us ms rs l r) : Consumes ts us := by
+  induction h with
+  | halt => exact ⟨[],rfl⟩
+  | step send ask _ _ ih => exact (cubic_sent send ask).spent.join ih
+
+theorem level_prefix {msg : Fin k → Cubic} {c : HayateProductLayer.Coins k}
+    (h : transitions.Posted treeReader ts us msg ev c) (fit : j < 2^64) : Consumes ts us := by
+  obtain ⟨_,_,_,_,_,_,_,_,alpha,rec',send,mu,_⟩ := h
+  exact (consumed_coin (asked alpha)).join
+    ((rec_prefix rec').join (evaluations_sent send mu fit).spent)
+
+theorem tree_prefix {ev : transitions.Entries (j+1)} {path : HayateProductTree.Path (j+1) n}
+    {pt : HayateCubic.Point (n+1)} {cur : HayateProductLayer.Claims (j+1)}
+    {history : List (List K)}
+    (h : transitions.Tree treeReader ts ev us path pt cur history) (fit : j+1 < 2^64) :
+    Consumes ts us := by
+  induction h with
+  | first start => exact (top_sent start fit).choose_spec.1.spent
+  | more _ prompts _ ih => exact ih.join (level_prefix prompts fit)
+
+theorem PostCoin.delivered (h : PostCoin ts addr out name u us) (run : During p w x y ts us)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs)) (early : (effective x.inputs).length < limit) :
+    Delivery p w x y [HayateDrawPlan.scalar name] [some (addr,out)] [decode u] := by
+  obtain ⟨zs,e,draw⟩ := h
+  obtain ⟨z,left,right⟩ := run.partition (us := zs) ⟨[_],e⟩ (consumed_coin draw)
+  have posted := left.post e
+  obtain ⟨_,read⟩ := right.coin draw
+  exact (read.charged start (before.trans left.1) after safe
+    (by rw [posted.inputs];exact early)).prepend posted
+
+#print axioms pairBytes_eq
+#print axioms asked
+#print axioms cubic_sent
+#print axioms top_sent
+#print axioms evaluations_sent
+#print axioms Consumes.join
+#print axioms During.partition
+#print axioms consumed_coin
+#print axioms PostCoin.spent
+#print axioms rec_prefix
+#print axioms level_prefix
+#print axioms tree_prefix
+#print axioms PostCoin.delivered
+end
+end RustMachine

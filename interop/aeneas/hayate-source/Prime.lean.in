@@ -1,0 +1,214 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw baseValue Collision)
+open HayateRustPrime (typedState Record watched)
+open HayateRustFrames (values)
+open HayateRustAccess (page)
+open HayateCallList (effective Logged)
+open HayateDomains (challenge)
+open HayateCoins (vector)
+open HayateDrawPlan (Draw)
+open HayateRustMessages (Note)
+open HayateProfiles (Tape)
+
+variable {app : Slice U8} {init : S} {cache : Cache} {ts us : List Token}
+    {t : NativeFieldVector.State} {vs : Vec Raw} {xs : List ℕ}
+
+def primeTokens (a : Input) (n : ℕ) (xs : List ℕ) : List Token :=
+  [message (typed true),message (marker false),.field a n xs]
+
+def primeInput (x : State S) (a : Input) (n : ℕ) :=
+  HayateFieldRequest.address (typedState x.live.view.current) a n
+
+structure PrimeRead (p : S → Op S) (w : World) (x y : State S)
+    (a : Input) (n : ℕ) (xs : List ℕ) (t : NativeFieldVector.State) : Prop where
+  progress : Steps p w x y
+  read : HayateStreamField.read w (typedState x.live.view.current) a n = some t
+  answer : xs = t.values
+  cursor : y.live.view = drawn x.live.view (NativeTranscript.finishField w t.phase).run.1 1
+  inputs : y.inputs = x.inputs ++ [primeInput x a n,HayateFlow.receipt t]
+  fit : a.length < TranscriptFrame.lengthLimit
+  ordinary : a ≠ HayateFlow.identity
+
+theorem last_prime {c d : Cursor} {inputs : List Input} (ne : addr ≠ HayateFlow.identity)
+    (h : Trace w c [.field addr n xs] d inputs) :
+    ∃ r, HayateStreamField.read w c.current addr n = some r ∧ xs = r.values ∧
+      d = drawn c (NativeTranscript.finishField w r.phase).run.1 1 ∧
+      inputs = [HayateFieldRequest.address c.current addr n,HayateFlow.receipt r] ∧
+      addr.length < TranscriptFrame.lengthLimit := by
+  cases h.only with
+  | field _ _ r fit _ _ read =>
+    exact ⟨r,read,rfl,by rw [ite_eq_right ne],rfl,fit⟩
+
+theorem prime_read (step : Steps p w x y)
+    (events : y.events = x.events ++ primeTokens addr n xs)
+    (ne : addr ≠ HayateFlow.identity) :
+    ∃ t, PrimeRead p w x y addr n xs t := by
+  obtain ⟨_,run,tape⟩ := step.traced events
+  simp only [primeTokens,message] at run
+  obtain ⟨_,_,_,h1,t1,rfl⟩ := run.first
+  cases h1
+  obtain ⟨_,_,_,h2,t2,rfl⟩ := t1.first
+  cases h2
+  obtain ⟨r,read,rfl,cursor,rfl,fit⟩ := last_prime ne t2
+  exact ⟨r,step,read,rfl,cursor,tape,fit,ne⟩
+
+theorem PrimeRead.named (h : PrimeRead p w x y addr n xs t)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    effective y.inputs = effective x.inputs ++ [primeInput x addr n] :=
+  h.progress.one start before (by rw [h.cursor]; rfl) h.inputs (by
+    have no : ¬challenge (HayateFlow.receipt t) := HayateDomains.receipt t.phase.consumed
+    simp [effective,no])
+
+theorem PrimeRead.bill (h : PrimeRead p w x y (utf8 name) n xs t) (heavy := false) :
+    Billed p w x y [HayateDrawPlan.base name n heavy] :=
+  ⟨h.progress,fun start before => HayateRustRequests.single x.live.view.current _
+    (start.framed before) h.fit (h.named start before)⟩
+
+theorem PrimeRead.parent (h : PrimeRead p w x y addr n xs t) :
+    y.live.view.parent = x.live.view.parent := by rw [h.cursor]; rfl
+
+theorem PrimeRead.record (h : PrimeRead p w x y addr n xs t)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache x.inputs)
+    (outer : x.live.view.parent = none) :
+    Record cache x.live.view.current y.live.view.current [none] [primeInput x addr n] := by
+  rw [h.cursor]
+  exact HayateRustPrime.request (before.valid start free log) outer free h.fit h.ordinary h.read
+
+theorem PrimeRead.actual (h : PrimeRead p w x y addr n xs t)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs) (limit : n ≤ 548) :
+    (xs.map HayateRustPrime.gold).map baseValue =
+      List.ofFn (HayateCoins.vector n (page w (primeInput x addr n))) := by
+  obtain ⟨_,eq⟩ := after.more_inputs
+  rw [h.answer]
+  exact HayateRustPrime.answer (safe.lookup (by
+    rw [eq,h.named start before]; simp [primeInput])) limit h.read
+variable {ds es : List Draw} {ms ns : List Note} {ls rs : List Input}
+
+structure Reported (p : S → Op S) (w : World) (x y : State S)
+    (ds : List Draw) (ms : List Note) (ls : List Input) : Prop where
+  bill : Billed p w x y ds
+  parent : y.live.view.parent = x.live.view.parent
+  names : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x →
+    effective y.inputs = effective x.inputs ++ ls
+  record : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S} {cache : Cache},
+    Start w app id init first → Steps p w first x → ¬ Collision cache →
+    Logged w cache y.inputs → x.live.view.parent = none →
+    Record cache x.live.view.current y.live.view.current ms ls
+
+theorem Reported.join (h : Reported p w x y ds ms ls) (l : Reported p w y z es ns rs) :
+    Reported p w x z (ds ++ es) (ms ++ ns) (ls ++ rs) := by
+  refine ⟨h.bill.join l.bill,l.parent.trans h.parent,?_,?_⟩
+  · intro app id init first start before
+    rw [l.names start (before.trans h.bill.progress),h.names start before,List.append_assoc]
+  intro app id init first cache start before free log outer
+  exact (h.record start before free (l.bill.progress.prefix_log log) outer).join
+    (l.record start (before.trans h.bill.progress) free log (h.parent.trans outer))
+
+theorem PrimeRead.reported (h : PrimeRead p w x y (utf8 name) n xs t) (heavy := false) :
+    Reported p w x y [HayateDrawPlan.base name n heavy] [none]
+      [primeInput x (utf8 name) n] :=
+  ⟨h.bill heavy,h.parent,h.named,fun start before free log =>
+    h.record start before free (h.progress.prefix_log log)⟩
+
+theorem Quiet.reported (h : Quiet p w x y) :
+    Reported p w x y [] [] [] := by
+  obtain ⟨step,cur,eq⟩ := h
+  exact ⟨Quiet.bill ⟨step,cur,eq⟩,by rw [cur],fun _ _ => by rw [eq,List.append_nil],
+    fun _ _ _ _ _ => HayateRustPrime.same _ (fun _ _ => by rw [cur])⟩
+
+theorem Posted.change (post : Posted p w x y addr out)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (tag : String) :
+    values tag y.live.view.current = values tag x.live.view.current ++
+      (if addr = utf8 tag then [out] else []) := by
+  obtain ⟨_,_,d⟩ := start.framed before
+  rw [post.cursor]
+  exact HayateRustFrames.values_append (HayateParent.decoded.of d).1 post.size post.bound _
+
+theorem Posted.ignored (post : Posted p w x y addr out)
+    (unrelated : ∀ l, watched l → addr ≠ utf8 l) :
+    Reported p w x y [] [] [] := by
+  refine ⟨post.bill,by rw [post.cursor]; rfl,fun _ _ => by rw [post.inputs,List.append_nil],?_⟩
+  intro app id init first cache start before _ _ _
+  apply HayateRustPrime.same
+  intro tag watch
+  rw [post.change start before,ite_eq_right (unrelated tag watch),List.append_nil]
+
+theorem Reported.prepend (post : Posted p w x y addr out)
+    (h : Reported p w y z ds (none::ms) ls) :
+    Reported p w x z ds (some (addr,out)::ms) ls := by
+  refine ⟨post.bill.join h.bill,by rw [h.parent,post.cursor]; rfl,?_,?_⟩
+  · intro app id init first start before
+    rw [h.names start (before.trans post.progress),post.inputs]
+  intro app id init first cache start before free log outer
+  exact (h.record start (before.trans post.progress) free log (by rw [post.cursor];exact outer)).before
+    fun l _ => post.change start before l
+
+#print axioms last_prime
+#print axioms prime_read
+#print axioms PrimeRead.named
+#print axioms PrimeRead.bill
+#print axioms PrimeRead.parent
+#print axioms PrimeRead.record
+#print axioms PrimeRead.actual
+#print axioms Reported.join
+#print axioms PrimeRead.reported
+#print axioms Quiet.reported
+#print axioms Posted.change
+#print axioms Posted.ignored
+#print axioms Reported.prepend
+end
+end RustMachine

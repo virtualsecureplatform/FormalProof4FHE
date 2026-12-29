@@ -1,0 +1,281 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupWire (route describe)
+open HayateLookupRead (Manifest bound)
+open HayateLookupRequests (Spec Sources)
+open HayateMultiplicity (Counts)
+open WhirMultiProof (Raw)
+open WhirProofBytes (word index)
+open NativePrefixCodec (Vector vector usize product)
+open NativeByteCodec (digest)
+open RustPack (arrayOf arrayVec sizes residue)
+open HayateRustGkr (multiplicities expanded childName childContext requests backend linearName)
+open HayateRustFrames (values Quoted Suspended CleanLabel)
+open NativeTranscript (Transcript)
+
+variable {I : Type} {j d : Nat} {rs : Slice (tuples.Request Raw)} {mults : Slice (Vec U32)}
+    {spec : Fin (j+1) → Spec d} {width : j+1 < 2^64} {logical : Nat}
+    {sources : Sources d I} {cs : Counts (j+1)}
+    {app : Slice U8} {init : S} {cache : Cache} {root : Transcript}
+
+def recordVector {A : Type} (f : A → V α) (xs : Vector A) := arrayOf f xs.val
+
+theorem record_vector {A : Type} (f : A → V α) (enc : V α → Input)
+    (codec : NativePrefixCodec.Codec A) (ok : ∀ a, enc (f a) = codec.encode a)
+    (v : Vector A) : listValue enc (recordVector f v) = (NativePrefixCodec.vector codec).encode v := by
+  simp only [recordVector,arrayOf,listValue,List.length_map,Nat.mod_eq_of_lt v.property,
+    List.flatMap_map,ok]
+  rfl
+
+def indexItem (z : NativeUsizeMessage.Usize) : V α := .word z.val
+
+theorem index_item (z : NativeUsizeMessage.Usize) :
+    indexValue (indexItem (α := α) z) = usize.encode z := by
+  simp only [indexItem,indexValue,Value.num,Nat.mod_eq_of_lt z.isLt]
+  rfl
+
+def lookupConfig (c : HayateLookupWire.Config) : V α :=
+  .fields [indexItem c.1,recordVector (recordVector residue) c.2.1,indexItem c.2.2]
+
+def configValue (c : V α) := indexValue (c.get 0) ++
+  (listValue (listValue rawValue) (c.get 1) ++ indexValue (c.get 2))
+
+theorem config_value (c : HayateLookupWire.Config) :
+    configValue (lookupConfig (α := α) c) = HayateLookupWire.config.encode c := by
+  change indexValue (indexItem (α := α) c.1) ++
+    (listValue (listValue rawValue) (recordVector (recordVector residue) c.2.1) ++
+    indexValue (indexItem c.2.2)) = _
+  rw [index_item,index_item,record_vector _ _ (NativePrefixCodec.vector word)
+    (record_vector _ _ word raw_value)]
+  rfl
+
+def routeItem (r : HayateLookupWire.Record) : V α :=
+  .fields [lookupConfig r.1,recordVector indexItem r.2]
+
+def routeValue (v : V α) := configValue (v.get 0) ++ listValue indexValue (v.get 1)
+
+theorem route_value (r : HayateLookupWire.Record) :
+    routeValue (routeItem (α := α) r) = HayateLookupWire.record.encode r := by
+  change configValue (lookupConfig (α := α) r.1) ++
+    listValue indexValue (recordVector indexItem r.2) = _
+  rw [config_value,record_vector _ _ _ index_item]
+  rfl
+
+theorem route_item (r : tuples.Request Raw) :
+    requestItem (α := α) r = routeItem (requestWire r) := by
+  simp [routeItem,requestWire,lookupConfig,requestItem,recordVector,indexItem,localIndex,
+    packedList,sizes,arrayVec,arrayOf,List.map_map,Function.comp_def]
+
+theorem Uniform.printed (h : Uniform rs spec logical) (fit : j+1 < 2^64) :
+    listValue routeValue (jobRequests (α := α) rs) = HayateLookupWire.requests spec fit logical := by
+  unfold jobRequests arrayOf
+  have e : rs.val.map requestItem = (List.ofFn (fun i => route logical (spec i))).map
+      (routeItem (α := α)) := by
+    rw [← h,List.map_map]
+    exact List.map_congr_left fun x _ => route_item x
+  rw [e]
+  exact vectorValue _ _ _ route_value _ fit
+def countItem (u : WhirProofBytes.Index) : V α := .word u.val
+
+theorem count_item (u : WhirProofBytes.Index) :
+    indexValue (countItem (α := α) u) = index.encode u := by
+  simp only [countItem,indexValue,Value.num,Nat.mod_eq_of_lt (show u.val < 2^64 by
+    have := u.isLt; omega)]
+  rfl
+
+theorem RegisteredJobs.printed
+    (h : RegisteredJobs rs mults spec logical n width sources cs) :
+    listValue (listValue indexValue) (RustMachine.counters (α := α) mults) =
+      (HayateMultiplicity.codec width).encode cs := by
+  have e : mults.val.map (arrayVec counterItem) =
+      (List.ofFn cs).map (recordVector (countItem (α := α))) := by
+    rw [← h.counters,List.map_map]
+    exact List.map_congr_left fun x _ => by
+      simp only [recordVector,counter,packedList,unsignedIndex,countItem,arrayVec,arrayOf,
+        List.map_map,Function.comp_def]
+      rfl
+  unfold RustMachine.counters arrayOf
+  rw [e]
+  exact vectorValue _ _ _ (record_vector _ _ _ count_item) _ width
+
+def termItem (a : Raw × NativeUsizeMessage.Usize) : V α := .fields [residue a.1,indexItem a.2]
+def affineItem : Option HayateLookupWire.Linear → V α
+  | none => .variant 0 []
+  | some a => .variant 1 [.fields [residue a.1,recordVector termItem a.2]]
+
+def termValue (v : V α) := rawValue (v.get 0) ++ indexValue (v.get 1)
+def affineValue (v : V α) : Input :=
+  if v.tag == 1 then 1 :: (rawValue ((v.get 0).get 0) ++ listValue termValue ((v.get 0).get 1))
+  else [0]
+
+theorem term_value (a : Raw × NativeUsizeMessage.Usize) :
+    termValue (termItem (α := α) a) = (product word usize).encode a := by
+  change rawValue (residue (α := α) a.1) ++ indexValue (indexItem a.2) = _
+  rw [raw_value,index_item]
+  rfl
+
+theorem affine_value (a : Option HayateLookupWire.Linear) :
+    affineValue (affineItem (α := α) a) =
+      (WhirEnvelope.optional HayateLookupWire.linear).encode a := by
+  cases a with
+  | none => rfl
+  | some u =>
+    change (1 : Fin 256) :: (rawValue (residue (α := α) u.1) ++
+      listValue termValue (recordVector termItem u.2)) = _
+    rw [raw_value,record_vector _ _ _ term_value]
+    rfl
+
+def linearList (spec : Fin (j+1) → Spec d) : V α :=
+  arrayOf affineItem (List.ofFn fun i => (spec i).linear.map HayateLookupWire.transform)
+
+theorem linear_value (fit : j+1 < 2^64) :
+    listValue affineValue (linearList (α := α) spec) = HayateLookupWire.affine spec fit :=
+  vectorValue _ _ _ affine_value _ fit
+def contextItem (r : Digest × Digest) : V α := .fields [dig r.1,RustPack.commitment r.2]
+def contextsValue (v : V α) := digestValue (v.get 0) ++ digestValue ((v.get 1).get 0)
+def backendItem (r : HayateLookupWire.Backend) : V α :=
+  .fields [lookupConfig r.1,indexItem r.2.1,dig r.2.2.1,
+    recordVector contextItem r.2.2.2]
+def backendValue (v : V α) := configValue (v.get 0) ++
+  (indexValue (v.get 1) ++ (digestValue (v.get 2) ++ listValue contextsValue (v.get 3)))
+
+theorem backend_value (r : HayateLookupWire.Backend) :
+    backendValue (backendItem (α := α) r) = HayateLookupWire.backend.encode r := by
+  change configValue (lookupConfig (α := α) r.1) ++
+    (indexValue (indexItem r.2.1) ++ (digestValue (dig r.2.2.1) ++
+    listValue contextsValue (recordVector contextItem r.2.2.2))) = _
+  rw [config_value,index_item,record_vector _ _ (product digest digest) (fun _ => rfl)]
+  rfl
+
+def registryWire (rest : Codec α) : Codec α := fun tag v msg =>
+  if tag = utf8 requests then msg = listValue routeValue v
+  else if tag = utf8 backend then msg = backendValue v
+  else if tag = utf8 linearName then msg = listValue affineValue v
+  else if tag = utf8 multiplicities then msg = listValue (listValue indexValue) v
+  else rest tag v msg
+
+abbrev lookupWire (rest : Codec α) := ordinaryWire (deferredWire (registryWire rest))
+
+theorem registry_msg {tag : String}
+    (ok : tag = requests ∨ tag = backend ∨ tag = linearName ∨ tag = multiplicities)
+    (h : Post (fx (lookupWire codec) id p w) tag v x y) :
+    ∃ msg, registryWire codec (utf8 tag) v msg ∧ Posted p w x y (utf8 tag) msg := by
+  obtain ⟨msg,enc,post⟩ := posted h
+  have away : utf8 tag ≠ utf8 rootTag ∧ utf8 tag ≠ utf8 evalTag ∧ utf8 tag ≠ utf8 polyTag ∧
+      utf8 tag ≠ utf8 (instanceTag true) ∧ utf8 tag ≠ utf8 (instanceTag false) ∧
+      ¬ (utf8 tag = utf8 firstDeep ∨ utf8 tag = utf8 secondDeep) ∧
+      utf8 tag ≠ utf8 HayateRustDeferred.claimName ∧
+      utf8 tag ≠ utf8 HayateRustDeferred.layoutsName ∧
+      utf8 tag ≠ utf8 HayateRustDeferred.transformName ∧
+      utf8 tag ≠ utf8 HayateRustDeferred.evalsName := by
+    rcases ok with rfl|rfl|rfl|rfl <;> decide +kernel
+  obtain ⟨a,b,c,d,e,f,g,j,k,l⟩ := away
+  simp only [lookupWire,ordinaryWire,whirWire,initialWire,deferredWire,
+    ite_eq_right a,ite_eq_right b,ite_eq_right c,ite_eq_right d,ite_eq_right e,ite_eq_right f,
+    ite_eq_right g,ite_eq_right j,ite_eq_right k,ite_eq_right l] at enc
+  exact ⟨msg,enc,post⟩
+theorem printed_tasks (h : Uniform rs spec logical) (fit : j+1 < 2^64)
+    (post : Post (fx (lookupWire codec) id p w) requests (jobRequests rs) x y) :
+    Posted p w x y (utf8 requests) (HayateLookupWire.requests spec fit logical) := by
+  obtain ⟨msg,rule,pub⟩ := registry_msg (.inl rfl) post
+  rw [registryWire,ite_eq_left rfl] at rule
+  rw [rule,h.printed fit] at pub
+  exact pub
+
+theorem printed_bind (q : HayateLookupWire.Backend)
+    (post : Post (fx (lookupWire codec) id p w) backend (backendItem q) x y) :
+    Posted p w x y (utf8 backend) (HayateLookupWire.backend.encode q) := by
+  obtain ⟨msg,rule,pub⟩ := registry_msg (.inr (.inl rfl)) post
+  rw [registryWire,ite_eq_right (show utf8 backend ≠ utf8 requests by decide +kernel),
+    ite_eq_left rfl] at rule
+  rw [rule,backend_value] at pub
+  exact pub
+
+theorem printed_linear
+    (post : Post (fx (lookupWire codec) id p w) linearName
+      (linearList HayateLookupRequests.main) x y) :
+    Posted p w x y (utf8 linearName) HayateLookupRead.linearBytes := by
+  obtain ⟨msg,rule,pub⟩ := registry_msg (.inr (.inr (.inl rfl))) post
+  rw [registryWire,ite_eq_right (show utf8 linearName ≠ utf8 requests by decide +kernel),
+    ite_eq_right (show utf8 linearName ≠ utf8 backend by decide +kernel),ite_eq_left rfl] at rule
+  rw [rule,linear_value (by decide)] at pub
+  exact pub
+
+theorem printed_counts (h : RegisteredJobs rs mults spec logical n width sources cs)
+    (post : Post (fx (lookupWire codec) id p w) multiplicities (counters mults) x y) :
+    Posted p w x y (utf8 multiplicities) ((HayateMultiplicity.codec width).encode cs) := by
+  obtain ⟨msg,rule,pub⟩ := registry_msg (.inr (.inr (.inr rfl))) post
+  rw [registryWire,ite_eq_right (show utf8 multiplicities ≠ utf8 requests by decide +kernel),
+    ite_eq_right (show utf8 multiplicities ≠ utf8 backend by decide +kernel),
+    ite_eq_right (show utf8 multiplicities ≠ utf8 linearName by decide +kernel),ite_eq_left rfl] at rule
+  rw [rule,h.printed] at pub
+  exact pub
+
+#print axioms record_vector
+#print axioms index_item
+#print axioms config_value
+#print axioms route_value
+#print axioms route_item
+#print axioms Uniform.printed
+#print axioms count_item
+#print axioms RegisteredJobs.printed
+#print axioms term_value
+#print axioms affine_value
+#print axioms linear_value
+#print axioms backend_value
+#print axioms registry_msg
+#print axioms printed_tasks
+#print axioms printed_bind
+#print axioms printed_linear
+#print axioms printed_counts
+end
+end RustMachine

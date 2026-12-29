@@ -1,0 +1,345 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+abbrev extractionShape := "snarks::packed_key_switch::extraction_shape_dimensions"
+abbrev monoShape := "snarks::packed_monomial::product_shape"
+
+def rowValues (vs : Messages) : V α := arrayOf (arrayVec residue) vs.val
+
+def TerminalEval (c : C α) :=
+  ∃ sub sh vs, c.arg 0 = zeroOutput sub ∧ c.arg 1 = packedShape sh ∧
+    c.arg 2 = rowValues vs ∧ curves.ZeroSubclaim.check curves.gold sub sh vs = ok (.Ok ())
+
+def UnitBuilder (c : C α) :=
+  ∃ u l sh, c.arg 0 = sizes u ∧ c.arg 1 = sizes l ∧
+    c.out = packedShape sh ∧ curves.paired_products curves.gold u l 1#usize = ok sh
+
+def singleData (rows : Messages) (q : MVec) : V α :=
+  .fields [.fields [curvePoint q],
+    .fields (rows.val.map fun v => .fields [arrayVec residue v])]
+
+def Issue (c : C α) :=
+  ∃ (q : support.PolyQuery) (vs : Messages) (out : support.ProductRows),
+    c.arg 0 = arrayVec RustPack.pair q ∧ c.arg 1 = rowValues vs ∧
+    c.out = .fields [arrayVec (arrayVec RustPack.pair) out.1,arrayVec packedRows out.2] ∧
+    support.single_claim support.baseField q vs = ok out
+
+theorem Issue.result (issued : Issue c) {q : MVec} {vs : Messages}
+    (arg : c.arg 0 = curvePoint q) (values : c.arg 1 = rowValues vs) :
+    c.out = singleData vs q := by
+  obtain ⟨point,xs,prod,eq,rows,out,checked⟩ := issued
+  have inputs : xs.val = vs.val :=
+    array_injective (vec_injective (residue_inj (α := α))) (rows.symm.trans values)
+  have pointEq := eq.symm.trans arg
+  obtain ⟨queries,results⟩ := support.single_return checked
+  have qs : arrayVec (arrayVec RustPack.pair) prod.1 =
+      Value.fields (α := Item α) [curvePoint q] := by
+    rw [← pointEq]
+    unfold arrayVec arrayOf
+    rw [queries]
+    rfl
+  have rs : packedRows (α := α) = arrayOf (arrayVec residue) ∘ Subtype.val := rfl
+  rw [out,qs,singleData,← inputs]
+  congr 2
+  unfold arrayVec arrayOf
+  erw [rs,← List.map_map,results,List.map_map]
+  rfl
+
+def factorsFx : Rules α S where
+  region _ _ _ _ _ := True
+  leaf name c _ _ :=
+    (name = subclaim → TerminalEval c) ∧
+    (name = HayateRustProductCalls.canonical → c.out = c.arg 0) ∧
+    (name = extractionShape ∨ name = monoShape → UnitBuilder c) ∧
+    (name = HayateRustProductCalls.singleClaim → Issue c)
+
+abbrev zeroFx : Rules α S := bothFx packedFx factorsFx
+
+theorem Includes.packed (h : Includes extra zeroFx) : Includes extra packedFx :=
+  ⟨fun _ _ _ _ _ r => (h.1 _ _ _ _ _ r).1, fun _ _ _ _ r => (h.2 _ _ _ _ r).1⟩
+
+theorem unit_creator (direct : name = extractionShape ∨ name = monoShape)
+    (incl : Includes extra zeroFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.foreign name) c x y)
+    (rows : c.arg 0 = .word (n+1)) (width : c.arg 1 = .word 8) :
+    ∃ sh, c.out = packedShape sh ∧ Geometry sh n 1 := by
+  obtain ⟨u,l,sh,hu,hl,ret,formed⟩ := (incl.foreign run).2.2.2.1 direct
+  exact ⟨sh,ret,curves.formed_shape (Value.word.inj (hu.symm.trans rows))
+    (Value.word.inj (hl.symm.trans width)) rfl formed⟩
+
+theorem terminal_eval (incl : Includes extra zeroFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.foreign subclaim) c x y)
+    (first : c.arg 0 = zeroOutput sub) (second : c.arg 1 = packedShape sh) :
+    Quiet p w x y ∧ ∃ vs, c.arg 2 = rowValues vs ∧
+      curves.ZeroSubclaim.check curves.gold sub sh vs = ok (.Ok ()) := by
+  obtain ⟨q,u,vs,a,b,eq,checked⟩ := (incl.foreign run).2.1 rfl
+  obtain rfl := zeroOutput_inj (a.symm.trans first)
+  obtain rfl := packedShape_inj (b.symm.trans second)
+  exact ⟨quiet (stack_leaf (leaf (without_role (project_left run))))
+    (fun ts h => (show _ ∧ _ ∧ ts = [] from h).2.2),vs,eq,checked⟩
+
+structure Exam (p : S → Op S) (w : World) (x y : State S) (n d : ℕ)
+    (shape msg result rows : V α) where
+  sh : curves.PackedShape Raw
+  proof : curves.ZeroProof Raw
+  sub : ProductCheck
+  vs : Messages
+  source : shape = packedShape sh
+  provided : msg = zeroWords proof
+  actual : result = zeroOutput sub
+  received : rows = rowValues vs
+  geometry : Geometry sh n d
+  step : ZeroAt p w x y n d proof sub
+  pass : curves.ZeroSubclaim.check curves.gold sub sh vs = ok (.Ok ())
+
+variable {sv mv rv fv : V α}
+
+namespace Exam
+
+variable (test : Exam p w x y n d sv mv rv fv)
+
+theorem terminal (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs)
+    (pool : Pool I) (tables : I → HayatePacked.Rows (Factor d) (n+1)) (rest : List Tape) :
+    terminalAt (curves.factors d test.vs) test.sub
+      (((test.step.packet.proof d test.step.limit).play pool tables).run
+        (test.step.inputs.map (page w) ++ rest)) :=
+  test.step.terminal start before after safe test.geometry test.pass pool tables rest
+
+end Exam
+variable {lo hi rv' : State S}
+
+theorem examined (incl : Includes extra zeroFx)
+    (shape : sv = packedShape sh) (geo : Geometry sh n d)
+    (pos : 0 < d) (small : n ≤ 68)
+    (draw : Run library model (enhanced extra ctx codec id p w) (.body zero.id) a x y)
+    (arg₁ : a.arg 1 = sv) (arg₂ : a.arg 2 = mv)
+    (comparison : Run library model (enhanced extra ctx codec id p w) (.foreign subclaim) c lo hi)
+    (claim : c.arg 0 = a.out) (form : c.arg 1 = sv) (rows : c.arg 2 = fv) :
+    Quiet p w lo hi ∧ Nonempty (Exam p w x y n d sv mv a.out fv) := by
+  obtain ⟨q,sub,proof,ret,⟨actual⟩⟩ := packed_zero incl.packed draw (arg₁.trans shape) geo pos small
+  obtain ⟨silent,values,eq,checked⟩ :=
+    terminal_eval incl comparison (claim.trans ret) (form.trans shape)
+  exact ⟨silent,⟨sh,q,sub,values,shape,arg₂.symm.trans proof,ret,rows.symm.trans eq,geo,
+    actual,checked⟩⟩
+
+structure DirectProduct (p : S → Op S) (w : World) (x y : State S) (n d : ℕ)
+    (shape msg out : V α) where
+  start : State S
+  stop : State S
+  sub : V α
+  pre : Gap p w x start
+  test : Exam p w start stop n d shape (msg.get 0) sub (msg.get 1)
+  post : Gap p w stop y
+  issued : out = singleData test.vs test.sub.query
+
+namespace DirectProduct
+
+variable (h : DirectProduct p w x y n d sv mv rv)
+
+include h in
+theorem bill : Billed p w x y (HayateDrawPlan.packed n) := by
+  simpa only [List.nil_append,List.append_nil] using
+    (h.pre.paid.join h.test.step.progress.bill).join h.post.paid
+
+end DirectProduct
+
+theorem simple_product (incl : Includes extra zeroFx)
+    (shape : a.arg 1 = packedShape sh) (geo : Geometry sh n d)
+    (pos : 0 < d) (small : n ≤ 68)
+    (run : Run library model (enhanced extra ctx codec id p w) (.body relation.id) a x y) :
+    Nonempty (DirectProduct p w x y n d (a.arg 1) (a.arg 3) a.out) := by
+  obtain ⟨r,t,u,v,z,n,q,c,lead,⟨_,_,normalized⟩,source,draw,arg₁,arg₂,comparison,
+    claim,form,rows,tail,d₀,_,_,issued,point,values,res⟩ := HayateRustProductCalls.related run
+  have same := ((incl.foreign normalized).2.2.1 rfl).trans source
+  obtain ⟨silent,⟨test⟩⟩ := examined incl shape geo pos small draw (arg₁.trans same) arg₂
+    comparison claim (form.trans same) rows
+  have checked := (incl.foreign issued).2.2.2.2 rfl
+  have actual := point.trans (congrArg (·.get 0) test.actual)
+  exact ⟨u,v,_,(gap_chain (chain_left lead) (by decide +kernel)),test,
+    silent.gap.trans (gap_chain (chain_left tail) (by decide +kernel)),
+    res.trans (checked.result actual (values.trans test.received))⟩
+open HayateSingle (Plain part sole)
+namespace Exam
+
+variable (test : Exam p w x y n d sv mv rv fv)
+
+def plainProof (columns : Data rCount dim n d 0) : Plain rCount dim n d :=
+  ⟨columns,test.step.packet.proof d test.step.limit,curves.factors d test.vs⟩
+
+theorem plain_checked
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs)
+    (pool : Pool (Tuple rCount)) (columns : Data rCount dim n d 0)
+    (rest : List Tape) (bs : List Bool) :
+    let q := part (bs := bs) pool (test.plainProof columns)
+    let result := q.play.run (test.step.inputs.map (page w) ++ rest)
+    q.check result ∧ curves.Matches test.sub.query.val (result.1.query HayatePacked.nodes) := by
+  have h := test.terminal start before after safe pool
+    (fun u j => (columns.tables (sole j)).table (HayateBase.rows dim u)) rest
+  exact ⟨⟨h.1,h.2.2⟩,h.2.1.1⟩
+
+theorem plain_seen (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs)
+    (outer : x.live.view.parent = none) (columns : Data rCount dim n d 0) :
+    Read cache test.step.inputs (fun i pg =>
+      HayateReadProducts.one (HayatePayload.parent pg) (offset x.live.view.current)
+        columns i = some (HayateDelivered.plain (test.plainProof columns) i)) := by
+  intro i a atIndex
+  obtain ⟨z,read,active,showed⟩ := (test.step.read start before free log outer).2 i a atIndex
+  exact ⟨z,read,active,(HayateReadProducts.plain _ _ _ _ _).mpr ⟨rfl,showed⟩⟩
+
+end Exam
+
+open HayateRustProductCalls (initial directForm directTail)
+
+theorem single_product (incl : Includes extra zeroFx)
+    (profile : RoleProfile b .direct16 a)
+    (paramsEq : (params b a).get 1 = (params b a).get 0)
+    (path : Chain (At (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+      b .direct16 a r t) (head b .direct16) x y) :
+    ∃ u v z, Chain (At (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+        b .direct16 a r t) (initial b) x u ∧
+      Quiet p w u v ∧
+      Nonempty (DirectProduct p w v z (relationN b) (relationD b)
+        (r (directForm b)) (productProof b a) (r (answerId b .direct16))) ∧ Gap p w z y := by
+  have digits := profile.at_call (chain_left path)
+  obtain ⟨u,v,z,z',f,q,left,run,vars,width,count,ret,child,form,pass,answer,back,right⟩ :=
+    HayateRustProductCalls.standalone path
+  have rows : f.arg 0 = .word (relationN b+1) := by
+    rw [vars,paramsEq,profile.packed.scale]
+    cases b <;> rfl
+  have lanes : f.arg 1 = .word 8 := by
+    rw [width]
+    have same : (params b a).get (if b then 0 else 1) = (params b a).get 0 := by
+      cases b <;> first | rfl | exact paramsEq
+    rw [same,profile.packed.width]
+  obtain ⟨sh,eq,geo⟩ := packed_builder incl.packed run rows lanes (count.trans (relation_degree digits))
+  have silent : Quiet p w u v := by
+    apply quiet (stack_leaf (leaf (without_role (project_left run))))
+    cases b <;> exact fun ts h => (show _ ∧ _ ∧ ts = [] from h).2.2
+  have product := simple_product incl (form.trans eq) geo (by cases b <;> decide)
+    (by cases b <;> decide) child
+  rw [pass,form,← ret,← answer] at product
+  have gap : Gap p w z z' := by
+    rcases back with rfl|⟨_,_,_,tail⟩
+    · exact .refl
+    exact gap_chain (chain_left tail) (by decide +kernel)
+  exact ⟨u,v,z,left,silent,product,
+    gap.trans (gap_chain (chain_left right) (by cases b <;> decide +kernel))⟩
+
+#print axioms Includes.packed
+#print axioms unit_creator
+#print axioms terminal_eval
+#print axioms Exam.terminal
+#print axioms examined
+#print axioms DirectProduct.bill
+#print axioms simple_product
+#print axioms Exam.plain_checked
+#print axioms Exam.plain_seen
+#print axioms single_product
+
+#print axioms Issue.result
+end
+end RustMachine

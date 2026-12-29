@@ -1,0 +1,182 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustFrames (outer values)
+open HayateLookupRequests (Sources)
+open HayateLookupRead (Manifest)
+open HayateLookupPoint (jobs depth)
+open HayateCallList (Logged effective)
+open HayateRustVerifiers (gates)
+open HayateLocations (Version count keyCount)
+open HayateBundles (Tuple)
+open HayateRustAccess (page)
+open HayateRustSchedule (branch)
+open HayateHistory (Page)
+open HayateProfiles (Tape)
+open HayateRustDeferred (gammaName)
+open WhirMultiProof (Collision)
+
+variable {ctx : Contexts α} {k : Entry} {app : Slice U8} {init : S}
+    {cache : Cache} {pg : Page} {nG e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+
+def arity (b : Bool) (ver : Version) (nG : Nat) :=
+  if b then count ver nG else keyCount nG
+
+def assigned : (b : Bool) → (ver : Version) → (nG e : Nat) →
+    Sources (slotCount b) (Tuple (arity b ver nG))
+  | true, ver, nG, e => HayateLookupSources.rotation ver nG e
+  | false, ver, nG, e => HayateLookupSources.switched ver nG e
+
+def stackPower (nG : Nat) := Nat.clog 2 nG
+
+abbrev LookupAt
+    (rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y) (cache : Cache) (nG : Nat) :=
+  Window ctx codec id p w cache rr.beginLookup rr.endLookup b k a rr.r nG
+    (stackPower nG) (assigned b (branch k) nG (stackPower nG))
+
+theorem logical_size (bound : nG ≤ 1024) :
+    spanSize b nG (stackPower nG) < 2^64 := by
+  have le : 2^(stackPower nG) ≤ 1024 :=
+    Nat.pow_le_pow_right (by decide : 0 < 2) (show stackPower nG ≤ 10 from Nat.clog_le_of_le_pow bound)
+  unfold spanSize
+  split <;> omega
+
+theorem Compared.assigned (compared : Compared rr cache) (size : gates b k a = nG) :
+    Nonempty (LookupAt rr cache nG) :=
+  (compared _ _).window size
+
+def AtPage (mr : MatchedRegion rr first last cache prof nG) (z : Page) :=
+  (HayateHistory.read (sexticInput mr.region.v (utf8 gammaName))).read cache = some z
+
+def GkrRead (mr : MatchedRegion rr first last cache prof nG)
+    (q : LookupAt rr cache nG) (ds : List Input) :=
+  let e := stackPower nG
+  let n := depth b e
+  let j := jobs b
+  let slot := if b then 0 else 1
+  let offset := if b then 0 else 18
+  let src := assigned b (branch k) nG e
+  let packet := q.ev.proof.packet
+  effective rr.endLookup.inputs = effective rr.beginLookup.inputs ++ ds ∧
+  List.Forall₂ HayateTypedInput.matchesDraw (HayateDrawPlan.lookup (j+1) n) ds ∧
+  (∀ i addr, ds[i]? = some addr → ∃ z, (HayateHistory.read addr).read cache = some z ∧
+      HayateReadPhases.mid n slot z
+        (HayateLookupRead.readPlan (questions b) src (job_fit b) (spanSize b nG e) slot offset z i) i =
+        some (HayateBranches.announced packet i)) ∧
+  ∀ (pool : HayateCubic.Pool (Tuple (arity b (branch k) nG))) (rest : List Tape),
+    let out := (packet.play pool).run (ds.map (page w) ++ rest)
+    out.tree.ok ∧ transitions.At out.tree.point out.tree.values
+      q.ev.algorithm.pt q.ev.algorithm.cur ∧
+      ∀ z, AtPage mr z → HayateTerminalLeaf.Check (questions b) z b out
+theorem MatchedRegion.lookup
+    (mr : MatchedRegion rr first last cache prof nG) (q : LookupAt rr cache nG)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs)
+    (place : Placement rr) (ready : ReadyAt rr) (size : nG ≤ 1024) :
+    ∃ ds, GkrRead mr q ds := by
+  have prior := before.trans (role_chain rr.pre)
+  have later := rr.remaining.trans after
+  have le : children rr.endLookup ≤ children rr.beginLookup + 1 := by
+    rw [place.exit,place.enter]
+    cases b <;> exact le_rfl
+  have head := (q.registry start prior le free (later.prefix_log log) ready).1
+  have left := prior.trans q.context.pre.progress
+  have right := q.ev.finish.order.bill.progress.trans (q.context.post.progress.trans later)
+  obtain ⟨root,ds,eq,parent,tape⟩ := q.ev.proof.read start left head (logical_size size) free
+    (right.prefix_log log)
+  refine ⟨ds,?_,tape.bill,fun _ _ loc =>
+    tape.decoded q.ev.proof.registered q.ev.proof.tasks parent loc,?_⟩
+  · rw [q.context.post.no_draws start (left.trans q.ev.bill.progress),
+      q.ev.finish.order.bill.no_draws start (left.trans q.ev.proof.bill.progress),
+      eq,q.context.pre.no_draws start prior]
+  intro pool rest
+  obtain ⟨tree,atPoint,products⟩ := tape.checked pool rest
+  refine ⟨tree,atPoint,?_⟩
+  intro z page
+  have post := mr.terminal q.ev start before after free log place
+    q.context.pre.progress q.context.post.progress page
+  exact q.ev.proof.leaves (by cases b <;> decide +kernel)
+    (by cases b;exact uses_key;exact uses_main)
+    q.ev.finish.identity q.ev.finish.provided post _ atPoint products
+
+variable {sfc : Surface} {stmt : Public sfc} {obj : Proof α sfc} {setup : V α}
+    {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+      sfc setup stmt obj}
+
+structure LookupReceipts (joint : Joint inv prof cache) where
+  rotation : LookupAt inv.rotation cache (gateCount sfc stmt)
+  switching : LookupAt inv.switching cache (gateCount sfc stmt)
+  left : List Input
+  right : List Input
+  main : GkrRead joint.rotation rotation left
+  key : GkrRead joint.switching switching right
+
+theorem Joint.lookups (joint : Joint inv prof cache)
+    (start : Start w app id init first) (free : ¬ Collision cache) (log : Logged w cache last.inputs) :
+    Nonempty (LookupReceipts joint) := by
+  obtain ⟨m⟩ := joint.mainLookup.assigned inv.mainCount
+  obtain ⟨k⟩ := joint.keyLookup.assigned inv.keyCount
+  obtain ⟨first',second',_⟩ := joint.placement start free log
+  obtain ⟨mainReady,keyReady⟩ := joint.ready start free log
+  obtain ⟨xs,x⟩ := joint.rotation.lookup m start inv.before .refl free log first' mainReady joint.small
+  obtain ⟨ys,y⟩ := joint.switching.lookup k start inv.switch_start inv.returned.progress free log
+    second' keyReady joint.small
+  exact ⟨⟨m,k,xs,ys,x,y⟩⟩
+
+#print axioms logical_size
+#print axioms Compared.assigned
+#print axioms MatchedRegion.lookup
+#print axioms Joint.lookups
+end
+end RustMachine

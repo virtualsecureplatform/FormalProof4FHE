@@ -1,0 +1,371 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustFrames (outer values CleanLabel held)
+open HayateRustDeferred (claimName)
+open NativeTranscript (Transcript)
+open HayateCallList (effective)
+variable {xs ys : List Input} {s t : Live} {op : Op S} {u v : S}
+    {app : Slice U8} {init : S} {cache : Cache} {ver : HayateLocations.Version}
+    {k : Nat} {ps proof : V α}
+
+theorem unique_move {z : Live} (h : Move w z op xs s u) (k : Move w z op ys t v) :
+    xs = ys ∧ s = t ∧ u = v := by
+  cases h <;> cases k <;> first | exact ⟨rfl,rfl,rfl⟩ | grind only
+
+theorem Steps.front (h : Steps p w x y) :
+    x = y ∨ ∃ xs s u, Move w x.live (p x.loc) xs s u ∧
+      Steps p w (x.next w (p x.loc) xs s u) y := by
+  induction h with
+  | refl => exact .inl rfl
+  | next _ call ih =>
+    right
+    rcases ih with rfl|⟨xs,s,u,h,tail⟩
+    · exact ⟨_,_,_,call,.refl⟩
+    exact ⟨_,_,_,h,tail.next call⟩
+
+theorem Steps.compare (h : Steps p w first x) (k : Steps p w first y) :
+    Steps p w x y ∨ Steps p w y x := by
+  induction h with
+  | refl => exact .inl k
+  | next _ call ih =>
+    rcases ih with pre|post
+    · rcases pre.front with rfl|⟨xs,s,u,h,tail⟩
+      · exact .inr (.next .refl call)
+      obtain ⟨rfl,rfl,rfl⟩ := unique_move call h
+      exact .inl tail
+    exact .inr (post.next call)
+
+def position (x : Cursor) := (values claimName (outer x)).length
+
+theorem adjacent {x y : Cursor} {t : Token} (h : Event w x t y xs) (ok : held x) :
+    held y ∧ position x ≤ position y := by
+  by_cases miss : HayateRustFrames.misses claimName t
+  · obtain ⟨valid,e⟩ := HayateRustFrames.retained h ok miss
+    exact ⟨valid,(congrArg List.length e).symm.le⟩
+  cases h <;> try exact False.elim (miss trivial)
+  case append a b fit len =>
+    have legal := ok.1
+    have eq : (HayateFlow.message x a b).parent = x.parent := rfl
+    refine ⟨⟨?_,ok.2⟩,?_⟩ <;> unfold position outer at * <;>
+      rw [eq] <;> cases e : x.parent <;> rw [e] at legal
+    · exact (HayateParent.next (s := x.current) (k := 1) (label := a) (value := b)
+        legal ⟨fit,len⟩).1
+    · exact legal
+    · change _ ≤ (values claimName (NativeTranscript.appendBytes x.current a b)).length
+      rw [HayateRustFrames.values_append legal fit len,List.length_append]
+      exact Nat.le_add_right _ _
+
+theorem monotone_requests {x y : Cursor} {ts : List Token}
+    (h : Trace w x ts y xs) (ok : held x) : position x ≤ position y := by
+  induction h with
+  | nil => exact Nat.le_refl _
+  | cons call _ ih =>
+    obtain ⟨valid,le⟩ := adjacent call ok
+    exact le.trans (ih valid)
+
+theorem Steps.position (h : Steps p w x y) (start : Start w app id init first)
+    (pre : Steps p w first x) : claimIndex x ≤ claimIndex y := by
+  obtain ⟨_,_,trace,_⟩ := h.trace
+  exact monotone_requests trace (start.held pre)
+theorem dispatch_delta
+    (start : Start w app id init first)
+    (run : Run library (source cfg bundle w globals) (fx codec id p w)
+      (.body dispatch.id) c x y)
+    (before : Steps p w first x) (after : Steps p w y last) :
+    claimIndex y = claimIndex x + 1 := by
+  refine (HayateRustOffsets.annotate (m := source cfg bundle w globals)
+    (fx := fx codec id p w) (next := source cfg bundle w globals)
+    (idx := claimIndex) (R := Steps p w) (pick := none) rfl
+    (fun _ => .refl) Steps.trans (fun _ h => h.1.1)
+    ?_ ?_ (fun h _ _ _ => h.returns.primitive_call) run before after).1 (by simp)
+  · intro name a s t _ leaf left _
+    exact Leaf.position leaf.1 start left
+  intro a s t h left _
+  exact Begin.position (HayateRustDeferred.beginning classical_mode h) start left
+
+theorem Fork.increases {msg : V α} (h : Fork codec id p w msg x y)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    claimIndex x + 1 ≤ claimIndex y := by
+  obtain ⟨m,n,u,t,pre,post,mid,link,tail⟩ := h
+  obtain ⟨msg,_,pub⟩ := posted post
+  have left := before.trans pre.progress
+  have step := (mid.progress.trans (link.1.trans tail.progress)).position start
+    (left.trans pub.progress)
+  obtain ⟨_,_,_,tr,_⟩ := link
+  obtain ⟨_,_,_,event,_,_⟩ := tr.first
+  have root : u.live.view.parent = none := by
+    cases event with
+    | fork _ _ _ _ top _ => exact top
+  rw [mid.cursor,pub.cursor] at root
+  change m.live.view.parent = none at root
+  have legal := (start.held left).1
+  rw [outer,root] at legal
+  refine le_trans (le_of_eq ?_) step
+  unfold claimIndex
+  rw [← pre.unchanged,pub.cursor,outer,root,outer,
+    show (HayateFlow.message m.live.view _ _).parent = m.live.view.parent from rfl,root]
+  change (values claimName m.live.view.current).length + 1 =
+    (values claimName (NativeTranscript.appendBytes m.live.view.current _ _)).length
+  rw [HayateRustFrames.values_append legal pub.size pub.bound,ite_eq_left rfl,List.length_append]
+  rfl
+
+theorem Region.advance
+    (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+    (start : Start w app id init first) :
+    claimIndex h.finish = claimIndex h.start + 1 ∧
+      claimIndex h.start + 1 ≤ claimIndex h.v := by
+  obtain ⟨_,_,_,run⟩ := h.executed
+  exact ⟨dispatch_delta start run h.before h.after,(h.sent.increases start h.before).trans
+    (h.notices.unread.1.position start (h.before.trans h.sent.progress))⟩
+open HayateRustSchedule (branch)
+open HayateReadRows (Plan)
+open HayateCallList (Logged)
+
+variable {par supplied setup : V α} {stmtSurface : Surface} {stmt : Public stmtSurface}
+    {obj : Proof α stmtSurface}
+
+theorem separated
+    (a : Region (deferredWire codec) id p w first last cache prof true ver k ps proof)
+    (b : Region (deferredWire codec) id p w first last cache prof false ver k par supplied)
+    (start : Start w app id init first) (one : claimIndex a.start = 0) (two : claimIndex b.start = 1) :
+    ∃ mid, effective b.start.inputs = effective a.finish.inputs ++ mid := by
+  obtain ⟨endA,_⟩ := a.advance start
+  obtain ⟨_,beginB⟩ := b.advance start
+  have left := a.early.trans (a.read.progress.trans
+    (a.work.progress.trans (a.opened.trans a.linked.progress)))
+  rcases left.compare b.early with pass|back
+  · rw [← (b.payment start).1]
+    exact pass.more_inputs
+  have wrong := back.position start b.early
+  omega
+
+structure PacketPair (w : World) (cache : Cache) (prof : Profile)
+    (ver : HayateLocations.Version) (k : Nat) (small : k ≤ 1024) (log : List Input) where
+  rotation : Plan (HayateLocations.count ver k)
+  switching : Plan (26*k+13)
+  left : HayateAuthenticated.Main prof (HayateLocations.count ver k)
+  right : HayateAuthenticated.Key prof k
+  rotationGeometry : HayateGeometry.Rotation ver k rotation
+  switchingGeometry : HayateGeometry.Switching k switching
+  before : List Input
+  first : List Input
+  between : List Input
+  second : List Input
+  after : List Input
+  leftContext : Digest
+  rightContext : Digest
+  ordered : log = before ++ first ++ between ++ second ++ after
+  main : ReadMain w cache rotation ver k leftContext first left
+  key : ReadKey w cache switching ver small rightContext second right
+
+def PacketPair.Matches {small : k ≤ 1024} {inputs : List Input}
+    (pair : PacketPair w cache prof ver k small inputs)
+    (a : Region (deferredWire codec) id p w first last cache prof true ver k ps proof)
+    (b : Region (deferredWire codec) id p w first last cache prof false ver k par supplied)
+    (mainPast : Fin a.rs.val.length → Cache) (keyPast : Fin b.rs.val.length → Cache)
+    (mainSaved keySaved : Nat → Cache) :=
+  HEq pair.rotation (tablePlan a.bound) ∧ HEq pair.switching (tablePlan b.bound) ∧
+    HEq pair.left.source (reference prof a.bound mainPast) ∧
+    HEq pair.right.source (reference prof b.bound keyPast) ∧
+    HEq pair.left.blocks.desc (descriptors a.rs a.is a.ns) ∧
+    HEq pair.right.blocks.desc (descriptors b.rs b.is b.ns) ∧
+    a.r 24 = dig pair.leftContext ∧ b.r 24 = dig pair.rightContext ∧
+    HayateRustQueries.localContext true a.l = dig pair.left.inner ∧
+    pair.left.tail.first.tree.old = mainSaved 1 ∧
+    pair.left.tail.second.tree.old = mainSaved 2 ∧
+    pair.left.tail.third.tree.old = mainSaved 3 ∧
+    pair.right.tail.first.tree.old = keySaved 1 ∧
+    pair.right.tail.second.tree.old = keySaved 2 ∧
+    pair.before = effective a.start.inputs ∧
+    effective a.finish.inputs = pair.before ++ pair.first ∧
+    effective b.start.inputs = pair.before ++ pair.first ++ pair.between ∧
+    effective b.finish.inputs = pair.before ++ pair.first ++ pair.between ++ pair.second
+
+theorem main_cast {n : Nat} {plan : Plan n} {m : HayateAuthenticated.Main prof n}
+    {ct : Digest} {ds : List Input}
+    (shape : HayateGeometry.Rotation ver k plan)
+    (h : ReadMain w cache plan ver k ct ds m) :
+    ∃ q : Plan (HayateLocations.count ver k), ∃ v : HayateAuthenticated.Main prof
+        (HayateLocations.count ver k),
+      HEq q plan ∧ HEq v.source m.source ∧ HEq v.blocks.desc m.blocks.desc ∧
+      v.tail = m.tail ∧ v.inner = m.inner ∧
+      HayateGeometry.Rotation ver k q ∧ ReadMain w cache q ver k ct ds v := by
+  have size := shape.size
+  subst n
+  exact ⟨_,_,HEq.rfl,HEq.rfl,HEq.rfl,rfl,rfl,shape,h⟩
+
+theorem switch_cast {n : Nat} {plan : Plan n} {q : Plan (26*k+13)}
+    (shape : HayateGeometry.Switching k plan) (e : HEq q plan) :
+    HayateGeometry.Switching k q := by
+  have size : n = 26*k+13 := shape.size
+  subst n
+  rw [eq_of_heq e]
+  exact shape
+open WhirMultiProof (Collision)
+
+theorem paired
+    (a : Region (deferredWire codec) id p w first last cache prof true ver k ps proof)
+    (b : Region (deferredWire codec) id p w first last cache prof false ver k par supplied)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache)
+    (lifted : PackedParameters true ps) (plain : PackedParameters false par)
+    (pos : 0 < k) (small : k ≤ 1024)
+    (zero : claimIndex a.start = 0) (one : claimIndex b.start = 1)
+    (mainPast : Fin a.rs.val.length → Cache) (keyPast : Fin b.rs.val.length → Cache)
+    (mainSaved keySaved : Nat → Cache) :
+    ∃ pair : PacketPair w cache prof ver k small (effective last.inputs),
+      pair.Matches a b mainPast keyPast mainSaved keySaved := by
+  obtain ⟨ds,ct,m,paid,r24,src,desc,ctx,x1,x2,x3,read⟩ :=
+    a.main_read start log free lifted pos zero mainPast mainSaved
+  obtain ⟨q,v,proj,sig,hdesc,whir,inside,geom,pass⟩ :=
+    main_cast (ver := ver) (k := k) a.ordered.geometry read
+  obtain ⟨ys,dt,t,u,paid',r24',proj',sig',hdesc',y1,y2,pass'⟩ :=
+    b.key_read start log free plain pos small one keyPast keySaved
+  have geom' := switch_cast (k := k) b.ordered.geometry proj'
+  obtain ⟨mid,gap⟩ := separated a b start zero one
+  obtain ⟨rest,end'⟩ := b.after.more_inputs
+  rw [paid] at gap
+  rw [gap] at paid'
+  rw [paid'] at end'
+  refine ⟨⟨q,t,v,u,geom,geom',_,ds,mid,ys,rest,ct,dt,end',pass,pass'⟩,
+    proj,proj',sig.trans (heq_of_eq src),sig',hdesc.trans desc,hdesc',r24,r24',?_,?_,?_,?_,
+    y1,y2,rfl,paid,gap,paid'⟩
+  · exact ctx.trans (congrArg dig inside.symm)
+  · exact (congrArg (fun z => z.first.tree.old) whir).trans x1
+  · exact (congrArg (fun z => z.second.tree.old) whir).trans x2
+  · exact (congrArg (fun z => z.third.tree.old) whir).trans x3
+variable {s : Surface} {obj : Proof α s}
+
+def Correspondence (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (bundle : Bundle α)
+    (s : Surface) (stmt : Public s) (obj : Proof α s) :=
+  ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+    ∃ (a : Region (deferredWire codec) id p w first last cache prof true
+        (branch s.kind) (gateCount s stmt) v (main s obj))
+      (b : Region (deferredWire codec) id p w first last cache prof false
+        (branch s.kind) (gateCount s stmt) z (key s obj)),
+    claimIndex a.start = 0 ∧ claimIndex b.start = 1 ∧
+    ∃ small : gateCount s stmt ≤ 1024, ∀ mainPast keyPast mainSaved keySaved,
+      ∃ pair : PacketPair w cache prof (branch s.kind) (gateCount s stmt)
+          small (effective last.inputs),
+        pair.Matches a b mainPast keyPast mainSaved keySaved
+
+open HayateByteDomain (left)
+open HayateRetries (Break)
+variable {m : Nat}
+
+def ResultPackets (codec : Codec α) (p : S → Op S) (w : World) (app : Slice U8)
+    (id : Block) (init : S) (first last : State S) (bundle : Bundle α) (prof : Profile)
+    (s : Surface) (stmt : Public s) (obj : Proof α s) (m : Nat) :=
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  let cache := RustCommands.cache m p w app id init last.clock
+  ds.map (left m) = effective last.inputs ∧
+    (Break w (List.replicate ds.length false) [] ds ∨ Collision cache ∨
+      Correspondence codec id p w first last cache prof bundle s stmt obj)
+
+theorem source_packets {compiled : Bool} {stmt : Public s}
+    (start : Start w app id init first)
+    (profile : OpeningProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (input : API s bundle setup stmt obj c)
+    (run : Run library (source cfg bundle w globals) (fx (packetWire codec) id p w)
+      (.body (rootId s compiled)) c first last)
+    (fit : Within m last.inputs) :
+    ∃ inner,
+      Verified (packetWire codec) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧
+      ResultPackets codec p w app id init first last bundle prof s stmt obj m := by
+  obtain ⟨inner,h,names,result⟩ := source_regions (compiled := compiled) start profile range input run fit
+  refine ⟨inner,h,names,?_⟩
+  rcases result with bad|collision|⟨v,z,lift,plain,⟨a,zero,_⟩,⟨b,one,_⟩⟩
+  · exact .inl bad
+  · exact .inr (.inl collision)
+  by_cases conflict : Collision (RustCommands.cache m p w app id init last.clock)
+  · exact .inr (.inl conflict)
+  exact .inr (.inr ⟨v,z,lift,plain,a,b,zero,one,range.bound,
+    paired a b start (h.logged fit) conflict (profile.rotation _ lift)
+      (profile.switching _ plain) range.positive range.bound zero one⟩)
+
+theorem compiled_packets {stmt : Public s} {B : Type} {parse : B → Proof α s → Prop} {bytes : B}
+    (start : Start w app id init first)
+    (profile : OpeningProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (accept : ∃ c obj, parse bytes obj ∧ API s bundle setup stmt obj c ∧
+      Run library (source cfg bundle w globals) (fx (packetWire codec) id p w)
+        (.body s.compiled) c first last) :
+    ∃ obj inner, parse bytes obj ∧
+      Verified (packetWire codec) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧
+      ResultPackets codec p w app id init first last bundle prof s stmt obj
+        (widthOf last.inputs) := by
+  obtain ⟨c,obj,h,input,run⟩ := accept
+  obtain ⟨inner,v,out⟩ := source_packets (compiled := true) start profile range input run
+    (within_width _)
+  exact ⟨obj,inner,h,v,out⟩
+
+#print axioms unique_move
+#print axioms Steps.front
+#print axioms Steps.compare
+#print axioms adjacent
+#print axioms monotone_requests
+#print axioms Steps.position
+#print axioms dispatch_delta
+#print axioms Fork.increases
+#print axioms Region.advance
+#print axioms separated
+#print axioms main_cast
+#print axioms switch_cast
+#print axioms paired
+#print axioms source_packets
+#print axioms compiled_packets
+end
+end RustMachine

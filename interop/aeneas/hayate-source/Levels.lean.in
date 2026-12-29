@@ -1,0 +1,199 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustPairs (Safe)
+open HayateCallList (effective)
+open HayateDrawPlan (Draw)
+open HayateRustMessages (Note)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open transitions (Cubic coefs Recurrence)
+open HayateRustTreeBytes (Encoded)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {k j limit off : Nat} {u : Sextic}
+    {ms : List Cubic} {rs : List Sextic} {l r : K}
+    {ev : transitions.Entries j} {fit : j < 2^64}
+def cubicCost (n : Nat) := List.replicate n (HayateDrawPlan.scalar "Mult-GKR sumcheck rho")
+
+def layerCost (k : Nat) :=
+  [HayateDrawPlan.scalar "Mult-GKR layer batch alpha"] ++ (cubicCost k ++ [HayateDrawPlan.mu])
+
+def cubicLog (k off : Nat) (msg : Fin n → Cubic) := HayateRustTreeBytes.array
+  HayateRustTreeBytes.cubic fun j => (HayateGkrMessages.poly k (off+j.val)).encode (coefs (msg j))
+
+theorem cubic_log {msg : Fin n → Cubic}
+    (run : Recurrence treeReader k off ts us (List.ofFn msg) rs l r)
+    (h : During p w x y ts us) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs)) (early : (effective x.inputs).length + n ≤ limit) :
+    Delivery p w x y (cubicCost n) (cubicLog k off msg) (rs.map decode) := by
+  induction n generalizing off rs ts x l with
+  | zero =>
+    rw [List.ofFn_zero] at run
+    cases run with
+    | halt => exact h.empty.delivery
+  | succ n ih =>
+    rw [List.ofFn_succ] at run
+    cases run with
+    | @step _ _ z u _ q _ rho xs _ _ tell ask _ rest =>
+      have post := cubic_sent tell ask
+      obtain ⟨v,a,b⟩ := h.partition post.spent (rec_prefix rest)
+      have one := post.delivered a start before (b.1.trans after) safe (by omega)
+      have len := one.cost.length start before
+      change _ = (effective x.inputs).length + 1 at len
+      have tail := ih rest b (before.trans a.1) (by omega)
+      have log : cubicLog k off msg =
+          HayateRustMessages.publish HayateRustTreeBytes.cubic
+            ((HayateGkrMessages.poly k off).encode (coefs (msg 0))) ::
+            cubicLog k (off+1) (Fin.tail msg) := by
+        simp only [cubicLog,HayateRustTreeBytes.array,List.ofFn_succ,Fin.val_zero,Nat.add_zero,
+          Fin.val_succ,Fin.tail]
+        congr 2
+        funext j
+        rw [show off+(j.val+1) = off+1+j.val by omega]
+      rw [log,cubicCost,List.replicate_succ,List.map_cons]
+      exact one.join tail
+
+theorem layer_log {msg : Fin k → Cubic} {c : HayateProductLayer.Coins k}
+    (run : transitions.Posted treeReader ts us msg ev c) (fit : j < 2^64)
+    (h : During p w x y ts us) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (k+2) ≤ limit) :
+    Delivery p w x y (layerCost k)
+      (HayateRustTreeBytes.level fit (coefs ∘ msg) ev) (HayateRustTree.values c) := by
+  obtain ⟨a,z,t,v,rhos,m,l,r,alpha,rec',sent,draw,eq,values,mu⟩ := run
+  have top := asked alpha
+  have bottom := evaluations_sent sent draw fit
+  obtain ⟨q,left,rem⟩ := h.partition (consumed_coin top)
+    ((rec_prefix rec').join bottom.spent)
+  obtain ⟨u,mid,right⟩ := rem.partition (rec_prefix rec') bottom.spent
+  obtain ⟨_,coin⟩ := left.coin top
+  have first' := coin.charged (name := "Mult-GKR layer batch alpha") start before
+    (rem.1.trans after) safe (by omega)
+  have len := first'.cost.length start before
+  change _ = (effective x.inputs).length + 1 at len
+  have prev := before.trans left.1
+  have sums := cubic_log rec' mid start prev (right.1.trans after) safe (by omega)
+  have len' := sums.cost.length start prev
+  rw [cubicCost,List.length_replicate] at len'
+  have final := bottom.delivered right start (prev.trans mid.1) after safe (by omega)
+  rw [eq] at first'
+  rw [values] at sums
+  rw [mu] at final
+  have post : cubicLog k 0 msg = HayateRustTreeBytes.polys (coefs ∘ msg) := by
+    simp [cubicLog,HayateRustTreeBytes.polys]
+  rw [post] at sums
+  exact first'.join (sums.join final)
+variable {root : transitions.Entries (j+1)} {path : HayateProductTree.Path (j+1) n}
+    {pt : HayateCubic.Point (n+1)} {cur : HayateProductLayer.Claims (j+1)}
+    {history : List (List K)}
+
+theorem tree_log (run : transitions.Tree treeReader ts root us path pt cur history)
+    (fit : j+1 < 2^64)
+    (h : During p w x y ts us) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (HayateDrawPlan.tree n).length ≤ limit) :
+    ∃ script ks, HayateRustTreeBytes.Encoded fit path script ∧
+      Delivery p w x y (HayateDrawPlan.tree n) script ks ∧
+      HayateRustTree.Agrees (HayateProductLayer.products (HayateGkrMessages.pairs root))
+        path pt cur ks := by
+  induction run generalizing y with
+  | @first t a top =>
+    obtain ⟨mu,post,rfl⟩ := top_sent top fit
+    exact ⟨_,_,.first root,post.delivered h start before after safe early,
+      HayateRustTree.top _ rfl⟩
+  | @more k s t path r v past msg child c prev sent check ih =>
+    obtain ⟨z,left,right⟩ := h.partition (tree_prefix prev fit) (level_prefix sent fit)
+    rw [HayateDrawPlan.tree] at early
+    change (effective x.inputs).length +
+      (HayateDrawPlan.tree k ++ layerCost (k+1)).length ≤ limit at early
+    have len : (layerCost (k+1)).length = k+1+2 := by simp [layerCost,cubicCost]
+    rw [List.length_append,len] at early
+    obtain ⟨ms,ks,emitted,cost,agree⟩ := ih left (right.1.trans after) (by omega)
+    have lvl := layer_log sent fit right start (before.trans left.1) after safe
+      (by rw [cost.cost.length start before];omega)
+    exact ⟨_,_,.next child (coefs ∘ msg) emitted,cost.join lvl,agree.step check⟩
+
+def AsPairs (top : Slice tuples.Pair) (root : transitions.Entries j) :=
+  top.val.map transitions.separate = List.ofFn root
+
+theorem product_target {I : Type} {tasks : Fin j → HayateGrand.Job I n}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {cs : HayateGrand.Coins j}
+    (seen : AsPairs top ev)
+    (h : ∀ i, BothProducts top coins (tasks i) i.val (cs i)) :
+    HayateProductLayer.products (HayateGkrMessages.pairs ev) = HayateGrand.target tasks cs := by
+  funext i
+  obtain ⟨q,x,y,_,_,loc,e,eq,_⟩ := h i
+  have he : transitions.separate q = ev i := transitions.get seen loc i.isLt
+  rw [HayateProductLayer.products,HayateGkrMessages.pairs,← he,transitions.separate,e]
+  exact eq
+
+theorem prompts_eq (j : Nat) : requestNotes 0 j = HayateRustTreeBytes.prompts 0 j := rfl
+
+theorem pair_cost (j : Nat) : (HayateDrawPlan.copies tupleBill j).length = 2*j := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [HayateDrawPlan.copies,List.length_append,ih]
+    change 2+2*j = _
+    omega
+
+#print axioms cubic_log
+#print axioms layer_log
+#print axioms tree_log
+#print axioms product_target
+#print axioms prompts_eq
+#print axioms pair_cost
+end
+end RustMachine

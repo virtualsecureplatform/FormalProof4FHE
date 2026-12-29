@@ -1,0 +1,238 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirTableSlots (Tables count slot)
+open HayateRustGroups (Packed Prefix)
+open HayateRustOrdinary (initialPlan columnsSlot proofsSlot)
+
+variable {cache : Cache} {par proof : V α} {t : Entries α} {u z' : State S}
+  {ps : List (V α)}
+
+theorem pack_invocation
+    (h : Chain (Child library model (fx codec id p w) (whir b) a r t)
+      (initialPlan b) x y) :
+    ∃ c, c.arg 0 = (a.arg 4).get 0 ∧ c.arg 1 = (a.arg 4).get 1 ∧
+      c.arg 2 = (a.arg 4).get 2 ∧ r 1 = c.out ∧ PackImpl c := by
+  have child : ∃ u v, Child library model (fx codec id p w) (whir b) a r t 1 u v := by
+    cases b
+    · obtain ⟨_,_,tail⟩ := h.next
+      obtain ⟨_,run,_⟩ := tail.next
+      exact ⟨_,_,run⟩
+    · obtain ⟨_,_,tail⟩ := h.next
+      obtain ⟨_,run,_⟩ := tail.next
+      exact ⟨_,_,run⟩
+  obtain ⟨u,v,c,_,⟨out,_,args⟩,call⟩ := child
+  have run : Run library model (fx codec id p w) (.foreign grouping) c u v := by
+    cases b <;> exact call
+  obtain ⟨_,ts,_,pass⟩ := (HayateRustOrdinary.leaf run).1
+  have impl : PackImpl c ∧ ts = [] := pass
+  cases b <;> exact ⟨c,args.1,args.2.1,args.2.2.1,out,impl.1⟩
+
+structure Grouping (b : Bool) (a : C α) (r : Local (Item α))
+    (rs : Slice Digest) (is ns : Slice U32) (gs : Packed) : Prop where
+  count : rs.val.length = (a.arg 2).len
+  nonempty : 0 < rs.val.length
+  slots : is.val.length = rs.val.length
+  sizes : ns.val.length = rs.val.length
+  roots_eq : (a.arg 4).get 0 = roots rs.val
+  slot_eq : (a.arg 4).get 1 = words (is.val.map UScalar.val)
+  count_eq : (a.arg 4).get 2 = words (ns.val.map UScalar.val)
+  resolved : r 1 = packed gs
+  paths : ((a.arg 4).get (proofsSlot b)).len = gs.length
+  prefix_valid : ∀ t : Tables rs.val.length, (∀ i, t.desc i = group.descriptor rs is ns i.val) →
+    ∃ rem, Prefix t rs.val.length rem gs
+
+theorem WhirAt.grouping
+    (h : WhirAt model (fx codec id p w) p w first last cache prof b par proof a r t ps x u z' y) :
+    ∃ rs is ns gs, Grouping b a r rs is ns gs := by
+  obtain ⟨_,e0,e1,e2,e3,cp,rs,is,ns,gs,h0,h1,h2,h3,pass⟩ := pack_invocation h.initial
+  have eq := e0.symm.trans h0
+  have roots := h.sizes.roots
+  rw [eq] at roots
+  have len : rs.val.length = (a.arg 2).len := by
+    simpa [RustMachine.roots,Value.len] using roots
+  have slot := e1.symm.trans h1
+  have size := e2.symm.trans h2
+  have out := e3.trans h3
+  refine ⟨_,_,_,_,len,?_,?_,?_,eq,slot,size,out,?_,?_⟩
+  · exact len.symm ▸ Nat.pos_of_ne_zero h.sizes.nonempty
+  · rw [len,← h.sizes.groups,slot]
+    simp [words,Value.len]
+  · rw [len,← h.sizes.members,size]
+    simp [words,Value.len]
+  · rw [h.sizes.branches,out]
+    simp [packed,Value.len]
+  · exact fun tab desc => (packing.source tab desc pass).2.2
+theorem row_invocation
+    (h : Chain (Child library model (fx codec id p w) (whir true) a r t)
+      (initialPlan true) x y) :
+    ∃ c, c.arg 0 = a.arg 3 ∧ c.arg 1 = (a.arg 4).get 3 ∧
+      c.arg 2 = (a.arg 4).get 4 ∧ c.arg 3 = (a.arg 0).get 2 ∧
+      r 34 = c.out ∧ LayoutImpl c := by
+  obtain ⟨u,⟨c,_,⟨out,_,args⟩,call⟩,_⟩ := h.next
+  have run : Run library model (fx codec id p w) (.foreign rowMethod) c x u := call
+  obtain ⟨_,ts,_,pass⟩ := (HayateRustOrdinary.leaf run).1
+  have impl : LayoutImpl c ∧ ts = [] := pass
+  exact ⟨c,args.1,args.2.1,args.2.2.1,args.2.2.2.1,out,impl.1⟩
+
+structure RowLayout (a : C α) (r : Local (Item α))
+    (cs d s : heights.Claims Sextic) (hs off : heights.Sizes) (total : Usize) : Prop where
+  claims : a.arg 3 = rows cs
+  first : (a.arg 4).get 3 = rows d
+  second : (a.arg 4).get 4 = rows s
+  result : r 34 = layoutValue hs off total
+  count : cs.val.length = (a.arg 2).len
+  sizes : heights.Valid cs d s ((a.arg 0).get 2).num hs off total.val cs.val.length
+  first_exact : heights.values hs = heights.sizes d
+  second_exact : heights.values hs = heights.sizes s
+
+theorem WhirAt.heights
+    (h : WhirAt model (fx codec id p w) p w first last cache prof true par proof a r t ps x u z' y) :
+    ∃ cs d s hs off total, RowLayout a r cs d s hs off total := by
+  obtain ⟨_,e0,e1,e2,e3,e4,cs,d,s,cap,hs,off,total,c0,c1,c2,c3,c4,pass⟩ :=
+    row_invocation h.initial
+  have good := heights.source pass
+  have claims := e0.symm.trans c0
+  have len := h.sizes.claims
+  rw [claims] at len
+  have eq : cs.val.length = (a.arg 2).len := by simpa [rows,Value.len] using len
+  have one := e1.symm.trans c1
+  have two := e2.symm.trans c2
+  obtain ⟨dl,sl,_⟩ := h.sizes.deep rfl
+  rw [one] at dl
+  rw [two] at sl
+  refine ⟨_,_,_,_,_,_,claims,one,two,e4.trans c4,eq,?_,?_,?_⟩
+  · rw [e3.symm.trans c3]; exact good
+  · rw [good.deep_eq,List.take_of_length_le]
+    simpa [heights.sizes,eq,rows,Value.len] using le_of_eq dl
+  · rw [good.second_eq,List.take_of_length_le]
+    simpa [heights.sizes,eq,rows,Value.len] using le_of_eq sl
+def tableHeight (b : Bool) (a : C α) (i : Nat) :=
+  if b then ((a.arg 3).get i).len else 1
+
+def upper (b : Bool) (a : C α) :=
+  if b then ((a.arg 0).get 2).num else 1
+
+variable {cs d s : heights.Claims Sextic} {hs off : heights.Sizes} {total : Usize}
+
+theorem RowLayout.at_row (h : RowLayout a r cs d s hs off total) (i : Nat)
+    (lt : i < (a.arg 2).len) :
+    (heights.values hs)[i]? = some (tableHeight true a i) := by
+  have lt' := lt.trans_eq h.count.symm
+  rw [tableHeight,h.claims,h.sizes.claims_eq,List.take_of_length_le (by simp [heights.sizes])]
+  simp [heights.sizes,rows,Value.get,scalars,Value.len,lt']
+
+theorem WhirAt.physical
+    (h : WhirAt model (fx codec id p w) p w first last cache prof b par proof a r t ps x u z' y)
+    (i : Nat) (lt : i < (a.arg 2).len) :
+    0 < tableHeight b a i ∧ tableHeight b a i ≤ upper b a := by
+  cases b
+  · exact ⟨Nat.zero_lt_one,le_refl _⟩
+  obtain ⟨_,_,_,_,_,_,layout⟩ := h.heights
+  exact layout.sizes.small _ (List.mem_iff_getElem?.mpr ⟨_,layout.at_row i lt⟩)
+
+variable {rs : Slice Digest} {is ns : Slice U32} {gs : Packed}
+
+def tables (b : Bool) (a : C α) (rs : Slice Digest) (is ns : Slice U32)
+    (ctx : Digest) (commit : Fin rs.val.length → Digest) : Tables rs.val.length :=
+  ⟨ctx,fun i => tableHeight b a i.val,commit,fun i => group.descriptor rs is ns i.val⟩
+
+theorem WhirAt.resolved
+    (h : WhirAt model (fx codec id p w) p w first last cache prof b par proof a r t ps x u z' y)
+    (g : Grouping b a r rs is ns gs) (ctx : Digest) (commit : Fin rs.val.length → Digest) :
+    packing.Resolved (tables b a rs is ns ctx commit) (upper b a) gs := by
+  obtain ⟨_,p⟩ := g.prefix_valid (tables b a rs is ns ctx commit) (fun _ => rfl)
+  have ok := p.valid (cap := upper b a) g.nonempty
+    (fun i => h.physical i.val (i.isLt.trans_eq g.count))
+  exact ⟨ok,p.size,p.packed ok⟩
+open HayateRustRounds (publicParams)
+
+def WithGroups (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (b : Bool) (par proof : V α) :=
+  ∃ cfg bundle globals a r t ps x u v y rs is ns gs,
+    WhirAt (source cfg bundle w globals) (fx (whirWire codec) id p w)
+      p w first last cache prof b par proof a r t ps x u v y ∧
+    Grouping b a r rs is ns gs ∧
+    ∀ ctx commit, packing.Resolved (tables b a rs is ns ctx commit) (upper b a) gs
+
+theorem WhirReads.groups
+    (h : WhirReads codec id p w first last cache prof b par proof) :
+    WithGroups codec id p w first last cache prof b par proof := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,run⟩ := h
+  obtain ⟨_,_,_,_,g⟩ := run.grouping
+  exact ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,run,g,run.resolved g⟩
+
+variable {surface : Surface} {setup : V α} {stmt : Public surface}
+    {submitted : Proof α surface} {inner : C α} {m : Nat} {app : Slice U8}
+    {init : S}
+
+theorem Verified.groups
+    (h : Verified (whirWire codec) p w app id init first last cfg bundle globals
+      surface setup stmt submitted inner)
+    (schedule : PublicSchedule prof bundle) (fit : Within m last.inputs) :
+    let cache := RustCommands.cache m p w app id init last.clock
+    ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+      WithGroups codec id p w first last cache prof true (publicParams true v) (main surface submitted) ∧
+      WithGroups codec id p w first last cache prof false (publicParams false z) (key surface submitted) := by
+  obtain ⟨v,z,hv,hz,rot,sw⟩ := h.publications schedule fit
+  exact ⟨v,z,hv,hz,rot.groups,sw.groups⟩
+
+#print axioms RustMachine.pack_invocation
+#print axioms RustMachine.WhirAt.grouping
+#print axioms RustMachine.row_invocation
+#print axioms RustMachine.WhirAt.heights
+#print axioms RustMachine.RowLayout.at_row
+#print axioms RustMachine.WhirAt.physical
+#print axioms RustMachine.WhirAt.resolved
+#print axioms RustMachine.WhirReads.groups
+#print axioms RustMachine.Verified.groups
+end
+end RustMachine

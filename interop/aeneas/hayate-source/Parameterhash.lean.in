@@ -1,0 +1,250 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustFlow (Accepts Follows)
+open HayateRustParameters (matrixHash ordinaryHash liftedHash ordinaryTuple liftedTuple)
+open HayateCallList (Logged)
+open InputIndexedOracle (block)
+
+variable {ops : Effects (Item α) (State S)} {es : List (Line (Item α) (State S))}
+    {u t : State S} {f : Body} {cache : Cache}
+
+def MeasuredSteps (ops : Effects (Item α) (State S)) (p : S → Op S) (w : World) :=
+  ∀ {name c x y}, ops.leaf name c x y → Steps p w x y
+
+structure FrameRun (model : M α) (ops : Effects (Item α) (State S)) (p : S → Op S)
+    (w : World) (i : Nat) (c : C α) (x y : State S) (r : Local (Item α))
+    (es : List (Line (Item α) (State S))) : Prop where
+  states : ops.region (library i) c x y es
+  record : Record library model i c r (es.map forget)
+  inside : ∀ e ∈ es, Steps p w x e.data.start ∧ Steps p w e.data.stop y ∧
+    Run library model ops ((library i).sites e.letter).target e.data.call e.data.start e.data.stop
+theorem framed_run (steps : MeasuredSteps ops p w)
+    (run : Run library model ops (.body i) c x y) :
+    ∃ r es, FrameRun model ops p w i c x y r es := by
+  cases run with
+  | @frame i c x y r es _ states path seq args sub =>
+    obtain ⟨s,h⟩ := path
+    have active : Accepts ((library i).active model c r) (es.map forget) := ⟨s,erase h⟩
+    have order := (library i).certified
+      (accepts_widen (fun _ h => (List.mem_filter.mp h).1) active)
+    have accepted (e) (he : e ∈ es) := sub e he
+      (order.passed (forget e) (List.mem_map_of_mem he))
+    have all := fun e he => (accepted e he).fold (fun _ => .refl) Steps.trans (fun _ lf => steps lf)
+    refine ⟨r,es,states,⟨active,order,?_,?_⟩,?_⟩
+    · intro l a ha
+      obtain ⟨⟨_,_,_⟩,hw,eq⟩ := List.mem_map.mp ha
+      cases eq
+      exact args _ hw rfl
+    · intro l a ha
+      obtain ⟨⟨_,_,_⟩,hw,eq⟩ := List.mem_map.mp ha
+      cases eq
+      exact (sub _ hw rfl).returns
+    · intro e he
+      obtain ⟨pre,post⟩ := seq.split (fun _ => .refl) Steps.trans all e he
+      exact ⟨pre,post,accepted e he⟩
+
+theorem FrameRun.callback {a : C α}
+    (frame : FrameRun model ops p w i c x y r es)
+    (mem : child (library i) es name a) :
+    ∃ j u t, ((library i).sites j).target.method library = name ∧
+      Bound model c r ((library i).sites j) j a ∧ Steps p w x u ∧ Steps p w t y ∧
+      Run library model ops ((library i).sites j).target a u t := by
+  obtain ⟨e,he,eq,rfl⟩ := mem
+  obtain ⟨pre,post,sub⟩ := frame.inside e he
+  exact ⟨e.letter,_,_,eq,(frame.record.each (forget e) (List.mem_map_of_mem he)).2.1,
+    pre,post,sub⟩
+
+theorem fx_steps : MeasuredSteps (fx codec id p w) p w := fun h => h.1.1
+theorem ParameterIo.reset {matrix : Bool} {enc : V α → Input} {calls : Args α}
+    {s : fixed.Serialize (V α)} (h : ParameterIo matrix s c calls) (codec : fixed.Codec enc s) :
+    ∃ d, resetValue calls (enc (c.arg 0)) d := by
+  obtain ⟨d,ok⟩ := h
+  have read : readParameter calls (enc (c.arg 0)) = Result.ok d := by
+    cases matrix
+    · exact fixed.source codec ok
+    · exact fixed.matrix_source codec ok
+  unfold readParameter at read
+  split at read
+  · assumption
+  · cases read
+inductive ParameterFormat where
+  | matrix | standard | raised
+
+def digestId : ParameterFormat → Nat
+  | .matrix => matrixDigest.id
+  | .standard => plainDigest.id
+  | .raised => liftDigest.id
+
+def parameterInput : ParameterFormat → V α → Input
+  | .matrix => matrixHash
+  | .standard => ordinaryHash
+  | .raised => liftedHash
+
+def parameterSerde : ParameterFormat → fixed.Serialize (V α)
+  | .matrix => Binary.serde Binary.matrix
+  | .standard => Binary.serde Binary.ordinary
+  | .raised => Binary.serde Binary.lifted
+
+theorem parameter_codec (fmt : ParameterFormat) :
+    fixed.Codec (parameterInput (α := α) fmt) (parameterSerde fmt) := by
+  cases fmt
+  · exact Binary.matrix_codec
+  · exact Binary.ordinary_codec
+  · exact Binary.lifted_codec
+
+def heapOnly : ParameterFormat → Bool
+  | .matrix => true
+  | _ => false
+
+variable {fmt : ParameterFormat}
+
+theorem digest_reset (frames : FrameRun model (fx codec id p w) p w (digestId fmt) c x y r es) :
+    ∃ d, resetValue (child (library (digestId fmt)) es) (parameterInput fmt (c.arg 0)) d := by
+  have rules := frames.states.2.2.1
+  have check : ParameterIo (heapOnly fmt) (parameterSerde fmt) c
+      (child (library (digestId fmt)) es) := by
+    cases fmt
+    · exact rules.matrix rfl
+    · exact rules.ordinary rfl
+    · exact rules.raised rfl
+  exact check.reset (parameter_codec fmt)
+
+theorem digest_slot {j : Nat}
+    (eq : ((library (digestId fmt)).sites j).target.method library = resetHash) : j = 3 := by
+  cases fmt <;> rcases j with _ | _ | _ | _ | _ | _ | k <;>
+    first | rfl | contradiction | exact False.elim ((by decide : "" ≠ resetHash) eq)
+
+theorem digest_return (h : Record library model (digestId fmt) c r (es.map forget)) :
+    c.out = r 3 := by
+  cases fmt
+  · obtain ⟨j,hj,a,ha⟩ := present h.order ⟨[1,2,3],[4]⟩ (by decide)
+    cases List.mem_singleton.mp hj
+    exact (h.args _ _ ha).2.2.1
+  · obtain ⟨j,hj,a,ha⟩ := present h.order ⟨[1,2,3,4],[5]⟩ (by decide)
+    cases List.mem_singleton.mp hj
+    exact (h.args _ _ ha).2.2.1
+  · obtain ⟨j,hj,a,ha⟩ := present h.order ⟨[1,2,3,4],[5]⟩ (by decide)
+    cases List.mem_singleton.mp hj
+    exact (h.args _ _ ha).2.2.1
+structure InBook (w : World) (cache : Cache) (out : V α) (input : Input) : Prop where
+  value : out = dig (block w input 0 64)
+  cached : cache input = some (block w input 0 64)
+
+theorem reset_book (run : Run library model (fx codec id p w) (.foreign resetHash) c x y)
+    (eq : c.arg 0 = octets addr)
+    (after : Steps p w y last) (log : Logged w cache last.inputs) :
+    InBook w cache c.out addr := by
+  obtain ⟨steps,ts,trace,call⟩ := (HayateRustOrdinary.leaf run).1
+  change ∃ a d, c.arg 0 = octets a ∧ c.out = dig d ∧ ts = [.hash a (List.ofFn d)] at call
+  obtain ⟨a,d,arg,ret,rfl⟩ := call
+  cases octets_injective (eq.symm.trans arg)
+  obtain ⟨_,event,record⟩ := steps.traced trace
+  obtain ⟨_,rfl,no,bytes⟩ := event.hash
+  obtain ⟨xs,_,_,stop,_⟩ := after.segment
+  refine ⟨ret.trans (congrArg dig (List.ofFn_injective bytes)),log _ ?_ no⟩
+  rw [stop,record]
+  exact List.mem_append.mpr (.inl (List.mem_append.mpr (.inr (List.mem_singleton_self _))))
+
+theorem digest_book (run : Run library model (fx codec id p w) (.body (digestId fmt)) c x y)
+    (after : Steps p w y last) (log : Logged w cache last.inputs) :
+    InBook w cache c.out (parameterInput fmt (c.arg 0)) := by
+  obtain ⟨r,es,frame⟩ := framed_run fx_steps run
+  obtain ⟨_,a,mem,arg,_⟩ := digest_reset frame
+  obtain ⟨j,_,_,eq,bind,_,tail,sub⟩ := frame.callback mem
+  cases digest_slot eq
+  have ret : r 3 = a.out := by cases fmt <;> exact bind.1
+  rw [digest_return frame.record, ret]
+  cases fmt <;> exact reset_book sub arg (tail.trans after) log
+def contextFn : ParameterFormat → Nat
+  | .matrix => matrixContext.id
+  | .standard => plainContext.id
+  | .raised => liftContext.id
+
+def digestArg : ParameterFormat → V α → V α
+  | .matrix => fun x => x
+  | .standard => ordinaryTuple
+  | .raised => liftedTuple
+
+theorem context_book (run : Run library model (fx codec id p w) (.body (contextFn fmt)) c x y)
+    (after : Steps p w y last) (log : Logged w cache last.inputs) :
+    InBook w cache c.out (parameterInput fmt (digestArg fmt (c.arg 0))) := by
+  obtain ⟨r,ts,record,order⟩ := HayateRustChain.decompose run
+  have ctrl := accepts_widen (fun _ h => (List.mem_filter.mp h).1) record.control
+  have path : Follows [⟨[],[1]⟩,⟨[],[2]⟩] ts := by
+    cases fmt
+    · exact matrixContext.order ctrl
+    · exact plainContext.order ctrl
+    · exact liftContext.order ctrl
+  obtain ⟨mid,⟨a,_,arg,sub⟩,tail⟩ := (order _ path).next
+  obtain ⟨_,⟨_,_,ret,step⟩,done⟩ := tail.next
+  have forward : a.arg 0 = digestArg fmt (c.arg 0) := by cases fmt <;> exact arg.2.2.1
+  have result : c.out = a.out := by cases fmt <;> exact Eq.trans ret.2.2.1 arg.1
+  have call : Run library model (fx codec id p w) (.body (digestId fmt)) a x mid := by
+    cases fmt <;> exact sub
+  rw [← done.done] at after
+  rw [result, ← forward]
+  exact digest_book call ((progress step).trans after) log
+
+#print axioms framed_run
+#print axioms FrameRun.callback
+#print axioms fx_steps
+#print axioms ParameterIo.reset
+#print axioms digest_reset
+#print axioms digest_slot
+#print axioms digest_return
+#print axioms reset_book
+#print axioms digest_book
+#print axioms context_book
+
+#print axioms parameter_codec
+end
+end RustMachine
