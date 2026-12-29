@@ -3016,6 +3016,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPhaseFormSecurity
 import FormalProof4FHE.LWE.GSWOneCircularChosenCorrectionConcentration
 import FormalProof4FHE.LWE.GSWOneCircularChosenCorrectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularChosenCorrectionSelection
+import FormalProof4FHE.LWE.GSWOneCircularPhaseContinuityResponse
+import FormalProof4FHE.LWE.GSWOneCircularPhaseContinuitySecurity
+import FormalProof4FHE.LWE.GSWOneCircularPhaseContinuityStability
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21192,6 +21195,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.selected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.choice
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.work
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

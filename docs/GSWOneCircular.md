@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Noiseless quadratic corrections from the ordinary samples](#noiseless-quadratic-corrections-from-the-ordinary-samples)
+removes the error inside a quadratic correction built
+from the ordinary masks with sample-dependent coefficients.
+
 [Choosing a correction after reading the ordinary samples](#choosing-a-correction-after-reading-the-ordinary-samples)
 allows polynomial circuits to choose corrections from
 ordinary LWE inputs and compares individual acceptance scores.
@@ -21065,6 +21069,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Noiseless quadratic corrections from the ordinary samples
+
+[PhaseContinuity.stable](../FormalProof4FHE/LWE/GSWOneCircularPhaseContinuityStability.lean)
+holds for every fixed secret s and observer D, even
+without a gate bound. Let K(s,v) be the conditional
+score of D. Changing v by up to 2ʲ in every coordinate
+in centered magnitude changes K by at most the
+compiler's flooding loss at 2^cutoff, negligible at
+j = atRoot k. This estimate applies simultaneously
+to all coordinates and requires no independence.
+
+Take the ordinary batch Y = (A,b) with b = Aᵀs + e,
+r = d.choose 2 columns and narrow errors at j. Choose
+a correction table U and a d by r matrix R_c for
+each column c. The entries of R_c have polynomially
+bounded centered magnitude. U and all R_c may depend
+on the whole batch Y via polynomial circuits.
+[The quadratic identity](../FormalProof4FHE/LWE/GSWOneCircularPhaseContinuityResponse.lean)
+and [the security bound](../FormalProof4FHE/LWE/GSWOneCircularPhaseContinuitySecurity.lean)
+apply to the exact phases
+
+    v_c = U.body_c − sᵀ U.mask_c − sᵀ R_c Aᵀ s.
+
+In the simulator, add R_c b to U.mask_c. With each
+coefficient bounded by L, the resulting phase error is
+at most d r L times the narrow error bound. This is
+eventually at most 2ʲ. The error can be removed here
+even if the coefficients were computed on the same
+noisy input.
+
+Under binary LWE, `PhaseContinuity.menu` bounds the
+expected absolute deviation of K(s,v) from the uniform
+stored score by a negligible function. The selection
+of a polynomial list entry can depend arbitrarily on
+the secret and the entire error and mask tape.
+For the fresh key the needed phase at i < l is
+−H sᵢsₗ. The theorem neither assumes nor provides
+a way to match this particular score.
 
 ### Choosing a correction after reading the ordinary samples
 
