@@ -1,0 +1,187 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+abbrev Group := Digest × Vec Usize
+abbrev Path := tablescan.MerkleMultiProof Digest
+
+def group (g : Group) := Datum.tuple [digest g.1,vec word g.2]
+def path (q : Path) := Datum.data 92 none [vec digest q.aux_hashes]
+
+theorem group_inj : Function.Injective group := by
+  rintro ⟨x,y⟩ ⟨a,b⟩ eq
+  obtain ⟨hx,hy⟩ := List.cons.inj (Datum.tuple.inj eq)
+  exact Prod.ext (digest_inj hx) (vec_inj word_inj (List.cons.inj hy).1)
+
+theorem path_inj : Function.Injective path := by
+  rintro ⟨x⟩ ⟨y⟩ h
+  have same := vec_inj (f := digest) (fun _ _ => digest_inj) (List.cons.inj
+    (Datum.data.inj h).2.2).1
+  cases same
+  rfl
+
+def Fixed (f : A → Datum) := ∀ x, value push (f x) = f x
+
+theorem fixed_word : Fixed word := fun _ => rfl
+
+theorem fixed_field : Fixed field := fun _ => rfl
+
+theorem fixed_digest : Fixed digest :=
+  HayateRustUllbcDigestReturns.relocated push
+
+theorem Fixed.vec (ok : Fixed f) : Fixed (Tables.vec f) := by
+  intro v
+  simp only [Tables.vec,value,map_eq,List.map_map,Function.comp_def,show ∀ x, value push (f x) = f x from ok]
+
+theorem Fixed.array (ok : Fixed f) : Fixed (Tables.array f) := by
+  intro v
+  simp only [Tables.array,value,map_eq,List.map_map,Function.comp_def,show ∀ x, value push (f x) = f x from ok]
+
+theorem fixed_group : Fixed group := by
+  intro g
+  change Datum.tuple [value push (digest g.1),value push (vec word g.2)] = _
+  rw [fixed_digest g.1,fixed_word.vec g.2]
+  rfl
+
+theorem fixed_path : Fixed path := by
+  intro q
+  change Datum.data 92 none [value push (vec digest q.aux_hashes)] = _
+  rw [fixed_digest.vec q.aux_hashes]
+  rfl
+theorem shifted (fixed : Fixed f) (im : Mirror base after)
+    (get : addr.load base = some (f z)) :
+    (address push addr).load after = some (f z) := by
+  rw [im.load,get,Option.map_some,fixed z]
+
+theorem shifted_slice (fixed : Fixed f) (im : Mirror base after)
+    (get : (Address.slice addr len).load base = some (array f xs)) :
+    (Address.slice (address push addr) len).load after = some (array f xs) :=
+  shifted fixed.array im get
+
+/-- All four borrowed table slices, the two digest references and
+    the query slice are read from the caller's storage. -/
+structure Data where
+  table : tablescan.Data
+  ids : Slice Usize
+  depth : Usize
+  width : Usize
+
+structure Stored (b : Heap) (l : Layout) (data : Data) : Prop where
+  header : l.Loaded b
+  ext : l.extension.load b = some (digest data.table.extension_context)
+  context : l.context.load b = some (digest data.table.context)
+  groups : (Address.slice l.groups l.ng).load b = some (array group data.table.groups)
+  columns : (Address.slice l.columns l.nc).load b = some (array (vec (vec field)) data.table.columns)
+  paths : (Address.slice l.paths l.np).load b = some (array path data.table.paths)
+  heights : (Address.slice l.heights l.nh).load b = some (array word data.table.heights)
+  queries : (Address.slice l.queries l.nq).load b = some (array word data.ids)
+  lifted : l.mode = data.table.lifted.toNat
+  bits : l.depth = data.depth.val
+  size : l.width = data.width.val
+
+variable {data : Data}
+
+theorem Stored.shift (ok : Stored base l data) (im : Mirror base after) :
+    Stored after l.shift data :=
+  ⟨l.relocated im ok.header,shifted fixed_digest im ok.ext,
+    shifted fixed_digest im ok.context,shifted_slice fixed_group im ok.groups,
+    shifted_slice fixed_field.vec.vec im ok.columns,shifted_slice fixed_path im ok.paths,
+    shifted_slice fixed_word im ok.heights,shifted_slice fixed_word im ok.queries,
+    ok.lifted,ok.bits,ok.size⟩
+theorem Stored.bounds (ok : Stored base l data) :
+    l.ng < 2^64 ∧ l.nc < 2^64 ∧ l.np < 2^64 ∧ l.nh < 2^64 ∧ l.nq < 2^64 := by
+  rw [← length ok.groups,← length ok.columns,← length ok.paths,
+    ← length ok.heights,← length ok.queries]
+  exact ⟨fits _,fits _,fits _,fits _,fits _⟩
+
+theorem Stored.parent (ok : Stored base l data) :
+    HayateRustUllbcTableInput.Input base l.params data.table.groups.val.length := by
+  rw [length ok.groups]
+  exact HayateRustUllbcTableWorkers.input ok.header
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.group_inj
+#print axioms Native.StackRun.Tables.path_inj
+#print axioms Native.StackRun.Tables.fixed_word
+#print axioms Native.StackRun.Tables.fixed_field
+#print axioms Native.StackRun.Tables.fixed_digest
+#print axioms Native.StackRun.Tables.Fixed.vec
+#print axioms Native.StackRun.Tables.Fixed.array
+#print axioms Native.StackRun.Tables.fixed_group
+#print axioms Native.StackRun.Tables.fixed_path
+#print axioms Native.StackRun.Tables.shifted
+#print axioms Native.StackRun.Tables.shifted_slice
+#print axioms Native.StackRun.Tables.Stored.shift
+#print axioms Native.StackRun.Tables.Stored.bounds
+#print axioms Native.StackRun.Tables.Stored.parent
+end
+end RustMachine

@@ -1,0 +1,143 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+theorem at_index (lt : ix.val < xs.val.length) :
+    ∃ v, Slice.index_usize xs ix = ok v := by
+  refine ⟨xs.val[ix.val],?_⟩
+  change (match xs.val[ix.val]? with
+    | none => fail Error.arrayOutOfBounds | some y => ok y) = ok _
+  rw [List.getElem?_eq_getElem lt]
+
+theorem element (seen : (Address.slice addr len).load base = some (array f xs))
+    (found : Slice.index_usize xs ix = ok z)
+    (present : (f z).present = some (f z)) :
+    (Address.element (.slice addr len) ix.val).load base = some (f z) := by
+  rw [Address.load,seen]
+  simp only [array,Datum.elements,Option.bind_eq_bind,Option.bind_some,
+    List.getElem?_map,HayateExtract.indexed found,Option.map_some,present]
+
+structure Selection (data : Data) (k : Nat) (ix : Usize) (root : Digest)
+    (members : Vec Usize) (proof : Path) : Prop where
+  pos : ix.val = k
+  group : Slice.index_usize data.table.groups ix = ok (root,members)
+  path : Slice.index_usize data.table.paths ix = ok proof
+theorem Stored.choose (ok : Stored base l data) (g : k < l.ng) (p : k < l.np) :
+    ∃ ix root members proof, Selection data k ix root members proof := by
+  rw [← length ok.groups] at g
+  rw [← length ok.paths] at p
+  have bound := data.table.groups.len.hmax
+  rw [Slice.len,Usize.ofNatCore_val_eq] at bound
+  let ix := Usize.ofNatCore k (Nat.lt_trans g bound)
+  have eq : ix.val = k := Usize.ofNatCore_val_eq _
+  obtain ⟨⟨r,m⟩,picked⟩ := at_index (xs := data.table.groups) (ix := ix) (by rwa [eq])
+  obtain ⟨proof,hit⟩ := at_index (xs := data.table.paths) (ix := ix) (by rwa [eq])
+  exact ⟨ix,r,m,proof,eq,picked,hit⟩
+
+theorem Stored.elements (ok : Stored base l data)
+    (sel : Selection data k ix root members proof) :
+    (l.root k).load base = some (digest root) ∧
+    (l.members k).load base = some (vec word members) ∧
+    (l.proof k).load base = some (path proof) := by
+  have picked : (l.group k).load base = some (group (root,members)) := by
+    rw [← sel.pos]
+    exact element ok.groups sel.group rfl
+  refine ⟨?_,?_,?_⟩
+  · rw [Layout.root,Address.load,picked]
+    rfl
+  · rw [Layout.members,Address.load,picked]
+    rfl
+  rw [← sel.pos]
+  exact element ok.paths sel.path rfl
+theorem Stored.selection (ok : Stored witness.base witness.layout data)
+    {read : Read} (fit : witness.Fits read) (small : witness.index < 2^64) :
+    ∃ ix root members proof, Selection data witness.index ix root members proof ∧
+      witness.members = members.val.map word ∧ witness.outputs.length = data.ids.val.length ∧
+      HayateRustUllbcLeafSlots.each read witness.outputs := by
+  obtain ⟨_,get,_,g,p,size,each⟩ := fit
+  obtain ⟨ix,root,members,proof,sel⟩ := ok.choose (in_range small g) (in_range small p)
+  have fromGroup := (ok.elements sel).2.1
+  rw [Nat.mod_eq_of_lt ok.bounds.2.2.2.2,← length ok.queries] at size
+  exact ⟨ix,root,members,proof,sel,
+    Datum.vector.inj (Option.some.inj (get.symm.trans fromGroup)),size,each⟩
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.at_index
+#print axioms Native.StackRun.Tables.element
+#print axioms Native.StackRun.Tables.Stored.choose
+#print axioms Native.StackRun.Tables.Stored.elements
+#print axioms Native.StackRun.Tables.Stored.selection
+end
+end RustMachine
