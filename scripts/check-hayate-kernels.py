@@ -3431,6 +3431,9 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.Inside.leaves",
+    "RustMachine.Native.StackRun.Interpretation.leaves",
+    "RustMachine.Native.StackRun.replay_leaves",
     "RustMachine.Native.StackRun.Inside.digest",
     "RustMachine.Native.StackRun.Interpretation.digest",
     "RustMachine.Native.StackRun.replay_digest",

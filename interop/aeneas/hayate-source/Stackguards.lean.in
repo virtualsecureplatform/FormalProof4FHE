@@ -332,6 +332,24 @@ theorem Inside.digest
     exact (Option.some.inj writes).symm
   exact HayateRustUllbcDigestReceiver.receiver
     (HayateRustUllbcDigestReturns.family sel).1 step.returned.frame
+theorem Inside.leaves
+    (step : Inside system w id fuel depth i tableLeaves.id x₀ heap ph oper after req inv
+      n₀ lastHeap changed answer)
+    (top : i < count)
+    (spot : Monitor system w id fuel depth i mark x₀ k heap ph (.invoke ref d .result worker)
+      post s left acc)
+    (body : target i ref = .body tableLeaves.id) (c : C α) (meaning : Interpretation α G) :
+    ∃ ds : List Digest, meaning.output tableLeaves.id c lastHeap (roots ds) ∧
+      answer = ⟨HayateRustUllbcLeafSlots.result ds,[]⟩ ∧ ds.length < 2^64 ∧
+      (∀ z ∈ ds, ∃ msg, z = HayateOracleSetup.hash w msg) ∧
+      changed = after ∧ x₀.step.state = x₀.state := by
+  have ok : HayateRustUllbcExit.success answer.value = true := (step.accepted top spot body).2
+  obtain ⟨ds,out,eq,len,each⟩ := HayateRustUllbcLeafReturns.returned
+    (read := system.readHash w) (eval := Tables.eval) system.safe
+    (by intro _ _ _ _ ran; exact Tables.no_changes ran) step.returned.frame ok
+  refine ⟨ds,meaning.leaves.mpr ⟨_,out,rfl,len⟩,eq,len,each,?_,?_⟩
+  · exact HayateRustUllbcPathResult.unchanged (.inr (.inl rfl)) step.returned
+  exact HayateRustUllbcDigestReceiver.receiver (by decide +kernel) step.returned.frame
 end StackRun
 end Native
 
@@ -346,5 +364,7 @@ end Native
 #print axioms Native.StackRun.Inside.merkle
 
 #print axioms Native.StackRun.Inside.digest
+
+#print axioms Native.StackRun.Inside.leaves
 end
 end RustMachine

@@ -287,6 +287,22 @@ theorem replay_digest (sel : i ∈ HayateRustUllbcDigestReturns.methods)
   rw [observeDigest,last]
   exact (HayateRustUllbcDigestReturns.exported (z := d) sel read).symm
 
+def LeafOutput (post : Heap) (val : V α) : Prop :=
+  ∃ ds : List Digest, post (.localSlot 0) = HayateRustUllbcLeafSlots.result ds ∧
+    val = roots ds ∧ ds.length < 2^64
+
+def observeLeaves (seen : List (V α)) : Option Reply := do
+  let ds ← Runtime.Packets.read roots (← seen.getLast?)
+  return ⟨HayateRustUllbcLeafSlots.result ds,[]⟩
+
+theorem replay_leaves (seen : List (V α)) (ok : LeafOutput post val) :
+    observeLeaves (seen ++ [val]) =
+      HayateRustUllbcWriteback.reply tableLeaves.id heap values post := by
+  obtain ⟨ds,ret,rfl,_⟩ := ok
+  have last : (seen ++ [roots ds]).getLast? = some (roots ds) := by simp
+  simp only [observeLeaves,last,Option.bind_eq_bind,Option.bind_some,read_image roots_injective]
+  exact (HayateRustUllbcLeafReturns.exported ret).symm
+
 /-- Reconstruct replies with a fixed representation. The raw evaluator
     has already executed the callee before this observation. -/
 def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service :=
@@ -296,6 +312,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
       if HayateRustUllbcUnitFrames.IsUnit k then some HayateRustUllbcParallel.accepted
       else if k = multiPath.id then HayateRustUllbcPathResult.observe seen
       else if k ∈ HayateRustUllbcDigestReturns.methods then observeDigest seen
+      else if k = tableLeaves.id then observeLeaves seen
       else api.library i j seen mem req
     | none => api.library i j seen mem req
 
@@ -339,5 +356,7 @@ end Native
 #print axioms Native.StackRun.Inside.keeps_constants
 
 #print axioms Native.StackRun.replay_digest
+
+#print axioms Native.StackRun.replay_leaves
 end
 end RustMachine
