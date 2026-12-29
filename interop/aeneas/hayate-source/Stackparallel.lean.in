@@ -224,13 +224,13 @@ def resultsFor (i : Nat) (a : C α) := if i = tablePaths.id then Direct.replies 
 /-- The three lifted parallel calls have no callback entries in the
     protocol projection. Only tablePaths requires agreement on the
     representation of the marshalled jobs. -/
-def Compatible (system : System G) (enc : Encoding α) (api : Platform α)
-    (meaning : Interpretation α G) (w : World) (id : Block) (fuel depth i j : Nat)
+def Compatible (enc : Encoding α) (api : Platform α)
+    (meaning : Interpretation α G) (i j : Nat)
     (a : C α) (x : StepData G) (k : Nat) (s : Locals α) (job : SiteRef)
     (after : Heap) (req : HayateRustUllbcCall.Request) (plan : Plan) (left : Session) : Prop :=
   i = tablePaths.id → ∀ gs, api.workers (site i a x.raw.number k s) after req = some gs →
     meaning.state x.state left ∧
-    ReadJobs system enc meaning w id fuel depth i j a s job after plan gs left
+    ReadJobs enc meaning i j a s job after plan gs
 theorem realized (top : i < count)
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph
       (.invoke ref d how (some job)) post s left acc)
@@ -239,7 +239,7 @@ theorem realized (top : i < count)
     (bound : Range i a (some x₀.raw.number) x₀.before)
     (marshalled : marshal (platform system enc api) (site i a x₀.raw.number k s) oper after
       (instructionNeed i x₀.raw.number k (.invoke ref d how (some job))) = some ans)
-    (typed : Compatible system enc api meaning w id fuel depth i j a x₀ k s job
+    (typed : Compatible enc api meaning i j a x₀ k s job
       after req plan left) :
     Batch w id (stackCalls system enc meaning w id fuel depth) i a s.bank (some job)
       ((Ullbc.constant ans).source.lower.operands i a x₀.raw.number k s).callbacks
@@ -278,7 +278,7 @@ structure ParallelRules (system : System G) (enc : Encoding α) (api : Platform 
     ∃ ans c vs,
       marshal (platform system enc api) (site i a x.raw.number k s) oper after
         (instructionNeed i x.raw.number k (.invoke ref d how (some job))) = some ans ∧
-      Compatible system enc api meaning w id fuel depth i j a x k s job after req plan left ∧
+      Compatible enc api meaning i j a x k s job after req plan left ∧
       let data := (Ullbc.constant ans).source.lower.operands i a x.raw.number k s
       Runtime.operands i a s.bank ref (data.free (resultsFor i a)) s.memory = some (c,vs) ∧
       let writes := Runtime.writes i ref c.out vs

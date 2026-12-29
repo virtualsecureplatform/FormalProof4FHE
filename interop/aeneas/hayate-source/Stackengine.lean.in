@@ -207,7 +207,11 @@ structure System (G : Type) where
   safe : HayateRustUllbcGuardTail.SafeDrop cleanup
   helpers : HayateRustUllbcLocalLibrary.Local
   orders : HayateRustUllbcParallel.Order G
-  support : World → Block → Handler G
+  hashes : World → Block → HayateRustUllbcDigestSites.Digests
+  other : World → Block → Handler G
+
+def System.support (system : System G) (w : World) (id : Block) : Handler G :=
+  HayateRustUllbcDigestSites.separate (system.hashes w id) (system.other w id)
 
 def System.localCalls (system : System G) :=
   HayateRustUllbcWorkerInputs.producing system.helpers

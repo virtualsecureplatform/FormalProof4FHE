@@ -229,21 +229,16 @@ theorem ticket_entry (ok :
   operands_info ok
 
 /-- The table callback has no word arguments or mutable references
-    and returns unit. Only the closure data and the interpretation of
-    the state and unit value have to be related. -/
-structure ReadJobs (system : System G) (enc : Encoding α) (meaning : Interpretation α G)
-    (w : World) (id : Block) (fuel depth i j : Nat) (a : C α) (s : Locals α) (job : SiteRef)
-    (after : Heap) (plan : Plan) (gs : Workers (Item α)) (left : Session) : Prop where
+    and returns unit. Only the data of the call are related here. -/
+structure ReadJobs (enc : Encoding α) (meaning : Interpretation α G)
+    (i j : Nat) (a : C α) (s : Locals α) (job : SiteRef)
+    (after : Heap) (plan : Plan) (gs : Workers (Item α)) : Prop where
   input : ∀ n, n < plan.items.length → ∃ c vs,
     Runtime.operands i a s.bank job (ticket enc after plan gs n) s.memory = some (c,vs) ∧
     Runtime.writes i job (.fields []) vs = [] ∧
     meaning.inputs j c (plan.heap after) (plan.values n) ∧
     ∀ post : Heap, post (.localSlot 0) = HayateRustUllbcParallel.accepted.value →
       meaning.output j c post (.fields [])
-  receiver : ∀ ⦃n x y d post⦄, n < plan.items.length → depth = d+1 →
-    meaning.state x left → HayateRustUllbcStack.Frame (system.library w id) system.cleanup
-      fuel d j x (plan.heap after) (plan.values n) post HayateRustUllbcParallel.accepted y →
-      meaning.state y left
 def Independent (w : World) (id : Block) (children : BodyCall α) (i : Nat)
     (a : C α) (s : Locals α) (job : SiteRef) (left : Session) (make : Nat → C α)
     (ns : List Nat) : Prop :=
@@ -252,8 +247,7 @@ def Independent (w : World) (id : Block) (children : BodyCall α) (i : Nat)
 
 /-- Every index has its own concrete child frame. In the protocol
     projection it returns unit with the same receiver and memory. -/
-theorem ReadJobs.run (reads : ReadJobs system enc meaning w id fuel depth i j a s job
-      after plan gs left)
+theorem ReadJobs.run (reads : ReadJobs enc meaning i j a s job after plan gs)
     (table : i = tablePaths.id) (label : job = callback) (fn : target i job = .body j)
     (h : Each (system.library w id) system.cleanup fuel depth j after plan
       ns state state')
@@ -265,7 +259,12 @@ theorem ReadJobs.run (reads : ReadJobs system enc meaning w id fuel depth i j a 
   | nil => exact ⟨by intro _ h; contradiction,start⟩
   | @cons n d rest x y z post eq frame _ ih =>
     have inRange := bound n List.mem_cons_self
-    have endState := reads.receiver inRange eq start frame
+    have family : j ∈ HayateRustSource.digestBodies := by
+      have chosen := (worker_input (c := a) (plan := plan) (k := n) table label fn).1
+      rw [chosen]
+      decide +kernel
+    have same : y = x := HayateRustUllbcDigestReceiver.receiver family frame
+    have endState : meaning.state y left := same.symm ▸ start
     obtain ⟨later,final⟩ := ih (fun k h => bound k (List.mem_cons_of_mem _ h)) endState
     obtain ⟨c,vs,prepared,empty,data,unit⟩ := reads.input n inRange
     have out := unit post (HayateRustUllbcStackReturn.result frame)
@@ -303,8 +302,7 @@ theorem order_indices (gs : Workers (Item α)) (n : Nat) :
   split
   · assumption
   · exact .refl _
-theorem ReadJobs.complete (reads : ReadJobs system enc meaning w id fuel depth i j a s job
-      after plan gs left)
+theorem ReadJobs.complete (reads : ReadJobs enc meaning i j a s job after plan gs)
     (table : i = tablePaths.id) (label : job = callback) (fn : target i job = .body j)
     (h : Each (system.library w id) system.cleanup fuel depth j after plan
       (HayateRustUllbcParallel.select plan schedule) state state')
