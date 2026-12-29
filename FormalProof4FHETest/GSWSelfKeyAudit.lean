@@ -3168,6 +3168,8 @@ import FormalProof4FHE.LWE.GSWOneCircularErrorHintsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExtraSampleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLabelledHashBound
 import FormalProof4FHE.LWE.GSWOneCircularLabelledHashSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSampleHashComparison
+import FormalProof4FHE.LWE.GSWOneCircularSampleHashLinear
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22705,6 +22707,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.spread
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.collision
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.normalize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.fixed_tape
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.at_secret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.computation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.narrow_errors
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.zero_short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.two_values
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.masks_hash
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.scalar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.replacement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.ideal_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.target_same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleHash.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

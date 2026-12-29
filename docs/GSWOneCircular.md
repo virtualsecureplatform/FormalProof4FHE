@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One short combination of the full tagged table](#one-short-combination-of-the-full-tagged-table)
+extracts a new mask from the complete table and pays
+for just one projected tag in the high-digit comparison.
+
 [Short coefficient words with an error label](#short-coefficient-words-with-an-error-label)
 bounds the cost of extracting an independent vector while
 retaining a label computed from the short coefficients.
@@ -21310,6 +21314,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One short combination of the full tagged table
+
+[SampleHash.comparison](../FormalProof4FHE/LWE/GSWOneCircularSampleHashComparison.lean)
+works at a fixed dimension d and word width w. Put
+p-bit coefficients on all n columns. Given the coefficients,
+suppose the weighted sum of the tags can take at most
+L values. Theorem quadratic verifies L = n·2ᵖ + 1 for
+the actual triangular table. For p = 1 the sharper bound
+n + 1 also follows from the binary coefficients.
+
+For the mask and response sums, subtract the projected
+tag from the response. On a fixed error tape the residual
+is now a short combination of the errors. Denote a bound
+on its magnitude by B. The [mask estimate](../FormalProof4FHE/LWE/GSWOneCircularSampleHashLinear.lean)
+uses the residual as a disclosed label. The uniform
+estimate uses a vector of dimension d + 1, translating
+the final row by the tags before combining columns.
+Both retain the original table as input to the test.
+
+For p ≤ w, d+1+u ≤ n and w(d+1)+u ≤ pn, write
+η = √((2B+1)(p+1)/2ᵘ). Take r < w with 2B ≤ 2ʳ.
+Compare the additional exact inner product with the
+same value plus a uniform multiple of 2^(r+1).
+The mean absolute gap is at most
+
+    (2B+1) (2Lε + 4η).
+
+Here ε bounds the mean absolute conditional gap from
+uniform for each of the two simulated tests with any
+fixed coefficients and projected tag. The proof allows
+selection of this one tag using the secret. It keeps
+every original column, including all of the nonlinear
+terms. Bounding ε on the quadratic table still requires
+a computational security argument.
 
 ### Short coefficient words with an error label
 

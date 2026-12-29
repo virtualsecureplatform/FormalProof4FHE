@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One short combination of the full tagged table](GSWOneCircular.md#one-short-combination-of-the-full-tagged-table)
+bounds the high-digit comparison for the extra response
+using one projected tag sum at a time.
+
 [Short coefficient words with an error label](GSWOneCircular.md#short-coefficient-words-with-an-error-label)
 gives a finite extraction estimate for a power-of-two
 modulus with the matrix and a label both disclosed.
