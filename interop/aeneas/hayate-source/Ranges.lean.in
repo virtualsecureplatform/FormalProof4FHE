@@ -1,0 +1,283 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+open HayateRustMir (events)
+open Runtime.Packets (read decoded)
+open RustPack (sizes)
+open Aeneas.Std.core.result.Result (Ok)
+open visit (visit_whir_rounds visit_whir_rounds_loop)
+open quadratic (cursor advanceSlice advance_some advance_none)
+variable {ps : Slice (V α)} {ks : Slice Usize} {pos bee : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustSchedules (number ticket issued Balanced fits fitted indexed)
+open HayateRustRayon (invocations Indexed Drive Ranges)
+open HayateRustRun (Span)
+variable {bs : List (C α)} {cb : SiteRef}
+def parallelSize (a : C α) := ((a.arg 0).get 2).len
+
+def Schedule (n : Nat) (jobs : List (C α)) :=
+  (jobs.map (fun c => c.arg 1)).Perm ((List.range n).map number)
+
+/-- An arbitrary linearization of the range. For any admissible order
+    its calls are preserved literally. In the absence of an order the
+    deterministic producer iterates the full range from zero. -/
+def rangeJobs (n : Nat) (jobs : List (C α)) (seed : C α) :=
+  if Schedule n jobs then jobs
+  else (List.range n).map fun j => HayateRustMarshal.store seed 1 (number j)
+
+theorem range_valid (n : Nat) (jobs : List (C α)) (seed : C α) :
+    Schedule n (rangeJobs n jobs seed) := by
+  rw [rangeJobs]
+  split
+  · assumption
+  unfold Schedule
+  rw [List.map_map]
+  exact .refl _
+
+theorem range_preserves (h : Schedule n bs) (seed : C α) : rangeJobs n bs seed = bs :=
+  ite_eq_left h
+
+def ParallelCode (machine : Machine α) :=
+  ∀ a j k s, Schedule (parallelSize a) (machine.operands tablePaths.id a j k s).callbacks
+
+def Machine.parallel (machine : Machine α) : Machine α :=
+  { machine.whir with operands := fun i a j k s =>
+    let h := machine.whir.operands i a j k s
+    if i = tablePaths.id then
+      {h with callbacks := rangeJobs (parallelSize a) h.callbacks (h.free [])}
+    else h }
+
+theorem Machine.covers (machine : Machine α) : ParallelCode machine.parallel := by
+  intro a j k s
+  simp only [parallel,ite_true]
+  exact range_valid _ _ _
+
+theorem Machine.withoutParallel (machine : Machine α) (ne : i ≠ tablePaths.id) :
+    machine.parallel.Agrees machine.whir i :=
+  ⟨fun _ _ _ _ => ite_eq_right ne,fun _ _ => rfl⟩
+
+theorem RoundCode.transfer {other : Machine α} (code : RoundCode other)
+    (same : ∀ b, machine.Agrees other (iterationId b)) : RoundCode machine := by
+  refine ⟨fun b => (same b).feeds (code.indices b),
+    fun b a => (same b).tests (code.guards b a),?_⟩
+  intro b a t
+  exact ((same b).2 a t).trans (code.result b a t)
+
+theorem Machine.combined (machine : Machine α) :
+    Visitors machine.parallel ∧ RoundCode machine.parallel ∧ ParallelCode machine.parallel := by
+  refine ⟨machine.previous.transfer ?_,machine.rounds.transfer ?_,machine.covers⟩
+  · intro i h
+    apply machine.withoutParallel
+    rcases h with ((rfl|rfl|rfl)|rfl|rfl)|rfl <;> decide
+  intro b
+  exact machine.withoutParallel (by cases b <;> decide)
+theorem Dispatch.range (workers : Dispatch w id nested tablePaths.id a bank cb batch
+    p₀ mem results p₁ mem' xs vs) (tag : cb.letter = 3) (pt : cb.point = 9) :
+    let es := xs.map (line w id base)
+    (invocations 3 es).map HayateRustSchedules.ticket = batch.map (fun c => c.arg 1) ∧
+    HayateRustSchedules.issued (parallelSize a) es = [] := by
+  induction workers with
+  | nil => exact ⟨rfl,rfl⟩
+  | @cons s t z m m' last free c out rest os vs ws ys first tail ih =>
+    have clear : (HayateRustReturnValues.source env tablePaths.id a bank cb)[1]? =
+        some .hole := by
+      unfold HayateRustReturnValues.source HayateRustAssignments.readArgs
+      rw [pt]
+      rfl
+    have arg := first.open_arg rfl clear (by decide)
+    have eq : HayateRustSchedules.ticket (line w id base (event tablePaths.id cb c out s t)).data = free.arg 1 :=
+      (returned_arg (event tablePaths.id cb c out s t) w id base 1 (by decide)).symm.trans arg
+    have letter : (line w id base (event tablePaths.id cb c out s t)).letter = 3 := tag
+    have pass : (line w id base (event tablePaths.id cb c out s t)).passed = true := rfl
+    dsimp only at ih ⊢
+    refine ⟨?_,?_⟩
+    · rw [List.map_cons,invocations,List.filter_cons]
+      simp only [letter,beq_self_eq_true,pass,Bool.and_self,ite_true,List.map_cons,eq]
+      exact congrArg (free.arg 1 :: ·) ih.1
+    simp only [HayateRustSchedules.issued,List.map_cons,List.filter_cons,letter]
+    exact ih.2
+theorem scheduled (jobs : Jobs w id nested tablePaths.id a bank worker batch
+    p₀ mem results p₁ mem' xs vs) (code : Schedule (parallelSize a) batch)
+    (shape : HayateRustSchedules.fits (.invoke ref d how worker) = true) (tag : e.ref.letter = ref.letter) :
+    HayateRustSchedules.Balanced (parallelSize a) ((xs ++ [e]).map (line w id base)) := by
+  cases worker with
+  | none => cases shape
+  | some cb =>
+    simp only [HayateRustSchedules.fits,Bool.and_eq_true,beq_iff_eq] at shape
+    obtain ⟨⟨first,third⟩,pt⟩ := shape
+    obtain ⟨calls,no⟩ := Dispatch.range (base := base) jobs third pt
+    have label : (line w id base e).letter = 1 := tag.trans first
+    unfold HayateRustSchedules.Balanced
+    rw [List.map_append,List.map_singleton]
+    have eq : invocations 3 (xs.map (line w id base) ++ [line w id base e]) =
+        invocations 3 (xs.map (line w id base)) := by
+      simp [invocations,label]
+    rw [eq,calls]
+    unfold HayateRustSchedules.issued at no ⊢
+    rw [List.map_append,List.filter_append,List.flatMap_append,no]
+    simpa only [Schedule,List.nil_append,List.map_singleton,label,List.filter_cons,beq_self_eq_true,
+      ite_true,List.filter_nil,List.flatMap_cons,List.flatMap_nil,List.append_nil] using code
+
+theorem Action.balanced (h : Action w id nested tablePaths.id j k a r bank mem advice
+    p₀ op change xs p₁) (code : Schedule (parallelSize a) advice.callbacks) (shape : HayateRustSchedules.fits op = true) :
+    HayateRustSchedules.Balanced (parallelSize a) (xs.map (line w id base)) := by
+  cases h with
+  | assign | unwrap => exact .refl _
+  | @see ref _ _ _ _ _ _ =>
+    have label : ref.letter = 2 := beq_iff_eq.mp shape
+    simp [HayateRustSchedules.Balanced,invocations,HayateRustSchedules.issued,line,event,label]
+  | invoke jobs call => exact scheduled jobs code shape rfl
+  | error jobs _ _ => exact scheduled jobs code shape rfl
+theorem Instructions.balanced
+    (h : Instructions w id machine nested tablePaths.id a bb k ops s p₀ t vs xs p₁)
+    (code : ParallelCode machine) (shape : ops.all HayateRustSchedules.fits = true) :
+    HayateRustSchedules.Balanced (parallelSize a) (xs.map (line w id base)) := by
+  induction h with
+  | nil => exact .refl _
+  | cons head tail ih =>
+    obtain ⟨first,rest⟩ := Bool.and_eq_true_iff.mp shape
+    rw [List.map_append]
+    refine HayateRustSchedules.Balanced.append ?_ (ih rest)
+    cases head with
+    | done execute _ => exact execute.balanced (code _ _ _ _) first
+
+theorem Path.balanced
+    (path : Path w id machine nested tablePaths.id a fuel pc s p₀ t vs xs p₁)
+    (code : ParallelCode machine) : HayateRustSchedules.Balanced (parallelSize a) (xs.map (line w id base)) := by
+  induction path with
+  | stop => exact .refl _
+  | next found body branch rest ih =>
+    obtain ⟨shape,plain⟩ := fitted (List.mem_of_find?_eq_some found)
+    rw [List.map_append,List.map_append]
+    refine HayateRustSchedules.Balanced.append (body.balanced code shape) (HayateRustSchedules.Balanced.append ?_ ih)
+    have endStep := branch.taken
+    change plainEnd _ = true at plain
+    generalize HayateRustMir.Block.endOp _ = term at endStep plain
+    cases endStep <;> first | exact .refl _ | contradiction
+def Return.parallel (w : World) (id : Block) (base : Point T) (r : Return α) :=
+  (library r.method).name = parallelMethod →
+    Indexed (methods tablePaths.id) (events (timeline w id base r.calls))
+
+theorem range_exact (code : ParallelCode machine) :
+    FrameProperty w id machine (Return.parallel w id base) := by
+  intro nested fuel i a p t vs xs q val _ top path result segment eq
+  have which : i = tablePaths.id := Borrowed.location (by decide) (by decide) eq
+  subst i
+  have facts := path.facts (base := base) (a := a) (parent := {a with out := val})
+    (fun _ _ => rfl) (HayateRustReturnValues.finished result)
+  obtain ⟨r,bound⟩ := facts.bound
+  dsimp only
+  rw [recorded]
+  apply HayateRustSchedules.indexed
+  intro span member
+  have root := bound _ member
+  have range : span.call.arg 0 = .fields [.word 0,.word (parallelSize a)] := root.2.2.1
+  apply (path.balanced code).complete facts.trace range
+  intro worker present
+  obtain ⟨line,here,rfl⟩ := List.mem_map.mp present
+  obtain ⟨mem,pass⟩ := List.mem_filter.mp here
+  have tag := beq_iff_eq.mp (Bool.and_eq_true_iff.mp pass).1
+  have used := bound line mem
+  rw [tag] at used
+  exact used.2.2.1.trans root.2.2.2.1.symm
+end Native
+
+#print axioms Native.range_valid
+#print axioms Native.range_preserves
+#print axioms Native.Machine.covers
+#print axioms Native.Machine.withoutParallel
+#print axioms Native.RoundCode.transfer
+#print axioms Native.Machine.combined
+#print axioms Native.Dispatch.range
+#print axioms Native.scheduled
+#print axioms Native.Action.balanced
+#print axioms Native.Instructions.balanced
+#print axioms Native.Path.balanced
+#print axioms Native.range_exact
+end
+end RustMachine
