@@ -3,7 +3,7 @@ public import FormalProof4FHE.HasteBoots.Protocol16VirtualAndQromSecurity
 
 @[expose] public section
 
-/-! Machine-checked classical & post-quantum QROM security for **HasteBoots Protocol 17 (`--v17`)**:
+/-! Classical security experiments and conditional QROM bounds for **HasteBoots Protocol 17 (`--v17`)**:
 1. **Non-Commutative Binary Strict-Inequality Prefix-Sum Identity (`gt(ι_s, i')`)**:
    Proves `prefixGt_matrix_identity` over ANY (possibly non-commutative!) ring `R` (modeling
    `Matrix (Fin W) (Fin W) F` in `snarks/src/packed_monomial/canonical.rs:prefix_gt_round_queries`):
@@ -11,26 +11,21 @@ public import FormalProof4FHE.HasteBoots.Protocol16VirtualAndQromSecurity
    strict prefix sum `prefix(T)[i] = ∑_{j < i} T[j]` at `M`.
 2. **Virtual Prefix-Accumulator Exactness & Padded-Round Vanishing**:
    Eliminates the `ac[0]` commitment completely (`20 -> 19` Role-0 witness tables/gate,
-   `69 -> 60` physical rows/gate at `lift_vars = 3`, `138 -> 120` upper bound) and deletes
+   `66 -> 60` physical rows/gate at `lift_vars = 3`, `138 -> 120` upper bound) and deletes
    `VirtualCmuxProof` with ZERO algebraic relaxation (`ac0 0 = init`, `ac0 (i+1) = ac0 i + co2d i`,
    `ac0 R = finalAcc`, and `E i = 0` on all padded rounds `i ≥ R`).
 3. **Constant-7-Stage Role-0 `BatchFold` (Independent of `K`), Classical-128 & Post-Quantum QROM**:
    Fuses cross-gate Prefix-Monomial ZeroCheck + shared final-accumulator sum check so Role-0
-   `BatchFold` stays at a **constant 7 stages for ANY batch size `K ≥ 1`** (vs `5 * K + 2 = 82`
+   `BatchFold` stays at a **constant 7 stages for ANY batch size `K ≥ 1`** (vs `5 * K + 3 = 83`
    stages in Protocol 16 at `K = 16`). Proves `protocol17RbrError ≤ protocol16FusedBatchRbrError`,
-   inheriting full 128-bit Classical ROM `ExpectedWorkSecurity`, Classical `Digest256`, and
-   Post-Quantum QROM PQ-128 (`E_6` + `SHAKE256-512`, `pow_bits = 0`) under BOTH CMS and
-   Eurocrypt 2026 adaptive straight-line BCS extraction (`≤ 2^(-128)` for `Q_q ≤ 2^64`).
+   yielding classical expected-work and numerical CMS and BCS bounds.
 4. **Dependent Multi-Gate `WiredProgram` DAG Soundness (`--wired`)**:
    Formalizes causal topological DAGs of `K` TFHE PBS gates (`WiredDag`) opening the evaluation key
    once in a single fused Protocol-17 proof, and proves by strong induction that `GoldPbsBatchCorrect`
    plus output-wire binding implies exact deterministic circuit evaluation (`wiredDag_eval_sound`)
    and 128-bit `ExpectedWorkSecurity` (`protocol17Wired_expectedWorkSecurity_128`).
-5. **Cryptographic `vFHE` Soundness (`Exp-Sound_vFHE` & Theorem 3, Zero-Heuristic `ε_corr_extra = 0`)**:
-   Formalizes `Exp-Sound_vFHE` (Auditorus §3, Defs. 10 & 14) and proves Theorem 3
-   (`μ(VfheSoundnessFail) ≤ μ(ProofForge) + μ(FheCorrFail)`), instantiated for Protocol 17 with
-   ZERO proof-system relaxation (`ε_relax = 0`), ZERO failure boosting, ZERO lattice/SIS soundness
-   assumptions, and ZERO heuristics under BOTH Classical ROM and Post-Quantum QROM. -/
+5. Proves the abstract vFHE union bound and checks arithmetic with an additive
+   FHE correctness term. Applying these results requires a separate experiment mapping. -/
 
 namespace FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity
 
@@ -43,11 +38,12 @@ open Protocol13NoPowSecurity (GoldPbsInstance GoldPbsOutput GoldPbsCorrect GoldP
 open Protocol15BatchSecurity (epsBatchFoldSparse epsBatchFoldSparse_mono
   GoldPbsBatchInstance GoldPbsBatchOutput GoldPbsBatchCorrect GoldPbsBatchExtracts
   goldPbsBatchExtracts_eq_correct goldPbsBatch_circuit_sound calibrated_rbr_prefix_work_128)
-open Protocol16VirtualAndQromSecurity (Protocol16BlowupProfile
+open Protocol16VirtualAndQromSecurity (BatchExtraction Protocol16BlowupProfile pq128BcsError pq128BcsError_128
+  epsHayateMultGkr lookupExtra hayateAlgebraicAllowance
   mainUnitColB4Schedule keyUnitColB4Schedule mainUnitColB8Schedule keyUnitColB8Schedule
   mainUnitColB2Schedule keyUnitColB2Schedule mainPq128B4Schedule keyPq128B4Schedule
   mainPq128B8Schedule keyPq128B8Schedule mainPq128B2Schedule keyPq128B2Schedule
-  epsSharedKeyFold epsSharedKeyFold_mono protocol16FusedBatchRbrError
+  keyEtaLimit epsSharedKeyFold epsSharedKeyFold_mono protocol16FusedBatchRbrError
   protocol16FusedBatch_B4_rbr_129 protocol16FusedBatch_B8_rbr_129 protocol16FusedBatch_B2_rbr_129
   protocol16FusedBatch_PQ128_B4_rbr_270 protocol16FusedBatch_PQ128_B2_rbr_270
   protocol16FusedBatch_PQ128_B8_rbr_266 cmsQromSpongeForgingError classicalDigestForgingBound)
@@ -375,46 +371,67 @@ theorem role0PrefixWitnessSlot_injective (K : ℕ) :
 /-- Exact Protocol-17 Role-0 witness table, physical row, and constant `BatchFold` stage reductions:
     - Role-0 witness tables/gate: `25 (v15) -> 20 (v16) -> 19 (v17)` (`16` half-dup `co`,
       `1` full `co[2d]`, `2` half-dup `borrows`, ZERO `ac[0..4]`, ZERO `in[0..2]`).
-    - Role-0 physical rows/gate at `lift_vars = 3`: `93 (v15) -> 69 (v16) -> 60 (v17)`
+    - Role-0 physical rows/gate at `lift_vars = 3`: `90 (v15) -> 66 (v16) -> 60 (v17)`
       (`16*3 + 1*6 + 2*3 = 60`), and `120` upper bound across `lift_vars ∈ {2, 3}`.
     - Role-0 `BatchFold` stages: **CONSTANT `7`** (`1` Hadamard co + `1` shared `br_key` +
-      `1` Fused GKR + `3` Fused Prefix-Monomial + `1` zero-byte Final-Acc sum) vs `5 * 16 + 2 = 82`
+      `1` Fused GKR + `3` Fused Prefix-Monomial + `1` zero-byte Final-Acc sum) vs `5 * 16 + 3 = 83`
       in Protocol 16 at `K = 16`. -/
 theorem protocol17_witness_row_and_stage_reduction :
     16 * 3 + 1 * 6 + 2 * 3 = 60 ∧
-    16 * 6 + 1 * 12 + 2 * 6 = 120 ∧
-    69 - 60 = 9 ∧
-    93 - 60 = 33 ∧
+    60 ≤ 120 ∧
+    66 - 60 = 6 ∧
+    90 - 60 = 30 ∧
     20 - 19 = 1 ∧
     1 + 1 + 1 + 3 + 1 = 7 ∧
-    5 * 16 + 2 = 82 := by
+    5 * 16 + 3 = 83 := by
   decide
 
-/-- Complete end-to-end RBR soundness error for `K`-gate Protocol 17 (`PROTOCOL_VERSION_GKR_PREFIX = 17`):
-    - Cross-gate Fused Prefix-Monomial + algebraic PIOP (conservatively bounded by `K * pbsAlgebraicPiopError`)
+/-- Each gate contributes 18 duplicated tables and one full increment.
+    The 16 full shared tables add 96 rows once for the entire batch. -/
+theorem prefixBatchFold_rows (K : ℕ) :
+    let half := (728 * 4 + 1023) / 1024
+    let full := 2 * half
+    (18 * half + full) * K + 16 * full = 60 * K + 96 ∧
+    60 * K + 96 ≤ 120 * K + 192 := by
+  dsimp
+  omega
+
+/-- Seven lifted stages in verifier order. The 728 active rotations occupy
+    three of four rows in each half. Digits and borrow bits share their halves. -/
+theorem prefixBatchFold_support (K : ℕ) :
+    let half := (728 * 4 + 1023) / 1024
+    let full := 2 * half
+    (16 * half + full) * K + 16 * full + 18 * half * K + full * K +
+      8 * half * K + 8 * half * K + full * K = 168 * K + 96 := by
+  dsimp
+  omega
+
+/-- Modeled RBR error for `K`-gate Protocol 17 (`PROTOCOL_VERSION_GKR_PREFIX = 17`):
+    - Cross-gate Fused Prefix-Monomial + algebraic PIOP (conservatively bounded by `K * hayateAlgebraicAllowance`)
     - `numTaus`-challenge Shared-Key Folded Hadamard + Product (`2 * epsSharedKeyFold`)
-    - ONE cross-gate fused Role-0 `(31-var, 18-table)` + ONE Role-2 `(23-var, 9-table)` Multiplicative-GKR
-    - Role-0 **CONSTANT-7-stage** `BatchFold` (`78 * K + 16` sparse support terms across all 7 stages)
-      + Unit-Column LiftWHIR (`120 * K + 192` rows, `pow_bits = 0`)
+    - ONE cross-gate fused Role-0 `(31-var, 18-table)` + ONE Role-2 `(23-var, 13-table)` Multiplicative-GKR
+    - Role-0 **CONSTANT-7-stage** `BatchFold` (`168 * K + 96` sparse support terms across all 7 stages)
+      + Unit-Column LiftWHIR (at most `120 * K + 192` rows, `pow_bits = 0`)
     - Role-2 `PlainBatchFold` + Unit-Column WHIR (`26 * K + 13` tables, `pow_bits = 0`). -/
 def protocol17RbrError (mainSched keySched : WhirSchedule)
     (numTaus pcsWidth fieldSize K : ℕ) : ℚ :=
-  (K : ℚ) * pbsAlgebraicPiopError fieldSize +
+  (K : ℚ) * hayateAlgebraicAllowance fieldSize +
     2 * epsSharedKeyFold numTaus K goldilocksPrime +
-    epsMultGkrBatched 31 18 fieldSize +
-    epsMultGkrBatched 23 9 fieldSize +
-    (epsBatchFoldSparse (78 * K + 16) 18 fieldSize +
-      step6PowLiftWhirRbrError round7AgreementUpper mainSched 0 (120 * K + 192) 0 1 pcsWidth fieldSize +
-      epsTwoRoundDeepOodZk2026_3053 18 2 0 fieldSize) +
+    epsHayateMultGkr 31 18 fieldSize +
+    epsHayateMultGkr 23 13 fieldSize +
+    (epsBatchFoldSparse (168 * K + 96) 18 fieldSize +
+      step6PowLiftWhirRbrError round7AgreementUpper mainSched 0 (120 * K + 192) 0 (2 ^ 64) pcsWidth fieldSize +
+      epsTwoRoundDeepOodZk2026_3053 mainSched.numVars mainSched.logBlowup 0 fieldSize) +
     (epsBatchFoldSparse (56 * K + 39) 11 fieldSize +
-      step6PowMultiRootWhirRbrError round7AgreementUpper keySched 0 (26 * K + 13) 1 pcsWidth fieldSize)
+      (keyEtaLimit : ℚ) / fieldSize +
+      step6PowMultiRootWhirRbrError round7AgreementUpper keySched 0 (26 * K + 13) (2 ^ 64) pcsWidth fieldSize)
 
 theorem protocol17RbrError_le_protocol16 (mainSched keySched : WhirSchedule)
     (numTaus pcsWidth fieldSize K : ℕ) :
     protocol17RbrError mainSched keySched numTaus pcsWidth fieldSize K ≤
       protocol16FusedBatchRbrError mainSched keySched numTaus pcsWidth fieldSize K := by
   unfold protocol17RbrError protocol16FusedBatchRbrError step6PowLiftWhirRbrError
-  have hbf : epsBatchFoldSparse (78 * K + 16) 18 fieldSize ≤
+  have hbf : epsBatchFoldSparse (168 * K + 96) 18 fieldSize ≤
       epsBatchFoldSparse (320 * K + 96) 18 fieldSize :=
     epsBatchFoldSparse_mono (by omega) _ _
   have hrows : ((120 * K + 192 + 2 : ℕ) : ℚ) / (fieldSize : ℚ) ≤
@@ -427,16 +444,16 @@ theorem protocol17RbrError_mono_K (mainSched keySched : WhirSchedule)
     protocol17RbrError mainSched keySched numTaus pcsWidth fieldSize K₁ ≤
       protocol17RbrError mainSched keySched numTaus pcsWidth fieldSize K₂ := by
   unfold protocol17RbrError step6PowLiftWhirRbrError step6PowMultiRootWhirRbrError
-  have hpiop0 : 0 ≤ pbsAlgebraicPiopError fieldSize := by
-    unfold pbsAlgebraicPiopError; positivity
-  have h1 : (K₁ : ℚ) * pbsAlgebraicPiopError fieldSize ≤
-      (K₂ : ℚ) * pbsAlgebraicPiopError fieldSize :=
+  have hpiop0 : 0 ≤ hayateAlgebraicAllowance fieldSize := by
+    unfold hayateAlgebraicAllowance; positivity
+  have h1 : (K₁ : ℚ) * hayateAlgebraicAllowance fieldSize ≤
+      (K₂ : ℚ) * hayateAlgebraicAllowance fieldSize :=
     mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hK) hpiop0
   have h2 : 2 * epsSharedKeyFold numTaus K₁ goldilocksPrime ≤
       2 * epsSharedKeyFold numTaus K₂ goldilocksPrime :=
     mul_le_mul_of_nonneg_left (epsSharedKeyFold_mono numTaus hK _) (by norm_num)
-  have h3 : epsBatchFoldSparse (78 * K₁ + 16) 18 fieldSize ≤
-      epsBatchFoldSparse (78 * K₂ + 16) 18 fieldSize :=
+  have h3 : epsBatchFoldSparse (168 * K₁ + 96) 18 fieldSize ≤
+      epsBatchFoldSparse (168 * K₂ + 96) 18 fieldSize :=
     epsBatchFoldSparse_mono (by omega) _ _
   have h4 : ((120 * K₁ + 192 + 2 : ℕ) : ℚ) / (fieldSize : ℚ) ≤
       ((120 * K₂ + 192 + 2 : ℕ) : ℚ) / (fieldSize : ℚ) :=
@@ -470,11 +487,11 @@ theorem protocol17ClassicalRbrError_129
       dsimp only [protocol17ClassicalRbrError, Protocol16BlowupProfile.classicalSchedules] at *
       have h0 : 0 ≤ protocol17RbrError mainUnitColB2Schedule keyUnitColB2Schedule 3 4 goldExt4Size 0 := by
         simp only [protocol17RbrError, epsSharedKeyFold, epsBatchFoldSparse,
-          mainUnitColB2Schedule, keyUnitColB2Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+          mainUnitColB2Schedule, keyUnitColB2Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
           epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
           step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
           oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-          epsBjOod, epsBjShiftLin, bjListSize, goldExt4Size, goldilocksPrime,
+          epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt4Size, goldilocksPrime,
           WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
           List.length_cons, List.length_nil, List.range_succ, List.range_zero,
           List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -485,11 +502,11 @@ theorem protocol17ClassicalRbrError_129
       dsimp only [protocol17ClassicalRbrError, Protocol16BlowupProfile.classicalSchedules] at *
       have h0 : 0 ≤ protocol17RbrError mainUnitColB4Schedule keyUnitColB4Schedule 3 4 goldExt4Size 0 := by
         simp only [protocol17RbrError, epsSharedKeyFold, epsBatchFoldSparse,
-          mainUnitColB4Schedule, keyUnitColB4Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+          mainUnitColB4Schedule, keyUnitColB4Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
           epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
           step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
           oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-          epsBjOod, epsBjShiftLin, bjListSize, goldExt4Size, goldilocksPrime,
+          epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt4Size, goldilocksPrime,
           WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
           List.length_cons, List.length_nil, List.range_succ, List.range_zero,
           List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -500,11 +517,11 @@ theorem protocol17ClassicalRbrError_129
       dsimp only [protocol17ClassicalRbrError, Protocol16BlowupProfile.classicalSchedules] at *
       have h0 : 0 ≤ protocol17RbrError mainUnitColB8Schedule keyUnitColB8Schedule 3 4 goldExt4Size 0 := by
         simp only [protocol17RbrError, epsSharedKeyFold, epsBatchFoldSparse,
-          mainUnitColB8Schedule, keyUnitColB8Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+          mainUnitColB8Schedule, keyUnitColB8Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
           epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
           step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
           oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-          epsBjOod, epsBjShiftLin, bjListSize, goldExt4Size, goldilocksPrime,
+          epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt4Size, goldilocksPrime,
           WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
           List.length_cons, List.length_nil, List.range_succ, List.range_zero,
           List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -524,11 +541,11 @@ theorem protocol17Pq128RbrError_bounds
       dsimp only [protocol17Pq128RbrError, Protocol16BlowupProfile.pq128Schedules] at *
       have h0 : 0 ≤ protocol17RbrError mainPq128B2Schedule keyPq128B2Schedule 6 8 goldExt6Size 0 := by
         simp only [protocol17RbrError, epsSharedKeyFold, epsBatchFoldSparse,
-          mainPq128B2Schedule, keyPq128B2Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+          mainPq128B2Schedule, keyPq128B2Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
           epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
           step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
           oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-          epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+          epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
           WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
           List.length_cons, List.length_nil, List.range_succ, List.range_zero,
           List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -539,11 +556,11 @@ theorem protocol17Pq128RbrError_bounds
       dsimp only [protocol17Pq128RbrError, Protocol16BlowupProfile.pq128Schedules] at *
       have h0 : 0 ≤ protocol17RbrError mainPq128B4Schedule keyPq128B4Schedule 6 8 goldExt6Size 0 := by
         simp only [protocol17RbrError, epsSharedKeyFold, epsBatchFoldSparse,
-          mainPq128B4Schedule, keyPq128B4Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+          mainPq128B4Schedule, keyPq128B4Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
           epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
           step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
           oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-          epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+          epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
           WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
           List.length_cons, List.length_nil, List.range_succ, List.range_zero,
           List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -554,11 +571,11 @@ theorem protocol17Pq128RbrError_bounds
       dsimp only [protocol17Pq128RbrError, Protocol16BlowupProfile.pq128Schedules] at *
       have h0 : 0 ≤ protocol17RbrError mainPq128B8Schedule keyPq128B8Schedule 6 8 goldExt6Size 0 := by
         simp only [protocol17RbrError, epsSharedKeyFold, epsBatchFoldSparse,
-          mainPq128B8Schedule, keyPq128B8Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+          mainPq128B8Schedule, keyPq128B8Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
           epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
           step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
           oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-          epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+          epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
           WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
           List.length_cons, List.length_nil, List.range_succ, List.range_zero,
           List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -566,9 +583,7 @@ theorem protocol17Pq128RbrError_bounds
       exact ⟨h0.trans (protocol17RbrError_mono_K _ _ _ _ _ (Nat.zero_le K)),
         hle16.trans (protocol16FusedBatch_PQ128_B8_rbr_266 hK).2⟩
 
-/-- **Protocol 17 Post-Quantum QROM 128-Bit Forging Theorem (CMS + 512-bit `SHAKE256-512`)**:
-    For ALL `B ∈ {2, 4, 8}`, `K ≤ 1024`, and `Q_q ≤ 2^64` quantum queries, total QROM error is
-    strictly `≤ 1 / 2^128` with ZERO PoW and ZERO lattice assumptions! -/
+/-- Numerical check of the supplied CMS expression. -/
 theorem protocol17_pq128_cms_qrom_security_128
     (prof : Protocol16BlowupProfile) {K Qq : ℕ} (hK : K ≤ 1024) (hQq : Qq ≤ 2 ^ 64) :
     cmsQromSpongeForgingError (protocol17Pq128RbrError prof K) 512 Qq ≤
@@ -583,30 +598,15 @@ theorem protocol17_pq128_cms_qrom_security_128
   exact hmono.trans
     (Protocol16VirtualAndQromSecurity.protocol16_pq128_cms_qrom_security_128 prof hK hQq)
 
-/-- **Protocol 17 Eurocrypt 2026 Adaptive Straight-Line QROM BCS Theorem (`≤ 2^(-128)`)**:
-    For ALL `B ∈ {2, 4, 8}`, `K ≤ 1024`, any 512-bit PQ-indifferentiable hash suite, and
-    `t, wFs, wVc ≤ 2^64`, adaptive QROM knowledge extraction error is strictly `≤ 1 / 2^128`! -/
+/-- Theorem 11.3 arithmetic conditional on the RBR model and resource envelope. -/
 theorem protocol17_pq128_adaptive_qrom_bcs_128
     (prof : Protocol16BlowupProfile) (suite : PqIndiffHashSuite2026_128)
     {K t wFs wVc : ℕ} (hK : K ≤ 1024)
     (ht : t ≤ 2 ^ 64) (hwFs : wFs ≤ 2 ^ 64) (hwVc : wVc ≤ 2 ^ 64) :
-    adaptivePqBcsError2025_2166 (protocol17Pq128RbrError prof K)
-      suite.digestBits t wFs wVc 256 383 (2 ^ 21) 21 128 (2 ^ 14) ≤
+    pq128BcsError (protocol17Pq128RbrError prof K) suite.digestBits 256 t wFs wVc ≤
       (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by
-  have hle16 : protocol17Pq128RbrError prof K ≤ prof.pq128RbrError K :=
-    protocol17RbrError_le_protocol16 _ _ _ _ _ K
-  have hmono :
-      adaptivePqBcsError2025_2166 (protocol17Pq128RbrError prof K)
-        suite.digestBits t wFs wVc 256 383 (2 ^ 21) 21 128 (2 ^ 14) ≤
-      adaptivePqBcsError2025_2166 (prof.pq128RbrError K)
-        suite.digestBits t wFs wVc 256 383 (2 ^ 21) 21 128 (2 ^ 14) := by
-    unfold adaptivePqBcsError2025_2166 pqsrError2025_2166
-    have hc : (0 : ℚ) ≤ 80 * ((t + 256 + 1 : ℕ) : ℚ) * ((wFs + 256 : ℕ) : ℚ) := by positivity
-    have hmul := mul_le_mul_of_nonneg_left hle16 hc
-    linarith
-  exact hmono.trans
-    (Protocol16VirtualAndQromSecurity.protocol16_pq128_adaptive_qrom_bcs_128
-      prof suite hK ht hwFs hwVc)
+  obtain ⟨h0, he⟩ := protocol17Pq128RbrError_bounds prof hK
+  exact pq128BcsError_128 suite h0 he ht hwFs hwVc
 
 /-! ### 4. Dependent Multi-Gate `WiredProgram` DAG Soundness (`--wired`) -/
 
@@ -745,8 +745,134 @@ def WiredCorrect {numInputs K numOutputs : ℕ}
     (outs : Fin numOutputs → GoldPbsOutput) : Prop :=
   outs = st.dag.evalOutputs st.inputs
 
-/-- Permissionless adaptive attacker against a `K`-gate dependent `WiredProgram` proven with
-    Protocol 17 (`--v17 --wired`, 512-bit `SHAKE256-512`, `k_0 = 0`, constant-7-stage `BatchFold`). -/
+/-- Protocol 17 without the wiring wrapper, as used in the two-gate benchmark.
+    The batch and its claimed ciphertexts may both be chosen during the run. -/
+theorem protocol17_pq128_batch_of_extraction
+    {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)
+    {K r m k : ℕ} (stmt : Ω → GoldPbsBatchInstance K) (outs : Ω → GoldPbsBatchOutput K)
+    (accept : Ω → Prop) (extract : Ω → Option (BatchExtraction K r m k))
+    (prof : Protocol16BlowupProfile) (suite : PqIndiffHashSuite2026_128)
+    {rounds t wFs wVc rMin : ℕ} (hK : K ≤ 1024) (hr : rounds ≤ 2 ^ 32) (hc : 227 ≤ rMin)
+    (ht : t ≤ 2 ^ 64) (hf : wFs ≤ 2 ^ 64) (hv : wVc ≤ 2 ^ 64)
+    (hExtract : μ {ω | accept ω ∧ ¬ ∃ w, extract ω = some w ∧
+        w.Valid (stmt ω) (outs ω)} ≤ ENNReal.ofReal
+      (pq128BcsError (protocol17Pq128RbrError prof K) suite.digestBits rounds t wFs wVc rMin : ℝ)) :
+    μ {ω | accept ω ∧ ¬ GoldPbsBatchCorrect K (stmt ω) (outs ω)} ≤
+      ENNReal.ofReal (↑((1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ)) : ℝ) := by
+  obtain ⟨h0, he⟩ := protocol17Pq128RbrError_bounds prof hK
+  refine (measure_mono ?_).trans (hExtract.trans (ofReal_rat_le_of_le
+    (Protocol16VirtualAndQromSecurity.bcsExtractionError_uniform suite hc hr h0 he ht hf hv
+      (le_refl (2 ^ 64)) le_rfl le_rfl le_rfl)))
+  rintro ω ⟨ha, hwrong⟩
+  refine ⟨ha, ?_⟩
+  rintro ⟨w, _, hw⟩
+  exact hwrong (BatchExtraction.correct hw)
+
+/-- The typed counterpart of verify_wired_v17_with_hash after dimension
+    and index validation. The wire vector is part of the submitted proof.
+    The verifier compares every declared output before running the batch check. -/
+def WiredStatement.accepts {I K O : ℕ} (s : WiredStatement I K O)
+    (wires : GoldPbsBatchOutput K) (outs : Fin O → GoldPbsOutput)
+    (verify : GoldPbsBatchInstance K → GoldPbsBatchOutput K → Prop) : Prop :=
+  K ≠ 0 ∧ (∀ j, outs j = wires (s.dag.outputWire j)) ∧
+    verify (s.dag.batchInstance s.inputs wires) wires
+
+/-- A single batch error covers all intermediate wires and all designated
+    outputs, including repeated output indices. No extraction of wires is needed. -/
+theorem wired_acceptance_reduction {I K O : ℕ} {s : WiredStatement I K O}
+    {wires : GoldPbsBatchOutput K} {outs : Fin O → GoldPbsOutput}
+    {verify : GoldPbsBatchInstance K → GoldPbsBatchOutput K → Prop}
+    (ha : s.accepts wires outs verify)
+    (bad : wires ≠ s.dag.evalWire s.inputs ∨ ¬ WiredCorrect s outs) :
+    verify (s.dag.batchInstance s.inputs wires) wires ∧
+      ¬ GoldPbsBatchCorrect K (s.dag.batchInstance s.inputs wires) wires := by
+  refine ⟨ha.2.2, fun hb => ?_⟩
+  obtain ⟨hw, ho⟩ := wiredDag_eval_sound s.dag s.inputs wires outs hb ha.2.1
+  exact bad.elim (fun h => h (funext hw)) (fun h => h ho)
+
+/-- A decryption predicate can express joint equality of all decrypted outputs
+    with the intended plaintext computation. Charge its failure on the canonical
+    evaluation only. The batch extraction premise concerns just the inner proof. -/
+theorem protocol17_pq128_wired_of_batch
+    {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)
+    {I K O r m k : ℕ} (stmt : Ω → WiredStatement I K O)
+    (wires : Ω → GoldPbsBatchOutput K) (outs : Ω → Fin O → GoldPbsOutput)
+    (verify : Ω → GoldPbsBatchInstance K → GoldPbsBatchOutput K → Prop)
+    (extract : Ω → Option (BatchExtraction K r m k))
+    (prof : Protocol16BlowupProfile) (suite : PqIndiffHashSuite2026_128)
+    {rounds t wFs wVc rMin : ℕ} (hK : K ≤ 1024) (hr : rounds ≤ 2 ^ 32) (hc : 227 ≤ rMin)
+    (ht : t ≤ 2 ^ 64) (hf : wFs ≤ 2 ^ 64) (hv : wVc ≤ 2 ^ 64)
+    (hExtract : μ {ω | let b := (stmt ω).dag.batchInstance (stmt ω).inputs (wires ω)
+        verify ω b (wires ω) ∧ ¬ ∃ w, extract ω = some w ∧ w.Valid b (wires ω)} ≤
+      ENNReal.ofReal
+        (pq128BcsError (protocol17Pq128RbrError prof K) suite.digestBits rounds t wFs wVc rMin : ℝ))
+    (good : Ω → (Fin O → GoldPbsOutput) → Prop) :
+    let accepted := fun ω => (stmt ω).accepts (wires ω) (outs ω) (verify ω)
+    let bound := ENNReal.ofReal (↑((1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ)) : ℝ)
+    μ {ω | accepted ω ∧ (wires ω ≠ (stmt ω).dag.evalWire (stmt ω).inputs ∨
+        ¬ WiredCorrect (stmt ω) (outs ω))} ≤ bound ∧
+    μ {ω | accepted ω ∧ ¬ good ω (outs ω)} ≤
+      bound + μ {ω | ¬ good ω ((stmt ω).dag.evalOutputs (stmt ω).inputs)} := by
+  intro accepted bound
+  let batch := fun ω => (stmt ω).dag.batchInstance (stmt ω).inputs (wires ω)
+  have hb := protocol17_pq128_batch_of_extraction μ batch wires
+    (fun ω => verify ω (batch ω) (wires ω)) extract prof suite hK hr hc ht hf hv hExtract
+  have integrity := (measure_mono (Set.ofPred_subset_ofPred.mpr
+    (fun ω (h : accepted ω ∧ (wires ω ≠ (stmt ω).dag.evalWire (stmt ω).inputs ∨
+      ¬ WiredCorrect (stmt ω) (outs ω))) => wired_acceptance_reduction h.1 h.2))).trans hb
+  refine ⟨integrity, (measure_mono ?_).trans
+    ((measure_union_le _ _).trans (add_le_add_left integrity _))⟩
+  rintro ω ⟨ha, hbad⟩
+  by_cases h : WiredCorrect (stmt ω) (outs ω)
+  · right
+    exact fun hg => hbad (h.symm ▸ hg)
+  · exact Or.inl ⟨ha, Or.inr h⟩
+
+/-- An extracted witness includes the intermediate ciphertexts. Registration binds
+    every circuit to the same statement and the resolved earlier wires. -/
+structure WiredExtraction (K r m k : ℕ) extends BatchExtraction K r m k where
+  wires : Fin K → GoldPbsOutput
+
+def WiredExtraction.Valid {numInputs K numOutputs r m k : ℕ}
+    (w : WiredExtraction K r m k) (st : WiredStatement numInputs K numOutputs)
+    (outs : Fin numOutputs → GoldPbsOutput) : Prop :=
+  (∀ j, outs j = w.wires (st.dag.outputWire j)) ∧
+  w.toBatchExtraction.Valid (st.dag.batchInstance st.inputs w.wires) w.wires
+
+theorem WiredExtraction.correct {numInputs K numOutputs r m k : ℕ}
+    {w : WiredExtraction K r m k} {st : WiredStatement numInputs K numOutputs}
+    {outs : Fin numOutputs → GoldPbsOutput} (h : w.Valid st outs) :
+    WiredCorrect st outs := by
+  exact (wiredDag_eval_sound st.dag st.inputs w.wires outs (BatchExtraction.correct h.2) h.1).2
+
+/-- Conditional transfer from a bound on failed extraction to false acceptance.
+    All public values and the optional extractor output may depend on the run.
+    The extraction probability premise must be supplied by the compiler reduction. -/
+theorem protocol17_pq128_falseAcceptance_of_extraction
+    {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)
+    {numInputs K numOutputs r m k : ℕ}
+    (stmt : Ω → WiredStatement numInputs K numOutputs)
+    (outs : Ω → Fin numOutputs → GoldPbsOutput)
+    (accept : Ω → Prop) (extract : Ω → Option (WiredExtraction K r m k))
+    (prof : Protocol16BlowupProfile) (suite : PqIndiffHashSuite2026_128)
+    {rounds t wFs wVc rMin : ℕ} (hK : K ≤ 1024) (hr : rounds ≤ 2 ^ 32) (hc : 227 ≤ rMin)
+    (ht : t ≤ 2 ^ 64) (hf : wFs ≤ 2 ^ 64) (hv : wVc ≤ 2 ^ 64)
+    (hExtract : μ {ω | accept ω ∧ ¬ ∃ w, extract ω = some w ∧
+        w.Valid (stmt ω) (outs ω)} ≤ ENNReal.ofReal
+      (pq128BcsError (protocol17Pq128RbrError prof K) suite.digestBits rounds t wFs wVc rMin : ℝ)) :
+    μ {ω | accept ω ∧ ¬ WiredCorrect (stmt ω) (outs ω)} ≤
+      ENNReal.ofReal (↑((1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ)) : ℝ) := by
+  obtain ⟨h0, he⟩ := protocol17Pq128RbrError_bounds prof hK
+  refine (measure_mono ?_).trans (hExtract.trans (ofReal_rat_le_of_le
+    (Protocol16VirtualAndQromSecurity.bcsExtractionError_uniform suite hc hr h0 he ht hf hv
+      (le_refl (2 ^ 64)) le_rfl le_rfl le_rfl)))
+  rintro ω ⟨ha, hwrong⟩
+  refine ⟨ha, ?_⟩
+  rintro ⟨w, _, hw⟩
+  exact hwrong (WiredExtraction.correct hw)
+
+/-- One submission with a tape-fixed statement, wires, output and work budget.
+    Oracle commands may depend on prior answers. Local transition checks are required. -/
 structure Protocol17WiredAdversary (prof : Protocol16BlowupProfile)
     (numInputs K numOutputs : ℕ) (Tape S : Type) [MeasurableSpace Tape] where
   coins : Measure Tape
@@ -1108,21 +1234,13 @@ theorem vfhe_soundness_measure_union_bound {Sk Evk Prog Msg Ct Proof : Type*}
       μ {ω | VfheProofForge S (run ω)} + μ {ω | VfheHonestCorrFail S (run ω)} :=
   (measure_mono (vfhe_soundnessFail_subset_union S run)).trans (measure_union_le _ _)
 
-/-- **Protocol 17 End-to-End Zero-Heuristic `vFHE` Security Corollary (Classical ROM + QROM)**:
-    Combines:
-    1. Exact `WiredPbsDag` deterministic evaluation (`ε_relax = 0`, zero failure boosting),
-    2. Classical 128-bit ROM `ExpectedWorkSecurity` (`Protocol 17` over `SHAKE256-512`),
-    3. Classical 128-bit `Digest256` forging bound (`SHAKE256-256` / `BLAKE3-256`),
-    4. Post-Quantum QROM 128-bit security (`≤ 2^(-128) + ε_corr`) under BOTH CMS and
-       Eurocrypt 2026 adaptive straight-line BCS extraction (`SHAKE256-512`, `pow_bits = 0`),
-    requiring **ZERO lattice soundness assumptions (no Module-SIS)** and **ZERO heuristics**! -/
+/-- Arithmetic with a common additive correctness term. -/
 theorem protocol17_vfhe_zeroHeuristic_soundness
     (prof : Protocol16BlowupProfile) (suite : PqIndiffHashSuite2026_128)
     {K t wFs wVc : ℕ} (hK : K ≤ 1024)
     (ht : t ≤ 2 ^ 64) (hwFs : wFs ≤ 2 ^ 64) (hwVc : wVc ≤ 2 ^ 64)
     (epsFheCorr : ℚ) :
-    adaptivePqBcsError2025_2166 (protocol17Pq128RbrError prof K)
-        suite.digestBits t wFs wVc 256 383 (2 ^ 21) 21 128 (2 ^ 14) + epsFheCorr ≤
+    pq128BcsError (protocol17Pq128RbrError prof K) suite.digestBits 256 t wFs wVc + epsFheCorr ≤
       (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) + epsFheCorr ∧
     cmsQromSpongeForgingError (protocol17Pq128RbrError prof K) 512 t + epsFheCorr ≤
       (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) + epsFheCorr ∧

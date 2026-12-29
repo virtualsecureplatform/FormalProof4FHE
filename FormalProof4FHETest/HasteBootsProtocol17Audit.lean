@@ -42,6 +42,30 @@ import all FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_cms_qrom_security_128
 
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.prefixBatchFold_support' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.prefixBatchFold_support
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.WiredExtraction.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.WiredExtraction.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_batch_of_extraction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_batch_of_extraction
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.wired_acceptance_reduction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.wired_acceptance_reduction
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_wired_of_batch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_wired_of_batch
+
+/-- info: 'FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_falseAcceptance_of_extraction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_falseAcceptance_of_extraction
+
 /-- info: 'FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_adaptive_qrom_bcs_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.Protocol17PrefixAndVfheSecurity.protocol17_pq128_adaptive_qrom_bcs_128
