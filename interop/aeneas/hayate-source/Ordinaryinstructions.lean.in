@@ -1,0 +1,248 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+namespace Ordinary
+variable {subcall : BodyCall α}
+/-- An instruction exposes its immediate operands to its own comparison.
+    The final call of an invocation is separate from any worker calls. -/
+inductive Effect (w : World) (id : Block) (nested : BodyCall α)
+    (i j k : Nat) (a : C α) (r : Register) (bank : Bank (Item α)) (mem : Memory)
+    (advice : LocalData α) (s : Session) :
+    Instruction → Runtime.Update α → C α → Session → Prop
+  | assign (d : Nat) (rhs : HayateRustMir.Rhs) :
+      Effect w id nested i j k a r bank mem advice s (.put d rhs)
+        ⟨nextTag env a bank r (views i) d (producer i j k) advice.word rhs,
+          mem,.fields [],[],[]⟩ a s
+  | unwrap (d : Nat) (ok : HayateRustInstructions.tags (views i) bank r d = 0) :
+      Effect w id nested i j k a r bank mem advice s (.unwrap d)
+        ⟨r,mem,.fields [],[],[]⟩ a s
+  | see {ref : SiteRef} {c : C α} {val : V α} {t : Session} {m : Memory} {vs : List (V α)}
+      (call : Apply w id nested i a bank ref (advice.free []) s mem val t m c vs) :
+      Effect w id nested i j k a r bank mem advice s (.visit ref) ⟨r,m,val,vs,[val]⟩
+        c t
+  | invoke {worker : Option SiteRef} {d : Nat} {ref : SiteRef} {how : Poll}
+      {os vs ws : List (V α)} {t z : Session} {m n : Memory}
+      {c : C α} {v : V α}
+      (jobs : Batch w id nested i a bank worker advice.callbacks s mem os t m ws)
+      (call : Apply w id nested i a bank ref (advice.free os) t m v z n c vs) :
+      Effect w id nested i j k a r bank mem advice s (.invoke ref d how worker)
+        ⟨HayateRustMir.set r d (voted i j k a bank v how),n,
+         if how.accept (voted i j k a bank v how) then v else .fields [],ws ++ vs,os ++ [v]⟩
+        c z
+  /-- A callee returning Err may have changed arbitrary local data.
+      The caller observes the error tag and no Ok payload. -/
+  | error {worker : Option SiteRef} {d : Nat} {ref : SiteRef}
+      {os ws : List (V α)} {t : Session} {m : Memory}
+      (jobs : Batch w id nested i a bank worker advice.callbacks s mem os t m ws)
+      (z : Session) (n : Memory) :
+      Effect w id nested i j k a r bank mem advice s (.invoke ref d .result worker)
+        ⟨HayateRustMir.set r d 1,n,.fields [],ws,os⟩
+        (advice.free os) z
+def Compare (i : Nat) (ref : SiteRef) (c : C α) (n : Nat) :=
+  ∀ k, HayateRustComparators.kind (target i ref) = some k →
+    Operators.apply k (c.arg 0) (c.arg 1) n
+
+def CompareResult (i : Nat) (c : C α) (r : Register) : Instruction → Prop
+  | .invoke ref d _ _ => Compare i ref c (r d)
+  | _ => True
+
+theorem compare_iff {e : Visit α} (last : xs.getLast? = some e)
+    (fn : e.fn = target i ref) (arg : e.arg = c) :
+    compareAt i ref xs n ↔ Compare i ref c n := by
+  constructor
+  · intro h k eq
+    rw [← arg]
+    exact (h _ last k eq).2
+  intro h v hit k eq
+  cases Option.some.inj (hit.symm.trans last)
+  exact ⟨fn,by rw [arg];exact h k eq⟩
+
+theorem last_call {passed : Bool} :
+    compareAt i ref (xs ++ [{event i ref c val p₀ p₁ with passed := passed}]) n ↔
+      Compare i ref c n :=
+  compare_iff (e := {event i ref c val p₀ p₁ with passed := passed})
+    (by simp) rfl rfl
+theorem Effect.record (links : Corresponds subcall nested)
+    (h : Effect w id subcall i j k a r bank mem advice p₀.receiver op change c right) :
+    ∃ q xs, q.receiver = right ∧ Action w id nested i j k a r bank mem advice p₀ op change xs q ∧
+      ∀ regs, comparison i xs regs op ↔ CompareResult i c regs op := by
+  cases h with
+  | assign d rhs => exact ⟨_,_,rfl,.assign d rhs,fun _ => .rfl⟩
+  | unwrap d ok => exact ⟨_,_,rfl,.unwrap d ok,fun _ => .rfl⟩
+  | see call =>
+    obtain ⟨q,eq,run⟩ := call.record links
+    exact ⟨_,_,eq,.see run,fun _ => .rfl⟩
+  | invoke jobs call =>
+    obtain ⟨q,ys,rfl,batch⟩ := jobs.record links
+    obtain ⟨p,eq,run⟩ := call.record links
+    exact ⟨_,_,eq,.invoke batch run,fun _ => last_call⟩
+  | error jobs z n =>
+    obtain ⟨q,ys,_,batch⟩ := jobs.record links
+    exact ⟨_,_,rfl,.error batch {q with receiver := right} n,fun _ => last_call⟩
+
+theorem effect (links : Corresponds subcall nested)
+    (h : Action w id nested i j k a r bank mem advice p₀ op change xs p₁) :
+    ∃ arg, Effect w id subcall i j k a r bank mem advice p₀.receiver op change arg p₁.receiver ∧
+      ∀ regs, comparison i xs regs op ↔ CompareResult i arg regs op := by
+  cases h with
+  | assign d rhs => exact ⟨_,.assign d rhs,fun _ => .rfl⟩
+  | unwrap d ok => exact ⟨_,.unwrap d ok,fun _ => .rfl⟩
+  | see call => exact ⟨_,.see (apply_call links call),fun _ => .rfl⟩
+  | invoke jobs call =>
+    exact ⟨_,.invoke (batch_of_jobs links jobs) (apply_call links call),fun _ => last_call⟩
+  | error jobs z n => exact ⟨_,.error (batch_of_jobs links jobs) p₁.receiver n,fun _ => last_call⟩
+inductive Step (w : World) (id : Block) (machine : Machine α)
+    (sub : BodyCall α) (i j k : Nat) (a : C α) (s : Locals α) (u : Session)
+    (op : Instruction) : Locals α → List (V α) → Session → Prop
+  | done {step : Runtime.Update α} {c : C α} {next : Session}
+      (execute : Effect w id sub i j k a s.reg s.bank s.memory (machine.operands i a j k s)
+        u op step c next)
+      (result : CompareResult i c (verdict i (s.update i j k a op step)) op) :
+      Step w id machine sub i j k a s u op (s.update i j k a op step) step.writes next
+
+theorem Step.record (links : Corresponds subcall nested)
+    (h : Step w id machine subcall i j k a s p₀.receiver op t vs right) :
+    ∃ q xs, q.receiver = right ∧ InstructionStep w id machine nested i j k a s p₀ op t vs xs q := by
+  cases h with
+  | done run test =>
+    obtain ⟨q,xs,eq,h,comp⟩ := run.record links
+    exact ⟨q,xs,eq,.done h ((comp _).mpr test)⟩
+
+theorem step (links : Corresponds subcall nested)
+    (h : InstructionStep w id machine nested i j k a s p₀ op t vs xs p₁) :
+    Step w id machine subcall i j k a s p₀.receiver op t vs p₁.receiver := by
+  cases h with
+  | done run test =>
+    obtain ⟨arg,h,comp⟩ := effect links run
+    exact .done h ((comp _).mp test)
+inductive Sequence (w : World) (id : Block) (machine : Machine α)
+    (sub : BodyCall α) (i : Nat) (a : C α) (bb : BB) :
+    Nat → List Instruction → Locals α → Session → Locals α → List (V α) → Session → Prop
+  | nil (k : Nat) (s : Locals α) (u : Session) :
+      Sequence w id machine sub i a bb k [] s u s [] u
+  | cons {k : Nat} {op : Instruction} {ops : List Instruction} {s m t : Locals α}
+      {p q r : Session} {vs ws : List (V α)}
+      (first : Step w id machine sub i bb.number k a s p op m vs q)
+      (rest : Sequence w id machine sub i a bb (k+1) ops m q t ws r) :
+      Sequence w id machine sub i a bb k (op :: ops) s p t (vs ++ ws) r
+
+theorem Sequence.record (links : Corresponds subcall nested)
+    (h : Sequence w id machine subcall i a bb k ops s left t vs right)
+    (start : p₀.receiver = left) :
+    ∃ q xs, q.receiver = right ∧ Instructions w id machine nested i a bb k ops s p₀ t vs xs q := by
+  induction h generalizing p₀ with
+  | nil => exact ⟨_,_,start,.nil _ _ _⟩
+  | cons first _ ih =>
+    rw [← start] at first
+    obtain ⟨mid,_,eq,head⟩ := first.record links
+    obtain ⟨q,_,done,tail⟩ := ih eq
+    exact ⟨_,_,done,.cons head tail⟩
+
+theorem sequence_of_instructions (links : Corresponds subcall nested)
+    (h : Instructions w id machine nested i a bb k ops s p₀ t vs xs p₁) :
+    Sequence w id machine subcall i a bb k ops s p₀.receiver t vs p₁.receiver := by
+  induction h with
+  | nil => exact .nil _ _ _
+  | cons first _ ih => exact .cons (step links first) ih
+end Ordinary
+end Native
+
+#print axioms Native.Ordinary.compare_iff
+#print axioms Native.Ordinary.last_call
+#print axioms Native.Ordinary.Effect.record
+#print axioms Native.Ordinary.effect
+#print axioms Native.Ordinary.Step.record
+#print axioms Native.Ordinary.step
+#print axioms Native.Ordinary.Sequence.record
+#print axioms Native.Ordinary.sequence_of_instructions
+end
+end RustMachine
