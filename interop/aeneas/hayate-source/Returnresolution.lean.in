@@ -1,0 +1,199 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+namespace Ordinary
+variable {subcall : BodyCall α}
+open HayateRustReturnCheck (localResult)
+variable {other : Machine α}
+/-- The installed result computation without an arbitrary machine
+    return value. A frame that needs a direct write has no default. -/
+def resolve (svc : Services α) (i : Nat) (a : C α) (replies : List (V α)) : Option (V α) :=
+  match procedureTable svc i with
+  | some f => f.compute a replies
+  | none =>
+    if roundDriver i then some (currentRound a replies.dropLast)
+    else if visiting i then some (visitValue i replies)
+    else if returnsUnit i || returnsTranscript i then some (.fields [])
+    else none
+
+theorem resolved (machine : Machine α)
+    (ok : localResult i = true ∨ visiting i ∨ (procedureTable svc i).isSome = true) :
+    (verifierSource machine svc).compute i a t = resolve svc i a t.returns := by
+  simp only [Source.compute,verifierSource,Procedures.build,resolve]
+  cases code : procedureTable svc i with
+  | some f => rfl
+  | none =>
+    simp only [Option.map_none,Machine.parallel,Machine.whir,Machine.visitors,
+      Machine.fixedResults]
+    split
+    · rfl
+    split
+    · rfl
+    split
+    · rfl
+    rename_i round visit unit₀
+    rcases ok with local₀|active|used
+    · exact False.elim ((Bool.or_eq_true_iff.mp local₀).elim unit₀ round)
+    · contradiction
+    rw [code] at used
+    cases used
+
+/-- This read has no machine or success filter as an argument. -/
+def value (svc : Services α) (i : Nat) (a : C α) (t : Locals α) :
+    List (V α) → Option (V α)
+  | [] => resolve svc i a t.returns
+  | x :: _ => some x
+
+theorem Blocks.resolved (machine' : Machine α) (svc : Services α)
+    (bound : i < 183) (disabled : i = beep.id → a.arg 6 = .word 0)
+    (h : Blocks w id machine subcall i a fuel 1 s left t vs right) :
+    readResult (verifierSource machine' svc) i a t vs = value svc i a t vs := by
+  cases vs with
+  | cons => rfl
+  | nil => exact Ordinary.resolved machine' (h.covered svc bound disabled)
+theorem frame_result {runner : Machine α} (svc : Services α)
+    (bound : i < 183) (disabled : i = beep.id → a.arg 6 = .word 0)
+    (h : Blocks w id runner subcall i a fuel 1 s left t vs right) :
+    (verifierSource machine svc).finish i a t vs =
+      (verifierSource other svc).finish i a t vs := by
+  cases vs with
+  | cons => rfl
+  | nil =>
+    have on := h.covered svc bound disabled
+    exact (resolved machine on).trans (resolved other on).symm
+
+/-- Changing the result field has no effect on operand generation,
+    including the procedure overrides and callback schedule. -/
+theorem same_operands (svc : Services α) (h : machine.operands = other.operands) :
+    (verifierSource machine svc).lower.operands =
+      (verifierSource other svc).lower.operands := by
+  cases machine
+  cases other
+  cases h
+  rfl
+
+theorem same_start (svc : Services α) (h : machine.initial = other.initial) :
+    (verifierSource machine svc).lower.start i a =
+      (verifierSource other svc).lower.start i a := by
+  change Machine.start machine i a = Machine.start other i a
+  unfold Machine.start
+  rw [h]
+theorem call_resolved (disabled : i = beep.id → a.arg 6 = .word 0) :
+    let src := verifierSource machine svc
+    call src w id i a left val right ↔
+      ∃ fuel depth t vs, i < 183 ∧
+        Blocks w id src.lower (tree src w id fuel depth) i a fuel 1
+          (src.lower.start i a) left t vs right ∧ value svc i a t vs = some val := by
+  intro src
+  constructor
+  · rintro ⟨fuel,d,run⟩
+    cases d with
+    | zero => exact False.elim run
+    | succ d =>
+      rw [tree] at run
+      obtain ⟨t,vs,bound,blocks,out⟩ := run
+      exact ⟨_,_,_,_,bound,blocks,(blocks.resolved machine svc bound disabled).symm.trans out⟩
+  rintro ⟨fuel,d,t,vs,bound,blocks,out⟩
+  refine ⟨fuel,d+1,?_⟩
+  rw [tree]
+  exact ⟨t,vs,bound,blocks,(blocks.resolved machine svc bound disabled).trans out⟩
+end Ordinary
+end Native
+
+#print axioms Native.Ordinary.resolved
+#print axioms Native.Ordinary.Blocks.resolved
+#print axioms Native.Ordinary.frame_result
+#print axioms Native.Ordinary.same_operands
+#print axioms Native.Ordinary.same_start
+#print axioms Native.Ordinary.call_resolved
+end
+end RustMachine

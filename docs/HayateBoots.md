@@ -26,7 +26,7 @@ public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
 For the four projected Rust entry points, start with
-[`RustMachine.Native.Ordinary.arbitrary_return`](#what-an-ordinary-verifier-return-establishes).
+[`RustMachine.Native.Control.arbitrary_return`](#what-an-ordinary-verifier-return-establishes).
 It derives the execution obligations for accepted typed proofs.
 The source checker, ideal oracle and explicit resource limits define
 the scope of this result.
@@ -350,12 +350,14 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Ordinary.arbitrary_return`,
-in `Ordinarybounds.lean.in`. The input is a successful prepared key
+The main result is `RustMachine.Native.Control.arbitrary_return`,
+in `Controlbounds.lean.in`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 The execution carries the transcript receiver, hash memory, registers,
-local call results and return writes. A caller supplies neither a log
-of oracle requests nor a proof that a proposed replay is correct.
+local call results and return writes. The caller supplies the initial
+register tags and erased operands.
+The proof derives the return values and request history from the
+execution.
 
 The source check uses the four `Prepared::verify_pq128_*` methods and
 the corresponding release examples in HasteBoots at `4336c60`. The
@@ -387,7 +389,11 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Ordinary.call_unit` | A successful call to a method returning `()` or `Result<(), E>` returns the encoded unit value. This includes all prepared verifier entry points. |
 | `Native.Ordinary.accepted_iff` | Adding and removing the private request and return histories preserves acceptance and the final receiver. |
 | `Native.Ordinary.Accepted.replay` and `.unique` | An ordinary return determines the replay point. All accepting derivations on the same input give the same setup and usage. |
-| `Native.Ordinary.failure_eq` | The measured false acceptance event is identical with or without the private histories. |
+| `Native.Source.Accepts.beep_disabled` | Every completed BEEP helper call receives zero samples, including calls nested inside a WHIR visitor. |
+| `Native.Ordinary.results_iff` and `.result_point` | Replacing the machine's return function leaves acceptance, the final receiver, replay point and measured usage unchanged. |
+| `Native.Control.projection` | Dropping the machine's return function preserves and reflects prepared verifier acceptance. |
+| `Native.Control.Accepted.driver` and `.records` | The ordinary return determines a live replay with unique length. It also yields the completed calls and the exact verifier input count. |
+| `Native.Control.failure_eq` and `Native.Ordinary.failure_eq` | The measured false acceptance event is identical across the three interfaces. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -414,8 +420,24 @@ coincide, including across intermediate assignments and drops. The
 proof requires neither successful replay nor a comparison between
 the observations in the ordinary execution.
 
-The quantity `Native.Ordinary.Accepted.usage` is determined by this
-replay. `Native.Ordinary.Accepted.input_count` connects its verifier
+A second check follows the paths that must produce a write.
+`HayateRustReturnCoverage.remaining` lists the 35 methods left after
+accounting for implicit results, visitors and mandatory writes.
+`Native.Ordinary.installed` checks the procedure table for each of them.
+For example, the plain singleton commitment can skip hashing and
+return the supplied root. The BEEP return marker depends on the
+public sample count. `Native.local_samples` follows that count from
+the selected roles through the opening dispatch, BatchFold and the
+WHIR callback tuple. The proof allows any submitted opening tag.
+
+`Native.Control.source` installs a partial result computation at every
+method. If no direct write occurred, it uses the method arguments and
+earlier local replies. Missing a required write prevents the frame
+from returning. `Native.Control.accepted_iff` proves both directions
+of the correspondence for arbitrary typed submissions.
+
+The quantity `Native.Control.Accepted.usage` is determined by the
+replay. `Native.Control.Accepted.records` connects its verifier
 component to the sum of `Native.methodInputs` over the reconstructed
 calls, including callbacks. A hash reset or byte read contributes one
 input. A scalar or prime vector draw contributes two, including the
@@ -481,7 +503,7 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Ordinary.arbitrary_return` gives one exceptional event for all
+`Native.Control.arbitrary_return` gives one exceptional event for all
 finite accepting executions of the installed source verifier. Outside
 that event the statement is in range, the key has the required
 dimensions and the proof header is bound. The typed correctness
@@ -489,18 +511,18 @@ conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Ordinary.concrete` gives the bound as a function of both query
-budgets. `Native.Ordinary.pq128` bounds the event of an incorrect,
+`Native.Control.concrete` gives the bound as a function of both query
+budgets. `Native.Control.pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The execution in these results is `Native.Ordinary.Accepted`. It requires
+The execution in these results is `Native.Control.Accepted`. It requires
 a successful extracted constructor and a finite call tree using the
 installed procedures. For an unwritten result, the selected local
 computation must produce a value. The theorem derives all the local
-frame obligations from that execution. The projection still uses `Machine`
-for erased operands and other local calculations, `Services` for the transform
-cache and fallback, and `Native.Ordinary.Arithmetic` for the contracts of silent
-external calls. It models a linearization of Rayon callbacks. Applying
+frame obligations from that execution. The projection still uses
+`Native.Control` for initial tags and erased operands, `Services` for the
+transform cache and fallback, and `Native.Ordinary.Arithmetic` for the
+contracts of silent external calls. It models a linearization of Rayon callbacks. Applying
 the result to an arbitrary return of a compiled verifier requires
 faithfulness of these choices, the projection and the compiler.
 The theorem gives no concrete SHAKE reduction, decryption error
