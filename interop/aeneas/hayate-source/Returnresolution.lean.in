@@ -140,9 +140,9 @@ theorem Blocks.resolved (machine' : Machine α) (svc : Services α)
   cases vs with
   | cons => rfl
   | nil => exact Ordinary.resolved machine' (h.covered svc bound disabled)
-theorem frame_result (svc : Services α)
+theorem frame_result {runner : Machine α} (svc : Services α)
     (bound : i < 183) (disabled : i = beep.id → a.arg 6 = .word 0)
-    (h : Blocks w id machine subcall i a fuel 1 s left t vs right) :
+    (h : Blocks w id runner subcall i a fuel 1 s left t vs right) :
     (verifierSource machine svc).finish i a t vs =
       (verifierSource other svc).finish i a t vs := by
   cases vs with
