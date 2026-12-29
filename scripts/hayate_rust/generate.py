@@ -681,6 +681,7 @@ def assemble(modules):
     files.update(mir.generate(modules, parts))
     files.update(ullbc.generate(modules, parts))
     files["UllbcGlobals"] = modules.ullbc_globals
+    files["UllbcTraits"] = modules.ullbc_traits
     files["BlockDepth"] = block_depth.generate(parts)
     files.update(dataflow.generate(modules, parts, packed))
     files.update(values.generate(modules, parts))

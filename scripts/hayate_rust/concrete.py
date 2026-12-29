@@ -294,6 +294,7 @@ def concrete(c, rust):
     modules.ullbc_globals = static_data.generate(c, rust, modules)
     modules.external = foreign.inventory(c, rust, modules, source)
     calls = dispatch.projected(c, modules, instances)
+    modules.ullbc_traits = ullbc.implementations(c, modules, instances, calls)
     modules.support = support.inventory(c, modules, instances, calls)
     modules.loans = loans.solve(c, modules)
     modules.messages = messages.generate(c, modules)

@@ -473,3 +473,28 @@ def layouts(c, modules):
         *(f"  | {src},{dst} => true" for src, dst in sorted(pointers)),
         "  | _,_ => false",
     ])
+
+
+def implementations(c, modules, instances, calls):
+    """Retain monomorphized trait dispatch, including the five support calls."""
+    rows = {}
+    for group in modules.values():
+        for f, *_ in group:
+            owner = instances[f.key]["def_id"]
+            for j, dest in calls[f.key].items():
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                case = inv["func"].get("Regular", {}).get("kind", {})
+                if "Trait" not in case:
+                    continue
+                ref, method = case["Trait"]
+                trait = c.resolve(ref)["trait_decl_ref"]["skip_binder"]["id"]
+                key = owner, j, trait, method
+                require(key not in rows, f.key, j, "duplicate call site")
+                require(dest is not None, f.key, j, "unresolved trait call")
+                rows[key] = dest
+    return module([], [
+        "def traitImplementation : Nat → Nat → Nat → Nat → Option Nat",
+        *(f"  | {','.join(map(nat, key))} => some {nat(dest)}"
+          for key, dest in sorted(rows.items())),
+        "  | _,_,_,_ => none",
+    ])

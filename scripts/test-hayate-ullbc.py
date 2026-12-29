@@ -148,6 +148,28 @@ class Reader(unittest.TestCase):
         f = SimpleNamespace(key="cycle", blocks=[block])
         self.assertRaisesRegex(ValueError, "empty block cycle", block_depth.ranks, f, {})
 
+    def test_trait_implementation(self):
+        ref = {"trait_decl_ref": {"skip_binder": {"id": 8}}}
+        inv = {"func": {"Regular": {"kind": {"Trait": [ref, 0]}}}}
+        block = {"terminator": {"kind": {"Call": {"call": inv}}}}
+        f = SimpleNamespace(key="a", blocks=[block, block])
+        g = SimpleNamespace(key="b", blocks=[block])
+        crate = SimpleNamespace(resolve=lambda x: x)
+        owners = {"a": {"def_id": 17}, "b": {"def_id": 18}}
+        targets = {"a": {0: 25, 1: 26}, "b": {0: 27}}
+        modules = {"test": [(f,), (g,)]}
+        src = ir.implementations(crate, modules, owners, targets)
+        self.assertIn("| 17,0,8,0 => some 25", src)
+        self.assertIn("| 17,1,8,0 => some 26", src)
+        self.assertIn("| 18,0,8,0 => some 27", src)
+        owners["b"]["def_id"] = 17
+        with self.assertRaisesRegex(ValueError, "duplicate call site"):
+            ir.implementations(crate, modules, owners, targets)
+        owners["b"]["def_id"] = 18
+        targets["a"][1] = None
+        with self.assertRaisesRegex(ValueError, "unresolved trait call"):
+            ir.implementations(crate, modules, owners, targets)
+
     def test_hook_labels(self):
         f = SimpleNamespace(key="test")
         site = ("call", 2, "name", None)
