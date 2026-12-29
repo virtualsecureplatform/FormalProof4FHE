@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Changing one unordered pair across all levels](GSWOneCircular.md#changing-one-unordered-pair-across-all-levels)
+moves both orientations of one unordered pair together
+in the real interval-key comparison.
+
 [A common ordinary binary table before the product shifts](GSWOneCircular.md#a-common-ordinary-binary-table-before-the-product-shifts)
 compares the short triangular table directly with ordinary
 binary LWE on the same samples.

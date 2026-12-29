@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing one unordered pair across all levels](#changing-one-unordered-pair-across-all-levels)
+equates full interval security with simultaneous shifts
+in both orientations and every level of a single pair.
+
 [A common ordinary binary table before the product shifts](#a-common-ordinary-binary-table-before-the-product-shifts)
 leaves the same masks and errors in both triangular branches
 with only a secret product added in each response.
@@ -21210,6 +21214,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing one unordered pair across all levels
+
+[PairedShift.full_iff](../FormalProof4FHE/LWE/GSWOneCircularPairedShiftSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Starting
+with a genuine interval key, choose a single pair i < j.
+Add 2ˡ to each level l of both product responses (i,j)
+and (j,i). Leave every mask and all other responses fixed.
+One asks for a negligible bound on this comparison, uniform
+in the chosen pair and the polynomial observer. This is
+equivalent to Full. The bound remains to be proved.
+
+[The decomposition](../FormalProof4FHE/LWE/GSWOneCircularPairedShiftProducts.lean)
+writes the correction for a set A of m positions as a sum
+over its unordered pairs. Each term is the displayed
+translation or its negative. Apply the public comparison
+to intermediate tests with fixed translations. The signs
+depend only on the m bits in A. The selection argument
+of SecretFilter therefore still applies, as does the
+projected estimate averaged over possible A.
 
 ### A common ordinary binary table before the product shifts
 

@@ -3107,6 +3107,8 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalTriangleParameters
 import FormalProof4FHE.LWE.GSWOneCircularIntervalTriangleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalOrdinaryPrefix
 import FormalProof4FHE.LWE.GSWOneCircularIntervalOrdinarySecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairedShiftProducts
+import FormalProof4FHE.LWE.GSWOneCircularPairedShiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -21969,6 +21971,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrdinary.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrdinary.private_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrdinary.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.member
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.signs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.at_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.either
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.add_term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.steps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.steps_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.centers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.shifts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.necessary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
