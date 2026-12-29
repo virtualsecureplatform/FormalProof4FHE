@@ -77,5 +77,39 @@ theorem borrowed (top : i < 183)
     cases e : (HayateRustSource.registers i).operands ref.point with
     | nil => rfl
     | cons x xs => rw [e] at h; cases x <;> first | rfl | cases h.2
+/-- Updates whose slices come from the node routine or a complete
+serialization. Both MIR operands are supplied at the call boundary. -/
+def writers := [internalNode.id,extensionFixed.id,profileHash.id,matrixDigest.id,
+  plainDigest.id,liftDigest.id]
+
+def pair (xs : List HayateRustLocals.Term) :=
+  match xs with
+  | [.opaque,.opaque] => true
+  | _ => false
+
+def pairAt (i : Nat) (r : SiteRef) :=
+  match target i r with
+  | .foreign n =>
+    n != update || pair ((HayateRustSource.registers i).operands r.point)
+  | .body _ => true
+
+set_option maxHeartbeats 36000000 in
+theorem opaque_pair (known : i ∈ writers)
+    (present : bb ∈ (methods i).blocks) (used : ref ∈ places bb)
+    (isUpdate : target i ref = .foreign update) :
+    HayateRustReturnValues.source model i a bank ref = [.hole,.hole] := by
+  have checked : writers.all (fun j =>
+      (methods j).blocks.all fun b => (places b).all (pairAt j)) = true := by decide +kernel
+  have raw := List.all_eq_true.mp
+    (List.all_eq_true.mp (List.all_eq_true.mp checked i known) bb present) ref used
+  rw [pairAt,isUpdate] at raw
+  change pair ((HayateRustSource.registers i).operands ref.point) = true at raw
+  rw [HayateRustReturnValues.source,readArgs]
+  unfold pair at raw
+  split at raw
+  · rename_i eq
+    rw [eq]
+    rfl
+  cases raw
 end
 end FormalProof4FHE.HasteBoots.HayateRustHashReceivers

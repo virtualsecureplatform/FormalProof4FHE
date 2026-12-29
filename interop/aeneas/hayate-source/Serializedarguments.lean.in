@@ -1,0 +1,128 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+namespace Packets
+open Borrowed (internals buffer)
+open HayateRustMir (SiteRef)
+open HayateRustReturnValues (target)
+open HayateRustCells (Bank)
+open ProjectedRun (powers)
+variable {T : Type} {ref : SiteRef} {bs : List Input} {l : U8} {j : U32} {d e : Digest}
+    {arg : V α} {free : C α} {bank : Bank (Item α)}
+theorem bytes_inj : Function.Injective (fun x : U8 => x.bv.toFin) :=
+  fun _ _ h => UScalar.eq_of_val_eq (congrArg Fin.val h)
+
+theorem data_inj (k : Usize) : Function.Injective
+    (fun x : Array U8 k => data (Array.to_slice x)) := by
+  intro x y e
+  exact Subtype.ext (List.map_injective_iff.mpr bytes_inj e)
+
+theorem sextics_inj : Function.Injective (scalars (α := α)) :=
+  fun _ _ h => List.map_injective_iff.mpr RustPack.scalar_inj (Value.fields.inj h)
+
+theorem piece_inj : Function.Injective (piece (α := α)) := by
+  rintro ⟨h,d,r,i,v⟩ ⟨h',d',r',i',v'⟩ eq
+  simp only [piece,Value.fields.injEq,List.cons.injEq,and_true,octets_injective.eq_iff,
+    (data_inj _).eq_iff,digest_injective.eq_iff,Value.word.injEq,sextics_inj.eq_iff] at eq
+  obtain ⟨rfl,rfl,hr,hi,hv⟩ := eq
+  cases UScalar.eq_of_val_eq hr
+  cases UScalar.eq_of_val_eq hi
+  cases Subtype.ext hv
+  rfl
+
+theorem profile_inj : Function.Injective (profileValue (α := α)) := by
+  intro x y h
+  have p := (List.cons.inj (Value.fields.inj h)).2
+  cases p
+  rfl
+theorem shown {f : T → V α} (inj : Function.Injective f) (x : T) :
+    read f (f x) = some x := by
+  have existsSame : ∃ y, f y = f x := ⟨x,rfl⟩
+  rw [read,dite_eq_left existsSame]
+  exact congrArg some (inj (Classical.choose_spec existsSame))
+
+def extension (v : V α) : Option Input := do
+  let t ← read piece v
+  complete (fixed.hash_value_fixed buffer (Binary.serde Binary.extension) t)
+
+def descriptor (v : V α) : Option Input := do
+  let q ← read profileValue v
+  let b ← complete (fixed.Descriptor.id (Binary.serde Binary.descriptor) buffer ⟨q.merkle_suite,q⟩)
+  b
+
+theorem extension_bytes {t : leaf.Piece} (h : extension (piece (α := α) t) = some addr) :
+    fixed.hash_value_fixed buffer (Binary.serde Binary.extension) t = ok addr := by
+  rw [extension,shown piece_inj] at h
+  exact success h
+
+theorem descriptor_bytes {q : profile.ClassicalProfile}
+    (h : descriptor (profileValue (α := α) q) = some addr) :
+    fixed.Descriptor.id (Binary.serde Binary.descriptor) buffer ⟨q.merkle_suite,q⟩ =
+      ok (some addr) := by
+  rw [descriptor,shown profile_inj] at h
+  dsimp only [Option.bind_eq_bind,Option.bind] at h
+  obtain ⟨r,got,h⟩ := Option.bind_eq_some_iff.mp h
+  change r = some addr at h
+  exact h ▸ success got
+end Packets
+end Runtime
+
+#print axioms Runtime.Packets.bytes_inj
+#print axioms Runtime.Packets.data_inj
+#print axioms Runtime.Packets.sextics_inj
+#print axioms Runtime.Packets.piece_inj
+#print axioms Runtime.Packets.profile_inj
+#print axioms Runtime.Packets.shown
+#print axioms Runtime.Packets.extension_bytes
+#print axioms Runtime.Packets.descriptor_bytes
+end
+end RustMachine

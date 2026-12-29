@@ -136,12 +136,17 @@ theorem prior (h : Fits c (writes i ref val vs)) : Fits c vs := by
   · exact List.mem_cons_of_mem _ hv
   exact hv
 
+def operands (i : Nat) (a : C α) (bank : Bank (Item α)) (ref : SiteRef)
+    (free : C α) (mem : Memory) := do
+  let raw ← Packets.write i a ref free
+  HayateRustReturnValues.prepare powers env i a bank ref (supplied i ref raw mem)
+
 /-- Pure operands from the caller are overlaid with register reads.
 A request for a value at a return marker is collected in the parent. -/
 def enter (sub : Child α T) (id : Block) (i : Nat) (a : C α) (bank : Bank (Item α))
     (ref : SiteRef) (free : C α) (mem : Memory) :
     Task T (V α × Memory × List (V α)) (C α) :=
-  match HayateRustReturnValues.prepare powers env i a bank ref (supplied i ref free mem) with
+  match operands i a bank ref free mem with
   | none => stop
   | some (c,vs) =>
     (invoke sub id i ref c mem).transform
@@ -162,7 +167,8 @@ theorem entered {free : C α} (nested : Realizes w id depth sub)
   unfold enter at h
   split at h
   · exact False.elim (stopped h)
-  rename_i child vals made
+  rename_i child vals args
+  obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp args
   obtain ⟨⟨_,_⟩,_,run,eq,same⟩ := Sequential.Computation.transformed.mp h
   cases eq; cases same
   obtain ⟨agrees,ret,invoked,effects⟩ := invoked nested run

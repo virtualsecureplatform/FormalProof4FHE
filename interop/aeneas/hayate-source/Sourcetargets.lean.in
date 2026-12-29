@@ -82,6 +82,7 @@ theorem Enter.simulate (children : Children w id base nested sub)
   obtain ⟨⟨raw,prepared,rfl⟩,called⟩ := h
   unfold Runtime.enter
   rw [prepared]
+  obtain ⟨_,_,computed⟩ := Option.bind_eq_some_iff.mp prepared
   change Sim _ _ _ _ _ (cost (target i ref)) _
   cases called with
   | @definition j t out fn body =>
@@ -102,7 +103,7 @@ theorem Enter.simulate (children : Children w id base nested sub)
     intro links start room
     have access : ∀ j k, hashPlace i ref.letter = some (j,k) →
         Unlogged.Access mem j n c :=
-      fun _ _ slot => Unlogged.receiver top block used slot fn prepared
+      fun _ _ slot => Unlogged.receiver top block used slot fn computed
     obtain ⟨run,endAt,work⟩ := step.simulate start links.send.2 access room
     refine ⟨?_,?_,?_⟩
     · rw [Matches,sent]

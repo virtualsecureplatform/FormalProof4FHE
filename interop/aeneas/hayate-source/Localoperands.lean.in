@@ -113,7 +113,8 @@ theorem event_reply (w : World) (id : Block) (base : Point T) (i : Nat)
 theorem Enter.reads (same : HayateRustIsolation.Matches i a parent) (fits : Fits parent vs)
     (h : Enter w id nested i a bank ref free p₀ mem val p₁ mem' c vs) :
     LocalReads i parent bank (at₀ p₀) (log₀ [event i ref c val p₀ p₁]) (at₀ p₁) := by
-  obtain ⟨raw,prepared,rfl⟩ := h.prepared
+  obtain ⟨raw,made,rfl⟩ := h.prepared
+  obtain ⟨_,_,prepared⟩ := Option.bind_eq_some_iff.mp made
   exact .passed (HayateRustReturnValues.prepared ProjectedRun.raw_return same prepared
     (event_reply w id base _ _ _ _ _ _).2 (Runtime.prior fits)) True.intro (.done _)
 theorem Dispatch.reads (same : HayateRustIsolation.Matches i a parent) (fits : Fits parent vs)
