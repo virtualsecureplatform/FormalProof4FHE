@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One public addition on an independent uniform set](GSWOneCircular.md#one-public-addition-on-an-independent-uniform-set)
+leaves a simultaneous public addition on an
+independent set of secret positions.
+
 [Checking only high digits inside the selected sets](GSWOneCircular.md#checking-only-high-digits-inside-the-selected-sets)
 allows the ordered tests to concern only high
 internal products while all other inputs remain available.

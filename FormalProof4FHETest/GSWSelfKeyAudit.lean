@@ -3131,6 +3131,8 @@ import FormalProof4FHE.LWE.GSWOneCircularResponseOrderSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderCenters
 import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderCost
 import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPositiveSetCount
+import FormalProof4FHE.LWE.GSWOneCircularPositiveSetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22281,6 +22283,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.code
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.fraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.plenty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.member
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.cell
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.real_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.addition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.small_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

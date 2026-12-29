@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One public addition on an independent uniform set](#one-public-addition-on-an-independent-uniform-set)
+uses one fixed positive increment per affected column
+on a set drawn independently of the secret.
+
 [Checking only high digits inside the selected sets](#checking-only-high-digits-inside-the-selected-sets)
 restricts ordered comparisons to the high internal
 products of many small sets of secret positions.
@@ -21246,6 +21250,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One public addition on an independent uniform set
+
+[PositiveSet.security](../FormalProof4FHE/LWE/GSWOneCircularPositiveSetSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. For the
+genuine stored interval key choose a uniform set A of
+FreeSet.amount k positions independently of the secret.
+In every ordered pair of distinct positions in A at
+level l ≥ W−w add 2ˡ to the response. All increments are
+public given A. Both orientations are changed simultaneously.
+Use exactly the same masks, errors and public key.
+
+For a given observer take the absolute gap of the two
+conditional acceptance probabilities at fixed secret and
+set, then average over both. Theorem security shows that
+a negligible bound on this mean suffices. The observer
+can read the entire key. The proof has no restriction on
+the degree of its polynomial size.
+
+[The counting argument](../FormalProof4FHE/LWE/GSWOneCircularPositiveSetCount.lean)
+uses the sets contained in the one bits of a secret.
+Except on a set of probability at most 2^(−k), their
+fraction is at least 1/(k+1)². On this event the addition
+cancels the signed high correction. Bounding the remaining
+terms by the projected average costs a factor of (k+1)².
+This avoids sampling a set conditional on the secret in
+the comparison. The mean for unrestricted observers remains
+to be bounded.
 
 ### Checking only high digits inside the selected sets
 
