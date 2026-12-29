@@ -1,6 +1,7 @@
 """Suggest live raw tags for the independent Lean control-flow check.
 
-Only switches, unwraps and checked returns observe a tag before a write.
+Switches, unwraps and checked returns can observe a tag before a write.
+The word pass adds expression operands and compiler assertion results.
 A copy matters when its destination is live, and data-cell views obtain
 the tag from the bank. Lean checks the hints against every instruction
 and every normal outgoing edge, including loop back edges.
@@ -31,9 +32,20 @@ def instructions(q, i, refs, checked):
         yield root(call["dest"]), int(args[0]) if op in {".branch", ".map"} else None
 
 
-def hints(q, views, checked):
+def hints(q, views, checked, *, writes=None, tests=()):
     refs = mir.site_forms(q.sel, q.args)
-    blocks = {i: (list(instructions(q, i, refs, checked)), normal(q.end(i)))
+    passed = {t.number: t.slot for t in tests}
+
+    def steps(i):
+        reads = {row.ordinal: row.reads() for row in (writes or {}).get(i, ())}
+        for k, instruction in enumerate(instructions(q, i, refs, checked)):
+            for src in reads.get(k, ()):
+                yield None, src
+            yield instruction
+        if i in passed:
+            yield None, passed[i]
+
+    blocks = {i: (list(steps(i)), normal(q.end(i)))
               for i in reachable(q.f)}
     live = {i: set() for i in blocks}
     changed = True
@@ -55,21 +67,28 @@ def hints(q, views, checked):
     return [[]] + [sorted(live.get(i, ())) for i in range(end+1)]
 
 
-def generate(tables, parts):
+def generate(tables, parts, *, word_inputs=None):
+    name = "liveTags" if word_inputs is None else "liveWords"
+    checker = "HayateRustTagReads" if word_inputs is None else "HayateRustWordFlow"
     lines = [
         "module", "",
         "@[expose] public section",
-        "-- Generated control-flow hints checked by HayateRustTagReads.",
+        f"-- Generated control-flow hints checked by {checker}.",
         "namespace " + mir.NS, "",
     ]
     for f, *_ in parts:
         rows = ["[" + ",".join(map(str, tags)) + "]" for tags in tables[f.key]]
         # A two-level lookup bounds the list traversal for large methods.
         chunks = ["[" + ",".join(rows[i:i+16]) + "]" for i in range(0, len(rows), 16)]
-        lines.append(f"def {f.key}.liveTags : List (List (List Nat)) :=")
+        lines.append(f"def {f.key}.{name} : List (List (List Nat)) :=")
         lines.append("  [" + ",\n   ".join(chunks) + "]")
-    lines.extend(["", "def liveTags : Nat → List (List (List Nat))"])
+    lines.extend(["", f"def {name} : Nat → List (List (List Nat))"])
     for i, (f, *_) in enumerate(parts):
-        lines.append(f"  | {i} => {f.key}.liveTags")
+        lines.append(f"  | {i} => {f.key}.{name}")
+    if word_inputs is not None:
+        lines.extend(["  | _ => []", "", "def wordInputs : Nat → List Nat"])
+        for i, (f, *_) in enumerate(parts):
+            if word_inputs[f.key]:
+                lines.append(f"  | {i} => {word_inputs[f.key]}")
     lines.extend(["  | _ => []", "", "end " + mir.NS, ""])
     return "\n".join(lines)

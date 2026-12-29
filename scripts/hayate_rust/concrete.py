@@ -180,6 +180,8 @@ def concrete(c, rust):
     modules.tag_reads = {}
     modules.assertions = {}
     modules.words = {}
+    modules.live_words = {}
+    modules.word_inputs = {}
     modules.proofs = proofs.generate(c, instances)
     modules.returns = {k: return_types.shape(c, k, f) for k, f in instances.items()}
     regular_names = {path(item) for item in instances.values()}
@@ -261,6 +263,10 @@ def concrete(c, rust):
             modules.words[key] = words.inventory(
                 c, f, selected, modules.switches[key], modules.returns[key][3])
             modules.tag_reads[key] = tag_reads.hints(eqs, modules.switches[key][3], returns_result)
+            modules.live_words[key] = tag_reads.hints(
+                eqs, modules.switches[key][3], returns_result,
+                writes=modules.words[key], tests=modules.assertions[key])
+            modules.word_inputs[key] = words.inputs(c, f, instances[key])
             modules[group].append(item)
             print(f"  {key:23} {len(edges):4} edges, {len(selected):3} sites", flush=True)
     roots = {"call" + name.capitalize(): key for name, (key, _) in ROOTS.items()}

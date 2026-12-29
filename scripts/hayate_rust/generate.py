@@ -670,6 +670,8 @@ def assemble(modules):
     files["External"] = foreign.generate(modules.external, parts)
     files["Assertions"] = assertions.generate(modules.assertions, parts)
     files["Words"] = words.generate(modules.words, parts)
+    files["WordReads"] = tag_reads.generate(
+        modules.live_words, parts, word_inputs=modules.word_inputs)
     files["Support"] = support.generate(modules.support, parts)
     files["LiveTags"] = tag_reads.generate(modules.tag_reads, parts)
     files["Capacities"] = forks.generate(parts, index)

@@ -97,6 +97,19 @@ def inventory(c, f, sel, switches, rounds):
             blocks[j] = rows
     return blocks
 
+
+def inputs(c, f, decl):
+    """Identify usize parameters by Rust signature and MIR local number."""
+    signature = decl["signature"]["inputs"]
+    require(len(signature) == f.arity and f.arity < len(f.locals), f.key, "word input arity")
+    result = []
+    for i, ty in enumerate(signature, 1):
+        scalar = c.resolve(ty) == USIZE
+        require(scalar == (c.resolve(f.locals[i]["ty"]) == USIZE), f.key, i, "word input type")
+        if scalar:
+            result.append(i)
+    return result
+
 def generate(tables, parts):
     def render(row):
         if row.op == "literal":

@@ -71,6 +71,21 @@ class WordTest(unittest.TestCase):
         self.f.key = "helper92"
         self.assertEqual(self.read(), {})
 
+    def test_inputs(self):
+        self.f.arity = 3
+        sig = {"signature": {"inputs": [words.USIZE, words.USIZE, words.BOOL]}}
+        self.assertEqual(words.inputs(self.c, self.f, sig), [1, 2])
+        self.f.locals[2]["ty"] = words.BOOL
+        self.assertRaisesRegex(ValueError, "input type", words.inputs, self.c, self.f, sig)
+
+    def test_reads_through_copy(self):
+        from hayate_rust import tag_reads
+        block = self.f.blocks[0]
+        block["statements"].insert(0, assign(place(2), {"Use": [{"Copy": place(1)}, "Yes"]}))
+        q = SimpleNamespace(f=self.f, c=self.c, sel={}, args={}, end=lambda i: "Return")
+        self.assertEqual(tag_reads.hints(q, {}, False, writes=self.read()), [[], [1]])
+        self.assertEqual(tag_reads.hints(q, {}, False), [[]])
+
     def test_nested_place(self):
         self.bin[2]["Move"]["kind"] = {"Projection": [place(2), "Deref"]}
         self.assertEqual([w.slot for w in self.read()[0]], [3])
