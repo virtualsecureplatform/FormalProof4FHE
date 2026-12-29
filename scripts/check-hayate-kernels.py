@@ -443,7 +443,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcGroupRoute",
             "HayateRustUllbcGroupExecution",
             "HayateRustUllbcTableWorkers",
-            "HayateRustUllbcTableVerified")]
+            "HayateRustUllbcTableVerified",
+            "HayateRustUllbcGroupSites")]
 
 
 def run(command, log, cwd=ROOT):
