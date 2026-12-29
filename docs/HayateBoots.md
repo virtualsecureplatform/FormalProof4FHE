@@ -1163,9 +1163,9 @@ agreement on the invocation and heap reached by the instruction.
 The remaining hypothesis is `StackRun.Laws`. It covers typed
 arguments and results, receiver state, local updates and agreement
 of projected tags with heap values. It also covers the private
-conversion, external calls and callback order. These contracts still
-require implementation proofs before the bound can be applied to
-every release run.
+conversion, external calls and typed callback data. These contracts
+still require implementation proofs before the bound can be applied
+to every release run.
 
 ### What a successful parallel call establishes
 
@@ -1185,8 +1185,22 @@ directions, with the exact initial and final handler states.
 `HayateRustUllbcWorkerEvent.executed` derives the successful frames
 from the monitored instruction and the caller's continuation.
 
+`HayateRustUllbcTableJobs.trace` and `every_index` need only the
+input slice representation and a successful table-path execution.
+They give a successful Rust callback frame for every group, including
+the correct index and the borrowed closure. The proof follows the
+slice length through the Rust library operations and the move into
+the parallel call. `StackRun.exact_range` carries this fact into the
+protocol proof. The entry condition `Inputs.table` relates the slice
+metadata to the length of the typed argument.
+
 `StackRun.realized` constructs the protocol batch. For the table
-site its typed worker calls use the same frame images and indices.
+site `ReadJobs.run` recovers a call for each index. Each call has
+no projected writes, returns unit and preserves the projected
+receiver and memory. `Independent.enumerate` can therefore reuse
+the calls in the order selected by the protocol. Both orders are
+permutations, and there is no assumption that they coincide.
+
 The three lifted sites have empty callback lists in the protocol
 projection. The recursive Rust evaluator still executes those
 bodies. The result of a successful batch is the fixed Rust
@@ -1194,10 +1208,10 @@ bodies. The result of a successful batch is the fixed Rust
 The environment cannot return a result in place of the batch.
 
 This models a linearization. It does not prove that Rayon or an
-arbitrary native thread interleaving refines the model.
-`StackRun.Compatible` still requires agreement of the table count
-and schedule, the typed worker data and the receiver interpretation.
-The remaining local rules also cover the invariant at the call.
+arbitrary native thread interleaving refines the model or that
+raw handler states commute. `StackRun.Compatible` still requires
+the typed worker data and the receiver interpretation. The
+remaining local rules also cover the invariant at the call.
 
 ### Local expressions and compiler assertions
 
