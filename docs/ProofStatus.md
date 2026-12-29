@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Conditional concentration of the short table compiler](GSWOneCircular.md#conditional-concentration-of-the-short-table-compiler)
+proves concentration around a fixed center for
+each short secret and around the ideal score on uniform tables.
+
 [Exceptional observations measured under the uniform law](GSWOneCircular.md#exceptional-observations-measured-under-the-uniform-law)
 proves the averaged approximation criterion with
 exceptions certified on uniform raw observations.

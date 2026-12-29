@@ -3354,6 +3354,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLayerBudgetSpace
 import FormalProof4FHE.LWE.GSWOneCircularGrowingQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiberChargeProjection
 import FormalProof4FHE.LWE.GSWOneCircularFiberChargeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularTriangleCenterAverage
+import FormalProof4FHE.LWE.GSWOneCircularTriangleCenterCenters
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24589,6 +24591,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberCharge.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberCharge.rare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberCharge.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.complement
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.same_seed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.secret_seed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.fair_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.honest_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

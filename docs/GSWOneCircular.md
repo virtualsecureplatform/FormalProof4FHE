@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditional concentration of the short table compiler](#conditional-concentration-of-the-short-table-compiler)
+places absolute error inside the average over the
+input mask for every bounded error vector.
+
 [Exceptional observations measured under the uniform law](#exceptional-observations-measured-under-the-uniform-law)
 allows a negligible set of exceptional raw inputs
 measured under the uniform distribution.
@@ -21682,6 +21686,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditional concentration of the short table compiler
+
+[TriangleCenter.honest_bound](../FormalProof4FHE/LWE/GSWOneCircularTriangleCenterCenters.lean)
+holds for every stored observer, with no circuit
+restriction or hardness assumption. Fix the short
+binary secret s of IntervalTriangle and any vector of
+errors within the narrow bound. On a table X with a
+fresh uniform mask, let p(X) be the acceptance
+probability of the compiled observer using that one
+table. Then
+
+    E |p(X) − center(s)| ≤ IntervalTriangle.cost k.
+
+The center is independent of the errors. Theorem mean
+identifies its average over s with the genuine stored
+acceptance probability. Theorem fair_bound proves
+the analogous absolute estimate on a uniform table
+with the ideal stored score as a single common center.
+
+[Recycling](../FormalProof4FHE/LWE/GSWOneCircularTriangleCenterAverage.lean).
+At each seed the comparison can complement the test
+according to the sign of the conditional difference.
+This puts the absolute value inside the expectation
+without increasing the hashing cost. Low-digit
+recycling and the bounded compiler translation then
+preserve this conditional estimate. The error is
+negligible by IntervalTriangle.small_cost. These
+concentration results do not yet compare the two
+centers.
 
 ### Exceptional observations measured under the uniform law
 
