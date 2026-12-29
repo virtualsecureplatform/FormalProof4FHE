@@ -1157,13 +1157,16 @@ is possible on exit.
 
 For a private call `StackRun.Exports` specifies the conversion from
 a typed result to the Rust value and writes at the mutable arguments.
+Three table routines are exempt. `HayateRustUllbcUnitFrames.exported`
+proves the exact reply of those methods and `StackRun.observeReply`
+reconstructs it.
 For other monitored calls `HayateRustUllbcReport.Reports` only requires
 agreement on the invocation and heap reached by the instruction.
 
 The remaining hypothesis is `StackRun.Laws`. It covers typed
-arguments and results, receiver state, local updates and agreement
-of projected tags with heap values. It also covers the private
-conversion and external calls. These contracts still require
+arguments and results, the projection of the receiver, local updates
+and agreement of projected tags with heap values. It also covers the remaining
+private conversions and external calls. These contracts still require
 implementation proofs before the bound can be applied to every
 release run.
 
@@ -1227,10 +1230,26 @@ heap are unchanged through the moves.
 `StackRun.WorkerInput` is the calling convention for this closure.
 `worker_data` proves `ReadJobs` from the original typed inputs,
 the Rust closure and the ticket. The Rust result must be `Ok(())`
-and the projected return is unit. The rule for `try_for_each`
-only asks for preservation of the caller's invariant after the
-computed local update. The general private method rules must
-still be proved for methods entered with this convention.
+and the projected return is unit.
+
+`HayateRustUllbcTableGroups.groups` follows each callback into the
+actual Rust `verify_table_group` body. Every group receives the same
+four arguments after two address relocations, followed by its own
+index. `HayateRustUllbcGroupSlice.less` proves that the first Rust
+bounds check compares that index with the original slice length,
+both reduced modulo 2⁶⁴. If the original length were at least 2⁶⁴,
+the range would include its own reduced length. The check at that
+index would fail. `HayateRustUllbcGroupBound.accepted_length`
+therefore derives the 64-bit bound from a successful batch.
+
+`StackRun.dispatch_rules` proves the local rules for
+`verify_table_paths` and its `Fn::call` callback. Neither routine
+uses external argument packets. `StackRun.group_decoded` derives
+the typed arguments in `GroupInput`, the unit result and the receiver
+at the group call. `StackRun.Laws.for_call` uses the actual returning
+Rust execution to initialize the invariant. `Laws.methods` excludes
+both dispatchers. It still covers the body of `verify_table_group`
+and the routines that compute its hashes and check its Merkle path.
 
 This models a linearization. It does not prove that Rayon or an
 arbitrary native thread interleaving refines the model.
@@ -1253,10 +1272,11 @@ frame preserves the receiver, including early exits. The proof
 uses the call graph, fuel and nesting depth and does not require a
 successful result tag.
 
-For the table batch, `StackRun.Carried` tracks the interpretation
-of the incoming receiver until the invocation at block four. The
-result hook in block six is outside this argument. No receiver
-premise is needed in `ReadJobs`.
+The receiver interpretation is a partial function from a runtime
+state to a transcript session. For the table batch, `StackRun.Carried`
+tracks that session to the invocation in block four. `dispatch_state`
+also covers the return hook and the callback blocks. Neither
+`ReadJobs` nor the dispatchers require a separate preservation law.
 
 ### Local expressions and compiler assertions
 
