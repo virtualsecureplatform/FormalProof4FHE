@@ -984,6 +984,32 @@ typed event. `.pq128` and `.any_return` use the same ideal-byte
 bounds. The proof still uses layouts for the profile and key,
 private library frames and validated interactions in the verifier.
 
+### Matching the constructor and all verifier arguments
+
+`Native.KeyMemory` fixes every field encoder at the public
+boundary. The caller reads a prepared object containing a reference
+to the profile, the verifier key and eight parameter digests. The
+verifier reads the same profile and key from slots one and two.
+`KeyMemory.Arguments` also reads the statement and proof through
+slots three and four. Each unused backing allocation starts vacant.
+
+`KeyMemory.execution` recovers the profile supplied to the
+constructor and the complete key returned by it. It proves that
+the five values read from the two heaps are unique. The proof
+covers the four WHIR roles, both schedule variants, both lists
+of commitments, the optional embedded commitment and the key
+contexts. The extraction checks the types, field order and tags
+against the release declarations. Owned strings are modeled by
+their UTF-8 bytes.
+
+`KeyMemory.failure_eq` allows the failure event to include a
+mismatched profile, key or parameter array. It proves equality
+with the typed failure event. `.pq128` and `.any_return` hold
+for each fixed global image and library platform. The latter
+identifies the profile identifier in the proof header with the one
+in the key read from memory. The inner verifier still requires
+validated interactions and a layout for each private frame.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
