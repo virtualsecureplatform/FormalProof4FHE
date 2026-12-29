@@ -276,7 +276,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustSupportDispatch",
                     "FormalProof4FHE.HasteBoots.HayateRustExternalBodies",
                     "FormalProof4FHE.HasteBoots.HayateRustCleanup",
-                    "FormalProof4FHE.HasteBoots.HayateRustAssertSites"])
+                    "FormalProof4FHE.HasteBoots.HayateRustAssertSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustWordSites"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

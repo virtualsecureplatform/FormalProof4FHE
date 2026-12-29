@@ -263,7 +263,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustSupportDispatch",
             "HayateRustExternalBodies",
             "HayateRustCleanup",
-            "HayateRustAssertSites")]
+            "HayateRustAssertSites",
+            "HayateRustWordSites")]
 
 
 def run(command, log, cwd=ROOT):
