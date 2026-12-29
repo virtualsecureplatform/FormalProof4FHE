@@ -346,7 +346,12 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMirror",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcRebaseStore",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcRebaseEffects",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWriteback"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWriteback",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWriteIdentity",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSubplace",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSiblings",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSynchronize",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReturnHeap"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
