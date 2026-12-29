@@ -37,6 +37,39 @@ def vector(i, ty):
     return d
 
 
+def setup_types(types):
+    types[2] = declaration(2, "algebra::goldilocks::Goldilocks", "Opaque")
+    types[18] = declaration(18, "alloc::string::String", "Opaque")
+
+    def field(x):
+        if isinstance(x, int):
+            return record(x)
+        if x == "&str":
+            return {"Ref": ["Static", {"Adt": {"id": {"Builtin": "Str"}}}, "Shared"]}
+        if isinstance(x, str):
+            return {"Literal": "Bool" if x == "Bool" else {"UInt": x}}
+        if x == ():
+            return {"Adt": {"id": "Tuple", "generics": {"types": []}}}
+        if x[0] == "array":
+            n = {"kind": {"Literal": {"Scalar": {"Unsigned": ["Usize", str(x[2])]}}}}
+            return {"Array": [field(x[1]), n]}
+        idx = len(types) + 500
+        types[idx] = vector(idx, field(x[1]))
+        return record(idx)
+
+    for i, (name, fields) in entry_abi.SETUP.items():
+        fields = [{"name": n, "ty": field(t)} for n, t in fields]
+        types[i] = declaration(i, name, {"Struct": fields})
+    for i, (name, specs) in entry_abi.SETUP_ENUMS.items():
+        variants = []
+        for j, (tag, payload) in enumerate(specs):
+            v = variant(j, tag, field(payload) if payload is not None else None)
+            if payload is None:
+                v["fields"] = []
+            variants.append(v)
+        types[i] = declaration(i, name, {"Enum": variants})
+
+
 class EntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -46,7 +79,7 @@ class EntryTest(unittest.TestCase):
             self.types[i] = declaration(i, name, {"Struct": [{"name": n} for n in fields]})
         self.types[13]["kind"]["Struct"][0]["ty"] = borrow(record(0))
         self.types[13]["kind"]["Struct"][1]["ty"] = record(50)
-        self.types[50]["kind"]["Struct"][0]["ty"] = record(4)
+        setup_types(self.types)
         for i, f in enumerate(self.types[6]["kind"]["Struct"]):
             f["ty"] = record(2) if i % 2 else borrow({"Slice": record(2)})
         usize = {"Literal": {"UInt": "Usize"}}
@@ -96,6 +129,58 @@ class EntryTest(unittest.TestCase):
     def test_result_substitution(self):
         self.functions["v17"]["signature"]["output"] = record(11)
         with self.assertRaisesRegex(ValueError, "entry return"):
+            self.check()
+
+    def test_parameter_count(self):
+        count = self.types[50]["kind"]["Struct"][1]["ty"]["Array"][1]
+        count["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "7"
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            self.check()
+
+    def test_role_count(self):
+        count = self.types[0]["kind"]["Struct"][1]["ty"]["Array"][1]
+        count["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "5"
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            self.check()
+
+    def test_configuration_width(self):
+        self.types[53]["kind"]["Struct"][2]["ty"] = {"Literal": {"UInt": "Usize"}}
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            self.check()
+
+    def test_reordered_switching(self):
+        self.types[72]["kind"]["Struct"].reverse()
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            self.check()
+
+    def test_embedded_commitment(self):
+        self.types[73]["kind"]["Enum"][1]["fields"][0]["ty"] = record(5)
+        with self.assertRaisesRegex(ValueError, "setup payload"):
+            self.check()
+
+    def test_backend_discriminant(self):
+        self.types[263]["kind"]["Enum"][5]["discriminant"]["Scalar"]["Signed"][1] = "4"
+        with self.assertRaisesRegex(ValueError, "setup tag"):
+            self.check()
+
+    def test_owned_suite(self):
+        self.types[23]["kind"]["Struct"][5]["ty"] = record(18)
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            self.check()
+
+    def test_mutable_suite(self):
+        self.types[4]["kind"]["Struct"][1]["ty"]["Ref"][2] = "Mut"
+        with self.assertRaisesRegex(ValueError, "suite reference"):
+            self.check()
+
+    def test_basis_vector(self):
+        self.types[1]["kind"]["Struct"][5]["ty"] = record(61)
+        with self.assertRaisesRegex(ValueError, "setup fields"):
+            self.check()
+
+    def test_marker_contents(self):
+        self.types[262]["kind"]["Struct"].append({"name": "extra", "ty": record(5)})
+        with self.assertRaisesRegex(ValueError, "setup fields"):
             self.check()
 
     def test_ready_fields(self):

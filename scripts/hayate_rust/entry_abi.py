@@ -3,7 +3,7 @@
 import re
 
 from .project import path, require
-from .proofs import args
+from .proofs import args, constant
 
 
 SURFACES = {
@@ -15,14 +15,11 @@ SURFACES = {
 
 PUBLIC = "snarks::packed_pbs::canonical::classical::"
 RECORDS = {
-    0: ("pcs::classical_profile::ProfileParameters", ("profile", "roles")),
-    4: (PUBLIC + "VerifierSetup", ("profile_id", "hash_suite", "inner")),
     6: ("snarks::packed_pbs::Statement",
         ("left_a", "left_b", "right_a", "right_b", "output_a", "output_b")),
     11: ("snarks::packed_pbs::Error", (None,)),
     13: (PUBLIC + "public_key::Prepared", ("bundle", "setup")),
     16: (PUBLIC + "WiredProgram", ("inputs", "gates", "output_gates", "outputs")),
-    50: (PUBLIC + "public_key::PublicSetup", ("verifier", "parameters")),
 }
 
 
@@ -62,6 +59,68 @@ def check_result(c):
         fields = variant["fields"]
         require(len(fields) == 1 and declaration(c, fields[0]["ty"]) == payload,
                 "result payload", name)
+
+
+# These IDs are used by Native.KeyMemory. Check field types as well as
+# declaration order. In particular usize and u32 carry different limits.
+CLASSICAL = "pcs::classical_profile::"
+WHIR = "pcs::matrix_weighted::whir::"
+SETUP = {
+    0: (CLASSICAL + "ProfileParameters", (
+        ("profile", 23), ("roles", ("array", 1, 4)))),
+    1: (WHIR + "Parameters", (
+        ("logical_vars", "Usize"), ("width", "Usize"), ("lane_vars", "Usize"),
+        ("base_modulus", 18), ("extension_degree", "Usize"),
+        ("basis_products", ("vec", 2)), ("zk_blinding", "Bool"),
+        ("inner", 21), ("batchfold", 22))),
+    4: (PUBLIC + "VerifierSetup", (
+        ("profile_id", 5), ("hash_suite", "&str"), ("inner", 24))),
+    5: ("pcs::utils::hash::Digest512", ((None, ("array", "U8", 64)),)),
+    23: (CLASSICAL + "ClassicalProfile", (
+        ("version", "U32"), ("specification", 69), ("prime", 18),
+        ("extension_degree", "Usize"), ("basis_products", ("vec", "U128")),
+        ("merkle_suite", "&str"), ("transcript_suite", "&str"),
+        ("pow_bits", "Usize"), ("zk_blinding", "Bool"))),
+    24: ("snarks::packed_pbs::VerifierSetup", (
+        ("config", 53), ("br", 71), ("ks", 72), ("ks_embedded_in_br", 73))),
+    50: (PUBLIC + "public_key::PublicSetup", (
+        ("verifier", 4), ("parameters", ("array", 5, 8)))),
+    53: ("snarks::packed_pbs::Config", (
+        ("n", "Usize"), ("lwe", "Usize"), ("br_bits", "U32"),
+        ("ks_bits", "U32"), ("lut_step", "Usize"), ("repetitions", "Usize"))),
+    67: ("pcs::whir::Parameters", (
+        ("num_vars", "Usize"), ("blowup", "Usize"), ("folding_factors", ("vec", "Usize")),
+        ("domain_shifts", ("vec", "Usize")), ("queries", ("vec", "Usize")),
+        ("final_vars", "Usize"), ("domain_root", 2), ("pow_bits", "Usize"),
+        ("beep_samples", "Usize"), ("_ext", 262))),
+    68: ("pcs::whir::LiftParameters", (
+        ("total_vars", "Usize"), ("lift_vars", "Usize"), ("num_rows", "Usize"),
+        ("inner", 67), ("zk_tail_len", "Usize"))),
+    69: (CLASSICAL + "Specification", (
+        ("backend", 263), ("roles", ("array", 264, 4)),
+        ("blowup", "Usize"), ("fragment_vars", 194))),
+    71: ("snarks::packed_bootstrap_key::PublicKey", (
+        ("roots", ("vec", 74)), ("context", 5), ("polynomial_size", "Usize"),
+        ("rounds", "Usize"), ("basis_bits", "U32"))),
+    72: ("snarks::packed_key_switch::ExpectedKey", (
+        ("config", 265), ("context", 5), ("roots", ("vec", 74)))),
+    74: ("pcs::matrix_weighted::Commitment", (("root", 5),)),
+    262: ("core::marker::PhantomData", ()),
+    264: (CLASSICAL + "Role", (
+        ("num_vars", "Usize"), ("width", "Usize"), ("queries", "Usize"),
+        ("left_vars", 194), ("block_width", 194))),
+    265: ("snarks::packed_key_switch::Config", (
+        ("n", "Usize"), ("lwe", "Usize"), ("bits", "U32"), ("repetitions", "Usize"))),
+}
+SETUP_ENUMS = {
+    21: (WHIR + "InnerParams", (("Plain", 67), ("Lifted", 68))),
+    22: ("core::option::Option", (("None", None), ("Some", ()))),
+    73: ("core::option::Option", (("None", None), ("Some", 74))),
+    194: ("core::option::Option", (("None", None), ("Some", "Usize"))),
+    263: (CLASSICAL + "Backend", (
+        ("Brakedown", None), ("Polyfrim", None), ("FragmentedPipfri", None),
+        ("PolyfrimDictionary", None), ("FragmentedPipfriVirtual", None), ("Whir", None))),
+}
 
 
 def vector_item(c, ty):
@@ -107,6 +166,49 @@ def check_statements(c):
                 "reference index")
 
 
+def setup_kind(c, ty):
+    t = c.resolve(ty)
+    if "Literal" in t:
+        lit = t["Literal"]
+        return "Bool" if lit == "Bool" else lit["UInt"]
+    if "Array" in t:
+        elt, n = t["Array"]
+        return "array", setup_kind(c, elt), constant(n)
+    if "Ref" in t:
+        region, inner, borrow = t["Ref"]
+        require(region == "Static" and borrow == "Shared" and
+                c.resolve(inner).get("Adt", {}).get("id") == {"Builtin": "Str"}, "suite reference")
+        return "&str"
+    idx = declaration(c, ty)
+    if idx != () and path(c.types[idx]) == "alloc::vec::Vec":
+        return "vec", setup_kind(c, vector_item(c, ty))
+    return idx
+
+
+def check_setup(c):
+    for idx, (name, fields) in SETUP.items():
+        decl = c.types[idx]
+        require(decl["def_id"] == idx and path(decl) == name, "setup record", name)
+        actual = tuple((f["name"], setup_kind(c, f["ty"])) for f in decl["kind"]["Struct"])
+        require(actual == fields, "setup fields", name, actual)
+    for idx, (name, expected) in SETUP_ENUMS.items():
+        decl = c.types[idx]
+        require(decl["def_id"] == idx and path(decl) == name, "setup enum", name)
+        variants = decl["kind"]["Enum"]
+        require(len(variants) == len(expected), "setup variants", name)
+        for i, (tag, payload) in enumerate(expected):
+            variant = variants[i]
+            disc = int(next(iter(variant["discriminant"]["Scalar"].values()))[1])
+            require(variant["id"] == disc == i and variant["name"] == tag, "setup tag", name)
+            fields = variant["fields"]
+            require(len(fields) == int(payload is not None) and
+                    (not fields or setup_kind(c, fields[0]["ty"]) == payload),
+                    "setup payload", name, tag)
+    string = c.types[18]
+    require(string["def_id"] == 18 and path(string) == "alloc::string::String" and
+            string["kind"] == "Opaque", "owned string")
+
+
 def check(c, functions):
     for idx, (title, fields) in RECORDS.items():
         decl = c.types[idx]
@@ -116,8 +218,7 @@ def check(c, functions):
     ready = c.types[13]["kind"]["Struct"]
     require(reference(c, ready[0]["ty"]) == 0 and declaration(c, ready[1]["ty"]) == 50,
             "prepared fields")
-    require(declaration(c, c.types[50]["kind"]["Struct"][0]["ty"]) == 4,
-            "public verifier key")
+    check_setup(c)
     check_result(c)
     check_statements(c)
     for suffix, (body, stmt, proof) in SURFACES.items():
