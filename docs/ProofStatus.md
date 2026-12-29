@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A single test on a full uniform stored key](GSWOneCircular.md#a-single-test-on-a-full-uniform-stored-key)
+reduces the exterior allowance to one test of
+a full independent uniform stored input.
+
 [A variable allowance for each exterior input](GSWOneCircular.md#a-variable-allowance-for-each-exterior-input)
 moves a variable upper bound through the binary
 compression together with the observer.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A single test on a full uniform stored key](#a-single-test-on-a-full-uniform-stored-key)
+permits a single test for exceptions measured
+on the entire uniform stored law.
+
 [A variable allowance for each exterior input](#a-variable-allowance-for-each-exterior-input)
 charges a polynomial test on the uniform law
 for disagreements on internal columns.
@@ -21005,6 +21009,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A single test on a full uniform stored key
+
+[UniformFlags.security](../FormalProof4FHE/LWE/GSWOneCircularUniformFlagsSecurity.lean)
+lets a polynomial observer G mark exceptions on
+the entire input. G must have negligible acceptance
+on the independent uniform law. For each fixed
+exterior, the allowed mean difference between upper
+and lower bounds is the acceptance probability of G
+averaged over uniform completions of the internal
+columns. Individual exteriors can have large errors.
+
+The proof makes a new observer that resamples
+exactly these columns before applying G. Its Boolean
+circuit budget stays the same. Swapping columns
+between two independent uniform samples proves that
+its uniform acceptance is unchanged. The
+[variable allowance theorem](#a-variable-allowance-for-each-exterior-input)
+then accounts for the genuine same-key data.
 
 ### A variable allowance for each exterior input
 
