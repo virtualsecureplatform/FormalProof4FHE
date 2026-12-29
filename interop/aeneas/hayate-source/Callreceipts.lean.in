@@ -1,0 +1,191 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+variable {sample : Slice U8} {ind : Vec Usize} {domain count : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustMir (events)
+open Sequential (abiSlice abi_read)
+variable {task : Routine} {pending : List Routine} {svc : Services α}
+open Sequential (Reads)
+open Borrowed (Walk Change EffectsUsing)
+open SourceHashes (contexts)
+variable {mem₂ : Memory}
+local notation "lines₀" => line w id base
+open Runtime.Packets (fieldsOf)
+open HayateRustBoolean (required)
+variable {l : Line (Item α) (Point T)} {u₀ u₁ u₂ : Point T} {tokens : List Token}
+    {startLog endLog : List Token}
+def Receipt (id : Block) (name : String) (l : Line (Item α) (Point T)) :=
+  ∃ ts, l.data.stop.events = l.data.start.events ++ ts ∧
+    TranscriptCall Messages.append id name l.data.call ts
+
+theorem Movements.receive (h : Movements w id i mem mem' es)
+    (member : l ∈ es) (fn : ((library i).sites l.letter).target = .foreign name)
+    (unconditional : required name = none) :
+    Receipt id name l := by
+  obtain ⟨_,_,step⟩ := h.locals.entry _ member
+  rw [Borrowed.Change,fn,Borrowed.changes] at step
+  obtain ⟨ts,events,update⟩ := step
+  have traces : Coefficients.Observed ts := Unlogged.exact_fields (Unlogged.span (h.actions _ member).1 events)
+  have reported : HayateRustReported.Output name l.data.call := by
+    intro b e
+    rw [unconditional] at e
+    contradiction
+  exact ⟨ts,events,Hooks.recorded traces (Frames.issued reported update.emission)⟩
+
+theorem Receipt.done (h : Receipt id "mir::return" l) :
+    l.data.stop.events = l.data.start.events := by
+  obtain ⟨ts,eq,run⟩ := h
+  have empty : ts = [] := run
+  rwa [empty,List.append_nil] at eq
+
+def primeTokens (label : Input) (n : Nat) (v : V α) : List Token :=
+  [message (typed true),message (marker false),.field label n ((fieldsOf v).map Value.num)]
+
+theorem Receipt.vector (h : Receipt id RustMachine.vector l)
+    (label : l.data.call.arg 1 = octets addr) (size : l.data.call.arg 2 = .word n) :
+    l.data.stop.events = l.data.start.events ++ primeTokens addr n l.data.call.out := by
+  obtain ⟨_,eq,tag,k,vals,ht,hk,out,rfl⟩ := h
+  cases octets_injective (ht.symm.trans label)
+  cases Value.word.inj (hk.symm.trans size)
+  rw [out,primeTokens,fieldsOf,List.map_map]
+  have same : Value.num ∘ (Value.word (α := Item α)) = _root_.id := rfl
+  rw [same,List.map_id]
+  exact eq
+theorem collect (path : Across u₀ es u₁) (f : Line (Item α) (Point T) → List Token)
+    (each : ∀ l ∈ es, l.data.stop.events = l.data.start.events ++ f l) :
+    u₁.events = u₀.events ++ es.flatMap f := by
+  induction path with
+  | nil => simp
+  | @cons s t u es j b c rest ih =>
+    have next : t.events = s.events ++ f ⟨j,b,c,s,t⟩ := each _ List.mem_cons_self
+    rw [ih (fun _ mem => each _ (List.mem_cons_of_mem _ mem)),next,List.append_assoc]
+    rfl
+
+theorem collect_calls (path : Across u₀ (xs.map (line w id base)) u₁)
+    (f : Nat → V α → List Token)
+    (each : ∀ e ∈ xs, let l := line w id base e
+      l.data.stop.events = l.data.start.events ++ f e.ref.letter e.ret) :
+    u₁.events = u₀.events ++ xs.flatMap (fun e => f e.ref.letter e.ret) := by
+  have read := collect path (fun l => f l.letter l.data.call.out) (by
+    intro l member
+    obtain ⟨e,mem,rfl⟩ := List.mem_map.mp member
+    rw [ret_eq]
+    exact each e mem)
+  rw [List.flatMap_map] at read
+  rw [read]
+  apply congrArg (List.append _)
+  apply congrArg (fun g : Visit α → List Token => xs.flatMap g)
+  funext e
+  simp only [ret_eq]
+  rfl
+end Native
+
+#print axioms Native.Movements.receive
+#print axioms Native.Receipt.done
+#print axioms Native.Receipt.vector
+#print axioms Native.collect
+#print axioms Native.collect_calls
+end
+end RustMachine

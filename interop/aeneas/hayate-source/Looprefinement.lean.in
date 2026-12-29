@@ -1,0 +1,239 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+variable {sample : Slice U8} {ind : Vec Usize} {domain count : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustMir (events)
+open Sequential (abiSlice abi_read)
+variable {task : Routine} {pending : List Routine} {svc : Services α}
+open Sequential (Reads)
+open Borrowed (Walk Change EffectsUsing)
+open SourceHashes (contexts)
+variable {mem₂ : Memory}
+local notation "lines₀" => line w id base
+open Runtime.Packets (fieldsOf)
+open HayateRustBoolean (required)
+variable {l : Line (Item α) (Point T)} {u₀ u₁ u₂ : Point T} {tokens : List Token}
+    {startLog endLog : List Token}
+variable {exit : Visit α} {label : Slice U8} {procs : Procedures α}
+    {num width : Usize}
+open curves (tauTag)
+open HayateRustFlow (Follows)
+variable {allowed : List Nat} {degree : Usize} {regs : Local (Item α)}
+open HayateRustSource.Messages (Tag format)
+open HayateRustChannel (reply)
+variable {top : Slice tuples.Pair} {coin : Sextic} {vals : List Nat} {stamp : Tag}
+    {e₁ e₂ e₃ : Visit α} {pt cur : Vec Sextic}
+open HayateRustAtFrame (Facts)
+open HayateRustFrameResults (Post ensures)
+variable {earlier laterRecords : List (Return α)} {P : Return α → Prop}
+    {post : Post (Item α) (Point T)}
+open Sequential (Before after LocalState)
+open Borrowed (EffectsAt)
+open SourceHashes (ResultAt Stacked)
+variable {u₃ : Point T}
+variable {B O U : Type} {a₀ a₁ : Result A} {f₀ f₁ : A → Result B}
+    {step₀ step₁ : A → Result (ControlFlow A B)} {u₄ : A}
+    {io₀ io₁ : tuples.HasContext U O}
+/-- The second implementation reproduces each successful result of
+    the first, including a Rust Result as its payload. -/
+def Reproduces (x y : Result A) : Prop := ∀ ⦃v⦄, x = ok v → y = ok v
+
+theorem Reproduces.same (x : Result A) : Reproduces x x :=
+  fun _ h => h
+
+theorem Reproduces.chain (first : Reproduces a₀ a₁)
+    (next : ∀ v, Reproduces (f₀ v) (f₁ v)) :
+    Reproduces (a₀ >>= f₀) (a₁ >>= f₁) := by
+  intro v h
+  obtain ⟨z,run,ret⟩ := advance h
+  rw [first run,bind_tc_ok]
+  exact next _ ret
+
+/-- No iteration count or decreasing measure needs to be supplied.
+    Induct on the partial fixed point of the extracted Aeneas loop. -/
+theorem Reproduces.loop (step : ∀ x, Reproduces (step₀ x) (step₁ x)) (start : A) :
+    Reproduces (Aeneas.Std.loop step₀ start) (Aeneas.Std.loop step₁ start) := by
+  let motive := fun (f : A → Result B) => ∀ x, Reproduces (f x) (Aeneas.Std.loop step₁ x)
+  suffices motive (Aeneas.Std.loop step₀) from this start
+  apply Aeneas.Std.loop.fixpoint_induct step₀ motive
+  · apply Lean.Order.admissible_pi_apply (fun x v => Reproduces v (Aeneas.Std.loop step₁ x))
+    intro x
+    apply Lean.Order.admissible_flatOrder
+    intro v eq
+    contradiction
+  intro f ih x val h
+  dsimp only at h
+  cases run : step₀ x with
+  | fail | div => rw [run] at h; contradiction
+  | ok act =>
+    rw [run] at h
+    rw [Aeneas.Std.loop.eq_1,step x run]
+    cases act with
+    | cont x => exact ih x h
+    | done => exact h
+def ContextRefines (x y : tuples.HasContext U O) :=
+  ∀ v, Reproduces (x.context v) (y.context v)
+
+theorem ContextRefines.parameters (h : ContextRefines io₀ io₁) (inputs : Slice U) :
+    Reproduces (tuples.parameter_contexts (tuples.shared O) io₀ inputs)
+      (tuples.parameter_contexts (tuples.shared O) io₁ inputs) := by
+  unfold tuples.parameter_contexts
+  apply Reproduces.chain (.same _)
+  intro iter
+  apply Reproduces.loop
+  rintro ⟨s,vs⟩
+  dsimp only [tuples.parameter_contexts_loop.body]
+  apply Reproduces.chain (.same _)
+  rintro ⟨_|v,it⟩
+  · exact .same _
+  exact Reproduces.chain (h v) (fun _ => .same _)
+
+theorem ContextRefines.oracles (h : ContextRefines io₀ io₁)
+    (inputs : Slice (tuples.CanonicalVerifierOracle O U)) :
+    Reproduces (tuples.oracle_contexts (tuples.shared O) io₀ inputs)
+      (tuples.oracle_contexts (tuples.shared O) io₁ inputs) := by
+  unfold tuples.oracle_contexts
+  apply Reproduces.chain (.same _)
+  intro iter
+  apply Reproduces.loop
+  rintro ⟨s,vs⟩
+  dsimp only [tuples.oracle_contexts_loop.body]
+  apply Reproduces.chain (.same _)
+  rintro ⟨_|v,it⟩
+  · exact .same _
+  exact Reproduces.chain (h v.«parameters») (fun _ => .same _)
+open WhirMultiProof (Raw)
+theorem ContextRefines.unique_sources [DecidableEq O] (h : ContextRefines io₀ io₁)
+    (inputs : Slice (tuples.CanonicalVerifierOracle O U)) (mask : Slice Bool)
+    (rows : Slice (Vec Raw)) :
+    Reproduces (tuples.unique_used_sources tuples.datum (tuples.shared O)
+      (tuples.compares O) io₀ inputs mask rows)
+      (tuples.unique_used_sources tuples.datum (tuples.shared O)
+        (tuples.compares O) io₁ inputs mask rows) := by
+  unfold tuples.unique_used_sources
+  apply Reproduces.chain (.same _)
+  intro iter
+  apply Reproduces.chain (.same _)
+  intro numbered
+  apply Reproduces.loop
+  rintro ⟨s,vs,ctx⟩
+  dsimp only [tuples.unique_used_sources_loop.body]
+  apply Reproduces.chain (.same _)
+  rintro ⟨_|⟨i,v⟩,it⟩
+  · exact .same _
+  apply Reproduces.chain (.same _)
+  rintro (_|_)
+  · exact .same _
+  exact Reproduces.chain (h v.«parameters») (fun _ => .same _)
+end Native
+
+#print axioms Native.Reproduces.same
+#print axioms Native.Reproduces.chain
+#print axioms Native.Reproduces.loop
+#print axioms Native.ContextRefines.parameters
+#print axioms Native.ContextRefines.oracles
+#print axioms Native.ContextRefines.unique_sources
+end
+end RustMachine

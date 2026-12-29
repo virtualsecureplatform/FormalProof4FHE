@@ -1,0 +1,199 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {D R₀ A B : Type}
+namespace Probe
+abbrev Table (D R₀ : Type) := D → Option R₀
+abbrev Reader (D R₀ : Type) := D → Result R₀
+abbrev Query (D R₀ A : Type) := Reader D R₀ → Result A
+
+variable {cache : Table D R₀} {reader : Reader D R₀} {q₀ : D}
+    {proc : Query D R₀ A} {continuation : A → Query D R₀ B}
+    {body : A → Query D R₀ (ControlFlow A B)}
+
+def Supports (cache : Table D R₀) (reader : Reader D R₀) : Prop :=
+  ∀ ⦃k r⦄, cache k = some r → reader k = ok r
+
+/-- Identify the first missing callback by its effect on the extracted
+    computation. Failure is used only to suspend a private evaluation.
+    The callback itself still has the ordinary Rust return type. -/
+def Needs (cache : Table D R₀) (proc : Query D R₀ A) (k : D) :=
+  cache k = none ∧ ∀ reader, Supports cache reader → ∀ err,
+    reader k = fail err → proc reader = fail err
+
+inductive Frontier (cache : Table D R₀) (proc : Query D R₀ A) : Prop
+  | final (answer : Result A) (fixed : ∀ reader, Supports cache reader → proc reader = answer)
+  | next (k : D) (missing : Needs cache proc k)
+
+theorem Frontier.common (x : Result A) : Frontier cache (fun _ => x) :=
+  .final x fun _ _ => rfl
+
+theorem Frontier.request (k : D) : Frontier cache (fun reader => reader k) := by
+  cases eq : cache k with
+  | some r => exact .final (ok r) fun _ matches' => matches' eq
+  | none => exact .next k ⟨eq,fun _ _ _ h => h⟩
+
+theorem Frontier.transfer {other : Query D R₀ A} (known : Frontier cache proc)
+    (eq : ∀ reader, Supports cache reader → other reader = proc reader) :
+    Frontier cache other := by
+  cases known with
+  | final value fixed => exact .final value fun r h => (eq r h).trans (fixed r h)
+  | next k need => exact .next k ⟨need.1,fun r h e v =>
+      (eq r h).trans (need.2 r h e v)⟩
+
+theorem Frontier.chain (first : Frontier cache proc)
+    (rest : ∀ x, Frontier cache (continuation x)) :
+    Frontier cache (fun reader => proc reader >>= fun x => continuation x reader) := by
+  cases first with
+  | next k need =>
+    refine .next k ⟨need.1,?_⟩
+    intro reader supp err h
+    dsimp only
+    rw [need.2 reader supp err h]
+    rfl
+  | final answer start =>
+    cases answer with
+    | fail err => exact .final (fail err) fun reader supp => by rw [start reader supp];rfl
+    | div => exact .final .div fun reader supp => by rw [start reader supp];rfl
+    | ok x =>
+      cases rest x with
+      | next k need =>
+        refine .next k ⟨need.1,?_⟩
+        intro reader supp err h
+        dsimp only
+        rw [start reader supp,bind_tc_ok]
+        exact need.2 reader supp err h
+      | final answer done =>
+        exact .final answer fun reader supp => by rw [start reader supp,bind_tc_ok,done reader supp]
+/-- A first missing callback can occur arbitrarily far into a loop.
+    Induction uses any completion on which the loop is defined. -/
+theorem Frontier.loop (step : ∀ x, Frontier cache (body x)) (start : A) :
+    Frontier cache (fun reader => Aeneas.Std.loop (fun x => body x reader) start) := by
+  let run := fun x reader => Aeneas.Std.loop (fun u => body u reader) x
+  by_cases unbounded : ∀ reader, Supports cache reader → run start reader = .div
+  · exact .final .div unbounded
+  push Not at unbounded
+  obtain ⟨reader,supp,defined⟩ := unbounded
+  let motive := fun f : A → Result B => ∀ x, f x ≠ .div → Frontier cache (run x)
+  suffices motive (Aeneas.Std.loop (fun u => body u reader)) from this start defined
+  apply Aeneas.Std.loop.fixpoint_induct (fun u => body u reader) motive
+  · apply Lean.Order.admissible_pi_apply (fun x (v : Result B) => v ≠ .div → Frontier cache (run x))
+    intro x
+    apply Lean.Order.admissible_flatOrder
+    intro h
+    exact False.elim (h rfl)
+  intro f ih x defined
+  dsimp only at defined
+  cases step x with
+  | next k need =>
+    refine .next k ⟨need.1,?_⟩
+    intro r hr err signal
+    rw [show run x r = _ from Aeneas.Std.loop.eq_1 _ _,need.2 r hr err signal]
+  | final value fixed =>
+    rw [fixed reader supp] at defined
+    cases value with
+    | div => exact False.elim (defined rfl)
+    | fail err =>
+      refine .final (fail err) ?_
+      intro r hr
+      rw [show run x r = _ from Aeneas.Std.loop.eq_1 _ _,fixed r hr]
+    | ok ctl =>
+      cases ctl with
+      | done v =>
+        refine .final (ok v) ?_
+        intro r hr
+        rw [show run x r = _ from Aeneas.Std.loop.eq_1 _ _,fixed r hr]
+      | cont y =>
+        refine (ih y defined).transfer ?_
+        intro r hr
+        rw [show run x r = _ from Aeneas.Std.loop.eq_1 _ _,fixed r hr]
+end Probe
+end Native
+
+#print axioms Native.Probe.Frontier.common
+#print axioms Native.Probe.Frontier.request
+#print axioms Native.Probe.Frontier.transfer
+#print axioms Native.Probe.Frontier.chain
+#print axioms Native.Probe.Frontier.loop
+end
+end RustMachine

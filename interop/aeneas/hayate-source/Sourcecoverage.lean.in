@@ -110,11 +110,23 @@ variable {task : Routine} {pending : List Routine} {svc : Services α}
 def procedureTable (svc : Services α) : Procedures α := fun i =>
   if i = stageWeights.id then some {compute := weightCode svc} else
   if i = indices.id then some {compute := sampleCode, supply := sampleSupply} else
+  if i = matrixPoint.id then some {compute := matrixCode} else
+  if i = taus.id then some {compute := tauCode} else
+  if i = startProducts.id then some {compute := seedCode} else
+  if i = paramContexts.id then some {compute := manifestCode, supply := supplyParameter} else
+  if i = helper21.id then some {compute := selectedCode helper21.id, supply := supplyParameter} else
+  if i = helper98.id then some {compute := selectedCode helper98.id, supply := supplyParameter} else
+  if i = directUsed.id then some {compute := closedCode directUsed.id, supply := supplyParameter} else
+  if i = stackedUsed.id then some {compute := closedCode stackedUsed.id, supply := supplyParameter} else
+  if i = directIssue.id then some {compute := issueCode, supply := supplyIssue} else
+  if i = stackedIssue.id then some {compute := issueCode, supply := supplyIssue} else
+  if i = multiPath.id then some {compute := treeCode, supply := supplyTree} else
+  if i = extensionPath.id then some {compute := openCode, supply := supplyOpen} else
   none
 
 def outstanding : List Routine :=
-  [.quadratic,.evaluation,.tree,.ext,.roots,.worker,.top,.seed,
-    .levels,.probed,.selected,.closed,.taus,.checks,.zero,.matrix,.manifest]
+  [.quadratic,.evaluation,.roots,.worker,.top,
+    .levels,.checks,.zero]
 
 def verifierSource (machine : Machine α) (svc : Services α) :=
   Procedures.build (procedureTable svc) machine
@@ -131,6 +143,15 @@ theorem source_coverage (machine : Machine α) (svc : Services α) :
   cases t with
   | weights => exact Procedures.weights rfl
   | samples => exact Procedures.samples rfl
+  | matrix => exact Procedures.matrix rfl
+  | taus => exact Procedures.taus rfl
+  | seed => exact Procedures.seed rfl
+  | manifest => exact Procedures.manifest procedure_table rfl
+  | selected => exact Procedures.selected procedure_table rfl rfl
+  | closed => exact Procedures.closed procedure_table rfl rfl
+  | probed => exact Procedures.probed rfl rfl
+  | tree => exact Procedures.tree rfl
+  | ext => exact Procedures.ext rfl rfl
   | _ => exfalso; apply missing; decide
 
 theorem Source.Accepts.outstanding_iff
