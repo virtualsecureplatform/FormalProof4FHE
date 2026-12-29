@@ -439,7 +439,12 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafCount",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafCounter",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafLength",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafQueries"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafQueries",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupLayout",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupFields",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupFirst",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupSelect",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupMembers"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
