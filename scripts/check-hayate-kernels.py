@@ -285,7 +285,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcExamples",
             "HayateRustUllbcEffects",
             "HayateRustUllbcExit",
-            "HayateRustUllbcLiveSlots")]
+            "HayateRustUllbcLiveSlots",
+            "HayateRustUllbcOperands")]
 
 
 def run(command, log, cwd=ROOT):

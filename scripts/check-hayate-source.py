@@ -298,7 +298,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcExamples",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcEffects",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcExit",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLiveSlots"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLiveSlots",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcOperands"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
