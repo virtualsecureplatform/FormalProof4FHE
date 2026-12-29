@@ -410,7 +410,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcTableRoots",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcTableBorrows",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcTableEnvironment",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableFrames"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableFrames",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallbackFrame"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

@@ -68,24 +68,31 @@ theorem saved_first (first : mem (.localSlot 1) = .pointer a none) :
   simp only [captureFirst,step,assign,evaluate,borrow,ptr,Option.bind_eq_bind,Option.bind_some]
   rfl
 
-theorem saved_slice (second : mem (.localSlot 2) = .pointer b (some n)) :
-    step mem captureSlice = some (replace mem (.localSlot 11) (.pointer b (some n))) := by
-  have ptr : HayateRustUllbcHeap.address mem (.deref (.slot 2 30710) 30708) =
+theorem reborrow {dst src ty dest inner word : Nat}
+    (second : mem (.localSlot src) = .pointer b (some n)) :
+    step mem (.assign (.slot dst dest) (.ref .shared (.deref (.slot src ty) inner)
+      (.copy (.metadata (.slot src ty) word)))) =
+      some (replace mem (.localSlot dst) (.pointer b (some n))) := by
+  have ptr : HayateRustUllbcHeap.address mem (.deref (.slot src ty) inner) =
       some (.slice b n) := by
-    change ((mem (.localSlot 2)).present.bind Datum.target) = _
+    change ((mem (.localSlot src)).present.bind Datum.target) = _
     rw [second]
     rfl
-  have md : take mem (.copy (.metadata (.slot 2 30710) 827)) = some (.bits n,mem) := by
-    have val : read mem (.metadata (.slot 2 30710) 827) = some (.bits n) := by
-      change Address.load mem (.metadata (.root (.localSlot 2))) = _
+  have md : take mem (.copy (.metadata (.slot src ty) word)) = some (.bits n,mem) := by
+    have val : read mem (.metadata (.slot src ty) word) = some (.bits n) := by
+      change Address.load mem (.metadata (.root (.localSlot src))) = _
       simp only [Address.load,second,Datum.present,Datum.metadata,Option.bind_eq_bind,Option.bind_some]
       rfl
     change (read mem _).bind _ = _
     rw [val]
     rfl
-  simp only [captureSlice,step,assign,evaluate,borrow,ptr,md,Option.bind_eq_bind,Option.bind_some,
+  simp only [step,assign,evaluate,borrow,ptr,md,Option.bind_eq_bind,Option.bind_some,
     Nat.le_refl,ite_true]
   rfl
+
+theorem saved_slice (second : mem (.localSlot 2) = .pointer b (some n)) :
+    step mem captureSlice = some (replace mem (.localSlot 11) (.pointer b (some n))) :=
+  reborrow second
 theorem needs_slice (ran : step mem captureSlice = some out) :
     ∃ b n, mem (.localSlot 2) = .pointer b (some n) := by
   obtain ⟨⟨_,_⟩,rhs,_⟩ := Option.bind_eq_some_iff.mp ran

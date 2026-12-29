@@ -398,7 +398,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcTableRoots",
             "HayateRustUllbcTableBorrows",
             "HayateRustUllbcTableEnvironment",
-            "HayateRustUllbcTableFrames")]
+            "HayateRustUllbcTableFrames",
+            "HayateRustUllbcCallbackFrame")]
 
 
 def run(command, log, cwd=ROOT):
