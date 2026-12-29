@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Ordinary rounded equations for all polynomial tests](#ordinary-rounded-equations-for-all-polynomial-tests)
+proves pseudorandomness without the pair term and
+isolates the effect of the term in the rounded game.
+
 [One rounded equation per pair with a shorter response](#one-rounded-equation-per-pair-with-a-shorter-response)
 uses a deterministic rounding rule and reduces
 the response width to 2(k+1) plus a square-root term.
@@ -21073,6 +21077,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Ordinary rounded equations for all polynomial tests
+
+[RoundOrdinary.untagged](../FormalProof4FHE/LWE/GSWOneCircularRoundOrdinarySecurity.lean)
+proves pseudorandomness of the ordinary rounded equations
+for every polynomial observer. Use the same e, r and masks
+as in the shorter game. Choose a binary LWE dimension
+function u between two widths and the native dimension,
+use its `Hard` hypothesis and set d = u(2e) eventually.
+A polynomial label list can select the observer from the
+secret. Theorem `estimate` bounds the expectation of the
+absolute conditional error after fixing the secret.
+
+[The conversion](../FormalProof4FHE/LWE/GSWOneCircularRoundOrdinaryRounding.lean)
+uses the top 2r+e bits of the ordinary LWE masks at
+index 2e. With E the narrow error bound and l the scale
+of the discarded mask bits, add l(d+E) to each response
+before keeping its top 2r bits. This gives exact uniform
+output on uniform input. A carry can change an ordinary
+rounded response only within the final 2(d+E) residues
+of a 2ᵉ-wide interval. For each nonzero secret its
+inner product with a fresh mask is uniform. At the
+all-zero secret no carry occurs once 2(d+E) < 2ᵉ.
+
+[The conditional bound](../FormalProof4FHE/LWE/GSWOneCircularRoundOrdinaryError.lean)
+at each key and supported error tape is at most
+
+    d.choose 2 · 2(d+E) / 2ᵉ.
+
+[The circuit and asymptotic estimates](../FormalProof4FHE/LWE/GSWOneCircularRoundOrdinaryGates.lean)
+pay for the public additions. Bit selection costs no gates.
+
+Theorem `circular_iff` now compares two rounded tables.
+The only change is subtracting 2ʳ sᵢsₗ at each pair
+i < l. The equivalence uses the converted observers.
+Hiding this change for arbitrary polynomial observers
+is sufficient, and remains open.
 
 ### One rounded equation per pair with a shorter response
 

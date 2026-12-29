@@ -3022,6 +3022,10 @@ import FormalProof4FHE.LWE.GSWOneCircularPhaseContinuityStability
 import FormalProof4FHE.LWE.GSWOneCircularRoundTrianglePrecision
 import FormalProof4FHE.LWE.GSWOneCircularRoundTriangleReduction
 import FormalProof4FHE.LWE.GSWOneCircularRoundTriangleRounded
+import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinaryError
+import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinaryGates
+import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinaryRounding
+import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinarySecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21237,6 +21241,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.fair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.at_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.down
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.aggregate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.compensate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.low_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.coupling
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.untagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundOrdinary.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

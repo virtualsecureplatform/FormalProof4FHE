@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Ordinary rounded equations for all polynomial tests](GSWOneCircular.md#ordinary-rounded-equations-for-all-polynomial-tests)
+proves the ordinary rounded law under binary LWE and
+leaves a comparison differing only by the pair term.
+
 [One rounded equation per pair with a shorter response](GSWOneCircular.md#one-rounded-equation-per-pair-with-a-shorter-response)
 moves the compiler cutoff and reduces the remaining
 game to one rounded response per pair with no auxiliary samples.
