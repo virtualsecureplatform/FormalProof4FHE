@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Modular and rounded products in one correction](#modular-and-rounded-products-in-one-correction)
+combines high and low product words with unrestricted
+weights on terms that touch an exact response.
+
 [Five exact responses with no ambiguity about the inner key](#five-exact-responses-with-no-ambiguity-about-the-inner-key)
 conditions the error estimate on injectivity for
 every selection of five exact responses.
@@ -21129,6 +21133,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Modular and rounded products in one correction
+
+[ModularProduct.menu](../FormalProof4FHE/LWE/GSWOneCircularModularProductSecurity.lean)
+allows both high product words and ordinary modular
+products on the same input. Use any of the allowed
+dimensions and its binary LWE assumption. Take the
+exact-column experiment above. Write A for the mask
+matrix, y = sᵀA + e for the possibly corrected
+responses and x = sᵀA. The selected exact positions
+have eᵢ = 0.
+
+For each output column the phase in the high-word
+theorem may now also include
+
+    −∑ᵢ,ₗ Rᵢₗ xᵢ xₗ  modulo p.
+
+The circuit may choose R from the entire corrected
+input. Its entries on pairs with at least one exact
+position may be arbitrary residues. The remaining
+entries have a polynomial centered bound. The
+conclusion still bounds the mean absolute gap from
+the uniform stored score for each polynomial menu.
+
+[The product calculation](../FormalProof4FHE/LWE/GSWOneCircularModularProductCorrection.lean)
+uses response yᵢ yₗ and mask Aᵢ yₗ + Aₗ yᵢ. Both
+linear error terms cancel exactly. The remaining
+error is ∑ᵢ,ₗ Rᵢₗ eᵢ eₗ, with no contribution from
+any term touching an exact response. In particular
+the theorem `conditional` needs no size bound on R.
+It bounds the expectation with the gap counted only
+on draws where these sums have centered magnitude
+at most 2ʲ simultaneously in every output column.
+This is an unnormalized expectation. The proof
+gives no lower bound on how often large coefficients
+meet this condition and does not supply the fixed
+GSW phases.
 
 ### Five exact responses with no ambiguity about the inner key
 

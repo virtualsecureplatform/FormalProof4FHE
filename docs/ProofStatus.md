@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Modular and rounded products in one correction](GSWOneCircular.md#modular-and-rounded-products-in-one-correction)
+also handles full modular products with unrestricted
+weights on terms involving a selected exact column.
+
 [Five exact responses with no ambiguity about the inner key](GSWOneCircular.md#five-exact-responses-with-no-ambiguity-about-the-inner-key)
 conditions on simultaneous injectivity of the
 five-response projections used for the corrections.
