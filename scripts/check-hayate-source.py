@@ -262,7 +262,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustReturnedObjects",
                     "FormalProof4FHE.HasteBoots.HayateRustReturnCoverage",
                     "FormalProof4FHE.HasteBoots.HayateRustWhirProfile",
-                    "FormalProof4FHE.HasteBoots.HayateRustWeightSites"])
+                    "FormalProof4FHE.HasteBoots.HayateRustWeightSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustTagReads",
+                    "FormalProof4FHE.HasteBoots.HayateRustTagOrigins",
+                    "FormalProof4FHE.HasteBoots.HayateRustTagSafety"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
