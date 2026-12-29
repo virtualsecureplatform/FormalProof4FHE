@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.dont_write_bytecode = True
-from hayate_rust import ullbc as ir
+from hayate_rust import block_depth, ullbc as ir
 
 
 def slot(i, t=24):
@@ -84,6 +84,24 @@ class Reader(unittest.TestCase):
             self.assertRaises(ValueError, ir.end, None, term)
         term["Switch"]["targets"] = {"If": [2, 4, 6]}
         self.assertRaises(ValueError, ir.end, None, term)
+
+    def test_empty_depth(self):
+        def block(term, *steps):
+            return {"statements": [{"kind": op} for op in steps],
+                    "terminator": {"kind": term}}
+        tail = block("Return")
+        drop = block({"Drop": {"target": 3}}, {"StorageDead": 1})
+        loop = block({"Goto": {"target": 0}}, {"StorageLive": 1})
+        entry = block({"Switch": {"targets": {"If": [1, 2]}}})
+        f = SimpleNamespace(key="branch", blocks=[entry, loop, drop, tail])
+        self.assertEqual(block_depth.ranks(f, {}), {0: 3, 2: 2, 3: 1})
+        self.assertEqual(block_depth.ranks(f, {3: "return hook"}), {0: 2, 2: 1})
+
+    def test_empty_cycle(self):
+        block = {"statements": [{"kind": {"PlaceMention": slot(1)}}],
+                 "terminator": {"kind": {"Goto": {"target": 0}}}}
+        f = SimpleNamespace(key="cycle", blocks=[block])
+        self.assertRaisesRegex(ValueError, "empty block cycle", block_depth.ranks, f, {})
 
     def test_hook_labels(self):
         f = SimpleNamespace(key="test")

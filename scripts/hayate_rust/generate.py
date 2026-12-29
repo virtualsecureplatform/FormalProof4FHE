@@ -3,7 +3,7 @@ import hashlib
 import json
 from collections import defaultdict
 
-from . import assertions, assignments, dataflow, forks, foreign, indexing, initialized, loans, mir, receivers, return_types, snapshots, support, switches, tag_reads, ullbc, values, views, words
+from . import assertions, assignments, block_depth, dataflow, forks, foreign, indexing, initialized, loans, mir, receivers, return_types, snapshots, support, switches, tag_reads, ullbc, values, views, words
 from .routes import dispatch_masks, fast_masks, reachable
 from .certify import NEVER, back, backward, certificate, forced
 from .project import require
@@ -679,6 +679,7 @@ def assemble(modules):
     files["Transcripts"] = loans.generate(modules.loans, parts, packed)
     files.update(mir.generate(modules, parts))
     files.update(ullbc.generate(modules, parts))
+    files["BlockDepth"] = block_depth.generate(parts)
     files.update(dataflow.generate(modules, parts, packed))
     files.update(values.generate(modules, parts))
     files.update(assignments.generate(modules, parts))
