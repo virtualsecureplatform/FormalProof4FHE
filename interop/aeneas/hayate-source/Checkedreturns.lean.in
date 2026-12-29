@@ -1,0 +1,177 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Checked
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+open HayateRustWordSites (expression)
+open HayateRustSource.Words (writes)
+open HayateRustSource.Assertions (Test)
+open HayateRustWordEval (raw eval defined expected safe)
+open Direct (Need demand guarded driven)
+open TagState (snapshot OperandFrame)
+variable {e : Words.Expr} {test : Test} {which : Need} {stmts : List Statement}
+variable {code : Code α} {pc₀ : Option Nat}
+open Native.Release (statement statements leave)
+open Native.Release (sequence operation Atomic)
+open HayateRustSource.Indexing (Access accesses)
+open HayateRustGuardedSteps (word)
+open HayateRustWordOrigins (Reach AtStatement)
+variable {site : Access} {len : Nat} {next : BodyCall α}
+variable {audit mode : Bool}
+/-- A prepared verifier return on arbitrary typed submissions. The
+    ordinary mode only tests the moved assertion Boolean. Annotated
+    mode also retains facts at the actual operations in every frame. -/
+structure Returns (audit : Bool) (code : Code α) (bundle : InputBundle) (keys : Keys)
+    (select : Select T) (w : World) (key : T) (ready : Ready) (last : Session) : Prop where
+  prepared : preparation.Prepared.new
+    (Assembly.configure keys w (PublicCodecs.bincode (α := α))) bundle = ok (.Ok ready)
+  returned :
+    let p := select (fields ready.setup) key
+    ∃ val, call audit code w (identifier ready) p.method
+      (ProjectedRun.entry ready p.surface p.statement p.proof) .empty val last
+
+abbrev Accepted (code : Code α) := Returns (T := T) false code
+abbrev Annotated (code : Code α) := Returns (T := T) true code
+
+theorem annotated_iff :
+    Annotated code v₀ keys select w key ready right ↔
+      Accepted code v₀ keys select w key ready right := by
+  constructor <;> rintro ⟨prepared,v,run⟩ <;> exact ⟨prepared,v,same_call.mp run⟩
+
+theorem Returns.project (ok : Returns audit code v₀ keys select w key ready right) :
+    Release.Accepted code.direct v₀ keys select w key ready right := by
+  obtain ⟨prepared,v,run⟩ := ok
+  exact ⟨prepared,v,release _ _ _ _ run⟩
+
+def Returns.point (ok : Returns audit code v₀ keys select w key ready right) := ok.project.point
+
+def Returns.usage (ok : Returns audit code v₀ keys select w key ready right) := ok.project.usage
+
+theorem Returns.unique {r : Ready}
+    (ok : Returns audit code v₀ keys select w key ready right)
+    (other : Returns mode code v₀ keys select w key r left) :
+    ready = r ∧ ok.point = other.point ∧ ok.usage = other.usage :=
+  ok.project.unique other.project
+
+theorem Returns.ordinary (ok : Returns audit code v₀ keys select w key ready right) :
+    ∃ (machine : Machine α) (service : Services α), Direct.Implements machine code.direct ∧
+      Ordinary.Accepted (verifierSource machine service) v₀ keys select w key ready right :=
+  Release.machine_iff.mp ok.project
+
+theorem Returns.calls (ok : Returns audit code v₀ keys select w key ready right) :
+    ∃ s : Store α, s.receiver = right ∧
+      code.source.Accepts v₀ keys select w key ready s ∧
+      ok.usage = Ordinary.Usage.ofRun ready (Native.result w ready key s) ∧
+      ok.usage.verifier = requestInputs s.requests ∧
+      ∀ r ∈ s.returns, Direct.Classified w (identifier ready) r ∧
+        (r.method = beep.id → r.arg.arg 6 = .word 0) ∧
+        (r.method = stageWeights.id → Weights.ReadyAt r.arg) :=
+  ok.project.calls
+end Checked
+end Native
+
+#print axioms Native.Checked.annotated_iff
+#print axioms Native.Checked.Returns.project
+#print axioms Native.Checked.Returns.unique
+#print axioms Native.Checked.Returns.ordinary
+#print axioms Native.Checked.Returns.calls
+end
+end RustMachine
