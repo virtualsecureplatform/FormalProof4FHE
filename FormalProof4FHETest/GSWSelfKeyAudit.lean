@@ -3406,6 +3406,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSharedColumnPermutation
 import FormalProof4FHE.LWE.GSWOneCircularInPlaceTestSecurity
 import FormalProof4FHE.LWE.GSWOneCircularColumnSumComparison
 import FormalProof4FHE.LWE.GSWOneCircularColumnSumPermutation
+import FormalProof4FHE.LWE.GSWOneCircularSumVotesDominate
+import FormalProof4FHE.LWE.GSWOneCircularSumVotesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSumVotesUniform
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25100,6 +25103,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.fair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.circuit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.read_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.score_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.failure_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.forward
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.small_outcome
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.columns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.noise_limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.plenty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SumVotes.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

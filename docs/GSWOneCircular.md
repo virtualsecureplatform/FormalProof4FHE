@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Weak testing with a polynomial allowance for selecting the shifted input](#weak-testing-with-a-polynomial-allowance-for-selecting-the-shifted-input)
+allows the choice of response change to increase
+event probabilities by a polynomial factor.
+
 [Using one reader for either sign at any response](#using-one-reader-for-either-sign-at-any-response)
 sums all short columns before mixing and
 proves cancellation for either sign of the total.
@@ -21782,6 +21786,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Weak testing with a polynomial allowance for selecting the shifted input
+
+[SumVotes.full_iff](../FormalProof4FHE/LWE/GSWOneCircularSumVotesSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. For the
+first branch draw the original short triangular table.
+For the second, fix a law μ on tables. For every
+nonnegative statistic f require a fixed translation y
+of the responses with v ∑ yⱼ = ±H and
+
+    Eμ f ≤ k^a E f(table + (0,y)).
+
+Here v = 2^floor(w/3), H = 2^w/v, and a is fixed
+before choosing f. The translation can depend on f.
+The condition need only hold eventually. It puts no
+computation bound on sampling μ.
+
+Given such a law, Full is equivalent to an eventual
+inverse-polynomial lower bound on the sum of the two
+testing errors for each compiled polynomial voter, in
+both orientations. Theorem family suffices with the
+same weak condition for all polynomial table readers.
+Proving this condition is still required.
+
+[SumVotes.uniform](../FormalProof4FHE/LWE/GSWOneCircularSumVotesUniform.lean)
+controls all the translations at once by maximizing
+ordinary LWE bias at each parameter. The larger errors
+from using all columns still fit the split budget.
+[The finite comparison](../FormalProof4FHE/LWE/GSWOneCircularSumVotesDominate.lean)
+uses the domination condition separately on acceptance
+and rejection. The two translations in the argument
+may be different.
 
 ### Using one reader for either sign at any response
 
