@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Response records with no computation or stability condition](#response-records-with-no-computation-or-stability-condition)
+permits an arbitrary vertex set at each
+response with overlap measured by the rank of mask functions.
+
 [Completing response panels of low rank](#completing-response-panels-of-low-rank)
 uses an inverse-polynomial fraction of the
 shifted responses and a rank bound in one mask column at a time.
@@ -21530,6 +21534,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Response records with no computation or stability condition
+
+[ResponseCovers.determined](../FormalProof4FHE/LWE/GSWOneCircularResponseCoversSecurity.lean)
+assigns a vertex set B(y) to each response vector y. Use
+the residuals and reference words of PairMarkers.stored.
+If x has the same residuals as y and agrees on references
+touching B(y), require the same centered mask function at
+x and y. The two vertex sets can differ. The choice of B has no circuit bound.
+For any fixed p < 1 the fraction of uniform responses with
+|B(y)| > pN may be negligible.
+
+Theorem constant allows different centered functions at
+these responses. For fixed x, collect all y whose own
+records agree with x as above. Form the matrix of their
+centered mask values as a binary vector times 2^j is added
+to one mask column. Require rank below (k+1)^m for each
+initial mask matrix, column and digit. A common span of
+fewer than (k+1)^m generators for the functions at these
+y suffices. Neither the coefficients nor the generators
+have to be computable. Theorem by_count uses only the
+binomial size condition from PanelVertices on most y.
+
+[Theorem secure](../FormalProof4FHE/LWE/GSWOneCircularResponseCoversRank.lean)
+allows arbitrary response neighborhoods C(x) containing x
+with the same rank condition. For most y an inverse-polynomial
+fraction of the m-subsets must shift y to an x with y in C(x).
+For a row A at x, undo the positive shift when this recovers
+a member of C(x). Otherwise use x itself. The resulting
+matrix is a submatrix with possible repetitions. The
+NeighborPanels estimate applies with a fixed-response
+mask circuit bound only.
+
+These results use OuterLWE.Secure FreeSet.index FreeSet.aux
+and keep the full interval GSW key. A single record at y
+must work across masks for theorem determined. The results
+supply no rank or coverage guarantee for unrestricted readers.
 
 ### Completing response panels of low rank
 
