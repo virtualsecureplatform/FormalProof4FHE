@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Weak testing of one smaller shift inside the original triangular table](GSWOneCircular.md#weak-testing-of-one-smaller-shift-inside-the-original-triangular-table)
+proves a weak criterion on a single lower bit
+addition inside the original short table.
+
 [Reusing a column to cancel the product terms](GSWOneCircular.md#reusing-a-column-to-cancel-the-product-terms)
 checks the ordinary comparison and gate count
 when the challenge column is part of the table.

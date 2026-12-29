@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Weak testing of one smaller shift inside the original triangular table](#weak-testing-of-one-smaller-shift-inside-the-original-triangular-table)
+reduces unrestricted security to weak testing
+on one shifted response with no extra sample.
+
 [Reusing a column to cancel the product terms](#reusing-a-column-to-cancel-the-product-terms)
 proves an invertible operation on the short table
 that absorbs all tags after a single public shift.
@@ -21774,6 +21778,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Weak testing of one smaller shift inside the original triangular table
+
+[InPlaceTest.full_iff](../FormalProof4FHE/LWE/GSWOneCircularInPlaceTestSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. In both
+branches draw only the original short IntervalTriangle
+table, with the full uniform binary secret, independent
+masks, quadratic terms and narrow errors. Let t = floor(w/3).
+Add 2^(w−2t) modulo 2^w to the first response in the
+second branch. This public addition can carry. There is
+no extra column or condition on the secret.
+
+For every polynomial stored observer the corresponding
+vote tests are polynomial in the outer parameter k.
+The sum of their two testing errors, in either orientation,
+must be at least an inverse polynomial eventually for
+every fixed amplification schedule. Under the indicated
+LWE assumption this weak criterion is equivalent to
+security at every polynomial degree. Theorem family
+also gives reusable correctness if the weak comparison
+holds for all polynomial table readers. This remaining
+comparison is open.
+
+The multiplier v = 2^t kills the original product
+coefficient H = 2^(w−t), and takes 2^(w−2t) to H.
+[SharedColumn](../FormalProof4FHE/LWE/GSWOneCircularSharedColumnComparison.lean)
+therefore handles the shifted branch by ordinary LWE.
+[SplitCenter](../FormalProof4FHE/LWE/GSWOneCircularSplitCenterVotes.lean)
+controls the larger error on the genuine branch.
+Theorem compiled applies to any sequence of public
+response translations y with v y꜀ = H in at least one
+column at each sufficiently large parameter. It preserves
+the original fresh stored key with its same-key public
+rows in the conclusion.
 
 ### Reusing a column to cancel the product terms
 

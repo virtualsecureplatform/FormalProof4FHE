@@ -3403,6 +3403,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSplitCenterCompiler
 import FormalProof4FHE.LWE.GSWOneCircularSplitCenterVotes
 import FormalProof4FHE.LWE.GSWOneCircularSharedColumnComparison
 import FormalProof4FHE.LWE.GSWOneCircularSharedColumnPermutation
+import FormalProof4FHE.LWE.GSWOneCircularInPlaceTestSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25063,6 +25064,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.power
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.evaluate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.reaches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.annihilate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.compatible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.allowance_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.reaches_pulse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
