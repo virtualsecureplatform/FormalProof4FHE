@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Comparing the projected charge to uniform](GSWOneCircular.md#comparing-the-projected-charge-to-uniform)
+compares partial membership checks on projected
+samples to their uniform counterparts.
+
 [Probing response digits with any dyadic number of phases](GSWOneCircular.md#probing-response-digits-with-any-dyadic-number-of-phases)
 allows any fixed power of two as the number of
 phases in the stored digit identity.

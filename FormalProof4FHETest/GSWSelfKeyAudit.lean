@@ -3319,6 +3319,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDiscPackingEstimate
 import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeComparison
 import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeDescent
 import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeMasks
+import FormalProof4FHE.LWE.GSWOneCircularDiscChecksCharge
+import FormalProof4FHE.LWE.GSWOneCircularDiscChecksPositions
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24261,6 +24263,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.sampled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.weighted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.products
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.combination
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.exact_check
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.charge_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.drop
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.hidden
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.partial_check
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

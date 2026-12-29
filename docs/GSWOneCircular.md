@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Comparing the projected charge to uniform](#comparing-the-projected-charge-to-uniform)
+compares a product of discounted membership tests
+to its mean on uniform observations.
+
 [Probing response digits with any dyadic number of phases](#probing-response-digits-with-any-dyadic-number-of-phases)
 passes from a dyadic phase test to the full
 translated comparison for the interval sampler.
@@ -21602,6 +21606,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Comparing the projected charge to uniform
+
+[DiscChecks.projected](../FormalProof4FHE/LWE/GSWOneCircularDiscChecksCharge.lean)
+controls the product left by the variable radii.
+Use n groups and let T be any set of at most n−m of
+them, where m = FreeSet.amount k. For each group let
+gᵢ indicate that the chosen vertex is outside the
+reported set. For β, θ ≥ 0 with β + θ ≤ 1, evaluate
+
+    ∏_{i ∈ T} (β + θ gᵢ)
+
+on the projected batch at the selected secret and
+an arbitrary common translation. Its mean is at most
+its mean on a uniform view plus ε + IntervalFifteen.price(k,ε).
+Here ε measures the common projection error, with a
+circuit budget covering n(b+2) for b-gate membership tests.
+
+[The hidden positions](../FormalProof4FHE/LWE/GSWOneCircularDiscChecksPositions.lean).
+Condition on all choices outside m groups disjoint
+from T. For any subset of T, the test that the selected
+positions all lie outside the record is now fixed.
+On the m remaining groups the translated binary LWE
+comparison applies. Theorem combination extends the
+bound to the displayed product without a factor for
+the number of subsets. Removing the m corresponding
+factors can only increase the original charge.
 
 ### Probing response digits with any dyadic number of phases
 
