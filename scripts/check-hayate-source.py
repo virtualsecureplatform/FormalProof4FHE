@@ -357,7 +357,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCallPosition",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCallPrefix",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateSites",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateEvent"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateEvent",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateImage"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
