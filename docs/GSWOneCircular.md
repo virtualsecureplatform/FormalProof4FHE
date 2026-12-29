@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fresh ordinary sample after the other triangular columns](#a-fresh-ordinary-sample-after-the-other-triangular-columns)
+leaves just a public change to a fresh ordinary LWE
+response with the remaining same-key columns visible.
+
 [Parity and pseudorandomness of the entire table](#parity-and-pseudorandomness-of-the-entire-table)
 proves the parity and table security equivalence for all
 polynomial circuits and verifies both in ordinary binary LWE.
@@ -21230,6 +21234,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fresh ordinary sample after the other triangular columns
+
+[FirstSample.full_iff](../FormalProof4FHE/LWE/GSWOneCircularFirstSampleSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. On the
+small binary key set coordinate zero to false. Draw all
+other bits independently and uniformly. For each pair
+except (0,1), use the original triangular equation.
+Pairs incident to zero become ordinary LWE columns.
+Every other pair keeps its actual quadratic product.
+
+[Theorem fresh](../FormalProof4FHE/LWE/GSWOneCircularFirstSampleDelay.lean)
+allows the remaining table to be prepared first. In
+position (0,1) insert a new independent ordinary column
+under this same key with the usual narrow error. Its
+mask is uniform, including a dummy word at coordinate
+zero. Compare the result with adding 2^(w−floor(w/3))
+to this new response alone. The observer sees the
+whole array with no indication of the sample tape.
+
+[Restoring a bit](../FormalProof4FHE/LWE/GSWOneCircularFirstSampleRestore.lean)
+uses a private fair coin and a fixed matrix. Switching
+the bit changes each incident product by a linear form
+in the other bits. Translating the masks by that matrix
+and adding the corresponding mask row to the responses
+accounts for the change. This commutes with the public
+offset. Averaging an unused row in the reverse direction
+recovers exactly half the conditional difference.
+
+Full ↔ FirstSample.One uses the compiled readers.
+For arbitrary polynomial table readers, all_iff proves
+FirstPair.All ↔ FirstSample.All. Theorem ordinary
+proves Protected 0 with just the ordinary binary LWE
+assumption. That theorem removes the other products.
+Proving the comparison with those products present
+remains the open step. The coordinate restriction is
+internal to the proof. The stored key distribution and
+the public rows in the target game are unchanged.
 
 ### Parity and pseudorandomness of the entire table
 

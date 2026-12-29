@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A fresh ordinary sample after the other triangular columns](GSWOneCircular.md#a-fresh-ordinary-sample-after-the-other-triangular-columns)
+turns the first short response into an ordinary LWE
+challenge after preparing the other columns.
+
 [Parity and pseudorandomness of the entire table](GSWOneCircular.md#parity-and-pseudorandomness-of-the-entire-table)
 proves parity hiding for the ordinary table and identifies
 the exact remaining property of the quadratic table.
