@@ -13,14 +13,14 @@ inductive Event where
   | hash : Fin 4 → Event
   deriving DecidableEq
 
-def handler : QueryImpl Shared (StateM (List Event)) := fun query => match query with
+def handler : QueryImpl Shared (StateM (List Event)) := ⟨fun query => match query with
   | .inl size => do
       modify (· ++ [.coin size])
       pure (⟨0,Nat.zero_lt_succ size⟩ : Fin (size+1))
   | .inr (.inl input) => do
       modify (· ++ [.hash input])
       pure (⟨0,by decide +kernel⟩ : Fin 2)
-  | .inr (.inr _) => pure ()
+  | .inr (.inr _) => pure ()⟩
 def hash (input : Fin 4) : OracleComp Shared (Fin 2) := liftM (Shared.query (.inr (.inl input)))
 def beforeDraw (offset memory : ℕ) : OracleComp Shared ℕ := do
   let _ ← hash ⟨offset%4,Nat.mod_lt _ (by decide +kernel)⟩

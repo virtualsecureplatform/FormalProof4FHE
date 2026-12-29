@@ -31,9 +31,10 @@ theorem fixed_lifetime_bound (Memory : Type) (code : List Instruction) (publicDa
     (privateData : ClosedByteMachine.Tape → Input) (dummy : Digest) (target : Target) :
     law {world | Failure Memory code publicData privateData dummy target (tape, world)} ≤
       PrivateCoinByteAllRisk.rate * PrivateCoinByteFixed.expectedWork code publicData tape privateData := by
-  apply (measure_mono (fun world failed => failure_covered Memory code publicData privateData dummy target (tape, world) failed)).trans
-  exact PrivateCoinByteAllRisk.lifetime_le_work code publicData tape dummy target.ctx target.tables target.message
-    target.block target.blowup target.constructed target.primitive target.role target.compatible target.ctx.parent.profile privateData
+  refine le_trans (measure_mono ?_) (PrivateCoinByteAllRisk.lifetime_le_work code publicData tape
+    dummy target.ctx target.tables target.message target.block target.blowup target.constructed
+    target.primitive target.role target.compatible target.ctx.parent.profile privateData)
+  exact fun world failed => failure_covered Memory code publicData privateData dummy target (tape, world) failed
 
 theorem fixed_scaled_bound (Memory : Type) (code : List Instruction) (publicData : Input) (tape : Tape)
     (privateData : ClosedByteMachine.Tape → Input) (dummy : Digest) (target : Target) :

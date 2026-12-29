@@ -107,9 +107,9 @@ theorem scaled_bound (coins : Measure Tape) (Memory : Type) (code : List Instruc
     (2 : ENNReal)^128 * (coins.prod law)
       {execution | ConstructedGoldAnyProfileSecurity.Failure Memory code publicData privateData dummy registered execution} ≤
       ((Fintype.card (Admitted registered) : ENNReal)*(9/4096)) * PrivateCoinByteWork.expectedWork coins code publicData privateData := by
-  apply (mul_le_mul' le_rfl (measure_mono (fun execution failed =>
-    failure_covered Memory code publicData privateData dummy registered execution failed))).trans
-  exact PrivateCoinByteAnyProfile.scaled_family_bound coins Memory code publicData privateData dummy (targets registered)
+  refine le_trans (mul_le_mul' le_rfl (measure_mono ?_))
+    (PrivateCoinByteAnyProfile.scaled_family_bound coins Memory code publicData privateData dummy (targets registered))
+  exact fun execution failed => failure_covered Memory code publicData privateData dummy registered execution failed
 
 theorem work_bound (coins : Measure Tape) (Memory : Type) (code : List Instruction) (publicData : Input)
     (privateData : ClosedByteMachine.Tape → Input) (dummy : Digest) (registered : Registry)
@@ -117,9 +117,9 @@ theorem work_bound (coins : Measure Tape) (Memory : Type) (code : List Instructi
     (2 : ENNReal)^128 * (coins.prod law)
       {execution | ConstructedGoldAnyProfileSecurity.Failure Memory code publicData privateData dummy registered execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData := by
-  apply (mul_le_mul' le_rfl (measure_mono (fun execution failed =>
-    failure_covered Memory code publicData privateData dummy registered execution failed))).trans
-  exact PrivateCoinByteAnyProfile.family_work_bound coins Memory code publicData privateData dummy (targets registered) bounded
+  refine le_trans (mul_le_mul' le_rfl (measure_mono ?_))
+    (PrivateCoinByteAnyProfile.family_work_bound coins Memory code publicData privateData dummy (targets registered) bounded)
+  exact fun execution failed => failure_covered Memory code publicData privateData dummy registered execution failed
 
 /-- Arbitrarily many roots may borrow each retained object. This bound puts
 no additional limit on the registry length or number of attempts. -/
@@ -137,10 +137,9 @@ theorem selected_work_bound (coins : Measure Tape) (Memory : Type) (code : List 
     (2 : ENNReal)^128 * (coins.prod law)
       {execution | ConstructedGoldRegisteredSecurity.Failure Memory code publicData privateData dummy registered (select execution) execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData := by
-  apply (mul_le_mul' le_rfl (measure_mono (fun execution failed =>
-    (show ConstructedGoldAnyProfileSecurity.Failure Memory code publicData privateData dummy registered execution from
-      ⟨select execution, failed⟩)))).trans
-  exact work_bound coins Memory code publicData privateData dummy registered bounded
+  refine le_trans (mul_le_mul' le_rfl (measure_mono ?_))
+    (work_bound coins Memory code publicData privateData dummy registered bounded)
+  exact fun execution failed => ⟨select execution, failed⟩
 
 end
 end FormalProof4FHE.HasteBoots.ConstructedGoldObjectSecurity

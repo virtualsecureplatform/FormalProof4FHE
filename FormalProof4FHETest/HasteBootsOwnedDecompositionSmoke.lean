@@ -56,7 +56,7 @@ inductive Event where
   | root : Fin 4 → Event
   deriving DecidableEq
 
-def handler : QueryImpl Shared (StateM (List Event)) := fun query => match query with
+def handler : QueryImpl Shared (StateM (List Event)) := ⟨fun query => match query with
   | .inl size => do
       modify (· ++ [.coin size])
       pure (⟨0,Nat.zero_lt_succ size⟩ : Fin (size+1))
@@ -65,7 +65,7 @@ def handler : QueryImpl Shared (StateM (List Event)) := fun query => match query
       pure (0 : Fin 4)
   | .inr (.inr (_,root)) => do
       modify (· ++ [.root root])
-      pure ()
+      pure ()⟩
 
 example : (simulateQ handler configured.commit).run [] =
     ((OwnedDecompositionSoundness.roots 0 digits supplied,7),[.hash (.inl [9]),.coin 1]) := rfl

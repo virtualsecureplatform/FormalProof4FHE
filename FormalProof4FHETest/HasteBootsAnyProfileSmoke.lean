@@ -72,9 +72,10 @@ example (coins : Measure Tape) (Memory : Type) (code : List PrivateCoinByteMachi
       ConstructedGoldRegisteredSecurity.Failure Memory code publicData privateData dummy registered
         (InputIndexedOracle.sha512 execution.2 descriptor) execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData := by
-  apply (mul_le_mul' le_rfl (measure_mono (fun execution failed =>
-    (show ConstructedGoldAnyProfileSecurity.Failure Memory code publicData privateData dummy registered execution from
-      ⟨InputIndexedOracle.sha512 execution.2 descriptor, failed⟩)))).trans
-  exact ConstructedGoldAnyProfileSecurity.work_bound coins Memory code publicData privateData dummy registered bounded
+  refine le_trans ?_ (ConstructedGoldAnyProfileSecurity.work_bound coins Memory code
+    publicData privateData dummy registered bounded)
+  refine mul_le_mul' le_rfl (measure_mono ?_)
+  intro execution failed
+  exact ⟨InputIndexedOracle.sha512 execution.2 descriptor, failed⟩
 end
 end HasteBootsAnyProfileSmoke

@@ -24,9 +24,10 @@ variable {ι : Type} {spec : OracleSpec ι} {State Result : Type}
 
 /-- Charge is assessed on the pre-response state and kept on every return. -/
 def handler (impl : QueryImpl spec (StateT State ProbComp))
-    (loss : spec.Domain → State → ENNReal) : QueryImpl spec (StateT (State × ENNReal) ProbComp) :=
-  fun query current => (fun outcome => (outcome.1, (outcome.2, current.2 + loss query current.1))) <$>
-    (impl query).run current.1
+    (loss : spec.Domain → State → ENNReal) : QueryImpl spec (StateT (State × ENNReal) ProbComp) where
+  toFun query := StateT.mk fun current =>
+    (fun outcome => (outcome.1, (outcome.2, current.2 + loss query current.1))) <$>
+      (impl query).run current.1
 
 /-- Exact query semantics, including the pre-response assessment time. -/
 theorem run_handler (impl : QueryImpl spec (StateT State ProbComp))

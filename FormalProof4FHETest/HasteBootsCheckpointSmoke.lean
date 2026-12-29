@@ -16,10 +16,11 @@ private noncomputable def actual : InputIndexedOracle.World
 -- Test interpretation; the production support proof uses the canonical cache.
 private noncomputable def handler :
     QueryImpl (CheckpointExecution.Spec unifSpec Unit InputIndexedOracle.Input NativeRootMessage.Digest)
-      NativeTranscript.Execution := fun request => match request with
-  | .inl size => pure ⟨0,by omega⟩
-  | .inr (.inl input) => ObservationReplay.hash actual input
-  | .inr (.inr _) => pure ()
+      NativeTranscript.Execution where
+  toFun
+    | .inl size => pure ⟨0,by omega⟩
+    | .inr (.inl input) => ObservationReplay.hash actual input
+    | .inr (.inr _) => pure ()
 private noncomputable def script : OracleProgram.Program (List ℕ × ℕ) :=
   .start [byte 1] (.read [byte 1] 2 3 (fun output =>
     .hash output (fun answer => .pure (output.map Fin.val,(answer ⟨0,by decide⟩).val))))

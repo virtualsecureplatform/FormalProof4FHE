@@ -117,9 +117,9 @@ theorem prepare_history_shape (phase : Ready) (shape : Shape) (proof : Instance)
     | .inr (bound, _) => bound.inner.draws = machine.inner.draws := by
   cases phase <;> simp only [prepare] at prepared
   all_goals repeat' first | (cases prepared; exact ⟨rfl, True.intro⟩) | (cases prepared; rfl) | split at prepared
-  all_goals cases prepared
-  all_goals simp only [NativeGoldPackedZeroVerifier.finish]
-  all_goals repeat' first | exact ⟨rfl, True.intro⟩ | split
+  cases prepared
+  simp only [NativeGoldPackedZeroVerifier.finish]
+  repeat' first | exact ⟨rfl, True.intro⟩ | split
 
 theorem tick_history (world : World) (shape : Shape) (proof : Instance) (machine : Machine)
     (history : List NativeTranscript.Observation) (valid : HistoryValid world machine.inner history) :

@@ -48,10 +48,11 @@ private noncomputable def retainedParameters : NativeBrakedownContext.Parameters
 -- issued hash against the unchanged native fixture world.
 private noncomputable def executionHandler (actual : InputIndexedOracle.World) :
     QueryImpl (CheckpointExecution.Spec unifSpec Unit InputIndexedOracle.Input NativeRootMessage.Digest)
-      NativeTranscript.Execution := fun request => match request with
-  | .inl size => pure ⟨0,by omega⟩
-  | .inr (.inl input) => ObservationReplay.hash actual input
-  | .inr (.inr _) => pure ()
+      NativeTranscript.Execution where
+  toFun
+    | .inl size => pure ⟨0,by omega⟩
+    | .inr (.inl input) => ObservationReplay.hash actual input
+    | .inr (.inr _) => pure ()
 private noncomputable def chooseWorker (cancel : Bool) (work : NativeGoldPcsWorkers.Prepared)
     (_ : HashWorkerPool.Workers InputIndexedOracle.Input NativeRootMessage.Digest work.jobs.length) (_ : Unit) :
     OracleComp (CheckpointExecution.Spec unifSpec Unit InputIndexedOracle.Input NativeRootMessage.Digest)

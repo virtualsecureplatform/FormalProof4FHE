@@ -72,8 +72,8 @@ theorem tick (basis : Module.Basis (Fin degree) (ZMod p) K) (w width : ℕ) (row
         rw [fields.1]
         simpa only [current,control] using valid.1.2.2
       have added := append world earlier machine.draws ⟨TypedFieldRequest.scalarValue basis next.values,next⟩ valid.2 atDraw
-      all_goals simp only [NativeLookupChallenge.tickExecute,control,result]
-      all_goals first | exact added | split <;> exact added
+      simp only [NativeLookupChallenge.tickExecute,control,result]
+      first | exact added | split <;> exact added
 
 theorem execute (basis : Module.Basis (Fin degree) (ZMod p) K) (w width fuel : ℕ) (rows : List (List (ZMod p)))
     (machine : NativeLookupChallenge.Machine K) (world : World) (earlier : List TranscriptFrame.Frame)
