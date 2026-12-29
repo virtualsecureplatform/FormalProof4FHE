@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One high response in the genuine interval key](#one-high-response-in-the-genuine-interval-key)
+reduces full security to one public addition to a single
+high product response of the unmodified interval key.
+
 [Changing at most m²w high product responses](#changing-at-most-m²w-high-product-responses)
 localizes the remaining comparison to at most m²w
 responses at high gadget levels in the existing fresh game.
@@ -21165,6 +21169,50 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One high response in the genuine interval key
+
+[SecretFilter.one_iff](../FormalProof4FHE/LWE/GSWOneCircularSecretFilterSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Sample the
+genuine interval key. Choose any distinct i, j and a level
+l among the top w. In the second branch add 2ˡ modulo q
+to just the response at (i,j,l). This operation uses no
+secret bits. All masks, the public rows and every other
+response are identical. One asks for negligible advantage
+uniformly in the indices and the polynomial-size randomized
+stored observer. This remains an open goal.
+
+Theorem local_iff gives a weaker sufficient test on each
+deterministic circuit. For that circuit choose at least
+(k+1)ᵐ sets of size m. Control just the single shifts for
+ordered pairs in those sets, allowing arbitrary fixed
+translations of the observer input. The sets can depend
+on the circuit. A counting argument supplies the sets
+when all pairs qualify. Full security also implies both
+criteria via a common bound against the uniform view.
+
+[Selection](../FormalProof4FHE/LWE/GSWOneCircularSecretFilterOffset.lean)
+uses a public translation to add a uniform vector to the
+phase if one secret bit disagrees with a guess. On mismatch
+both scores in the difference are equal after averaging.
+This controls a shift chosen by m secret bits using the
+bounds for fixed shifts and a factor of 2ᵐ.
+
+[The signed shift](../FormalProof4FHE/LWE/GSWOneCircularSecretFilterColumns.lean)
+for a set A is minus the remainder at the center obtained
+by flipping A. Its signs depend only on those m bits.
+Reverse a shift by translating the test and use interval
+flooding below the cutoff. With single response bound δ,
+the resulting cost is at most
+
+    2ᵐ m² W max(δ, IntervalBits.loss k w).
+
+[The average over sets](../FormalProof4FHE/LWE/GSWOneCircularSecretFilterAverage.lean)
+uses the same projected estimates as the degree-fifteen
+theorem. Here only the difference of the two mean scores
+needs to be controlled for each fixed set. The multiplier
+is at most (k+1)⁵ eventually, so the selection step keeps
+a negligible bound negligible.
 
 ### Changing at most m²w high product responses
 

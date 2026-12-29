@@ -3084,6 +3084,10 @@ import FormalProof4FHE.LWE.GSWOneCircularActiveSetGame
 import FormalProof4FHE.LWE.GSWOneCircularActiveSetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularActiveProductsColumns
 import FormalProof4FHE.LWE.GSWOneCircularActiveProductsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSecretFilterAverage
+import FormalProof4FHE.LWE.GSWOneCircularSecretFilterColumns
+import FormalProof4FHE.LWE.GSWOneCircularSecretFilterOffset
+import FormalProof4FHE.LWE.GSWOneCircularSecretFilterSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21733,6 +21737,43 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.observer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveProducts.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.centers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.multiplier
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.cost_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.depends
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.telescope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.offset_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.offset_choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.localize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.translated_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.plain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.deterministic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.shift_twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.uniform_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.shifted_single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.one_of_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.local_of_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.local_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.one_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

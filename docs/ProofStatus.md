@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One high response in the genuine interval key](GSWOneCircular.md#one-high-response-in-the-genuine-interval-key)
+reduces full interval security to a single high
+response change and allows circuit-dependent exceptions.
+
 [Changing at most m²w high product responses](GSWOneCircular.md#changing-at-most-m²w-high-product-responses)
 limits the remaining all-degree interval comparison
 to at most m²w stored product responses.
