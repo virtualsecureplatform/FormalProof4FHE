@@ -1,0 +1,150 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks Config Plan)
+open wiring.Concrete (raw cipher operands)
+open WhirMultiProof (Raw baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSchedule (branch)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateLocations (coordinate)
+open HayateGate (Round)
+variable {a₀ a₁ a₂ result₀ : U128} {u v₀ : Goldilocks} {j : Usize}
+  {n₀ : Usize} {vs : Vec Goldilocks} {lut : Slice Goldilocks} {plan : Plan}
+
+open HayateExtract
+open wiring.Concrete (Built build_loop)
+open Aeneas.Std.core.result.Result (Err)
+open HayateRadix (F)
+open HayateStatementWords (Inputs value)
+open NativePublic (switchScalar initialRotation initialAccumulator frontend)
+def AtMask (mask : Slice Goldilocks) (i : Nat) (j : Usize) : Prop :=
+  ∃ x, mask.val[i]? = some x ∧ j.val = switchScalar 2048 (baseValue (raw x))
+
+structure MaskResult (mask : Slice Goldilocks) (p : Plan) : Prop where
+  ring : p.polynomial_size.val = 1024
+  padded : p.padded_rounds.val = 1024
+  width : p.rotations.val.length = 728
+  passed : Built (AtMask mask) p.rotations
+
+theorem mask_loop {mask : Slice Goldilocks} {modulus : Usize}
+    (len : mask.val.length = 728) (ring : n₀.val = 1024) (size : modulus.val = 2048)
+    {xs : Vec Usize} {i : Usize}
+    (acc : xs.val.length = i.val) (inv : Built (AtMask mask) xs)
+    (le : i.val ≤ 728)
+    (pass : Plan.from_field_mask_loop n₀ mask modulus xs i = ok (Ok plan)) :
+    MaskResult mask plan := by
+  induction hh : 728 - i.val using Nat.strong_induction_on generalizing i xs with
+  | ind n ih =>
+    unfold Plan.from_field_mask_loop at pass
+    rw [loop.eq_1] at pass
+    dsimp only at pass
+    cases h : Plan.from_field_mask_loop.body n₀ mask modulus xs i with
+    | fail | div => rw [h] at pass; contradiction
+    | ok a =>
+      rw [h] at pass
+      unfold Plan.from_field_mask_loop.body at h
+      dsimp only at h
+      split at h
+      next lt =>
+        change i.val < mask.val.length at lt
+        obtain ⟨u,hu,h⟩ := advance h
+        obtain ⟨x,hx,h⟩ := advance h
+        cases x with
+        | Err e =>
+          change ok (done (Err e)) = _ at h
+          obtain rfl := Result.ok.inj h
+          cases Result.ok.inj (by exact pass : ok (Err e) = ok (Ok plan))
+        | Ok y =>
+          simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at h
+          obtain ⟨ys,hy,h⟩ := advance h
+          obtain ⟨g,hg,h⟩ := advance h
+          obtain rfl := Result.ok.inj h
+          have snoc := pushed hy
+          have inc := increment hg
+          have next : ys.val.length = g.val := by simp [snoc,inc,acc]
+          apply ih (728 - g.val) (by omega) next _ (by omega) pass rfl
+          intro j hj
+          rcases Nat.lt_or_ge j i.val with before | after
+          · obtain ⟨u,hu,good⟩ := inv j (by omega)
+            rw [snoc,List.getElem?_append_left (by omega)]
+            exact ⟨u,hu,good⟩
+          · have pos : j = i.val := by omega
+            rw [pos]
+            refine ⟨y,?_,u,indexed hu,switched_word size hx⟩
+            rw [snoc,List.getElem?_append_right (by omega),acc,Nat.sub_self]
+            rfl
+      next ge =>
+        change ¬i.val < mask.val.length at ge
+        have shape : xs.val.length = 728 := by omega
+        have pad := capacity (Vec.len xs) shape
+        simp only [Plan.new,pad,bind_tc_ok,Result.ok.injEq] at h
+        subst a
+        change ok (Ok _) = ok (Ok _) at pass
+        obtain rfl := core.result.Result.Ok.inj (Result.ok.inj pass)
+        exact ⟨ring,rfl,shape,inv⟩
+theorem mask_plan {mask : Slice Goldilocks}
+    (len : mask.val.length = 728) (ring : n₀.val = 1024)
+    (pass : Plan.from_field_mask n₀ mask = ok (Ok plan)) :
+    MaskResult mask plan := by
+  unfold Plan.from_field_mask at pass
+  obtain ⟨m,hm,pass⟩ := advance pass
+  have mul := UScalar.mul_equiv n₀ 2#usize
+  change UScalar.mul _ _ = _ at hm
+  rw [hm] at mul
+  exact mask_loop len ring (modulus := m) (by rw [mul.2.1,ring];rfl)
+    (xs := Vec.with_capacity _ _) (i := 0#usize) rfl
+    (by intro j hj; change j < 0 at hj;omega) (by decide) pass
+
+#print axioms mask_loop
+#print axioms mask_plan
+end
+end RustMachine

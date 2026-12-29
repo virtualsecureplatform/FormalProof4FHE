@@ -1,0 +1,136 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (gates)
+open HayateRustSchedule (branch)
+open HayateNative (Batch)
+open HayateRustSeries (flatten shift_zero)
+open HayateRustParts (MainPacket MainStage)
+open HayateRustScript (MainRead)
+open HayateStage (mainBill)
+open HayatePackedMessages (Offset)
+open HayateReadProducts (Maps start)
+open HayatePackedRotation (product)
+open HayateRebase (pool)
+open HayateCircuit (Claim)
+open HayateLocations (count Version)
+open HayateViewRows (entry)
+variable {ctx : Contexts α} {extra fx : Rules α S} {setup : V α}
+  {k : Entry} {u : State S} {cache : Cache}
+  {preRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true .general17 a x y}
+  {nG e cost : Nat} {f h l m : List Input}
+  {t : MainStage .prefixed nG} {pkt : MainPacket .prefixed nG e} {c₀ : Claim nG}
+  {mr : MatchedRegion preRun first last cache prof nG} {batch : Batch}
+set_option maxHeartbeats 135000
+open HayatePackedReader (sums)
+theorem PrefixBound.single_printed
+    (evidence : PrefixBound mr extra t c₀)
+    (path : MainPath w (pool t) t cost e pkt h l m)
+    (mid : MainMiddle w pkt h m (HayateRustScript.At cache m 0))
+    (jobs : MainRead cache .prefixed nG e h pkt)
+    (phase : SoloPhase w cache start true .general17 a preRun.r x preRun.beginLookup)
+    (test : PrefixAt preRun extra cache (start.shift 17 1) 0)
+    (len : nG = 1) (bits : e = 0)
+    (early : f = phase.words) (late : l = test.inputs) :
+    HayateRustParts.Rotation w cache cost f h l m .prefixed nG e c₀ pkt t := by
+  subst nG e f l
+  refine .prefixOne (soloPrefix c₀ phase test path)
+    ⟨?_,jobs,HayateRustScript.outer (test.decoded (sums 0 c₀)).1,
+      evidence.single phase test path mid⟩
+  exact HayateRustScript.outer (phase.read.visible (product .prefixed (k := 0) (by decide)))
+
+theorem PrefixBound.batch_printed
+    (evidence : PrefixBound mr extra t c₀)
+    (path : MainPath w (pool t) t cost e pkt h l m)
+    (mid : MainMiddle w pkt h m (HayateRustScript.At cache m 0))
+    (jobs : MainRead cache .prefixed nG e h pkt)
+    (phase : BatchPhase w cache start true .general17 a preRun.r x preRun.beginLookup batch.pred)
+    (test : PrefixAt preRun extra cache (start.shift 17 6) batch.bits)
+    (len : nG = batch.gates) (bits : e = batch.bits) (power : stackPower nG = e)
+    (early : f = phase.words) (late : l = test.inputs) :
+    HayateRustParts.Rotation w cache cost f h l m .prefixed nG e c₀ pkt t := by
+  subst nG e f l
+  refine .prefixMany (batchPrefix (batch := batch) c₀ phase test path)
+    ⟨?_,jobs,HayateRustScript.outer (test.decoded (sums batch.bits c₀)).1,
+      evidence.batched (batch := batch) power phase test path mid⟩
+  exact HayateRustScript.outer (phase.read.visible (product .prefixed batch.size))
+variable {s : Surface} {stmt : Public s} {obj : Proof α s}
+  {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj} {key : HayateStatementWords.Key} {jobs : FullSchedule inv prof cache extra}
+  {pair : SourcesPair jobs.joint} {f₁ f₂ l₁ l₂ : List Input}
+
+theorem Spelled.prefix_check (spoken : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra prefixFx) (detail : CompleteRun extra inv)
+    {ground : Grounded inv key} (pub : PublicRotation ground extra)
+    (pos : 0 < gateCount s stmt) (mode : hasPrefix s.kind = true) :
+    RotationCheck inv prof cache f₁ l₁ ground.claim := by
+  intro ver pkt stage plan mr h m eq path mid job sent shape
+  subst ver
+  cases s <;> try contradiction
+  all_goals
+    have proof : PrefixBound (preRun := inv.rotation) mr extra stage ground.claim :=
+      ⟨incl,detail.rotation,inv.mainCount,pos,⟨plan,sent,shape⟩,
+        Detailed.prepared_prefix (preRun := inv.rotation) incl detail.rotation
+          inv.mainCount pub.prepared⟩
+    rcases spoken with ⟨one,ef,_,el,_⟩ | ⟨batch,many,ef,_,el,_⟩
+    · obtain ⟨test,late⟩ := one.late.prefixCase mode
+      exact proof.single_printed path mid job one.main test one.gatesEq
+        (by rw [one.gatesEq];decide) ef (el.trans late)
+    obtain ⟨test,late⟩ := many.late.prefixCase mode
+    exact proof.batch_printed (batch := batch) path mid job many.main test many.gatesEq
+      many.bitsEq rfl ef (el.trans late)
+
+#print axioms PrefixBound.single_printed
+#print axioms PrefixBound.batch_printed
+#print axioms Spelled.prefix_check
+end
+end RustMachine

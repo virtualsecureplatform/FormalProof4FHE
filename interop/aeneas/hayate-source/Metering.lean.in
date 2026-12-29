@@ -1,0 +1,147 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateGoldSix (K)
+open HayateLeaves (decode)
+open HayateCandidates (Row)
+open WhirParameters (WhirSchedule)
+open WhirClassicalRounds (indexBits factor draws)
+open HayateSumcheck (Claim Bytes Messages challenges endClaim)
+open HayateReadWhir (coeff)
+open HayateRustWhir (Poly)
+open HayateRustSegments (raw)
+open HayateRustQueries (roundInput roundTables startSlot)
+open HayateRustLayout (sizes scalar_shape)
+open HayateRustOrdinary (shiftSite sumSite)
+open RustFold (dimension)
+
+variable {cache : Cache} {ts : Entries α}
+    {ps all more : List (V α)} {par proof msg acc mid final : V α}
+    {u l v' : State S} {k : Nat} {ids order : List Nat}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+    {gs : HayateRustGroups.Packed} {roots : BoundRoots b a r cache rs is ns ctx cs}
+    {step : C α} {rr : Local (Item α)} {t : Entries α}
+    {st old next : StepState} {claim : Claim} {weights : List Sextic}
+
+
+open HayateDrawPlan (Draw index)
+open HayateCallList (Logged effective)
+variable {alpha : Coeff roots} {pt : List Sextic}
+theorem RoundAt.meter
+    (h : RoundAt (source cfg bundle w globals) (fx codec id p w) p w last cache prof b
+      all par (roundInput b a r) i msg k x y acc mid step rr ts ids order u l z)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (log : Logged w cache last.inputs)
+    (ready : FirstReady prof b a r roots alpha) (valid : i < (params prof b).numRounds)
+    (layout : Matches prof b par) :
+    Billed p w x y (price (params prof b) i k) := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,data⟩ := h.computed layout valid
+  have same : Same p w u l := by
+    by_cases zero : i = 0
+    · subst i
+      exact (h.scanned before after log ready.count ready.mask).1
+    exact (h.merkle.2.2 zero).2
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,q⟩ := h.posting
+  have start := q.absorbRoot.bill.join (q.point.bill false)
+  have val := q.absorbValue.bill.join (q.silent.bill.join q.samples.bill)
+  have end' := (((q.gamma.bill false).finish q.records.1.bill).finish same.bill).finish data.before.bill
+  exact ((start.join (val.join end')).join data.checked.bill).finish data.suffix.bill
+
+def roundPrices (s : WhirSchedule) : Nat → Nat → List Draw
+  | _, 0 => []
+  | i, n+1 => price s i (factor s (i+1)) ++ roundPrices s (i+1) n
+
+theorem Sequence.meter
+    (h : Sequence (source cfg bundle w globals) (fx codec id p w) p w last cache prof b
+      all par (roundInput b a r) i more x y acc final)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (log : Logged w cache last.inputs)
+    (ready : FirstReady prof b a r roots alpha) (layout : Matches prof b par) :
+    Billed p w x y (roundPrices (params prof b) i more.length) := by
+  induction h with
+  | done exit => exact exit.bill
+  | @step i k x y z msg acc mid final tail pos checked rest ih =>
+    obtain ⟨_,_,_,_,_,_,_,_,q⟩ := checked
+    have valid : i+1 < (params prof b).numRounds := (List.getElem?_eq_some_iff.mp pos).choose
+    have width := Option.some.inj (((sizes prof b).2.2.2 ⟨i+1,valid⟩).1.symm.trans pos)
+    have front := q.meter before (rest.progress.trans after) log ready
+      ((Nat.lt_succ_self i).trans valid) layout
+    have back := ih (before.trans front.progress) after
+    rw [List.length_cons,roundPrices,width]
+    exact front.join back
+theorem WhirAt.meter
+    (h : WhirAt (source cfg bundle w globals) (fx codec id p w)
+      p w first last cache prof b par proof a r t ps x u l y)
+    (fit : Matches prof b par) (log : Logged w cache last.inputs)
+    (q : Grouping b a r rs is ns gs)
+    (hdr : Header p w x u b roots) :
+    Billed p w x y (laterPrices prof b (tablePlan roots).layout.size) := by
+  obtain ⟨_,_,_,header,ready,_,_,_⟩ := hdr.atPoint q h []
+  obtain ⟨_,_,_,_,_,_,_,_,last⟩ := h.terminal
+  have end' := last.bill
+  have rounds' := h.rounds.meter (h.before.trans (chain_progress h.initial))
+    (end'.progress.trans h.after) log ready fit
+  have len := h.count
+  cases b
+  · obtain ⟨num,a,b,_⟩ := schedule_key prof
+    rw [show ps.length = 2 by omega,roundPrices,roundPrices,roundPrices,a,b] at rounds'
+    simpa only [laterPrices,Bool.false_eq_true,ite_false,List.append_nil,List.append_assoc] using
+      ((PlainStart.bill header).join rounds').join end'
+  obtain ⟨num,a,b,c,_⟩ := schedule_main prof
+  rw [show ps.length = 3 by omega,roundPrices,roundPrices,roundPrices,roundPrices,a,b,c] at rounds'
+  simpa only [laterPrices,ite_true,List.append_nil,List.append_assoc] using
+    ((LiftStart.bill header).join rounds').join end'
+
+#print axioms RoundAt.meter
+#print axioms Sequence.meter
+#print axioms WhirAt.meter
+end
+end RustMachine

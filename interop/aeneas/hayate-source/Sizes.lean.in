@@ -1,0 +1,187 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks Config Plan)
+open wiring.Concrete (raw cipher operands)
+open WhirMultiProof (Raw baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSchedule (branch)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateLocations (coordinate)
+open HayateGate (Round)
+variable {a₀ a₁ a₂ result₀ : U128} {u v₀ : Goldilocks} {j : Usize}
+  {n₀ : Usize} {vs : Vec Goldilocks} {lut : Slice Goldilocks} {plan : Plan}
+
+open HayateExtract
+open wiring.Concrete (Built build_loop)
+open Aeneas.Std.core.result.Result (Err)
+open HayateRadix (F)
+open HayateStatementWords (Inputs value)
+open NativePublic (switchScalar initialRotation initialAccumulator frontend)
+theorem radix_size {conf : wiring.BaseConfig}
+    (bits : conf.basis_bits.val = 8) (pass : conf.radix = ok (Ok j)) :
+    j.val = 256 := by
+  unfold wiring.BaseConfig.radix at pass
+  split at pass
+  · cases Result.ok.inj pass
+  obtain ⟨x,hx,h⟩ := advance pass
+  obtain rfl := core.result.Result.Ok.inj (Result.ok.inj h)
+  change UScalar.shiftLeft 1#usize conf.basis_bits.val = ok x at hx
+  rw [bits] at hx
+  exact progress.two_width (n := 8#usize) hx (by decide)
+
+theorem actual_shape {sh : wiring.Shape} (size : n₀.val = 1024) (rounds : j.val = 728)
+    (pass : wiring.Shape.new n₀ j = ok (Ok sh)) :
+    sh.polynomial_size.val = 1024 ∧ sh.rounds.val = 728 ∧ sh.padded_rounds.val = 1024 := by
+  unfold wiring.Shape.new at pass
+  obtain ⟨b,hb,pass⟩ := advance pass
+  split at pass
+  · split at pass
+    · cases Result.ok.inj pass
+    rw [capacity j rounds] at pass
+    simp only [bind_tc_ok,Result.ok.injEq,core.result.Result.Ok.injEq] at pass
+    subst sh
+    exact ⟨size,rounds,rfl⟩
+  · cases Result.ok.inj pass
+
+theorem half_usize {x y : Usize} (h : x >>> 1#i32 = ok y) : y.val = x.val / 2 := by
+  change UScalar.shiftRight x 1 = ok y at h
+  unfold UScalar.shiftRight at h
+  split at h
+  · rw [← Result.ok.inj h]
+    change (x.bv >>> 1).toNat = _
+    rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+    rfl
+  · contradiction
+
+theorem odd_usize (x : Usize) : (x &&& 1#usize) = 1#usize ↔ x.val % 2 = 1 := by
+  have h : (x &&& 1#usize).val = x.val % 2 := by
+    rw [UScalar.val_and]
+    exact Nat.and_two_pow_sub_one_eq_mod x.val 1
+  constructor
+  · intro e
+    rw [← h,e]; rfl
+  · intro e
+    exact UScalar.eq_of_val_eq (h.trans e)
+theorem base_step {a d z : Goldilocks} {n : Usize}
+    (run : wiring.usize_to_field_pbs_loop n a d = ok z) :
+    baseValue (raw z) = baseValue (raw a) + (n.val : F) * baseValue (raw d) := by
+  induction dist : n.val using Nat.strong_induction_on generalizing n a d with
+  | ind m ih =>
+    rw [← dist]
+    rw [wiring.usize_to_field_pbs_loop,loop.eq_1] at run
+    dsimp only at run
+    cases eq : wiring.usize_to_field_pbs_loop.body n a d with
+    | fail | div => rw [eq] at run;contradiction
+    | ok output =>
+      rw [eq] at run
+      unfold wiring.usize_to_field_pbs_loop.body at eq
+      split at eq
+      next pos =>
+        change 0 < n.val at pos
+        simp only [lift,bind_tc_ok] at eq
+        have branch : ∃ u, baseValue (raw u) =
+            baseValue (raw a) + ((n.val % 2 : ℕ) : F) * baseValue (raw d) ∧
+            (do
+              let n' ← n >>> 1#i32
+              if n' > 0#usize then do
+                let e ← Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add d d
+                ok (cont (n',u,e))
+              else ok (cont (n',u,d))) = ok output := by
+          split at eq
+          next lo =>
+            obtain ⟨u,hu,h⟩ := advance eq
+            exact ⟨u,by rw [wiring.Concrete.gold_add _ _ _ hu,(odd_usize _).mp lo,
+              Nat.cast_one,one_mul],h⟩
+          next hi =>
+            have bit := (odd_usize _).not.mp hi
+            have zero : n.val % 2 = 0 := by omega
+            exact ⟨a,by rw [zero,Nat.cast_zero,zero_mul,add_zero],eq⟩
+        obtain ⟨u,hu,go⟩ := branch
+        obtain ⟨n',hn,go⟩ := advance go
+        have half := half_usize hn
+        have rel : (n.val : F) = ((n.val % 2 : ℕ) : F) + 2 * (n'.val : F) := by
+          have e : n.val = n.val % 2 + 2 * n'.val := by omega
+          exact (congrArg (fun i : ℕ => (i : F)) e).trans (by push_cast; rfl)
+        split at go
+        next more =>
+          obtain ⟨d',hd,go⟩ := advance go
+          obtain rfl := Result.ok.inj go
+          rw [ih n'.val (by omega) (n := n') (a := u) (d := d') run rfl,
+            hu,wiring.Concrete.gold_add _ _ _ hd,rel]
+          ring
+        next last =>
+          change ¬0 < n'.val at last
+          obtain rfl := Result.ok.inj go
+          rw [ih n'.val (by omega) (n := n') (a := u) (d := d) run rfl,hu,rel,
+            show n'.val = 0 by omega,Nat.cast_zero]
+          ring
+      next le =>
+        change ¬0 < n.val at le
+        obtain rfl := Result.ok.inj eq
+        change ok a = ok z at run
+        rw [← Result.ok.inj run,show n.val = 0 by omega,Nat.cast_zero,zero_mul,add_zero]
+
+theorem base_word (run : wiring.usize_to_field_pbs n₀ = ok u) :
+    baseValue (raw u) = (n₀.val : F) := by
+  have step := base_step (n := n₀) (a := 0#u64) (d := 1#u64) run
+  rw [show baseValue (raw 0#u64) = 0 from Nat.cast_zero,
+    show baseValue (raw 1#u64) = 1 from Nat.cast_one,mul_one,zero_add] at step
+  exact step
+
+#print axioms radix_size
+#print axioms actual_shape
+#print axioms half_usize
+#print axioms odd_usize
+#print axioms base_step
+#print axioms base_word
+end
+end RustMachine

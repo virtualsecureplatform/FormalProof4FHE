@@ -1,0 +1,249 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateGateProjection (Values Encoded PostedSum target)
+open HayateScalarMatrix (vector)
+open HayateTerminalAnswers (rows each_iff)
+open HayatePayload (atSlot)
+open HayateProfiles (Tape)
+open HayateGoldSix (K)
+open HayateRustAccess (page)
+open HayateRustScript (phases)
+open HayateLookupPoint (early full coords time jobs depth)
+open HayateLeaves (decode)
+open tuples (GateData gateValue readValue)
+open HayateBundles (Tuple)
+variable {xs : List Input} {l : List Tape} {pg : Page} {e : Nat}
+def AtLookup (q : LookupAt rr cache nG) (l : List Tape) :=
+  q.ev.algorithm.pt.val.map decode = full b nG (stackPower nG) l
+
+set_option maxHeartbeats 100000 in
+theorem GkrRead.at_lookup (read : GkrRead mr look xs) {f : List Input}
+    (le : f.length = early b nG) (u v : List Input)
+    (pool : HayateCubic.Pool (Tuple (arity b (branch k) nG))) :
+    AtLookup look ((phases f xs u v).map (page w)) ∧
+    time b nG (stackPower nG) ≤ ((phases f xs u v).map (page w)).length := by
+  have point := (read.2.2.2 pool ((u ++ v).map (page w))).2.1.1
+  refine ⟨point.trans ?_,?_⟩
+  · exact HayateRustScript.point look.ev.proof.packet le w pool xs u v
+  simp only [time,phases,List.length_map,List.length_append,le,read.length]
+  omega
+
+def Printed (q : LookupAt rr cache nG) (z : Page) :=
+  atSlot (finished z b) HayateRustGkr.sourceName 0 =
+    some (HayateTerminalAnswers.rows.encode (submittedColumn q.ev.finish.data))
+
+theorem MatchedRegion.printed (h : MatchedRegion rr first last cache prof nG)
+    (look : LookupAt rr cache nG) (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs) (place : Placement rr)
+    (page : AtPage h pg) : Printed look pg :=
+  h.terminal look.ev start before after free log place
+    look.context.pre.progress look.context.post.progress page
+
+theorem printed_sum {raw : RawColumns} {a : Values b nG}
+    (message : atSlot (finished pg b) HayateRustGkr.sourceName 0 = some (HayateTerminalAnswers.rows.encode (submittedColumn raw)))
+    (size : raw.val.length = slotCount b)
+    (h : ∀ j : Fin (HayateFirstSource.count b), ∃ v, raw.val[j.val]? = some v ∧
+      v.val.length = 8 ∧ field (support.words v.deref) = HayateScalarMatrix.vector (HayateGateProjection.target l e a j)) :
+    PostedSum pg l e a := by
+  apply (HayateTerminalMessages.exact_bytes ..).mpr
+  refine ⟨submittedColumn raw,message,(each_iff ..).mpr ⟨?_,?_⟩⟩
+  · rw [submittedColumn,List.length_map,size,slot_width]
+  intro j lt
+  obtain ⟨v,hit,n,eq⟩ := h ⟨j,lt⟩
+  refine ⟨support.words v.deref,?_,n,fun _ => eq⟩
+  rw [submittedColumn,List.getElem?_map,hit,Option.map_some]
+  apply congrArg some
+  apply Subtype.ext
+  simp [packedList,support.words,Vec.deref]
+
+def gateColumn (b : Bool) (n : Nat) (d : GateData) : Values b n :=
+  fun g j => gateValue d j.val g.val
+
+theorem field_complete {v : Vec Raw} (complete : tuples.Complete v) :
+    field (support.words v.deref) = HayateScalarMatrix.vector (readValue v) := funext complete.2
+theorem Combined.posted {d : GateData} {raw : RawColumns}
+    (ok : Combined nG (slotCount b) d raw (HayateLookupPoint.gates b nG e l))
+    (message : atSlot (finished pg b) HayateRustGkr.sourceName 0 =
+      some (HayateTerminalAnswers.rows.encode (submittedColumn raw)))
+    (size : raw.val.length = slotCount b) :
+    PostedSum pg l e (gateColumn b nG d) := by
+  apply printed_sum message size
+  intro j
+  have lt := j.isLt.trans_eq (slot_width b).symm
+  obtain ⟨_,v,hit,complete,sum⟩ := ok.2 _ lt
+  refine ⟨v,hit,complete.1,(field_complete complete).trans ?_⟩
+  rw [sum];rfl
+
+theorem combined_local {dataSet : GateData} {raw : RawColumns}
+    {rows : Vec Answers} {point : List K}
+    (ok : Combined nG (slotCount b) dataSet raw point)
+    (mode : HayateStageOrder.direct ver nG = false)
+    (stage : StageAt b data tops (start b nG + 2) claim)
+    (copied : support.GroupedRows (support.LookupRow rows.deref)
+      (slotCount b) nG claim.values_per_table)
+    (evals : gateValues (α := α) dataSet = arrayVec packedRows rows)
+    (plan : HayateReadRows.Plan cols) :
+    Local plan ver (useAt (support.registered data plan b tops) (recorded _))
+      (gateColumn b nG dataSet) := by
+  have same : dataSet.val = rows.val := array_injective (packedRows_inj (α := α)) evals
+  intro g j
+  have lt := j.isLt.trans_eq (slot_width b).symm
+  obtain ⟨v,hit,gate,x,hg,hx,one⟩ := copied.row _ g.isLt _ lt
+  obtain ⟨line,y,g₁,g₂,complete,value⟩ := (ok.2 _ lt).1 _ g.isLt
+  change rows.val[g.val]? = some gate at hg
+  rw [same,hg] at g₁
+  cases g₁
+  rw [hx] at g₂
+  cases g₂
+  obtain ⟨r,atR,eq⟩ := stage.response hit (show v.val[0]? = some x by rw [one];rfl) plan
+  refine ⟨r,?_,eq.trans ?_⟩
+  · unfold whereAt
+    rw [ite_eq_right (by simp [mode])]
+    exact atR
+  change _ = HayateScalarMatrix.vector (gateValue dataSet j.val g.val)
+  rw [value];exact field_complete complete
+
+theorem finished_size (q : LookupAt rr cache nG) : q.ev.finish.data.val.length = slotCount b := by
+  simpa [submittedColumn] using q.ev.finish.provided.entries.1
+
+theorem BatchBuilt.projection (built : BatchBuilt mr)
+    (many : singleGate k = false) (pos : 0 < nG)
+    (mode : HayateStageOrder.direct (branch k) nG = false)
+    (pt : AtLookup look l) (sent : Printed look pg) :
+    HayateGateProjection.Query (parentData mr) b nG (stackPower nG) l ∧
+    HayateGateProjection.Checked (tablePlan mr.region.bound) (branch k) b nG (stackPower nG) pg l
+      (useAt (parentData mr) (recorded _)) := by
+  have answers := look.answers
+  rw [ite_eq_right (by simp [many])] at answers
+  obtain ⟨_,pull,d,valid,values,query,combined⟩ := answers
+  obtain ⟨t,⟨stage⟩,qs,poly,rows⟩ := built.terminal pos mode
+  unfold AtLookup at pt
+  rw [pt] at valid combined
+  have ok := packed_broadcast (built.query.symm.trans query) valid
+  exact ⟨stage.query poly qs ok _,gateColumn b nG d,
+    combined_local combined mode stage rows (values.symm.trans built.answers) _,
+    Combined.posted combined sent (finished_size look)⟩
+
+#print axioms GkrRead.at_lookup
+#print axioms MatchedRegion.printed
+#print axioms printed_sum
+#print axioms field_complete
+#print axioms Combined.posted
+#print axioms combined_local
+#print axioms finished_size
+#print axioms BatchBuilt.projection
+end
+end RustMachine

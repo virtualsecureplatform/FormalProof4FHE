@@ -1,0 +1,112 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw baseValue)
+open support (Loaded)
+open curves (wordAt)
+open NativeNTTRoots (goldilocksMain)
+open HayateTransform (ntt)
+open ConcreteNTTGoldCacheRCU (retained_table_origin)
+variable {xs ys : Vec Raw} {service : Loaded}
+def spectrum (service : Loaded) : curves.mono.Spectrum Unit Raw where
+  transform _ v := do
+    if v.val.all (fun z => decide (baseValue z = 0)) then
+      ok v
+    else
+      let result ← coordinates.forward service.cpu service.root v.deref
+      ok ⟨result.val,result.property⟩
+
+theorem skip_spectrum (len : xs.val.length = 1024)
+    (zero : xs.val.all (fun z => decide (baseValue z = 0)) = true) :
+    (fun i : Fin 1024 => wordAt xs.val i.val) = 0 := by
+  funext i
+  have small : i.val < xs.val.length := by rw [len];exact i.isLt
+  rw [wordAt,List.getElem?_eq_getElem small,Option.getD_some]
+  exact of_decide_eq_true (List.all_eq_true.mp zero _ (List.getElem_mem small))
+
+theorem at_address (row : Slice Raw) {j : Nat} (hit : j < row.val.length) :
+    wordAt row.val j = baseValue (coordinates.atIndex row j) := by
+  rw [wordAt,coordinates.atIndex,List.getElem?_eq_getElem hit]
+  rfl
+
+theorem native_spectrum (service : Loaded) : curves.SpectrumLaw (spectrum service) := by
+  intro xs ys len pass
+  dsimp only [spectrum] at pass
+  split at pass
+  next zero =>
+    rw [← Result.ok.inj pass]
+    have empty := skip_spectrum len zero
+    refine ⟨len,?_⟩
+    intro i
+    rw [empty,map_zero]
+    exact congrFun empty i
+  next nonzero =>
+    have issued := retained_table_origin _ service.issued _ _ service.found
+    obtain ⟨row,ran,size,value⟩ := coordinates.lane_forward issued service.cpu xs.deref len
+    change coordinates.forward service.cpu service.root xs.deref = ok row at ran
+    simp only [ran,bind_tc_ok] at pass
+    rw [← Result.ok.inj pass]
+    refine ⟨size,?_⟩
+    intro i
+    change wordAt row.val i.val = _
+    rw [at_address row (by rw [size];exact i.isLt),value]
+    have data : (fun j : Fin 1024 => wordAt xs.val j.val) =
+        (fun j => baseValue (coordinates.atIndex xs.deref j.val)) := by
+      funext j
+      exact at_address xs.deref (show j.val < xs.val.length by rw [len];exact j.isLt)
+    rw [data]
+    rfl
+
+#print axioms skip_spectrum
+#print axioms at_address
+#print axioms native_spectrum
+end
+end RustMachine

@@ -1,0 +1,177 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks PublicStatement GeneralPbsStatement Statement)
+open wiring.Concrete (goldCopy raw)
+open Aeneas.Std.core.result.Result (Ok)
+open RustPack (arrayVec arrayOf residue residue_inj vec_injective array_injective)
+open Aeneas.Std.ControlFlow
+variable {t : WireStatement} {g : WireGeneral} {u : OwnedStatement}
+    {data : Slice Goldilocks} {mask : Vec Goldilocks} {src : Vec Goldilocks}
+open HayateRustAssembly (statement generalStatement collecting outputs generalOutputs
+  normalizedId columnsId)
+open HayateRustVerifiers (params gates)
+open HayateRustRoleOpening (prefixed)
+open HayateRustLaunch (Passed preparedOutput)
+open HayateRustRoles (singleGate)
+open WhirMultiProof (Raw baseValue)
+variable {ctx : Contexts α} {k : Entry} {extra : Rules α S} {d : C α}
+  {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+open wiring (Plan)
+open RustPack (sizes sizes_inj)
+open HayateRustAssembly (fusedInputs prefixInputs)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateStatementWords (sent)
+open HayateExtract
+variable {pl : Plan} {gate : GoldPbsInstance} {us : Vec Goldilocks}
+def wirePlan (t : Plan) : V α :=
+  .fields [.word t.polynomial_size.val,arrayVec sizes t.rotations,.word t.padded_rounds.val]
+
+theorem wire_scalar_inj : Function.Injective (wireScalar (α := α)) := by
+  intro x y eq
+  exact UScalar.eq_of_val_eq (Value.word.inj eq)
+
+theorem wire_statement_inj : Function.Injective (wireStatement (α := α)) := by
+  rintro ⟨a,b,c,d,e,f⟩ ⟨g,h,i,j,k,l⟩ eq
+  simp only [wireStatement,wireMask,Value.fields.injEq,List.cons.injEq,
+    (array_injective wire_scalar_inj).eq_iff,wire_scalar_inj.eq_iff] at eq
+  obtain ⟨a₀,rfl,a₁,rfl,a₂,rfl,_⟩ := eq
+  cases Subtype.ext a₀
+  cases Subtype.ext a₁
+  cases Subtype.ext a₂
+  rfl
+
+theorem wire_general_inj : Function.Injective (wireGeneral (α := α)) := by
+  rintro ⟨a,b,c,d,e⟩ ⟨g,h,i,j,k⟩ eq
+  simp only [wireGeneral,wireMask,Value.fields.injEq,List.cons.injEq,
+    (array_injective wire_scalar_inj).eq_iff,wire_scalar_inj.eq_iff] at eq
+  obtain ⟨a₀,rfl,a₁,a₂,rfl,_⟩ := eq
+  cases Subtype.ext a₀
+  cases Subtype.ext a₁
+  cases Subtype.ext a₂
+  rfl
+
+theorem wire_plan_inj : Function.Injective (wirePlan (α := α)) := by
+  rintro ⟨a,b,c⟩ ⟨g,h,i⟩ eq
+  simp only [wirePlan,Value.fields.injEq,List.cons.injEq,Value.word.injEq,
+    (vec_injective sizes_inj).eq_iff] at eq
+  obtain ⟨a₀,rfl,a₁,_⟩ := eq
+  cases UScalar.eq_of_val_eq a₀
+  cases UScalar.eq_of_val_eq a₁
+  rfl
+
+theorem config_inj : Function.Injective (RustKernels.config (α := α)) := by
+  rintro ⟨a,b,c,d,e,f⟩ ⟨g,h,i,j,k,l⟩ eq
+  simp only [RustKernels.config,Value.fields.injEq,List.cons.injEq,Value.word.injEq] at eq
+  obtain ⟨a₀,a₁,a₂,a₃,a₄,a₅,_⟩ := eq
+  cases UScalar.eq_of_val_eq a₀
+  cases UScalar.eq_of_val_eq a₁
+  cases UScalar.eq_of_val_eq a₂
+  cases UScalar.eq_of_val_eq a₃
+  cases UScalar.eq_of_val_eq a₄
+  cases UScalar.eq_of_val_eq a₅
+  rfl
+def PublicPair (c : C α) :=
+  ∃ (cfg : wiring.Config) (s : WireStatement) (p : Plan) (xs : Vec Goldilocks),
+    c.arg 0 = config cfg ∧ c.arg 1 = wireStatement s ∧
+    c.out = .fields [wirePlan p,arrayVec wireScalar xs] ∧
+    (cfg.lut_step.val = 1 → wiring.public_inputs cfg s = ok (Ok (p,xs)))
+
+def PublicPrefix (c : C α) :=
+  ∃ (cfg : wiring.Config) (ss : Slice WireGeneral) (ps : Vec Plan) (xs : Vec (Vec Goldilocks)),
+    c.arg 0 = config cfg ∧ c.arg 1 = arrayOf wireGeneral ss.val ∧
+    c.out = .fields [arrayVec wirePlan ps,arrayVec (arrayVec wireScalar) xs] ∧
+    wiring.prefix_inputs cfg ss = ok (Ok (ps,xs))
+
+structure GateInputs (gate : GoldPbsInstance) (v t : V α) where
+  plan : Plan
+  initial : Vec Goldilocks
+  config : v = wirePlan plan
+  data : t = arrayVec wireScalar initial
+  checked : Frontend gate plan initial
+
+theorem PublicPair.front (h : PublicPair c) (profile : RustKernels.Shape cfg)
+    (par : c.arg 0 = config cfg) (arg : c.arg 1 = wireStatement t)
+    (stride : gate.stride = 1) (claim : sent .fused (gate16 t).1 gate.input) :
+    Nonempty (GateInputs gate (c.out.get 0) (c.out.get 1)) := by
+  obtain ⟨cfg',s,q,x,hc,hs,out,run⟩ := h
+  cases config_inj (hc.symm.trans par)
+  cases wire_statement_inj (hs.symm.trans arg)
+  rw [out]
+  exact ⟨⟨q,x,rfl,rfl,fused_frontend stride profile.n profile.lwe claim (run profile.stride)⟩⟩
+theorem PublicPrefix.front (h : PublicPrefix c) (profile : RustKernels.Shape cfg)
+    (par : c.arg 0 = config cfg) (arg : (c.arg 1).get i = wireGeneral g)
+    (lt : i < (c.arg 1).len)
+    (stride : gate.stride = 1) (claim : sent .prefixed (gate17 g).1 gate.input) :
+    Nonempty (GateInputs gate ((c.out.get 0).get i) ((c.out.get 1).get i)) := by
+  obtain ⟨cfg',ss,ps,xs,hc,hs,out,run⟩ := h
+  cases config_inj (hc.symm.trans par)
+  rw [hs,arrayOf,Value.len,List.length_map] at lt
+  obtain ⟨t,q,x,ht,hq,hx,pass⟩ := (prefix_plans run).each i lt
+  simp only [hs,arrayOf,Value.get,List.getElem?_map,ht,Option.map_some,Option.getD_some] at arg
+  cases wire_general_inj arg
+  rw [out]
+  refine ⟨⟨q,x,?_,?_,general_frontend stride profile.n profile.lwe claim pass⟩⟩
+  · change (arrayVec wirePlan ps).get i = _
+    simp [arrayVec,arrayOf,Value.get,hq]
+  change (arrayVec (arrayVec wireScalar) xs).get i = _
+  simp [arrayVec,arrayOf,Value.get,hx]
+
+#print axioms wire_scalar_inj
+#print axioms wire_statement_inj
+#print axioms wire_general_inj
+#print axioms wire_plan_inj
+#print axioms config_inj
+#print axioms PublicPair.front
+#print axioms PublicPrefix.front
+end
+end RustMachine

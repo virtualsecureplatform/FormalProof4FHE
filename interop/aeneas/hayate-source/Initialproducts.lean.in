@@ -1,0 +1,374 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+
+open HayateRustFrames (outer)
+open HayatePackedMessages (Offset)
+open HayateRustPrime (firstTag roundTag)
+open HayateReadProducts (afterMain)
+open HayateHistory (Page)
+open HayateRustFilter (packedLabels)
+variable {src : Sources (slotCount b) I} {e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+
+open HayateRustMessages (printed select)
+open HayateRustSeries (shift_add shift_zero Each grouped)
+open HayatePayload (parent)
+open HayateAtomic (F)
+open HayateReadProducts (Tables Maps Final)
+open HayateNative (Product FusedGate Prefix accTrack)
+open HayateMatrix (Source)
+open HayateEquality (Track)
+open HayateComponent (Component)
+open HayateHadamard (shape)
+open HayateSingle (Plain)
+open HayatePositions (bind map)
+open HayateBundles (Tuple)
+variable {sv mv rv fv : V α} {num : ℕ} {ds : List Input} {o : Offset} {bs : List Bool}
+    {J X Y Z : Type}
+
+open HayateSingle (sole part)
+open curves (SharedData Row)
+
+structure Simple (n d : ℕ) where
+  words : HayateZero.Proof (shape d) n
+  factors : Factor d → Row
+  point : MVec
+
+def Simple.proofData (u : Simple n d) (cols : Data rCount dim n d 0) :
+    Plain rCount dim n d := ⟨cols,u.words,u.factors⟩
+
+structure Trials (n d g : ℕ) where
+  words : Fin 6 → HayateZero.Proof (shape d) n
+  factors : Fin 6 → HayateHadamard.Input d g → Row
+  points : Fin 6 → MVec
+
+def Trials.proofData (u : Trials n d g) (cols : Data rCount dim n d g) :
+    HayateProducts.Proof rCount dim n d g := ⟨cols,u.words,u.factors⟩
+
+structure SimpleRead (w : World) (cache : Cache) (o : Offset) (ds : List Input)
+    (u : Simple n d) : Prop where
+  size : ds.length = n+2
+  visible : ∀ {rCount dim : ℕ} (cols : Data rCount dim n d 0),
+    Read cache ds (fun i pg => HayateReadProducts.one (parent pg) o cols i =
+      some (HayateDelivered.plain (u.proofData cols) i))
+  checked : ∀ {rCount dim : ℕ} (cols : Data rCount dim n d 0)
+    (pool : Pool (Tuple rCount)) (rest : List Tape) (bs : List Bool),
+    let tester := part (bs := bs) pool (u.proofData cols)
+    let res := tester.play.run (ds.map (page w) ++ rest)
+    tester.check res ∧ curves.Matches u.point.val (res.1.query HayatePacked.nodes)
+
+structure TrialsRead (w : World) (cache : Cache) (o : Offset) (ds : List Input)
+    (u : Trials n d g) : Prop where
+  size : ds.length = 1+6*(n+2)
+  visible : ∀ {rCount dim : ℕ} (cols : Data rCount dim n d g),
+    Read cache ds (fun i pg => HayateReadProducts.common (parent pg) o cols i =
+      some (HayateDelivered.shared (u.proofData cols) i))
+  checked : ∀ {rCount dim : ℕ} (cols : Data rCount dim n d g)
+    (pool : Pool (Tuple rCount)) (rest : List Tape),
+    let tester := u.proofData cols
+    let res := (tester.play pool).run (ds.map (page w) ++ rest)
+    tester.check res ∧ ∀ j,
+      curves.Matches (u.points j).val ((res.rounds j).1.query HayatePacked.nodes)
+
+def Simple.fromTest (h : Exam p w x y n d sv mv rv fv) : Simple n d :=
+  ⟨h.step.packet.proof d h.step.limit,curves.factors d h.vs,h.sub.query⟩
+
+theorem DirectProduct.read (h : DirectProduct p w x y n d sv mv rv)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    effective y.inputs = effective x.inputs ++ h.test.step.inputs ∧
+      SimpleRead w cache (positionOf x) h.test.step.inputs (.fromTest h.test) := by
+  have mid := h.test.step.progress
+  have part := seg.segment start h.pre.paid.progress mid.bill.progress h.post.paid.progress
+  rw [h.post.names start (part.prior.trans mid.bill.progress),mid.names start part.prior,
+    h.pre.names start seg.prior,← h.pre.stamp start seg.prior,position_top part.before]
+  exact ⟨rfl,by rw [mid.size start part.prior];simp [HayateDrawPlan.packed],
+    fun cols => h.test.plain_seen start part.prior seg.free (part.later.prefix_log seg.log)
+      part.before cols,
+    fun cols pool rest bs =>
+      h.test.plain_checked start part.prior part.later seg.safe pool cols rest bs⟩
+
+def Simple.fromSeries (s : ProductSeries p w x y n sh product weights count 0 1 queries) :
+    Simple n count.val :=
+  ⟨(s.rows 0).msg,fun j => SharedData.inputs product count.val 0 0 (sole j),(s.rows 0).sub.query⟩
+
+theorem ProductSeries.simple_read
+    (s : ProductSeries p w u y n sh product weights count 0 1 queries)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (geo : Geometry sh n count.val)
+    (silent : Quiet p w x u) (pw : Weighted weights 1 (fun _ : Fin 1 => 1)) :
+    effective y.inputs = effective x.inputs ++ flatten s.blocks ∧
+    SimpleRead w cache (positionOf x) (flatten s.blocks) (.fromSeries s) := by
+  have part := seg.segment start silent.progress s.reported.bill.progress .refl
+  rw [s.reported.names start part.prior,silent.gap.names start seg.prior,
+    ← silent.gap.stamp start seg.prior,position_top part.before]
+  exact ⟨rfl,by rw [flatten_one,s.sizes start part.prior],
+    fun cols => single_seen (s := s) start part.prior seg.free (seg.later.prefix_log seg.log)
+      part.before cols,
+    fun cols pool rest bs =>
+      s.single_checked geo pw start part.prior part.later seg.safe pool cols rest bs⟩
+
+def Trials.fromSeries (s : ProductSeries p w x y n sh product weights count 0 6 queries)
+    (g : ℕ) : Trials n count.val g :=
+  ⟨fun j => (s.rows j).msg,fun j => SharedData.inputs product count.val g j.val,
+    fun j => (s.rows j).sub.query⟩
+
+theorem ProductSeries.trials_read
+    (s : ProductSeries p w u y n sh product weights count 0 6 queries)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (geo : Geometry sh n count.val)
+    (draw : Taus p w x u b (g+1) weights address) :
+    effective y.inputs = effective x.inputs ++ (address :: flatten s.blocks) ∧
+    TrialsRead w cache (positionOf x) (address :: flatten s.blocks) (.fromSeries s g) := by
+  have before := seg.prior.trans draw.sent.bill.progress
+  have pw := draw.powers start seg.prior (s.reported.bill.progress.trans seg.later) seg.safe
+  rw [s.reported.names start before,draw.sent.names start seg.prior,List.append_assoc,
+    position_top seg.before]
+  refine ⟨rfl,?_,fun cols => shared_seen (s := s) draw start seg.prior seg.free
+    (seg.later.prefix_log seg.log) seg.before cols,fun cols pool rest =>
+    s.shared_checked geo pw start before seg.later seg.safe pool cols rest⟩
+  rw [List.length_cons,HayateRustSeries.length (s.sizes start before),Nat.add_comm]
+
+def simpleOrigin (k : Entry) (mv ret : V α) (u : Simple n d) :=
+  (k = .direct16 ∧ ∃ vs : Messages, mv.get 1 = rowValues vs ∧ u.factors = curves.factors d vs ∧
+    ret = singleData vs u.point) ∨
+  (singleGate k = false ∧ ∃ prod : SharedData, mv = sharedWords prod ∧
+    u.factors = (fun j => SharedData.inputs prod d 0 0 (sole j)) ∧
+    ret = .fields [curvePoint u.point])
+
+def trialOrigin (k : Entry) (mv ret : V α) (u : Trials n d g) :=
+  singleGate k = false ∧ ∃ prod : SharedData, mv = sharedWords prod ∧
+    u.factors = (fun j => SharedData.inputs prod d g j.val) ∧
+    ret = .fields (List.ofFn (curvePoint ∘ u.points))
+
+theorem solo (s : ProductSeries p w u y n sh product weights count 0 1 out.val)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (geo : Geometry sh n d) (eq : count.val = d)
+    (silent : Quiet p w x u) (pw : Weighted weights 1 (fun _ : Fin 1 => 1))
+    (batch : singleGate k = false)
+    (msg : mv = sharedWords product) (ans : rv = arrayVec curvePoint out) :
+    ∃ ds, ∃ a : Simple n d, effective y.inputs = effective x.inputs ++ ds ∧
+      SimpleRead w cache (positionOf x) ds a ∧ simpleOrigin k mv rv a := by
+  subst d
+  obtain ⟨names,read⟩ := s.simple_read start seg geo silent pw
+  refine ⟨_,_,names,read,.inr ⟨batch,product,msg,rfl,?_⟩⟩
+  exact ans.trans (congrArg (arrayOf curvePoint) s.returned)
+
+theorem multiple_trials (s : ProductSeries p w u y n sh product weights count 0 6 out.val)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (geo : Geometry sh n d) (eq : count.val = d)
+    (draw : Taus p w x u b (g+1) weights address) (batch : singleGate k = false)
+    (msg : mv = sharedWords product) (ans : rv = arrayVec curvePoint out) :
+    ∃ ds, ∃ a : Trials n d g, effective y.inputs = effective x.inputs ++ ds ∧
+      TrialsRead w cache (positionOf x) ds a ∧ trialOrigin k mv rv a := by
+  subst d
+  obtain ⟨names,read⟩ := s.trials_read start seg geo draw
+  refine ⟨_,_,names,read,batch,product,msg,rfl,?_⟩
+  refine ans.trans ((congrArg (arrayOf curvePoint) s.returned).trans ?_)
+  rw [arrayOf,List.map_ofFn]
+  rfl
+
+theorem ProductsDone.solo_read (h : ProductsDone p w b k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (eq : gates b k a = 1) :
+    ∃ ds, ∃ u : Simple (relationN b) (relationD b),
+      effective y.inputs = effective x.inputs ++ ds ∧
+      SimpleRead w cache (positionOf x) ds u ∧
+      simpleOrigin k (productProof b a) (r (answerId b k)) u := by
+  rcases h with ⟨rfl,⟨h⟩⟩ | ⟨batch,⟨h⟩⟩
+  · obtain ⟨names,read⟩ := h.read start seg
+    exact ⟨_,_,names,read,.inl ⟨rfl,h.test.vs,h.test.received,rfl,h.issued⟩⟩
+  rcases h.split with ⟨_,silent,pw,⟨s⟩⟩|⟨big,_⟩
+  · exact solo s start seg h.geometry h.degree silent pw batch h.input h.returned
+  omega
+
+theorem ProductsDone.batch_read (h : ProductsDone p w b k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (eq : gates b k a = g+1) (pos : 1 ≤ g) :
+    ∃ ds, ∃ u : Trials (relationN b) (relationD b) g,
+      effective y.inputs = effective x.inputs ++ ds ∧
+      TrialsRead w cache (positionOf x) ds u ∧
+      trialOrigin k (productProof b a) (r (answerId b k)) u := by
+  rcases h with ⟨rfl,_⟩ | ⟨batch,⟨h⟩⟩
+  · have size : gates b .direct16 a = 1 := by cases b <;> rfl
+    omega
+  rcases h.split with ⟨one,_⟩|⟨_,⟨addr,draw⟩,⟨s⟩⟩
+  · omega
+  rw [eq] at draw
+  exact multiple_trials s start seg h.geometry h.degree draw batch h.input h.returned
+
+structure KnownRows (w : World) (cache : Cache) (g : ℕ) where
+  blocks : Fin g → List Input
+  points : Fin g → MVec
+  size : ∀ j, (blocks j).length = 8
+  seen : Read cache (flatten blocks) (fun _ _ => True)
+  pairs : ∀ j, List.Forall₂ (encodes w) (points j).val (blocks j)
+
+theorem known_row {out : V α} (start : Start w app id init first)
+    (h : Gates.Situated (KnownAt p w out) p w first last cache i o ds) :
+    Read cache ds (fun _ _ => True) ∧
+    ∃ q : MVec, List.Forall₂ (encodes w) q.val ds ∧ MemberAt out i (curvePoint q) := by
+  obtain ⟨_,_,⟨_,outEq,⟨row⟩⟩,seg,_,names⟩ := h
+  obtain ⟨_,eq,seen,pairs⟩ := row.observed start seg
+  obtain rfl := List.append_cancel_left (names.symm.trans eq)
+  rw [row.resultEq] at outEq
+  exact ⟨seen,row.query,pairs,outEq⟩
+
+theorem Early.lead (h : Early p w b k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (eq : publicCount b k a = g) :
+    ∃ rows : KnownRows w cache g,
+      effective h.start.inputs = effective x.inputs ++ flatten rows.blocks ∧
+        ∀ j, MemberAt (knownOutputs k r) j.val (curvePoint (rows.points j)) := by
+  subst g
+  have mid := (h.parts start seg).2.2
+  obtain ⟨_,f,names,sizes,each⟩ := h.inputs.collect start mid
+    (fun _ hit => KnownAt.bill hit) (fun _ hit t => KnownAt.position hit start t)
+  have checked (j : Fin (publicCount b k a)) := known_row start (each j)
+  have recorded := grouped (test := fun _ _ _ => True) sizes (fun j => (checked j).1)
+  have seen : Read cache (flatten f) (fun _ _ => True) := by
+    intro i addr pos
+    obtain ⟨z,read,top,_⟩ := recorded i addr pos
+    exact ⟨z,read,top,trivial⟩
+  refine ⟨⟨f,fun j => (checked j).2.choose,sizes,seen,
+    fun j => (checked j).2.choose_spec.1⟩,?_,fun j => (checked j).2.choose_spec.2⟩
+  have step := h.inputs.walk (fun _ hit => (KnownAt.bill hit).progress)
+  rw [h.above.names start (mid.prior.trans step),names,h.prior.names start seg.prior]
+
+#print axioms DirectProduct.read
+#print axioms ProductSeries.simple_read
+#print axioms ProductSeries.trials_read
+#print axioms solo
+#print axioms multiple_trials
+#print axioms ProductsDone.solo_read
+#print axioms ProductsDone.batch_read
+#print axioms known_row
+#print axioms Early.lead
+end
+end RustMachine

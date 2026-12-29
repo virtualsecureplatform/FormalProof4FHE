@@ -1,0 +1,398 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+
+open HayateRustFrames (outer)
+open HayatePackedMessages (Offset)
+open HayateRustPrime (firstTag roundTag)
+open HayateReadProducts (afterMain)
+open HayateHistory (Page)
+open HayateRustFilter (packedLabels)
+variable {src : Sources (slotCount b) I} {e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+
+open HayateRustMessages (printed select)
+open HayateRustSeries (shift_add shift_zero Each grouped)
+open HayatePayload (parent)
+open HayateAtomic (F)
+open HayateReadProducts (Tables Maps Final)
+open HayateNative (Product FusedGate Prefix accTrack)
+open HayateMatrix (Source)
+open HayateEquality (Track)
+open HayateComponent (Component)
+open HayateHadamard (shape)
+open HayateSingle (Plain)
+open HayatePositions (bind map)
+open HayateBundles (Tuple)
+variable {sv mv rv fv : V α} {num : ℕ} {ds : List Input} {o : Offset} {bs : List Bool}
+    {J X Y Z : Type}
+
+theorem Accumulation.observed (h : Accumulation model extra p w x y mv)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    effective y.inputs = effective x.inputs ++ h.point.inputs ∧
+    Read cache h.point.inputs (fun _ _ => True) ∧
+    List.Forall₂ (encodes w) h.point.query.val h.point.inputs := by
+  have mid := h.point.bill.progress
+  rw [h.post.names start (seg.prior.trans mid)]
+  exact (h.point.observed start (seg.segment start .refl mid h.post.paid.progress)).2
+
+
+
+structure GateRow (model : M α) (extra : Rules α S) (p : S → Op S) (w : World)
+    (cache : Cache) (o : Offset) (k : Entry) (a : C α) (r : Local (Item α)) (i : ℕ) (ds : List Input) where
+  beginAt : State S
+  middle : State S
+  stop : State S
+  acc : Accumulation model extra p w beginAt middle (componentProof k a i 6)
+  mono : UnitAt p w middle stop 17 ((componentProof k a i 7).get 0)
+  collected : RotationResult model extra p w k a r i beginAt middle acc.action
+    (curvePoint mono.test.sub.query) (rowValues mono.test.vs)
+  posted : Read cache ds (fun j => Present o
+    (mono.test.step.packet.proof 1 mono.test.step.limit) (j-18))
+  checked : ∀ {rCount : ℕ} (tables : Maps rCount),
+    fusedTest w ds ⟨tables.1,mono.unitProof tables.2⟩ acc.point.query mono.test.sub.query
+
+namespace GateRow
+
+variable (h : GateRow model extra p w cache o k a r i ds)
+
+def proofData (tables : Maps rCount) : FusedGate rCount := ⟨tables.1,h.mono.unitProof tables.2⟩
+
+theorem decoded (tables : Maps rCount) :
+    Read cache ds (fun j pg => HayateReadProducts.readGate (parent pg) o tables j =
+      some (HayateDelivered.gate (h.proofData tables) j)) := by
+  intro j addr eq
+  obtain ⟨z,read,top,post⟩ := h.posted j addr eq
+  exact ⟨z,read,top,(HayateReadProducts.gate _ _ _ _ _).mpr ⟨rfl,rfl,post⟩⟩
+
+end GateRow
+
+theorem situated_gate
+    (start : Start w app id init first)
+    (h : Gates.Situated (Rotated model extra p w k a r) p w first last cache i o ds) :
+    Nonempty (GateRow model extra p w cache o k a r i ds) := by
+  obtain ⟨x,y,⟨u,acc,mono,issued⟩,seg,rfl,eq⟩ := h
+  have l := acc.bill.progress
+  have t := mono.bill.progress
+  have left := seg.segment start .refl l t
+  have right := seg.segment start l t .refl
+  obtain ⟨before,read,points⟩ := acc.observed start left
+  obtain ⟨_,after,seen⟩ := mono.observed start right
+  rw [before,List.append_assoc,eq] at after
+  obtain rfl := List.append_cancel_left after
+  rw [acc.position start left] at seen
+  refine ⟨x,u,y,acc,mono,issued,?_,?_⟩
+  · have ok := read.pre seen (HayateRustSeries.absent _ _)
+    rw [acc.point.sent.size] at ok
+    exact ok
+  intro rCount tables
+  exact fused_test acc.point.sent.size points (mono.read_product start right tables.2).2.2
+
+
+structure KeyRow (extra : Rules α S) (p : S → Op S) (w : World) (cache : Cache) (o : Offset)
+    (k : Entry) (a : C α) (r : Local (Item α)) (i : ℕ) (ds : List Input) where
+  beginAt : State S
+  stop : State S
+  unit : UnitAt p w beginAt stop 7 (extractionProof k a i)
+  collected : MemberAt (extractOut k r) i (curvePoint unit.test.sub.query)
+  facts : FactorCall extra k a (r 24) i unit.shape (curvePoint unit.test.sub.query) unit.values
+  posted : Read cache ds (Present o (unit.test.step.packet.proof 1 unit.test.step.limit))
+  checked : ∀ {rCount : ℕ} (tables : Tables rCount 11 7),
+    productCheck w ds (unit.unitProof tables) unit.test.sub.query
+
+theorem KeyRow.decoded (h : KeyRow extra p w cache o k a r i ds)
+    (tables : Tables rCount 11 7) :
+    Read cache ds (fun j pg => HayateReadProducts.readProduct (parent pg) o tables j =
+      some (HayateDelivered.product (h.unit.unitProof tables) j)) := by
+  intro j addr eq
+  obtain ⟨z,read,top,post⟩ := h.posted j addr eq
+  exact ⟨z,read,top,(HayateReadProducts.product _ _ _ _ _).mpr ⟨rfl,post⟩⟩
+
+theorem situated_key
+    (start : Start w app id init first)
+    (h : Gates.Situated (Extracted extra p w k a r) p w first last cache i o ds) :
+    Nonempty (KeyRow extra p w cache o k a r i ds) := by
+  obtain ⟨x,y,⟨unit,posted,facts⟩,seg,rfl,eq⟩ := h
+  obtain ⟨_,names,seen⟩ := unit.observed start seg
+  obtain rfl := List.append_cancel_left (eq.symm.trans names)
+  exact ⟨x,y,unit,posted,facts,seen,fun tables => (unit.read_product start seg tables).2.2⟩
+
+open HayateRustFrames (values held misses retained values_append)
+open HayateRustPrime (Record watched)
+open HayateFlow (Cursor)
+
+theorem label_extension {x y : Cursor} {t : Token} (event : Event w x t y ds)
+    (init : held x) (name : String) :
+    values name (outer x) <+: values name (outer y) := by
+  by_cases avoid : misses name t
+  · rw [(retained event init avoid).2]
+  have dec := init.1
+  cases event with
+  | append a v fit len =>
+    unfold outer at *
+    rw [show (HayateFlow.message x a v).parent = x.parent from rfl]
+    cases e : x.parent with
+    | none =>
+      rw [e] at dec
+      change values name x.current <+: values name (NativeTranscript.appendBytes x.current a v)
+      rw [values_append dec fit len]
+      exact List.prefix_append _ _
+    | some => exact List.prefix_refl _
+  | _ => exact False.elim (avoid trivial)
+
+theorem label_prefix {x y : Cursor} (trace : Trace w x ts y ds)
+    (init : held x) (name : String) :
+    values name (outer x) <+: values name (outer y) := by
+  induction trace with
+  | nil => exact List.prefix_refl _
+  | cons event _ ih =>
+    exact (label_extension event init name).trans
+      (ih (HayateRustClosed.growth event init).1)
+
+theorem Gap.record (h : Gap p w x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    Record cache x.live.view.current y.live.view.current [] [] := by
+  apply HayateRustPrime.same
+  intro name ok
+  obtain ⟨_,_,trace,_⟩ := h.paid.progress.trace
+  have pre := label_prefix trace (start.held seg.prior) name
+  have loc := h.stamp start seg.prior
+  rw [position_top seg.before,position_top seg.after] at loc
+  unfold outer at pre
+  rw [seg.before,seg.after] at pre
+  have len : (values name y.live.view.current).length =
+      (values name x.live.view.current).length := by
+    rcases ok with rfl|rfl
+    · exact congrArg Offset.first loc
+    exact congrArg Offset.rounds loc
+  exact (pre.eq_of_length len.symm).symm
+
+theorem followed {q : HayateRustPrime.Packet n} {s t : NativeTranscript.Transcript}
+    (h : Record cache s t (q.notes ++ List.replicate num none) ds) (cap : n ≤ 68) :
+    Read cache ds (Present (offset s) (q.proof d cap)) := by
+  intro i a eq
+  obtain ⟨pg,read,active,shown⟩ := h.read eq
+  refine ⟨pg,read,active,HayateRustPrime.visible cap ?_⟩
+  intro name ok
+  rw [shown name ok,List.take_append,HayateRustMessages.printed_append,List.take_replicate,
+    blank,List.append_nil]
+theorem joined_lists {r : X → Y → Prop} {a b : List X} {c d : List Y}
+    (l : List.Forall₂ r a c) (t : List.Forall₂ r b d) :
+    List.Forall₂ r (a ++ b) (c ++ d) := by
+  induction l with
+  | nil => exact t
+  | cons one _ ih => exact .cons one ih
+
+namespace PrefixChecks
+
+variable (h : PrefixChecks model extra p w a r x y)
+
+def ending := h.coins ++ [primeInput h.half (utf8 halfTag) 8]
+def inputs := h.block.test.step.inputs ++ h.ending
+def pairs := h.query.val ++ [h.lastPair]
+
+def proofData (tables : Final rCount g (stackPower (gates true .general17 a))) :
+    Prefix rCount g (stackPower (gates true .general17 a)) :=
+  ⟨h.block.unitProof tables.1,tables.2⟩
+
+theorem observed (start : Start w app id init first)
+    (seg : ParentSegment p w first last cache x y) :
+    effective y.inputs = effective x.inputs ++ h.inputs ∧
+    Read cache h.inputs (Present (positionOf x)
+      (h.block.test.step.packet.proof 1 h.block.test.step.limit)) ∧
+    List.Forall₂ (encodes w) h.pairs h.ending := by
+  have prefixSteps := h.block.bill.progress
+  have pair := h.read.sent.join h.lane.sent
+  have middle := pair.bill.progress
+  have e := h.tail.paid.progress
+  have left := seg.segment start .refl prefixSteps (middle.trans e)
+  have right := seg.segment start prefixSteps middle e
+  have u := h.block.before.paid.progress
+  have t := h.block.test.step.progress.bill.progress
+  have v := h.block.after.paid.progress
+  have front := left.segment start u t v
+  have done := left.segment start (u.trans t) v .refl
+  have zero := h.block.test.step.progress.record start front.prior seg.free
+    (front.later.prefix_log seg.log) front.before
+  have final := pair.record start right.prior seg.free
+    (right.later.prefix_log seg.log) right.before
+  have record := zero.join ((h.block.after.record start done).join final)
+  have rl := h.read.returns start right.prior
+    (h.lane.sent.bill.progress.trans right.later) seg.safe
+  have rr := h.lane.returns start (right.prior.trans h.read.sent.bill.progress)
+    right.later seg.safe
+  refine ⟨?_,?_,joined_lists rl rr⟩
+  · rw [h.tail.names start (right.prior.trans middle),pair.names start right.prior,
+      (h.block.observed start left).2.1,List.append_assoc]
+    rfl
+  rw [← h.block.before.stamp start seg.prior,position_top front.before]
+  exact followed (num := 8) record h.block.test.step.limit
+
+theorem decoded (start : Start w app id init first)
+    (seg : ParentSegment p w first last cache x y)
+    (tables : Final rCount g (stackPower (gates true .general17 a))) :
+    Read cache h.inputs (fun j pg =>
+      HayateReadProducts.readPrefix (parent pg) (positionOf x) tables j =
+        some (HayateDelivered.sums (h.proofData tables) j)) ∧
+    prefixTest w h.inputs (h.proofData tables) h.block.test.sub.query h.pairs := by
+  obtain ⟨_,seen,points⟩ := h.observed start seg
+  constructor
+  · intro j addr eq
+    obtain ⟨z,read,top,post⟩ := seen j addr eq
+    exact ⟨z,read,top,(HayateReadProducts.sums _ _ _ _ _).mpr ⟨⟨rfl,post⟩,rfl⟩⟩
+  have tailSteps := (h.read.sent.bill.join (h.lane.sent.bill.finish h.tail.paid)).progress
+  have left := seg.segment start .refl h.block.bill.progress tailSteps
+  exact prefix_tested (h.block.size start left)
+    (h.block.read_product start left tables.1).2.2
+    (by simp [ending,h.read.size]) points
+
+theorem length (start : Start w app id init first)
+    (seg : ParentSegment p w first last cache x y) :
+    h.inputs.length = (17+stackPower (gates true .general17 a)+2)+8 := by
+  have tailSteps := (h.read.sent.bill.join (h.lane.sent.bill.finish h.tail.paid)).progress
+  have left := seg.segment start .refl h.block.bill.progress tailSteps
+  simp [inputs,ending,h.block.size start left,h.read.size]
+
+end PrefixChecks
+
+#print axioms Accumulation.observed
+#print axioms GateRow.decoded
+#print axioms situated_gate
+#print axioms KeyRow.decoded
+#print axioms situated_key
+#print axioms label_extension
+#print axioms label_prefix
+#print axioms Gap.record
+#print axioms followed
+#print axioms joined_lists
+#print axioms PrefixChecks.observed
+#print axioms PrefixChecks.decoded
+#print axioms PrefixChecks.length
+end
+end RustMachine

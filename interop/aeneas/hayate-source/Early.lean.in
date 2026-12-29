@@ -1,0 +1,205 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+def publicCount (b : Bool) (k : Entry) (a : C α) :=
+  if b then 0 else gates b k a
+
+def earlyDraws (b : Bool) (g : ℕ) :=
+  if b then relationDraws true g else copies (coordinates knownTag 8) g ++ relationDraws false g
+
+def ProductsDone (p : S → Op S) (w : World) (b : Bool) (k : Entry) (a : C α)
+    (r : Local (Item α)) (x y : State S) :=
+  (k = .direct16 ∧ Nonempty (DirectProduct p w x y (relationN b) (relationD b)
+    (r (directForm b)) (productProof b a) (r (answerId b k)))) ∨
+  (singleGate k = false ∧ Nonempty (ProductRun p w b k a r x y))
+
+structure Early (p : S → Op S) (w : World) (b : Bool) (k : Entry) (a : C α)
+    (r : Local (Item α)) (x y : State S) where
+  first : State S
+  last : State S
+  start : State S
+  stop : State S
+  prior : Gap p w x first
+  inputs : Gates (KnownAt p w (knownOutputs k r)) 0 (publicCount b k a) first last
+  above : Gap p w last start
+  products : ProductsDone p w b k a r start stop
+  tail : Gap p w stop y
+
+theorem ProductsDone.bill (h : ProductsDone p w b k a r x y) :
+    Billed p w x y (relationDraws b (gates b k a)) := by
+  rcases h with ⟨rfl,⟨h⟩⟩ | ⟨_,⟨h⟩⟩
+  · exact h.bill
+  exact h.bill
+
+theorem Early.bill (h : Early p w b k a r x y) :
+    Billed p w x y (earlyDraws b (gates b k a)) := by
+  have known := h.inputs.billed (block := coordinates knownTag 8)
+    (fun _ ⟨_,_,⟨reads⟩⟩ => reads.bill)
+  have bill := h.prior.paid.join ((known.finish h.above.paid).join (h.products.bill.finish h.tail.paid))
+  cases b <;> exact bill
+
+def PublicParams (b : Bool) (a : C α) := b = false →
+  (params b a).get 3 = (params b a).get 0
+
+theorem direct_early (incl : Includes extra protocolFx)
+    (profile : RoleProfile b .direct16 a)
+    (paramsEq : (params b a).get 1 = (params b a).get 0)
+    (known : PublicParams b a)
+    (run : Chain (At (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+      b .direct16 a r t) (head b .direct16) x y) :
+    Nonempty (Early p w b .direct16 a r x y) := by
+  obtain ⟨u,v,z,pre,silent,done,post⟩ := single_product incl.zero profile paramsEq run
+  cases b
+  · have read := known_direct incl.point profile (known rfl) pre
+    exact ⟨⟨x,u,v,z,Gap.refl,.cons (Nat.zero_lt_succ 0) ⟨r 6,⟨[r 6],rfl,rfl⟩,read⟩ .nil,
+      silent.gap,.inl ⟨rfl,done⟩,post⟩⟩
+  exact ⟨⟨u,u,v,z,(gap_chain (chain_left pre) (by decide +kernel)),.nil,
+    silent.gap,.inl ⟨rfl,done⟩,post⟩⟩
+theorem batch_early (incl : Includes extra protocolFx)
+    (batch : singleGate k = false)
+    (profile : RoleProfile b k a)
+    (paramsEq : (params b a).get 1 = (params b a).get 0)
+    (known : PublicParams b a)
+    (run : Chain (At (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+      b k a r t) (head b k) x y) : Nonempty (Early p w b k a r x y) := by
+  obtain ⟨u,v,z,pre,cycle₀,done,post⟩ := product_run incl.zero.packed batch profile paramsEq run
+  have prior := before_products batch pre
+  have tail := posted_products batch post
+  cases b
+  · obtain ⟨l,path',last⟩ := known_batch incl batch profile (known rfl) cycle₀
+    exact ⟨⟨u,l,v,z,prior,path',last,.inr ⟨batch,done⟩,tail⟩⟩
+  have eq : u = v := cycle₀.done
+  subst v
+  exact ⟨⟨u,u,u,z,prior,.nil,Gap.refl,.inr ⟨batch,done⟩,tail⟩⟩
+
+theorem Detailed.early
+    {rr : RoleRun (source cfg bundle w globals) ctx codec id p w b k a x y}
+    (h : Detailed extra rr) (incl : Includes extra protocolFx)
+    (paramsEq : (params b a).get 1 = (params b a).get 0)
+    (known : PublicParams b a) : Nonempty (Early p w b k a rr.r x rr.beginLookup) := by
+  cases k
+  · exact direct_early incl rr.geometry paramsEq known h.pre
+  all_goals exact batch_early incl rfl rr.geometry paramsEq known h.pre
+
+#print axioms ProductsDone.bill
+#print axioms Early.bill
+#print axioms direct_early
+#print axioms batch_early
+#print axioms Detailed.early
+end
+end RustMachine

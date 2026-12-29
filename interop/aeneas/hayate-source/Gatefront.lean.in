@@ -1,0 +1,197 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks Config Plan)
+open wiring.Concrete (raw cipher operands)
+open WhirMultiProof (Raw baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSchedule (branch)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateLocations (coordinate)
+open HayateGate (Round)
+variable {a₀ a₁ a₂ result₀ : U128} {u v₀ : Goldilocks} {j : Usize}
+  {n₀ : Usize} {vs : Vec Goldilocks} {lut : Slice Goldilocks} {plan : Plan}
+
+open HayateExtract
+open wiring.Concrete (Built build_loop)
+open Aeneas.Std.core.result.Result (Err)
+open HayateRadix (F)
+open HayateStatementWords (Inputs value)
+open NativePublic (switchScalar initialRotation initialAccumulator frontend)
+open curves (AccWords wordAt)
+open HayateGate (front start)
+open NativePublic (add nandLut)
+open HayateStatementWords (sent)
+variable {gate : GoldPbsInstance} {mask : Slice Goldilocks}
+
+structure Frontend (g : GoldPbsInstance) (pl : Plan) (acc : Vec Goldilocks) : Prop where
+  ring : pl.polynomial_size.val = 1024
+  padded : pl.padded_rounds.val = 1024
+  width : pl.rotations.val.length = 728
+  rotation : ∀ i : Round, ∃ z, pl.rotations.val[i.val]? = some z ∧ z.val = HayateGate.plan g i
+  size : acc.val.length = 2048
+  initial : AccWords (acc.val.map raw) (start g)
+
+theorem frontend_from_inputs (stride : gate.stride = 1)
+    (maskSize : mask.val.length = 728) (lutSize : lut.val.length = 1024)
+    (maskWords : ∀ i : Round, ∃ v, mask.val[i.val]? = some v ∧
+      baseValue (raw v) = (add gate.input.1 gate.input.2).mask i)
+    (table : LutWords lut (nandLut 1))
+    (body : baseValue (raw u) = (add gate.input.1 gate.input.2).body)
+    (ring : n₀.val = 1024) (made : Plan.from_field_mask n₀ mask = ok (Ok plan))
+    (initialized : wiring.initial_accumulator lut u = ok (Ok vs)) :
+    Frontend gate plan vs := by
+  have pl := mask_plan maskSize ring made
+  obtain ⟨len,exactAcc⟩ := public_acc lutSize table initialized
+  refine ⟨pl.ring,pl.padded,pl.width,?_,len,?_⟩
+  · intro i
+    obtain ⟨z,hz,v,hv,word⟩ := pl.passed i.val (by rw [pl.width];exact i.isLt)
+    obtain ⟨y,hy,eq⟩ := maskWords i
+    rw [hy] at hv
+    cases Option.some.inj hv
+    refine ⟨z,hz,?_⟩
+    rw [word,eq]
+    rfl
+  · intro b i
+    obtain ⟨z,hz,word⟩ := exactAcc (coordinate b i) (by rw [len];exact (coordinate b i).isLt)
+    rw [wordAt,List.getElem?_map,hz]
+    change baseValue (raw z) = _
+    rw [word,body,start,front,stride]
+    cases b <;> rfl
+theorem general_frontend {t : WireGeneral}
+    (stride : gate.stride = 1) (ring : cfg.n.val = 1024)
+    (width : cfg.lwe.val = 728) (claim : sent .prefixed (gate17 t).1 gate.input)
+    (pass : wiring.public_inputs_general cfg t = ok (Ok (plan,vs))) :
+    Frontend gate plan vs := by
+  unfold wiring.public_inputs_general at pass
+  dsimp only at pass
+  split at pass
+  · cases Result.ok.inj pass
+  next dim =>
+    split at pass
+    · cases Result.ok.inj pass
+    split at pass
+    · cases Result.ok.inj pass
+    next len =>
+      obtain ⟨r,er,pass⟩ := advance pass
+      cases r with
+      | Err e => cases Result.ok.inj (show ok (Err e) = ok (Ok (plan,vs)) from pass)
+      | Ok p =>
+        simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at pass
+        obtain ⟨s,es,pass⟩ := advance pass
+        cases s with
+        | Err e => cases Result.ok.inj (show ok (Err e) = ok (Ok (plan,vs)) from pass)
+        | Ok xs =>
+          obtain ⟨rfl,rfl⟩ := Prod.mk.inj (core.result.Result.Ok.inj (Result.ok.inj pass))
+          have size : t.input_a.val.length = 728 := by
+            simp only [bne_iff_ne,not_not] at dim
+            exact (congrArg UScalar.val dim).trans width
+          have table : t.lut.val.length = 1024 := by
+            simp only [bne_iff_ne,not_not] at len
+            exact (congrArg UScalar.val len).trans ring
+          refine frontend_from_inputs stride size table ?_ ?_ ?_ ring er es
+          · intro i
+            rw [← claim.1]
+            have hi : i.val < t.input_a.val.length := by rw [size];exact i.isLt
+            refine ⟨_,List.getElem?_eq_getElem hi,?_⟩
+            simp [value,gate17,operands,cipher,List.getElem?_eq_getElem hi]
+          · intro i
+            have hi : i.val < t.lut.val.length := by rw [table]; exact i.isLt
+            refine ⟨_,List.getElem?_eq_getElem hi,?_⟩
+            simpa [gate17,operands,List.getElem?_eq_getElem hi] using claim.2 i
+          · rw [← claim.1]
+            rfl
+theorem fused_frontend {t : WireStatement}
+    (stride : gate.stride = 1) (ring : cfg.n.val = 1024)
+    (width : cfg.lwe.val = 728) (claim : sent .fused (gate16 t).1 gate.input)
+    (pass : wiring.public_inputs cfg t = ok (Ok (plan,vs))) :
+    Frontend gate plan vs := by
+  unfold wiring.public_inputs at pass
+  dsimp only at pass
+  split at pass
+  · cases Result.ok.inj pass
+  next dim =>
+    split at pass
+    · cases Result.ok.inj pass
+    split at pass
+    · cases Result.ok.inj pass
+    obtain ⟨ms,em,pass⟩ := advance pass
+    obtain ⟨r,er,pass⟩ := advance pass
+    cases r with
+    | Err e => cases Result.ok.inj (show ok (Err e) = ok (Ok (plan,vs)) from pass)
+    | Ok p =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at pass
+      obtain ⟨lut,el,pass⟩ := advance pass
+      obtain ⟨u,eu,pass⟩ := advance pass
+      obtain ⟨s,es,pass⟩ := advance pass
+      cases s with
+      | Err e => cases Result.ok.inj (show ok (Err e) = ok (Ok (plan,vs)) from pass)
+      | Ok xs =>
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (core.result.Result.Ok.inj (Result.ok.inj pass))
+        have size : t.left_a.val.length = 728 := by
+          simp only [bne_iff_ne,not_not] at dim
+          exact (congrArg UScalar.val dim).trans width
+        obtain ⟨len,words⟩ := wiring.Concrete.masks _ _ _ em
+        obtain ⟨sizeLut,table⟩ := wiring.Concrete.dense _ _ ring el
+        refine frontend_from_inputs stride (len.trans size) sizeLut ?_ table ?_ ring er es
+        · intro i
+          obtain ⟨x,hx,l,r,hl,hr,valueX⟩ := words i.val (by rw [len,size];exact i.isLt)
+          refine ⟨x,hx,?_⟩
+          rw [← claim.1,← claim.2,valueX]
+          simp [NativePublic.add,value,gate16,cipher,hl,hr]
+        · rw [← claim.1,← claim.2]
+          exact wiring.Concrete.gold_add _ _ _ eu
+
+#print axioms frontend_from_inputs
+#print axioms general_frontend
+#print axioms fused_frontend
+end
+end RustMachine

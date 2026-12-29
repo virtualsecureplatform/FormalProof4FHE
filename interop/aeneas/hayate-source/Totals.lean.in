@@ -1,0 +1,256 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+abbrev hasPrefix : Entry → Bool
+  | .general17 => true
+  | _ => false
+
+def LastChecks (model : M α) (fx : Rules α S) (p : S → Op S) (w : World) (k : Entry)
+    (a : C α) (r : Local (Item α)) (x y : State S) : Prop :=
+  match k with
+  | .general17 => Nonempty (PrefixChecks model fx p w a r x y)
+  | _ => Nonempty (Rotations model fx p w k a r x y)
+
+def lateDraws (b : Bool) (k : Entry) (n : ℕ) :=
+  if b then
+    if hasPrefix k then HayateDrawPlan.prefixed (stackPower n) else HayateDrawPlan.fused n
+  else copies (HayateDrawPlan.packed 7) n
+
+theorem LastChecks.bill (h : LastChecks model extra p w k a r x y) :
+    Billed p w x y (lateDraws true k (gates true k a)) := by
+  cases k
+  · exact Rotations.bill (Classical.choice h)
+  · exact Rotations.bill (Classical.choice h)
+  exact PrefixChecks.bill (Classical.choice h)
+
+theorem Detailed.last_checks
+    {rr : RoleRun model ctx codec id p w true k a x y}
+    (h : Detailed extra rr) (incl : Includes extra protocolFx) (ps : RotationParams a) :
+    LastChecks model (enhanced extra ctx codec id p w) p w k a rr.r rr.endLookup rr.beginPcs := by
+  cases k
+  · exact direct_rotation incl rr.geometry ps h.post
+  · exact batch_rotation incl rr.geometry ps h.post
+  exact prefixed_rotation incl rr.geometry ps h.post
+
+structure ComputedPhases
+    (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+      s setup stmt obj) (extra : Rules α S) where
+  early : Early p w true s.kind inv.mainCall inv.rotation.r inv.start inv.rotation.beginLookup
+  late : LastChecks (source cfg bundle w globals)
+    (enhanced extra ctx (lookupWire (endWire codec)) id p w) p w s.kind inv.mainCall
+    inv.rotation.r inv.rotation.endLookup inv.rotation.beginPcs
+  keyEarly : Early p w false s.kind inv.keyCall inv.switching.r inv.rotation.endPcs
+    inv.switching.beginLookup
+  keyLate : Extractions extra p w s.kind inv.keyCall inv.switching.r inv.switching.endLookup inv.switching.beginPcs
+
+theorem CompleteRun.phases (h : CompleteRun extra inv) (incl : Includes extra protocolFx) :
+    Nonempty (ComputedPhases inv extra) := by
+  obtain ⟨early⟩ := h.rotation.early incl inv.parameters.1 (by intro eq;cases eq)
+  obtain ⟨known⟩ := h.switching.early incl inv.parameters.2 (fun _ => inv.additional.2.2)
+  obtain ⟨checks⟩ := h.switching.extractions incl
+  exact ⟨⟨early,h.rotation.last_checks incl ⟨inv.additional.1,inv.additional.2.1⟩,known,checks⟩⟩
+def fullDraws (prof : Profile) (b : Bool) (k : Entry) (n : ℕ) :=
+  earlyDraws b n ++ (HayateDrawPlan.lookup (jobs b + 1) (depth b (stackPower n)) ++
+    (lateDraws b k n ++ pcsPrice prof b (branch k) n))
+
+theorem match_draws (prof : Profile) (k : Entry) (n : ℕ) :
+    HayateScheduleCheck.plan prof (hasPrefix k) n =
+      fullDraws prof true k n ++ fullDraws prof false k n := by
+  unfold HayateScheduleCheck.plan HayateDrawPlan.requests
+  rw [List.filterMap_append,HayateDrawCharges.effective,HayateDrawCharges.effective]
+  cases k <;> rfl
+
+variable {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y} {mr : MatchedRegion rr first last cache prof nG}
+    {look : LookupAt rr cache nG}
+
+theorem GkrRead.full (h : GkrRead mr look xs)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (size : gates b k a = nG)
+    (lead : Billed p w x rr.beginLookup (earlyDraws b (gates b k a)))
+    (late : Billed p w rr.endLookup rr.beginPcs (lateDraws b k (gates b k a))) :
+    Interval x.inputs rr.endPcs.inputs (fullDraws prof b k nG) := by
+  rw [size] at lead late
+  have front := lead.measure start before
+  have lookup : Interval rr.beginLookup.inputs rr.endLookup.inputs
+      (HayateDrawPlan.lookup (jobs b + 1) (depth b (stackPower nG))) :=
+    ⟨xs,h.1,h.2.1⟩
+  have middle := late.measure start ((before.trans lead.progress).trans (role_step rr.compare))
+  have end₀ := mr.region.bill start
+  rw [mr.beginEq,mr.endEq] at end₀
+  exact front.join (lookup.join (middle.join end₀))
+structure FullSchedule (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (prof : Profile) (cache : Cache) (extra : Rules α S) where
+  checks : ComputedPhases inv extra
+  joint : Joint inv prof cache
+  jobs : LookupReceipts joint
+
+theorem FullSchedule.intervals (h : FullSchedule inv prof cache extra)
+    (start : Start w app id init first) :
+    Interval first.inputs inv.rotation.endPcs.inputs
+      (fullDraws prof true s.kind (gateCount s stmt)) ∧
+    Interval inv.rotation.endPcs.inputs last.inputs
+      (fullDraws prof false s.kind (gateCount s stmt)) := by
+  have left := h.jobs.main.full start inv.before inv.mainCount h.checks.early.bill
+    h.checks.late.bill
+  have right := h.jobs.key.full start inv.switch_start inv.keyCount h.checks.keyEarly.bill
+    h.checks.keyLate.bill
+  have before := (inv.introductions (mode := .draws)).bill.measure start .refl
+  have after := ((inv.switching.key_return (mode := .draws)).bill.finish
+    inv.returned.bill).measure start (inv.switch_start.trans
+      ((role_chain inv.switching.pre).trans ((role_step inv.switching.compare).trans
+        ((role_chain inv.switching.post).trans (role_step inv.switching.openCall)))))
+  exact ⟨before.join left, by simpa only [List.append_nil] using right.join after⟩
+
+theorem FullSchedule.scheduled (h : FullSchedule inv prof cache extra)
+    (start : Start w app id init first) :
+    List.Forall₂ matchesDraw (HayateScheduleCheck.plan prof (hasPrefix s.kind)
+      (gateCount s stmt)) (effective last.inputs) := by
+  rw [match_draws]
+  obtain ⟨a,b⟩ := h.intervals start
+  obtain ⟨_,_,_,rfl⟩ := start
+  exact (a.join b).all rfl
+
+theorem full_schedule (h : CompleteRun extra inv) (incl : Includes extra protocolFx)
+    (joint : Joint inv prof cache)
+    (start : Start w app id init first) (free : ¬ Collision cache) (log : Logged w cache last.inputs) :
+    Nonempty (FullSchedule inv prof cache extra) := by
+  obtain ⟨phases⟩ := h.phases incl
+  obtain ⟨receipts⟩ := joint.lookups start free log
+  exact ⟨⟨phases,joint,receipts⟩⟩
+
+#print axioms LastChecks.bill
+#print axioms Detailed.last_checks
+#print axioms CompleteRun.phases
+#print axioms match_draws
+#print axioms GkrRead.full
+#print axioms FullSchedule.intervals
+#print axioms FullSchedule.scheduled
+#print axioms full_schedule
+end
+end RustMachine

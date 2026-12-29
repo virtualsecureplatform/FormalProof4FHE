@@ -1,0 +1,234 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks Config Plan)
+open wiring.Concrete (raw cipher operands)
+open WhirMultiProof (Raw baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSchedule (branch)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateLocations (coordinate)
+open HayateGate (Round)
+variable {a₀ a₁ a₂ result₀ : U128} {u v₀ : Goldilocks} {j : Usize}
+  {n₀ : Usize} {vs : Vec Goldilocks} {lut : Slice Goldilocks} {plan : Plan}
+
+open HayateExtract
+open wiring.Concrete (Built build_loop)
+open Aeneas.Std.core.result.Result (Err)
+open HayateRadix (F)
+open HayateStatementWords (Inputs value)
+open NativePublic (switchScalar initialRotation initialAccumulator frontend)
+def gather (body : F) (i : Fin 1024) : Fin 1024 :=
+  ⟨(i.val + switchScalar 2048 body % 1024) % 1024,Nat.mod_lt _ (by decide)⟩
+
+theorem gather_unique (body : F) (i j : Fin 1024) :
+    (j.val + initialRotation (n := 1024) body) % 2048 % 1024 = i.val ↔ j = gather body i := by
+  have small : switchScalar 2048 body < 2048 := NativePublic.roundModulus_lt _ _ _ (by decide)
+  change (j.val + ((2048 - switchScalar 2048 body) % 2048)) % 2048 % 1024 = i.val ↔ _
+  rw [Fin.ext_iff]
+  unfold gather
+  dsimp only
+  omega
+
+theorem gather_eq (body : F) (l : Fin 1024 → F) (i : Fin 1024) :
+    initialAccumulator l body (coordinate true i) =
+      let j := gather body i
+      if (j.val + initialRotation (n := 1024) body) % 2048 < 1024 then l j else -l j := by
+  unfold initialAccumulator
+  rw [Finset.sum_eq_single (gather body i)]
+  · have atI := (gather_unique body i (gather body i)).mpr rfl
+    have eq : (coordinate true i).val = 1024 + i.val := rfl
+    dsimp only
+    change (if ((gather body i).val + initialRotation (n := 1024) body) % 2048 < 1024
+      then _ else _) = _
+    split_ifs <;> first | rfl | omega
+  · intro j _ ne
+    have other := (gather_unique body i j).not.mpr ne
+    have eq : (coordinate true i).val = 1024 + i.val := rfl
+    dsimp only
+    change (if (j.val + initialRotation (n := 1024) body) % 2048 < 1024 then _ else _) = _
+    split_ifs <;> first | rfl | omega
+  · simp
+theorem acc_zero (ring : n₀.val = 1024)
+    (pass : wiring.initial_accumulator_loop0 n₀ (Vec.with_capacity _ j) 0#usize = ok vs) :
+    vs.val.length = 1024 ∧ Built (fun _ x => baseValue (raw x) = 0) vs := by
+  refine build_loop _ (fun p => wiring.initial_accumulator_loop0.body n₀ p.1 p.2)
+    1024 vs vs ?_ (Vec.new Goldilocks) 0#usize (by simp)
+    (by intro i hi; simp at hi) (by simp) pass
+  intro xs i r h
+  dsimp only at h
+  unfold wiring.initial_accumulator_loop0.body at h
+  split at h
+  next lt =>
+    change i.val < n₀.val at lt
+    simp only [wiring.Goldilocks.zero,bind_tc_ok] at h
+    obtain ⟨ys,hy,h⟩ := advance h
+    obtain ⟨g,hg,h⟩ := advance h
+    refine Or.inl ⟨ys,g,_,(Result.ok.inj h).symm,ring ▸ lt,pushed hy,increment hg,?_⟩
+    exact Nat.cast_zero
+  next ge =>
+    change ¬i.val < n₀.val at ge
+    exact Or.inr ⟨xs,(Result.ok.inj h).symm,fun e => ⟨by omega,e.symm⟩⟩
+theorem diff_word {v k z : U64} (h : v - k = ok z) : v.val = z.val + k.val := by
+  have eq := UScalar.sub_equiv v k
+  rw [h] at eq
+  exact eq.2.1
+
+theorem diff_mod {x y a u v z : Nat} (b d : Bool)
+    (first : a + y = x + if b then 2^64 else 0)
+    (step : u = if b then 4294967295 else 0)
+    (second : v + u = a + if d then 2^64 else 0)
+    (final : v = z + if d then 4294967295 else 0) :
+    z + y = x + (b.toNat + d.toNat) * NativeFields.goldilocksModulus := by
+  rw [show NativeFields.goldilocksModulus = 18446744069414584321 from rfl]
+  cases b <;> cases d <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,
+    ↓reduceIte] at * <;> omega
+
+def diff_path (e x y : U64) : Result U64 := do
+  let d := core.num.U64.overflowing_sub x y
+  let u ← UScalar.cast_fromBool .U64 d.2 * e
+  let v := core.num.U64.overflowing_sub d.1 u
+  if v.2 then v.1 - e else ok v.1
+
+theorem diff_correct {x y z e : U64} (ep : e.val = 4294967295)
+    (pass : diff_path e x y = ok z) :
+    ∃ k, z.val + y.val = x.val + k * NativeFields.goldilocksModulus := by
+  have hw := wide.under x y
+  cases hr : core.num.U64.overflowing_sub x y with
+  | mk a b =>
+    rw [hr] at hw
+    simp only [diff_path,hr] at pass
+    obtain ⟨u,hu,pass⟩ := advance pass
+    have m := UScalar.mul_equiv (UScalar.cast_fromBool .U64 b) e
+    change UScalar.mul _ _ = ok u at hu
+    rw [hu] at m
+    have c : u.val = if b then 4294967295 else 0 := by
+      rw [m.2.1,ep]
+      cases b <;> rfl
+    have hw' := wide.under a u
+    cases hv : core.num.U64.overflowing_sub a u with
+    | mk v d =>
+      rw [hv] at hw' pass
+      refine ⟨b.toNat + d.toNat,diff_mod b d hw c hw' ?_⟩
+      cases d
+      · change ok v = ok z at pass
+        cases pass
+        exact (Nat.add_zero _).symm
+      · change v - e = ok z at pass
+        have q := diff_word pass
+        rw [ep] at q
+        exact q
+
+theorem reduced_difference {x y z : U64}
+    (pass : wiring.U64.Insts.WiringSubReduceGoldilocksModulusU64U64.sub_reduce x y () = ok z) :
+    ∃ k, z.val + y.val = x.val + k * NativeFields.goldilocksModulus := by
+  apply diff_correct (e := 4294967295#u64) rfl
+  simp only [wiring.U64.Insts.WiringSubReduceGoldilocksModulusU64U64.sub_reduce,
+    lift,bind_tc_ok,wiring.Concrete.epsilon] at pass
+  exact pass
+
+theorem gold_sub {x y z : Goldilocks}
+    (pass : Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub x y = ok z) :
+    baseValue (raw z) = baseValue (raw x) - baseValue (raw y) := by
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub at pass
+  obtain ⟨t,ht,pass⟩ := advance pass
+  obtain ⟨k,hk⟩ := reduced_difference ht
+  rw [← Result.ok.inj pass]
+  apply eq_sub_of_add_eq
+  change (t.val : ZMod NativeFields.goldilocksModulus) +
+    (y.val : ZMod _) = (x.val : ZMod _)
+  rw [← Nat.cast_add,hk,Nat.cast_add,Nat.cast_mul,ZMod.natCast_self,mul_zero,add_zero]
+theorem usize_rem {x y z : Usize} (pos : y.val ≠ 0)
+    (eq : x % y = ok z) : z.val = x.val % y.val := by
+  obtain ⟨u,hu,eu⟩ := WP.spec_imp_exists (UScalar.rem_spec x pos)
+  rw [hu] at eq
+  cases eq
+  exact eu
+
+theorem usize_sum {x y z : Usize} (eq : x + y = ok z) : z.val = x.val + y.val := by
+  have h := UScalar.add_equiv x y
+  rw [eq] at h
+  exact h.2.1
+
+theorem acc_signed {at₁ : Usize} {input signed : Goldilocks}
+    (step : (if at₁ < n₀ then do
+               let g ← wiring.Goldilocks.zero
+               Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add g input
+             else do
+               let g ← wiring.Goldilocks.zero
+               Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub g input) = ok signed) :
+    baseValue (raw signed) =
+    (if at₁.val < n₀.val then baseValue (raw input) else -baseValue (raw input)) := by
+  have zero : baseValue (raw 0#u64) = 0 := Nat.cast_zero
+  simp only [wiring.Goldilocks.zero,bind_tc_ok] at step
+  split at step
+  next lt =>
+    rw [ite_eq_left (show at₁.val < n₀.val from lt)]
+    rw [wiring.Concrete.gold_add 0#u64 input signed step,zero,zero_add]
+  next ge =>
+    rw [ite_eq_right (show ¬at₁.val < n₀.val from ge)]
+    have neg : baseValue (raw signed) = baseValue (raw 0#u64) - baseValue (raw input) :=
+      gold_sub (x := 0#u64) (y := input) (z := signed) step
+    rw [neg,zero,zero_sub]
+
+#print axioms gather_unique
+#print axioms gather_eq
+#print axioms acc_zero
+#print axioms diff_word
+#print axioms diff_mod
+#print axioms diff_correct
+#print axioms reduced_difference
+#print axioms gold_sub
+#print axioms usize_rem
+#print axioms usize_sum
+#print axioms acc_signed
+end
+end RustMachine

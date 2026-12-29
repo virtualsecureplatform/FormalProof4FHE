@@ -1,0 +1,242 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateGateProjection (Values Encoded PostedSum target)
+open HayateScalarMatrix (vector)
+open HayateTerminalAnswers (rows each_iff)
+open HayatePayload (atSlot)
+open HayateProfiles (Tape)
+open HayateGoldSix (K)
+open HayateRustAccess (page)
+open HayateRustScript (phases)
+open HayateLookupPoint (early full coords time jobs depth)
+open HayateLeaves (decode)
+open tuples (GateData gateValue readValue)
+open HayateBundles (Tuple)
+variable {xs : List Input} {l : List Tape} {pg : Page} {e : Nat}
+open HayateFirstSource (address header unique)
+open support (numbers shiftedIndex)
+variable {ds bs mid : List Digest} {v : Fin (slotCount b) → Digest}
+
+/-- The prefix at the digit call and the suffix at the borrow call
+    agree with the table numbers checked by the schedule. The middle
+    segment can contain the accumulator as well as the public keys. -/
+theorem root_positions
+    (size : plan.count = DirectTables b)
+    (enough : (ds.take (rootCount b)).length = rootCount b)
+    (all : List.ofFn plan.layout.commit = ds ++ mid ++ bs)
+    (served : List.ofFn v = ds.take (rootCount b) ++ bs)
+    (i : Fin (slotCount b)) :
+    ∃ h : table b i.val < plan.count, plan.layout.commit ⟨table b i.val,h⟩ = v i := by
+  have hi := i.isLt
+  have slots := congrArg List.length served
+  have total := congrArg List.length all
+  simp only [List.length_ofFn,List.length_append,enough] at slots total
+  have above : rootCount b ≤ ds.length := by
+    simpa only [List.length_take,min_eq_left_iff] using enough
+  have bounds : table b i.val < plan.count := by
+    cases b <;> simp [table,slotCount,DirectTables] at * <;> split <;> omega
+  refine ⟨bounds,?_⟩
+  have same : (List.ofFn plan.layout.commit)[table b i.val]? = (List.ofFn v)[i.val]? := by
+    rw [all,served]
+    by_cases early : i.val < rootCount b
+    · have t : table b i.val = i.val := by
+        cases b <;> simp [table,rootCount] at * <;> omega
+      have lt : i.val < ds.length := early.trans_le above
+      rw [t,List.getElem?_append_left (by rw [List.length_append];omega),
+        List.getElem?_append_left lt,List.getElem?_append_left (by omega),
+        List.getElem?_take_of_lt early]
+    have diff : table b i.val = (ds ++ mid).length + (i.val-rootCount b) := by
+      rw [List.length_append]
+      cases b <;> simp [table,rootCount,slotCount,DirectTables] at * <;> split <;> omega
+    rw [diff,List.getElem?_append_right (Nat.le_add_right _ _),Nat.add_sub_cancel_left,
+      List.getElem?_append_right (by omega),enough]
+  simpa only [List.getElem?_ofFn, dite_eq_left bounds, dite_eq_left hi,Fin.eta,Option.some.injEq] using same
+variable {one : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b .direct16 a x y} {hs : MatchedRegion one first last cache prof 1}
+    {job : LookupAt one cache 1}
+
+theorem DirectListed.positions (issued : DirectListed hs) (built : SoloBuilt hs)
+    (q : LookupAt one cache 1) (i : Fin (slotCount b)) :
+    ∃ h : table b i.val < (tablePlan hs.region.bound).count,
+      (tablePlan hs.region.bound).layout.commit ⟨table b i.val,h⟩ = q.catalog.roots i := by
+  have answers := q.answers
+  rw [ite_eq_left (show singleGate .direct16 = true from rfl)] at answers
+  obtain ⟨_,ds,bs,rs,hd,hb,enough,served,cat⟩ := answers
+  have dsEq := vec_injective commit_inj (hd.symm.trans issued.firstEq)
+  subst ds
+  have bsEq := vec_injective commit_inj (hb.symm.trans issued.borrows)
+  subst bs
+  rw [cat]
+  have all := issued.listed
+  rw [List.append_assoc (as := issued.ds.val)] at all
+  exact root_positions built.terminal.2.2 enough all served i
+
+theorem DirectListed.representative (issued : DirectListed hs) (built : SoloBuilt hs)
+    (q : LookupAt one cache 1) (i : Fin (slotCount b)) :
+    ∃ j ∈ q.ev.finish.reps.val,
+      equal (tablePlan hs.region.bound) (table b j.val) (table b i.val) = true ∧
+      tuples.rowAt q.ev.finish.data j.val = tuples.rowAt q.ev.finish.data i.val := by
+  obtain ⟨j,mem,lt,root,row⟩ := q.ev.finish.aliases i
+  obtain ⟨l,hj⟩ := issued.positions built q ⟨j.val,lt⟩
+  obtain ⟨r,hi⟩ := issued.positions built q i
+  exact ⟨j,mem,header.mpr ⟨l,r,hj.trans (root.trans hi.symm)⟩,row⟩
+theorem same_table (b : Bool) (i : Nat) :
+    shiftedIndex (relationD b) (if b then 34 else 27) i = table b i := by
+  cases b <;> simp [shiftedIndex,relationD,table] <;> split <;> omega
+
+theorem table_injective (b : Bool) : Function.Injective (table b) := by
+  intro i j eq
+  cases b <;> simp only [table,Bool.false_eq_true,ite_false,ite_true] at eq <;>
+    split at eq <;> split at eq <;> omega
+
+theorem SoloBuilt.produced (built : SoloBuilt hs) (q : LookupAt one cache 1) :
+    kept (tablePlan hs.region.bound) (ids b) =
+      q.ev.finish.reps.val.map (fun i => table b i.val) ∧
+    (∃ x, built.lookup.queries.val = [x] ∧
+      packedQuery (α := α) x = arrayVec matrixWire q.ev.finish.q.query) ∧
+    built.lookup.values_per_table.val.map Subtype.val =
+      q.ev.finish.reps.val.map (tuples.column q.ev.finish.data) := by
+  have answers := q.answers
+  rw [ite_eq_left (show singleGate .direct16 = true from rfl)] at answers
+  have eq := built.submitted.symm.trans answers.1
+  simp only [retained,returnedClaims,Value.fields.injEq,List.cons.injEq,and_true,
+    (vec_injective sizes_inj).eq_iff] at eq
+  have sel := q.ev.finish.selected
+  obtain ⟨points,values,_⟩ := built.checked.terminal
+  refine ⟨?_,?_,?_⟩
+  · rw [← built.terminal.2.1,built.checked.retained,eq.1,sel.reps,numbers,List.map_map]
+    simp only [Function.comp_def,same_table]
+  · rw [points]
+    have encoded := Value.fields.inj eq.2.1
+    change built.terms.2.1.val.map (packedQuery (α := α)) =
+      q.ev.finish.claims.2.1.val.map (arrayVec matrixWire) at encoded
+    obtain ⟨z,hz,hval⟩ := List.map_eq_singleton_iff.mp sel.points
+    have same : z = q.ev.finish.q.query := Subtype.ext hval
+    rw [hz,same] at encoded
+    apply List.map_eq_singleton_iff.mp
+    exact encoded
+  rw [values]
+  have same : built.terms.2.2 = q.ev.finish.claims.2.2 :=
+    vec_injective (packedRows_inj (α := α)) eq.2.2
+  rw [same,sel.replies]
+
+#print axioms root_positions
+#print axioms DirectListed.positions
+#print axioms DirectListed.representative
+#print axioms same_table
+#print axioms table_injective
+#print axioms SoloBuilt.produced
+end
+end RustMachine

@@ -1,0 +1,176 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks PublicStatement GeneralPbsStatement Statement)
+open wiring.Concrete (goldCopy raw)
+open Aeneas.Std.core.result.Result (Ok)
+open RustPack (arrayVec arrayOf residue residue_inj vec_injective array_injective)
+open Aeneas.Std.ControlFlow
+variable {t : WireStatement} {g : WireGeneral} {u : OwnedStatement}
+    {data : Slice Goldilocks} {mask : Vec Goldilocks} {src : Vec Goldilocks}
+open HayateRustAssembly (statement generalStatement collecting outputs generalOutputs
+  normalizedId columnsId)
+open HayateRustVerifiers (params gates)
+open HayateRustRoleOpening (prefixed)
+open HayateRustLaunch (Passed preparedOutput)
+open HayateRustRoles (singleGate)
+open WhirMultiProof (Raw baseValue)
+variable {ctx : Contexts α} {k : Entry} {extra : Rules α S} {d : C α}
+  {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+open wiring (Plan)
+open RustPack (sizes sizes_inj)
+open HayateRustAssembly (fusedInputs prefixInputs)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateStatementWords (sent)
+open HayateExtract
+variable {pl : Plan} {gate : GoldPbsInstance} {us : Vec Goldilocks}
+open HayateRustAssembly (shapeId baseId basisId encodedBase radixValue accShape)
+open HayateRustVerifiers (configId)
+open HayateRadix (F)
+open HayateRustSchedule (branch)
+open curves (CmxClaim CmxClaims Endpoints MVec Matches CmxVerified)
+open HayateMatrix (Point)
+open HayateRustCyclic (Half Replies)
+open AccumulatorPackedQueries (whole)
+variable {q : Point 10} {coef : Point 7} {half : Half}
+    {acc : HayateTransform.Pair} {qv : MVec} {e : Endpoints}
+    {ms : V α}
+def wireEnds (x : Endpoints) : V α :=
+  .fields [sizes x.1,arrayVec residue x.2.1,arrayVec residue x.2.2]
+
+def wireCmxShape (x : curves.cyclic.Shape) : V α :=
+  .fields [sizes x.polynomial_size,sizes x.rounds,sizes x.padded_rounds]
+
+def cmxRows (x : CmxClaim) : V α :=
+  .fields [arrayVec curvePoint x.1,arrayVec packedRows x.2]
+
+def cmxResult (x : CmxClaims) : V α :=
+  .fields [cmxRows x.1,cmxRows x.2.1,curvePoint x.2.2]
+
+def cmxProof (x : curves.cyclic.VirtualCmuxProof Raw) : V α :=
+  .fields [packedRows x.input_acc_values,arrayOf (arrayVec residue) x.sum_product_values.val]
+
+def PrepareCyclic (d : C α) :=
+  ∃ (width : Usize) (a b : Slice Raw) (e : Endpoints),
+    (((d.arg 0).get 0).get 0).get 1 = sizes width ∧ d.arg 1 = arrayOf residue a.val ∧
+    d.arg 2 = arrayOf residue b.val ∧ d.out = wireEnds e ∧
+    curves.cyclic.cmux_public curves.gold width a b = ok e
+
+def FinishCyclic (d : C α) :=
+  ∃ (shape : curves.cyclic.Shape) (e : Endpoints) (q : MVec)
+    (proof : curves.cyclic.VirtualCmuxProof Raw) (result : CmxClaims),
+    d.arg 0 = wireCmxShape shape ∧ d.arg 1 = wireEnds e ∧ d.arg 2 = curvePoint q ∧
+    d.arg 3 = cmxProof proof ∧ d.out = cmxResult result ∧
+    curves.cyclic.accepted_cmux curves.gold shape e q proof = ok (Ok result)
+
+def cyclicOps : Rules α S where
+  region _ _ _ _ _ := True
+  leaf name c _ _ := (name = cmuxPrepare → PrepareCyclic c) ∧ (name = cmuxCheck → FinishCyclic c)
+
+def cyclicFx : Rules α S := bothFx frontendFx cyclicOps
+
+theorem Includes.gates (incl : Includes extra cyclicFx) : Includes extra frontendFx :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).1,fun _ _ _ _ h => (incl.2 _ _ _ _ h).1⟩
+theorem Includes.cyclic (incl : Includes extra cyclicFx) : Includes extra cyclicOps :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).2,fun _ _ _ _ h => (incl.2 _ _ _ _ h).2⟩
+
+theorem wire_ends_inj : Function.Injective (wireEnds (α := α)) := by
+  rintro ⟨w,a,b⟩ ⟨v,c,d⟩ h
+  simp only [wireEnds,Value.fields.injEq,List.cons.injEq,sizes_inj.eq_iff,
+    (vec_injective residue_inj).eq_iff,and_true] at h
+  obtain ⟨rfl,rfl,rfl⟩ := h
+  rfl
+
+theorem RotationSize.cyclic {s r : V α} {t : curves.cyclic.Shape}
+    (h : RotationSize s r) (eq : s = wireCmxShape t) : curves.Widths t := by
+  have same := h.placed.symm.trans eq
+  simp only [wireCmxShape,wireShape,Value.fields.injEq,List.cons.injEq,
+    sizes_inj.eq_iff,and_true] at same
+  unfold curves.Widths
+  rw [← same.1,← same.2.1,← same.2.2]
+  exact ⟨h.ring,h.width,h.padded⟩
+theorem Accumulation.checked
+    {u shape radix : V α} {f : Vec Raw}
+    (h : Accumulation model (enhanced extra ctx codec id p w) p w x y ms)
+    (incl : Includes extra cyclicFx)
+    (size : RotationSize shape radix) (shapeAt : h.action.arg 1 = shape)
+    (width : (((h.action.arg 4).get 0).get 0).get 1 = .word 8)
+    (initial : GateInputs gate u (h.action.arg 2)) (final : h.action.arg 3 = arrayVec residue f)
+    (len : f.val.length = 2048) (words : curves.AccWords f.val acc)
+    (point : curves.Matches h.point.query.val (whole coef q half)) :
+    ∃ res rs, h.action.out = cmxResult res ∧ CmxVerified gate acc coef q half res rs := by
+  obtain ⟨d,test,t,a,b,src,beg,fin,geom,ending,pts,_,ret,make,check⟩ := h.verified
+  obtain ⟨n,first,last,e,hw,hi,hf,hr,posted⟩ := (incl.cyclic.foreign make).1 rfl
+  obtain ⟨s,u',r,proof,result,hs,he,hq,_,hv,valid⟩ := (incl.cyclic.foreign check).2 rfl
+  have state := size.cyclic (shapeAt.symm.trans (geom.symm.trans hs))
+  have nval : n.val = 8 := Value.word.inj (hw.symm.trans (by rw [src];exact width))
+  have iEq : first.val = initial.initial.val.map raw := by
+    apply array_injective (residue_inj (α := α))
+    refine (hi.symm.trans (beg.trans initial.data)).trans ?_
+    rw [arrayVec,arrayOf,arrayOf,List.map_map]
+    rfl
+  have fEq : last.val = f.val := array_injective residue_inj (hf.symm.trans (fin.trans final))
+  have pe := wire_ends_inj (hr.symm.trans (ending.symm.trans he))
+  have pq := curvePoint_inj (hq.symm.trans (pts.trans h.point.resultEq))
+  subst u' r
+  have pub := curves.public_halves (st := gate) (acc := acc) nval
+    (by rw [iEq,List.length_map,initial.checked.size]) (by rw [fEq,len])
+    (by rw [iEq];exact initial.checked.initial) (by rw [fEq];exact words) posted
+  exact ⟨result,_,ret.trans hv,curves.accepted_cyclic state pub point valid⟩
+
+#print axioms Includes.gates
+#print axioms Includes.cyclic
+#print axioms wire_ends_inj
+#print axioms RotationSize.cyclic
+#print axioms Accumulation.checked
+end
+end RustMachine

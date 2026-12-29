@@ -1,0 +1,132 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks PublicStatement GeneralPbsStatement Statement)
+open wiring.Concrete (goldCopy raw)
+open Aeneas.Std.core.result.Result (Ok)
+open RustPack (arrayVec arrayOf residue residue_inj vec_injective array_injective)
+open Aeneas.Std.ControlFlow
+variable {t : WireStatement} {g : WireGeneral} {u : OwnedStatement}
+    {data : Slice Goldilocks} {mask : Vec Goldilocks} {src : Vec Goldilocks}
+open HayateRustAssembly (statement generalStatement collecting outputs generalOutputs
+  normalizedId columnsId)
+open HayateRustVerifiers (params gates)
+open HayateRustRoleOpening (prefixed)
+open HayateRustLaunch (Passed preparedOutput)
+open HayateRustRoles (singleGate)
+open WhirMultiProof (Raw baseValue)
+variable {ctx : Contexts α} {k : Entry} {extra : Rules α S} {d : C α}
+  {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+def PresentedOutputs (k : Entry) (a : C α) (r : Local (Item α)) (i : Nat) :=
+  let entry := wireInput (submittedGate k a i)
+  (if singleGate k then preparedOutput k r 0 else (preparedOutput k r 0).get i) =
+    entry.get (outputSlot k 0) ∧
+  (if singleGate k then preparedOutput k r 1 else (preparedOutput k r 1).get i) =
+    entry.get (outputSlot k 1)
+
+theorem Detailed.hand_columns (incl : Includes extra handoffFx)
+    (detail : Detailed extra mainRun) (lt : i < gates true k a) :
+    PresentedOutputs k a mainRun.r i := by
+  by_cases many : singleGate k = false
+  · obtain ⟨_,_,m,_,src,mapper,res,step⟩ := HayateRustAssembly.collect_call many detail.pre
+    have rule := (incl.handoff.foreign step).2.2.1 rfl
+    have flag := mapper.trans (normalized_mapper k)
+    have size : i < (m.arg 1).len := by
+      rw [src]
+      rw [gates,many,ite_eq_right Bool.false_ne_true] at lt
+      exact lt
+    have same := rule.actual flag size
+    obtain ⟨_,_,q,input,out,step⟩ := HayateRustAssembly.columns_call many detail.post
+    have len : i < (q.arg 0).len := by rw [input,res,rule.count flag];exact size
+    have read : (q.arg 0).get i = wireInput (a.arg 2 |>.get i) := by
+      rw [input,res,same,src]
+    have masks : preparedOutput k mainRun.r 0 = q.out.get 0 := by
+      cases k <;> first | (solve | cases many) |
+        exact congrArg (fun v : V α => v.get 0) out
+    have bodies : preparedOutput k mainRun.r 1 = q.out.get 1 := by
+      cases k <;> first | (solve | cases many) |
+        exact congrArg (fun v : V α => v.get 1) out
+    simp only [PresentedOutputs,submittedGate,many,Bool.false_eq_true,ite_false,masks,bodies,
+      ← read,outputSlot]
+    split at step
+    next isGeneral =>
+      rw [ite_eq_left isGeneral,ite_eq_left isGeneral]
+      exact ((incl.handoff.foreign step).2.2.2.2 rfl).actual len
+    next ordinary =>
+      rw [ite_eq_right ordinary,ite_eq_right ordinary]
+      exact ((incl.handoff.foreign step).2.2.2.1 rfl).actual len
+  have single : k = .direct16 := by cases k <;> first | rfl | contradiction
+  subst k
+  obtain ⟨_,_,c,_,arg,out,step⟩ := HayateRustAssembly.statement_call detail.pre
+  obtain ⟨_,_,d,src,res,call⟩ := HayateRustAssembly.borrowed_call detail.pre
+  have same := ((incl.handoff.foreign step).1 rfl).actual
+  have borrow := ((incl.handoff.foreign call).2.1 rfl).actual
+  have eq : mainRun.r 8 = wireInput (a.arg 2) := by rw [res,borrow,src,out,same,arg]
+  exact ⟨congrArg (fun v : V α => v.get 4) eq,congrArg (fun v : V α => v.get 5) eq⟩
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+  {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj}
+
+theorem CompleteRun.handoff (incl : Includes extra handoffFx) (run : CompleteRun extra inv)
+    (lt : i < gateCount s stmt) :
+    let input := wireInput (submittedGate s.kind inv.mainCall i)
+    argumentAt s.kind inv.keyCall i 4 = input.get (outputSlot s.kind 0) ∧
+    argumentAt s.kind inv.keyCall i 5 = input.get (outputSlot s.kind 1) := by
+  have presented := run.rotation.hand_columns incl (lt.trans_eq inv.mainCount.symm)
+  unfold argumentAt
+  rw [inv.handoff.masks,inv.handoff.bodies]
+  exact presented
+
+#print axioms Detailed.hand_columns
+#print axioms CompleteRun.handoff
+end
+end RustMachine

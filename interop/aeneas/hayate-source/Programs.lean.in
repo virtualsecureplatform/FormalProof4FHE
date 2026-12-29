@@ -1,0 +1,336 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+
+open HayateRustFrames (outer)
+open HayatePackedMessages (Offset)
+open HayateRustPrime (firstTag roundTag)
+open HayateReadProducts (afterMain)
+open HayateHistory (Page)
+open HayateRustFilter (packedLabels)
+variable {src : Sources (slotCount b) I} {e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+
+open HayateRustMessages (printed select)
+open HayateRustSeries (shift_add shift_zero Each grouped)
+open HayatePayload (parent)
+open HayateAtomic (F)
+open HayateReadProducts (Tables Maps Final)
+open HayateNative (Product FusedGate Prefix accTrack)
+open HayateMatrix (Source)
+open HayateEquality (Track)
+open HayateComponent (Component)
+open HayateHadamard (shape)
+open HayateSingle (Plain)
+open HayatePositions (bind map)
+open HayateBundles (Tuple)
+variable {sv mv rv fv : V α} {num : ℕ} {ds : List Input} {o : Offset} {bs : List Bool}
+    {J X Y Z : Type}
+
+open HayateSingle (part)
+open HayateMessageRead (both)
+open HayateCollect (calls)
+open HayateRustSeries (absent)
+variable {known : KnownRows w cache g}
+
+open HayateRustScript (phases Sizes MainRead KeyRead)
+open HayateRustDeferred (gammaName)
+open HayateLocations (keyCount)
+open HayateStage (mainBill keyBill)
+open HayateAuthenticated (Main Key)
+variable {mr : MatchedRegion rr first last cache prof nG} {look : LookupAt rr cache nG}
+    {ps₁ pv₁ : V α} {ver : Version} {log : List Input}
+    {page₀ : Page} {gate : Nat} {tr : List Input} {small : gate ≤ 1024}
+
+open HayateNative (Batch)
+open HayateReadProducts (start)
+open curves (Row)
+variable {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input} {batch : Batch} {k₀ : Nat}
+
+structure PrefixRow (model : M α) (extra : Rules α S) (p : S → Op S) (w : World) (cache : Cache) (o : Offset) (a : C α) (r : Local (Item α))
+    (x y : State S) (e : ℕ) where
+  mono : Simple (17+e) 1
+  query : MVec
+  lastPair : MatrixPair Raw
+  inputs : List Input
+  projected : r 14 = curvePoint query
+  finalRow : r 15 = curvePair lastPair
+  realized : ∃ h : PrefixChecks model extra p w a r x y, h.inputs = inputs ∧ h.query = query ∧
+    h.lastPair = lastPair ∧ HEq mono (Simple.fromTest h.block.test)
+  names : effective y.inputs = effective x.inputs ++ inputs
+  length : inputs.length = 17+e+2+8
+  decoded : ∀ {rCount g : ℕ} (tables : Final rCount g e),
+    let proof : Prefix rCount g e := ⟨⟨mono.words,tables.1,mono.factors⟩,tables.2⟩
+    Read cache inputs (fun j pg => HayateReadProducts.readPrefix (parent pg) o tables j =
+      some (HayateDelivered.sums proof j)) ∧
+    prefixTest w inputs proof mono.point (query.val ++ [lastPair])
+
+theorem PrefixChecks.summary (h : PrefixChecks model extra p w a r x y)
+    (init₀ : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (loc : positionOf x = o) (eq : stackPower (gates true .general17 a) = e) :
+    Nonempty (PrefixRow model extra p w cache o a r x y e) := by
+  subst o e
+  exact ⟨Simple.fromTest h.block.test,h.query,h.lastPair,h.inputs,h.projected,h.finalRow,
+    ⟨h,rfl,rfl,rfl,HEq.rfl⟩,(h.observed init₀ seg).1,h.length init₀ seg,
+    fun tables => h.decoded init₀ seg tables⟩
+
+structure EndRows (model : M α) (extra : Rules α S) (p : S → Op S) (w : World)
+    (cache : Cache) (o : Offset) (k : Entry) (a : C α) (r : Local (Item α))
+    (x y : State S) (g e : ℕ) where
+  inputs : List Input
+  names : effective y.inputs = effective x.inputs ++ inputs
+  fused : hasPrefix k = false →
+    ∃ rows : FusedRows model extra p w cache o k a r x y g, inputs = flatten rows.blocks
+  prefixCase : hasPrefix k = true →
+    ∃ row : PrefixRow model extra p w cache o a r x y e, inputs = row.inputs
+
+theorem LastChecks.summary (h : LastChecks model extra p w k a r x y)
+    (init₀ : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (loc : positionOf x = o) (eq : gates true k a = g) (len : stackPower g = e) :
+    Nonempty (EndRows model extra p w cache o k a r x y g e) := by
+  by_cases mode : hasPrefix k = false
+  · have fused : Nonempty (Rotations model extra p w k a r x y) := by
+      cases k <;> first | exact h | cases mode
+    obtain ⟨rows⟩ := fused.some.rows init₀ seg eq loc
+    exact ⟨flatten rows.blocks,rows.names,fun _ => ⟨rows,rfl⟩,fun bad => by simp [mode] at bad⟩
+  have kind : k = .general17 := by cases k <;> first | rfl | contradiction
+  subst k
+  obtain ⟨row⟩ := PrefixChecks.summary (Classical.choice h) init₀ seg loc ((congrArg stackPower eq).trans len)
+  exact ⟨row.inputs,row.names,fun bad => False.elim (mode bad),fun _ => ⟨row,rfl⟩⟩
+
+abbrev EndAt (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (extra : Rules α S) (cache : Cache) (g e reps : ℕ) :=
+  EndRows (source cfg bundle w globals)
+    (enhanced extra ctx (lookupWire (endWire codec)) id p w) p w cache
+    (start.shift 17 reps) s.kind inv.mainCall inv.rotation.r
+    inv.rotation.endLookup inv.rotation.beginPcs g e
+
+abbrev switchOffset (k : Entry) (g e : ℕ) := afterMain (hasPrefix k) g e
+
+structure OneGate (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (extra : Rules α S) (cache : Cache) where
+  gatesEq : gateCount s stmt = 1
+  main : SoloPhase w cache start true s.kind inv.mainCall inv.rotation.r
+    inv.start inv.rotation.beginLookup
+  late : EndAt inv extra cache 1 0 1
+  key : SoloPhase w cache (switchOffset s.kind 1 0) false s.kind inv.keyCall inv.switching.r
+    inv.rotation.endPcs inv.switching.beginLookup
+  extracts : KeyRows extra p w cache ((switchOffset s.kind 1 0).shift 7 1)
+    s.kind inv.keyCall inv.switching.r inv.switching.endLookup inv.switching.beginPcs 1
+
+structure ManyGates (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (extra : Rules α S) (cache : Cache) (b : Batch) where
+  gatesEq : gateCount s stmt = b.gates
+  bitsEq : stackPower (gateCount s stmt) = b.bits
+  main : BatchPhase w cache start true s.kind inv.mainCall inv.rotation.r
+    inv.start inv.rotation.beginLookup b.pred
+  late : EndAt inv extra cache b.gates b.bits 6
+  key : BatchPhase w cache (switchOffset s.kind b.gates b.bits) false s.kind inv.keyCall
+    inv.switching.r inv.rotation.endPcs inv.switching.beginLookup b.pred
+  extracts : KeyRows extra p w cache ((switchOffset s.kind b.gates b.bits).shift 7 6)
+    s.kind inv.keyCall inv.switching.r inv.switching.endLookup inv.switching.beginPcs b.gates
+
+theorem Stamps.one (st : Stamps inv cache) (v : ComputedPhases inv extra)
+    (init₀ : Start w app id init first) (eq : gateCount s stmt = 1) :
+    Nonempty (OneGate inv extra cache) := by
+  have l := inv.mainCount.trans eq
+  have r := inv.keyCount.trans eq
+  have late := st.late
+  have loc := st.handoff
+  have fin := st.finish
+  rw [eq] at late loc fin
+  have z : stackPower 1 = 0 := by decide
+  have shift : afterRotation s.kind 1 = switchOffset s.kind 1 0 := by
+    rw [afterRotation,z]
+  rw [shift] at loc fin
+  obtain ⟨early⟩ := v.early.single init₀ st.main.head l st.begin
+  obtain ⟨endp⟩ := LastChecks.summary v.late init₀ st.main.tail late l z
+  obtain ⟨key⟩ := v.keyEarly.single init₀ st.key.head r loc
+  obtain ⟨checks⟩ := v.keyLate.rows init₀ st.key.tail r fin
+  exact ⟨eq,early,endp,key,checks⟩
+
+theorem Stamps.many (st : Stamps inv cache) (v : ComputedPhases inv extra)
+    (init₀ : Start w app id init first) (eq : gateCount s stmt = batch.gates)
+    (len : stackPower (gateCount s stmt) = batch.bits) :
+    Nonempty (ManyGates inv extra cache batch) := by
+  have l := inv.mainCount.trans eq
+  have r := inv.keyCount.trans eq
+  have late := st.late
+  have loc := st.handoff
+  have fin := st.finish
+  have big := batch.multiple
+  have times : trialsFor (gateCount s stmt) = 6 := by
+    rw [trialsFor,ite_eq_right (by rw [eq,Batch.gates];omega)]
+  have shift : afterRotation s.kind (gateCount s stmt) =
+      switchOffset s.kind batch.gates batch.bits := by
+    rw [afterRotation,len,eq]
+  rw [times] at late fin
+  rw [shift] at loc fin
+  obtain ⟨early⟩ := v.early.many init₀ st.main.head l big st.begin
+  obtain ⟨endp⟩ := LastChecks.summary v.late init₀ st.main.tail late l
+    ((congrArg stackPower eq.symm).trans len)
+  obtain ⟨key⟩ := v.keyEarly.many init₀ st.key.head r big loc
+  obtain ⟨checks⟩ := v.keyLate.rows init₀ st.key.tail r fin
+  exact ⟨eq,len,early,endp,key,checks⟩
+
+theorem OneGate.cuts (v : OneGate inv extra cache)
+    (init₀ : Start w app id init first) (con : Connected h.joint pair) :
+    Cuts h pair v.main.words v.key.requests v.late.inputs (flatten v.extracts.blocks) :=
+  con.cuts init₀ ⟨v.main.main,v.key.names,v.late.names,v.extracts.names,
+    h.jobs.main.length,h.jobs.key.length⟩
+
+theorem ManyGates.cuts (v : ManyGates inv extra cache batch)
+    (init₀ : Start w app id init first) (con : Connected h.joint pair) :
+    Cuts h pair v.main.words v.key.requests v.late.inputs (flatten v.extracts.blocks) :=
+  con.cuts init₀ ⟨v.main.main,v.key.names,v.late.names,v.extracts.names,
+    h.jobs.main.length,h.jobs.key.length⟩
+
+theorem FullSchedule.scripts (h : FullSchedule inv prof cache extra)
+    (init₀ : Start w app id init first) (pos : 0 < gateCount s stmt) (free : ¬ Collision cache)
+    (log : Logged w cache last.inputs) (safe : Covered w last.inputs) :
+    Nonempty (OneGate inv extra cache) ∨ ∃ batch, Nonempty (ManyGates inv extra cache batch) := by
+  have st := h.stamps init₀ free log safe
+  by_cases single : gateCount s stmt = 1
+  · exact .inl (st.one h.checks init₀ single)
+  have eq : gateCount s stmt = (gateCount s stmt - 1)+1 := by omega
+  obtain ⟨b,pred,bits⟩ := HayateRustScript.batch_exists
+    (show 1 ≤ gateCount s stmt - 1 by omega) (by rw [← eq];exact h.joint.small)
+  rw [← eq] at bits
+  exact .inr ⟨b,st.many h.checks init₀ (by rw [Batch.gates,pred,← eq]) bits.symm⟩
+
+#print axioms PrefixChecks.summary
+#print axioms LastChecks.summary
+#print axioms Stamps.one
+#print axioms Stamps.many
+#print axioms OneGate.cuts
+#print axioms ManyGates.cuts
+#print axioms FullSchedule.scripts
+end
+end RustMachine

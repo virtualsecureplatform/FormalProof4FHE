@@ -1,0 +1,236 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateDeferredStages (Valid column forTable stages)
+open HayateDeferredParser (dimension)
+open HayateRustCertificate (FromOpening)
+open HayateDeferredTop (logical)
+open HayateDeferredWeights (pair)
+open HayateMatrix (Point)
+open curves (MVec Matches)
+variable {n : Nat} {packed : PolyQuery} {ev : MVec} {pt : Point n}
+def pairCast (q : curves.MatrixPair Raw) : support.MatrixPair Raw :=
+  ⟨⟨q.zero.width,q.zero.values⟩,⟨q.one.width,q.one.values⟩⟩
+
+theorem same_pairs (eq : packedQuery (α := α) packed = curvePoint ev) :
+    packed.val = ev.val.map pairCast := by
+  apply array_injective (pair_inj (α := α))
+  unfold packedQuery curvePoint arrayVec arrayOf at *
+  rw [List.map_map]
+  exact eq
+
+theorem encoded_element {m : curves.Matrix Raw} {a : curves.Square}
+    (h : curves.Encoded m a) (r c : Fin 8) :
+    baseValue (support.coefficients ⟨m.width,m.values⟩ ⟨8*r.val+c.val,by omega⟩) = a r c := by
+  have len : m.values.val.length = 64 := by
+    have z := congrArg List.length h.2
+    rwa [List.length_map,curves.packed_rows,List.length_ofFn] at z
+  have lt : r.val*8+c.val < m.values.val.length := by omega
+  unfold support.coefficients
+  simp only [Nat.mul_comm 8 r.val,List.getElem?_eq_getElem lt,Option.getD_some]
+  exact curves.cell (vs := m.values.deref) h.2 (List.getElem?_eq_getElem lt)
+
+theorem packed_pair_at {i : Nat} {a : curves.MatrixPair Raw} {d : curves.Pair}
+    (eq : packed.val[i]? = some (pairCast a)) (h : curves.EncodedPair a d) :
+    HayateDeferredWeights.pair (question packed) i = d := by
+  funext bit row col
+  simp only [HayateDeferredWeights.pair,question,support.vecMap,Vec.deref,
+    List.getElem?_map,eq,Option.map_some,Option.getD_some]
+  cases bit
+  · exact encoded_element h.1 row col
+  · exact encoded_element h.2 row col
+
+theorem matched_point (i : Nat) {ds : List (curves.MatrixPair Raw)}
+    (eq : packed.val.drop i = ds.map pairCast) (h : Matches ds pt) :
+    HayateDeferredWeights.point (question packed) n i = pt := by
+  induction pt generalizing i ds with
+  | nil => rfl
+  | cons p ps ih =>
+    cases h with
+    | cons head tail =>
+      have src := congrArg List.head? eq
+      rw [List.head?_drop,List.map_cons,List.head?_cons] at src
+      have later := congrArg List.tail eq
+      rw [List.tail_drop,List.map_cons,List.tail_cons] at later
+      rw [HayateDeferredWeights.point,packed_pair_at src head,ih (i+1) later tail]
+
+theorem issued_point (eq : packedQuery (α := α) packed = curvePoint ev)
+    (h : Matches ev.val pt) :
+    HayateDeferredWeights.point (question packed) n 0 = pt :=
+  matched_point _ (same_pairs eq) h
+
+theorem copied_point {dst : PolyQuery} (copy : CopiedQuery b packed dst) (n i : Nat) :
+    HayateDeferredWeights.point (question dst) n i =
+    HayateDeferredWeights.point (question packed) n i := by
+  induction n generalizing i with
+  | zero => rfl
+  | succ n ih =>
+    rw [HayateDeferredWeights.point,HayateDeferredWeights.point,copied_pair_value copy,ih]
+open HayateRustLanes (Served)
+variable {index rowIndex sample tableIndex : Nat} {columnRows : Answers} {cell : Vec Raw}
+
+theorem StageAt.index_eq (stage : StageAt b data tops index claim)
+    {slot : Slot (support.registered data plan b tops)} (si : slot.val = index)
+    {j : Pos _ slot} (found : (support.numbers claim.table_indices)[j.val]? = some tableIndex) :
+    HayateDeferredStages.index _ slot j = tableIndex := by
+  let us := support.registered data plan b tops
+  have eq := support.data_tables (a := data) (p := plan) (lift := b)
+    (original := support.valuesList tops.deref) slot (si.symm ▸ stage.original)
+  have got := List.getElem?_eq_getElem (l := HayateDeferredStages.tables us slot) j.isLt
+  have take := congrArg (fun xs => xs[j.val]?) eq
+  have loan := congrArg (Option.map Fin.val) (got.symm.trans take)
+  rw [List.getElem?_map,Option.map_map] at loan
+  unfold support.numbers at found
+  rw [List.getElem?_map] at found
+  exact Option.some.inj (loan.trans found)
+
+theorem StageAt.point_eq (stage : StageAt b data tops index claim)
+    {slot : Slot (support.registered data plan b tops)} (si : slot.val = index)
+    {j : Fin (HayateDeferredStages.queries (support.registered data plan b tops) slot).val.length}
+    (asked : claim.queries.val[j.val]? = some packed)
+    (learned : HayateDeferredWeights.point (question packed) n 0 = pt) :
+    HayateDeferredWeights.point (HayateDeferredStages.queries (support.registered data plan b tops) slot).val[j.val] n 0 = pt := by
+  have read := support.prompts_at (a := data) (p := plan) (b := b)
+    (tops := tops) (s := slot) (qs := stage.queries) (by rw [si];exact stage.read)
+  have valid : j.val < stage.queries.val.length := by
+    exact j.isLt.trans_eq ((congrArg List.length read).trans (List.length_map _))
+  have taken := List.getElem?_eq_getElem (l := stage.queries.val) valid
+  have copy := support.forall_at stage.copied j.val asked taken
+  have e := List.getElem?_eq_getElem (l := (HayateDeferredStages.queries (support.registered data plan b tops) slot).val) j.isLt
+  have eq : (HayateDeferredStages.queries (support.registered data plan b tops) slot).val[j.val] = question stage.queries.val[j.val] := by
+    apply Option.some.inj
+    exact e.symm.trans ((congrArg (fun xs => xs[j.val]?) read).trans
+      (by rw [List.getElem?_map,taken,Option.map_some]))
+  rw [eq,copied_point copy,learned]
+
+theorem StageAt.lanes (stage : StageAt b data tops index claim)
+    (ok : Valid (support.registered data plan b tops) b)
+    (which : (support.numbers claim.table_indices)[rowIndex]? = some tableIndex)
+    (asked : claim.queries.val[sample]? = some packed)
+    (learned : HayateDeferredWeights.point (question packed) n 0 = pt)
+    (atCol : claim.values_per_table.val[rowIndex]? = some columnRows)
+    (atValue : columnRows.val[sample]? = some cell) :
+    Served _ ok claim.ntt_poly_size.isSome tableIndex pt (field (support.words cell.deref)) := by
+  obtain ⟨v,⟨_,s,j,k,si,ji,ki,data⟩,eq⟩ := stage.response atCol atValue plan
+  have flag : (ntt _ s).isSome = claim.ntt_poly_size.isSome := by
+    have e : ntt _ s = claim.ntt_poly_size.map support.usizeWord :=
+      support.ntt_read (si.symm ▸ stage.original)
+    rw [e]; cases claim.ntt_poly_size <;> rfl
+  subst rowIndex sample
+  exact HayateRustLanes.serve ok s j k (stage.index_eq si which) flag
+    (stage.point_eq si asked learned) (data.trans eq)
+
+#print axioms same_pairs
+#print axioms encoded_element
+#print axioms packed_pair_at
+#print axioms matched_point
+#print axioms issued_point
+#print axioms copied_point
+#print axioms StageAt.index_eq
+#print axioms StageAt.point_eq
+#print axioms StageAt.lanes
+end
+end RustMachine

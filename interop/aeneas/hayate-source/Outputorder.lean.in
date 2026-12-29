@@ -1,0 +1,143 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks PublicStatement GeneralPbsStatement Statement)
+open wiring.Concrete (goldCopy raw)
+open Aeneas.Std.core.result.Result (Ok)
+open RustPack (arrayVec arrayOf residue residue_inj vec_injective array_injective)
+open Aeneas.Std.ControlFlow
+variable {t : WireStatement} {g : WireGeneral} {u : OwnedStatement}
+    {data : Slice Goldilocks} {mask : Vec Goldilocks} {src : Vec Goldilocks}
+abbrev Columns := Vec (Vec Goldilocks) × Vec Goldilocks
+
+def columnStep {A : Type} (left : A → Vec Goldilocks) (right : A → Goldilocks)
+    (iter : Vec A) (m : Vec (Vec Goldilocks)) (b : Vec Goldilocks) :
+    Result (ControlFlow (Vec A × Columns) Columns) := do
+  let (x, tail) ← alloc.vec.into_iter.IteratorIntoIter.next iter
+  match x with
+  | none => ok (done (m,b))
+  | some a =>
+    let masks ← m.push (left a)
+    let bodies ← b.push (right a)
+    ok (cont (tail,masks,bodies))
+
+theorem columns_exact {A : Type} (left : A → Vec Goldilocks) (right : A → Goldilocks)
+    {xs : Vec A} {m : Vec (Vec Goldilocks)} {b : Vec Goldilocks} {out : Columns}
+    (h : loop (fun (v,u,w) => columnStep left right v u w) (xs,m,b) = ok out) :
+    out.1.val = m.val ++ xs.val.map left ∧ out.2.val = b.val ++ xs.val.map right := by
+  induction len : xs.val.length using Nat.strong_induction_on generalizing xs m b with
+  | ind n ih =>
+    rw [loop.eq_1] at h
+    rcases xs with ⟨xs,size⟩
+    cases xs with
+    | nil =>
+      change ok (m,b) = ok out at h
+      rw [← Result.ok.inj h,List.map_nil,List.map_nil,List.append_nil,List.append_nil]
+      exact ⟨rfl,rfl⟩
+    | cons a xs =>
+      let rest : Vec A := ⟨xs,by simp only [List.length_cons] at size;omega⟩
+      have body : columnStep left right ⟨a :: xs,size⟩ m b = (do
+          let masks ← m.push (left a)
+          let bodies ← b.push (right a)
+          ok (cont (rest,masks,bodies))) := rfl
+      dsimp only at h
+      rw [body] at h
+      cases put : m.push (left a) with
+      | fail | div => rw [put] at h;contradiction
+      | ok u =>
+        rw [put,bind_tc_ok] at h
+        cases add : b.push (right a) with
+        | fail | div => rw [add] at h;contradiction
+        | ok v =>
+          rw [add,bind_tc_ok] at h
+          have shorter : xs.length < n := by change xs.length + 1 = n at len;omega
+          obtain ⟨l,r⟩ := ih xs.length shorter (xs := rest) h rfl
+          rw [l,r,pushed put,pushed add,List.append_assoc,List.append_assoc]
+          exact ⟨rfl,rfl⟩
+theorem batch_columns {xs : Vec OwnedStatement} {out : Columns}
+    (h : wiring.batch_outputs xs = ok out) :
+    out.1.val = xs.val.map PublicStatement.output_a ∧
+    out.2.val = xs.val.map PublicStatement.output_b := by
+  let m := Vec.with_capacity (Vec Goldilocks) xs.len
+  let b := Vec.with_capacity Goldilocks xs.len
+  change wiring.batch_outputs_loop xs m b = ok out at h
+  have step : wiring.batch_outputs_loop.body (F := Goldilocks) =
+      columnStep PublicStatement.output_a PublicStatement.output_b := by
+    funext v a e
+    rcases v with ⟨xs,bound⟩
+    cases xs <;> rfl
+  unfold wiring.batch_outputs_loop at h
+  rw [step] at h
+  exact columns_exact PublicStatement.output_a PublicStatement.output_b (xs := xs)
+    (m := m) (b := b) h
+
+theorem prefix_columns {xs : Vec WireGeneral} {out : Columns}
+    (h : wiring.prefix_outputs xs = ok out) :
+    out.1.val = xs.val.map GeneralPbsStatement.output_a ∧
+    out.2.val = xs.val.map GeneralPbsStatement.output_b := by
+  let m := Vec.with_capacity (Vec Goldilocks) xs.len
+  let b := Vec.with_capacity Goldilocks xs.len
+  change wiring.prefix_outputs_loop xs m b = ok out at h
+  have step : wiring.prefix_outputs_loop.body (F := Goldilocks) =
+      columnStep GeneralPbsStatement.output_a GeneralPbsStatement.output_b := by
+    funext v a e
+    rcases v with ⟨xs,bound⟩
+    cases xs <;> rfl
+  unfold wiring.prefix_outputs_loop at h
+  rw [step] at h
+  exact columns_exact GeneralPbsStatement.output_a GeneralPbsStatement.output_b (xs := xs)
+    (m := m) (b := b) h
+
+#print axioms columns_exact
+#print axioms batch_columns
+#print axioms prefix_columns
+end
+end RustMachine

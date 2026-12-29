@@ -1,0 +1,243 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+open HayateByteDomain (D left)
+open HayateRetries (Break)
+open HayateScheduleCheck (plan)
+variable {m : Nat} {compiled : Bool} {ds : List (D m)} {rates : List Draw}
+  {main key : List Bool}
+
+theorem match_addresses (h : List.Forall₂ matchesDraw rates (ds.map (left m))) :
+    List.Forall₂ (fun d x => matchesDraw d (left m x)) rates ds := by
+  induction ds generalizing rates with
+  | nil => cases h;exact .nil
+  | cons a ds ih =>
+    rw [List.map_cons] at h
+    cases h with
+    | cons ha h => exact .cons ha (ih h)
+
+structure MeteredExecution (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last
+    cfg bundle globals s setup stmt obj) (extra : Rules α S) (prof : Profile)
+    (cache : Cache) (ds : List (D m)) where
+  phases : FullSchedule inv prof cache extra
+  history : ds.map (left m) = effective last.inputs
+  paid : List.Forall₂ (fun d x => matchesDraw d (left m x))
+    (plan prof (hasPrefix s.kind) (gateCount s stmt)) ds
+  ordered : HayateChronology.Seen cache (ds.map (left m))
+  length : ds.length = last.live.draws
+  covered : Covered w last.inputs
+
+def PublicAllowance (prof : Profile) (k : Entry) (n : Nat) (main key : List Bool) :=
+  (plan prof (hasPrefix k) n).length ≤ main.length + key.length
+
+theorem CompleteRun.metered (h : CompleteRun extra inv) (incl : Includes extra protocolFx)
+    (start : Start w app id init first)
+    (profile : OpeningProfile prof cfg bundle setup) (range : InRange s stmt)
+    (verified : Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle
+      globals s setup stmt obj inner)
+    (result : JointResult inv prof app init m)
+    (fit : Within m last.inputs)
+    (allow : PublicAllowance prof s.kind (gateCount s stmt) main key)
+    (regular : ¬ HayateRustSegments.Marked w main key (HayateCalls.tape (program m p) w (begin app id init) last.clock))
+    (free : ¬ Collision (RustCommands.cache m p w app id init last.clock)) :
+    Nonempty (MeteredExecution inv extra prof (RustCommands.cache m p w app id init last.clock)
+      (HayateCalls.tape (program m p) w (begin app id init) last.clock)) := by
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  obtain ⟨names,outcome⟩ := result
+  have log := verified.logged fit
+  obtain ⟨phases⟩ := h.phases incl
+  have scheduled := phases.budget start profile range log
+    (HayateRustPairs.of_marked names le_rfl regular) allow
+  have bound : ds.length ≤ main.length + key.length := by
+    rw [← List.length_map (f := left m),names,← scheduled.length_eq]
+    exact allow
+  rcases outcome with bad | collision | witness
+  · exact False.elim (regular (bad.charge bound))
+  · exact False.elim (free collision)
+  obtain ⟨joint⟩ := witness
+  obtain ⟨receipts⟩ := joint.lookups start free log
+  obtain ⟨length,order⟩ := verified.ordered fit free
+  rw [← names,List.length_map] at length
+  rw [← names] at order scheduled
+  exact ⟨⟨⟨phases,joint,receipts⟩,names,match_addresses scheduled,order,length,
+    m,ds,main,key,names,bound,regular⟩⟩
+def WithinPlan (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last
+    cfg bundle globals s setup stmt obj) (extra : Rules α S) (prof : Profile)
+    (app : Slice U8) (init : S) (m : Nat) :=
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  let cache := RustCommands.cache m p w app id init last.clock
+  ∀ main key, PublicAllowance prof s.kind (gateCount s stmt) main key →
+    HayateRustSegments.Marked w main key ds ∨ Collision cache ∨ Nonempty (MeteredExecution inv extra prof cache ds)
+
+theorem source_metered (incl : Includes extra protocolFx)
+    (start : Start w app id init first)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (input : API s bundle setup stmt obj c)
+    (run : Run library (source cfg bundle w globals) (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      (.body (rootId s compiled)) c first last)
+    (fit : Within m last.inputs) :
+    ∃ (inner : C α) (h : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+        bundle globals s setup stmt obj),
+      Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧ CompleteRun extra h ∧ WithinPlan h extra prof app init m := by
+  obtain ⟨inner,h,verified,details,result⟩ :=
+    source_detailed (compiled := compiled) start profile range input run fit
+  refine ⟨inner,h,verified,details,?_⟩
+  intro main key allow
+  apply or_iff_not_imp_left.mpr
+  intro regular
+  apply or_iff_not_imp_left.mpr
+  exact details.metered incl start profile.toOpeningProfile range verified result fit allow regular
+/-- The proof parser may be partial, nondeterministic or unrelated to the prover.
+The caller supplies the source execution, including the checked primitive adapters. -/
+theorem compiled_metered {B : Type} {parse : B → Proof α s → Prop} {bytes : B}
+    (start : Start w app id init first)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (accept : ∃ c obj, parse bytes obj ∧ API s bundle setup stmt obj c ∧
+      Run library (source cfg bundle w globals)
+        (enhanced protocolFx ctx (lookupWire (endWire codec)) id p w)
+        (.body s.compiled) c first last) :
+    ∃ (obj : Proof α s) (inner : C α) (h : Invoked ctx (lookupWire (endWire codec)) id p w first last
+        cfg bundle globals s setup stmt obj),
+      parse bytes obj ∧
+      Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧ CompleteRun protocolFx h ∧
+      WithinPlan h protocolFx prof app init (widthOf last.inputs) := by
+  obtain ⟨c,obj,parsed,input,run⟩ := accept
+  obtain ⟨inner,h,v,details,out⟩ := source_metered (compiled := true) (Includes.same protocolFx)
+    start profile range input run (within_width _)
+  exact ⟨obj,inner,h,parsed,v,details,out⟩
+
+#print axioms match_addresses
+#print axioms CompleteRun.metered
+#print axioms source_metered
+#print axioms compiled_metered
+end
+end RustMachine

@@ -1,0 +1,143 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks Config Plan)
+open wiring.Concrete (raw cipher operands)
+open WhirMultiProof (Raw baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSchedule (branch)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateLocations (coordinate)
+open HayateGate (Round)
+variable {a₀ a₁ a₂ result₀ : U128} {u v₀ : Goldilocks} {j : Usize}
+  {n₀ : Usize} {vs : Vec Goldilocks} {lut : Slice Goldilocks} {plan : Plan}
+
+open HayateExtract
+open wiring.Concrete (Built build_loop)
+open Aeneas.Std.core.result.Result (Err)
+open HayateRadix (F)
+open HayateStatementWords (Inputs value)
+open NativePublic (switchScalar initialRotation initialAccumulator frontend)
+structure PlansAt (cfg : Config) (ts : Slice WireGeneral)
+    (plans : Vec Plan) (accs : Vec (Vec Goldilocks)) (n : Nat) : Prop where
+  count : plans.val.length = n
+  rows : accs.val.length = n
+  each : ∀ i, i < n → ∃ t p a, ts.val[i]? = some t ∧
+    plans.val[i]? = some p ∧ accs.val[i]? = some a ∧
+    wiring.public_inputs_general cfg t = ok (Ok (p,a))
+
+variable {ts : Slice WireGeneral} {plans ps : Vec Plan}
+  {accs ac : Vec (Vec Goldilocks)}
+
+theorem prefix_loop {k : Usize}
+    (le : k.val ≤ ts.val.length) (inv : PlansAt cfg ts ps ac k.val)
+    (pass : wiring.prefix_inputs_loop cfg ts ps ac k = ok (Ok (plans,accs))) :
+    PlansAt cfg ts plans accs ts.val.length := by
+  induction hh : ts.val.length - k.val using Nat.strong_induction_on generalizing k ps ac with
+  | ind n ih =>
+    unfold wiring.prefix_inputs_loop at pass
+    rw [loop.eq_1] at pass
+    dsimp only at pass
+    cases h : wiring.prefix_inputs_loop.body cfg ts ps ac k with
+    | fail | div => rw [h] at pass; contradiction
+    | ok a =>
+      rw [h] at pass
+      unfold wiring.prefix_inputs_loop.body at h
+      dsimp only at h
+      split at h
+      next lt =>
+        change k.val < ts.val.length at lt
+        obtain ⟨t,ht,h⟩ := advance h
+        obtain ⟨r,hr,h⟩ := advance h
+        cases r with
+        | Err e =>
+          change ok (done (Err e)) = _ at h
+          obtain rfl := Result.ok.inj h
+          cases Result.ok.inj (show ok (Err e) = ok (Ok (plans,accs)) from pass)
+        | Ok pair =>
+          obtain ⟨p,u⟩ := pair
+          simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at h
+          obtain ⟨ps',hp,h⟩ := advance h
+          obtain ⟨ac',ha,h⟩ := advance h
+          obtain ⟨l,hl,h⟩ := advance h
+          obtain rfl := Result.ok.inj h
+          have inc := increment hl
+          apply ih (ts.val.length - l.val) (by omega) (k := l) (ps := ps') (ac := ac')
+            (by omega) _ pass rfl
+          have cnt := inv.count
+          have rows := inv.rows
+          refine ⟨by simp [pushed hp,cnt,inc],by simp [pushed ha,rows,inc],?_⟩
+          intro i hi
+          rw [pushed hp,pushed ha]
+          rcases Nat.lt_or_ge i k.val with before | after
+          · rw [List.getElem?_append_left (by omega),List.getElem?_append_left (by omega)]
+            exact inv.each i before
+          · have pos : i = k.val := by omega
+            rw [pos,List.getElem?_append_right (by omega),List.getElem?_append_right (by omega),
+              cnt,rows,Nat.sub_self]
+            exact ⟨t,p,u,indexed ht,rfl,rfl,hr⟩
+      next ge =>
+        change ¬ k.val < ts.val.length at ge
+        obtain rfl := Result.ok.inj h
+        change ok (Ok (ps,ac)) = ok (Ok (plans,accs)) at pass
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (core.result.Result.Ok.inj (Result.ok.inj pass))
+        rw [← Nat.le_antisymm le (Nat.le_of_not_lt ge)]
+        exact inv
+theorem prefix_plans
+    (pass : wiring.prefix_inputs cfg ts = ok (Ok (plans,accs))) :
+    PlansAt cfg ts plans accs ts.val.length := by
+  exact prefix_loop (k := 0#usize) (ps := Vec.new _) (ac := Vec.new _)
+    (by simp) ⟨rfl,rfl,by intro i hi;change i < 0 at hi;omega⟩ pass
+
+#print axioms prefix_loop
+#print axioms prefix_plans
+end
+end RustMachine
