@@ -492,7 +492,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafExecution",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafWords",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafSites",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafTests"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafTests",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardTransfer",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardFrames",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardControl"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
