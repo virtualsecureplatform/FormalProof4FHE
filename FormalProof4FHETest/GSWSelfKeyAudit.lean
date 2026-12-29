@@ -3214,6 +3214,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGroupUnionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGroupUnionWeights
 import FormalProof4FHE.LWE.GSWOneCircularGroupOmissionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGroupOmissionTrace
+import FormalProof4FHE.LWE.GSWOneCircularPairSyndromeColumns
+import FormalProof4FHE.LWE.GSWOneCircularPairSyndromeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23236,6 +23238,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.two
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.eligible
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.involution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.choose_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.alternate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.matches_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.at_true
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.related_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.at_independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.independent_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.control
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSyndrome.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

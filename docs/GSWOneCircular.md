@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Linear equations with a binary hint and a column selector](#linear-equations-with-a-binary-hint-and-a-column-selector)
+gives a linear hint game equivalent to the full
+stored key comparison for the compiled tests.
+
 [Adaptive records missing a complete set of selected positions](#adaptive-records-missing-a-complete-set-of-selected-positions)
 allows a different missing set at each nonzero
 record, without a circuit for finding it.
@@ -21410,6 +21414,48 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Linear equations with a binary hint and a column selector
+
+[PairSyndrome.full_iff](../FormalProof4FHE/LWE/GSWOneCircularPairSyndromeSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux and applies to
+every polynomial degree. It retains the existing fresh interval
+key, including its public rows. It gives a comparison in which
+all the modular equations are affine and the hint is linear
+over the binary field.
+
+Take d = FreeSet.aux k, w = width (FreeSet.index k),
+b = w − floor(w/3), and g = 2^(b−1) modulo 2^w.
+Draw independent uniform secret bits s at the vertices and
+independent uniform bits t at the unordered pairs. At each
+pair {i,j}, sample two independent uniform masks with their
+own independent narrow errors. Add the following offsets
+to their ordinary noisy inner products with s.
+
+* Slot zero adds g(tᵢⱼ − sᵢ − sⱼ).
+* Slot one adds g(1 − tᵢⱼ − sᵢ − sⱼ).
+
+The hint is either hᵢⱼ = tᵢⱼ XOR sᵢ XOR sⱼ at every pair
+or a fresh independent uniform string. In both experiments
+the hint alone is uniform even at fixed s. Use hᵢⱼ to select
+slot zero or one at that pair. A table test sees the selected
+mask and response for each pair.
+
+[The finite identities](../FormalProof4FHE/LWE/GSWOneCircularPairSyndromeColumns.lean)
+preserve the exact error sampler by exchanging columns.
+With the true hint the chosen offset is
+g((sᵢ XOR sⱼ) − sᵢ − sⱼ) = −2^b sᵢsⱼ.
+With the independent hint the chosen offsets use fresh
+uniform bits in place of the XORs. At fixed bits these
+are public translations of an ordinary table. Theorem
+baseline proves the independent branch close to uniform
+from the stated binary LWE assumption.
+
+Theorem compiled gives the equivalence for each stored
+observer. Theorem private_iff gives the corresponding
+equivalence for all efficient tests of the selected table.
+Proving indistinguishability when the hint is correlated
+with the slot offsets remains an additional obligation.
 
 ### Adaptive records missing a complete set of selected positions
 

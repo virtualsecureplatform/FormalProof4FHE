@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Linear equations with a binary hint and a column selector](GSWOneCircular.md#linear-equations-with-a-binary-hint-and-a-column-selector)
+reduces the full interval game to selecting
+one noisy linear equation per pair by a binary hint.
+
 [Adaptive records missing a complete set of selected positions](GSWOneCircular.md#adaptive-records-missing-a-complete-set-of-selected-positions)
 derives security under an adaptive record condition
 on the high response pairs of the fresh interval key.
