@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Approximating four random phases after arbitrary deletions](#approximating-four-random-phases-after-arbitrary-deletions)
+bounds the correlations left after replacing
+selected fourth roots of unity by small complex numbers.
+
 [Letting the masks choose the unused vertices](#letting-the-masks-choose-the-unused-vertices)
 allows the omitted block to depend on masks
 and responses, charging only the different choices on accepting inputs.
@@ -21554,6 +21558,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Approximating four random phases after arbitrary deletions
+
+[PhaseClipping.erase](../FormalProof4FHE/LWE/GSWOneCircularPhaseClippingTests.lean)
+starts with N independent uniform fourth roots of unity.
+Fix a family of L complex test vectors with entries of
+modulus at most two. Choose a positive integer D.
+After observing the entire draw one may set any entries
+to zero. For the resulting vector v there exists b with
+
+    |bᵢ| ≤ √2 / 4,
+    D |Eᵢ (vᵢ − bᵢ) conj(uᵢ)| ≤ 14
+
+for every test u. Theorem failure bounds the probability
+that the simultaneous guarantee for all deletions fails by
+
+    2 (4L)^(D²) exp(−N / (14400 D²)).
+
+[The real approximation](../FormalProof4FHE/LWE/GSWOneCircularPhaseClippingBound.lean)
+clips two real coordinates separately after scaling by four.
+If any test has excessive error, add its signed vector to
+the current sum. A quadratic potential witnesses progress.
+After D² such steps one fixed sum must have excessive
+correlation with the selected phases.
+
+[The finite concentration estimate](../FormalProof4FHE/LWE/GSWOneCircularPhaseClippingRotation.lean)
+bounds this event using the pointwise maximum over
+deletions for that sum. The expected maximum for each
+scaled coordinate is the absolute value of its coefficient.
+This gives the estimate even for deletions that use every
+phase. The result is a finite analytic step toward improving
+the sampling bound for adaptive readers. It does not yet
+strengthen the security theorem.
 
 ### Letting the masks choose the unused vertices
 

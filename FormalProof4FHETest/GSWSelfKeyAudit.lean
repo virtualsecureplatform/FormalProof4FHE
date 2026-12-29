@@ -3293,6 +3293,9 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockExpansionBound
 import FormalProof4FHE.LWE.GSWOneCircularBlockExpansionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskBlocksPieces
 import FormalProof4FHE.LWE.GSWOneCircularMaskBlocksSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPhaseClippingBound
+import FormalProof4FHE.LWE.GSWOneCircularPhaseClippingRotation
+import FormalProof4FHE.LWE.GSWOneCircularPhaseClippingTests
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23997,6 +24000,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.together
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.guard
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.by_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.normal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.floor_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.length_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.witness
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.accumulate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.exponential
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.phase_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.cap_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.component
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.cap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.dominates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.flag_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.union_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.failure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.resolve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.radius_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.radius_lt
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.cross_symm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.cross_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.erase
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

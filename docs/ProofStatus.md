@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Approximating four random phases after arbitrary deletions](GSWOneCircular.md#approximating-four-random-phases-after-arbitrary-deletions)
+gives a finite approximation estimate for four
+independent phase choices at each position.
+
 [Letting the masks choose the unused vertices](GSWOneCircular.md#letting-the-masks-choose-the-unused-vertices)
 allows mask-dependent unused blocks
 at polynomial average cost.
