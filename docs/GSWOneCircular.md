@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Packing many pair equations in one wide response](#packing-many-pair-equations-in-one-wide-response)
+bounds every digit carry, proves joint uniformity of
+selected slots and charges zero gates for extracting them.
+
 [Keeping low residues in a subset of the columns](#keeping-low-residues-in-a-subset-of-the-columns)
 permits arbitrary changes outside a designated set of
 r(d+1)+2e columns in the split game.
@@ -21101,6 +21105,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Packing many pair equations in one wide response
+
+[WordPacking.encoded](../FormalProof4FHE/LWE/GSWOneCircularWordPackingTranscript.lean)
+works with any radix P and wide modulus Q divisible by Pᴸ.
+Choose distinct slots, each a wide column and an index
+from 0 to L−1 within the column. From a wide mask and
+response, keep digit j by dividing the canonical
+representative by Pʲ and taking the residue modulo P.
+
+Suppose a wide response has the form sᵀA + f + t
+modulo Q, for a d-bit secret s, an error of absolute
+value at most E, and any word t. The selected response
+digits are exactly the inner products against the
+corresponding mask digits plus the selected digits
+of t and errors of absolute value at most d+E+2.
+[The carry proof](../FormalProof4FHE/LWE/GSWOneCircularWordPackingCarry.lean)
+works simultaneously for all selected slots. It
+requires no independence for the resulting errors.
+
+[Uniform words](../FormalProof4FHE/LWE/GSWOneCircularWordPackingUniform.lean)
+yield independent uniform selections, including slots
+from the same word, by a finite bijection with a free
+high word. Theorem `slice_uniform` applies this to a
+complete batch. At power-of-two radix, `cost` selects
+the corresponding wires with no additional gates.
 
 ### Keeping low residues in a subset of the columns
 

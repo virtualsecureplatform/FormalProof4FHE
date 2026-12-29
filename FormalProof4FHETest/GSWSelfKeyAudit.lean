@@ -3045,6 +3045,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetComparison
 import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetExtension
 import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetTransform
+import FormalProof4FHE.LWE.GSWOneCircularWordPackingCarry
+import FormalProof4FHE.LWE.GSWOneCircularWordPackingTranscript
+import FormalProof4FHE.LWE.GSWOneCircularWordPackingUniform
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21404,6 +21407,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.mask_mean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.table_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.natCast
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.plus
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.small_nat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.masks_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.slice_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.encoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.position
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.pick_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.quotient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.read_number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.unpack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.bijective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.digits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.masks_uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
