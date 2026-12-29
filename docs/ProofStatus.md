@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One conditioned bit on the smaller triangular table](GSWOneCircular.md#one-conditioned-bit-on-the-smaller-triangular-table)
+reduces arbitrary polynomial observers of the full
+key to two genuine tables differing in one secret bit.
+
 [Conditioning the fresh key on one binary coordinate](GSWOneCircular.md#conditioning-the-fresh-key-on-one-binary-coordinate)
 equates the goal with indistinguishability after
 fixing a single secret coordinate to zero or one.

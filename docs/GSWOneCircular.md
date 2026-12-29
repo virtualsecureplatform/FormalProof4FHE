@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One conditioned bit on the smaller triangular table](#one-conditioned-bit-on-the-smaller-triangular-table)
+moves the one-coordinate comparison to a table
+with a single equation for each unordered pair.
+
 [Conditioning the fresh key on one binary coordinate](#conditioning-the-fresh-key-on-one-binary-coordinate)
 gives an equivalent two-branch game with a single
 prescribed coordinate fixed in the genuine key.
@@ -21017,6 +21021,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One conditioned bit on the smaller triangular table
+
+[TriangleBit.linear_iff](../FormalProof4FHE/LWE/GSWOneCircularTriangleBitSecurity.lean)
+uses `Hard dimension`, the ordinary native binary LWE
+hypothesis. Write κ = k+1, j = 2(⌊√k⌋+1), w = (j+1)²
+and d = 2(κ+j)+4 for sufficiently large k.
+
+Choose d binary secret bits x. In the first branch
+fix x₀ = 0 and in the second fix x₀ = 1. Sample
+the rest uniformly. For each i < h draw one uniform
+d-word mask A and one independent `narrow j` error e.
+Give the test just the table of
+
+    (A, xᵀA − 2^(w−2κ) xᵢ xₕ + e)    modulo 2ʷ.
+
+Both branches use all the quadratic terms. No public
+sample, label or auxiliary projection is given to the
+table test. The polynomial compiler reconstructs the
+stored input for the original observer, including
+all same-key public rows. Its score estimate works for
+every fixed inner x. The proof splits the full uniform
+key into x and independent exterior bits, preserving
+the [bit sign](#conditioning-the-fresh-key-on-one-binary-coordinate).
+
+Hiding this bit for every compiled original observer
+is equivalent to `Circular`. Theorem `linear` makes
+hiding it for all polynomial table tests a sufficient
+condition. The bit-hiding comparison remains open.
 
 ### Conditioning the fresh key on one binary coordinate
 

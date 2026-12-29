@@ -2982,6 +2982,7 @@ import FormalProof4FHE.LWE.GSWOneCircularUniformFlagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCappedQuestionsPaths
 import FormalProof4FHE.LWE.GSWOneCircularCappedQuestionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFirstSecretEquivalence
+import FormalProof4FHE.LWE.GSWOneCircularTriangleBitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20826,6 +20827,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstSecret.conditional_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstSecret.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstSecret.branches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.at_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.split_bias
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.conditional_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.observer_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.linear_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.linear
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
