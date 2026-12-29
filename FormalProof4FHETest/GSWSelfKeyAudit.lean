@@ -3291,6 +3291,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockRecordsChoice
 import FormalProof4FHE.LWE.GSWOneCircularBlockRecordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockExpansionBound
 import FormalProof4FHE.LWE.GSWOneCircularBlockExpansionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMaskBlocksPieces
+import FormalProof4FHE.LWE.GSWOneCircularMaskBlocksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23982,6 +23984,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.count_rate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.fits_of_split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.congruent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.used
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.count_used
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.realize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.same_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.guard
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBlocks.by_bits
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

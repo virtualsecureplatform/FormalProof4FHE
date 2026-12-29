@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Letting the masks choose the unused vertices](#letting-the-masks-choose-the-unused-vertices)
+allows the omitted block to depend on masks
+and responses, charging only the different choices on accepting inputs.
+
 [Decomposing a mask test over several variable blocks](#decomposing-a-mask-test-over-several-variable-blocks)
 allows approximate signed sums over free blocks
 with polynomial average total weight.
@@ -21550,6 +21554,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Letting the masks choose the unused vertices
+
+[MaskBlocks.by_bits](../FormalProof4FHE/LWE/GSWOneCircularMaskBlocksSecurity.lean)
+lets a polynomial reader select a block B(X,y) using
+both the masks X and the displayed responses y. Whenever
+its probability of accepting is positive, the block must
+have at least d = FreeSet.aux k vertices. Keep the masks,
+the residuals and the reference words touching the
+complement of B. Changing the remaining words must
+preserve the block and the acceptance probability.
+
+At fixed y each bit of the block must have a polynomial
+test on X. Theorem secure also allows testing equality
+with a supplied block directly. At y count the different
+blocks chosen by **any** mask with positive acceptance.
+This count must be polynomial on average over uniform y.
+The proof assumes OuterLWE.Secure FreeSet.index FreeSet.aux
+and covers the original stored key including its public rows.
+
+[The decomposition](../FormalProof4FHE/LWE/GSWOneCircularMaskBlocksPieces.lean)
+gates the acceptance by each possible block and then
+centers each part separately over masks. Stability at
+positive endpoints works in either direction because
+agreement of the retained fields is symmetric. Thus
+the component indexed by T is unchanged by H(T,s), even
+if the rule is unconstrained where acceptance is zero.
+Only blocks counted above can have nonzero components.
+The conclusion follows by BlockExpansion.split.
+The number of choices and the stability hypotheses
+are not known for arbitrary polynomial circuits.
 
 ### Decomposing a mask test over several variable blocks
 

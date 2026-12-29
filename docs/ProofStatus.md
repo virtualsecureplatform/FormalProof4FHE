@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Letting the masks choose the unused vertices](GSWOneCircular.md#letting-the-masks-choose-the-unused-vertices)
+allows mask-dependent unused blocks
+at polynomial average cost.
+
 [Decomposing a mask test over several variable blocks](GSWOneCircular.md#decomposing-a-mask-test-over-several-variable-blocks)
 allows the centered reader to split across blocks
 at polynomial average cost.
