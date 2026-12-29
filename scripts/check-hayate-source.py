@@ -255,7 +255,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUnmarked",
                     "FormalProof4FHE.HasteBoots.HayateRustLoopOrder",
                     "FormalProof4FHE.HasteBoots.HayateRustSchedules",
-                    "FormalProof4FHE.HasteBoots.HayateRustExpenses"])
+                    "FormalProof4FHE.HasteBoots.HayateRustExpenses",
+                    "FormalProof4FHE.HasteBoots.HayateRustNormalPaths"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

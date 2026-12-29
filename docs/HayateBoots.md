@@ -403,9 +403,17 @@ both XOF requests of a challenge. `Native.Source.whir_rounds` and
 point and terminal sum. The latter threads the mutable sum through
 the extracted BatchFold loop.
 
+For the lookup product tree, `Native.ExecutionFacts.tuple_draw`
+accounts for the retry loop. `Native.Source.products_top` threads the
+returned tickets through all repetitions of each request.
+`Native.ExecutionFacts.cubics` and `Native.ExecutionFacts.transition`
+show that a layer consumes its own transcript and leaves any following
+tokens untouched. `Native.Source.levels` follows the points and claims
+from the initial pair through all unmasked layers. It also covers an
+empty layer list.
+
 The definition `Native.outstanding` in `Sourcecoverage.lean.in`
-lists the remaining equations for product-tree checks
-(`top`, `levels`) and packed zero checks (`checks`, `zero`).
+lists the two remaining packed checks (`checks`, `zero`).
 The proof of `source_coverage`
 checks the case split against the full list of requirements. The
 source model still abstracts erased operands and local arithmetic

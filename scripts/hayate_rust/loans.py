@@ -60,6 +60,39 @@ def carriers(c, ty, seen=()):
     return sum(carriers(c, f, seen) for f in adt["generics"]["types"])
 
 
+def zero_observer(c, body):
+    """Check the read that produces the version test in both ZeroCheck helpers."""
+    block, = body["body"]
+    ops = [stmt["kind"] for stmt in block["statements"]]
+    require(block["terminator"]["kind"] == "Return" and len(ops) == 3 and
+            ops[0] == {"StorageLive": 0} and ops[2] == {"StorageDead": 1}, "ZeroCheck accessor")
+    dst, read = ops[1]["Assign"]
+    obj, field = read["Use"][0]["Copy"]["kind"]["Projection"]
+    base, deref = obj["kind"]["Projection"]
+    record, index = field["Field"]
+    decl = c.types[record["Adt"][0]]
+    require(local(dst) == 0 and local(base) == 1 and deref == "Deref" and
+            path(decl) == TRANSCRIPT and decl["kind"]["Struct"][index]["name"] == "atomic_zerocheck",
+            "ZeroCheck flag source")
+
+
+def zero_test(c, fn):
+    """Only the initial call to the flag accessor is specialized by the procedure table."""
+    name = {"helper39": "sample_points", "helper54": "first_challenges"}.get(fn.key)
+    if name is None:
+        return
+    first = fn.blocks[0]
+    call = first["terminator"]["kind"]["Call"]["call"]
+    assignments = [s["kind"]["Assign"] for s in first["statements"] if "Assign" in s["kind"]]
+    (dst, rhs), = assignments
+    receiver, = call["args"]
+    base, deref = rhs["Ref"]["place"]["kind"]["Projection"]
+    require(fn.full_name == "sumcheck::packed_zero::" + name and
+            c.callee(call) == API + "uses_atomic_zerocheck" and
+            local(receiver["Move"]) == local(dst) and rhs["Ref"]["kind"] == "Shared" and
+            deref == "Deref" and local(base) == 1, fn.key, "ZeroCheck schedule receiver")
+
+
 def hidden(c, table, call, allowed):
     """Follow the concrete helpers deliberately omitted from the call
     projection. A shared flag observation may only read. The packed
@@ -73,6 +106,8 @@ def hidden(c, table, call, allowed):
     body = fn["body"]["Unstructured"]
     slots = {v["index"] for v in body["locals"]["locals"] if carriers(c, v["ty"])}
     observer = allowed == API + "uses_atomic_zerocheck"
+    if observer:
+        zero_observer(c, body)
     require(0 not in slots and (slots == {1} if observer else 2 in slots),
             "unexpected transcript port", allowed)
     calls = []
@@ -186,6 +221,7 @@ class Frame:
 
     @classmethod
     def extract(cls, c, table, fn, sites):
+        zero_test(c, fn)
         slots = {v["index"]: carriers(c, v["ty"]) for v in fn.locals}
         require(all(k <= 1 for k in slots.values()), fn.key, "multiple transcript fields")
         places = {i for i, k in slots.items() if k}

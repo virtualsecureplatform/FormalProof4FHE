@@ -1,0 +1,261 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+variable {sample : Slice U8} {ind : Vec Usize} {domain count : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustMir (events)
+open Sequential (abiSlice abi_read)
+variable {task : Routine} {pending : List Routine} {svc : Services α}
+open Sequential (Reads)
+open Borrowed (Walk Change EffectsUsing)
+open SourceHashes (contexts)
+variable {mem₂ : Memory}
+local notation "lines₀" => line w id base
+open Runtime.Packets (fieldsOf)
+open HayateRustBoolean (required)
+variable {l : Line (Item α) (Point T)} {u₀ u₁ u₂ : Point T} {tokens : List Token}
+    {startLog endLog : List Token}
+variable {exit : Visit α} {label : Slice U8} {procs : Procedures α}
+    {num width : Usize}
+open curves (tauTag)
+open HayateRustFlow (Follows)
+variable {allowed : List Nat} {degree : Usize} {regs : Local (Item α)}
+open HayateRustSource.Messages (Tag format)
+open HayateRustChannel (reply)
+variable {top : Slice tuples.Pair} {coin : Sextic} {vals : List Nat} {stamp : Tag}
+    {e₁ e₂ e₃ : Visit α} {pt cur : Vec Sextic}
+open HayateRustAtFrame (Facts)
+open HayateRustFrameResults (Post ensures)
+variable {earlier laterRecords : List (Return α)} {P : Return α → Prop}
+    {post : Post (Item α) (Point T)}
+open Sequential (Before after LocalState)
+open Borrowed (EffectsAt)
+open SourceHashes (ResultAt Stacked)
+variable {u₃ : Point T}
+variable {B O U : Type} {a₀ a₁ : Result A} {f₀ f₁ : A → Result B}
+    {step₀ step₁ : A → Result (ControlFlow A B)} {u₄ : A}
+    {io₀ io₁ : tuples.HasContext U O}
+open HayateRustMarshal (store)
+open WhirMultiProof (Raw)
+variable {params : List (V α)} {idx : Nat} {dg : Digest} {rule : Supply α}
+variable {okSite : ContextSite record.method b}
+    {oracles : Slice (tuples.Oracle Digest (V α))} {mask : Slice Bool} {columns : RawColumns}
+    {contexts₀ : Vec (Digest × Digest)} {values₀ : Vec Digest} {parameters₀ : Slice (V α)}
+variable {X Y Z E₀ E₁ : Type} {s₁ : X} {s₂ : Y}
+    {R : X → Y → Prop} {G : A → B → Prop}
+    {body₁ : X → Result (ControlFlow X A)} {body₂ : Y → Result (ControlFlow Y B)}
+    {src₁ : Result X} {src₂ : Result Y} {f : X → Result A} {g : Y → Result B}
+open HayateRustGkr (issue binder)
+variable {requests : Slice (tuples.Request Raw)} {request : tuples.Request Raw}
+    {locals : Vec (tuples.Oracle Digest (V α))} {ix : Usize}
+    {cfg₀ : tuples.Config Raw} {pair₀ : Usize × Usize} {cols : Slice (tuples.Oracle Digest (V α))}
+    {atCall : V α × V α}
+open Probe (Frontier)
+open branches (MerkleMultiProof Rows)
+variable {lvl : U8} {node : U32} {treeDepth auxPos layer row : Usize}
+    {proof₀ : MerkleMultiProof Digest} {root₀ d₀ d₁ : Digest}
+    {ids : Slice Usize} {leaves₀ : Slice Digest} {rows₀ next₀ : Rows}
+variable {nodes₀ : Probe.Table ParentInput Digest} {key₀ : ParentInput}
+    {reader₀ : Probe.Reader ParentInput Digest}
+    {prog : Probe.Query ParentInput Digest Bool}
+variable {round₀ size₀ : Usize} {sent₀ : Option opening.Data}
+    {auth₀ : opening.Hash Unit Sextic Digest} {out₀ : opening.Data}
+    {values₀' : Vec (Vec Sextic)} {hashes₀ : Vec Digest} {vec₀ : Slice Sextic}
+variable {t₀ : Probe.Table OpeningInput OpeningReply} {op₀ : OpenProgram}
+    {req₀ : OpeningInput} {reply₀ : OpeningReply} {input₀ : MultiInput}
+    {block₀ : BlockInput}
+open HayateOracleSetup (hash)
+open HayateRustPaths (fixedIds)
+open Runtime.Packets (fixedBytes packet)
+variable {ts₀ : List Token} {xs₀ : List Input}
+    {cursor₀ cursor₁ : Cursor}
+    {codec₀ : fixed.Serialize A} {encode₀ : A → Input} {emit₀ : A → Binary.Parts}
+    {rootVal : V α}
+    {reader₁ : nodes.Read}
+open Runtime.Packets (groupValue singleValue columnValue baseValue residues tuple)
+variable {one₀ : binding.Single} {many₀ : binding.Group} {column₀ : tablescan.ColumnInput}
+    {batch₀ : tablescan.BaseInput} {rootIx groupSize : U32}
+    {plainRoots : Slice Digest} {slots₀ counts₀ : Slice U32} {roots₀ : binding.Commitments}
+variable {pos₀ : Nat} {replyRoot : Digest}
+open Runtime.Packets (baseInput columnInput)
+variable {block₁ : Slice Raw} {cols₁ : tablescan.Columns} {tbl : tablescan.Data}
+    {members₀ heights₀ : Slice Usize} {ms₀ : Vec Usize}
+    {flat₀ : Vec Raw} {offset : Usize} {witness : tablescan.MerkleMultiProof Digest}
+variable {flat₁ : Vec Raw} {job₀ : Usize × Slice Raw}
+variable {groupIx : Usize} {records₀ : List (Return α)}
+open quadratic (Trail)
+variable {tr₀ tr₁ tr₂ tr₃ : Trail} {op₀' : Op S} {local₀ : S} {live₀ : Live}
+    {token₀ : Token} {coins₀ : List Sextic}
+open RustRounds (Message polys)
+open HayateRustWhir (payload)
+variable {ps₀ : Slice Message} {term₀ : Message} {sum₀ sum₁ : Sextic}
+    {pair₁ : sparse.Pair} {ps₁ : Slice sparse.Pair} {result₀ : Vec Sextic × Sextic}
+variable {queue₀ queue₁ : FeedbackQueue}
+open HayateRustLoopOrder (runs)
+variable {reg₀ : Local (Item α)} {x₀ y₀ : V α}
+variable {point0 : Slice sparse.Pair} {parent₀ : Return α} {challenge₀ : V α}
+open RustPack (residue residue_inj)
+variable {rows₁ : Slice (Vec Raw)} {pw₀ tb₀ : Vec Sextic} {idx₀ index₀ : Usize}
+    {tickets₀ tickets₁ : Vec tuples.Ticket} {ms₁ : Slice U32} {mults : Slice (Vec U32)}
+    {ts₁ ts₂ ts₃ : List Token}
+variable {draw₀ : DrawResult}
+def consumeTokens : Result (A × List Token) → Option A
+  | ok (x,[]) => some x
+  | _ => none
+
+theorem consumed_tokens {run : Result (A × List Token)} :
+    consumeTokens run = some val₀ ↔ run = ok (val₀,[]) := by
+  cases run with
+  | ok x => rcases x with ⟨v,_|⟨_,_⟩⟩ <;> simp [consumeTokens]
+  | _ => simp [consumeTokens]
+
+def rowSlices (rows : Slice (Vec Raw)) : V α := arrayOf (arrayVec residue) rows.val
+
+def drawValue (p : DrawResult) : V α :=
+  .fields [arrayVec scalar p.1,arrayVec scalar p.2.1,scalar p.2.2]
+
+theorem rowSlices_inj : Function.Injective (rowSlices (α := α)) :=
+  slice_inj (vec_injective residue_inj)
+
+theorem drawValue_inj : Function.Injective (drawValue (α := α)) := by
+  rintro ⟨_,_,_⟩ ⟨_,_,_⟩ h
+  simpa only [drawValue,Value.fields.injEq,List.cons.injEq,and_true,scalar_inj.eq_iff,
+    (vec_injective scalar_inj).eq_iff,Prod.mk.injEq] using h
+
+def tupleCode : RoutineCode α := fun a prior => do
+  let n ← read sizes (a.arg 1)
+  let rows ← read rowSlices (a.arg 2)
+  let res ← consumeTokens (drawRun n rows (drawTokens prior.dropLast))
+  return drawValue res
+
+theorem tuple_result (count : a.arg 1 = sizes width) (rows : a.arg 2 = rowSlices rows₁) :
+    tupleCode a vs = some val ↔ ∃ result, val = drawValue result ∧
+      drawRun width rows₁ (drawTokens vs.dropLast) = ok (result,[]) := by
+  rw [tupleCode,canonical sizes_inj count,canonical rowSlices_inj rows]
+  simp only [Option.bind_eq_bind,Option.bind_some]
+  constructor
+  · intro h
+    obtain ⟨result,done,eq⟩ := Option.bind_eq_some_iff.mp h
+    exact ⟨result,(Option.some.inj eq).symm,consumed_tokens.mp done⟩
+  rintro ⟨result,rfl,done⟩
+  rw [consumed_tokens.mpr done];rfl
+theorem ExecutionFacts.tuple_draw (facts : ExecutionFacts src w id base earlier)
+    (code : src.code tupleDraw.id = some tupleCode)
+    (member : record ∈ earlier) (hit : record.method = tupleDraw.id)
+    (count : record.arg.arg 1 = sizes width) (rows : record.arg.arg 2 = rowSlices rows₁) :
+    ∃ result ts, record.ret = drawValue result ∧
+      (record.exited w id base).events = (record.entered w id base).events ++ ts ∧
+      ∀ suffix, drawRun width rows₁ (ts ++ suffix) = ok (result,suffix) := by
+  have computed := facts.evaluated _ member (by rw [hit];decide +kernel) tupleCode (by rw [hit];exact code)
+  obtain ⟨_,ret,done⟩ := (tuple_result count rows).mp computed
+  exact ⟨_,_,ret,facts.tuple_log member hit,tuple_suffix done⟩
+end Native
+
+#print axioms Native.consumed_tokens
+#print axioms Native.rowSlices_inj
+#print axioms Native.drawValue_inj
+#print axioms Native.tuple_result
+#print axioms Native.ExecutionFacts.tuple_draw
+end
+end RustMachine
