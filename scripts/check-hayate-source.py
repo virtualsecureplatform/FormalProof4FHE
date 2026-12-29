@@ -392,7 +392,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcParallel",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerLibrary",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerReturn",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerEvent"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerEvent",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerExamples"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
