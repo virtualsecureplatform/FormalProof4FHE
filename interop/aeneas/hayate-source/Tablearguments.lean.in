@@ -1,0 +1,131 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+namespace Packets
+open Borrowed (internals buffer)
+open HayateRustMir (SiteRef)
+open HayateRustReturnValues (target)
+open HayateRustCells (Bank)
+open ProjectedRun (powers)
+variable {T : Type} {ref : SiteRef} {bs : List Input} {l : U8} {j : U32} {d e : Digest}
+    {arg : V α} {free : C α} {bank : Bank (Item α)}
+open WhirMultiProof (Raw)
+open TranscriptFrame (littleEndian)
+open HayateRustMarshal (store)
+variable {r idx : Usize} {values : Slice Raw} {ctx : Digest} {k : Nat} {bytes : Input}
+def residues (vs : List Raw) : V α := words (vs.map Fin.val)
+
+def nestedRows (vs : List (List Raw)) : V α := .fields (vs.map residues)
+
+def baseValue (z : tablescan.BaseInput) : V α :=
+  .fields [octets (data (Array.to_slice z.1)),dig z.2.1,.word z.2.2.1.val,
+    .word z.2.2.2.1.val,residues z.2.2.2.2.val]
+
+def columnValue (z : tablescan.ColumnInput) : V α :=
+  .fields [octets (data (Array.to_slice z.1)),dig z.2.1,
+    .word z.2.2.1.val,residues z.2.2.2.val]
+
+def singleValue (z : binding.Single) : V α :=
+  .fields [octets (data z.1),dig z.2.1,dig z.2.2]
+
+def groupValue (z : binding.Group) : V α :=
+  .fields [octets (data z.1),dig z.2.1,dig z.2.2.1,.word z.2.2.2.1.val,.word z.2.2.2.2.val]
+
+def fixedBytes (project : T → V α) (emit : T → Binary.Parts) (v : V α) : Option Input := do
+  let z ← read project v
+  complete (fixed.hash_value_fixed buffer (Binary.serde emit) z)
+
+theorem fixed_result {project : T → V α} {emit : T → Binary.Parts} {encode : T → Input}
+    (codec : fixed.Codec encode (Binary.serde emit))
+    (h : fixedBytes project emit v = some bytes) :
+    ∃ z, v = project z ∧ bytes = encode z := by
+  unfold fixedBytes at h
+  obtain ⟨z,hd,h⟩ := Option.bind_eq_some_iff.mp h
+  have actual := fixed.channel_source codec (success h)
+  exact ⟨z,decoded hd,(Result.ok.inj actual).symm⟩
+/-- An extracted base or column helper takes exactly this tuple.
+The two column cases share a serializer, with different domain tags. -/
+def baseInput (ctx : Digest) (r idx : Usize) (vs : Slice Raw) : tablescan.BaseInput :=
+  (Array.make 4#usize [87#u8,72#u8,66#u8,49#u8],ctx,UScalar.cast .U32 r,
+    UScalar.cast .U64 idx,vs)
+
+def columnInput (lifted : Bool) (ctx : Digest) (idx : Usize) (vs : Slice Raw) :
+    tablescan.ColumnInput :=
+  (if lifted then Array.make 4#usize [76#u8,87#u8,72#u8,49#u8]
+    else Array.make 4#usize [87#u8,72#u8,71#u8,49#u8],ctx,UScalar.cast .U64 idx,vs)
+
+theorem base_call {H : Type} (h : tablescan.Hash H Raw Digest)
+    (ctx : Digest) (r idx : Usize) (vs : Slice Raw) :
+    tablescan.hash_base_block h ctx r idx vs = h.encode_base (baseInput ctx r idx vs) := by
+  simp only [tablescan.hash_base_block,baseInput,lift,bind_tc_ok]
+
+theorem lift_call {H : Type} (h : tablescan.Hash H Raw Digest)
+    (ctx : Digest) (idx : Usize) (vs : Slice Raw) :
+    tablescan.hash_lift_column_leaf h ctx idx vs =
+      h.encode_column (columnInput true ctx idx vs) := by
+  simp only [tablescan.hash_lift_column_leaf,columnInput,lift,bind_tc_ok,ite_true]
+
+theorem column_call {H : Type} (h : tablescan.Hash H Raw Digest)
+    (ctx : Digest) (idx size : Usize) (vs : Slice Raw) (many : size ≠ 1#usize) :
+    tablescan.hash_table_block h false ctx idx size vs =
+      h.encode_column (columnInput false ctx idx vs) := by
+  simp only [tablescan.hash_table_block,columnInput,lift,bind_tc_ok,
+    Bool.false_eq_true,ite_false,many]
+end Packets
+end Runtime
+
+#print axioms Runtime.Packets.fixed_result
+#print axioms Runtime.Packets.base_call
+#print axioms Runtime.Packets.lift_call
+#print axioms Runtime.Packets.column_call
+end
+end RustMachine

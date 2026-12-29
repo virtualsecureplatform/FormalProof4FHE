@@ -77,10 +77,11 @@ theorem borrowed (top : i < 183)
     cases e : (HayateRustSource.registers i).operands ref.point with
     | nil => rfl
     | cons x xs => rw [e] at h; cases x <;> first | rfl | cases h.2
-/-- Updates whose slices come from the node routine or a complete
+/-- Updates whose slices come from the node, grouped leaf or a complete
 serialization. Both MIR operands are supplied at the call boundary. -/
 def writers := [internalNode.id,extensionFixed.id,profileHash.id,matrixDigest.id,
-  plainDigest.id,liftDigest.id]
+  plainDigest.id,liftDigest.id,helper97.id,helper104.id,helper106.id,
+  helper112.id,helper116.id,helper117.id]
 
 def pair (xs : List HayateRustLocals.Term) :=
   match xs with
@@ -135,6 +136,52 @@ theorem extension (top : i < 183)
   obtain ⟨⟨rfl,label⟩,pos⟩ := hit
   refine ⟨rfl,label,?_⟩
   rw [source,readArgs,pos]
+  rfl
+/-- The new typed tuples occupy the slots left to the host by
+the generic register projection. Rust Fn calls also carry a receiver. -/
+def tuplePosition (i l : Nat) : Option Nat :=
+  if (i = helper83.id ∨ i = helper92.id ∨ i = helper111.id) ∧ l = 1 ∨
+      i = tableBlock.id ∧ l = 3 ∨ i = helper104.id ∧ l = 2 then some 0
+  else if i = helper105.id ∧ (l = 1 ∨ l = 2) then some 1
+  else none
+
+def unused (i : Nat) (r : SiteRef) : Bool :=
+  match tuplePosition i r.letter with
+  | none => true
+  | some n =>
+    match ((HayateRustSource.registers i).operands r.point)[n]? with
+    | some .opaque => true
+    | _ => false
+
+def formers := [helper83.id,helper92.id,helper111.id,tableBlock.id,helper104.id,helper105.id]
+
+set_option maxHeartbeats 28000000 in
+set_option maxRecDepth 65000 in
+private theorem tuple_sites : formers.all (fun i =>
+    (methods i).blocks.all fun b => (places b).all (unused i)) = true := by decide +kernel
+
+theorem tuple_slot {n : Nat}
+    (present : bb ∈ (methods i).blocks) (used : ref ∈ places bb)
+    (slot : tuplePosition i ref.letter = some n) :
+    (source model i a bank ref)[n]? = some .hole := by
+  have known : i ∈ formers := by
+    unfold tuplePosition at slot
+    split at slot
+    · rename_i h
+      rcases h with ⟨(rfl|rfl|rfl),_⟩|⟨rfl,_⟩|⟨rfl,_⟩ <;> decide
+    split at slot
+    · rename_i h
+      rw [h.1]
+      decide
+    cases slot
+  have hit := List.all_eq_true.mp (List.all_eq_true.mp
+    (List.all_eq_true.mp tuple_sites i known) _ present) _ used
+  simp only [unused,slot] at hit
+  have valid : ((HayateRustSource.registers i).operands ref.point)[n]? = some .opaque := by
+    split at hit
+    · assumption
+    cases hit
+  rw [source,readArgs,List.getElem?_map,List.getElem?_map,valid]
   rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustHashReceivers
