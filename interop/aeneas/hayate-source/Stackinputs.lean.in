@@ -1,0 +1,155 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {e : Visit α} {prior later : List (V α)} {l : Nat}
+    {P : List (V α) → Visit α → Prop}
+open SourceHashes (Stacked writing recorder)
+open Runtime.Packets (read complete success decoded)
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {pc₀ : stacklog.StackedVirtualPcs (V α)} {digest : Digest} {message : Input}
+def stackedParams (pc : stacklog.StackedVirtualPcs (V α)) : V α :=
+  .fields [pc.base,sizes pc.num_vars,sizes pc.width]
+
+def contextParts (pc : stacklog.StackedVirtualPcs (V α)) (d : Digest) : List Input :=
+  [utf8 "HasteBoots StackedVirtualPcs ctx v16",List.ofFn d,
+   littleEndian 8 pc.num_vars.val,littleEndian 8 pc.width.val]
+
+/-- The Aeneas method, evaluated on the return of the backend's
+    context call, issues these four slices in this order. -/
+theorem context_parts (pc : stacklog.StackedVirtualPcs (V α)) (d : Digest) :
+    writing d pc = ok (.Ok (d,contextParts pc d)) := by
+  simp only [writing,stacklog.context,recorder,lift,bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,List.nil_append,nodes.bytes,
+    stream.le64,stream.cast64]
+  rfl
+
+def contextBytes (a : C α) (prior : List (V α)) : Option Input := do
+  let pc ← read stackedParams (a.arg 0)
+  let value ← prior.head?
+  let d ← Callbacks.getDigest value
+  (contextParts pc d)[prior.length - 2]?
+theorem context_read (ok : contextBytes a prior = some message) :
+    ∃ pc d, read stackedParams (a.arg 0) = some pc ∧ prior.head? = some (dig d) ∧
+      (contextParts pc d)[prior.length - 2]? = some message := by
+  unfold contextBytes at ok
+  obtain ⟨pc,got,ok⟩ := Option.bind_eq_some_iff.mp ok
+  obtain ⟨v,head,ok⟩ := Option.bind_eq_some_iff.mp ok
+  obtain ⟨d,valid,ok⟩ := Option.bind_eq_some_iff.mp ok
+  refine ⟨pc,d,got,?_,ok⟩
+  cases v <;> try cases valid
+  rename_i item
+  cases item <;> cases valid
+  exact head
+abbrev Supply (α : Type) := Nat → C α → List (V α) → C α → C α
+
+/-- Compute local call arguments from the method input and the earlier
+    returns of this invocation. This changes no control choices. -/
+def Machine.supply (machine : Machine α) (next : Supply α) : Machine α :=
+  {machine with operands := fun i a j k s =>
+    let h := machine.operands i a j k s
+    {h with free := fun os => next i a (s.returns ++ os) (h.free os)}}
+
+def Machine.feeds (machine : Machine α) (i : Nat) (next : Supply α) : Prop :=
+  ∀ a j k s os, ∃ raw,
+    (machine.operands i a j k s).free os = next i a (s.returns ++ os) raw
+
+theorem Machine.feeds_supply (machine : Machine α) (i : Nat) (next : Supply α) :
+    (machine.supply next).feeds i next := fun _ _ _ _ _ => ⟨_,rfl⟩
+
+/-- Malformed arguments have no byte slice to pass to update_hash_value.
+    The first write already has a literal operand in the register graph. -/
+def sendBytes (free : C α) (xs : Option Input) : C α :=
+  HayateRustMarshal.store free 1 ((xs.map octets).getD (.fields []))
+
+def supplyContext : Supply α := fun i a prior free =>
+  if i = stackDigest.id ∧ 3 ≤ prior.length ∧ prior.length ≤ 5 then
+    sendBytes free (contextBytes a prior)
+  else free
+end Native
+
+#print axioms Native.context_parts
+#print axioms Native.context_read
+#print axioms Native.Machine.feeds_supply
+end
+end RustMachine
