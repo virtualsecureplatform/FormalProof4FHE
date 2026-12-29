@@ -271,7 +271,23 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
     | _, _ => normal
   | _ => normal
 
-/-- Reconstruct the fixed unit reply directly. The raw evaluator
+def DigestOutput (post : Heap) (val : V α) : Prop :=
+  ∃ d, post (.localSlot 0) = ProofMemory.digest d ∧ val = dig d
+
+def observeDigest (seen : List (V α)) : Option Reply :=
+  match seen.getLast? with
+  | some (.atom (.digest d)) => some ⟨ProofMemory.digest d,[]⟩
+  | _ => none
+
+theorem replay_digest (sel : i ∈ HayateRustUllbcDigestReturns.methods)
+    (seen : List (V α)) (ok : DigestOutput post val) :
+    observeDigest (seen ++ [val]) = HayateRustUllbcWriteback.reply i heap values post := by
+  obtain ⟨d,read,rfl⟩ := ok
+  have last : (seen ++ [dig d]).getLast? = some (dig d) := by simp
+  rw [observeDigest,last]
+  exact (HayateRustUllbcDigestReturns.exported (z := d) sel read).symm
+
+/-- Reconstruct replies with a fixed representation. The raw evaluator
     has already executed the callee before this observation. -/
 def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service :=
   fun mem req =>
@@ -279,6 +295,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
     | some k =>
       if HayateRustUllbcUnitFrames.IsUnit k then some HayateRustUllbcParallel.accepted
       else if k = multiPath.id then HayateRustUllbcPathResult.observe seen
+      else if k ∈ HayateRustUllbcDigestReturns.methods then observeDigest seen
       else api.library i j seen mem req
     | none => api.library i j seen mem req
 
@@ -320,5 +337,7 @@ end Native
 #print axioms Native.StackRun.public_start
 #print axioms Native.StackRun.private_start
 #print axioms Native.StackRun.Inside.keeps_constants
+
+#print axioms Native.StackRun.replay_digest
 end
 end RustMachine

@@ -314,6 +314,24 @@ theorem unwrap_verdict (ok : success resultValue = true)
   unfold success at ok
   split at ok <;> try contradiction
   exact (Option.some.inj read).symm
+/-- Recover both the typed digest and the only legal heap reply.
+    The parent receives the result of its actual child invocation. -/
+theorem Inside.digest
+    (step : Inside system w id fuel depth i j x₀ heap ph oper after req inv
+      n₀ lastHeap changed answer)
+    (sel : j ∈ HayateRustUllbcDigestReturns.methods) (c : C α)
+    (meaning : Interpretation α G) :
+    ∃ msg, meaning.output j c lastHeap (dig (HayateOracleSetup.hash w msg)) ∧
+      answer = ⟨ProofMemory.digest (HayateOracleSetup.hash w msg),[]⟩ ∧
+      changed = after ∧ x₀.step.state = x₀.state := by
+  obtain ⟨msg,out,eq⟩ := HayateRustUllbcDigestReturns.returned
+    (read := system.readHash w) system.safe sel step.returned.frame
+  refine ⟨msg,(meaning.digest sel).mpr ⟨_,out,rfl⟩,eq,?_,?_⟩
+  · have writes := step.returned.updates
+    rw [eq] at writes
+    exact (Option.some.inj writes).symm
+  exact HayateRustUllbcDigestReceiver.receiver
+    (HayateRustUllbcDigestReturns.family sel).1 step.returned.frame
 end StackRun
 end Native
 
@@ -326,5 +344,7 @@ end Native
 #print axioms Native.StackRun.unwrap_verdict
 
 #print axioms Native.StackRun.Inside.merkle
+
+#print axioms Native.StackRun.Inside.digest
 end
 end RustMachine

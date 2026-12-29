@@ -256,6 +256,7 @@ def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
   if HayateRustUllbcUnitFrames.IsUnit j then
     post (.localSlot 0) = HayateRustUllbcParallel.accepted.value ∧ v = .fields []
   else if j = multiPath.id then HayateRustUllbcPathResult.Output post v
+  else if j ∈ HayateRustUllbcDigestReturns.methods then DigestOutput post v
   else model.result j c post v
 
 theorem Interpretation.merkle (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
@@ -263,6 +264,12 @@ theorem Interpretation.merkle (model : Interpretation α G) {c : C α} {mem : He
   rw [Interpretation.output,ite_eq_right (by
     unfold HayateRustUllbcUnitFrames.IsUnit
     decide +kernel),ite_eq_left rfl]
+
+theorem Interpretation.digest (model : Interpretation α G)
+    {c : C α} {mem : Heap} {v : V α} (sel : i ∈ HayateRustUllbcDigestReturns.methods) :
+    model.output i c mem v ↔ DigestOutput mem v := by
+  obtain ⟨_,unit₀,path⟩ := HayateRustUllbcDigestReturns.family sel
+  rw [Interpretation.output,ite_eq_right unit₀,ite_eq_right path,ite_eq_left sel]
 
 theorem Interpretation.path (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α}
     (out : model.output multiPath.id c mem v) : mem (.localSlot 0) = .bits v.tag :=
@@ -340,5 +347,7 @@ end Native
 
 #print axioms Native.StackRun.Interpretation.merkle
 #print axioms Native.StackRun.Interpretation.path
+
+#print axioms Native.StackRun.Interpretation.digest
 end
 end RustMachine
