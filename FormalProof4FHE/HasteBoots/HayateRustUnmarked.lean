@@ -100,11 +100,8 @@ theorem available (cert : independent i = true)
   List.all_eq_true.mp (Bool.and_eq_true_iff.mp
     (List.all_eq_true.mp cert _ live)).1 _ (List.mem_range.mpr bound)
 
-theorem unmarked (cert : independent i = true)
-    (live : b ∈ (methods i).blocks) (hit : ref ∈ places b) (good : Clear bank) :
+theorem local_unmarked (clean : localSite i ref = true) (good : Clear bank) :
     (source model i a bank ref).flatMap (written a) = [] := by
-  have reads := (Bool.and_eq_true_iff.mp (List.all_eq_true.mp cert _ live)).2
-  have clean := List.all_eq_true.mp reads _ hit
   apply List.flatMap_eq_nil_iff.mpr
   intro cell member
   obtain ⟨v,hv,rfl⟩ := List.mem_map.mp member
@@ -118,5 +115,12 @@ theorem unmarked (cert : independent i = true)
   have ready := computed (model := model) (a := a) (ret := .fields []) good ok
   generalize compute model a bank (.fields []) t = x at ready ⊢
   cases x <;> first | rfl | contradiction
+
+theorem unmarked (cert : independent i = true)
+    (live : b ∈ (methods i).blocks) (hit : ref ∈ places b) (good : Clear bank) :
+    (source model i a bank ref).flatMap (written a) = [] := by
+  have reads := (Bool.and_eq_true_iff.mp (List.all_eq_true.mp cert _ live)).2
+  have clean := List.all_eq_true.mp reads _ hit
+  exact local_unmarked clean good
 end
 end FormalProof4FHE.HasteBoots.HayateRustUnmarked
