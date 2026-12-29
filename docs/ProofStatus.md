@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Free blocks for the stored interval game](GSWOneCircular.md#free-blocks-for-the-stored-interval-game)
+includes low degree adaptive queries on a free block
+in the real versus zero game for stored GSW keys.
+
 [A labeled cube bound for interval samples](GSWOneCircular.md#a-labeled-cube-bound-for-interval-samples)
 bounds the mean absolute interval gap for low degree tests
 that can depend on a short key label.

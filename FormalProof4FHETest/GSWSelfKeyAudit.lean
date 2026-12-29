@@ -3332,6 +3332,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDiscVerticesParameters
 import FormalProof4FHE.LWE.GSWOneCircularDiscVerticesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCubeProbeMoment
 import FormalProof4FHE.LWE.GSWOneCircularCubeProbeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCubeBlockDisplay
+import FormalProof4FHE.LWE.GSWOneCircularCubeBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24357,6 +24359,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.mix
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.absolute_split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.unsigned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.at_view
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.restored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.fixed_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.rate_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.total_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

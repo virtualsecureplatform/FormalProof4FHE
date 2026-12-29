@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Free blocks for the stored interval game](#free-blocks-for-the-stored-interval-game)
+applies a cube estimate on one block of key positions,
+with all the remaining positions arbitrary.
+
 [A labeled cube bound for interval samples](#a-labeled-cube-bound-for-interval-samples)
 gives an average absolute bound for a family of tests
 with bounded dual norm after fixing a side label.
@@ -21630,6 +21634,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Free blocks for the stored interval game
+
+[CubeBlock.family](../FormalProof4FHE/LWE/GSWOneCircularCubeBlockSecurity.lean)
+proves reusable correctness and security of the interval
+family under OuterLWE.Secure FreeSet.index FreeSet.aux.
+The randomized observer has arbitrary polynomial size.
+It must also satisfy Within. The stored distribution,
+including all public rows, is unchanged.
+
+Choose n secret positions. For fixed raw data X and
+an assignment x to these positions, subtract 2^j
+in each ordered pair response at level j ≥ W−w for
+which the two endpoints are distinct and both active
+in x. Consider the reader's acceptance probability as
+a function of x on this modified input. A sufficient
+condition is a randomized tree of depth b asking
+degree r binary polynomial queries. The tree can
+depend arbitrarily on X. More generally a separate
+a-bit label of x and the dual norm criterion of
+CubeProbe.Low are allowed.
+
+With l = (floor(log₂ N)+1) · d the finite condition is
+
+    4^(r+1) (r+2+b+a+1+l+w+1) ≤ n.
+
+The layout and all these bounds may vary with k.
+
+[Conditional proof](../FormalProof4FHE/LWE/GSWOneCircularCubeBlockDisplay.lean).
+Freeze the exterior bits and set the n free bits to
+zero to obtain the affine translation. The discrepancy
+from the genuine stored key is precisely the internal
+quadratic term. Transfer its high levels to the reader
+and use interval smoothing on the rest. Apply the cube
+comparison to that translated reader and the ordinary
+reader in the two branches. The absolute estimates hold
+for each exterior assignment. The uniform theorem then
+averages them and bounds both gaps from the ideal view.
+
+General polynomial size alone has yet to imply this
+query or dual norm bound. ActiveSet.Full remains open.
 
 ### A labeled cube bound for interval samples
 
