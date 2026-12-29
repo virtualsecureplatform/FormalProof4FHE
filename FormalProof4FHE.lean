@@ -3383,6 +3383,7 @@ import FormalProof4FHE.LWE.GSWOneCircularDiscTangentStable
 import FormalProof4FHE.LWE.GSWOneCircularDiscTangentUniform
 import FormalProof4FHE.LWE.GSWOneCircularTrimRecordGates
 import FormalProof4FHE.LWE.GSWOneCircularTrimRecordLimited
+import FormalProof4FHE.LWE.GSWOneCircularDiscTrialsCriterion
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice

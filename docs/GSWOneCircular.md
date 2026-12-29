@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sample and trial inequalities for the stored game](#sample-and-trial-inequalities-for-the-stored-game)
+reduces the stable-record security proof to
+two inequalities on a polynomial number of trials.
+
 [Enlarging a record while preserving its decision](#enlarging-a-record-while-preserving-its-decision)
 implements the cap with polynomial circuits
 and preserves the uniform size guarantee.
@@ -21618,6 +21622,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sample and trial inequalities for the stored game
+
+[DiscTrials.criterion](../FormalProof4FHE/LWE/GSWOneCircularDiscTrialsCriterion.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+Suppose the reader has a stable record with efficient
+membership tests and at most pN vertices except with
+negligible probability on uniform inputs. Choose
+0 ≤ q < l < w with p+l ≤ 1. Use TrimRecord to leave
+at most wN vertices outside the record, and at least
+lN on the good uniform inputs.
+
+For each target exponent z put u = (z+3)(L+1).
+It suffices to find n satisfying the conditions of
+DiscTangent.Supports at w, with charge v, and a trial
+count t bounded by a polynomial in k, such that
+
+    2^u ≤ t q^n,      t 2^r v ≤ 2 / 2^u.
+
+Here r is fixed across the exponents. The circuit
+checks all earlier trials on the same observation.
+Theorem priced adds the comparison for zero encryptions
+and bounds the remaining normalized cost by 5 / 2^u,
+the uniform exception and negligible terms. The final
+criterion restores the original advantage.
 
 ### Enlarging a record while preserving its decision
 

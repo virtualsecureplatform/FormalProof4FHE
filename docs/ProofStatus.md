@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Sample and trial inequalities for the stored game](GSWOneCircular.md#sample-and-trial-inequalities-for-the-stored-game)
+includes both the trial failure and the
+zero-key comparison for capped records.
+
 [Enlarging a record while preserving its decision](GSWOneCircular.md#enlarging-a-record-while-preserving-its-decision)
 turns a stable record into a capped record with
 polynomial membership tests.

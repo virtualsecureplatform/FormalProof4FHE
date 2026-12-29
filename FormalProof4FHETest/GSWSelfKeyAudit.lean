@@ -3327,6 +3327,7 @@ import FormalProof4FHE.LWE.GSWOneCircularDiscTangentStable
 import FormalProof4FHE.LWE.GSWOneCircularDiscTangentUniform
 import FormalProof4FHE.LWE.GSWOneCircularTrimRecordGates
 import FormalProof4FHE.LWE.GSWOneCircularTrimRecordLimited
+import FormalProof4FHE.LWE.GSWOneCircularDiscTrialsCriterion
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24317,6 +24318,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TrimRecord.expand
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TrimRecord.reduce
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TrimRecord.prepare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.error_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.error_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.criterion
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
