@@ -91,7 +91,20 @@ theorem write (h : Mirror before after) (a : Address) (v : Datum) :
         · rw [← ih]
           simp only [value,map_eq]
         · rfl
-  | staticText | metadata | slice => rfl
+  | slice base n ih =>
+    cases v <;> try rfl
+    rw [address,value,store,store,h.load]
+    cases base.load before with
+    | none => rfl
+    | some obj =>
+      cases obj <;> try rfl
+      all_goals
+        simp only [Option.map_some,Option.bind_eq_bind,Option.bind_some,value,map_eq,List.length_map]
+        split
+        · rw [← ih]
+          simp only [value,map_eq,List.map_append,List.map_drop]
+        · rfl
+  | staticText | metadata => rfl
 
 theorem changed (h : Mirror before after) (ok : store before a v = some mem) :
     ∃ post, store after (address push a) (value push v) = some post ∧ Mirror mem post :=

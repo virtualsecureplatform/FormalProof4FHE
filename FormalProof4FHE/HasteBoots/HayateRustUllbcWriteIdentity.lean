@@ -73,6 +73,20 @@ theorem unchanged (wrote : store mem a v = some post) (read : a.load mem = some 
       · rw [same_slot read] at next
         exact ih next got
       · contradiction
-  | metadata | slice | staticText => contradiction
+  | slice base n ih =>
+    cases v <;> try contradiction
+    rw [store] at wrote
+    obtain ⟨obj,got,next⟩ := Option.bind_eq_some_iff.mp wrote
+    cases obj <;> try contradiction
+    all_goals
+      simp only at next
+      split at next
+      · rename_i h
+        simp only [Address.load,got,Datum.elements,Option.bind_eq_bind,Option.bind_some,
+          ite_eq_left h.2,Option.some.injEq,Datum.array.injEq] at read
+        rw [← read,List.take_append_drop] at next
+        exact ih next got
+      · contradiction
+  | metadata | staticText => contradiction
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcWriteIdentity

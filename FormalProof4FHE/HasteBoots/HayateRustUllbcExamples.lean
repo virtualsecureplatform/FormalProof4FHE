@@ -91,5 +91,22 @@ example : (run sample (schedule stringSteps)).bind
     some 169 := by decide +kernel
 example : (HayateRustUllbcStore.store sample (.staticText "abc") .vacant).isNone =
     true := by decide +kernel
+private def through := Place.deref (.slot 4 3) 4
+
+private def whole (k : Nat) := Address.element (.root (.allocation 1)) k
+
+example : (write sample (element 1) (.bits 99)).bind
+    (fun mem => (whole 1).load mem) = some (.bits 99) := by rfl
+example : (write sample (element 2) (.bits 99)).isNone = true := by decide +kernel
+example : (write sample through (.array [.bits 1,.bits 2])).bind
+    (fun mem => (whole 2).load mem) = some (.bits 9) := by rfl
+example : (write sample through (.array [.bits 1,.bits 2])).bind
+    (fun mem => peek mem (.metadata (.slot 4 3) 5)) = some 2 := by decide +kernel
+example : (write sample through (.array [.bits 1])).isNone = true := by decide +kernel
+example : (write sample through (.array [.bits 1,.bits 2,.bits 3])).isNone =
+    true := by decide +kernel
+example : (write sample through (.vector [.bits 1,.bits 2])).isNone = true := by decide +kernel
+example : (HayateRustUllbcStore.store sample (.slice (.staticText "ab") 2)
+    (.array [.bits 1,.bits 2])).isNone = true := by decide +kernel
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcExamples

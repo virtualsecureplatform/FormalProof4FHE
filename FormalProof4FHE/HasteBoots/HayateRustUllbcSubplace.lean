@@ -52,17 +52,6 @@ theorem Child.parent_store (step : Child a b) (wrote : store mem b v = some post
       simp only at exec
       split at exec <;> first | contradiction | exact ⟨_,exec⟩
 
-theorem Usable.written (wrote : store mem a v = some post) : Usable a := by
-  induction a generalizing v with
-  | root => exact .root _
-  | field base f k ih =>
-    obtain ⟨_,ok⟩ := (Child.field base f k).parent_store wrote
-    exact .next (ih ok) (.field ..)
-  | element base k ih =>
-    obtain ⟨_,ok⟩ := (Child.element base k).parent_store wrote
-    exact .next (ih ok) (.element ..)
-  | metadata | staticText | slice => contradiction
-
 theorem Child.loads (h : Child a b) (eq : a.load mem = a.load post) :
     b.load mem = b.load post := by
   cases h <;> rw [Address.load,Address.load,eq]

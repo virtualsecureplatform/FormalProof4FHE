@@ -89,7 +89,15 @@ theorem store_away (ok : store mem addr v = some out)
       split at run
       · exact ih run other
       · contradiction
-  | staticText | metadata | slice => contradiction
+  | slice a n ih =>
+    cases v <;> try contradiction
+    rw [store] at ok
+    obtain ⟨obj,_,step⟩ := Option.bind_eq_some_iff.mp ok
+    cases obj <;> try contradiction
+    all_goals
+      simp only at step
+      split at step <;> first | contradiction | exact ih step other
+  | staticText | metadata => contradiction
 theorem applied {change : Change} (ok : apply before args mem change = some out) :
     ∃ addr value, destination before args change = some addr ∧ store mem addr value = some out := by
   rw [apply] at ok

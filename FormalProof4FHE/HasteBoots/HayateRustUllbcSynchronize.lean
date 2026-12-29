@@ -66,12 +66,12 @@ theorem loaded (ok : Usable a) (h : a.load mem = some v) :
       obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp h
       exact (congrArg Datum.present (present h).symm).trans h
 
-/-- Copying one part of the final heap keeps every part already
-    synchronized with that heap, even at an ancestor or descendant. -/
-theorem synchronized (place : Usable b) (wrote : store mem a v = some post)
+/-- With only field and element projections, copying one part of the final
+    heap preserves all existing agreements. This includes absent values.
+    Overlapping slice views have a separate proof for successful reads. -/
+theorem synchronized (usable : Usable a) (place : Usable b) (wrote : store mem a v = some post)
     (target : a.load final = some v) (already : b.load mem = b.load final) :
     b.load post = b.load final := by
-  have usable := Usable.written wrote
   rcases compare_places usable place with contains | within | away
   · exact contains.loads ((load_store wrote).trans ((loaded usable target).trans target.symm))
   · rw [unchanged wrote ((within.loads already).trans target),already]

@@ -1,6 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateRustUllbcWriteback
-public import FormalProof4FHE.HasteBoots.HayateRustUllbcSynchronize
+public import FormalProof4FHE.HasteBoots.HayateRustUllbcSliceSync
 
 @[expose] public section
 /-!
@@ -24,8 +24,7 @@ open HayateRustUllbcRebaseStore (overlay mirrors write)
 open HayateRustSource (mutablePaths count)
 open HayateRustUllbcCall (Reply)
 open HayateRustUllbcEffects (apply)
-open HayateRustUllbcSubplace (Usable)
-open HayateRustUllbcSynchronize (synchronized loaded)
+open HayateRustUllbcSliceSync (synchronized loaded)
 open HayateRustUllbcStore (load_store)
 open HayateRustUllbcRebaseEffects (later)
 open HayateRustUllbcWriteback
@@ -40,7 +39,7 @@ variable {r q : Root} {a : Address} {v w : Datum} {values : List Datum}
 variable {p : Path} {change : Change} {changes : List Change} {inner : Heap}
 variable {ps : List Path} {ans : Reply} {final : Heap}
 def Agrees (mem final : Heap) (a : Address) : Prop :=
-  Usable (address push a) ∧
+  (∃ v, (address push a).load final = some v) ∧
     (address push a).load (overlay mem final) = (address push a).load final
 
 theorem copied (wrote : store mem a v = some after)
@@ -48,9 +47,10 @@ theorem copied (wrote : store mem a v = some after)
     Agrees after final a ∧ ∀ b, Agrees mem final b → Agrees after final b := by
   have step := write (mirrors mem final) a v
   rw [wrote,Option.map_some,later] at step
-  have usable := Usable.written step
-  exact ⟨⟨usable,(load_store step).trans ((loaded usable read).trans read.symm)⟩,
-    fun _ h => ⟨h.1,synchronized h.1 step read h.2⟩⟩
+  refine ⟨⟨⟨_,read⟩,(load_store step).trans ((loaded read).trans read.symm)⟩,?_⟩
+  intro b h
+  obtain ⟨_,seen⟩ := h.1
+  exact ⟨h.1,synchronized step read seen h.2⟩
 
 theorem sweep (updates : Updates before values final ps changes)
     (run : changes.foldlM (apply before values) mem = some after) :

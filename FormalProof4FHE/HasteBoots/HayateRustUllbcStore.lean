@@ -22,9 +22,9 @@ def rebuild : Field → List Datum → Datum
   | .tuple _, xs => .tuple xs
   | .adt id variant, xs => .data id variant xs
 
-/-- Update only a frame slot, a writable allocation, or a field
-    within one of them. An unsized view and its metadata are read-only
-    in this release fragment. -/
+/-- A write to an unsized view replaces exactly its visible prefix.
+    Rust cannot resize the allocation through a slice. The underlying
+    array or vector kind, suffix and pointer metadata are preserved. -/
 def store (mem : Heap) : Address → Datum → Option Heap
   | .root (.global _), _ => none
   | .root base, x => some (replace mem base x)
@@ -38,6 +38,13 @@ def store (mem : Heap) : Address → Datum → Option Heap
       if k < xs.length then store mem base (.array (xs.set k x)) else none
     | .vector xs =>
       if k < xs.length then store mem base (.vector (xs.set k x)) else none
+    | _ => none
+  | .slice base n, .array ys => do
+    match ← base.load mem with
+    | .array xs =>
+      if ys.length = n ∧ n ≤ xs.length then store mem base (.array (ys ++ xs.drop n)) else none
+    | .vector xs =>
+      if ys.length = n ∧ n ≤ xs.length then store mem base (.vector (ys ++ xs.drop n)) else none
     | _ => none
   | .staticText _, _ | .metadata _, _ | .slice .., _ => none
 
@@ -100,6 +107,19 @@ theorem load_store (ok : store mem ptr v = some after) :
         rw [List.getElem?_set_self lt]
         rfl
       · contradiction
-  | staticText | metadata | slice => contradiction
+  | slice base n ih =>
+    cases v <;> try contradiction
+    rename_i ys
+    rw [store] at ok
+    obtain ⟨obj,_,next⟩ := Option.bind_eq_some_iff.mp ok
+    cases obj <;> try contradiction
+    all_goals
+      simp only at next
+      split at next
+      · rename_i h
+        rw [Address.load,ih next,← h.1]
+        simp [Datum.present,Datum.elements]
+      · contradiction
+  | staticText | metadata => contradiction
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcStore
