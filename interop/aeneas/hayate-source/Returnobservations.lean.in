@@ -1,0 +1,237 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+namespace Ordinary
+variable {subcall : BodyCall α}
+open HayateRustUnmarked (Clear)
+open HayateRustReturnCheck (Need prior)
+open HayateRustReturnAgreement (Same Holds edits)
+variable {req : Need}
+/-- A successful call records exactly the writes determined by this
+    site's operands and by the destination of a returned digest. -/
+theorem Apply.written
+    (h : Apply w id subcall i a bank ref free left mem val right mem' c vs) :
+    vs = edits env i a bank ref val := by
+  obtain ⟨raw,prepared,rfl⟩ := h.arguments
+  obtain ⟨_,_,filled⟩ := Option.bind_eq_some_iff.mp prepared
+  dsimp only [HayateRustReturnValues.prepare] at filled
+  split at filled
+  · obtain ⟨_,_,eq⟩ := Option.map_eq_some_iff.mp filled
+    cases eq
+    rfl
+  cases filled
+
+theorem Apply.silent (clean : Clear bank) (no : HayateRustReturnCheck.origin i ref = .none)
+    (h : Apply w id subcall i a bank ref free left mem val right mem' c vs) :
+    vs = [] := by
+  rw [h.written]
+  exact HayateRustReturnAgreement.no_edits clean no
+
+theorem Batch.silent (clean : Clear bank) (no : HayateRustReturnCheck.quiet i worker = true)
+    (h : Batch w id subcall i a bank worker batch left mem results right mem' vs) :
+    vs = [] := by
+  cases worker with
+  | none => exact h.2.2.2
+  | some ref =>
+    have absent : HayateRustReturnCheck.origin i ref = .none := beq_iff_eq.mp no
+    change Callbacks .. at h
+    induction h with
+    | nil => rfl
+    | cons first _ ih => rw [first.silent clean absent,ih,List.nil_append]
+theorem Step.clean (clean : Clear s.bank)
+    (ok : HayateRustReturnCheck.checked i j k op = true)
+    (h : Step w id machine subcall i j k a s left op t vs right) :
+    Clear t.bank := by
+  cases h
+  exact HayateRustUnmarked.assigned clean (Bool.and_eq_true_iff.mp ok).1
+
+theorem Step.agree (clean : Clear s.bank)
+    (ok : HayateRustReturnCheck.checked i j k op = true)
+    (h : Step w id machine subcall i j k a s left op t vs right)
+    (tail : Holds t.bank t.last ws req) :
+    Holds s.bank s.last (vs ++ ws) (HayateRustReturnCheck.before i j k op req) := by
+  unfold HayateRustReturnCheck.before
+  rw [ite_eq_left ok]
+  have atSite := (Bool.and_eq_true_iff.mp ok).2
+  cases h with
+  | done run _ =>
+    cases run with
+    | assign d rhs =>
+      exact HayateRustReturnAgreement.forwarded (v := .fields []) (model := env)
+        (a := a) (rhs := rhs) (write := assignment i j k) (d := d) tail
+    | unwrap d =>
+      cases req <;> first | exact tail | exact Same.unique tail
+    | see call =>
+      rw [call.written]
+      exact HayateRustReturnAgreement.observed clean tail
+    | invoke jobs call =>
+      obtain ⟨active,inactive⟩ := Bool.and_eq_true_iff.mp atSite
+      rw [jobs.silent clean inactive,call.silent clean (beq_iff_eq.mp active)]
+      exact HayateRustReturnAgreement.invoked (model := env) (a := a)
+        (write := assignment i j k) tail
+    | error jobs _ _ =>
+      rw [jobs.silent clean (Bool.and_eq_true_iff.mp atSite).2]
+      exact HayateRustReturnAgreement.invoked (model := env) (a := a)
+        (write := assignment i j k) tail
+theorem Sequence.agree (clean : Clear s.bank)
+    (h : Sequence w id machine subcall i a bb k ops s left t vs right)
+    (tail : Clear t.bank → Holds t.bank t.last ws req) :
+    Holds s.bank s.last (vs ++ ws) (prior i bb.number k ops req) := by
+  induction h with
+  | nil => exact tail clean
+  | @cons k op ops s m t p q r vs ys head _ ih =>
+    rw [prior,List.append_assoc]
+    by_cases ok : HayateRustReturnCheck.checked i bb.number k op = true
+    · exact head.agree clean ok (ih (head.clean clean ok) tail)
+    unfold HayateRustReturnCheck.before
+    rw [ite_eq_right ok]
+    trivial
+theorem Leave.agree
+    (ok : HayateRustReturnCheck.valid i bb = true)
+    (h : Leave w id subcall i a free s left bb.endOp pc t vs right) :
+    HayateRustReturnCheck.edge i bb pc = true ∧ (Clear s.bank → vs = []) ∧ t.bank = s.bank ∧ t.last = s.last := by
+  unfold HayateRustReturnCheck.valid at ok
+  generalize eq : bb.endOp = term at h ok
+  cases h with
+  | ret | jump | drop | assertOk | invoke => exact ⟨ok,fun _ => rfl,rfl,rfl⟩
+  | yes => exact ⟨(Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).2,fun _ => rfl,rfl,rfl⟩
+  | no => exact ⟨(Bool.and_eq_true_iff.mp ok).2,fun _ => rfl,rfl,rfl⟩
+  | mark _ _ _ ref _ seen =>
+    obtain ⟨b₀,b₁⟩ := Bool.and_eq_true_iff.mp ok
+    have no : HayateRustReturnCheck.origin i ref = .none :=
+      beq_iff_eq.mp (Bool.and_eq_true_iff.mp b₀).1
+    exact ⟨b₁,fun clean => seen.silent clean no,rfl,rfl⟩
+  | switchInt d table j =>
+    refine ⟨?_,fun _ => rfl,rfl,rfl⟩
+    obtain ⟨fallback,all⟩ := Bool.and_eq_true_iff.mp ok
+    have selected := HayateRustLeave.selected (verdict i s d) table
+    cases hit : HayateRustLeave.select (verdict i s d) table with
+    | none => exact fallback
+    | some n =>
+      rw [hit] at selected
+      exact List.all_eq_true.mp all (verdict i s d,n) selected
+theorem Blocks.agree (bound : i < 183) (clean : Clear s.bank)
+    (h : Blocks w id machine subcall i a fuel pc s left t vs right) :
+    Holds s.bank s.last vs (HayateRustReturnCheck.entry i pc) := by
+  induction h with
+  | stop => rfl
+  | @next bb pc steps s m n t p q y z vs ws us found body branch _ ih =>
+    have ok := List.all_eq_true.mp (Bool.and_eq_true_iff.mp
+      (HayateRustReturnCheck.all bound)).2 bb (List.mem_of_find?_eq_some found)
+    apply HayateRustReturnAgreement.fresh (v := s.fresh.last) bound
+    have clean' : Clear s.fresh.bank := clean
+    obtain ⟨step,empty,same,last⟩ := branch.agree ok
+    apply HayateRustReturnAgreement.weaker step
+    apply body.agree clean'
+    intro ready₀
+    rw [empty ready₀,List.nil_append,← same,← last]
+    exact ih (by rw [same];exact ready₀)
+theorem Blocks.consistent (bound : i < 183)
+    (h : Blocks w id machine subcall i a fuel 1 (machine.start i a) left t vs right) :
+    HayateRustReturnAgreement.Same vs := by
+  have agree := h.agree bound (HayateRustUnmarked.initial _ _)
+  rw [beq_iff_eq.mp (Bool.and_eq_true_iff.mp (HayateRustReturnCheck.all bound)).1] at agree
+  exact agree
+end Ordinary
+end Native
+
+#print axioms Native.Ordinary.Apply.written
+#print axioms Native.Ordinary.Apply.silent
+#print axioms Native.Ordinary.Batch.silent
+#print axioms Native.Ordinary.Step.clean
+#print axioms Native.Ordinary.Step.agree
+#print axioms Native.Ordinary.Sequence.agree
+#print axioms Native.Ordinary.Leave.agree
+#print axioms Native.Ordinary.Blocks.agree
+#print axioms Native.Ordinary.Blocks.consistent
+end
+end RustMachine

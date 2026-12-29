@@ -119,16 +119,20 @@ theorem Source.unselected (absent : src.code i = none) : src.lower.Agrees src.co
   intro a t
   simp only [lower,compute,absent,Option.getD_some]
 
-/-- Compute the local result before writing the return place. A failed
-    Aeneas operation has no successful payload. -/
+/-- A direct return-place write takes precedence. Only an unwritten
+    result needs the local computation to supply a payload. -/
 def Source.finish (src : Source α) (i : Nat) (a : C α) (t : Locals α) (vs : List (V α)) :=
-  (src.compute i a t).bind (HayateRustReturnValues.finish vs)
+  match vs with
+  | [] => src.compute i a t
+  | x :: xs => HayateRustReturnValues.finish (x :: xs) x
 
 theorem Source.finished (ok : src.finish i a t vs = some val) :
     HayateRustReturnValues.finish vs (src.lower.value i a t) = some val := by
-  obtain ⟨v,run,eq⟩ := Option.bind_eq_some_iff.mp ok
-  simp only [lower,run,Option.getD_some]
-  exact eq
+  cases vs with
+  | nil =>
+    change src.compute i a t = some val at ok
+    simp [HayateRustReturnValues.finish,lower,ok]
+  | cons x xs => exact ok
 
 def Source.frame (src : Source α) (w : World) (id : Block) (nested : Nested α)
     (fuel : Nat) : Nested α :=
@@ -194,15 +198,13 @@ theorem Source.evaluation (point : Point T) (src : Source α) (fuel depth : Nat)
     intro clear proc used
     change collected i = true at clear
     change proc a (xs.map Visit.ret) = some out
-    have ret := path.local_result point clear ok
     have vals := path.returns point ok
-    obtain ⟨y,run,_⟩ := Option.bind_eq_some_iff.mp result
-    change src.compute i a t = some y at run
-    rw [ret]
-    simp only [Source.lower,run,Option.getD_some]
+    have empty := path.no_write clear (HayateRustUnmarked.initial _ _) (path.passed point ok)
+    rw [empty] at result
+    change src.compute i a t = some out at result
     change src.code i = some proc at used
-    rw [Source.compute,used,vals] at run
-    exact run
+    rw [Source.compute,used,vals] at result
+    exact result
 
 theorem Source.Accepts.values (h : src.Accepts v₀ keys select w key ready finalState) :
     recordsMeet src.evaluated finalState := by
