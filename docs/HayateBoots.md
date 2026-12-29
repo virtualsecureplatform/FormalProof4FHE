@@ -1070,6 +1070,7 @@ The checks also use the locked Cargo sources, the Rust nightly for
 expansion, the project's Lean container and Lake dependencies.
 
 ```bash
+python3 scripts/test-hayate-entry.py
 python3 scripts/test-hayate-foreign.py
 python3 scripts/test-hayate-dispatch.py
 python3 scripts/test-hayate-support.py
@@ -1081,9 +1082,9 @@ python3 scripts/check-hayate-source.py
 python3 scripts/check-hayate-kernels.py
 ```
 
-The first seven commands test signatures, dispatch, result tags, helper
-discovery, compiler checks, word operations, indexing and the ULLBC reader
-on small inputs.
+The first eight commands test public layouts, signatures, dispatch,
+result tags, helper discovery, compiler checks, word operations,
+indexing and the ULLBC reader on small inputs.
 The two source checks compare generated data with the checked-in
 sources, build the required Lean targets and report the checked
 theorems and their axiom dependencies. The kernel script prepares
