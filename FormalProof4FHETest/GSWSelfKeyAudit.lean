@@ -3362,6 +3362,9 @@ import FormalProof4FHE.LWE.GSWOneCircularVoteCurveRate
 import FormalProof4FHE.LWE.GSWOneCircularVoteCurveTransfer
 import FormalProof4FHE.LWE.GSWOneCircularTriangleWeakPrices
 import FormalProof4FHE.LWE.GSWOneCircularTriangleWeakSecurity
+import FormalProof4FHE.LWE.GSWOneCircularTriangleZeroCenter
+import FormalProof4FHE.LWE.GSWOneCircularTriangleZeroGates
+import FormalProof4FHE.LWE.GSWOneCircularTriangleZeroShuffle
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24666,6 +24669,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.honest
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.fair_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.fair_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.zero_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.extend_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.recycle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.read_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.arbitrary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleZero.source
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

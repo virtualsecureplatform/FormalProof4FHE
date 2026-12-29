@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reading the stored zero score from the same short table](#reading-the-stored-zero-score-from-the-same-short-table)
+reconstructs the stored zero score from low digits
+of one genuine short triangular input.
+
 [All polynomial stored observers from weak security on one table](#all-polynomial-stored-observers-from-weak-security-on-one-table)
 reduces full security to inverse polynomial testing
 error for centered readers on one triangular table.
@@ -21698,6 +21702,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reading the stored zero score from the same short table
+
+[TriangleZero.arbitrary](../FormalProof4FHE/LWE/GSWOneCircularTriangleZeroShuffle.lean)
+uses any fixed short secret and any fixed vector
+whose errors have bounded residue in the low third
+of each word. Averaging over the short mask gives
+mean absolute deviation at most IntervalTriangle.cost
+from the stored zero-encryption score. There is no
+restriction on the high digits. The genuine short
+quadratic tag vanishes in those low digits. On a
+uniform input the same reader concentrates at the
+stored ideal score. Theorems source and reference
+give both estimates independently of LWE.
+
+[Extension](../FormalProof4FHE/LWE/GSWOneCircularTriangleZeroCenter.lean).
+A public change of secret randomizes the short
+secret. Recycle the low digits, widen the modulus
+and add fresh noise. Complete the omitted secret
+coordinates and mask rows using independent coins.
+The ordinary extension has the exact target law
+when applied to a fresh ordinary block, including
+the same-secret public samples. It also preserves
+uniform inputs. The cost of the lower digit
+[readout circuit](../FormalProof4FHE/LWE/GSWOneCircularTriangleZeroGates.lean)
+fits the same polynomial as the original compiler.
+This gives a second concentrated score on the same
+input, ahead of comparing the branches directly.
 
 ### All polynomial stored observers from weak security on one table
 

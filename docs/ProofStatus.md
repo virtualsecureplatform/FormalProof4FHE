@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reading the stored zero score from the same short table](GSWOneCircular.md#reading-the-stored-zero-score-from-the-same-short-table)
+concentrates at the zero score using low digits of
+the same triangular input as the real branch.
+
 [All polynomial stored observers from weak security on one table](GSWOneCircular.md#all-polynomial-stored-observers-from-weak-security-on-one-table)
 gives an exact weak testing criterion for the
 compiled family, conditional on binary LWE.
