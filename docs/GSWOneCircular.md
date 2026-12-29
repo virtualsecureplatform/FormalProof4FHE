@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive records missing a complete set of selected positions](#adaptive-records-missing-a-complete-set-of-selected-positions)
+allows a different missing set at each nonzero
+record, without a circuit for finding it.
+
 [Different omitted pairs in different parts of the decision](#different-omitted-pairs-in-different-parts-of-the-decision)
 allows sums of arbitrary terms with different omitted
 group patterns. The patterns can overlap.
@@ -21406,6 +21410,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive records missing a complete set of selected positions
+
+[GroupOmission.square](../FormalProof4FHE/LWE/GSWOneCircularGroupOmissionSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux for the
+same stored interval game. Take L = floor(log₂(k+1))
+and n = floor(√L). Choose n disjoint groups, each with
+2(k+1)⁴ positions. Let m be FreeSet.amount k.
+Theorem plenty gives a m ≤ n eventually for every
+fixed natural number a.
+
+Consider a test with a record of the ordered response
+pairs it uses at each input. At a nonzero output, changing
+any high responses on unrecorded off-diagonal pairs must
+preserve the output and the record. High means level
+at least W − w. All other fields are unrestricted.
+
+For every selection of one position from each of the n
+groups, suppose some m of the selected positions have
+all their internal off-diagonal pairs unrecorded, in both
+directions. That set can depend on the input, the record
+and the selection. There is no efficiency requirement for
+choosing it. Theorem single and theorem square then give
+security. More generally one may expand the acceptance
+function as any finite real sum of such functions for
+each selection. Only the original test needs a polynomial
+circuit. Theorem secure allows n² ≤ cL and n ≥ m for any
+fixed c.
+
+[The record argument](../FormalProof4FHE/LWE/GSWOneCircularGroupOmissionTrace.lean)
+selects a witness solely from the record and the chosen
+positions. It partitions each summand according to this
+witness. The two endpoints of a graph change agree on
+the read information of any nonzero part for that witness.
+The cost of all these patterns together is at most
+3^(n²) ≤ (k+1)^(2c). No proof currently supplies these
+records for unrestricted observers.
 
 ### Different omitted pairs in different parts of the decision
 

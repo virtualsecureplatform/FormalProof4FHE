@@ -3212,6 +3212,8 @@ import FormalProof4FHE.LWE.GSWOneCircularGroupGraphUniform
 import FormalProof4FHE.LWE.GSWOneCircularGroupUnionCost
 import FormalProof4FHE.LWE.GSWOneCircularGroupUnionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGroupUnionWeights
+import FormalProof4FHE.LWE.GSWOneCircularGroupOmissionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGroupOmissionTrace
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23216,6 +23218,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.signs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.exact_union
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.decompose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.plenty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.avoids
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.preserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.eligible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOmission.price
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
