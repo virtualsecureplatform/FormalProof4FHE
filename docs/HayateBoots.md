@@ -1077,6 +1077,50 @@ There is no proof here yet that all library implementations and
 private frames of the release satisfy them. The request counts
 belong to the recovered protocol execution.
 
+### Recursive calls in the release
+
+Use `RustMachine.Native.StackRun.Accepted` to run the verifier with
+a recursive handler. It specializes `SourceRun.Accepted` to a fixed
+library, initial state and drop implementation. For an internal
+request the handler resolves the Charon declaration, enters the
+corresponding body with the evaluated Rust arguments and returns
+its reply to the caller. It cannot fall back to the library on
+exhaustion or failure. An ordinary Rust `Err` can reach the caller.
+
+The kernel checks 387 direct and 20 monomorphized trait calls against
+the projected sites. These include 127 visits, 266 `Result` calls and
+14 Boolean checks of the Merkle path routine. Rayon has four additional
+closure targets. The extraction resolves their `Fn::call` methods
+from the receiver type. `HayateRustUllbcWorkerLink.callback` ties them
+to the actual parallel requests.
+
+The entry convention distinguishes public calls from nested calls
+to the same body. For example, the wired verifier calls V17 with
+pointers into the caller's frame. Relocation preserves loads, writes
+and effects at those addresses. A return value or writeback that
+contains a reference into the disappearing frame fails to export.
+The signature scan selects 126 mutable paths across 102 bodies,
+including 22 paths within aggregates. `HayateRustUllbcReturnHeap.exact_writeback`
+identifies all their values immediately before assigning the return
+destination. It also covers overlapping ancestor and descendant
+locations. The model represents owned vectors as values. This theorem
+covers the selected borrow writes, with no general allocator model.
+
+`StackRun.inside` derives a child execution from the real block prefix,
+terminator and continuation, including the actual receipt and state.
+`Inside.start` reduces agreement of the frame images to matching
+the raw `usize` arguments. `Inside.apply` derives the private protocol
+step given the typed values, receiver relation and checked result.
+`Laws.recover` lifts these steps to arbitrary finite nesting depths.
+`StackRun.pq128` and `StackRun.any_return` use the same input identities
+and request limits as the ordinary evaluator above.
+
+The remaining hypothesis is `StackRun.Laws`. This includes the
+interpretation of typed data and the receiver, successful poll
+conditions, local updates, stateful library replies and their
+agreement with visible outputs. The theorem does not establish
+that every release execution satisfies these laws.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
