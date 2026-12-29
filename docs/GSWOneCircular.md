@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Enlarging a record while preserving its decision](#enlarging-a-record-while-preserving-its-decision)
+implements the cap with polynomial circuits
+and preserves the uniform size guarantee.
+
 [A uniform upper bound on the number of unreported vertices](#a-uniform-upper-bound-on-the-number-of-unreported-vertices)
 turns an upper bound on the unreported count
 into a geometric bound for the genuine key.
@@ -21614,6 +21618,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Enlarging a record while preserving its decision
+
+[TrimRecord.prepare](../FormalProof4FHE/LWE/GSWOneCircularTrimRecordLimited.lean)
+starts with the BySize condition for a fraction p.
+Choose 0 ≤ l < q with p+l ≤ 1. In increasing order
+of vertex index, reserve the first floor(qN) vertices
+outside the record, or all of them if fewer remain.
+Report every other vertex.
+
+The number of vertices outside this enlarged record is
+at most qN everywhere. Eventually it is at least lN on
+every uniform view on which the original record had
+at most pN vertices. Thus the same bound on the
+exceptional probability applies. The decision and
+the new record are fixed by agreement on the enlarged
+record because it includes the original one.
+
+[The circuit proof](../FormalProof4FHE/LWE/GSWOneCircularTrimRecordGates.lean)
+fixes any positive-weight coin choice for a membership
+circuit. An exact indicator given by a convex mixture
+forces this choice to give the correct bit on every
+stored input. Count the unreported vertices with smaller
+index using NativeAdaptive.count_gate. The new budget
+is polynomial in the original budget and N.
 
 ### A uniform upper bound on the number of unreported vertices
 

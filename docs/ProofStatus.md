@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Enlarging a record while preserving its decision](GSWOneCircular.md#enlarging-a-record-while-preserving-its-decision)
+turns a stable record into a capped record with
+polynomial membership tests.
+
 [A uniform upper bound on the number of unreported vertices](GSWOneCircular.md#a-uniform-upper-bound-on-the-number-of-unreported-vertices)
 uses the actual cap on the unreported vertices
 in the comparison of guarded scores.
