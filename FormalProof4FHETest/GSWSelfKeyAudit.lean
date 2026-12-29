@@ -3157,6 +3157,10 @@ import FormalProof4FHE.LWE.GSWOneCircularLowInnerProductCharacter
 import FormalProof4FHE.LWE.GSWOneCircularLowInnerProductSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactSampleComparison
 import FormalProof4FHE.LWE.GSWOneCircularExactSampleSecurity
+import FormalProof4FHE.LWE.GSWOneCircularTaggedExactComparison
+import FormalProof4FHE.LWE.GSWOneCircularTaggedExactInduction
+import FormalProof4FHE.LWE.GSWOneCircularTaggedExactSampling
+import FormalProof4FHE.LWE.GSWOneCircularTaggedExactTransfer
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22593,6 +22597,36 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.to_game
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.challenge_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.period
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.at_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.compare_low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.reader_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.uniform_pad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.at_tag
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.changed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.pooled_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.put_back
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.erase_more
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.unused
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.noisy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.exact_response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.asking
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.recenter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.formula_diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.rescale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.overwritten
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.pooled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.start
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

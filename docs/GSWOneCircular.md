@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Keeping the true product at each exact position](#keeping-the-true-product-at-each-exact-position)
+bounds the conditional gap on a table with many
+exact tagged responses by induction on their number.
+
 [One exact response versus the full uniform table](#one-exact-response-versus-the-full-uniform-table)
 proves privacy with one exact ordinary response and
 an equivalence for triangular hints after fixing a logarithmic block.
@@ -21290,6 +21294,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Keeping the true product at each exact position
+
+[TaggedExact.many](../FormalProof4FHE/LWE/GSWOneCircularTaggedExactInduction.lean)
+is a finite estimate. Choose a set T of positions. Keep
+the unmodified mask and the true correction in every
+position. Set the errors in T to zero and draw all others
+independently from the original error law. At each column
+c allow either 0 or a fixed value divisible by 2^(r+1),
+with the choice dependent on the secret. Require 2B ≤ 2ʳ
+for error bound B and r strictly less than the word width.
+
+Suppose δ bounds both the original mean absolute
+conditional acceptance gap and the square root of the
+second moment from TableMoment for the larger gate budget.
+The resulting mean absolute gap from a uniform table is
+at most (10 · 2^(r+1))^|T| δ. The extra budget is at most
+4 · |T| · FirstMask.price gates.
+
+[The sampler](../FormalProof4FHE/LWE/GSWOneCircularTaggedExactSampling.lean)
+can refresh one mask when other columns are already exact.
+[The transfer](../FormalProof4FHE/LWE/GSWOneCircularTaggedExactTransfer.lean)
+subtracts the tag, applies the random odd rescaling test
+and adds the tag back. At each fixed secret exactly one of
+two public readers implements this operation. [The comparison](../FormalProof4FHE/LWE/GSWOneCircularTaggedExactComparison.lean)
+charges for both readers. For the low digits it compares
+each possible residue against the original table, allowing
+the proof to reuse the same second moment at every step.
+The hypothesis about the original table is essential to
+this estimate.
 
 ### One exact response versus the full uniform table
 

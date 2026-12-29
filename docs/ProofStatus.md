@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Keeping the true product at each exact position](GSWOneCircular.md#keeping-the-true-product-at-each-exact-position)
+keeps each genuine quadratic tag while setting the
+errors at chosen positions to zero.
+
 [One exact response versus the full uniform table](GSWOneCircular.md#one-exact-response-versus-the-full-uniform-table)
 compares an entire table with one exact ordinary position
 against uniform and identifies the remaining hint assumption.
