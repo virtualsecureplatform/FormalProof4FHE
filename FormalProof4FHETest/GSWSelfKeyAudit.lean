@@ -3057,6 +3057,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPackedOrdinarySecurity
 import FormalProof4FHE.LWE.GSWOneCircularScaledProductArithmetic
 import FormalProof4FHE.LWE.GSWOneCircularScaledProductCorrection
 import FormalProof4FHE.LWE.GSWOneCircularScaledProductSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExactColumnsCorrection
+import FormalProof4FHE.LWE.GSWOneCircularExactColumnsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21507,6 +21509,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.room
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.approximate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.decode_code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.noise_label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.corrected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.pre
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.work_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.feasible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.advice_runs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactColumns.menu
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

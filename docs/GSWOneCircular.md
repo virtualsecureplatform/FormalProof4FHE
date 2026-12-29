@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exact inner products in the ordinary input](#exact-inner-products-in-the-ordinary-input)
+allows any fixed number of responses to be made
+exact before the correction is selected.
+
 [Quadratic corrections from high product words](#quadratic-corrections-from-high-product-words)
 computes quadratic forms in the secret from pairs
 of ordinary LWE columns using scaling and rounding.
@@ -21121,6 +21125,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exact inner products in the ordinary input
+
+[ExactColumns.menu](../FormalProof4FHE/LWE/GSWOneCircularExactColumnsSecurity.lean)
+retains all the conclusions for the high product
+words. In the ordinary input to the coefficient and
+correction circuits, replace the response y in up to
+c columns by its exact value sᵀa modulo p. Here c
+is any fixed natural number. Both the positions and
+the choice of circuit from a polynomial list can
+depend on the secret and the entire sample tape.
+All other columns keep their actual errors. The
+quadratic forms use the unchanged masks.
+
+[The finite correction](../FormalProof4FHE/LWE/GSWOneCircularExactColumnsCorrection.lean)
+encodes the selected positions and their errors as
+one of at most ((r+1)(2E+1))ᶜ possibilities. Each
+fixed choice adds constants to the indicated responses.
+The polynomial list bound applies before averaging
+the absolute conditional differences. No assumption
+on an LWE distribution with exact responses is used.
+The corrected input is private to the calculation
+of the phase. The stored observer still receives
+the original view supplied by the compiler.
 
 ### Quadratic corrections from high product words
 

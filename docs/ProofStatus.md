@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Exact inner products in the ordinary input](GSWOneCircular.md#exact-inner-products-in-the-ordinary-input)
+permits a fixed number of exact inner products
+in the calculation of the quadratic correction.
+
 [Quadratic corrections from high product words](GSWOneCircular.md#quadratic-corrections-from-high-product-words)
 bounds the entire quadratic correction using high
 words of products of ordinary samples.
