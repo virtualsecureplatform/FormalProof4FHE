@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Counting support patterns on the original mask rows](#counting-support-patterns-on-the-original-mask-rows)
+allows arbitrary sums outside a central band
+and charges the fraction of patterns used within it.
+
 [One omitted mask coordinate per term after a change of variables](#one-omitted-mask-coordinate-per-term-after-a-change-of-variables)
 gives a mean criterion on pairs and permits
 signed sums with a different omission in each term.
@@ -21762,6 +21766,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Counting support patterns on the original mask rows
+
+[MaskSupports.family](../FormalProof4FHE/LWE/GSWOneCircularMaskSupportsSecurity.lean)
+uses the same pair exceptions and binary LWE hypothesis
+as MaskCylinders. Fix the complete raw view, including the
+responses, and add the outer product of z with uᵢⱼ to
+the masks. This time z directly indexes the N original
+rows. Let h be one plus the integer square root of 2Nw.
+
+On each such grid, allow a real sum with arbitrarily many
+terms. Each term must have one of the following forms.
+
+* It only depends on a set T of rows with 2|T| + h ≤ N.
+* Its mean over each coordinate in a set T is zero
+  for every fixing of all the other coordinates,
+  with N + h ≤ 2|T|.
+
+Theorem approximate allows a negligible uniform
+approximation error. It also permits extra terms
+supported on T and centered in every coordinate in T.
+The fraction of all 2^N possible T used for these extra
+terms must be negligible, counting across all raw inputs
+of a given pair. There is no limit on the number or
+magnitude of terms using the same T.
+
+[The cancellation](../FormalProof4FHE/LWE/GSWOneCircularMaskSupportsCancel.lean)
+takes place at a fixed secret. A term drops out if it
+omits any one position or has mean zero in any zero
+position of that secret. For the extra terms only the
+exact set of ones can matter. For both other kinds of
+terms the binary tail bound costs at most 2·2⁻ʷ.
+The proof imposes no restrictions on the same-key public
+rows. It leaves the middle range for general circuits open.
 
 ### One omitted mask coordinate per term after a change of variables
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Counting support patterns on the original mask rows](GSWOneCircular.md#counting-support-patterns-on-the-original-mask-rows)
+bounds the cost of the middle support sizes
+without changing the original mask coordinates.
+
 [One omitted mask coordinate per term after a change of variables](GSWOneCircular.md#one-omitted-mask-coordinate-per-term-after-a-change-of-variables)
 uses conditional means on binary keys and proves
 security for sums omitting one recoded mask coordinate.

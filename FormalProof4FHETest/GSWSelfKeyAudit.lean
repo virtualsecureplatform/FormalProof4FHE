@@ -3397,6 +3397,8 @@ import FormalProof4FHE.LWE.GSWOneCircularCellBalanceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersGrid
 import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersMean
 import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMaskSupportsCancel
+import FormalProof4FHE.LWE.GSWOneCircularMaskSupportsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25002,6 +25004,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.approximate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.exact_sum
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskCylinders.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.split_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.raw_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.none
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.band
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.skip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.share
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.total_loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.narrow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
