@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A direct weak criterion for the full original stored game](#a-direct-weak-criterion-for-the-full-original-stored-game)
+proves an unconditional equivalence to weak testing
+for the paired readers on a single short table.
+
 [Reading the stored zero score from the same short table](#reading-the-stored-zero-score-from-the-same-short-table)
 reconstructs the stored zero score from low digits
 of one genuine short triangular input.
@@ -21702,6 +21706,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A direct weak criterion for the full original stored game
+
+[CoupledVote.full_iff](../FormalProof4FHE/LWE/GSWOneCircularCoupledVoteSecurity.lean)
+proves without any computational premise that Full
+is equivalent to weak testing security for the
+compiled paired readers. This applies to the
+original stored game under IntervalCover.noise and
+all polynomial randomized Boolean circuits. Weak
+means the sum of the two testing errors is bounded
+below by an inverse polynomial for all large k, for
+both orientations and each fixed reader family.
+
+[Direct comparison](../FormalProof4FHE/LWE/GSWOneCircularCoupledVoteChoice.lean).
+Choose fairly between the shuffled reader for real
+and the complement of the low-digit reader for zero.
+On one genuine triangular table the acceptance rate
+concentrates at one half plus half the signed stored
+gap. On a uniform table both branches have the same
+ideal reference score, so the combined rate
+concentrates at one half. No additional assumption
+on the zero branch is needed.
+
+Theorem compiled applies the quantitative majority
+criterion to that comparison separately for every
+stored observer. For small stored observers each
+fixed schedule gives a polynomial table reader.
+Theorem family concludes reusable correctness and
+Full from TriangleWeak.Private alone. This is a
+sufficient premise about the short quadratic table.
+Deriving the required weak tests from ordinary
+binary-secret LWE remains open.
 
 ### Reading the stored zero score from the same short table
 
