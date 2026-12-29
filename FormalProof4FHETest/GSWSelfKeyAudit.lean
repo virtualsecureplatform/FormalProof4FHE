@@ -3243,6 +3243,8 @@ import FormalProof4FHE.LWE.GSWOneCircularUnaryHintComparison
 import FormalProof4FHE.LWE.GSWOneCircularUnaryHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShiftSecretAction
 import FormalProof4FHE.LWE.GSWOneCircularShiftSecretSecurity
+import FormalProof4FHE.LWE.GSWOneCircularEdgeReflectionAction
+import FormalProof4FHE.LWE.GSWOneCircularEdgeReflectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23537,6 +23539,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.spread
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.full_block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.small_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.undo
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.decoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.action
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.law_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.negligible_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

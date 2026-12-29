@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Public reflections of the genuine signed table](GSWOneCircular.md#public-reflections-of-the-genuine-signed-table)
+proves the security of publicly reflected
+tables and controls weighted means of their scores.
+
 [Randomly changing hints independently of the key](GSWOneCircular.md#randomly-changing-hints-independently-of-the-key)
 proves the conditional estimate when fresh
 vertex bits change disjoint parts of the hint.

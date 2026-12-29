@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Public reflections of the genuine signed table](#public-reflections-of-the-genuine-signed-table)
+proves that random reflections hide the
+signed table and bounds weighted means at fixed keys.
+
 [Randomly changing hints independently of the key](#randomly-changing-hints-independently-of-the-key)
 proves privacy after toggling disjoint groups
 of incident edges with independent vertex bits.
@@ -21462,6 +21466,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Public reflections of the genuine signed table
+
+[EdgeReflection.ordinary](../FormalProof4FHE/LWE/GSWOneCircularEdgeReflectionAction.lean)
+works directly on the signed-noise quadratic table.
+Assign each pair to one endpoint. Give each vertex a
+fresh independent coin and reflect all columns assigned
+to vertices whose coin is one. In column i,j the public
+reflection is
+
+    (A,y) ↦ (2g(eᵢ+eⱼ) − A, g − y).
+
+It is its own inverse. Theorem law relates it to a
+toggle in the single binary hint. Under the usual
+outer-index binary LWE assumption every polynomial test
+has a negligible mean absolute gap from uniform at
+fixed secrets and coins. Theorem secure also works
+on just the internal pairs of any block, using the
+assumption at the block dimension.
+
+[Theorem compiled](../FormalProof4FHE/LWE/GSWOneCircularEdgeReflectionSecurity.lean)
+uses the conditional signed gap p(s,x) for the reflected
+table with key s and vertex coins x. For any real weights
+c(s,x) of polynomial mean square, the contribution
+
+    Eₛ Eₓ c(s,x) p(s,x)
+
+is negligible. Its absolute value is at most the square
+root of the mean square times the mean absolute gap.
+No circuit computes the weights in the reduction. Thus
+the original game is equivalent to the residual after
+subtracting any such contribution from Eₛ p(s,0).
+A bound on the residual is still needed.
 
 ### Randomly changing hints independently of the key
 
