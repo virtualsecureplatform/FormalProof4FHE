@@ -331,7 +331,9 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPassive",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcOrdinary",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPublicCall",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReturnExamples"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReturnExamples",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcRawImage",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSubmit"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
