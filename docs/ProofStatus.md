@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Separate error budgets above and below the low modulus](GSWOneCircular.md#separate-error-budgets-above-and-below-the-low-modulus)
+verifies that the stored compiler tolerates
+larger changes divisible by the low modulus.
+
 [Counting support patterns on the original mask rows](GSWOneCircular.md#counting-support-patterns-on-the-original-mask-rows)
 bounds the cost of the middle support sizes
 without changing the original mask coordinates.

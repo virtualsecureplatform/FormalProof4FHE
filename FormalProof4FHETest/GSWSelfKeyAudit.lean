@@ -3399,6 +3399,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersMean
 import FormalProof4FHE.LWE.GSWOneCircularMaskCylindersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskSupportsCancel
 import FormalProof4FHE.LWE.GSWOneCircularMaskSupportsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSplitCenterCompiler
+import FormalProof4FHE.LWE.GSWOneCircularSplitCenterVotes
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25026,6 +25028,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.allowed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.approximate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskSupports.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.amplify_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.column_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.compile_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.split_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.flipped
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.scales
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.ballot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.ballot_small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Separate error budgets above and below the low modulus](#separate-error-budgets-above-and-below-the-low-modulus)
+allows larger errors on the short table when
+they leave its low digits unchanged.
+
 [Counting support patterns on the original mask rows](#counting-support-patterns-on-the-original-mask-rows)
 allows arbitrary sums outside a central band
 and charges the fraction of patterns used within it.
@@ -21766,6 +21770,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Separate error budgets above and below the low modulus
+
+[SplitCenter.ballot](../FormalProof4FHE/LWE/GSWOneCircularSplitCenterVotes.lean)
+applies to the existing compiled and amplified observer.
+Write t = floor(w/3), r = floor(t/3), v = 2^t and S = 2^r.
+Fix any secret and error vector f on the short triangle.
+Every centered error may have absolute value up to v S²
+provided its residue modulo v has centered absolute value
+at most S². The concentration estimate still has negligible
+cost at every fixed polynomial amplification schedule.
+Theorem fits covers adding v times a vector of bounded
+errors to the narrow draw.
+
+[SplitCenter.split_bound](../FormalProof4FHE/LWE/GSWOneCircularSplitCenterCompiler.lean)
+uses the smaller bound for the recycled subset sums and
+the larger one for the lifted product columns. The final
+stored response tolerance is 2^(W−r). This change affects
+only the auxiliary error analysis. All samplers, the same-key
+public rows and the correctness guarantee stay unchanged.
+The concentration theorem compares the resulting reader
+to the genuine stored acceptance probability. The comparison
+of that probability with the ideal branch is still required.
 
 ### Counting support patterns on the original mask rows
 
