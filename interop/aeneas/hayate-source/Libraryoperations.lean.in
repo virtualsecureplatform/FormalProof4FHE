@@ -111,7 +111,7 @@ open WhirMultiProof (baseValue)
 variable {role : HayateRustLibraryCalls.Operation}
 def checks (name : String) :=
   [HayateRustLibraryCalls.Operation.digestTest,.suiteTest,.baseTest,.extensionTest,.parallel].any
-    (fun op => symbol op == name)
+    (fun op => symbol op == name) || name == "mir::return"
 
 theorem checked_import (role : HayateRustLibraryCalls.Operation) : checks (symbol role) = true := by
   cases role <;> decide +kernel
@@ -177,6 +177,13 @@ theorem primitive :
     | hash h => cases quiet.2.symm.trans h.names
   rintro ⟨rfl,rfl,rfl,rfl,value⟩
   exact .compute (quiet_import role) (arithmetic.mpr value)
+/-- The return marker observes a result already stored in the
+    Rust frame. It cannot mutate the session or digest memory. -/
+theorem return_marker (c : C α) :
+    Ordinary.Primitive w id "mir::return" c mem none left c mem left := by
+  apply Ordinary.Primitive.compute ⟨rfl,rfl⟩
+  exact ⟨rfl,True.intro,local_results (by decide +kernel)
+    (fun h => False.elim ((by decide +kernel : "mir::return" ≠ HayateRustOpening.compare) h))⟩
 end Direct
 end Native
 
@@ -187,5 +194,7 @@ end Native
 #print axioms Native.Direct.local_results
 #print axioms Native.Direct.arithmetic
 #print axioms Native.Direct.primitive
+
+#print axioms Native.Direct.return_marker
 end
 end RustMachine
