@@ -344,7 +344,9 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcRelocate",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcEscape",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMirror",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcRebaseStore"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcRebaseStore",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcRebaseEffects",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWriteback"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

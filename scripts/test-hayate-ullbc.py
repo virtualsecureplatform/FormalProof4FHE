@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.dont_write_bytecode = True
-from hayate_rust import block_depth, ullbc as ir
+from hayate_rust import block_depth, borrow_paths, ullbc as ir
 
 
 def slot(i, t=24):
@@ -18,6 +18,52 @@ def literal(n, width="Usize"):
 
 def projection(p):
     return {"kind": {"Projection": [slot(1), p]}, "ty": {"Deduplicated": 25}}
+
+
+class MutablePaths(unittest.TestCase):
+    def setUp(self):
+        self.word = {"Literal": {"UInt": "Usize"}}
+        self.borrow = {"Ref": ["Erased", self.word, "Mut"]}
+        self.record = {"Adt": {"id": {"Adt": 0}, "generics": {"types": []}}}
+        self.field = {"ty": self.borrow}
+        self.item = {"def_id": 0, "kind": {"Struct": [{"ty": self.word}, self.field]}}
+        self.c = SimpleNamespace(resolve=lambda t: t, types=[self.item])
+
+    def paths(self, ty):
+        return borrow_paths.paths(self.c, ty, ".arg 2")
+
+    def test_owned_and_borrowed_closures(self):
+        self.assertEqual(self.paths(self.record), [".field (.arg 2) (.adt 0 none) 1"])
+        exclusive = {"Ref": ["Erased", self.record, "Mut"]}
+        self.assertEqual(self.paths(exclusive),
+                         [".arg 2", ".field (.deref (.arg 2)) (.adt 0 none) 1"])
+        self.assertEqual(self.paths({"Ref": ["Erased", self.record, "Shared"]}), [])
+
+    def test_unsupported_layouts(self):
+        for ty in ({"Array": [self.borrow, 1]}, {"Ref": ["Erased", self.word, "Unknown"]},
+                   {"RawPtr": [self.word, "Mut"]}):
+            self.assertRaises(ValueError, self.paths, ty)
+        self.item["kind"] = {"Enum": [{"fields": [self.field]}]}
+        self.assertRaisesRegex(ValueError, "conditional", self.paths, self.record)
+
+    def test_cycles(self):
+        self.field["ty"] = self.record
+        self.assertRaisesRegex(ValueError, "invalid loan layout", self.paths, self.record)
+
+    def test_hidden_borrow(self):
+        params = {"Instantiated": {"skip_binder": {"types": [self.borrow, self.word]}}}
+        self.item["kind"] = "Opaque"
+        self.item["item_meta"] = {"name": [{"Ident": [x, 0]} for x in ("alloc", "vec", "Vec")] +
+                                  [params]}
+        self.assertRaisesRegex(ValueError, "unsupported opaque loan", self.paths, self.record)
+
+    def test_argument_position(self):
+        fn = SimpleNamespace(key="f", arity=1, locals=[{}, {"index": 1, "ty": self.borrow}])
+        decl = {"signature": {"inputs": [self.borrow]}}
+        self.assertEqual(borrow_paths.signature(self.c, fn, decl), [".arg 0"])
+        fn.locals[1]["ty"] = self.word
+        self.assertRaisesRegex(ValueError, "parameter slot", borrow_paths.signature,
+                               self.c, fn, decl)
 
 
 class Reader(unittest.TestCase):
