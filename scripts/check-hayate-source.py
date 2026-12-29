@@ -261,7 +261,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustReturnAgreement",
                     "FormalProof4FHE.HasteBoots.HayateRustReturnedObjects",
                     "FormalProof4FHE.HasteBoots.HayateRustReturnCoverage",
-                    "FormalProof4FHE.HasteBoots.HayateRustWhirProfile"])
+                    "FormalProof4FHE.HasteBoots.HayateRustWhirProfile",
+                    "FormalProof4FHE.HasteBoots.HayateRustWeightSites"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
