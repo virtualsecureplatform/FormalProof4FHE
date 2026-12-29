@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Averaging translated batches over many sets](#averaging-translated-batches-over-many-sets)
+extends the projected energy argument to arbitrary fresh
+errors and averages over many possible flips.
+
 [The auxiliary binary LWE game for the interval sampler](#the-auxiliary-binary-lwe-game-for-the-interval-sampler)
 derives a common projected experiment from ordinary
 binary LWE indexed by the outer parameter.
@@ -21141,6 +21145,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Averaging translated batches over many sets
+
+[ProjectedBatch.translated_bound](../FormalProof4FHE/LWE/GSWOneCircularProjectedBatchTranslation.lean)
+uses an arbitrary distribution of fresh errors. Suppose
+the conditional acceptance probabilities for all keys
+and translations are within ε of a common experiment
+that factors through d binary overlaps. For a source of
+keys and labels satisfying ProjectionTest.Energy at d
+with bound β, let the translation be any function of
+the label. The mean absolute difference between the
+translated fixed-secret score and the uniform stored
+score is at most FreshEntropy.loss(k) · (ε + β).
+The circuit is held fixed throughout.
+
+[The bit estimate](../FormalProof4FHE/LWE/GSWOneCircularProjectedBatchBit.lean)
+uses the Walsh coefficient identity on one response bit
+and the unit energy of its test panel. Averaging each
+successive response over the whole ring gives a joint
+uniform batch, regardless of the fresh error distribution.
+
+[ProjectedBatch.restore](../FormalProof4FHE/LWE/GSWOneCircularProjectedBatchAverage.lean)
+uses any nonempty family of sets A. Suppose that for each
+center t, flipping a uniform member a of A gives keys
+satisfying the energy bound. To compare a target score
+P(s) with uniform, approximate it by a translated batch
+at s, with translation chosen at the center obtained
+by flipping a in s. If the mean absolute error over s is
+at most δ for each a, the final bound increases by δ.
+Flipping a fixed set is an involution. This justifies the
+change of averaging order without selecting a center as
+part of the key generation algorithm.
 
 ### The auxiliary binary LWE game for the interval sampler
 

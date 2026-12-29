@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Averaging translated batches over many sets](GSWOneCircular.md#averaging-translated-batches-over-many-sets)
+proves the translated comparison for arbitrary fresh
+noise given the projection estimate and overlap bound.
+
 [The auxiliary binary LWE game for the interval sampler](GSWOneCircular.md#the-auxiliary-binary-lwe-game-for-the-interval-sampler)
 builds the projected experiment from two batches of
 ordinary binary LWE at an explicit auxiliary dimension.

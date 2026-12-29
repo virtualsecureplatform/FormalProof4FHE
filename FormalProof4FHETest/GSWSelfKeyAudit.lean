@@ -3068,6 +3068,9 @@ import FormalProof4FHE.LWE.GSWOneCircularFreeSetSupply
 import FormalProof4FHE.LWE.GSWOneCircularOuterLWEConditional
 import FormalProof4FHE.LWE.GSWOneCircularOuterLWEExpansion
 import FormalProof4FHE.LWE.GSWOneCircularOuterLWEProjection
+import FormalProof4FHE.LWE.GSWOneCircularProjectedBatchAverage
+import FormalProof4FHE.LWE.GSWOneCircularProjectedBatchBit
+import FormalProof4FHE.LWE.GSWOneCircularProjectedBatchTranslation
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21612,6 +21615,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterLWE.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.exact_slice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.model
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.coefficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.averaged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.begin_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.end_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.translated_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
