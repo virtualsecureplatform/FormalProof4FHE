@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The genuine key on the event that a sample avoids the record](#the-genuine-key-on-the-event-that-a-sample-avoids-the-record)
+returns to the genuine fresh key on
+samples avoiding the reported vertices.
+
 [A signed comparison with mask-dependent vertex records](#a-signed-comparison-with-mask-dependent-vertex-records)
 controls translated samples for a hidden
 selection even when membership uses every mask.
@@ -21578,6 +21582,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The genuine key on the event that a sample avoids the record
+
+[PhaseTangent.stable](../FormalProof4FHE/LWE/GSWOneCircularPhaseTangentSelection.lean)
+uses PhaseGroups.Bound. Choose a uniform n-subset A
+of vertices independently of the observation. Evaluate
+a reader only when A misses its reported set B. Membership
+in B must have polynomial circuits. Require stability of
+the score and B under each positive high product adjustment
+on a subset avoiding the record at either endpoint.
+StableVertices.Preserves gives this for every subset size.
+
+The absolute difference between the resulting real and
+uniform means is bounded by the PhaseGroups comparison
+plus five times the interval loss. This is for the original
+sample including all same-key public rows. Averaging
+over A takes place before the absolute value.
+
+[The translation calculation](../FormalProof4FHE/LWE/GSWOneCircularPhaseTangentFormula.lean)
+uses the tangent at t obtained by flipping the true secret
+on A. The residual product on A has signs from the true
+secret. Partition A into the subsets of ones and zeros.
+This product change equals twice each of the two internal
+changes minus the change on all of A. Each of the five
+changes costs at most one interval loss. The gate makes
+the high part invariant and the interval noise absorbs
+the low part. No restriction on the parity of n is needed.
 
 ### A signed comparison with mask-dependent vertex records
 

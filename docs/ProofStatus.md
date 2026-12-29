@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The genuine key on the event that a sample avoids the record](GSWOneCircular.md#the-genuine-key-on-the-event-that-a-sample-avoids-the-record)
+transfers the signed comparison to the fresh
+key on the event that a sample avoids the record.
+
 [A signed comparison with mask-dependent vertex records](GSWOneCircular.md#a-signed-comparison-with-mask-dependent-vertex-records)
 bounds the mean over hidden selections under
 one common binary LWE projection.
