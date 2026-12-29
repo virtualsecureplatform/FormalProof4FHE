@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Security from the rank of the signed subset responses](GSWOneCircular.md#security-from-the-rank-of-the-signed-subset-responses)
+allows a common matrix approximation missing
+only an inverse polynomial fraction of the rank.
+
 [Exact uniformity off the matching overlap](GSWOneCircular.md#exact-uniformity-off-the-matching-overlap)
 bounds the mean square error of the overlap
 experiments at every pair of short binary strings.

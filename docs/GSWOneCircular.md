@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Security from the rank of the signed subset responses](#security-from-the-rank-of-the-signed-subset-responses)
+bounds stored advantage by mean squared error and
+the fraction of missing rank across all row subsets.
+
 [Exact uniformity off the matching overlap](#exact-uniformity-off-the-matching-overlap)
 derives a Walsh matrix of probabilities from
 the stored game by changing subsets of short mask rows.
@@ -21730,6 +21734,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Security from the rank of the signed subset responses
+
+[OverlapRank.secure](../FormalProof4FHE/LWE/GSWOneCircularOverlapRankSecurity.lean)
+uses the matrix with a row for each short table,
+one column per subset of short coordinates and
+entries given by SubsetRows.response. Let H = 2^d.
+Let A be any real matrix of the same shape with
+
+    H ≤ L · (H − rank A).
+
+Measure the mean square approximation error ε
+on a uniform secret, a table with fresh masks,
+the true product shifts and zero initial errors,
+and an independent uniform subset. Theorem finite
+bounds the square of the original stored advantage by
+
+    8 L (ε + SubsetRows.loss).
+
+Thus any polynomial L and negligible ε suffice.
+Theorem family gives the exact rank case together
+with reusable correctness. There is no efficiency
+requirement on the approximation or on the observer.
+
+[The matrix estimate](../FormalProof4FHE/LWE/GSWOneCircularOverlapRankEstimate.lean)
+uses the trace of the Walsh transform and Parseval.
+It also applies with different sampling laws at each
+secret. Subsampling one row per secret cannot increase
+the common rank. No general bound on approximate rank
+for polynomial observers is established here.
 
 ### Exact uniformity off the matching overlap
 
