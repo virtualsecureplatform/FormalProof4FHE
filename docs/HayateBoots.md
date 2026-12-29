@@ -416,6 +416,9 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Direct.imports` | Only four comparisons and the indexed table iterator remain among calls without an extracted body. |
 | `Native.Direct.base_test` and `.extension_test` | The extracted scalar and extension comparisons terminate and compare decoded field elements for every raw representation. |
 | `Native.Direct.library_iff` | For those five library operations the local value rule and primitive semantics agree for arbitrary receiver and memory. |
+| `Native.Direct.helper_silent` and `.helper_unchanged` | No reachable local helper dispatches to a modeled transcript or hash primitive. Successful machine primitives on these paths preserve both states. |
+| `Native.Direct.dispatch_iff` | Each completed external call with its declaration and library obligations is equivalent to a transcript, digest, local body or library step at its site. |
+| `Native.Direct.ordinary_calls` and `.Code.Returns.calls` | Every completed frame has a checked worker order, coverage for erased calls, and a unique declaration and call classification for each monitored external operation. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -521,6 +524,40 @@ Its Boolean result is inequality of the decoded elements. The separate
 instruction, operand and scheduling checks still apply. This
 classification concerns monitored calls in the projection. It leaves
 the other external operation contracts in place.
+
+The checker resolves 4,793 call terminators in the projected blocks.
+There are 407 calls to projected bodies, 546 monitored external calls
+and 3,840 calls represented by local instructions. The last group
+includes 402 `Result::branch` operations, 402 residual conversions,
+169 maps and 14 unwrap checks. The extractor compares the Rust
+signature to the operands and destination, including local types when
+the place is a local. It checks the discriminants of `ControlFlow`,
+its continuation payload and the type of the residual. The single
+dynamic call follows the checked `FIXED_LE_BYTES` global and has a
+shared Goldilocks slice as input and a shared byte slice as output.
+
+For the 3,840 unmonitored calls and 264 monitored helper calls, the
+checker also follows calls inside the release bodies. It includes
+function arguments, captured fields, concrete iterator parameters
+and every available call mode of each closure. The adapter for
+calling a Rust function item checks the receiver, tuple and return
+type. The transcript remains a separate receiver. Its stored sampling
+pointers are not treated as closure arguments. An indirect call still
+has to resolve when encountered.
+
+The resulting graph includes 1,003 helper bodies. It combines
+declarations with the same printed path by taking the union of their
+successors. This can add paths. `HayateRustSupportGraph.imports`
+lists the 210 boundary names and their concrete declaration counts,
+including the fixed encoder. The graph stops at those boundaries.
+It includes two fixed-domain transcript constructors that reach
+Merlin initialization, and a read of the atomic ZeroCheck flag.
+`HayateRustSupportCoverage.covered` and `.actual` match the graph
+roots with MIR call terminators in both directions. Every finite walk
+from those roots avoids the reserved transcript and digest interfaces.
+This is a property of the extracted graph. It relies on the extraction
+of calls and callbacks, the behavior of the listed imports and the
+absence of further effects from implicit operations such as drops.
 
 The configured lifted and plain WHIR roles have four and three
 rounds respectively. `HayateRustWorkerSites` checks the locations
@@ -658,11 +695,14 @@ expansion, the project's Lean container and Lake dependencies.
 
 ```bash
 python3 scripts/test-hayate-foreign.py
+python3 scripts/test-hayate-dispatch.py
+python3 scripts/test-hayate-support.py
 python3 scripts/check-hayate-source.py
 python3 scripts/check-hayate-kernels.py
 ```
 
-The first command tests the signature checker on small inputs.
+The first three commands test signatures, dispatch, result tags and
+higher-order helper discovery on small inputs.
 The two source checks compare generated data with the checked-in
 sources, build the required Lean targets and report the checked
 theorems and their axiom dependencies. The kernel script prepares
