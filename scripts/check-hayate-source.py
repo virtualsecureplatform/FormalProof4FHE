@@ -435,7 +435,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcReadOnlyCalls",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafSlots",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafBorrow",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafReturns"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafReturns",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafCount",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafCounter",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafLength"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
