@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Which hidden matrix responses admit an affine simulation](GSWOneCircular.md#which-hidden-matrix-responses-admit-an-affine-simulation)
+characterizes the affine restriction of a matrix response.
+Polynomial lists of these approximations miss almost all full pair phases.
+
 [One noisy linear vector per pair without side inputs](GSWOneCircular.md#one-noisy-linear-vector-per-pair-without-side-inputs)
 eliminates the separate ordinary samples from the linear
 observation game and proves its unshifted case.

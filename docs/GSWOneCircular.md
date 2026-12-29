@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Which hidden matrix responses admit an affine simulation](#which-hidden-matrix-responses-admit-an-affine-simulation)
+proves security for a class of dense coefficient matrices
+and counts the keys covered by short lists of affine approximations.
+
 [One noisy linear vector per pair without side inputs](#one-noisy-linear-vector-per-pair-without-side-inputs)
 uses one list of noisy linear observations alone.
 The unshifted case holds for all polynomial tests.
@@ -21057,6 +21061,46 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Which hidden matrix responses admit an affine simulation
+
+[PhaseForm.protected_family](../FormalProof4FHE/LWE/GSWOneCircularPhaseFormSecurity.lean)
+works at the native dimension d at j = atRoot k under
+`Hard twoWidths`. Use the preceding one-vector game with
+an arbitrary matrix K per column in place of H E.
+Let U be a set of at least 2(j+1)² free bits, chosen
+consistently on each cell with fixed exterior. Suppose
+
+    Kᵢₗ + Kₗᵢ = 0
+
+for each distinct i,l in U. Coefficients can be dense.
+The mean absolute gap from uniform is negligible for
+all polynomial tests. Condition on extra randomness
+including the mask errors before choosing the cells.
+Each cell can have a polynomial list of choices for
+the matrices, the mask errors and the test together.
+The scalar errors are still independent narrow draws.
+
+[The exact identity](../FormalProof4FHE/LWE/GSWOneCircularPhaseFormAlgebra.lean)
+replaces Kx by any vector with the same dot product
+against x = (1,s). On a cell a single replacement vector
+works for every key exactly when the displayed condition
+holds. Sufficiency uses the strictly upper triangular
+part to cancel the alternating terms without division.
+Necessity follows by varying two bits in four ways.
+
+[The specialization](../FormalProof4FHE/LWE/GSWOneCircularPhaseFormCoverage.lean)
+for the actual matrix units requires one exterior endpoint
+per pair. Even allowing an error of 2ʲ per scalar, for
+a list of J choices and at least h free bits the fraction
+of keys covered simultaneously on all columns is at most
+
+    J · (d+1)(2⌊log₂(d+1)⌋+4) / 2ʰ.
+
+The theorem `negligible_coverage` gives negligible
+coverage for polynomial J at the stated block size.
+This bound concerns agreement of phases alone. It
+does not bound a test's advantage on the full game.
 
 ### One noisy linear vector per pair without side inputs
 
