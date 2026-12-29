@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The stored game via one fresh ordinary challenge](#the-stored-game-via-one-fresh-ordinary-challenge)
+identifies a fresh ordinary LWE challenge against
+uniform equivalent to Full for the compiled stored tests.
+
 [A reserved first response for the stored observers](#a-reserved-first-response-for-the-stored-observers)
 reserves a whole short-table column and proves an
 equivalent uniform-response test for compiled stored observers.
@@ -21274,6 +21278,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The stored game via one fresh ordinary challenge
+
+[OrdinaryChallenge.sparse](../FormalProof4FHE/LWE/GSWOneCircularOrdinaryChallengeSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux. Leave
+only the final 2w of the d auxiliary bits free. Give
+all triangular hints except the first column, then a
+fresh ordinary LWE sample under the same secret or an
+independent uniform mask and response. Use the compiled
+observers in OrdinaryChallenge.Game. Hiding this choice
+is equivalent to Full. The first pair has a fixed zero
+endpoint, so no product term appears in the challenge.
+Only (2w choose 2) of the other columns retain a product.
+The theorem logarithmic instead fixes floor(log₂(k+1))
+bits. The original GSW secret in Full remains uniform.
+
+The sampler restores the cleared bits using independent
+fair coins and public translations before running the
+observer from OmitChallenge. Theorem signed preserves
+each shifted acceptance probability separately. Averaging
+over the pad therefore preserves the two probabilities
+in the test, with no factor exponential in the number
+of restored bits. Theorem efficient bounds the circuit
+cost and exact_test identifies the two advantages.
+This equivalence applies to the compiled observers.
+Privacy for all readers of the sparse game is sufficient
+and the quadratic side information is still present.
 
 ### A reserved first response for the stored observers
 

@@ -3148,6 +3148,7 @@ import FormalProof4FHE.LWE.GSWOneCircularResponsePadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularResponsePadUniform
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOrdinaryChallengeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22505,6 +22506,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OmitChallenge.error_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OmitChallenge.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OmitChallenge.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.pad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.exact_test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.one_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.logarithmic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.all
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
