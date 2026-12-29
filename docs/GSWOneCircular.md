@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One projection for jointly selected observers and translations](#one-projection-for-jointly-selected-observers-and-translations)
+permits labels to select both the randomized stored
+observer and its translation in the interval comparison.
+
 [Additional full additive observations of the stored responses](#additional-full-additive-observations-of-the-stored-responses)
 allows additional complete modular measurements of
 all responses at both explicit level counts.
@@ -21177,6 +21181,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One projection for jointly selected observers and translations
+
+[LabeledProjection.uniform](../FormalProof4FHE/LWE/GSWOneCircularLabeledProjectionSecurity.lean)
+uses the same outer-index binary LWE hypothesis as
+the preceding results. Encode d bits injectively into
+a secret with n varying positions. A label selected from
+the seed may choose both an input translation and a
+randomized observer in the gate budget. If its cardinality
+and the seed length meet the bound in SeedBudget.Enough,
+then the mean absolute difference between the translated
+ordinary batch score and the uniform stored score is
+negligible. Both terms use the selected observer.
+
+[The common projection](../FormalProof4FHE/LWE/GSWOneCircularLabeledProjectionCommon.lean)
+works pointwise for each secret and translation. Its law
+is the same across tests. Thus the Walsh estimate may fix
+one projection tape for every label and keep the full
+dependence of the observer on that label. Randomized
+observers are covered by fixing coins for each comparison.
+The conclusion applies to translations selected by the
+label. The full self-key shift still requires a separate
+argument.
 
 ### Additional full additive observations of the stored responses
 

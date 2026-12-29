@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One projection for jointly selected observers and translations](GSWOneCircular.md#one-projection-for-jointly-selected-observers-and-translations)
+uses one projected distribution for all randomized
+observers in a budget and all fixed translations.
+
 [Additional full additive observations of the stored responses](GSWOneCircular.md#additional-full-additive-observations-of-the-stored-responses)
 allows 64r² extra modular measurements involving
 arbitrary positions at both explicit parity depths.
