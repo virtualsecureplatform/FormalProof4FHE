@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Predicting a single erased public response digit](#predicting-a-single-erased-public-response-digit)
+reduces the comparison to prediction with an
+inverse-polynomial lower bound on error.
+
 [Flipping just one response bit without any carry](#flipping-just-one-response-bit-without-any-carry)
 isolates one response digit and permits the
 selected response to depend on the whole table.
@@ -21790,6 +21794,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Predicting a single erased public response digit
+
+[MissingDigit.full_iff](../FormalProof4FHE/LWE/GSWOneCircularMissingDigitSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Sample the original triangular table and erase bit
+w−2 floor(w/3) of response zero. Give the entire
+result to a predictor. Require that it makes a mistake
+with probability at least an inverse polynomial
+eventually. For both orientations of the compiled
+predictors this is equivalent to Full. Theorem family
+allows the stronger premise for all randomized
+polynomial predictors. This premise remains open.
+
+[MissingDigit.digit](../FormalProof4FHE/LWE/GSWOneCircularMissingDigitGuess.lean)
+checks every remaining response bit. The mask is
+unchanged. The predictor uses a fair choice between
+running the voter on the completion with a one and
+negating its output on the completion with a zero.
+Theorem identity equates its absolute doubled bias
+with the gap of the single-bit flip test. Both
+completions use public operations.
 
 ### Flipping just one response bit without any carry
 

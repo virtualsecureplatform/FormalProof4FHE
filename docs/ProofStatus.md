@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Predicting a single erased public response digit](GSWOneCircular.md#predicting-a-single-erased-public-response-digit)
+turns weak testing into ordinary prediction of
+one missing public response bit.
+
 [Flipping just one response bit without any carry](GSWOneCircular.md#flipping-just-one-response-bit-without-any-carry)
 proves a weak criterion with exactly one changed
 bit in the genuine short table.
