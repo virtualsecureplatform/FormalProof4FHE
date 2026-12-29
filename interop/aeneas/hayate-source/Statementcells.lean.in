@@ -1,0 +1,199 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace StatementMemory
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcFrame (Image enter)
+open HayateRustUllbcArguments (actual readBack)
+open HayateRustUllbcLink (beginFrame route)
+open HeapRun (Replies)
+open RawRun (BlockRecord)
+open PublicRun (entry)
+variable {formats : Surface → Layout (Item α)} {heap post : Heap} {record : List (BlockRecord α)}
+    {xs₀ : List (Replies α)} {image : Image} {values : List Datum}
+open HayateRustUllbcWriter (Fields Writer vector fixed)
+open HayateRustRepresentation (Encoder)
+open HayateRustSource.Proofs
+open HayateRustUllbcPublic (proofType)
+open stream (profileBytes)
+open WhirMultiProof (Raw)
+open Typed (Object encoder types)
+variable {y₁ y₂ : Object surface}
+open wiring (WireRef WiredProgram Goldilocks)
+open ProofMemory (gold gold_inj coefficients coefficients_inj ciphertext ciphertext_inj)
+open HayateRustUllbcPublic (pointer deref)
+open HayateRustUllbcHeap (Address)
+variable {q₁ q₂ : WiredProgram Goldilocks} {row₁ row₂ : wiring.Concrete.S}
+    {n₀ : Nat} {xs ys : Slice wiring.Concrete.S} {stmt₁ stmt₂ : Public surface}
+def contents (row : wiring.Concrete.S) :=
+  Datum.tuple [coefficientsAt row 0,gold row.left_b.val,
+    coefficientsAt row 1,gold row.right_b.val,coefficientsAt row 2,gold row.output_b.val]
+
+theorem contents_inj : Function.Injective contents := by
+  intro x y eq
+  obtain ⟨a,h⟩ := List.cons.inj (Datum.tuple.inj eq)
+  obtain ⟨b,h⟩ := List.cons.inj h
+  obtain ⟨c,h⟩ := List.cons.inj h
+  obtain ⟨d,h⟩ := List.cons.inj h
+  obtain ⟨e,h⟩ := List.cons.inj h
+  obtain ⟨f,_⟩ := List.cons.inj h
+  have la : x.left_a = y.left_a := Subtype.ext (coefficients_inj (Datum.array.inj a))
+  have lb : x.left_b = y.left_b := UScalar.eq_of_val_eq (gold_inj b)
+  have ra : x.right_a = y.right_a := Subtype.ext (coefficients_inj (Datum.array.inj c))
+  have rb : x.right_b = y.right_b := UScalar.eq_of_val_eq (gold_inj d)
+  have oa : x.output_a = y.output_a := Subtype.ext (coefficients_inj (Datum.array.inj e))
+  have ob : x.output_b = y.output_b := UScalar.eq_of_val_eq (gold_inj f)
+  cases x; cases y
+  exact wiring.Statement.mk.injEq .. |>.mpr ⟨la,lb,ra,rb,oa,ob⟩
+def readRow (heap : Heap) : Datum → Option Datum
+  | .data 6 none [la,lb,ra,rb,oa,ob] => do
+    return .tuple [← deref heap la,lb,← deref heap ra,rb,← deref heap oa,ob]
+  | _ => none
+
+theorem dereference {data : Slice Goldilocks}
+    (h : heap (.allocation (offset j k+4)) = .array (ProofMemory.coefficients data.val)) :
+    deref heap (refAt j k data) = some (.array (ProofMemory.coefficients data.val)) := by
+  simp [refAt,pointer,deref,Datum.target,Address.load,h,Datum.present,Datum.elements,
+    ProofMemory.coefficients]
+theorem read_row (hit : fetch (a.arg 1) j = some row₁) :
+    readRow (beginFrame (format formats surface) surface a) (.data 6 none (parts j row₁)) =
+      some (contents row₁) := by
+  let mem := beginFrame (format formats surface) surface a
+  have put : ∀ k, k < 3 → mem (.allocation (offset j k+4)) = coefficientsAt row₁ k :=
+    fun _ small => by_index hit small
+  have left := dereference (data := row₁.left_a) (put 0 (by decide))
+  have right := dereference (data := row₁.right_a) (put 1 (by decide))
+  have output := dereference (data := row₁.output_a) (put 2 (by decide))
+  change readRow mem (.data 6 none (parts j row₁)) = _
+  rw [parts,readRow,left,right,output]
+  rfl
+end StatementMemory
+end Native
+
+#print axioms Native.StatementMemory.contents_inj
+#print axioms Native.StatementMemory.dereference
+#print axioms Native.StatementMemory.read_row
+end
+end RustMachine
