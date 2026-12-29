@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Ordinary LWE on one block of the interval key](#ordinary-lwe-on-one-block-of-the-interval-key)
+allows a polynomial list of mask functions
+inside a block with only FreeSet.aux k free secret bits.
+
 [Response records with no computation or stability condition](#response-records-with-no-computation-or-stability-condition)
 permits an arbitrary vertex set at each
 response with overlap measured by the rank of mask functions.
@@ -21534,6 +21538,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Ordinary LWE on one block of the interval key
+
+[OuterBlock.secure](../FormalProof4FHE/LWE/GSWOneCircularOuterBlockSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux for the
+full stored interval comparison. Choose any block of
+at least d = FreeSet.aux k secret positions. At each
+fixed base b and exterior secret, add the internal product
+signals of the block to b at the top w levels, with
+w = width (FreeSet.index k). As the internal bits vary
+allow polynomially many centered mask functions at the
+resulting responses. Each such function needs a polynomial
+circuit at fixed responses. All other bits are available.
+This is BodyLabels.Few at the dimension of the auxiliary
+assumption. The earlier projection estimate charges extra
+bits of the block for the overlap counts and permits a
+larger list when the block grows.
+
+[The change of modulus](../FormalProof4FHE/LWE/GSWOneCircularOuterBlockLift.lean)
+uses count k ordinary samples at the auxiliary modulus.
+Random binary combinations and independent low digits lift
+them to the stored modulus. The interval errors absorb
+the lifted narrow errors and low-digit changes.
+The hash cost for each branch is at most count k times
+2^(−k). Theorem priced first conditions on all the bits
+outside a prescribed block. The polynomial list may then
+be indexed by an arbitrary function of its remaining bits.
+This gives IntervalDepth.Priced D whenever the outer binary
+LWE assumption holds at dimension D and D is eventually
+at most the full dimension. It also applies at 2w under
+the separate assumption at that dimension.
+
+The polynomial list condition concerns the original reader.
+There is no proof that it holds for unrestricted readers.
 
 ### Response records with no computation or stability condition
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Ordinary LWE on one block of the interval key](GSWOneCircular.md#ordinary-lwe-on-one-block-of-the-interval-key)
+lifts the binary LWE assumption directly
+to a block of that same dimension in the interval game.
+
 [Response records with no computation or stability condition](GSWOneCircular.md#response-records-with-no-computation-or-stability-condition)
 uses small rank among compatible
 responses without requiring an efficient or stable record.
