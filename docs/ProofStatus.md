@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Keeping low residues in a subset of the columns](GSWOneCircular.md#keeping-low-residues-in-a-subset-of-the-columns)
+preserves both statistical bounds using just a subset
+of the columns under signed additive transformations.
+
 [Choosing new high bits of both lower and upper rows](GSWOneCircular.md#choosing-new-high-bits-of-both-lower-and-upper-rows)
 allows changes to an additional e bits of every mask
 and response and gives an averaged cost criterion.

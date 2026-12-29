@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Keeping low residues in a subset of the columns](#keeping-low-residues-in-a-subset-of-the-columns)
+permits arbitrary changes outside a designated set of
+r(d+1)+2e columns in the split game.
+
 [Choosing new high bits of both lower and upper rows](#choosing-new-high-bits-of-both-lower-and-upper-rows)
 leaves only the low r mask bits and low r−e response
 bits fixed in the sufficient condition.
@@ -21097,6 +21101,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Keeping low residues in a subset of the columns
+
+[SeedSubset.sufficient](../FormalProof4FHE/LWE/GSWOneCircularSeedSubsetSecurity.lean)
+uses the ordinary split game. Designate any
+
+    R = r(d+1) + 2e
+
+of its binom(d,2) pair columns before the input is
+drawn. Theorem `room` shows there are enough columns
+eventually for every allowed dimension. As a simple
+case, `enough` only keeps the low r bits of each mask
+word and the low r−e response bits in those columns.
+Every other bit may change. For a polynomial circuit
+with arbitrary public coins, a valid completion on
+an inverse polynomial fraction of ordinary inputs
+would prove the full fresh security statement.
+Validity still concerns **all** output columns.
+
+[The subset sum argument](../FormalProof4FHE/LWE/GSWOneCircularSeedSubsetExtension.lean)
+splits the independent binary tapes. Each additional
+column adds independent noise to the sums for the
+designated columns at a fixed input. This cannot
+increase their distance from uniform. Each seed
+element has at most r(d+1) bits including the response,
+so the statistical charge is at most the native
+sample count times 2^(−e).
+
+[Signed images](../FormalProof4FHE/LWE/GSWOneCircularSeedSubsetTransform.lean)
+also work. One may negate any selected columns and
+apply a common additive automorphism. Negating a column
+complements its selection bit and translates the sum.
+[The two conditions](../FormalProof4FHE/LWE/GSWOneCircularSeedSubsetComparison.lean)
+allow the output positions and transformations to
+depend on the input. They apply to masks on ordinary
+input and to augmented columns on uniform input.
+The latter permits a permutation of the discarded
+bits supplied by the compiler. No successful conversion
+is assumed in either statistical estimate.
 
 ### Choosing new high bits of both lower and upper rows
 

@@ -3041,6 +3041,10 @@ import FormalProof4FHE.LWE.GSWOneCircularUpperScoreSecurity
 import FormalProof4FHE.LWE.GSWOneCircularResidueChoiceCosts
 import FormalProof4FHE.LWE.GSWOneCircularResidueChoiceProjection
 import FormalProof4FHE.LWE.GSWOneCircularResidueChoiceSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetComparison
+import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetExtension
+import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetTransform
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21376,6 +21380,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResidueChoice.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResidueChoice.general
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResidueChoice.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.exact_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.augment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.keep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.parts
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.joined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.projection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.rates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.charges
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.action
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.signed_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.mask_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedSubset.table_mean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
