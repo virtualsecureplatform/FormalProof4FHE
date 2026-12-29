@@ -136,10 +136,19 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
   if i = productCubics.id then some {compute := cubicCode, supply := supplyCubic} else
   if i = productLayer.id then some {compute := layerCode, supply := supplyLayer} else
   if i = productLayers.id then some {compute := levelsCode, supply := supplyLevels} else
+  if i = helper38.id then some {compute := zeroBindCode} else
+  if i = helper39.id then some {compute := pointsCode, guardAt := atomicGuard} else
+  if i = helper54.id then some {compute := firstCode, guardAt := atomicGuard} else
+  if i = helper40.id then some {compute := reductionCode} else
+  if i = helper55.id then some {compute := packedBindCode} else
+  if i = packedVisits.id then some {compute := packedCode, supply := supplyPacked} else
+  if i = packedRounds.id then some {compute := packedRoundsCode, supply := supplyRounds} else
+  if i = zeroRounds.id then some {compute := zeroRoundsCode} else
+  if i = zero.id then some {compute := zeroCode} else
   none
 
 def outstanding : List Routine :=
-  [.checks,.zero]
+  [.checks]
 
 def verifierSource (machine : Machine α) (svc : Services α) :=
   Procedures.build (procedureTable svc) machine
@@ -171,6 +180,7 @@ theorem source_coverage (machine : Machine α) (svc : Services α) :
   | evaluation => exact Procedures.evaluation rfl rfl
   | top => exact Procedures.products rfl rfl rfl
   | levels => exact Procedures.levels rfl rfl rfl
+  | zero => exact Procedures.zero rfl rfl rfl rfl rfl rfl rfl rfl rfl
   | _ => exfalso; apply missing; decide
 
 theorem Source.Accepts.outstanding_iff
