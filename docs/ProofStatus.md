@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An independently signed auxiliary error vector](GSWOneCircular.md#an-independently-signed-auxiliary-error-vector)
+preserves the fresh comparison while symmetrizing
+only the errors of the auxiliary table.
+
 [One hidden vertex flip and the full vertex string](GSWOneCircular.md#one-hidden-vertex-flip-and-the-full-vertex-string)
 reduces the stored comparison to replacing only
 the vertex bits that generate the hint.

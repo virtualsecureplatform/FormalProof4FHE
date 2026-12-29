@@ -3227,6 +3227,9 @@ import FormalProof4FHE.LWE.GSWOneCircularHintFeaturesWeighted
 import FormalProof4FHE.LWE.GSWOneCircularVertexHintHarmonic
 import FormalProof4FHE.LWE.GSWOneCircularVertexHintOrbit
 import FormalProof4FHE.LWE.GSWOneCircularVertexHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSignedErrorAction
+import FormalProof4FHE.LWE.GSWOneCircularSignedErrorSampler
+import FormalProof4FHE.LWE.GSWOneCircularSignedErrorSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23358,6 +23361,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.single_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.inverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.inv
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.apply_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.stays
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.involutive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.sample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.action
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.symmetric_sample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.reduction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.robust
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

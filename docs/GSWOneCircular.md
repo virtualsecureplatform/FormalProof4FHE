@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An independently signed auxiliary error vector](#an-independently-signed-auxiliary-error-vector)
+proves that the compiled comparison tolerates
+any auxiliary sampler within the existing support bound.
+
 [One hidden vertex flip and the full vertex string](#one-hidden-vertex-flip-and-the-full-vertex-string)
 relates the two-table game to flipping a single
 uniform hidden vertex in the hint.
@@ -21434,6 +21438,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An independently signed auxiliary error vector
+
+[SignedError.robust](../FormalProof4FHE/LWE/GSWOneCircularSignedErrorSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux to give the
+stored comparison for any auxiliary error law with the
+same eventual centered support bound as narrow. The
+observer is the existing compiled observer. The underlying
+stored distribution, the two games and the correctness
+parameters all stay fixed.
+
+[The signed sampler](../FormalProof4FHE/LWE/GSWOneCircularSignedErrorSampler.lean)
+takes the output of the finite narrow sampler and negates
+it on a fresh fair bit. This preserves the centered bound.
+Theorem sample gives its exact independent product law.
+Theorem symmetric_sample permits negation on any fixed
+set of coordinates of a sampled vector. These identities
+use no symmetry premise on the finite table or its
+bounded retry implementation.
+
+[Theorem finite](../FormalProof4FHE/LWE/GSWOneCircularSignedErrorAction.lean)
+gives an ordinary binary LWE bound on an affine translation
+of the signed table, in mean absolute value over the secret.
+A public circuit negates each selected mask column and
+its response together and then translates the whole table.
+Theorem full_iff applies the signed sampler to the
+quadratic table. Proving its privacy is still required.
 
 ### One hidden vertex flip and the full vertex string
 
