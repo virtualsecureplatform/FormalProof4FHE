@@ -1,0 +1,169 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {D R₀ A B : Type}
+namespace Probe
+variable {cache : Table D R₀} {reader : Reader D R₀} {q₀ : D}
+    {proc : Query D R₀ A} {continuation : A → Query D R₀ B}
+    {body : A → Query D R₀ (ControlFlow A B)}
+
+variable {decode : D → V α → Option R₀} {value : R₀}
+    {rel : List (V α) → Visit α → Prop} {E : Visit α → D → R₀ → Prop}
+    {e : Visit α} {prior later : List (V α)} {init : Table D R₀}
+theorem collect_append (acc : collect proc decode prior = some cache)
+    (hit : ask proc cache = some q₀) (out : decode q₀ val = some value) :
+    collect proc decode (prior ++ [val]) =
+      some (fun k => if k = q₀ then some value else cache k) := by
+  unfold collect at acc ⊢
+  rw [List.foldl_append,List.foldl_cons,List.foldl_nil,acc]
+  simp only [Option.bind_eq_bind,Option.bind_some,hit,out]
+  rfl
+
+theorem Frontier.proceed (known : Frontier cache proc)
+    (acc : collect proc decode prior = some cache)
+    (given : Supports cache reader)
+    {result : A} (ok₀ : proc reader = ok result)
+    (defined : ∀ k, reader k ≠ .div)
+    (rep : ∀ k r, reader k = ok r → ∃ v, decode k v = some r) :
+    finish proc decode prior = some result ∨
+      ∃ k r v, cache k = none ∧ Probe.next proc decode prior = some k ∧
+        reader k = ok r ∧ decode k v = some r ∧
+        collect proc decode (prior ++ [v]) =
+          some (fun j => if j = k then some r else cache j) := by
+  cases known with
+  | final answer fixed =>
+    exact .inl (finish_iff.mpr ⟨_,acc,
+      ((fixed _ (fill_supports _ _)).trans (fixed _ given).symm).trans ok₀⟩)
+  | next k missing =>
+    cases call : reader k with
+    | fail err =>
+      rw [missing.2 _ given _ call] at ok₀
+      contradiction
+    | div => exact False.elim (defined _ call)
+    | ok r =>
+      obtain ⟨v,out⟩ := rep _ _ call
+      exact .inr ⟨k,r,v,missing.1,by rw [Probe.next,acc];exact missing.schedule,call,out,
+        collect_append acc missing.schedule out⟩
+/-- Successful calculations with a finite key type always have a
+    replay. Each suspension consumes a fresh key, even when different
+    calls have identical return values. -/
+theorem exists_replay [Finite D] {result : A}
+    (known : ∀ t, Frontier t proc)
+    (defined : ∀ k, reader k ≠ .div)
+    (rep : ∀ k r, reader k = ok r → ∃ v, decode k v = some r)
+    (ok₀ : proc reader = ok result) :
+    ∃ vs t, collect proc decode vs = some t ∧ Supports t reader ∧
+      finish proc decode vs = some result := by
+  let := Fintype.ofFinite D
+  suffices more : ∀ s : Finset D, ∀ vs t, collect proc decode vs = some t → Supports t reader →
+      (∀ k, t k = none → k ∈ s) → ∃ vs t, collect proc decode vs = some t ∧ Supports t reader ∧
+        finish proc decode vs = some result from
+    more Finset.univ [] _ rfl (fun _ _ h => by cases h) (fun k _ => Finset.mem_univ _)
+  intro s
+  induction s using Finset.strongInductionOn with
+  | _ s ih =>
+    intro vs t acc given bound
+    rcases (known _).proceed acc given ok₀ defined rep with done|⟨k,r,v,fresh,_,ret,_,step⟩
+    · exact ⟨_,_,acc,given,done⟩
+    refine ih (s.erase k) (Finset.erase_ssubset (bound k fresh)) _ _ step ?_ ?_
+    · intro j u hit
+      dsimp only at hit
+      split at hit
+      · rename_i same
+        cases same
+        cases hit
+        exact ret
+      exact given hit
+    intro j empty
+    split at empty
+    · cases empty
+    rename_i diff
+    exact Finset.mem_erase.mpr ⟨diff,bound _ empty⟩
+end Probe
+end Native
+
+#print axioms Native.Probe.collect_append
+#print axioms Native.Probe.Frontier.proceed
+#print axioms Native.Probe.exists_replay
+end
+end RustMachine

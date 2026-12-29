@@ -1,0 +1,195 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {D R₀ A B : Type}
+namespace Probe
+variable {cache : Table D R₀} {reader : Reader D R₀} {q₀ : D}
+    {proc : Query D R₀ A} {continuation : A → Query D R₀ B}
+    {body : A → Query D R₀ (ControlFlow A B)}
+def fill (cache : Table D R₀) (fallback : D → Error) : Reader D R₀ :=
+  fun k => match cache k with
+    | some r => ok r
+    | none => fail (fallback k)
+
+theorem fill_supports (cache : Table D R₀) (fallback : D → Error) :
+    Supports cache (fill cache fallback) := by
+  intro k r h
+  simp only [fill,h]
+
+def suspend (proc : Query D R₀ A) (cache : Table D R₀) (k : D) : Prop :=
+  proc (fill cache (fun _ => .undef)) = fail .undef ∧
+  proc (fill cache (fun j => if j = k then .panic else .undef)) = fail .panic
+
+def ask (proc : Query D R₀ A) (cache : Table D R₀) : Option D :=
+  if missing : ∃ k, suspend proc cache k then some missing.choose else none
+
+theorem Needs.recover (h : Needs cache proc q₀) (fallback : D → Error) :
+    proc (fill cache fallback) = fail (fallback q₀) :=
+  h.2 _ (fill_supports _ _) _ (by simp only [fill,h.1])
+
+theorem Needs.schedule (h : Needs cache proc q₀) : ask proc cache = some q₀ := by
+  have exists₀ : ∃ k, suspend proc cache k :=
+    ⟨q₀,h.recover _,by rw [h.recover,ite_eq_left rfl]⟩
+  have eq := exists₀.choose_spec.2
+  rw [h.recover] at eq
+  unfold ask
+  rw [dite_eq_left exists₀]
+  split at eq
+  next same => rw [same]
+  cases eq
+
+theorem Frontier.determined (known : Frontier cache proc) :
+    match ask proc cache with
+    | none => ∀ reader, Supports cache reader →
+        proc reader = proc (fill cache (fun _ => .undef))
+    | some k => Needs cache proc k := by
+  cases known with
+  | final answer fixed =>
+    have no : ¬ ∃ k, suspend proc cache k := by
+      rintro ⟨k,u,v⟩
+      rw [fixed _ (fill_supports _ _)] at u v
+      cases u
+      cases v
+    rw [ask,dite_eq_right no]
+    exact fun r hr => (fixed r hr).trans (fixed _ (fill_supports _ _)).symm
+  | next k h =>
+    rw [h.schedule]
+    exact h
+
+theorem Frontier.eval (known : Frontier cache proc) (given : Supports cache reader)
+    {v : A} (ret : proc (fill cache (fun _ => .undef)) = ok v) : proc reader = ok v := by
+  cases known with
+  | final answer fixed =>
+    exact ((fixed reader given).trans (fixed _ (fill_supports _ _)).symm).trans ret
+  | next k need =>
+    rw [need.recover] at ret
+    contradiction
+variable {decode : D → V α → Option R₀} {value : R₀}
+
+def collect (proc : Query D R₀ A) (decode : D → V α → Option R₀)
+    (prior : List (V α)) : Option (Table D R₀) :=
+  prior.foldl (fun current v => do
+    let cache ← current
+    let k ← ask proc cache
+    let r ← decode k v
+    return fun j => if j = k then some r else cache j) (some (fun _ => none))
+
+def next (proc : Query D R₀ A) (decode : D → V α → Option R₀)
+    (prior : List (V α)) : Option D := (collect proc decode prior).bind (ask proc)
+
+def finish (proc : Query D R₀ A) (decode : D → V α → Option R₀)
+    (prior : List (V α)) : Option A := do
+  let cache ← collect proc decode prior
+  Runtime.Packets.complete (proc (fill cache (fun _ => .undef)))
+
+theorem finish_iff {r : A} :
+    finish proc decode vs = some r ↔ ∃ cache, collect proc decode vs = some cache ∧
+      proc (fill cache (fun _ => .undef)) = ok r := by
+  constructor
+  · intro h
+    obtain ⟨s,acc,end₀⟩ := Option.bind_eq_some_iff.mp h
+    exact ⟨s,acc,Runtime.Packets.success end₀⟩
+  rintro ⟨s,acc,end₀⟩
+  exact Option.bind_eq_some_iff.mpr ⟨s,acc,by rw [end₀];rfl⟩
+
+theorem collect_step (run : collect proc decode (vs ++ [val]) = some cache) :
+    ∃ start k r, collect proc decode vs = some start ∧ ask proc start = some k ∧
+      decode k val = some r ∧ cache = fun j => if j = k then some r else start j := by
+  unfold collect at run
+  rw [List.foldl_append,List.foldl_cons,List.foldl_nil] at run
+  obtain ⟨start,acc,run⟩ := Option.bind_eq_some_iff.mp run
+  obtain ⟨k,req,run⟩ := Option.bind_eq_some_iff.mp run
+  obtain ⟨r,hit,done⟩ := Option.bind_eq_some_iff.mp run
+  exact ⟨_,_,_,acc,req,hit,(Option.some.inj done).symm⟩
+end Probe
+end Native
+
+#print axioms Native.Probe.fill_supports
+#print axioms Native.Probe.Needs.recover
+#print axioms Native.Probe.Needs.schedule
+#print axioms Native.Probe.Frontier.determined
+#print axioms Native.Probe.Frontier.eval
+#print axioms Native.Probe.finish_iff
+#print axioms Native.Probe.collect_step
+end
+end RustMachine
