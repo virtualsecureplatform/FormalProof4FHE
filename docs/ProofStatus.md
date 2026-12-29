@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A signed comparison with mask-dependent vertex records](GSWOneCircular.md#a-signed-comparison-with-mask-dependent-vertex-records)
+bounds the mean over hidden selections under
+one common binary LWE projection.
+
 [An exact four-phase identity for the stored responses](GSWOneCircular.md#an-exact-four-phase-identity-for-the-stored-responses)
 turns signed averages of four-phase tests
 into a comparison for translated batches.

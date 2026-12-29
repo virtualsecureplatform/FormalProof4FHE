@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A signed comparison with mask-dependent vertex records](#a-signed-comparison-with-mask-dependent-vertex-records)
+controls translated samples for a hidden
+selection even when membership uses every mask.
+
 [An exact four-phase identity for the stored responses](#an-exact-four-phase-identity-for-the-stored-responses)
 uses four rotations for every positive
 response layer and the noise bound at the initial layer.
@@ -21574,6 +21578,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A signed comparison with mask-dependent vertex records
+
+[PhaseGroups.uniform](../FormalProof4FHE/LWE/GSWOneCircularPhaseGroupsProjection.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Take any layout of n disjoint groups of 2K⁴ vertices,
+any fixed binary vector t and a common translation of
+masks and responses. Choose one uniform vertex per
+group independently and call the set A. Draw ordinary
+interval samples under t with the bits in A flipped,
+then apply the translation.
+
+At a raw observation X, a given reader supplies a score
+and a set B(X) of vertices. For each choice of A require
+a polynomial test that keeps this score when A is disjoint
+from B(X) and returns zero otherwise. The theorem compares
+these gated tests to the same tests on uniform transcripts.
+It bounds the absolute value after averaging over A by
+
+    M W (IntervalBits.loss k w + 4(ε + PhaseBudget.bill k n a)).
+
+Here M is the column count, W the width and w the auxiliary
+width. The error ε is negligible and common for the whole
+circuit budget. Use the conditions on n,a of PhaseBudget.
+
+[The character calculation](../FormalProof4FHE/LWE/GSWOneCircularPhaseGroupsChoice.lean)
+factors a flipped character into a common phase and one
+factor per chosen vertex. The guard deletes the phase at
+each reported vertex. Each group retains uniform phases
+before deletion. For fixed projection coins the choice
+of A influences the base vector through at most (2n+1)^d
+overlap labels. This permits PhaseBudget.apply even if
+the guard uses the entire mask. The translation must
+still be instantiated to recover the self-key sample.
 
 ### An exact four-phase identity for the stored responses
 
