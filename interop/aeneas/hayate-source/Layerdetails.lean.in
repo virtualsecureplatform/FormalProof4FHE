@@ -208,15 +208,6 @@ variable {polys₀ : Slice (transitions.CubicPoly Sextic)} {poly₀ : transition
     {claim₀ last₀ : Sextic} {rhos₀ alphas₀ : Vec Sextic}
 variable {alpha₀ mu₀ : Sextic} {e₄ e₅ : Visit α} {pt₁ cur₁ : Vec Sextic}
 variable {ans₀ : LayerReply} {w₀ w₁ w₂ w₃ w₄ : V α}
-theorem layer_count (done : layerPhase ix layer₀ pt cur vs = some ans₀) : vs.length = 5 := by
-  unfold layerPhase at done
-  obtain ⟨_,_,h⟩ := Option.bind_eq_some_iff.mp done
-  split at h
-  · contradiction
-  split at h
-  · rfl
-  contradiction
-
 structure LayerStep (idx : Usize) (proof : transitions.LayerProof Sextic) (pt cur : Vec Sextic)
     (first cubic last : V α) (ans : LayerReply) (k : Usize) (x : Sextic) (alphas : Vec Sextic)
     (claim : Sextic) (rhos : Vec Sextic) (terminal mu : Sextic) : Prop where
@@ -245,22 +236,16 @@ theorem checked_layer (done : layerPhase ix layer₀ pt cur [w₀,w₁,w₂,w₃
     exact ⟨_,_,_,_,_,_,_,success inc,lengths.1.1,lengths.1.2,lengths.2,decoded alpha,success mix,
       decoded reply,decoded coin,success h⟩
 theorem full_layer (path : HayateRustFlow.Accepts (library productLayer.id).code
-    (xs.map (line w id base))) (count : xs.length = 5) :
+    (xs.map (line w id base))) :
     ∃ a b c d e, xs = [a,b,c,d,e] ∧ a.ref.letter = 1 ∧ b.ref.letter = 2 ∧
       c.ref.letter = 3 ∧ d.ref.letter = 4 ∧ e.ref.letter = 5 := by
-  have log := layer_paths path
-  have eq : xs.map (fun e => e.ref.letter) = [1,2,3,4,5] := by
-    simpa [List.mem_cons, show xs.map (fun e => e.ref.letter) ≠ [1,2,5] from
-      fun h => by have e := congrArg List.length h;simp [count] at e,
-      show xs.map (fun e => e.ref.letter) ≠ [5] from
-      fun h => by have e := congrArg List.length h;simp [count] at e] using log
+  have eq := layer_paths path
   revert eq
   match xs with
   | [a,b,c,d,e] => exact fun eq => ⟨a,b,c,d,e,rfl,by simpa using eq⟩
   | [] | [_] | [_,_] | [_,_,_] | [_,_,_,_] | _::_::_::_::_::_::_ => simp
 end Native
 
-#print axioms Native.layer_count
 #print axioms Native.checked_layer
 #print axioms Native.full_layer
 end

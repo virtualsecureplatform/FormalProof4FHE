@@ -209,11 +209,8 @@ variable {polys₀ : Slice (transitions.CubicPoly Sextic)} {poly₀ : transition
 variable {alpha₀ mu₀ : Sextic} {e₄ e₅ : Visit α} {pt₁ cur₁ : Vec Sextic}
 theorem layer_paths (h : HayateRustFlow.Accepts (library productLayer.id).code
     (xs.map (line w id base))) :
-    xs.map (fun e => e.ref.letter) ∈ [[1,2,3,4,5],[1,2,5],[5]] := by
-  have ok : HayateRustPaths.check (library productLayer.id).code 70 1
-      [[1,2,3,4,5],[1,2,5],[5]] = true := by decide +kernel
-  obtain ⟨_,path⟩ := h
-  have m := HayateRustPaths.member path ok
+    xs.map (fun e => e.ref.letter) = [1,2,3,4,5] := by
+  have m := HayateRustNormalPaths.product_layer h
   rw [List.map_map] at m
   exact m
 def childrenTuple (a : C α) : V α :=

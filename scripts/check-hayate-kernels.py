@@ -241,7 +241,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUnmarked",
             "HayateRustLoopOrder",
             "HayateRustSchedules",
-            "HayateRustExpenses")]
+            "HayateRustExpenses",
+            "HayateRustNormalPaths")]
 
 
 def run(command, log, cwd=ROOT):
@@ -3252,7 +3253,7 @@ THEOREMS = [
     "RustMachine.Native.ExecutionFacts.transition",
     "RustMachine.Native.coin_labelled", "RustMachine.Native.message_labelled",
     "RustMachine.Native.LayerStep.run",
-    "RustMachine.Native.layer_count", "RustMachine.Native.checked_layer",
+    "RustMachine.Native.checked_layer",
     "RustMachine.Native.full_layer",
     "RustMachine.Native.layerValue_inj", "RustMachine.Native.layer_result",
     "RustMachine.Native.children_encoder", "RustMachine.Native.coin_log",

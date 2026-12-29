@@ -294,7 +294,7 @@ theorem ExecutionFacts.transition (facts : ExecutionFacts src w id base earlier)
       (fun _ _ => rfl) (HayateRustReturnValues.finished result)
     obtain ⟨reg,bound⟩ := reads.bound
     obtain ⟨x,y,z,u,v,rfl,one,two,three,four,five⟩ :=
-      full_layer reads.trace (by simpa using layer_count done)
+      full_layer reads.trace
     obtain ⟨k,alpha,as',claim,rhos,last,mu,step⟩ :=
       checked_layer (w₀ := x.ret) (w₁ := y.ret) (w₂ := z.ret) (w₃ := u.ret) (w₄ := v.ret) done
     have child := facts.child_at (j := productCubics.id) member (e := y)
