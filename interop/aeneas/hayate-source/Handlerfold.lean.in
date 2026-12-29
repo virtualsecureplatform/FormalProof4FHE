@@ -189,6 +189,7 @@ theorem BodyRules.fold (top : i < count) (rules : BodyRules api w id children i 
     (ok : x₀.Valid handler api.cleanup i) (marked : mark x₀ k heap s left acc)
     (atOps : (commands i x₀.raw).drop k = ops) (atPhases : (phases i x₀.raw).drop k = phs)
     (n : ops.length = phs.length)
+    (prior : ((phases i x₀.raw).take k).foldlM (tick (x₀.service handler i)) x₀.before = some heap)
     (got : HayateRustUllbcCapture.collect (x₀.service handler i) phs heap =
       some (log,x₀.segment.last)) :
     ∃ t q vs, RawRun.inspect api w id children i x₀.raw a k ops log s left t vs q ∧
@@ -210,9 +211,15 @@ theorem BodyRules.fold (top : i < count) (rules : BodyRules api w id children i 
       obtain ⟨phase,rest⟩ := HeapRun.position atPhases
       obtain ⟨b,tail,took,later,rfl⟩ := HayateRustUllbcCapture.first got
       have spot : Spot handler api.cleanup i mark x₀ k heap ph op b s left acc :=
-        ⟨ok,marked,pos,phase,took,tail,by rw [rest]; exact later⟩
+        ⟨ok,marked,pos,phase,prior,took,tail,by rw [rest]; exact later⟩
       obtain ⟨m,xs,y,head,more⟩ := rules.advance top spot
-      obtain ⟨t,q,ys,run,last⟩ := ih more next rest (Nat.succ.inj n) later
+      have before : ((phases i x₀.raw).take (k+1)).foldlM
+          (tick (x₀.service handler i)) x₀.before = some b := by
+        rw [List.take_add_one,phase,List.foldlM_append,prior]
+        change (tick (x₀.service handler i) heap ph).bind some = some b
+        rw [took]
+        rfl
+      obtain ⟨t,q,ys,run,last⟩ := ih more next rest (Nat.succ.inj n) before later
       refine ⟨t,q,xs ++ ys,⟨m,y,xs,ys,head,run,rfl⟩,?_⟩
       rw [List.length_cons,show k + (ops.length+1) = k+1+ops.length by omega,← List.append_assoc]
       exact last
@@ -223,7 +230,7 @@ theorem BodyRules.segment (top : i < count) (rules : BodyRules api w id children
       mark x₀ (HayateRustUllbcPhases.instructions i x₀.raw).length x₀.segment.last t q (acc ++ vs) := by
   have ran := rules.fold (ops := HayateRustUllbcPhases.instructions i x₀.raw) top ok marked
     (by rw [List.drop_zero,HeapRun.commands_eq]) List.drop_zero
-    (HayateRustUllbcPhases.count_eq i x₀.raw).symm
+    (HayateRustUllbcPhases.count_eq i x₀.raw).symm rfl
     (HayateRustUllbcCapture.captured ok.ran.reads).1
   simpa only [Nat.zero_add] using ran
 end SourceRun

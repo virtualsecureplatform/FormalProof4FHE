@@ -353,7 +353,9 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcSynchronize",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcReturnHeap",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcStack",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcStackReturn"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcStackReturn",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallPosition",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallPrefix"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

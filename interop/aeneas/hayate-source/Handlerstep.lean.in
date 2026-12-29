@@ -236,6 +236,7 @@ structure Spot (h : Handler G) (cleanup : Dispose) (i : Nat) (mark : Mark α G)
   reached : mark x k heap s left acc
   pos : (commands i x.raw)[k]? = some op
   phase : (phases i x.raw)[k]? = some ph
+  prior : ((phases i x.raw).take k).foldlM (tick (x.service h i)) x.before = some heap
   ticked : tick (x.service h i) heap ph = some post
   rest : ∃ writes, HayateRustUllbcCapture.collect (x.service h i) ((phases i x.raw).drop (k+1)) post =
     some (writes,x.segment.last)
