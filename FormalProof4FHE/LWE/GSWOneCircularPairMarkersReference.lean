@@ -93,7 +93,6 @@ local notation "Y" => Affine.Body k
 local notation "I" => Fin (dimension k)
 local notation "Level" => Fin (TFHE.Gadget.Base.Parameters.levels (native k))
 local notation "Obs" => HelperEntropy.Observation k
-local notation "sets" => PositiveSet.sets k
 local notation "Col" => Fin (count k)
 
 def start : Level := ⟨W - w,by
@@ -103,9 +102,9 @@ def start : Level := ⟨W - w,by
 def first (i j : I) : Col :=
   levelRow k (min i j,(max i j).succ) (start k)
 
-theorem reference (A : ↥sets) (i j : I) :
-    ActiveProducts.correction k A.val (first k i j) =
-      if Meets A.val (i,j) then -((2:R)^(W-w)) else 0 := by
+theorem reference (A : Finset I) (i j : I) :
+    ActiveProducts.correction k A (first k i j) =
+      if Meets A (i,j) then -((2:R)^(W-w)) else 0 := by
   rcases le_total i j with h|h
   · simp [first,min_eq_left h,max_eq_right h,ActiveProducts.pair,start,Meets]
     congr 1
@@ -133,18 +132,18 @@ theorem vanishes : (2:R)^(W-(W-w)) * (2:R)^(W-w) = 0 := by
     exact congrArg (Nat.cast : ℕ → R) (show 2^W = modulus k by unfold modulus; rfl)
   rw [he,ZMod.natCast_self]
 
-theorem identical (v : Y) (A : ↥sets) :
-    residual k (v + ActiveProducts.correction k A.val) = residual k v := by
+theorem identical (v : Y) (A : Finset I) :
+    residual k (v + ActiveProducts.correction k A) = residual k v := by
   funext c
   unfold residual
   cases ha : NativeHints.address k c with
   | none => simp [ActiveProducts.correction,IntervalBits.high,ha]
   | some a =>
     rcases a with ⟨i,j,l⟩
-    have he : ActiveProducts.correction k A.val c =
-        if Meets A.val (i,j) ∧ W-w ≤ l.val then -((2:R)^l.val) else 0 := by
+    have he : ActiveProducts.correction k A c =
+        if Meets A (i,j) ∧ W-w ≤ l.val then -((2:R)^l.val) else 0 := by
       simp [ActiveProducts.correction,IntervalBits.high,ha,IntervalBits.Live,Meets]
-    by_cases ht : Meets A.val (i,j) ∧ W-w ≤ l.val
+    by_cases ht : Meets A (i,j) ∧ W-w ≤ l.val
     · rw [ite_eq_left ht] at he
       dsimp only
       have hh : i ≠ j ∧ W-w ≤ l.val := ⟨ht.1.2.2,ht.2⟩
@@ -158,7 +157,7 @@ theorem identical (v : Y) (A : ↥sets) :
     rw [ite_eq_right ht] at he
     dsimp only
     rw [Pi.add_apply,he,add_zero]
-    by_cases hh : Meets A.val (i,j)
+    by_cases hh : Meets A (i,j)
     · have hd : ¬ (i ≠ j ∧ W-w ≤ l.val) := fun h ↦ ht ⟨hh,h.2⟩
       rw [ite_eq_right hd,ite_eq_right hd]
     rw [Pi.add_apply,reference,ite_eq_right hh,add_zero]

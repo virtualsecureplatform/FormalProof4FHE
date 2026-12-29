@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stable vertex records of constant density](#stable-vertex-records-of-constant-density)
+allows all incident response words for up
+to any fixed fraction below half the vertices.
+
 [Removing the disjointness condition by independent trials](#removing-the-disjointness-condition-by-independent-trials)
 uses repeated sampling to bound the gap
 on all inputs from a uniform record size estimate.
@@ -21506,6 +21510,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stable vertex records of constant density
+
+[StableVertices.size_bound](../FormalProof4FHE/LWE/GSWOneCircularStableVerticesSecurity.lean)
+proves the real versus zero game for the existing fresh
+GSW distribution with IntervalCover noise, including
+the same-key public rows. It uses the same binary LWE
+hypothesis OuterLWE.Secure FreeSet.index FreeSet.aux.
+
+The reader can use all the [free fields](../FormalProof4FHE/LWE/GSWOneCircularPairMarkersReference.lean)
+including masks, public responses and residuals, and
+every reference word for pairs touching B(x). Membership
+in B must have polynomial circuits. Agreement on these
+fields must preserve both the record B and the acceptance
+probability. For a fixed p < 1/2, require |B(x)| ≤ pN
+except with negligible probability on uniform inputs.
+There is no bound on |B(x)| under the actual key.
+For example, p = 0.49 is permitted. StablePairs also
+allows inefficient vertex covers, with the smaller
+size bound pN/m. General polynomial readers remain open.
+
+[Parameter proof](../FormalProof4FHE/LWE/GSWOneCircularStableVerticesParameters.lean).
+For a target inverse power a choose q strictly between
+1/2 and 1−p, and c with (2q)^(c+1) ≥ 4. Put
+u = (a+3)(floor(log₂(k+1))+1), n = (c+1)u and t = 2^(cu).
+Then t q^n ≥ 2^u. The tail count (2n)^m is eventually
+at most k+1. The number of trials and circuit sizes are
+polynomial for each fixed a. The comparison to uniform
+for the zero key closes the game. Theorem secure also
+allows a different record at each sample size, if each
+one satisfies the stability condition for that size.
 
 ### Removing the disjointness condition by independent trials
 

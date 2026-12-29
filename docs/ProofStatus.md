@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stable vertex records of constant density](GSWOneCircular.md#stable-vertex-records-of-constant-density)
+proves the stored real versus zero comparison
+for adaptive vertex records at any fixed density below one half.
+
 [Removing the disjointness condition by independent trials](GSWOneCircular.md#removing-the-disjointness-condition-by-independent-trials)
 bounds the finite score gap without imposing
 a size condition on the record for real inputs.
