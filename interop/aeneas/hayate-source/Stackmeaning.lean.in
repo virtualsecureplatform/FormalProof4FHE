@@ -251,6 +251,7 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
   else if j = tablePaths.id then Tables.Batch c mem values
   else if j = tableLeaves.id then Tables.LeafInput c mem values
   else if j = multiPath.id then Tables.PathInput c mem values
+  else if j = tableBlock.id then Tables.BlockInput c mem values
   else model.arguments j c mem values
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
