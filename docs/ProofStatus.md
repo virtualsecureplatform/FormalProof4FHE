@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A bound for products of four phases with hidden labels](GSWOneCircular.md#a-bound-for-products-of-four-phases-with-hidden-labels)
+bounds a selected product of four-valued phases
+with a label affecting every factor.
+
 [Products of residuals from several groups](GSWOneCircular.md#products-of-residuals-from-several-groups)
 controls products across groups of phases
 using pairwise correlation bounds.

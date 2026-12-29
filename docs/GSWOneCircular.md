@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A bound for products of four phases with hidden labels](#a-bound-for-products-of-four-phases-with-hidden-labels)
+limits the cost of a label that can change
+the test and all the chosen positions in a product.
+
 [Products of residuals from several groups](#products-of-residuals-from-several-groups)
 selects many draws with pairwise correlation
 bounds and controls the mean of their products.
@@ -21562,6 +21566,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A bound for products of four phases with hidden labels
+
+[PhaseTensor.labeled](../FormalProof4FHE/LWE/GSWOneCircularPhaseTensorLabeled.lean)
+uses n groups, each with N independent uniform fourth roots
+of unity. Independently choose a uniform position in each
+group. A label with L possible values can be any function
+of these positions. After seeing the label and all phases,
+erase any entries by setting them to zero. Multiply the
+phases at the chosen positions and a complex number of
+modulus at most one, also chosen using the phases and label.
+
+Put κ = √2 / 4. The modulus of the mean is at most
+
+    a^h (2/a + κ)^n
+      + L (4^n sqrt(1/m + q^h)
+           + 2 n (8m)^(D²) exp(−N/(14400 D²))).
+
+Here m,D are positive integers, h is natural, a ≥ 1,
+0 ≤ q ≤ 1 and Dq ≥ 14. The joint law only needs the
+specified marginal within each group.
+
+[The expansion](../FormalProof4FHE/LWE/GSWOneCircularPhaseTensorExpansion.lean)
+uses the approximating vector plus its residual in
+each group. Up to h residuals, pay for the actual mass
+of the label and use a binomial bound. The masses sum
+to one. Terms with more residuals use PhasePacking.decay.
+Thus the number of labels affects only the two error
+terms. This is a bound on averages, before taking the
+absolute value. It remains to relate these phase tests
+to the fresh-key game.
 
 ### Products of residuals from several groups
 
