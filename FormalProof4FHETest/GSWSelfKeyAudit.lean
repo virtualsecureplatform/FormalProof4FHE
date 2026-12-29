@@ -3206,6 +3206,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairMarkersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGroupOffsetsLayout
 import FormalProof4FHE.LWE.GSWOneCircularGroupOffsetsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGroupOffsetsUniform
+import FormalProof4FHE.LWE.GSWOneCircularGroupGraphCells
+import FormalProof4FHE.LWE.GSWOneCircularGroupGraphComplete
+import FormalProof4FHE.LWE.GSWOneCircularGroupGraphUniform
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23155,6 +23158,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.point
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.selection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.at_inner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.at_outer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.averaging
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.edge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.larger
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.allows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.origin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.grid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.untouched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.of_common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

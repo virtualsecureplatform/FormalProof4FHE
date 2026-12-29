@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Complete sets of groups inside larger patterns](#complete-sets-of-groups-inside-larger-patterns)
+covers simultaneous changes on any graph containing
+a complete set of m groups, including overlapping sets.
+
 [One hidden position per group and arbitrary single-position adjustments](#one-hidden-position-per-group-and-arbitrary-single-position-adjustments)
 shows that all adjustments depending on one hidden
 choice at a time can be absorbed in the comparison.
@@ -21398,6 +21402,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Complete sets of groups inside larger patterns
+
+[GroupGraph.uniform](../FormalProof4FHE/LWE/GSWOneCircularGroupGraphUniform.lean)
+uses the same interval key and auxiliary binary LWE
+hypothesis. Choose up to K disjoint groups of 2K⁴
+positions and one independent uniform position per
+group. Specify a graph on the groups. On each ordered
+edge add 2^t to the response for the selected endpoints
+at each level t ≥ W − w. A repeated edge is counted
+once. Theorem entry gives this value and theorem
+untouched verifies every other column.
+
+If the graph contains all directed edges between
+distinct members of some set of m groups, then the
+absolute gap from the uniform stored score, averaged
+over the hidden choices, is negligible. A single bound
+works for all these graphs and every layout at a given
+polynomial circuit budget. The original masks, errors
+and same-key public rows are used throughout.
+
+[Theorem complete](../FormalProof4FHE/LWE/GSWOneCircularGroupGraphComplete.lean)
+permits arbitrary terms outside that square in the sum
+of response adjustments. Each outside term may change
+every response as a function of its own two choices.
+[Conditioning](../FormalProof4FHE/LWE/GSWOneCircularGroupGraphCells.lean)
+on all choices outside the square turns exterior terms
+into a constant. The crossing terms become the single
+position functions admitted by GroupOffsets. No bound
+on the number of exterior variables is needed for this
+version. The graph with no edges gives the original
+comparison and still requires a separate argument.
 
 ### One hidden position per group and arbitrary single-position adjustments
 

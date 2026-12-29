@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Complete sets of groups inside larger patterns](GSWOneCircular.md#complete-sets-of-groups-inside-larger-patterns)
+permits arbitrary pair functions outside a selected
+square in a sum of response offsets.
+
 [One hidden position per group and arbitrary single-position adjustments](GSWOneCircular.md#one-hidden-position-per-group-and-arbitrary-single-position-adjustments)
 compares the real key with a change at one position per
 group plus arbitrary response offsets from individual choices.
