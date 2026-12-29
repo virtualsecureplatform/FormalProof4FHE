@@ -301,7 +301,9 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLiveSlots",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcOperands",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCapture",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallExamples"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallExamples",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcExecute",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPublic"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
