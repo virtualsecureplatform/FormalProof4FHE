@@ -3175,6 +3175,7 @@ import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacyParameters
 import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacySecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectedTagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIncidentTagsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularColumnVarianceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22808,6 +22809,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.projected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.compatible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.refresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.clean_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.free_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.delta_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.orbit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.square_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.random_fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnVariance.triangle
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

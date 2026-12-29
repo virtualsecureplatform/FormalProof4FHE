@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditional variance of a refreshed LWE column](#conditional-variance-of-a-refreshed-lwe-column)
+proves a conditional comparison for one column with the
+rest of the ordinary table, secret and noise held fixed.
+
 [Complete incident columns and dense sums of quadratic responses](#complete-incident-columns-and-dense-sums-of-quadratic-responses)
 simultaneously permits all low responses, complete columns
 incident to a logarithmic set, and a growing list of dense sums.
@@ -21330,6 +21334,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditional variance of a refreshed LWE column
+
+[ColumnVariance.ordinary](../FormalProof4FHE/LWE/GSWOneCircularColumnVarianceSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Draw the
+ordinary table X at secret s. Fix any column c, scalar h
+and polynomial test F. At this fixed X and s form two
+conditional acceptance probabilities.
+
+* For P, add h times a fresh pair (a,⟨s,a⟩) to column c.
+* For Q, add h times a fresh pair (a,u) to that column,
+  with mask and response both independent uniform.
+
+Then the expectation over s,X of |P − Q| is negligible,
+uniformly over c, h and the observer. In particular if
+h is a power of two the two experiments share every lower
+bit in that column. They retain the complete other columns.
+
+Both conditional probabilities are invariant under the
+first change, which preserves the law of X at fixed s.
+Theorem identity expresses the expected square of P − Q
+as a difference of two signed extra-sample gaps. One test
+checks two acceptances on X and the updated table. The
+other first refreshes the original copy with an independent
+uniform pair. Theorem secure also applies given joint
+privacy at arbitrary tags. Its specialization to the full
+quadratic table still assumes IntervalTriangle.Private.
 
 ### Complete incident columns and dense sums of quadratic responses
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Conditional variance of a refreshed LWE column](GSWOneCircular.md#conditional-variance-of-a-refreshed-lwe-column)
+uses the exact extra sample to bound mean conditional
+changes when refreshing only one column.
+
 [Complete incident columns and dense sums of quadratic responses](GSWOneCircular.md#complete-incident-columns-and-dense-sums-of-quadratic-responses)
 allows genuine products on all columns touching a
 logarithmic set together with growing joint measurements.
