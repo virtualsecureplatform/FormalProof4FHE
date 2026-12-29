@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Products of residuals from several groups](GSWOneCircular.md#products-of-residuals-from-several-groups)
+controls products across groups of phases
+using pairwise correlation bounds.
+
 [Approximating four random phases after arbitrary deletions](GSWOneCircular.md#approximating-four-random-phases-after-arbitrary-deletions)
 gives a finite approximation estimate for four
 independent phase choices at each position.

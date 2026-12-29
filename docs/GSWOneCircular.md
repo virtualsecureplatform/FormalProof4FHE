@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Products of residuals from several groups](#products-of-residuals-from-several-groups)
+selects many draws with pairwise correlation
+bounds and controls the mean of their products.
+
 [Approximating four random phases after arbitrary deletions](#approximating-four-random-phases-after-arbitrary-deletions)
 bounds the correlations left after replacing
 selected fourth roots of unity by small complex numbers.
@@ -21558,6 +21562,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Products of residuals from several groups
+
+[PhasePacking.transfer](../FormalProof4FHE/LWE/GSWOneCircularPhasePackingChoice.lean)
+uses n groups of N positions each. In each group require
+independent uniform fourth roots of unity. Different
+groups may be dependent. A rule seeing all the draws
+may delete entries arbitrarily.
+
+To bound the norm of a mean score of modulus at most
+one, it suffices to bound its mean over any m draws
+equipped with approximations as follows. Each entry
+of an approximation has modulus at most √2 / 4.
+In every group the inner product of the two residual
+vectors from any distinct draws, normalized by N, has
+modulus at most 14/D. The additive cost of this transfer is
+
+    2 n (8m)^(D²) exp(−N / (14400 D²)).
+
+Choose draws one by one from the high score event
+for an appropriate real component. The earlier residuals
+supply the real and imaginary tests for PhaseClipping.
+
+[Theorem decay](../FormalProof4FHE/LWE/GSWOneCircularPhasePackingProducts.lean)
+chooses one uniform position per group, independently.
+Multiply the resulting entries, using residuals in the
+h designated groups and approximations elsewhere.
+Allow an arbitrary weight on the draw and another on
+the tuple of positions, each of modulus at most one.
+The average over the m draws and the positions has
+modulus at most
+
+    2^n sqrt(1/m + (14/D)^h).
+
+The second moment factors by groups. The diagonal
+costs the term 1/m and distinct draws use the h
+correlation bounds. This estimate concerns the phase
+averages used in the proof.
 
 ### Approximating four random phases after arbitrary deletions
 

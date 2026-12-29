@@ -3296,6 +3296,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskBlocksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPhaseClippingBound
 import FormalProof4FHE.LWE.GSWOneCircularPhaseClippingRotation
 import FormalProof4FHE.LWE.GSWOneCircularPhaseClippingTests
+import FormalProof4FHE.LWE.GSWOneCircularPhasePackingChoice
+import FormalProof4FHE.LWE.GSWOneCircularPhasePackingProducts
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24032,6 +24034,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.cross_symm
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.cross_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseClipping.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.fee_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.fee_mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.select_new
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.scalar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.rotate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.norm_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.square_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.gram
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.product_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.bound_cross
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.mixed_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhasePacking.decay
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
