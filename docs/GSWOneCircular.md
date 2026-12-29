@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The interval game on a polylogarithmic triangular table](#the-interval-game-on-a-polylogarithmic-triangular-table)
+reduces the full interval problem to one noisy equation
+per pair on the same short binary key as in the LWE assumption.
+
 [Keeping only the high bits of every stored word](#keeping-only-the-high-bits-of-every-stored-word)
 reduces the unrestricted interval theorem to the top w
 digits of all masks and responses, with no hardness assumption.
@@ -21202,6 +21206,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The interval game on a polylogarithmic triangular table
+
+[IntervalTriangle.full_iff](../FormalProof4FHE/LWE/GSWOneCircularIntervalTriangleComparison.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Put
+L = floor(log₂(k+1)), R = floor(log₂ L), J = FreeSet.index k,
+w = width J, d = 2Rw and t = floor(w/3). The new input
+is one table on a uniform d-bit secret x. For each i < j
+sample an independent uniform mask Aᵢⱼ modulo 2ʷ and
+an independent narrow J error fᵢⱼ. Supply the response
+
+    ⟨x,Aᵢⱼ⟩ + fᵢⱼ − 2^(w−t) xᵢ xⱼ   mod 2ʷ.
+
+The alternative is a uniform table. There are no auxiliary
+observations at this stage. The equivalence uses the specific
+compiled tests. [Theorem sufficient](../FormalProof4FHE/LWE/GSWOneCircularIntervalTriangleSecurity.lean)
+allows arbitrary polynomial tests of the table. The polynomial
+gate bound and negligibility still refer to k. Theorem short
+bounds the input length by 2304 L⁴ R⁷ bits eventually.
+Indistinguishability for the quadratic table is still open.
+
+[The bounds](../FormalProof4FHE/LWE/GSWOneCircularIntervalTriangleParameters.lean)
+specialize the two uses of NativeTriangle. Reducing the
+table modulo 2ᵗ removes the product terms, leaving enough
+rows for random subset sums. Lifting the complete table by
+2^(W−w) restores the corrections at levels W−t and higher. The
+interval noise absorbs the remaining low levels and the
+errors of both operations. The compiler generates the
+exterior secret, masks and the full same-key public rows.
+These changes occur inside the reduction. The fresh key
+in the security statement is unchanged.
 
 ### Keeping only the high bits of every stored word
 

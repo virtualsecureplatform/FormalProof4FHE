@@ -3102,6 +3102,9 @@ import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalCeilingComparison
 import FormalProof4FHE.LWE.GSWOneCircularIntervalCeilingDigits
 import FormalProof4FHE.LWE.GSWOneCircularIntervalCeilingSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalTriangleComparison
+import FormalProof4FHE.LWE.GSWOneCircularIntervalTriangleParameters
+import FormalProof4FHE.LWE.GSWOneCircularIntervalTriangleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -21922,6 +21925,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.general
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.local_block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.rounding
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.small_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.zero_private
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.widths
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.small_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.large_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.scales
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.margin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.cost_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.rates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.cap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.flood
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.extend_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.gate_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTriangle.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

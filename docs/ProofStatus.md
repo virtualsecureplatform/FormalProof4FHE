@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The interval game on a polylogarithmic triangular table](GSWOneCircular.md#the-interval-game-on-a-polylogarithmic-triangular-table)
+gives an explicit bound on the number of input bits in
+the remaining triangular comparison for all degrees.
+
 [Keeping only the high bits of every stored word](GSWOneCircular.md#keeping-only-the-high-bits-of-every-stored-word)
 proves an unconditional equivalence for the interval game
 and allows the low digits to select the parity block.
