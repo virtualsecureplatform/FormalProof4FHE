@@ -1,0 +1,165 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Direct
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open HayateRustWhirProfile (Roles Role Main safe)
+open HayateRustAtFrame (Facts)
+open Weights (fixed)
+open Indexed (enabled permitted split_calls)
+/-- A successful invocation of the table callback has unit payload.
+    This predicate applies to the child relation at any fuel and depth. -/
+def UnitCallbacks (nested : Nested α) :=
+  ∀ {a p v q}, nested tableCallback.id a p v q → v = .fields []
+
+theorem unit_callbacks (machine : Machine α) (svc : Services α) (w : World) (id : Block)
+    (fuel depth : Nat) :
+    UnitCallbacks ((verifierSource machine svc).tree w id fuel depth) := by
+  intro a p v q run
+  have call := (Ordinary.tree_corresponds fuel depth).forgetCall run
+  exact Ordinary.call_unit (i := tableCallback.id) (machine := machine) (svc := svc)
+    (w := w) (id := id) (a := a) (left := p.receiver) (right := q.receiver) rfl
+    ⟨fuel,depth,call⟩
+theorem returned_unit {cb : SiteRef} (one : UnitCallbacks nested) (tag : cb.letter = 3)
+    (call : Enter w id nested tablePaths.id a bank cb free p₀ mem val p₁ mem' c vs) :
+    val = .fields [] := by
+  have targetEq : target tablePaths.id cb = .body tableCallback.id := by
+    unfold target
+    rw [tag]
+    rfl
+  cases call.invoked with
+  | definition fn run =>
+    cases (targetEq.symm.trans fn)
+    exact one run
+  | primitive fn => cases (targetEq.symm.trans fn)
+
+theorem dispatch {cb : SiteRef} (one : UnitCallbacks nested) (tag : cb.letter = 3)
+    (run : Dispatch w id nested tablePaths.id a bank cb batch p₀ mem results p₁ mem' xs vs) :
+    results = List.replicate batch.length (.fields []) := by
+  induction run with
+  | nil => rfl
+  | cons first tail ih =>
+    rw [List.length_cons,List.replicate_succ,returned_unit one tag first,ih]
+def replies (a : C α) : List (V α) := List.replicate (parallelSize a) (.fields [])
+
+/-- The apparent dependence of the outer call on the replies to a
+    parallel iteration reduces to the number of groups in the input. -/
+theorem actual_replies {cb : SiteRef} (top : i < 183) (hit : bb ∈ (methods i).blocks)
+    (op : .invoke ref d how (some cb) ∈ bb.instructions)
+    (site : enabled i ref.letter) (one : UnitCallbacks nested)
+    (all : i = tablePaths.id → Schedule (parallelSize a) batch)
+    (run : Jobs w id nested i a bank (some cb) batch p₀ mem results p₁ mem' xs vs) :
+    i = tablePaths.id ∧ results = replies a := by
+  rcases HayateRustWorkerSites.sites top hit op with
+    ⟨rfl,_,tag⟩|⟨lifted,letter,_⟩|outside|example₀
+  · have count : batch.length = parallelSize a := by
+      have perm := all rfl
+      unfold Schedule at perm
+      simpa only [List.length_map,List.length_range] using perm.length_eq
+    exact ⟨rfl,(dispatch one tag run).trans (by rw [count];rfl)⟩
+  · exact (site.2.2 lifted letter).elim
+  · exact (site.1 outside).elim
+  · exact (site.2.1 example₀).elim
+end Direct
+end Native
+
+#print axioms Native.Direct.unit_callbacks
+#print axioms Native.Direct.returned_unit
+#print axioms Native.Direct.dispatch
+#print axioms Native.Direct.actual_replies
+end
+end RustMachine
