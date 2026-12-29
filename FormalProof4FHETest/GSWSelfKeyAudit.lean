@@ -2995,6 +2995,9 @@ import FormalProof4FHE.LWE.GSWOneCircularAssociatedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPhaseLinkBound
 import FormalProof4FHE.LWE.GSWOneCircularPhaseLinkCorrection
 import FormalProof4FHE.LWE.GSWOneCircularPhaseLinkSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAlternatingHintComparison
+import FormalProof4FHE.LWE.GSWOneCircularAlternatingHintMatrices
+import FormalProof4FHE.LWE.GSWOneCircularAlternatingHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20954,6 +20957,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.mean_fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.tagged_real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.tagged_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.untagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.plain_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.plain_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.unit_response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.increment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.alternating
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.strip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.tagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.scales_high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.small_entries
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.unshifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.plain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.iid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.sample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.exact_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.express
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.original_matrices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.linear
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Ordinary LWE with noisy linear observations of the same key](GSWOneCircular.md#ordinary-lwe-with-noisy-linear-observations-of-the-same-key)
+proves the alternating case for compiled tests and
+isolates one coefficient change per auxiliary matrix.
+
 [One bound for every different second key](GSWOneCircular.md#one-bound-for-every-different-second-key)
 bounds the compiled score for every unequal pair
 using a common error for each first key.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Ordinary LWE with noisy linear observations of the same key](#ordinary-lwe-with-noisy-linear-observations-of-the-same-key)
+compares the ordinary samples with uniform ones
+while holding fixed auxiliary linear responses.
+
 [One bound for every different second key](#one-bound-for-every-different-second-key)
 permits any dependence between the two keys
 as long as the second key differs from the first.
@@ -21041,6 +21045,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Ordinary LWE with noisy linear observations of the same key
+
+[AlternatingHint.shifted](../FormalProof4FHE/LWE/GSWOneCircularAlternatingHintSecurity.lean)
+uses native binary LWE. Take any of the allowed inner
+dimensions d and any distribution sampled by a finite
+uniform seed for a d-bit x. Use p = 2ʷ at j = atRoot k
+and H = 2^(w−2κ). For each i < h independently draw
+a uniform d by d matrix T and a uniform d-vector A.
+Let S = T − Tᵀ. Use fresh independent `narrow j`
+errors f and e in every scalar and vector entry.
+The observer receives an ordinary sample and a vector
+
+    (A, xᵀA + f),    V = (S + H Eᵢₕ)x + e.
+
+Here Eᵢₕ has a single one in position (i,h).
+Only V is shown from the auxiliary calculation. T and
+S stay hidden. The second branch replaces all ordinary
+samples by independent uniform samples, keeping V
+unchanged. The compiled test uses (V,0) in its second
+table. All observed responses are linear in x apart
+from noise.
+
+For the compiled tests this comparison is equivalent
+to full fresh `Circular`. The theorem `linear` permits
+the stronger premise for all polynomial tests. Neither
+theorem assumes security for the auxiliary observations.
+
+[The cancellation](../FormalProof4FHE/LWE/GSWOneCircularAlternatingHintMatrices.lean)
+uses xᵀSx = 0 and xᵀEᵢₕx = xᵢxₕ. The vector error
+costs at most d times the narrow bound, eventually at
+most 2ʲ. [The fixed-input estimate](../FormalProof4FHE/LWE/GSWOneCircularAlternatingHintComparison.lean)
+holds for every x and every T. Without H Eᵢₕ, the
+`original_matrices` comparison is proved for the
+compiled observers under `Hard twoWidths` and a ready
+family of secrets. The extra coefficient is the open
+part of this argument.
 
 ### One bound for every different second key
 
