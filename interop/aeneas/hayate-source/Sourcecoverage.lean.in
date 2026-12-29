@@ -1,0 +1,201 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+variable {sample : Slice U8} {ind : Vec Usize} {domain count : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustMir (events)
+open Sequential (abiSlice abi_read)
+variable {task : Routine} {pending : List Routine} {svc : Services α}
+def procedureTable (svc : Services α) : Procedures α := fun i =>
+  if i = stageWeights.id then some {compute := weightCode svc} else
+  if i = indices.id then some {compute := sampleCode, supply := sampleSupply} else
+  none
+
+def outstanding : List Routine :=
+  [.quadratic,.evaluation,.tree,.ext,.roots,.worker,.top,.seed,
+    .levels,.probed,.selected,.closed,.taus,.checks,.zero,.matrix,.manifest]
+
+def verifierSource (machine : Machine α) (svc : Services α) :=
+  Procedures.build (procedureTable svc) machine
+
+theorem procedure_table : Procedures.Disjoint (procedureTable svc) := by
+  intro i which
+  rcases which with (((rfl|rfl|rfl)|rfl|rfl)|rfl)|(rfl|rfl)|rfl <;> rfl
+
+theorem source_coverage (machine : Machine α) (svc : Services α) :
+    (verifierSource machine svc).Covers outstanding := by
+  refine ⟨Procedures.loops procedure_table,?_⟩
+  intro t missing
+  unfold verifierSource
+  cases t with
+  | weights => exact Procedures.weights rfl
+  | samples => exact Procedures.samples rfl
+  | _ => exfalso; apply missing; decide
+
+theorem Source.Accepts.outstanding_iff
+    (h : (verifierSource machine svc).Accepts v₀ keys select w key ready finalState) :
+    Valid w ready key finalState ↔ Outstanding outstanding w ready key finalState :=
+  h.valid_iff (source_coverage machine svc)
+
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+
+
+variable {B : Type} {m l : Nat} (impl : Machine α) (service : Services α) (bundle : InputBundle) (keys₀ : Keys)
+    (choose : Select T) (initial : Work (D m) (X m) B → T)
+    [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (width : 1830 ≤ m) (queries : q ≤ 2^64)
+
+include width queries
+
+/-- The same exceptional event applies to every finite source return.
+    A failure of correspondence outside that event is localized to a
+    named outstanding routine of a specific frame. -/
+theorem arbitrary_source_return :
+    ∃ bad : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => bad w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q bad) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q bad world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ bad world input →
+      ∀ {r : Ready} {s : Store α},
+        (verifierSource impl service).Accepts bundle keys₀ choose world (initial input) r s →
+        let obj := choose (fields r.setup) (initial input)
+        let start := origin world r (initial input)
+        let last := result world r (initial input) s
+        (∃ ret ∈ s.returns, ∃ task ∈ outstanding, ¬ ret.needs world (identifier r) start task) ∨
+        (InRange obj.surface obj.statement ∧ KeyData.Sized keys₀ ∧
+          Typed.Header obj.surface obj.statement obj.proof (identifier r) ∧
+          (Typed.Correct (stored (KeyData.tables keys₀)) obj.surface obj.statement obj.proof ∨
+            2^40 < r.setup.history.length + last.inputs.length ∨
+            ∃ a ∈ last.inputs, m < a.length)) := by
+  obtain ⟨bad,fin,integ,small,good⟩ := Runtime.arbitrary_execution
+    (verifierSource impl service).lower.host bundle keys₀
+    choose initial adversary q width queries
+  refine ⟨bad,fin,integ,small,?_⟩
+  intro world input outside r s ok
+  by_cases localOk : Outstanding outstanding world r (initial input) s
+  · exact .inr (good world input outside (ok.native.verify (ok.outstanding_iff.mpr localOk)))
+  rw [Outstanding] at localOk
+  push Not at localOk
+  exact .inl localOk
+end Native
+
+#print axioms Native.procedure_table
+#print axioms Native.source_coverage
+#print axioms Native.Source.Accepts.outstanding_iff
+#print axioms Native.arbitrary_source_return
+end
+end RustMachine
