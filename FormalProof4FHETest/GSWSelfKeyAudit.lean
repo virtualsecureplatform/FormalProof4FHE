@@ -3224,6 +3224,9 @@ import FormalProof4FHE.LWE.GSWOneCircularHintRankTables
 import FormalProof4FHE.LWE.GSWOneCircularHintRankVolume
 import FormalProof4FHE.LWE.GSWOneCircularHintFeaturesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintFeaturesWeighted
+import FormalProof4FHE.LWE.GSWOneCircularVertexHintHarmonic
+import FormalProof4FHE.LWE.GSWOneCircularVertexHintOrbit
+import FormalProof4FHE.LWE.GSWOneCircularVertexHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23331,6 +23334,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.blind
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.slope
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.preserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.rotate_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.reindex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.fresh_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.head
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.jump_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.mixing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.single_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexHint.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

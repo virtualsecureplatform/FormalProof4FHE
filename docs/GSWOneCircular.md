@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One hidden vertex flip and the full vertex string](#one-hidden-vertex-flip-and-the-full-vertex-string)
+relates the two-table game to flipping a single
+uniform hidden vertex in the hint.
+
 [Weighted tests and matching lists of possible strings](#weighted-tests-and-matching-lists-of-possible-strings)
 allows a hint to specify a list of accepted strings
 computed from both noisy tables.
@@ -21430,6 +21434,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One hidden vertex flip and the full vertex string
+
+[VertexHint.full_iff](../FormalProof4FHE/LWE/GSWOneCircularVertexHintSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux. In
+the two-table reduction keep both noisy tables and the
+same auxiliary t. Compare h = t XOR cut(s) against
+h = t XOR cut(x), where x is a fresh uniform vertex
+string independent of s. Both retain every triangle
+parity of t. For the compiled column selectors this is
+equivalent to the original full stored comparison.
+
+[Theorem baseline](../FormalProof4FHE/LWE/GSWOneCircularVertexHintOrbit.lean)
+bounds the fresh-vertex branch against two uniform
+tables under ordinary binary LWE. At fixed x,t the
+hint is fixed and independent of the secret in the
+equations. Averaging over t restores the uniform hint.
+
+For arbitrary joint readers efficient at each fixed hint,
+theorem single_iff equates security of the hint game to
+a single change at a uniform hidden vertex. Flip every
+incident hint bit and leave all other bits and both tables
+unchanged. The absolute value is outside the average over
+the vertex. This security statement would suffice for
+Full. It is still open.
+
+[The finite comparison](../FormalProof4FHE/LWE/GSWOneCircularVertexHintHarmonic.lean)
+applies to the acceptance f(x) after adding cut(x) to
+the real hint. Suppose f differs from its average over
+one vertex flip by at most δ at every x. Maximize the
+signed difference along one fixed direction. Flipping
+in that direction reverses the difference and all other
+directions contribute at most its maximum. The maximum
+is therefore at most dδ. A path of at most d flips
+bounds the discrepancy from the uniform mean by d²δ.
 
 ### Weighted tests and matching lists of possible strings
 

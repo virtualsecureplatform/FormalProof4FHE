@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One hidden vertex flip and the full vertex string](GSWOneCircular.md#one-hidden-vertex-flip-and-the-full-vertex-string)
+reduces the stored comparison to replacing only
+the vertex bits that generate the hint.
+
 [Weighted tests and matching lists of possible strings](GSWOneCircular.md#weighted-tests-and-matching-lists-of-possible-strings)
 proves joint security from a mean square bound
 on the weights of a randomized representation.
