@@ -3222,6 +3222,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHintCyclesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintRankTables
 import FormalProof4FHE.LWE.GSWOneCircularHintRankVolume
+import FormalProof4FHE.LWE.GSWOneCircularHintFeaturesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHintFeaturesWeighted
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23310,6 +23312,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintRank.select
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintRank.diagonal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintRank.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.weighted_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.listed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.equality
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.decisions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.lists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.blind
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintFeatures.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Weighted tests and matching lists of possible strings](#weighted-tests-and-matching-lists-of-possible-strings)
+allows a hint to specify a list of accepted strings
+computed from both noisy tables.
+
 [Rank of the joint reader and of its conditional errors](#rank-of-the-joint-reader-and-of-its-conditional-errors)
 bounds joint readers by real rank, including
 approximate rank with separate diagonal error.
@@ -21426,6 +21430,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Weighted tests and matching lists of possible strings
+
+[HintFeatures.secure](../FormalProof4FHE/LWE/GSWOneCircularHintFeaturesSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. For each
+fixed auxiliary string u write the acceptance function
+at hint u XOR cut(s) as a constant depending on s plus
+
+    average over r of c(s,r) times acceptance of Fᵣ(X,Y).
+
+Here X,Y are the two affine tables. The tests Fᵣ may
+depend on u and have a common polynomial circuit budget.
+Their number is unrestricted. The mean of c(s,r)² over
+uniform s and r must be polynomial for each u. There
+is no circuit condition on the weights.
+
+[The conditional estimate](../FormalProof4FHE/LWE/GSWOneCircularHintFeaturesWeighted.lean)
+allows the auxiliary table bits t and the representation
+index u to differ. Cauchy–Schwarz costs the square root
+of the weight bound times the ordinary LWE error, with
+both factors inside the square root. The case u = t
+covers the real hint. Independent uniform u covers the
+other branch. Theorem stored applies this sufficient
+criterion to the original compiled comparison.
+
+Theorem lists allows the reader to compute a string from
+both tables and accept if it belongs to a hint-dependent
+list. At fixed u the string computation is common to all
+s, each output bit is efficient, and the length is polynomial.
+Only the mean list length over s has to be polynomial.
+Theorem equality gives the singleton case. Theorem decisions
+allows real weights on strings with a polynomial mean sum of
+squares. Walsh inversion and Parseval give the representation
+with four times that bound. There is no such estimate here
+for all stored tests.
 
 ### Rank of the joint reader and of its conditional errors
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Weighted tests and matching lists of possible strings](GSWOneCircular.md#weighted-tests-and-matching-lists-of-possible-strings)
+proves joint security from a mean square bound
+on the weights of a randomized representation.
+
 [Rank of the joint reader and of its conditional errors](GSWOneCircular.md#rank-of-the-joint-reader-and-of-its-conditional-errors)
 extends the list criterion to low real rank on
 average over the auxiliary string.
