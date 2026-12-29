@@ -363,7 +363,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerLink",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerPosition",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateKinds",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivatePoll"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivatePoll",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcResult",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcResultSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcResultLaws",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcResultCall"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
