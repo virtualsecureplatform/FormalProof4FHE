@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[All polynomial stored observers from weak security on one table](#all-polynomial-stored-observers-from-weak-security-on-one-table)
+reduces full security to inverse polynomial testing
+error for centered readers on one triangular table.
+
 [Amplification at two concentrated scores on one table](#amplification-at-two-concentrated-scores-on-one-table)
 bounds the accuracy and circuit size of repeated
 centered majority votes on the same input.
@@ -21694,6 +21698,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### All polynomial stored observers from weak security on one table
+
+[TriangleWeak.full_iff](../FormalProof4FHE/LWE/GSWOneCircularTriangleWeakSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+Under that hypothesis the full stored game is secure
+for all polynomial randomized circuits exactly when
+the compiled readers have weak testing security on
+a single short triangular table. This uses the real
+stored transcript, same-key public samples and
+controls, with IntervalCover.noise.
+
+[Weak](../FormalProof4FHE/LWE/GSWOneCircularTriangleWeakPrices.lean)
+means the sum of testing errors in either orientation
+is at least k^(−a) at every sufficiently large k,
+for some natural number a depending on the reader.
+For each fixed r use 5(r+1)(span k+1) levels of
+centered majority. The gate count is polynomial
+in k. A single triangular input suffices. Theorem
+finite gives either a stored real versus ideal gap
+of at most 2·2^(−(r+1)(span k+1)) or a negligible
+upper bound on the sum of errors in one orientation.
+Theorem amplified proves the equivalence with a
+negligible real versus ideal gap independently of
+LWE. Ordinary LWE covers the zero versus ideal gap.
+
+Theorem family gives reusable correctness and Full
+if weak security holds for every polynomial table
+reader and the indicated ordinary LWE assumption
+holds. The weak triangular premise in family is
+additional. Its derivation from ordinary binary LWE
+remains open.
 
 ### Amplification at two concentrated scores on one table
 

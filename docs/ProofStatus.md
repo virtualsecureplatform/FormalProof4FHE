@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[All polynomial stored observers from weak security on one table](GSWOneCircular.md#all-polynomial-stored-observers-from-weak-security-on-one-table)
+gives an exact weak testing criterion for the
+compiled family, conditional on binary LWE.
+
 [Amplification at two concentrated scores on one table](GSWOneCircular.md#amplification-at-two-concentrated-scores-on-one-table)
 proves a quantitative amplification theorem for
 a reader concentrated at two scores.

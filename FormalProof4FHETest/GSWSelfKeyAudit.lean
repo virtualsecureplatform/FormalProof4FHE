@@ -3360,6 +3360,8 @@ import FormalProof4FHE.LWE.GSWOneCircularTriangleShuffleAction
 import FormalProof4FHE.LWE.GSWOneCircularTriangleShuffleConcentration
 import FormalProof4FHE.LWE.GSWOneCircularVoteCurveRate
 import FormalProof4FHE.LWE.GSWOneCircularVoteCurveTransfer
+import FormalProof4FHE.LWE.GSWOneCircularTriangleWeakPrices
+import FormalProof4FHE.LWE.GSWOneCircularTriangleWeakSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24644,6 +24646,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.unit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.transport
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.avoids
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.of_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.multiply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.drift_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.tail_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.error_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.cutoff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.amplified
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.of_private
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleWeak.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
