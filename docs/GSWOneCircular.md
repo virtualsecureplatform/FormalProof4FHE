@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fixed public shift of one extra noisy response](#a-fixed-public-shift-of-one-extra-noisy-response)
+compares a single shifted noisy response beside
+the full short table with ordinary LWE.
+
 [Tolerance for mixing one additional noisy sample](#tolerance-for-mixing-one-additional-noisy-sample)
 extends concentration of the genuine compiler to
 errors of size 2^(2 floor(w/9)).
@@ -21710,6 +21714,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fixed public shift of one extra noisy response
+
+[SampleMix.view](../FormalProof4FHE/LWE/GSWOneCircularSampleMixComparison.lean)
+keeps all tagged columns and appends an independent
+uniform mask a and a noisy response under the same
+secret s. Write H = 2^b for the size of each product
+tag. The last response is ⟨s,a⟩ + f in one branch
+and ⟨s,a⟩ + f + H in the other. The new error f has
+the same law as an individual original error.
+
+For vectors m,z sampled independently from the
+bounded interval sampler, add mⱼ times the new
+column to each original column j and add zⱼ to
+its response. Theorem actual bounds the first
+branch using the wider error allowance. Theorem
+compare bounds the second branch by comparison
+with an ordinary table followed by independent
+response shifts. The latter preserve the uniform
+reference score.
+
+[SampleMix.remove](../FormalProof4FHE/LWE/GSWOneCircularSampleMixAlgebra.lean)
+uses uⱼ = sᵢ sᵢ′ for the endpoints of column j.
+Replacing m by m+u in the shifted tagged law
+gives the same errors as replacing z by z+u f
+in the ordinary comparison. Only the proof uses
+u. The statistical cost is bounded by the sum
+of two interval translation bounds at distances
+one and the narrow error bound. This finite
+calculation does not assert privacy of the
+appended response.
 
 ### Tolerance for mixing one additional noisy sample
 
