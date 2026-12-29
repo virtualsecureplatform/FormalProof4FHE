@@ -3115,6 +3115,9 @@ import FormalProof4FHE.LWE.GSWOneCircularFirstPairTransport
 import FormalProof4FHE.LWE.GSWOneCircularFirstMaskDigit
 import FormalProof4FHE.LWE.GSWOneCircularFirstMaskDistribution
 import FormalProof4FHE.LWE.GSWOneCircularFirstMaskSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFirstParityColumn
+import FormalProof4FHE.LWE.GSWOneCircularFirstParityGuess
+import FormalProof4FHE.LWE.GSWOneCircularFirstParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22058,6 +22061,37 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.to_first
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.no_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.blend_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.shifted_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.one_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.query_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.correct_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.sign
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.at_secret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.excess
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.applied
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.blend_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.load
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.bump_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.shifted_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.one_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.query_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.guess_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.exact_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.at_most
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.larger
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.first_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.to_first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.all
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

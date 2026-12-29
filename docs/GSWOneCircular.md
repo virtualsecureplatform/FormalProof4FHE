@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A random parity on the small table](#a-random-parity-on-the-small-table)
+equates the full interval-key comparison with guessing
+a fresh random parity using the compiled observers.
+
 [One public mask bit in the short table](#one-public-mask-bit-in-the-short-table)
 reduces full interval security to toggling just one mask bit
 with all other bits still available.
@@ -21222,6 +21226,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A random parity on the small table
+
+[FirstParity.full_iff](../FormalProof4FHE/LWE/GSWOneCircularFirstParitySecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Sample
+the short triangular table under the uniform binary
+key s. Independently choose the subset x by d fresh
+fair bits. A circuit gets the public subset and the
+table. It outputs one bit, to be compared with the
+parity of the selected bits of s.
+
+Theorem exact_gap gives the absolute excess probability
+of a correct guess for the compiled circuit. It equals
+the earlier first-response advantage divided by 2w.
+[This is one circuit on the two inputs](../FormalProof4FHE/LWE/GSWOneCircularFirstParityGuess.lean).
+The score identity also holds for each fixed x and s
+before taking absolute values, using the corresponding
+signed difference at s. The empty subset is included.
+
+[The calculation](../FormalProof4FHE/LWE/GSWOneCircularFirstParityColumn.lean)
+translates one mask column by 2ʲ x. Reindexing the mask
+shifts its response profile by minus 2ʲ times the
+overlap count. The difference of consecutive upper-digit
+averages changes sign exactly for odd overlaps. Averaging
+over j telescopes, leaving the original response gap.
+The construction works for any fixed response offset,
+even with a key-dependent correction on every column.
+
+FirstParity.One concerns the compiled tests. Hiding
+the parity for every polynomial circuit on both inputs,
+FirstParity.All, is sufficient. The parity estimate on
+the genuine triangular table is still open.
 
 ### One public mask bit in the short table
 
