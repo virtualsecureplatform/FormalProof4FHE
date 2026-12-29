@@ -4,6 +4,7 @@
 import argparse
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tempfile
 
@@ -12,11 +13,19 @@ def extract(path):
     source = path.read_text()
     helper, = re.findall(r"^fn reserve_lift_slots\(.*?^}", source, re.M | re.S)
     resolver, = re.findall(r"^fn resolve_lift_groups<.*?^}", source, re.M | re.S)
-    if "let mut remaining_slots = n;" not in resolver or not re.search(
-        r"remaining_slots = reserve_lift_slots\(remaining_slots, gsize\)\s*"
-        r"\.ok_or\(Error\(\"LiftWHIR group slots exceed table count\"\)\)\?;\s*"
-        r"let mut slots = vec!\[None; gsize\];", resolver
-    ):
+    insert, = re.findall(r"^fn insert_lift_table<.*?^}", source, re.M | re.S)
+    if not re.search(
+        r"let mut remaining_slots = n;\s*let mut t = 0;\s*while t < n \{\s*"
+        r"let gsize = group_sizes\[t\] as usize;\s*let gidx = group_indices\[t\] as usize;\s*"
+        r"remaining_slots = insert_lift_table\(\s*&mut groups,\s*&tree_roots\[t\],\s*"
+        r"gsize,\s*gidx,\s*t,\s*n,\s*remaining_slots,\s*\)\?;\s*t \+= 1;\s*}", resolver
+    ) or not re.search(
+        r"if i == groups\.len\(\) \{\s*"
+        r"left = match reserve_lift_slots\(remaining, gsize\) \{\s*"
+        r"Some\(value\) => value,\s*"
+        r'None => return Err\(Error\("LiftWHIR group slots exceed table count"\)\),\s*'
+        r"};\s*groups\.push\(\(\*root, vec!\[n; gsize\]\)\);\s*}", insert
+    ) or insert.count("vec![") != 1 or "vec![" in resolver:
         raise SystemExit("Review budget initialization and guard placement")
     return helper + "\n"
 
@@ -25,7 +34,10 @@ def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=root.parent / "HasteBoots")
+    parser.add_argument("--backend-lib", type=Path,
+                        help="reuse an isolated Lean runtime from check-hayate-kernels.py")
     args = parser.parse_args()
+    legacy = runpy.run_path(str(Path(__file__).resolve().parent / "hayate_rust/legacy.py"))
     tools = root / "build/aeneas-release"
     out = Path(tempfile.mkdtemp(prefix="lift-slots-", dir=root / "build"))
     print(f"LiftWHIR guard proof output: {out}", flush=True)
@@ -42,21 +54,12 @@ def main():
     proof = root / "interop/aeneas/calibrated-statement/LiftSlotsProof.lean.in"
     lean.write_text(generated.replace(
         "import Aeneas\n",
-        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.WhirSlotScan\n", 1
+        legacy["IMPORTS"] + "import FormalProof4FHE.HasteBoots.WhirSlotScan\n", 1
     ) + "\n" + proof.read_text())
-    result = subprocess.run(
-        [root / "scripts/in-container", "bash", "-euc",
-         'lake build FormalProof4FHE.HasteBoots.WhirSlotScan >&2; '
-         'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
-         'backend=$(lake env printenv LEAN_PATH); '
-         'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
-         "bash", f"/workspace/{lean.relative_to(root)}"],
-        stdout=subprocess.PIPE, text=True,
-    )
-    print(result.stdout, end="")
-    result.check_returncode()
+    output = legacy["check"](lean, args.backend_lib, "WhirSlotScan")
+    print(output, end="")
     for name in ("reserve_exact", "reserve_valid"):
-        match = re.search(rf"'lift_slots\.{name}' depends on axioms:\s*\[([^\]]*)\]", result.stdout)
+        match = re.search(rf"'lift_slots\.{name}' depends on axioms:\s*\[([^\]]*)\]", output)
         if not match or not {s.strip() for s in match[1].split(",")} <= {
             "propext", "Classical.choice", "Quot.sound"
         }:
