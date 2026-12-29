@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Selecting the measurements after seeing all unaffected columns](GSWOneCircular.md#selecting-the-measurements-after-seeing-all-unaffected-columns)
+allows the extra measurements to depend on every
+unaffected column, including all same-key public rows.
+
 [One projection for jointly selected observers and translations](GSWOneCircular.md#one-projection-for-jointly-selected-observers-and-translations)
 uses one projected distribution for all randomized
 observers in a budget and all fixed translations.

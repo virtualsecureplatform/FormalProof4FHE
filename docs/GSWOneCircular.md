@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Selecting the measurements after seeing all unaffected columns](#selecting-the-measurements-after-seeing-all-unaffected-columns)
+allows complete access to unaffected columns before
+choosing the extra additive measurements on the interval key.
+
 [One projection for jointly selected observers and translations](#one-projection-for-jointly-selected-observers-and-translations)
 permits labels to select both the randomized stored
 observer and its translation in the interval comparison.
@@ -21181,6 +21185,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Selecting the measurements after seeing all unaffected columns
+
+[AdaptiveSeed.whole and local_block](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveSeedSecurity.lean)
+allow the additional 64r² words of SeedMeasurements
+to be chosen after seeing every unaffected column.
+Use the same two choices of block and a as in SeedBudget.
+Under OuterLWE.Secure FreeSet.index FreeSet.aux, security
+holds for all polynomial sizes with this access pattern.
+
+[The first observation](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveSeedSplice.lean)
+includes the complete masks and responses of the public
+rows, direct terms, diagonals and all pairs outside the
+block. A column at level l on an internal off-diagonal pair
+is also included if l < W − band(k) or l+a+1 ≥ W.
+After fixing these observations, the test on the remaining
+columns can use all their masks, the previously allowed
+truncated and relative responses, and the extra measurements.
+The entire observer must meet its gate bound. The first
+observation can determine the additive map.
+
+[The proof](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveSeedProject.lean)
+uses independent draws at the same secret to supply
+disjoint columns. In the affine comparison it first
+projects the initial draw. For each fixed projection tape,
+the second test is selected by FreeSet.aux k overlaps
+with the actual secret. A second label selects the
+representative correction for that test. The product
+of the two label counts still fits the seed estimate
+with the same allowance for measurements. The high
+response bits outside these observations remain open.
 
 ### One projection for jointly selected observers and translations
 

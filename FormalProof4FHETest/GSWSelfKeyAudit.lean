@@ -3095,6 +3095,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSeedMeasurementsAction
 import FormalProof4FHE.LWE.GSWOneCircularSeedMeasurementsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLabeledProjectionCommon
 import FormalProof4FHE.LWE.GSWOneCircularLabeledProjectionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedProject
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21841,6 +21844,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LabeledProjection.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LabeledProjection.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LabeledProjection.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.add_phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.common_offset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.admissible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.general
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.slots
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.local_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.noise_select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.stage_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.pair_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.absent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.restored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.label_budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.seen
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
