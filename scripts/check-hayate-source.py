@@ -384,7 +384,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLocalLibrary",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCallFamilies",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPending",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReport"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReport",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerInputs",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerAdapters",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcClosure"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
