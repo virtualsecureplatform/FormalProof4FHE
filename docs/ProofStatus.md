@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Conditioning the fresh key on one binary coordinate](GSWOneCircular.md#conditioning-the-fresh-key-on-one-binary-coordinate)
+equates the goal with indistinguishability after
+fixing a single secret coordinate to zero or one.
+
 [Occasional long discussions about upper mask bits](GSWOneCircular.md#occasional-long-discussions-about-upper-mask-bits)
 allows exceptions marked by a polynomial test
 that rarely accepts an independent uniform key.

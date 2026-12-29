@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditioning the fresh key on one binary coordinate](#conditioning-the-fresh-key-on-one-binary-coordinate)
+gives an equivalent two-branch game with a single
+prescribed coordinate fixed in the genuine key.
+
 [Occasional long discussions about upper mask bits](#occasional-long-discussions-about-upper-mask-bits)
 counts answers on the path actually taken.
 Rare overruns are allowed on uniform inputs.
@@ -21013,6 +21017,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditioning the fresh key on one binary coordinate
+
+[FirstSecret.branches](../FormalProof4FHE/LWE/GSWOneCircularFirstSecretEquivalence.lean)
+uses ordinary binary LWE at the native dimension.
+Fix any sequence of positions p, one per parameter.
+In each branch draw all other secret bits uniformly.
+Set the bit at p to zero in the first branch and one
+in the second. Sample the complete genuine fresh key
+in both branches, including the same-key public rows.
+The observer receives only that key.
+
+Indistinguishability of these two distributions for
+all polynomial observers is equivalent to
+`StoredParity.Circuit.Circular`. The signed difference
+is twice the mean acceptance weighted by the bit sign.
+In the forward direction conditional security lets
+one subtract the common uniform baseline. For the
+reverse direction the
+[one-bit product comparison](#one-changed-bit-and-one-product-of-acceptance-probabilities)
+is a special case, using two calls of the original
+observer with independent private coins.
 
 ### Occasional long discussions about upper mask bits
 
