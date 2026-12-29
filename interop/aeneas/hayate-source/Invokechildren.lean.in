@@ -122,11 +122,13 @@ def receiver (slot : Option (Nat × Nat)) (fn : Target) (free : C α) (mem : Mem
 def supplied (i : Nat) (ref : SiteRef) (free : C α) (mem : Memory) : C α :=
   receiver (hashPlace i ref.letter) (target i ref) free mem
 
-/-- A reset whose destination is the return place is itself a
-return write. The receiver analysis checks every normal continuation
+/-- SHAKE output and nested digest calls whose destination is the
+return place are return writes. The receiver analysis checks every normal continuation
 for intervening uses or writes of that place. -/
+def digestWrites (i l : Nat) := returnsReset i l || forwardsDigest i l
+
 def writes (i : Nat) (ref : SiteRef) (out : V α) (vs : List (V α)) :=
-  if returnsReset i ref.letter then Borrowed.returned i out :: vs else vs
+  if digestWrites i ref.letter then Borrowed.returned i out :: vs else vs
 
 theorem prior (h : Fits c (writes i ref val vs)) : Fits c vs := by
   intro v hv

@@ -104,4 +104,24 @@ def returnsReset : Nat → Nat → Bool
   | 172, 3 => true
   | _, _ => false
 
+/-- A nested method writes the unchanged digest to the return place. -/
+def forwardsDigest : Nat → Nat → Bool
+  | 123, 1 => true
+  | 133, 1 => true
+  | 138, 1 => true
+  | 146, 1 => true
+  | 147, 1 => true
+  | 148, 1 => true
+  | 159, 1 => true
+  | 159, 2 => true
+  | 160, 1 => true
+  | 160, 2 => true
+  | 166, 1 => true
+  | 168, 1 => true
+  | 169, 1 => true
+  | 174, 1 => true
+  | 174, 2 => true
+  | 174, 3 => true
+  | _, _ => false
+
 end FormalProof4FHE.HasteBoots.HayateRustSource

@@ -85,7 +85,7 @@ variable {mem₂ : Memory}
 variable {Q : Return α → Prop}
 theorem Segment.destinations
     (h : Segment w id nested i a p₀ mem xs vs p₁ mem') :
-    ∀ e ∈ xs, returnsReset i e.ref.letter = true →
+    ∀ e ∈ xs, Runtime.digestWrites i e.ref.letter = true →
       Borrowed.returned i e.ret ∈ vs := by
   induction h with
   | nil => intro _ he; cases he
@@ -93,7 +93,7 @@ theorem Segment.destinations
     intro e he dest
     rcases List.mem_cons.mp he with rfl|tail
     · obtain ⟨raw,_,rfl⟩ := call.prepared
-      change returnsReset i ref.letter = true at dest
+      change Runtime.digestWrites i ref.letter = true at dest
       exact List.mem_append_left _ (by rw [Runtime.writes,ite_eq_left dest]; exact List.mem_cons_self)
     exact List.mem_append_right _ (ih _ tail dest)
 

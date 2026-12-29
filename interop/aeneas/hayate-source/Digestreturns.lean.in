@@ -90,7 +90,7 @@ open RustMachine.Runtime (Select Submission)
 variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
     {select : Select T} {object : Submission} {finalState : Store α}
 def Return.assigned (r : Return α) :=
-  ∀ e ∈ r.calls, returnsReset r.method e.ref.letter = true →
+  ∀ e ∈ r.calls, Runtime.digestWrites r.method e.ref.letter = true →
     r.ret = Borrowed.returned r.method e.ret
 
 theorem destinations : FrameProperty w id machine Return.assigned := by
@@ -116,7 +116,8 @@ theorem Return.link {r : Return α} (slots : r.assigned)
   intro e member dest
   rw [recorded] at member
   obtain ⟨x,hx,rfl⟩ := List.mem_map.mp member
-  have same := slots x hx dest
+  change returnsReset r.method x.ref.letter = true at dest
+  have same := slots x hx (by rw [Runtime.digestWrites,dest]; rfl)
   change r.ret = Borrowed.returned r.method (returned w id base x).out
   rw [returned]
   cases x.fn <;> exact same

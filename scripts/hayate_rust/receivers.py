@@ -80,7 +80,7 @@ def receivers(fn, sites):
 
 
 def direct(fn, i):
-    """Track output_reset if its destination is the unchanged return place."""
+    """Track a call result if its destination is the unchanged return place."""
     term = fn.blocks[i]["terminator"]["kind"]
     if local(term["Call"]["call"]["dest"]) != 0:
         return False
@@ -93,11 +93,37 @@ def direct(fn, i):
         block = fn.blocks[j]
         next_op = block["terminator"]["kind"]
         suffix = [action["kind"] for action in block["statements"]] + [next_op]
-        require(0 not in locals_used(suffix), fn.key, j, "use of return place after reset")
+        require(0 not in locals_used(suffix), fn.key, j, "use of return place after digest result")
         require(not any(action in ({"StorageLive": 0}, {"StorageDead": 0})
                         for action in suffix), fn.key, j, "return place lifetime")
         stack.extend(normal(next_op))
     return True
+
+
+def digest_results(parts):
+    """A digest returned by a nested method can flow straight into _0.
+
+    Compare the interned release type with the result of the actual SHAKE
+    reset and check that all continuations leave the destination intact.
+    """
+    names = {fn.full_name for fn, *_ in parts}
+    resets = [fn.blocks[p]["terminator"]["kind"]["Call"]["call"]["dest"]["ty"]
+              for fn, _, _, sites, *_ in parts
+              for p, (_, _, name, _) in sites.items() if name == RESET]
+    require(resets and all(ty == resets[0] for ty in resets), "inconsistent SHAKE result types")
+    rows = set()
+    for i, (fn, _, _, sites, *_) in enumerate(parts):
+        for p, (_, letter, name, _) in sites.items():
+            op = fn.blocks[p]["terminator"]["kind"]
+            if name not in names or not isinstance(op, dict) or "Call" not in op:
+                continue
+            dest = op["Call"]["call"]["dest"]
+            if dest["ty"] != resets[0] or not direct(fn, p):
+                continue
+            require(sum(1 for _, slot, _, _ in sites.values() if slot == letter) == 1,
+                    fn.key, letter, "ambiguous return site")
+            rows.add((i, letter))
+    return [f"  | {i}, {letter} => true" for i, letter in sorted(rows)]
 
 
 def generate(parts):
@@ -124,5 +150,8 @@ def generate(parts):
     lines.extend(["  | _, _ => none", "",
                   "/-- The SHAKE return is written directly to the return place. -/",
                   "def returnsReset : Nat → Nat → Bool", *outputs,
+                  "  | _, _ => false", "",
+                  "/-- A nested method writes the unchanged digest to the return place. -/",
+                  "def forwardsDigest : Nat → Nat → Bool", *digest_results(parts),
                   "  | _, _ => false", "", "end " + ns, ""])
     return "\n".join(lines)
