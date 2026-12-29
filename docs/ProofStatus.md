@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The phase estimate at the projected GSW dimensions](GSWOneCircular.md#the-phase-estimate-at-the-projected-gsw-dimensions)
+specializes the phase estimate to all
+projected overlaps of grouped positions.
+
 [A bound for products of four phases with hidden labels](GSWOneCircular.md#a-bound-for-products-of-four-phases-with-hidden-labels)
 bounds a selected product of four-valued phases
 with a label affecting every factor.

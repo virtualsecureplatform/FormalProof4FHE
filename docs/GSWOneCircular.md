@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The phase estimate at the projected GSW dimensions](#the-phase-estimate-at-the-projected-gsw-dimensions)
+charges all overlap counts at the auxiliary
+dimension without multiplying the main term by their number.
+
 [A bound for products of four phases with hidden labels](#a-bound-for-products-of-four-phases-with-hidden-labels)
 limits the cost of a label that can change
 the test and all the chosen positions in a product.
@@ -21566,6 +21570,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The phase estimate at the projected GSW dimensions
+
+[PhaseBudget.apply](../FormalProof4FHE/LWE/GSWOneCircularPhaseBudgetEstimate.lean)
+uses K = k+1, m = FreeSet.amount k, d = FreeSet.aux k,
+w = width at FreeSet.index k and L = floor(log₂ K).
+Take n ≤ K with 2n ≤ Lm. Give each of the n groups 2K⁴
+positions. Allow any label taking at most (2n+1)^d values.
+This includes all d overlap counts after flipping one
+bit in each group relative to a fixed secret.
+
+Under the same hypotheses on phases and selections
+as PhaseTensor.labeled, for any fixed real a ≥ 1 the
+modulus of the mean is eventually bounded by
+
+    K (2/a + √2 / 4)^n + 3 · 2^(−w).
+
+Ready is independent of n. Theorem ready proves it
+eventually using FreeSet.sparsity. The n condition
+allows any fixed multiple of L for sufficiently large k.
+
+[The numerical estimates](../FormalProof4FHE/LWE/GSWOneCircularPhaseBudgetCosts.lean)
+use D = 14 floor(√K), K^(12m) draws and a cutoff
+of 36m residuals. Both 4^n and the number of labels
+are at most K^m. The clipping and residual errors
+together, after multiplication by the number of labels,
+cost at most 3/K^m. This estimate still concerns the
+phase average. It does not assume independent entries
+of an actual bootstrapping key.
 
 ### A bound for products of four phases with hidden labels
 
