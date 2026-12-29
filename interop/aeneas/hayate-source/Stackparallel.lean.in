@@ -223,14 +223,12 @@ def resultsFor (i : Nat) (a : C α) := if i = tablePaths.id then Direct.replies 
 
 /-- The three lifted parallel calls have no callback entries in the
     protocol projection. Only tablePaths requires agreement on the
-    order and representation of the marshalled jobs. -/
+    representation of the marshalled jobs. -/
 def Compatible (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) (w : World) (id : Block) (fuel depth i j : Nat)
     (a : C α) (x : StepData G) (k : Nat) (s : Locals α) (job : SiteRef)
     (after : Heap) (req : HayateRustUllbcCall.Request) (plan : Plan) (left : Session) : Prop :=
   i = tablePaths.id → ∀ gs, api.workers (site i a x.raw.number k s) after req = some gs →
-    HayateRustJobIndex.selected gs (parallelSize a) =
-      HayateRustUllbcParallel.select plan (system.orders i x.raw.number x.state after req) ∧
     meaning.state x.state left ∧
     ReadJobs system enc meaning w id fuel depth i j a s job after plan gs left
 theorem realized (top : i < count)
@@ -261,9 +259,9 @@ theorem realized (top : i < count)
     cases eq
     subst ws
     have size := exact_size spot ran bound table
-    obtain ⟨order,start,reads⟩ := typed table gs raw
+    obtain ⟨start,reads⟩ := typed table gs raw
     have label := (worker_target top (source_mem spot.valid.ran.source) ran.site).2.2 table
-    exact (reads.complete table label ran.target ran.completed.frames size order start).1
+    exact (reads.complete table label ran.target ran.completed.frames size start).1
   · rw [ite_eq_right table] at need
     rw [ite_eq_right table,lifted_jobs table need]
     exact .nil _ _

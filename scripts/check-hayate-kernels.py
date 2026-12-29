@@ -3364,6 +3364,8 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.Independent.enumerate",
+    "RustMachine.Native.StackRun.order_indices",
     "RustMachine.Native.StackRun.origin", "RustMachine.Native.StackRun.public_size",
     "RustMachine.Native.StackRun.next_size", "RustMachine.Native.StackRun.plain_spot",
     "RustMachine.Native.StackRun.exact_range", "RustMachine.Native.StackRun.exact_size",
