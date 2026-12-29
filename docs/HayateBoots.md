@@ -350,8 +350,9 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Checked.any_return`, in
-`Checkedbounds.lean.in`. The input is a successful prepared key
+`RustMachine.Native.LiveCode.any_return` in `Livebounds.lean.in`
+refines `RustMachine.Native.Checked.any_return` by eliminating
+unobservable scalar inputs. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 Execution starts at Rust block zero. It follows the statements of
 each block in order and takes the normal edge of its terminator.
@@ -435,6 +436,12 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Checked.same_tree` and `.annotated_iff` | Retaining these facts in all frames, including worker calls, preserves and reflects acceptance at the same depth and fuel. |
 | `Native.Checked.Returns.project` and `.calls` | A checked return gives a release return and a replay with the same final receiver and classified calls. |
 | `Native.Checked.contained` | The checked failure event is included in the earlier release event. |
+| `Native.LocalReplay.Route.reconstruct` and `.Reaches.restore_eq` | An instruction position and the visible replies in a frame determine its reachable locals from its arguments. Empty blocks can only clear the previous result at entry. |
+| `Native.LocalReplay.accepted_iff`, `.recorded_iff` and `.metered` | Removing access to the whole frame preserves acceptance, the recorded execution, the final replay point and usage. |
+| `Native.CheckedTrace.accepted_iff` | A checked return is equivalent to a recorded path including the compiler assertions. The request history is derived from execution. |
+| `Native.LiveCode.Equivalent.recorded` and `.metered` | Altering dead words preserves the entire checked record and the measured usage. |
+| `Native.LiveCode.inventory`, `.unique_positions` and `.counts` | A scalar input is required exactly at a position marked live by the word inventory. |
+| `Native.LiveCode.failure_eq` and `.recover_failure` | The failure event is unchanged when all implementations represented by the same live code are allowed. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -727,28 +734,66 @@ For instance, the input supplying an erased metadata read must
 represent the actual slice length for the conclusion to apply to
 the Rust access.
 
+### Which local inputs are still needed
+
+The remaining calculations may use the method, the arguments, the
+current block and instruction, the count of earlier instructions and
+the ordinary replies already received in that frame.
+`Native.LocalReplay.Code.run` has no access to the receiver, the
+oracle, private logs, local memory or the register file. The proof
+reconstructs a reachable frame by classical choice. It allows
+unreachable queries to use a fallback and proves that this cannot
+create an additional execution. The construction is an existence
+proof and supplies no bound on the cost of replay.
+
+The number of replies from a callback batch is fixed by its input
+list and the presence of a worker. A hash reset clears the buffer
+even though the digest can vary with the oracle. These two facts let
+the proof reconstruct the next frame from a shared reply prefix.
+It also accounts for jumps between empty blocks that add neither
+instructions nor replies.
+
+`HayateRustWordInventory.verified` counts 14,111 scalar input
+positions before removing dead writes and 966 after removal.
+Both counts refer to static positions in the 9,930 projected blocks of the 183 methods.
+`HayateRustBlockNumbers.lookup` proves that execution can select
+each listed block by its unique number.
+They include writes after unmonitored calls and the second instruction
+of a visit followed by a write. The counts exclude argument frames
+and worker tables. They give no bound on dynamic execution counts.
+The backwards analysis retains compiler assertions, reads in computed
+expressions, control tests and live words of all normal successors.
+
+`Native.LiveCode.represents` constructs a reduced implementation for
+every checked implementation. It can ignore 13,145 dead scalar writes.
+The proof preserves memory, operands at every observed call, callback
+order, return writes, control transfers and the resulting request
+history. It permits raw registers to differ while their values are dead.
+The reduced code is fixed across all oracle worlds and submissions.
+
 ### Resource limits and remaining assumptions
 
-`Native.Checked.any_return` gives one exceptional event covering all
-finite accepting executions with the same effective local calculations,
-table jobs and submission selector. The same event covers both the
-checked and annotated returns.
+`Native.LiveCode.any_return` gives one exceptional event covering all
+finite accepting executions represented by the same live code for a
+fixed submission selector. The same event covers both the checked
+and annotated returns, including all choices of dead scalar words.
 Outside that event the statement is in range, the key has the required
 dimensions and the proof header is bound. The typed correctness
 conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Checked.concrete` gives the bound as a function of both query
-budgets. `Native.Checked.pq128` bounds the event of an incorrect,
+`Native.LiveCode.concrete` gives the bound as a function of both query
+budgets. `Native.LiveCode.pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
 The checked interface requires a successful extracted constructor and
 a finite call tree using the installed procedures. For an unwritten
 result, the selected local computation must produce a value.
-The projection still uses `Native.Checked.Code.run` for erased
-words, free operands and table calculations at the required positions.
-It uses
+The projection still uses `Native.LiveCode.Code.run` for live scalar
+inputs, free operands and table calculations. A proof that a value
+is dead concerns the reads in this projection. An erased calculation
+in Rust can still use it internally. The projection uses
 `Native.Ordinary.Arithmetic` for the contracts of silent external calls
 and models a linearization of Rayon callbacks.
 Applying the result to an arbitrary return of a compiled verifier requires
