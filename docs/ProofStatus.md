@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Two corrections for one missing linear hint](GSWOneCircular.md#two-corrections-for-one-missing-linear-hint)
+bounds both public corrections on a changed
+hint and one of them on the genuine hint.
+
 [Reusing one column at half the product coefficient](GSWOneCircular.md#reusing-one-column-at-half-the-product-coefficient)
 gives a finite estimate for both signs of a
 half-sized phase after a public translation.

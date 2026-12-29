@@ -3415,6 +3415,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMissingDigitGuess
 import FormalProof4FHE.LWE.GSWOneCircularMissingDigitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHalfMixerInput
 import FormalProof4FHE.LWE.GSWOneCircularHalfMixerRemove
+import FormalProof4FHE.LWE.GSWOneCircularHintHoleLaw
+import FormalProof4FHE.LWE.GSWOneCircularHintHoleUniform
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25174,6 +25176,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfMixer.move
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfMixer.remove
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HalfMixer.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.small_list
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.sign
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.decoded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.changed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.fixed_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.at_secret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.drop
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.unmatched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.plenty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.matched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintHole.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

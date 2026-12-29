@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two corrections for one missing linear hint](#two-corrections-for-one-missing-linear-hint)
+compares the two completions after a
+public column operation.
+
 [Reusing one column at half the product coefficient](#reusing-one-column-at-half-the-product-coefficient)
 proves finite comparisons when the chosen column
 has phase zero or half the product coefficient.
@@ -21798,6 +21802,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two corrections for one missing linear hint
+
+[HintHole.uniform](../FormalProof4FHE/LWE/GSWOneCircularHintHoleUniform.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+In SingleHint keep all the equations and consider
+an arbitrary pair c with endpoints i < j. Use either
+the correct hint or the hint with just bit c
+flipped. Decode as usual. For each a in {0,1}
+try HalfMixer with the public translation that
+subtracts aH at mask entry (i,c), followed by
+the polynomial TriangleWeak vote.
+
+* For the correct hint, at each fixed s, the choice
+  a = sⱼ gives the original vote score up to a
+  negligible error.
+* For the wrong hint both choices give the score
+  on a uniform table up to a negligible error,
+  averaged over s. A single bound covers all c.
+
+[HintHole.law](../FormalProof4FHE/LWE/GSWOneCircularHintHoleLaw.lean)
+identifies the complete law after the flip.
+The offset at c is g or −g with 2g = H.
+Adding aH sᵢ to this offset still gives g or −g.
+All other offsets are the original products.
+HalfMixer removes these other offsets and SignedError
+covers the two remaining public translations. The
+auxiliary sign coins affect the short equations only.
+The vote scores themselves still need comparison.
 
 ### Reusing one column at half the product coefficient
 
