@@ -233,7 +233,6 @@ variable {vs₀ : List Datum} {host : Heap} {dg : Digest}
 open HayateRustUllbcForwardControl (unitSize mode_read width_read)
 open HayateRustUllbcLeafTests (matches_slot)
 open HayateRustUllbcForwardFrames (args)
-open HayateRustUllbcReplay (completed)
 open HayateRustUllbcExit (branch)
 variable {lifted : Bool} {size : Usize}
 theorem mode_test (arg : a.arg 0 = .flag lifted) :
@@ -278,7 +277,7 @@ theorem finish (sel : Chosen i) (hit : lookup i raw.number = some raw)
     (locals : s = localAt i a raw.number (cmds i raw).length) :
     s = entryAt i a step₀.pc := by
   obtain ⟨rfl,b⟩ := HayateRustUllbcForwardControl.only_before sel hit before
-  obtain ⟨_,_,_,_,go⟩ := completed ran
+  obtain ⟨_,_,_,_,go⟩ := HayateRustUllbcReplay.completed ran
   rw [locals]
   rcases b with rfl|rfl
   · have e : (blockAt tableBlock.id 0).exit = .bool (.move (.slot 6 2098)) 1 2 := rfl
