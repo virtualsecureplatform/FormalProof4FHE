@@ -3347,6 +3347,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFiberSwitchCube
 import FormalProof4FHE.LWE.GSWOneCircularFiberProbeProjection
 import FormalProof4FHE.LWE.GSWOneCircularFiberProbeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRepeatedSwitchTrees
+import FormalProof4FHE.LWE.GSWOneCircularLayerQueriesOutput
+import FormalProof4FHE.LWE.GSWOneCircularLayerQueriesStored
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24530,6 +24532,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.product
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.substitute
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.tree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.tree_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.tree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.system
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.parity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.mixture
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.wires
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.features
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerQueries.within
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

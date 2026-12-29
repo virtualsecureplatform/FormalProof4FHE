@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive computation on shared Boolean outputs](#adaptive-computation-on-shared-boolean-outputs)
+turns shared Boolean outputs and adaptive binary
+polynomial queries into the approximation criterion.
+
 [Repeating restrictions before adaptive queries](#repeating-restrictions-before-adaptive-queries)
 bounds the binary degree of many outputs after
 additional restrictions on shared Boolean circuits.
@@ -21666,6 +21670,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive computation on shared Boolean outputs
+
+[LayerQueries.within](../FormalProof4FHE/LWE/GSWOneCircularLayerQueriesStored.lean)
+applies the repeated switching estimate to the actual
+fresh shift, including public samples. Theorem wires
+covers every stored bit. Theorem features permits
+separate preprocessing of each control together with
+the public material and the entries outside other
+controls' gadget positions. More generally SignalsAt
+allows inputs with decision trees of depth below t
+on the raw view shifted by the secret.
+
+[Reader](../FormalProof4FHE/LWE/GSWOneCircularLayerQueriesOutput.lean).
+For each private coin outcome, form c outputs of
+shared Boolean circuits of depth d and width m.
+Theorem tree then permits b adaptive questions, each
+a degree v binary polynomial in the c outputs.
+Theorem parity permits any subset XOR at degree one.
+Theorem system permits simultaneous equations with
+one specified answer per polynomial. The general
+Output criterion charges the dual bound after
+substitution and permits bounded real answers.
+
+Theorem average uses the same restrictions for all
+private coins, with no factor for their number.
+After the extra a rounds the approximation has order
+vr and dual bound 2^b. Its error is at most
+
+    c [2^(−ra) + d m 2^(−t) + u 2^(−t)].
+
+The finite size conditions are collected in Fits.
+Security also requires a polynomial bound on the
+actual stored observer.
 
 ### Repeating restrictions before adaptive queries
 
