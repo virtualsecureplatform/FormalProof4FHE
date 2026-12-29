@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Free bits at fixed overlap counts](GSWOneCircular.md#free-bits-at-fixed-overlap-counts)
+provides unary key substitutions that keep all
+projected overlaps fixed with a small additive error.
+
 [Unconditional security at growing circuit depth](GSWOneCircular.md#unconditional-security-at-growing-circuit-depth)
 permits a growing number of layers with arbitrary
 polynomial width and unbounded AND and OR fan-in.

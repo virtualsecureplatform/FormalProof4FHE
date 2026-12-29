@@ -3342,6 +3342,8 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalAC0Security
 import FormalProof4FHE.LWE.GSWOneCircularSharedLayersCorrelation
 import FormalProof4FHE.LWE.GSWOneCircularMaskLayersParameters
 import FormalProof4FHE.LWE.GSWOneCircularMaskLayersSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFiberSwitchCounts
+import FormalProof4FHE.LWE.GSWOneCircularFiberSwitchCube
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24480,6 +24482,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.criterion
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.defect_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.cycle_exists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.permute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.preserve
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.wiring
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.systematic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.lift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

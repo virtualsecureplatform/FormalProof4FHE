@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Free bits at fixed overlap counts](#free-bits-at-fixed-overlap-counts)
+constructs uniform key substitutions that preserve
+all overlap counts and bounds the exceptional keys.
+
 [Unconditional security at growing circuit depth](#unconditional-security-at-growing-circuit-depth)
 proves interval security at growing depth for
 arbitrary polynomial width per layer.
@@ -21654,6 +21658,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Free bits at fixed overlap counts
+
+[FiberSwitch.bound](../FormalProof4FHE/LWE/GSWOneCircularFiberSwitchCounts.lean)
+transfers a complex expectation estimate on n free
+bits to N independent uniform key bits. The function
+may also read the d exact overlap counts of the key
+with arbitrary fixed vectors. Only its restriction at
+each fixed count vector needs to meet the estimate.
+For block size h and precision t it suffices that
+
+    n h ≤ N     and     (h+1)^d 2^t ≤ 2^h.
+
+The extra cost is n 2^(−t). In particular the estimate
+on a restricted function can include approximation
+errors without multiplying them by the number of
+possible count vectors.
+
+[Construction](../FormalProof4FHE/LWE/GSWOneCircularFiberSwitchCube.lean).
+Partition n h coordinates into n blocks. Within each
+block cycle assignments having identical local counts.
+The switch for a block either applies its permutation
+or leaves the assignment unchanged, according to one
+free bit. Every fixed choice of switches preserves
+uniformity, and the total counts are invariant.
+If the starting assignment in each block moves, one
+coordinate per block reads its switch up to complement.
+This gives a pullback for subset sums over any additive
+commutative group. A stationary assignment is alone in
+its label class, so a union bound over blocks suffices.
+
+This is a statistical lemma for use after projection.
+The number of available free bits is smaller than the
+full dimension, and a restricted estimate is still
+needed for the observer.
 
 ### Unconditional security at growing circuit depth
 
