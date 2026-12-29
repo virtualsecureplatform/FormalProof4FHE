@@ -94,6 +94,48 @@ class ResultOperation(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "Result arguments", self.verify)
 
 
+class TableOperation(unittest.TestCase):
+    def setUp(self):
+        self.word = {"Literal": {"UInt": "Usize"}}
+        self.flag = {"Literal": "Bool"}
+        self.slice = {"Ref": [0, {"Slice": self.word}, "Shared"]}
+        self.sig = {"abi": "Rust", "is_unsafe": False, "is_variadic": False,
+                    "inputs": [self.slice, self.word], "output": self.flag}
+        self.c = SimpleNamespace(resolve=lambda t: t)
+
+    def test_signature(self):
+        def validate():
+            ir.table_signature(self.c, self.sig, ["&[usize]", "usize"], "bool")
+
+        validate()
+        self.slice["Ref"][0] = 1
+        validate()
+        self.slice["Ref"][2] = "Mut"
+        self.assertRaisesRegex(ValueError, "table arguments", validate)
+        self.slice["Ref"][2] = "Shared"
+        self.sig["inputs"].reverse()
+        self.assertRaisesRegex(ValueError, "table arguments", validate)
+        self.sig["inputs"].reverse()
+        self.sig["output"] = self.word
+        self.assertRaisesRegex(ValueError, "path result", validate)
+        self.sig["is_variadic"] = True
+        self.assertRaisesRegex(ValueError, "table ABI", validate)
+
+    def test_layout(self):
+        fields = [{"name": "heights", "ty": self.slice}, {"name": "lifted", "ty": self.flag}]
+        self.c.types = {1108: {"kind": {"Struct": fields}}}
+        args = self.c, 1108, ir.TABLE_FIELDS[-2:]
+        ir.table_fields(*args)
+        fields.reverse()
+        self.assertRaisesRegex(ValueError, "table layout", ir.table_fields, *args)
+        fields.reverse()
+        fields[0]["name"] = "members"
+        self.assertRaisesRegex(ValueError, "table layout", ir.table_fields, *args)
+        fields[0]["name"] = "heights"
+        self.slice["Ref"][1]["Slice"] = self.flag
+        self.assertRaisesRegex(ValueError, "table layout", ir.table_fields, *args)
+
+
 class HashOperation(unittest.TestCase):
     @staticmethod
     def declaration(name, kind):

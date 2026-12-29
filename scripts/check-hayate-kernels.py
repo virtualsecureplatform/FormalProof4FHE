@@ -416,7 +416,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcPathResult",
             "HayateRustUllbcHashSites",
             "HayateRustUllbcHashState",
-            "HayateRustUllbcHashCall")]
+            "HayateRustUllbcHashCall",
+            "HayateRustUllbcTableServices")]
 
 
 def run(command, log, cwd=ROOT):

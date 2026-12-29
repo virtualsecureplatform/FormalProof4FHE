@@ -8,7 +8,7 @@ the site labels separately. Region arguments and spans are omitted.
 import json
 
 from . import dispatch, effects, mir
-from .foreign import type_key
+from .foreign import rust_type, type_key
 from .project import local, path, reachable, require
 
 
@@ -906,3 +906,105 @@ def hashes(c, modules, instances, calls):
         *(f"  | {nat(d)} => some (.{f},.{op})" for d, (f, op) in sorted(rows.items())),
         "  | _ => none",
     ])
+
+
+# These types are the ones marshalled by Stacktables. Region names can
+# vary between a declaration and a call, but the mutability must agree.
+TABLE_DIGEST = effects.HASH + "Digest512"
+TABLE_FIELD = "algebra::goldilocks::Goldilocks"
+TABLE_PROOF = f"pcs::utils::merkle_tree::MerkleMultiProof<{TABLE_DIGEST}>"
+TABLE_DATA = f"pcs::whir::RoundTables<{TABLE_FIELD},{TABLE_DIGEST}>"
+TABLE_ERROR = "pcs::whir::Error"
+
+
+def table_vec(item):
+    return f"alloc::vec::Vec<{item},alloc::alloc::Global>"
+
+
+TABLE_FLAT = table_vec(TABLE_FIELD)
+TABLE_COLUMNS = f"&[{table_vec(TABLE_FLAT)}]"
+TABLE_FIELDS = [
+    ("extension_context", "&" + TABLE_DIGEST),
+    ("context", "&" + TABLE_DIGEST),
+    ("groups", f"&[({TABLE_DIGEST},{table_vec('usize')})]"),
+    ("columns", TABLE_COLUMNS),
+    ("paths", f"&[{TABLE_PROOF}]"),
+    ("heights", "&[usize]"),
+    ("lifted", "bool"),
+]
+TABLE_HELPERS = {
+    "pcs::whir::check_table_counts": (3338, 2, [TABLE_COLUMNS, "bool", "&[usize]", "usize"], 145),
+    "pcs::whir::join_table_blocks": (3339, 25, [
+        TABLE_COLUMNS, "&[usize]", "bool", "&[usize]", "usize", "usize", TABLE_FLAT], 1159),
+}
+
+
+def table_signature(c, sig, inputs, output):
+    require(sig["abi"] == "Rust" and sig["is_unsafe"] is False and sig["is_variadic"] is False,
+            "table ABI")
+    require([rust_type(c, t) for t in sig["inputs"]] == inputs, "table arguments")
+    if output == "bool":
+        require(rust_type(c, sig["output"]) == output, "path result")
+        return
+    require(effects.adt(c, sig["output"]) == output, "table destination")
+    if output == 5:
+        require(rust_type(c, sig["output"]) == TABLE_DIGEST, "table digest")
+        return
+    item, error = dispatch.result_types(c, sig["output"], ("table result", output))
+    require(rust_type(c, error) == TABLE_ERROR and effects.adt(c, error) == 146, "table error")
+    payload = {145: "()", 1159: TABLE_FLAT, 326: table_vec(TABLE_DIGEST)}
+    require(rust_type(c, item) == payload[output], "table payload", output)
+
+
+def table_fields(c, i, expected):
+    fields = c.types[i]["kind"]["Struct"]
+    require([(f["name"], rust_type(c, f["ty"])) for f in fields] == expected,
+            "table layout", i)
+
+
+def table_helpers(c, modules, instances, calls):
+    """Check the layout and call sites attached to the extracted table routines."""
+    group = ["&" + TABLE_DATA, "&[usize]", "usize", "usize"]
+    signatures = {
+        "tablePaths": (group, 145),
+        "tableWorker": (group + ["usize"], 145),
+        "tableLeaves": (["&" + TABLE_DIGEST, TABLE_COLUMNS, "&[usize]", "bool",
+                         "&[usize]", "usize", "&[usize]"], 326),
+        "tableBlock": (["bool", "&" + TABLE_DIGEST, "usize", "usize", f"&[{TABLE_FIELD}]"], 5),
+        "multiPath": (["&" + TABLE_DIGEST, "usize", "&[usize]", f"&[{TABLE_DIGEST}]",
+                       "&" + TABLE_PROOF], "bool"),
+    }
+    for key, types in signatures.items():
+        sig = instances[key]["signature"]
+        table_signature(c, sig, *types)
+        if key in ("tablePaths", "tableWorker", "multiPath"):
+            t = sig["inputs"][-1 if key == "multiPath" else 0]
+            require(effects.adt(c, c.resolve(t)["Ref"][1]) == (92 if key == "multiPath" else 1108),
+                    "table reference", key)
+    table_fields(c, 1108, TABLE_FIELDS)
+    table_fields(c, 92, [("aux_hashes", table_vec(TABLE_DIGEST))])
+    table_fields(c, 146, [(None, "&str")])
+    private = {d["def_id"] for d in instances.values()}
+    seen = set()
+    for group in modules.values():
+        for f, _, _, selected, *_ in group:
+            for j, dest in calls[f.key].items():
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                name = c.callee(inv)
+                if name not in TABLE_HELPERS:
+                    continue
+                d, block, inputs, output = TABLE_HELPERS[name]
+                tag = f.key, j, name
+                require(f.key == "tableLeaves" and j == block and j not in selected and
+                        d == dest and d not in private and path(c.functions[d]) == name and
+                        inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": d}},
+                        *tag, "table declaration")
+                sig = c.functions[d]["signature"]
+                table_signature(c, sig, inputs, output)
+                require(len(inv["args"]) == len(inputs) and
+                        all("Move" in a and type_key(c, a["Move"]["ty"]) == type_key(c, t)
+                            for a, t in zip(inv["args"], sig["inputs"])), *tag, "table operands")
+                require(type_key(c, inv["dest"]["ty"]) == type_key(c, sig["output"]),
+                        *tag, "table return")
+                seen.add(name)
+    require(seen == set(TABLE_HELPERS), "missing table helper")
