@@ -25,7 +25,13 @@ actual calls in accepting runs. For a verifier that computes its own
 public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
-For the ordinary verifier these theorems require
+For the four projected Rust entry points, start with
+[`RustMachine.Native.arbitrary_source_return`](#what-an-ordinary-verifier-return-establishes).
+It derives the execution obligations for accepted typed proofs.
+The source checker, ideal oracle and explicit resource limits define
+the scope of this result.
+
+For a general verifier the four layout theorems require
 `HayateConformance.Conforms`. It says that acceptance and the claim
 are determined by finite reads. Outside the charged exceptions, each
 accepted execution has the two ordered segments, a decoded proof,
@@ -120,7 +126,9 @@ for the data still required.
 costs at most the probability of accepting outside it, measured on
 the same prover, verifier and oracle. The `transfer` theorem gives
 the original bound if all accepted executions pass the inspection.
-Proving this for the Rust verifier remains open.
+For the projected source verifier, the [source theorem](#what-an-ordinary-verifier-return-establishes)
+derives the required evidence from an accepting call tree. A separate
+argument is needed to apply the result to a compiled executable.
 
 The quantum prover starts from a fixed finite pure state of norm at
 most one and makes up to 2⁶⁴ reversible calls. Each query can access
@@ -364,7 +372,9 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Accepted.effects`, `.ordered` and `.context_at` | Each call makes the recorded moves, children finish before their parent, and context lookups use the computed hash. |
 | `Native.Accepted.verify`, `.live` and `.reconstructed` | With the local equations, the unit return gives an interpreter execution, a causal driver and a unique replay length. |
 | `Native.Source.Accepts.native` and `.values` | A source execution gives an ordinary return. Installed procedures compute their returned values from their arguments and earlier child replies. |
-| `Native.Source.Accepts.outstanding_iff` | For `verifierSource`, the local checks are equivalent to the remaining routine equations at the returned frames. |
+| `Native.source_coverage` | The installed procedure table covers all 19 cases of `Native.Routine`. Its list of outstanding cases is empty. |
+| `Native.Source.Accepts.valid` and `.verify` | Acceptance by `verifierSource` implies the local checks and returns the same ready state and final point in `Runtime.verify`. |
+| `Native.Source.Accepts.live` and `.reconstructed` | The accepted computation follows the causal driver and has a unique replay length. |
 
 The model uses the extracted transcript methods and a shared ideal
 byte oracle for SHAKE. It proves that polls on the selected accepting
@@ -412,26 +422,41 @@ tokens untouched. `Native.Source.levels` follows the points and claims
 from the initial pair through all unmasked layers. It also covers an
 empty layer list.
 
-The definition `Native.outstanding` in `Sourcecoverage.lean.in`
-lists the two remaining packed checks (`checks`, `zero`).
-The proof of `source_coverage`
-checks the case split against the full list of requirements. The
-source model still abstracts erased operands and local arithmetic
-through `Machine` and `Services`, and uses a linearization of Rayon
-callbacks. A claim about the native binary would additionally require
-the projection, compiler and optimized arithmetic to be faithful.
+For packed ZeroCheck the checker identifies the atomic schedule
+flag in the Rust transcript. `Native.ExecutionFacts.reduction` follows
+the first matrix and sampled challenges to the reduced claim.
+`Native.ExecutionFacts.verify_rounds` matches every packed row and
+challenge vector to the extracted loop. `Native.Visits.reduced_claim`
+links the return register of the reduction to the next call.
+`Native.Source.zero` derives the assembled query, expected values and
+public equality. `Native.Source.checks` follows the resulting queries
+through the shared loop, including the indexed weights and factor
+checks. Both statements include the exact order of the transcript.
 
 `Native.arbitrary_source_return` gives one exceptional event for all
-finite accepting source executions. Outside the event, a failure of
-a remaining equation is localized to a particular frame and routine.
-When all equations hold, the statement is in range, the key has the
-required dimensions and the proof header is bound. The result is
-correct unless the total number of setup and verifier requests exceeds
-$2^{40}$ or a verifier address is longer than $m$. With $m \ge 1830$
-and at most $2^{64}$ adversary queries, the exceptional probability
-is at most $2^{-131}$ in the ideal byte experiment. That bound
-excludes correspondence failures and resource overruns. It gives
-no concrete SHAKE reduction or running time guarantee.
+finite accepting executions of the installed source verifier. Outside
+that event the statement is in range, the key has the required
+dimensions and the proof header is bound. The typed correctness
+conclusion holds unless the setup and verifier together use more
+than $2^{40}$ requests or a verifier input is longer than $m$.
+For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
+has probability at most $2^{-131}$ in the ideal byte experiment.
+`Native.source_concrete` gives the bound as a function of both query
+budgets. `Native.source_pq128` bounds the event of an incorrect,
+in-budget acceptance by $2^{-128}$ using a finite-read cover.
+
+The execution in these results is `Native.Source.Accepts`. It requires
+a successful extracted constructor and a finite call tree using the
+installed procedures. Each such procedure must successfully compute
+its return value. The theorem derives all the local frame obligations
+from that execution. The projection still uses `Machine` for erased
+operands and other local calculations, `Services` for the transform
+cache and fallback, and `Native.Kernel` for the contracts of silent
+external calls. It models a linearization of Rayon callbacks. Applying
+the result to an arbitrary return of a compiled verifier requires
+faithfulness of these choices, the projection and the compiler.
+The theorem gives no concrete SHAKE reduction, decryption error
+estimate or running time guarantee.
 
 ### Reproducing the source checks
 
@@ -860,12 +885,10 @@ verifier driver remain parameters.
    up to six additional 2⁻²⁶⁷ terms. `HayateExceptions.both` sums the
    two roles, the database collision and the single log comparison.
 
-**Remaining implementation obligations.** The Rust verifier still
-needs a proof for arbitrary accepted bytes. This includes decoding the
-same claim and proof, checking the equations, bounding the lengths
-and number of calls, justifying the tape and interruption rules, and
-establishing the chronological and pairwise conditions above. In the
-byte experiment the input split and log size follow from the format and
+**Remaining implementation obligations.** The [source theorem](#what-an-ordinary-verifier-return-establishes)
+starts at the typed verifier API. An application accepting proof files
+must connect its decoder to the same statement and proof. A deployment
+must also justify the projection and enforce or prove the address and
 call bounds. Replacing the ideal function by SHAKE256 is a separate
 assumption.
 
@@ -913,8 +936,9 @@ outputs and handoffs of the prefix program together. `HayateWired.total` and
 The latter shares the same remaining budget with the correspondence
 error.
 
-**The Rust verifier still needs a bound on that correspondence error.**
-A successful execution or schedule audit cannot establish it. The executable
+Applying this alternative parallel-query theorem to the Rust verifier
+still requires a bound on that correspondence error. The source
+result above uses the ideal byte experiment. The executable
 `HayateExtractor.recover` recomputes the traces from the gate statements
 and checks the handoffs and ciphertexts for the entire batch. Its
 `sound` theorem characterizes every successful return. `failure`
