@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Removing low-order terms on the integer box](#removing-low-order-terms-on-the-integer-box)
+controls all interactions up to a growing order with no
+bound on the number or coefficients of the summands.
+
 [A small independent outer product at fixed errors](#a-small-independent-outer-product-at-fixed-errors)
 derives the conditional estimate for all polynomial tests
 with an independent vector in a short box added through its pair products.
@@ -21358,6 +21362,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Removing low-order terms on the integer box
+
+[BoxInteraction.stored](../FormalProof4FHE/LWE/GSWOneCircularBoxInteractionSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Fix a
+polynomial observer of the stored interval key. For a
+vector z in the short box, take the compiled observer's
+acceptance on the table perturbed by the products of z,
+averaged over the secret, errors and masks. Subtract the
+acceptance on a uniform table. With L = floor(log₂(k+1))
+and R = floor(log₂ L), set
+
+    r = floor(bL / (7 + 2 floor(log₂ R))).
+
+Here b is any fixed natural number. Security follows if
+this response function is a finite sum of arbitrary real
+functions each depending on at most r coordinates of z.
+There is no bound on the number of those functions or the
+sizes of their coefficients. Theorem stored_iff retains
+only the high-order remainder at z = 0 for arbitrary tests.
+
+[BoxInteraction.reconstruct](../FormalProof4FHE/LWE/GSWOneCircularBoxInteractionExpansion.lean)
+expands the point mass on the box as a product of one plus
+a centered single-coordinate factor. Independence makes a
+term vanish if it includes an index ignored by its summand.
+Writing q for the side length and d for the dimension,
+the total absolute charge for subsets of size at most r
+is bounded by q^(2r) (1+1/q)^d. The previous volume bound
+makes this at most (k+1)^(2b+1). Theorem growing proves
+divergence at b = 5. There is no low-order hypothesis on
+the actual table in the unqualified security goal.
 
 ### A small independent outer product at fixed errors
 

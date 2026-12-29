@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Removing low-order terms on the integer box](GSWOneCircular.md#removing-low-order-terms-on-the-integer-box)
+removes the low-order part of the acceptance function on
+the short box, up to order bL divided by the coordinate bit budget.
+
 [A small independent outer product at fixed errors](GSWOneCircular.md#a-small-independent-outer-product-at-fixed-errors)
 leaves a comparison with pair products of a small independent
 integer vector, with the original stored sampler unchanged.

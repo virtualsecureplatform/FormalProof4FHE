@@ -3183,6 +3183,8 @@ import FormalProof4FHE.LWE.GSWOneCircularShiftCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTapePrivacySecurity
 import FormalProof4FHE.LWE.GSWOneCircularTapeAffineSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBoxTangentSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBoxInteractionExpansion
+import FormalProof4FHE.LWE.GSWOneCircularBoxInteractionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22915,6 +22917,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxTangent.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxTangent.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxTangent.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.bound_factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.reconstruct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.term_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.pin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.includes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.width_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.affordable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.at_center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.stored_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
