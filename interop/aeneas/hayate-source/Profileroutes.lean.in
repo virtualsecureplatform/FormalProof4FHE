@@ -170,36 +170,36 @@ theorem samples_choices (α : Type) : Along (PreservesProfile α) HayateRustWhir
     have pick := h.choice rfl b role (by decide) (by decide)
     cases b <;> cases pick
   · have eq : c.arg 1 = ((a.arg 0).get 7).get 0 := h.bound.2.2.2.1
-    change (c.arg 1).get 8 = .word 0
+    change HayateRustWhirProfile.Counts false (c.arg 1)
     rw [eq]
-    exact role.disabled
+    exact role.counts
   have eq : c.arg 1 = ((a.arg 0).get 7).get 0 := h.bound.2.2.2.1
-  change ((c.arg 1).get 3).get 8 = .word 0
+  change HayateRustWhirProfile.Counts true ((c.arg 1).get 3)
   rw [eq]
-  exact role.disabled
+  exact role.counts
 theorem samples_rounds (α : Type) : Along (PreservesProfile α) HayateRustWhirProfile.rounds := by
   repeat' first | apply Along.cons | apply Along.nil
   all_goals intro a val rs c h p
   · have eq : c.arg 0 = a.arg 1 := h.bound.2.2.1
-    change ((c.arg 0).get 3).get 8 = .word 0
+    change HayateRustWhirProfile.Counts true ((c.arg 0).get 3)
     rw [eq]
     exact p
   · have eq : c.arg 0 = a.arg 1 := h.bound.2.2.1
-    change (c.arg 0).get 8 = .word 0
+    change HayateRustWhirProfile.Counts false (c.arg 0)
     rw [eq]
     exact p
   · have eq : c.arg 0 = a.arg 0 := h.bound.2.2.1
-    change ((c.arg 0).get 3).get 8 = .word 0
+    change HayateRustWhirProfile.Counts true ((c.arg 0).get 3)
     rw [eq]
     exact p
   · have eq : c.arg 0 = a.arg 0 := h.bound.2.2.1
-    change (c.arg 0).get 8 = .word 0
+    change HayateRustWhirProfile.Counts false (c.arg 0)
     rw [eq]
     exact p
   · have eq : c.arg 2 = ((a.arg 0).get 3).get 8 := h.bound.2.2.2.2.1
-    exact eq.trans p
+    exact eq.trans p.1
   · have eq : c.arg 2 = (a.arg 0).get 8 := h.bound.2.2.2.2.1
-    exact eq.trans p
+    exact eq.trans p.1
   · exact (h.samples false rfl rfl).trans p
   · exact (h.samples true rfl rfl).trans p
   all_goals

@@ -182,10 +182,13 @@ theorem projection (h : Kernel param c) (ok : PairAt (c.arg 0)) :
 theorem initial (sel : Selected prof bundle) : PairAt (bundleValue bundle) := by
   change Matrix true (bundle.roles.val[0]?.getD (.fields [])) ∧
     Matrix false (bundle.roles.val[2]?.getD (.fields []))
-  rw [sel.roles]
-  exact ⟨⟨⟨⟨rfl,rfl,rfl⟩,rfl⟩,concrete_packed prof true,
+  have roles := initial_samples sel
+  change Role true (bundle.roles.val[0]?.getD (.fields [])) ∧
+    Role false (bundle.roles.val[2]?.getD (.fields [])) at roles
+  rw [sel.roles] at roles ⊢
+  exact ⟨⟨roles.1,concrete_packed prof true,
     ⟨prof,HayateRustParameters.compatible prof true⟩⟩,
-    ⟨⟨⟨rfl,rfl,rfl⟩,rfl⟩,concrete_packed prof false,
+    ⟨roles.2,concrete_packed prof false,
     ⟨prof,HayateRustParameters.compatible prof false⟩⟩⟩
 theorem prepared (s : Submission)
     (prep : preparation.Prepared.new
