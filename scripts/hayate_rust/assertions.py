@@ -89,7 +89,7 @@ def generate(tables, parts):
         "-- Generated from release ULLBC by scripts/check-hayate-source.py.",
         "namespace " + mir.NS + ".Assertions", "",
         "inductive Kind", "  | bound", "  | division", "  | remainder", "",
-        "inductive Operand", "  | literal (n : Nat)", "  | reg (d : Nat)", "",
+        "inductive Operand", "  | literal (n : Nat)", "  | reg (d : Nat)", "  deriving DecidableEq", "",
         "structure Test where", "  number : Nat", "  ordinal : Nat", "  target : Nat",
         "  slot : Nat", "  kind : Kind", "  left : Operand", "  right : Operand", "",
         "def tests : Nat → List Test",

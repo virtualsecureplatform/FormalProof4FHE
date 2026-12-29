@@ -7,7 +7,7 @@ same printed path. Resolve regular calls by their ULLBC definition IDs.
 from collections import defaultdict
 from pathlib import Path
 
-from . import assertions, assignments, dispatch, foreign, initialized, literals, loans, messages, mir, proofs, return_types, support, switches, tag_reads, values as registers
+from . import assertions, assignments, dispatch, foreign, initialized, literals, loans, messages, mir, proofs, return_types, support, switches, tag_reads, values as registers, words
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
@@ -179,6 +179,7 @@ def concrete(c, rust):
     modules, targets = mir.Modules(), defaultdict(set)
     modules.tag_reads = {}
     modules.assertions = {}
+    modules.words = {}
     modules.proofs = proofs.generate(c, instances)
     modules.returns = {k: return_types.shape(c, k, f) for k, f in instances.items()}
     regular_names = {path(item) for item in instances.values()}
@@ -257,6 +258,8 @@ def concrete(c, rust):
             modules.writes[key] = assignments.data(eqs, modules.equations[key][1])
             modules.entries[key] = initialized.entries(eqs, modules.writes[key], returns_result)
             modules.switches[key] = switches.program(eqs, sinks, returns_result)
+            modules.words[key] = words.inventory(
+                c, f, selected, modules.switches[key], modules.returns[key][3])
             modules.tag_reads[key] = tag_reads.hints(eqs, modules.switches[key][3], returns_result)
             modules[group].append(item)
             print(f"  {key:23} {len(edges):4} edges, {len(selected):3} sites", flush=True)

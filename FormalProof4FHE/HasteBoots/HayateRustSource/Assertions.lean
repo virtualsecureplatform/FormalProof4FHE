@@ -12,6 +12,7 @@ inductive Kind
 inductive Operand
   | literal (n : Nat)
   | reg (d : Nat)
+  deriving DecidableEq
 
 structure Test where
   number : Nat
