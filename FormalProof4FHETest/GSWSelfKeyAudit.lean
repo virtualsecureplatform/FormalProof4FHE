@@ -3112,6 +3112,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPairedShiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFirstPairLift
 import FormalProof4FHE.LWE.GSWOneCircularFirstPairSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFirstPairTransport
+import FormalProof4FHE.LWE.GSWOneCircularFirstMaskDigit
+import FormalProof4FHE.LWE.GSWOneCircularFirstMaskDistribution
+import FormalProof4FHE.LWE.GSWOneCircularFirstMaskSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22018,6 +22021,43 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.pulse_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.prev
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.flips
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.rest
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.involution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.inserted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.mid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.active
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.removed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.remove_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.clear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.translation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.filter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.subtract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.plus_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.exact_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.reader_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.first_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.to_first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstMask.all
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

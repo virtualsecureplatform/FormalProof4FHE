@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One public mask bit in the short table](#one-public-mask-bit-in-the-short-table)
+reduces full interval security to toggling just one mask bit
+with all other bits still available.
+
 [One fixed addition to the first short response](#one-fixed-addition-to-the-first-short-response)
 uses just one public addition of 2^(w−t) at position zero
 of the small triangular table, with no choice of pair or level.
@@ -21218,6 +21222,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One public mask bit in the short table
+
+[FirstMask.full_iff](../FormalProof4FHE/LWE/GSWOneCircularFirstMaskSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Draw the
+short triangular table with all its original products.
+Compare it with the same table after toggling bit
+b = w − floor(w/3), counted from zero, of the first
+mask word in the first column. The [digit lemmas](../FormalProof4FHE/LWE/GSWOneCircularFirstMaskDigit.lean)
+show that every other mask bit and the entire response
+vector stay fixed.
+
+Theorem exact_gap gives the equality for each placement
+and stored observer. Its new test has half the advantage
+of the first-response test below. For a fixed secret
+with leading bit one, pair masks differing at the
+selected bit. The matching responses differ by 2ᵇ.
+On digit zero run the given test. On digit one add 2ᵇ
+to the first response and complement the decision.
+The paired scores recover the signed response gap.
+For leading bit zero the mask toggle preserves the law.
+
+[A fair private coin](../FormalProof4FHE/LWE/GSWOneCircularFirstMaskDistribution.lean)
+chooses whether to preprocess the input of the given
+test by subtracting the leading mask row from the
+responses and adding a fixed matrix to the masks.
+This accounts for the missing half of the secrets
+because all product differences on changing that
+coordinate are linear in the remaining bits.
+
+Full ↔ FirstMask.One uses these compiled tests.
+FirstMask.All for arbitrary polynomial table observers
+is sufficient. The necessary hiding bound remains open.
 
 ### One fixed addition to the first short response
 

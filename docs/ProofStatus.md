@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One public mask bit in the short table](GSWOneCircular.md#one-public-mask-bit-in-the-short-table)
+gives an equivalent compiled comparison at the first
+mask digit of interest on the small triangular table.
+
 [One fixed addition to the first short response](GSWOneCircular.md#one-fixed-addition-to-the-first-short-response)
 reduces the full interval problem to a single public
 addition on the polylogarithmic input.
