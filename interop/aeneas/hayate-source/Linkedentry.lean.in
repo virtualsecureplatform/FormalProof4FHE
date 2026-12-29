@@ -141,7 +141,8 @@ def dispatch (api : Platform α) (formats : Formats α) (w : World) (id : Block)
   let fmt := formats surface
   let c := HayateRustUllbcPacking.child a
   if decl = (sourceBody surface.id).decl then
-    match (HayateRustUllbcArguments.bind fmt.global fmt.extra values).bind (enter surface.id c) with
+    let image := HayateRustUllbcArguments.bind fmt.global (fmt.backing (a.arg 1)) values
+    match image.bind (enter surface.id c) with
     | some heap =>
       if Returned (install api formats) w id surface c heap left right then .accepted else .failed
     | none => .failed

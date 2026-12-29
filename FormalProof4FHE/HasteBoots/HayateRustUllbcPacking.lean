@@ -27,6 +27,15 @@ theorem length (f : Value α → Datum) (v : Value α) :
     (sequence f v).length = v.len := by
   cases v <;> simp [sequence,Value.len]
 
+def indexed (f : Nat → Value α → List Datum) : Value α → List Datum
+  | .fields xs => xs.mapIdx (fun i x => .data 6 none (f i x))
+  | .bytes bs => bs.map Datum.bits
+  | _ => []
+
+theorem row_count (f : Nat → Value α → List Datum) (v : Value α) :
+    (indexed f v).length = v.len := by
+  cases v <;> simp [indexed,Value.len]
+
 /-- Conversion of fields below the public calling convention. Public
     pointers, discriminants, field order and vector lengths are handled
     by the adapter. The rest of the object is passed to the child. -/
@@ -35,6 +44,8 @@ structure Layout (α : Type) where
   statement : Value α → List Datum
   global : Nat → Datum
   extra : Nat → Datum
+  row : Nat → Value α → List Datum := fun _ => statement
+  backing : Value α → Nat → Datum := fun _ => extra
   bundle : Value α → List Datum := sequence encode
   verifier : Value α → List Datum := sequence encode
   proof : Value α → List Datum := sequence encode
@@ -52,17 +63,17 @@ def pack (fmt : Layout α) (a : Call α) : Input :=
     verifier := fmt.verifier (setup.get 0)
     parameters := fmt.encode (setup.get 1)
     direct := fmt.statement stmt
-    rows := sequence (fun v => .data 6 none (fmt.statement v)) stmt
+    rows := indexed fmt.row stmt
     inputs := sequence fmt.ciphertext (stmt.get 0)
     gates := sequence fmt.gate (stmt.get 1)
     outputGates := sequence fmt.output (stmt.get 2)
     outputs := sequence fmt.ciphertext (stmt.get 3)
     proof := fmt.proof (a.arg 2)
     global := fmt.global
-    extra := fmt.extra }
+    extra := fmt.backing stmt }
 theorem count (fmt : Layout α) (s : Surface) (a : Call α) :
     (pack fmt a).size s = HayateRustPrepared.count s (a.arg 1) := by
-  cases s <;> simp only [Input.size,HayateRustPrepared.count,pack,length]
+  cases s <;> simp only [Input.size,HayateRustPrepared.count,pack,length,row_count]
 
 theorem test (fmt : Layout α) (s : Surface) (a : Call α) :
     (pack fmt a).valid s =

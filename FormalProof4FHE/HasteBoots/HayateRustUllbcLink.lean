@@ -29,11 +29,11 @@ def frame (fmt : Layout α) (s : Surface) (c : Call α) : Image :=
   let stmt := c.arg 2
   let program := match s with
     | .direct16 => Datum.data 6 none (fmt.statement stmt)
-    | .batch16 | .nand17 => Datum.array (sequence (fun v => .data 6 none (fmt.statement v)) stmt)
+    | .batch16 | .nand17 => Datum.array (HayateRustUllbcPacking.indexed fmt.row stmt)
     | .wired17 => Datum.data 16 none
         [.vector (sequence fmt.ciphertext (stmt.get 0)),.vector (sequence fmt.gate (stmt.get 1)),
          .vector (sequence fmt.output (stmt.get 2)),.vector (sequence fmt.ciphertext (stmt.get 3))]
-  image fmt.global fmt.extra (.data 0 none (fmt.bundle (c.arg 0)))
+  image fmt.global (fmt.backing stmt) (.data 0 none (fmt.bundle (c.arg 0)))
     (.data 4 none (fmt.verifier (c.arg 1))) program
     (.data (proofType s) none (fmt.proof (c.arg 3)))
 
@@ -51,7 +51,8 @@ def select (fmt : Layout α) (rest : Nat → Call α → Option Image) (i : Nat)
   | none => rest i c
 
 theorem given (rest : Nat → Call α → Option Image) :
-    select fmt rest s.id (child a) = bind fmt.global fmt.extra ((pack fmt a).verifierArgs s) := by
+    select fmt rest s.id (child a) =
+      bind fmt.global (fmt.backing (a.arg 1)) ((pack fmt a).verifierArgs s) := by
   rw [select,tag]
   cases s <;> rfl
 
@@ -91,7 +92,8 @@ def route (formats : Surface → Layout α) (rest : Nat → Call α → Option I
 
 theorem route_at (formats : Surface → Layout α) (rest : Nat → Call α → Option Image) :
     route formats rest s.id (child a) =
-      bind (formats s).global (formats s).extra ((pack (formats s) a).verifierArgs s) := by
+      bind (formats s).global ((formats s).backing (a.arg 1))
+        ((pack (formats s) a).verifierArgs s) := by
   rw [route,tag]
   exact given rest
 
