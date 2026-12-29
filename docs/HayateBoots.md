@@ -375,11 +375,22 @@ samples, matrix point, powers, product-tree seed, parameter manifest,
 selected oracle contexts, used sources and both lookup request binders.
 The computations have no access to the reconstructed event log.
 
-Ten routine equations remain in `Native.outstanding` in
-`Sourcecoverage.lean.in`. These cover sumcheck rounds (`quadratic`),
-the evaluation point (`evaluation`), Merkle verification (`tree`,
-`ext`, `roots`, `worker`), product-tree checks (`top`, `levels`) and
-packed zero checks (`checks`, `zero`). The proof of `source_coverage`
+For a Merkle multiproof or an extension opening, the next callback
+depends on earlier hashes. `Native.Probe.Frontier.loop` proves that the
+extracted loop either has a fixed result or needs one specific callback.
+The Lean model identifies it by the effect of two distinct failure
+results on a private evaluation. The actual Rust callback receives
+ordinary operands. `Native.Probe.replay` accounts for every call used
+by an accepted computation. `Native.tree_available` and
+`Native.open_available` show that successful extracted evaluations
+with a defined reader admit finite replays. These existence proofs
+use classical choice and give no complexity guarantee.
+
+The definition `Native.outstanding` in `Sourcecoverage.lean.in`
+lists the remaining equations. They cover sumcheck rounds
+(`quadratic`), the evaluation point (`evaluation`), root binding and
+table workers (`roots`, `worker`), product-tree checks (`top`, `levels`)
+and packed zero checks (`checks`, `zero`). The proof of `source_coverage`
 checks the case split against the full list of requirements. The
 source model still abstracts erased operands and local arithmetic
 through `Machine` and `Services`, and uses a linearization of Rayon
