@@ -3269,6 +3269,9 @@ import FormalProof4FHE.LWE.GSWOneCircularCleanTrialsSampling
 import FormalProof4FHE.LWE.GSWOneCircularCleanTrialsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStableVerticesParameters
 import FormalProof4FHE.LWE.GSWOneCircularStableVerticesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPanelFamilyEnergy
+import FormalProof4FHE.LWE.GSWOneCircularPanelFamilyOverlap
+import FormalProof4FHE.LWE.GSWOneCircularPanelFamilySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23811,6 +23814,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableVertices.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableVertices.applicable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableVertices.size_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.ranked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.via_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.coefficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.translated_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.average_sets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.low_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.raw_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.undo_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.original_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

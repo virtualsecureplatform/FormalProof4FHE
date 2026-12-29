@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A joint mask estimate across different readers](GSWOneCircular.md#a-joint-mask-estimate-across-different-readers)
+charges joint Walsh energy over the sampled sets,
+with real matrix rank as a sufficient bound.
+
 [Stable vertex records of constant density](GSWOneCircular.md#stable-vertex-records-of-constant-density)
 proves the stored real versus zero comparison
 for adaptive vertex records at any fixed density below one half.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A joint mask estimate across different readers](#a-joint-mask-estimate-across-different-readers)
+allows a circuit for every sampled set with
+a bound on their joint variation along a single mask column.
+
 [Stable vertex records of constant density](#stable-vertex-records-of-constant-density)
 allows all incident response words for up
 to any fixed fraction below half the vertices.
@@ -21510,6 +21514,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A joint mask estimate across different readers
+
+[PanelFamily.low_rank](../FormalProof4FHE/LWE/GSWOneCircularPanelFamilySecurity.lean)
+allows the entire selected set A to choose the circuit
+D_A in the positive shift comparison of SparseSigns.
+Use m = FreeSet.amount k and K = k+1. Fix a raw input,
+a column and a digit j. Vary a binary vector x by adding
+2^j x to just that mask column. Form the real matrix
+with rows A and columns x whose entries are the resulting
+acceptance probabilities of D_A. Require rank at most K^m
+at every such choice of the base input, column and digit.
+The law compared to uniform here has the product shift
+on the internal pairs of A.
+
+[The energy estimate](../FormalProof4FHE/LWE/GSWOneCircularPanelFamilyEnergy.lean)
+only needs the sum over A of the squared Walsh coefficients
+of the rows, each taken at a fixed key with A flipped, to
+be at most K^m for every fixed key. A rank bound implies
+this by injectivity of the flipped keys.
+[The projection](../FormalProof4FHE/LWE/GSWOneCircularPanelFamilyOverlap.lean)
+uses the overlap counts and the minority positions as before.
+Only the translation needs that compressed label.
+
+Theorem secure applies to one polynomial reader F on
+the genuine fresh key. Take D_A to run F after subtracting
+the product shift. The shifts cancel and the uniform law
+is unchanged. The energy condition on these D_A suffices
+for real versus zero security with all public rows, under
+OuterLWE.Secure FreeSet.index FreeSet.aux. The condition
+is still open for arbitrary F.
 
 ### Stable vertex records of constant density
 
