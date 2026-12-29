@@ -108,6 +108,9 @@ structure Locals (α : Type) where
   last : V α
   position : Nat
   returns : List (V α)
+  /-- Copy provenance of raw tags, initially the identity. No value
+      or control-flow decision is supplied by this field. -/
+  origins : HayateRustTagOrigins.Origin
 
 /-- Deterministic semantics for the local computations erased by the
 ULLBC projection. The inputs to an unobserved computation are the
@@ -119,7 +122,7 @@ structure Host (α : Type) where
 
 def Locals.start (host : Host α) (i : Nat) (a : C α) (seen : List Answer) : Locals α :=
   ⟨host.initialTags i a seen,initial (HayateRustSource.registers i) a,fun _ => none,
-    .fields [],0,[]⟩
+    .fields [],0,[],some⟩
 
 def Locals.fresh (s : Locals α) := {s with last := .fields []}
 
@@ -130,7 +133,8 @@ def applied (prev v : V α) : Instruction → V α
 def Locals.update (s : Locals α) (i j k : Nat) (a : C α) (op : Instruction)
     (step : Update α) : Locals α :=
   ⟨step.reg,assign env a op (assignment i j k) s.bank (applied s.last step.payload op),
-    step.memory,step.payload,s.position + 1,s.returns ++ step.values⟩
+    step.memory,step.payload,s.position + 1,s.returns ++ step.values,
+    HayateRustTagOrigins.update (views i) s.origins op⟩
 
 def verdict (i : Nat) (s : Locals α) :=
   HayateRustInstructions.tags (views i) s.bank s.reg

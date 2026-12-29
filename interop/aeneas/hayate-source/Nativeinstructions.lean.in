@@ -94,7 +94,7 @@ def Machine.host (a : Machine α) : Runtime.Host α :=
 
 def Machine.start (a : Machine α) (i : Nat) (c : C α) : Locals α :=
   ⟨a.initial i c,HayateRustFrozen.initial (HayateRustSource.registers i) c,fun _ => none,
-    .fields [],0,[]⟩
+    .fields [],0,[],some⟩
 
 def compareAt (i : Nat) (ref : SiteRef) (xs : List (Visit α)) (n : Nat) :=
   ∀ e, xs.getLast? = some e → ∀ k, HayateRustComparators.kind (target i ref) = some k →
