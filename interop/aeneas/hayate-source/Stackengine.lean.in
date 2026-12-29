@@ -219,13 +219,14 @@ abbrev Monitor (system : System G) (w : World) (id : Block) (fuel depth i : Nat)
 /-- A recorded call to a method in the crate. The method is entered
     using the heap after moves, the exact arguments and the original
     state. It must finish in the state observed at the block exit. -/
-structure Inside (system : System G) (w : World) (id : Block) (fuel depth j : Nat)
+structure Inside (system : System G) (w : World) (id : Block) (fuel depth i j : Nat)
     (x : StepData G) (heap : Heap) (ph : Phase) (oper : Operands) (after : Heap)
     (req : HayateRustUllbcCall.Request) (inv : HayateRustUllbc.Invocation)
     (n : Nat) (lastHeap changed : Heap) (answer : Reply) : Prop where
   read : oper = .call req
   term : ∃ l u, x.raw.exit = .call inv l u ∧ x.step.pc = some l
   moved : prepare (clear heap ph.dead) inv = some (req,after)
+  selected : HayateRustUllbcTargets.implementation i x.raw.number req.func = some j
   returned : HayateRustUllbcStackReturn.Returned (system.library w id) system.cleanup fuel depth j x.state after
     req inv x.step.heap x.step.state x.step.receipt n lastHeap changed answer
 theorem inside (top : i < count)
@@ -233,16 +234,16 @@ theorem inside (top : i < count)
     (label : HayateRustUllbcCallPrefix.name op = some ref) (body : target i ref = .body j)
     (ev : Event (x₀.service (system.engine.handler w id fuel depth) i) heap post ph op oper after) :
     ∃ req inv n lastHeap changed answer,
-      Inside system w id fuel depth j x₀ heap ph oper after req inv n lastHeap changed answer := by
+      Inside system w id fuel depth i j x₀ heap ph oper after req inv n lastHeap changed answer := by
   have pos := spot.pos
   rw [HeapRun.commands_eq] at pos
-  obtain ⟨rq,fn,l,u,n,final,changed,ans,read,term,nxt,moved,done⟩ :=
+  obtain ⟨rq,fn,l,u,n,final,changed,ans,read,term,nxt,moved,choice,done⟩ :=
     HayateRustUllbcPrivateEvent.executed (imports := system.library w id)
       (fuel := fuel) (depth := depth) top (source_mem spot.valid.ran.source)
       spot.phase pos spot.prior spot.valid.ran.run label body ev
-  exact ⟨rq,fn,n,final,changed,ans,read,⟨l,u,term,nxt⟩,moved,done⟩
+  exact ⟨rq,fn,n,final,changed,ans,read,⟨l,u,term,nxt⟩,moved,choice,done⟩
 theorem invoked (step :
-      Inside system w id fuel depth j x₀ heap ph oper after req inv n₀ lastHeap changed answer)
+      Inside system w id fuel depth i j x₀ heap ph oper after req inv n₀ lastHeap changed answer)
     (entered : abi.entering j c left
       (HayateRustUllbcMirror.enter j after req.values) x₀.state)
     (success : checked j = true → HayateRustUllbcExit.success answer.value = true)

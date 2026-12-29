@@ -95,6 +95,7 @@ theorem executed (top : i < count) (hit : bb ∈ (sourceBody i).blocks)
     (ev : Event lib mem out p op args mid) :
     ∃ req inv l u n final changed ans, args = .call req ∧ bb.exit = .call inv l u ∧
       step.pc = some l ∧ prepare (clear mem p.dead) inv = some (req,mid) ∧
+      HayateRustUllbcTargets.implementation i bb.number req.func = some j ∧
       Returned imports dis fuel depth j s mid req inv step.heap step.state
         step.receipt n final changed ans := by
   obtain ⟨inv,seen⟩ := head top hit ph pos label internal
@@ -104,6 +105,6 @@ theorem executed (top : i < count) (hit : bb ∈ (sourceBody i).blocks)
   have choice := (HayateRustUllbcCallees.selected top hit term moved).mpr ⟨ref,site,internal⟩
   obtain ⟨n,final,changed,ans,ret⟩ :=
     HayateRustUllbcStackReturn.performed top hit term moved choice called
-  exact ⟨req,inv,l,u,n,final,changed,ans,rfl,term,nxt,moved,ret⟩
+  exact ⟨req,inv,l,u,n,final,changed,ans,rfl,term,nxt,moved,choice,ret⟩
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateEvent

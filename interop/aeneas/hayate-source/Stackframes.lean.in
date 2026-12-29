@@ -253,7 +253,7 @@ theorem private_start (saved : c.info =
   simp only [load,saved,enc.back,Option.bind_some]
   exact ⟨HayateRustUllbcPrivateImage.required,fun words =>
     HayateRustUllbcPrivateImage.same words _⟩
-theorem Inside.keeps_constants (step : Inside system w id fuel depth j x₀ heap ph oper after req inv n₀ lastHeap changed answer)
+theorem Inside.keeps_constants (step : Inside system w id fuel depth i j x₀ heap ph oper after req inv n₀ lastHeap changed answer)
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph op post s left acc)
     (initial : Contains (globalImage system.callback) x₀.before) :
     Contains (globalImage system.callback) after ∧
