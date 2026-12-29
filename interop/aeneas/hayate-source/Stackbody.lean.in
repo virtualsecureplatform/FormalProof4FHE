@@ -219,7 +219,8 @@ structure ExternalRules (api : Platform α) (w : World) (id : Block) (children :
   unwrap : ∀ {x k heap ph d post s left acc oper after},
     Spot h api.cleanup i mark x k heap ph (.unwrap d) post s left acc →
     HayateRustUllbcEvent.Event (x.service h i) heap post ph (.unwrap d) oper after →
-    verdict i s d = 0 ∧ mark x (k+1) post (Release.unwrap i x.raw.number k a s d) left acc
+    tagOrBits (post (.localSlot d)) = some (verdict i s d) ∧
+      mark x (k+1) post (Release.unwrap i x.raw.number k a s d) left acc
   visit : ∀ {x k heap ph ref post s left acc oper after fn},
     target i ref = .foreign fn →
     Spot h api.cleanup i mark x k heap ph (.visit ref) post s left acc →
@@ -241,7 +242,7 @@ structure ExternalRules (api : Platform α) (w : World) (id : Block) (children :
       let next := Release.writeCall i x.raw.number k a s ref d how worker v dest (ws ++ vs) os
       Batch w id children i a s.bank worker data.callbacks left s.memory os q m ws ∧
       Apply w id children i a s.bank ref (data.free os) q m v z dest c vs ∧
-      how.accept (voted i x.raw.number k a s.bank v how) = true ∧
+      Mirrors how (post (.localSlot d)) (voted i x.raw.number k a s.bank v how) ∧
       Compare i ref c (verdict i next d) ∧
       mark x (k+1) post next z (acc ++ (ws ++ vs))
 
@@ -266,8 +267,6 @@ structure PrivateRules (system : System G) (enc : Encoding α) (api : Platform �
     Inside system w id fuel depth i j x heap ph oper after req inv n lastHeap changed answer →
     ∃ ans c vs v q,
       Decoded system enc api meaning i j a ref x k s left oper after req lastHeap ans c vs v q ∧
-      (checked j = true → HayateRustUllbcExit.success answer.value = true) ∧
-      (j = multiPath.id → v.tag = 1) ∧
       let writes := Runtime.writes i ref v vs
       mark x (k+1) post
         (Release.writeCall i x.raw.number k a s ref d how none v s.memory writes []) q
@@ -281,7 +280,10 @@ theorem PrivateRules.combine (top : i < count)
       (stackCalls system enc meaning w id fuel depth) i a
       (system.engine.handler w id fuel depth) mark where
   put := external.put
-  unwrap := external.unwrap
+  unwrap := by
+    intro x k heap ph d post s left acc oper after spot ev
+    obtain ⟨read,carry⟩ := external.unwrap spot ev
+    exact ⟨unwrap_verdict (raw_unwrap top spot ev).1 read,carry⟩
   visit := by
     intro x k heap ph ref post s left acc oper after spot ev
     cases fn : target i ref with
@@ -296,15 +298,20 @@ theorem PrivateRules.combine (top : i < count)
   poll := by
     intro x k heap ph ref d how worker post s left acc oper after spot ev
     cases fn : target i ref with
-    | foreign => exact external.poll fn spot ev
+    | foreign =>
+      obtain ⟨ans,os,q,m,ws,v,z,dest,c,vs,get,batch,call,same,cmp,carry⟩ :=
+        external.poll fn spot ev
+      exact ⟨ans,os,q,m,ws,v,z,dest,c,vs,get,batch,call,
+        poll_accept (raw_poll top spot ev) same,cmp,carry⟩
     | body j =>
-      obtain ⟨rfl,kind⟩ := polling top spot fn
+      obtain rfl := (polling top spot fn).1
       obtain ⟨req,inv,n,lastHeap,changed,answer,step⟩ := inside top spot rfl fn ev
-      obtain ⟨ans,c,vs,v,q,dec,ok,auth,carry⟩ := privateRules.poll spot fn step
+      obtain ⟨ans,c,vs,v,q,dec,carry⟩ := privateRules.poll spot fn step
+      obtain ⟨ok,auth⟩ := step.verified (a := a) top spot fn dec.result
       have apply₀ := step.apply fn (input_slot top spot rfl) dec.marshal dec.operands dec.typed
         dec.before ok dec.result dec.afterState
       exact ⟨ans,[],left,s.memory,[],v,q,s.memory,c,_,dec.marshal,
-        ⟨rfl,rfl,rfl,rfl⟩,apply₀,voted_ok kind auth,comparison fn _ _,carry⟩
+        ⟨rfl,rfl,rfl,rfl⟩,apply₀,auth,comparison fn _ _,carry⟩
 end StackRun
 end Native
 

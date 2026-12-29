@@ -203,7 +203,12 @@ structure System (G : Type) where
   callback : Nat
   start : G
   cleanup : Dispose
-  library : World → Block → Imports G
+  safe : HayateRustUllbcGuardTail.SafeDrop cleanup
+  payload : World → Block → HayateRustUllbcResult.Payload
+  support : World → Block → Imports G
+
+def System.library (system : System G) (w : World) (id : Block) : Imports G :=
+  HayateRustUllbcResult.imports (system.payload w id) (system.support w id)
 
 def System.engine (system : System G) : Engine G where
   callback := system.callback

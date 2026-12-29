@@ -209,6 +209,7 @@ structure Interpretation (α G : Type) where
   inputs : Nat → C α → Heap → List Datum → Prop
   state : G → Session → Prop
   output : Nat → C α → Heap → V α → Prop
+  path : ∀ ⦃c mem v⦄, output multiPath.id c mem v → mem (.localSlot 0) = .bits v.tag
 
 structure Inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop where

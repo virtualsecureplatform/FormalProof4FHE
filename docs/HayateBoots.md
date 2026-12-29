@@ -1115,11 +1115,41 @@ step given the typed values, receiver relation and checked result.
 `StackRun.pq128` and `StackRun.any_return` use the same input identities
 and request limits as the ordinary evaluator above.
 
-The remaining hypothesis is `StackRun.Laws`. This includes the
-interpretation of typed data and the receiver, successful poll
-conditions, local updates, stateful library replies and their
-agreement with visible outputs. The theorem does not establish
-that every release execution satisfies these laws.
+### How a successful return constrains a call
+
+`StackRun.System` handles 987 calls to the Rust `Result` operations.
+The declaration table distinguishes 402 branches, 402 residuals,
+162 calls to `map_err`, seven calls to `map` and 14 calls to
+`expect`. The payload function supplies the result of a mapper or
+a nonidentity conversion. In particular the wiring conversion
+changes the error type. The evaluator selects the variant, moves
+the arguments, writes the payload and records the reply.
+
+The candidate conditions in `HayateRustSource.UllbcNeeds` are
+untrusted. `HayateRustUllbcGuardCheck.verified` checks the decoded
+conditions against all the source blocks and all the monitored call
+continuations. `HayateRustUllbcGuardRun.continuation` proves them by
+induction on the remaining block budget. This includes switches on
+the discriminant of `ControlFlow`, transfers to a common error exit,
+the return slot during cleanup, and errors built directly in Rust.
+`SafeDrop` requires the effects of the destructor to preserve slot
+zero. The check treats moving the dropped place separately and
+proves it disjoint. `discard_safe` covers a model in which drop
+glue makes no further writes.
+
+`StackRun.raw_poll` proves the required value in the Rust heap for
+401 Result calls, 50 Boolean calls and seven local comparisons.
+`raw_unwrap` identifies the successful payload. `Inside.verified`
+derives the private poll and the child return condition. The shared
+value interpretation must identify the Merkle verifier's Boolean
+with the Rust value in its return slot.
+
+The remaining hypothesis is `StackRun.Laws`. It covers typed
+arguments and results, receiver state, local updates and agreement
+of projected tags with heap values. It also covers the handling of
+other library calls, callback order and reconstruction of replies
+from visible results. These contracts still require implementation
+proofs before the bound can be applied to every release run.
 
 ### Local expressions and compiler assertions
 
