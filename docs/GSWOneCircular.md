@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A fixed mask for every inner secret and error tape](#a-fixed-mask-for-every-inner-secret-and-error-tape)
+bounds the compiler for every completion of one
+low mask, simultaneously over secrets and tests.
+
 [One conditioned bit on the smaller triangular table](#one-conditioned-bit-on-the-smaller-triangular-table)
 moves the one-coordinate comparison to a table
 with a single equation for each unordered pair.
@@ -21021,6 +21025,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A fixed mask for every inner secret and error tape
+
+[TableSeed.point](../FormalProof4FHE/LWE/GSWOneCircularTableSeedCompiler.lean)
+keeps the input mask of the smaller triangular table
+fixed throughout compilation. Its statistical error
+is the sum of the two noise losses and the distance
+between two mask laws. In one law each output column
+is an independent uniform binary subset sum of the low
+input columns. In the other the columns are independent
+uniform vectors. The bound holds for every inner key,
+every bounded error tape and every test simultaneously.
+It covers both the ordinary and the quadratic phases.
+The uniform comparison uses the same distance with one
+extra entry per column for the response.
+
+[TableSeed.costs](../FormalProof4FHE/LWE/GSWOneCircularTableSeedSecurity.lean)
+bounds the sum of the average costs by the previous
+negligible compiler error. Theorem `simultaneous` selects
+one mask A and a reference response y attaining this
+bound. The condition only depends on the low digits
+modulo 2^(κ+j). Higher digits can be set independently
+in the two inputs without affecting the bound.
+
+Under `Hard dimension`, `TableSeed.circular_iff` equates
+`Circular` with negligible difference in the scores of
+the compiled, publicly randomized observer on two fixed
+tables. One uses A and the genuine quadratic response
+for any chosen inner secret and bounded errors. The
+other is (A,y). The observer still uses fresh private
+coins. The two fixed inputs need only be compared by
+tests of this specific form. A general table test can
+read a differing bit directly. The comparison for the
+compiled tests remains open.
 
 ### One conditioned bit on the smaller triangular table
 

@@ -2983,6 +2983,8 @@ import FormalProof4FHE.LWE.GSWOneCircularCappedQuestionsPaths
 import FormalProof4FHE.LWE.GSWOneCircularCappedQuestionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFirstSecretEquivalence
 import FormalProof4FHE.LWE.GSWOneCircularTriangleBitSecurity
+import FormalProof4FHE.LWE.GSWOneCircularTableSeedCompiler
+import FormalProof4FHE.LWE.GSWOneCircularTableSeedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20837,6 +20839,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.linear_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleBit.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.reuse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.mask_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.table_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.descend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.costs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.at_mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.at_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.simultaneous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.congruent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

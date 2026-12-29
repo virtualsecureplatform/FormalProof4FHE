@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A fixed mask for every inner secret and error tape](GSWOneCircular.md#a-fixed-mask-for-every-inner-secret-and-error-tape)
+proves one common mask estimate for every secret,
+bounded error tape and stored observer.
+
 [One conditioned bit on the smaller triangular table](GSWOneCircular.md#one-conditioned-bit-on-the-smaller-triangular-table)
 reduces arbitrary polynomial observers of the full
 key to two genuine tables differing in one secret bit.
