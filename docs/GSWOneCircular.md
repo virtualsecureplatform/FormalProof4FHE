@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Comparing the outer product with ordinary binary LWE](#comparing-the-outer-product-with-ordinary-binary-lwe)
+compares the shifted and ordinary batches with the
+same masks and error law.
+
 [A single outer product in a square of wide responses](#a-single-outer-product-in-a-square-of-wide-responses)
 puts all the required products into one matrix of
 rank at most one over the original modulus.
@@ -21113,6 +21117,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Comparing the outer product with ordinary binary LWE
+
+[PackedOrdinary.outer_iff](../FormalProof4FHE/LWE/GSWOneCircularPackedOrdinarySecurity.lean)
+uses only `Hard u.dim` to change the reference branch
+of the preceding comparison. Draw a binary s and an
+ordinary batch (A,y) with y = sᵀA + f and the narrow
+error law. For every converted stored observer F the
+remaining gap is exactly
+
+    |𝔼ₛ,ₐ,𝒻 [ F(A,y + C U(s)V(s)ᵀ) − F(A,y) ]|.
+
+The same masks and errors can be used in both terms.
+The observer receives one branch. Theorem `outer_zero`
+proves the ordinary branch indistinguishable from
+uniform for every polynomial observer. The stronger
+[prefix estimate](../FormalProof4FHE/LWE/GSWOneCircularPackedOrdinaryPrefix.lean)
+controls the mean absolute conditional difference
+when the secret selects a test from any polynomial
+menu. `outer_sufficient` permits a bound on the
+displayed comparison for all polynomial observers.
+The secret determines both factors in the first term.
+The estimate for the second term leaves this dependence
+unresolved.
 
 ### A single outer product in a square of wide responses
 

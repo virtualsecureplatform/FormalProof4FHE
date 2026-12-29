@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Comparing the outer product with ordinary binary LWE](GSWOneCircular.md#comparing-the-outer-product-with-ordinary-binary-lwe)
+removes the uniform reference batch using binary
+LWE at the selected dimension.
+
 [A single outer product in a square of wide responses](GSWOneCircular.md#a-single-outer-product-in-a-square-of-wide-responses)
 gives an explicit packing using at most 64d²/(k+1)
 wide responses and two packed linear forms.
