@@ -3351,6 +3351,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLayerQueriesOutput
 import FormalProof4FHE.LWE.GSWOneCircularLayerQueriesStored
 import FormalProof4FHE.LWE.GSWOneCircularLayerBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLayerBudgetSpace
+import FormalProof4FHE.LWE.GSWOneCircularGrowingQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24560,6 +24561,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerBudget.queries
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerBudget.total
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LayerBudget.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.overhead
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.tiny
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.slack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.degree_grows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.layers_grow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.quartic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GrowingQueries.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Growing degree and depth with quartic adaptive queries](GSWOneCircular.md#growing-degree-and-depth-with-quartic-adaptive-queries)
+allows growing Boolean depth, growing binary query
+degree and a quartic number of adaptive queries together.
+
 [Sharing the depth and query budget](GSWOneCircular.md#sharing-the-depth-and-query-budget)
 combines growing Boolean layers with adaptive
 polynomial tests under the projected LWE hypothesis.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Growing degree and depth with quartic adaptive queries](#growing-degree-and-depth-with-quartic-adaptive-queries)
+permits (k+1)⁴ adaptive polynomial tests with both
+query degree and shared circuit depth tending to infinity.
+
 [Sharing the depth and query budget](#sharing-the-depth-and-query-budget)
 proves security with a joint bound on Boolean depth,
 adaptive query count and binary degree.
@@ -21674,6 +21678,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Growing degree and depth with quartic adaptive queries
+
+[GrowingQueries.family](../FormalProof4FHE/LWE/GSWOneCircularGrowingQueriesSecurity.lean)
+gives an explicit simultaneous choice in LayerBudget.
+Under OuterLWE.Secure FreeSet.index FreeSet.aux the
+interval family has reusable correctness and security
+for polynomial stored readers with the following
+representation. Set L = floor(log₂(k+1)) and
+R = floor(log₂ L). For each fixing of its coins the
+reader may compute polynomially many signals using
+unbounded fan-in AND and OR with negation, sharing
+gates at every layer. It may then ask adaptive
+binary polynomial questions about the resulting
+bits. The bounds hold simultaneously.
+
+    Boolean depth     d ≤ floor(L / (2R))
+    Binary degree     v ≤ floor(L / (8R³))
+    Adaptive queries  b ≤ (k+1)⁴
+
+Theorems layers_grow and degree_grows prove the two
+limits. Theorem stored starts from the actual bits of
+the fresh GSW view including all same-key public rows.
+The more general statement permits the preprocessing
+in SignalsAt and the output rules of LayerQueries.
+
+Theorem slack gives a flexible sufficient condition.
+For any fixed positive integer c, eventually a choice
+b ≤ 2^j is admissible whenever
+
+    d R + 2 v R³ + j ≤ (5 − 1/c) L.
+
+The proof uses r = R³ extra degree on the Boolean
+outputs and a = floor(4L / R²) + 1 further rounds.
+Their cost in the depth budget is sublinear in L.
+No bound of this form has been proved for unrestricted
+polynomial readers.
 
 ### Sharing the depth and query budget
 
