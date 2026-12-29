@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing new high bits of both lower and upper rows](#choosing-new-high-bits-of-both-lower-and-upper-rows)
+leaves only the low r mask bits and low r−e response
+bits fixed in the sufficient condition.
+
 [Completing ordinary lower rows on a fraction of samples](#completing-ordinary-lower-rows-on-a-fraction-of-samples)
 gives a sufficient condition stated entirely with
 upper phase equations and ordinary split samples.
@@ -21093,6 +21097,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing new high bits of both lower and upper rows
+
+[ResidueChoice.sufficient](../FormalProof4FHE/LWE/GSWOneCircularResidueChoiceSecurity.lean)
+allows a polynomial circuit reading both tables to
+alter all the upper data as well as the high e bits
+of **each** lower mask word and response. The low r
+mask bits and low r−e response bits stay fixed.
+The equations in the preceding section use the
+**output** lower rows, with carries recalculated
+from those rows. A simultaneous solution on an inverse
+polynomial fraction of ordinary inputs suffices as before.
+
+[The projection](../FormalProof4FHE/LWE/GSWOneCircularResidueChoiceProjection.lean)
+uses the compiler's residue modulo 2ʳ after filling e
+discarded bits. The mask uses the full residue. The
+response is multiplied by 2ᵉ before those discarded
+bits are filled. This gives the stated difference
+in the numbers of fixed bits.
+
+Theorem `general` permits an arbitrary finite public
+random seed for the circuit and changes to any bits.
+It requires negligible mean compiler cost on the
+uniform input for the augmented table, and on the
+ordinary input for the mask table. The
+[second moment](../FormalProof4FHE/LWE/GSWOneCircularResidueChoiceCosts.lean)
+averages over this extra randomness without a factor
+depending on its size. The existence of a conversion
+meeting the success and cost bounds remains open.
 
 ### Completing ordinary lower rows on a fraction of samples
 

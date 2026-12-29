@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing new high bits of both lower and upper rows](GSWOneCircular.md#choosing-new-high-bits-of-both-lower-and-upper-rows)
+allows changes to an additional e bits of every mask
+and response and gives an averaged cost criterion.
+
 [Completing ordinary lower rows on a fraction of samples](GSWOneCircular.md#completing-ordinary-lower-rows-on-a-fraction-of-samples)
 bounds the advantage using the probability of satisfying
 the upper phase equations on ordinary inputs.
