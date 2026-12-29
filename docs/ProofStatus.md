@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Quadratic projections with a list of affine translations](GSWOneCircular.md#quadratic-projections-with-a-list-of-affine-translations)
+handles projected quadratic tags represented by a short
+list of affine functions together with the exact pair.
+
 [An exact extra sample with an intact ordinary table](GSWOneCircular.md#an-exact-extra-sample-with-an-intact-ordinary-table)
 proves joint privacy for ordinary auxiliary LWE and one
 extra exact sample without dropping any original column.

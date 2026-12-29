@@ -3173,6 +3173,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSampleHashLinear
 import FormalProof4FHE.LWE.GSWOneCircularExtraCircuitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacyParameters
 import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacySecurity
+import FormalProof4FHE.LWE.GSWOneCircularProjectedTagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22779,6 +22780,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.strong_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.triangle
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.at_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.known_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.uniform_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.challenge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.table
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

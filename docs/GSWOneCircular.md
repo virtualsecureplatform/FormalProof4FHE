@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Quadratic projections with a list of affine translations](#quadratic-projections-with-a-list-of-affine-translations)
+proves privacy for projected tags admitting polynomially
+many affine representatives, retaining the exact extra sample.
+
 [An exact extra sample with an intact ordinary table](#an-exact-extra-sample-with-an-intact-ordinary-table)
 proves security of the exact extra response under ordinary
 auxiliary LWE and an equivalence for the triangular table.
@@ -21322,6 +21326,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Quadratic projections with a list of affine translations
+
+[ProjectedTags.secure](../FormalProof4FHE/LWE/GSWOneCircularProjectedTagsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Write
+the conditional response as sᵀA + f + Z(s). The observer
+can use the entire mask and the exact additional sample.
+Suppose its dependence on the responses factors through
+an additive map π. A sufficient condition is a polynomial
+list of public matrices B and rows v such that, for every
+secret s, some list entry satisfies
+
+    π(Z(s)) = π(v − sᵀB).
+
+The observer need only have polynomial size. Computing
+the list or selecting its entry in the reduction is
+unnecessary. Translating the table by a fixed pair (B,v)
+preserves the reference distribution. Conditional on s
+the original mask absorbs B. Matching the projected tags
+then preserves the observer's acceptance on the real table.
+
+The theorem charges one common list for all the observations.
+It bounds both the extra-response advantage and the comparison
+with a fully uniform table in mean absolute value over s.
+Theorem table also gives the conditional guarantee for the
+projected table by itself. For unrestricted inputs the
+required polynomial list is unavailable.
 
 ### An exact extra sample with an intact ordinary table
 
