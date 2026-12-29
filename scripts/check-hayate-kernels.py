@@ -3488,6 +3488,7 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.leaf_rules",
     "RustMachine.Native.StackRun.LeafRun.Selected.decoded",
     "RustMachine.Native.StackRun.LeafRun.Selected.calls",
     "RustMachine.Native.StackRun.LeafRun.visit_return",

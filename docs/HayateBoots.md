@@ -1314,13 +1314,11 @@ the first. The proof reads each child result from its own return
 slot. The worker has no platform-supplied argument packet.
 
 `StackRun.worker_rules` and `StackRun.Laws.for_call` discharge the
-execution rules for `verify_table_group`. Together with the two
-dispatchers, this removes three methods from `Laws.methods`. The
-proof still requires the caller to supply a well-represented table.
-It also requires the body rules for `table_hashes` and `check_multi`
-and the other outstanding methods.
+execution rules for `verify_table_group`. The proof requires a
+well-represented table from the caller. The common execution
+theorem handles the leaf and Merkle calls as separate child frames.
 
-### Table checks and the length of the returned digest vector
+### Table checks and the returned digest vector
 
 `StackRun.table_reply` runs the extracted `check_table_counts` and
 `join_table_blocks` on data read after the argument moves.
@@ -1342,9 +1340,43 @@ length by one just after the push. The next increment cannot wrap.
 equal to the query metadata modulo 2⁶⁴. `Inside.sized_leaves`
 gives equality without reduction for representable input lengths.
 Both prove that every element is a SHAKE output and that the
-caller receives no mutable changes or receiver updates. This
-length and provenance result leaves the correspondence between
-each digest input and its query to be proved.
+caller receives no mutable changes or receiver updates.
+
+The worker's later Merkle vote also constrains its earlier leaf
+calculation. `HayateRustUllbcMerkleQueries.accepted` reads the
+validation loop of `check_multi`. A true vote implies a nonempty,
+strictly increasing query slice, depth at most 32, in-range indices
+and equal query and leaf counts. `Tables.Stored.checked_queries`
+transfers the order and nonemptiness facts to the same borrowed
+slice in `table_hashes`. Distinct keys ensure that the replay
+lookup cannot select another position.
+
+`HayateRustUllbcLeafExecution.trace` follows an arbitrary successful
+execution on a represented slice. It derives the successful count
+check, the join at every query position and the actual private
+hash receipts. The vector in the return slot contains exactly
+those digests in order. `Tables.LeafStored.joined` identifies the
+borrowed columns, heights, membership list and block width at the
+helper call. Clearing the scratch vector makes the contents of
+the previous row irrelevant.
+
+`LeafRun.Aligned` splits the execution into completed and pending
+rows. The visit consumes a digest in block 40 and the counter
+catches up in block 42. `LeafRun.Aligned.required` checks both
+64-bit comparisons and the control tags. `LeafRun.Selected.decoded`
+recovers the mode, context, query index, member count and row
+slice passed to `hash_table_block` from the Rust operands and the
+projected registers. `Tables.leaves_code` replays the extracted
+loop using those results. The return marker follows all the
+digests and contributes no leaf.
+
+`StackRun.leaf_rules` discharges `table_hashes` in
+`StackRun.Laws.for_call`. Together with the two dispatchers and
+the group worker, this removes four methods from `Laws.methods`.
+The body rules for `hash_table_block`, the rest of `check_multi`
+and other outstanding methods remain assumptions. Identifying
+the five arguments does not yet prove the byte string absorbed
+by each hash implementation.
 
 ### Receiver state during digest computation
 
