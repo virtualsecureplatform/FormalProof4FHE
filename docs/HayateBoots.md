@@ -1178,10 +1178,23 @@ is possible on exit.
 
 For a private call `StackRun.Exports` specifies the conversion from
 a typed result to the Rust value and writes at the mutable arguments.
-Four methods have fixed conversions. `HayateRustUllbcUnitFrames.exported`
-proves the exact reply of the three table routines returning unit.
-`HayateRustUllbcPathResult.replay` covers `check_multi`.
-`StackRun.observeReply` reconstructs those replies.
+Lean derives the conversions for 25 methods. `StackRun.observeReply`
+reconstructs their replies without a platform conversion.
+
+| Rust result | Methods | Proof |
+| --- | ---: | --- |
+| Successful unit | 3 | `HayateRustUllbcUnitFrames.exported` |
+| Boolean from `check_multi` | 1 | `HayateRustUllbcPathResult.replay` |
+| SHAKE digest | 20 | `StackRun.replay_digest` |
+| Digest vector from `table_hashes` | 1 | `StackRun.replay_leaves` |
+
+For the twenty digest methods, `HayateRustUllbcDigestReturns.returned`
+traces the value in slot zero through the cleanup blocks to the
+SHAKE output. `Inside.digest` identifies the corresponding world
+query. This identifies the bytes used by the hasher up to an
+existential witness. Identifying those bytes with a particular
+protocol encoding requires additional reasoning about each caller.
+
 For other monitored calls `HayateRustUllbcReport.Reports` only requires
 agreement on the invocation and heap reached by the instruction.
 
@@ -1275,6 +1288,32 @@ and the routines that compute its hashes and check its Merkle path.
 
 This models a linearization. It does not prove that Rayon or an
 arbitrary native thread interleaving refines the model.
+
+### Table checks and the length of the returned digest vector
+
+`StackRun.table_reply` runs the extracted `check_table_counts` and
+`join_table_blocks` on data read after the argument moves.
+`Tables.counted` and `Tables.assembled` give the typed count and
+block relations on success. The translation distinguishes the
+seven table errors by their static messages. `Tables.no_changes`
+proves that these two helpers have no mutable writeback.
+
+`HayateRustUllbcLeafQueries.from_run` starts with an arbitrary
+successful `table_hashes` frame. It recovers the pointer to the
+queries from the borrow in block zero. The vector starts empty.
+Each push uses the reference to the accumulator in slot 19 and
+appends the digest of a returning `hash_table_block` call.
+`HayateRustUllbcLeafCount.checked` checks the invariant on all
+control-flow edges. The counter in slot 23 trails the vector
+length by one just after the push. The next increment cannot wrap.
+
+`StackRun.Inside.leaves` gives a successful vector with length
+equal to the query metadata modulo 2⁶⁴. `Inside.sized_leaves`
+gives equality without reduction for representable input lengths.
+Both prove that every element is a SHAKE output and that the
+caller receives no mutable changes or receiver updates. This
+length and provenance result leaves the correspondence between
+each digest input and its query to be proved.
 
 ### Receiver state during digest computation
 
