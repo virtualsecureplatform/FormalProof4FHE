@@ -324,7 +324,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcStaticUse",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcReadOnly",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcImmutable",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGlobalTrace"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGlobalTrace",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcDriver",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReceipt",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReplay"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
