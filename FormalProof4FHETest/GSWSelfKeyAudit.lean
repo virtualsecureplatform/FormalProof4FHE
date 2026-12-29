@@ -3050,6 +3050,8 @@ import FormalProof4FHE.LWE.GSWOneCircularWordPackingTranscript
 import FormalProof4FHE.LWE.GSWOneCircularWordPackingUniform
 import FormalProof4FHE.LWE.GSWOneCircularPackedTriangleEquations
 import FormalProof4FHE.LWE.GSWOneCircularPackedTriangleReduction
+import FormalProof4FHE.LWE.GSWOneCircularOuterPackingProduct
+import FormalProof4FHE.LWE.GSWOneCircularOuterPackingSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21446,6 +21448,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.integer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.lookup
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.distinct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.at_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.get
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.area
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.entire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.compact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.side_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.samples
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.well_formed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OuterPacking.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

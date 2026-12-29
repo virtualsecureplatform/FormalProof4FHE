@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A single outer product in a square of wide responses](#a-single-outer-product-in-a-square-of-wide-responses)
+puts all the required products into one matrix of
+rank at most one over the original modulus.
+
 [A packed game at the original LWE modulus](#a-packed-game-at-the-original-lwe-modulus)
 reduces the fresh game to any arrangement of pair
 products in distinct digits of wide responses.
@@ -21109,6 +21113,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A single outer product in a square of wide responses
+
+[OuterPacking.security](../FormalProof4FHE/LWE/GSWOneCircularOuterPackingSecurity.lean)
+instantiates the packed reduction with one matrix of
+rank at most one. Put κ = k+1 and choose d between
+2κ² and 2κ⁵. Use radix P = 2^(2r+e), coefficient
+C = P−2^(r+e) and modulus Q = 2^(κ²) as above.
+Let a = max(1,⌊√⌊κ/4⌋⌋). Split the d binary coordinates
+into g = ⌈d/a⌉ consecutive blocks, padding the last
+one with zeros. Starting each block at offset zero,
+define two linear forms on its bits by
+
+    Uᵢ = ∑ₕ P^(a·h) sᵢₕ
+    Vᵢ = ∑ₕ P^h sᵢₕ.
+
+For **every ordered pair of blocks** i,j including
+i=j, draw one fresh ordinary LWE column and add
+C Uᵢ Vⱼ to its response modulo Q. The observer
+sees the whole g by g batch. Compare this against a
+uniform batch. Both vectors come from the same secret.
+Theorem `samples` proves κg² ≤ 64d². In particular
+d = 2κ² uses at most 256κ³ wide columns.
+
+[The product identity](../FormalProof4FHE/LWE/GSWOneCircularOuterPackingProduct.lean)
+puts each product sᵢₕ sⱼₗ at digit a·h+l without
+overlap. The compiler needs only the strict pairs.
+Theorem `fits` verifies the digit budget from k = 25
+onwards. The comparison for the converted stored
+observers is equivalent to `Circular` under ordinary
+native binary LWE. Theorem `sufficient` permits all
+polynomial tests of the packed batch. Hiding this
+outer product remains open.
 
 ### A packed game at the original LWE modulus
 
