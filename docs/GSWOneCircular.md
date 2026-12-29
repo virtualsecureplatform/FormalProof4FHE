@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Moving the auxiliary product into the stored key](#moving-the-auxiliary-product-into-the-stored-key)
+bounds the reaction of each polynomial observer to changes
+on all high pairs inside any chosen block of the original key.
+
 [Changing coordinates after seeing the entire box vector](#changing-coordinates-after-seeing-the-entire-box-vector)
 allows arbitrary changes to a growing set of coordinates
 selected after the secret, errors and auxiliary vector.
@@ -21366,6 +21370,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Moving the auxiliary product into the stored key
+
+[StoredBox.entry](../FormalProof4FHE/LWE/GSWOneCircularStoredBoxTransport.lean)
+describes a public response offset for the original fresh
+interval key. Choose any embedding of d = FreeSet.aux k
+positions. Draw z uniformly from the centered integer box
+of BoxTangent. Write W for the original width and w for
+the width at FreeSet.index k. For distinct positions i,j
+inside the embedding, add the following amount at each
+level t ≥ W − floor(w/3), in both orientations.
+
+    2ᵗ zᵢ zⱼ  mod 2ᵂ
+
+All masks, public rows, diagonal entries, direct terms
+and other responses stay unchanged. Theorem transport
+proves the identity through the whole table compiler.
+
+[StoredBox.typical](../FormalProof4FHE/LWE/GSWOneCircularStoredBoxSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. For each z,
+average the observer's acceptance on the translated
+stored key and subtract its acceptance on a uniform view.
+The mean over z of the absolute value is negligible
+uniformly over embeddings and polynomial observers.
+At z = 0 this signed difference is for the genuine key.
+Theorem stored suffices if for some embedding it is a
+sum of functions on at most BoxInteraction.orderAt b k
+coordinates each. Theorem comparison keeps only the
+remainder above that order at zero, for any embedding.
+Controlling this remainder for arbitrary observers
+remains open.
 
 ### Changing coordinates after seeing the entire box vector
 

@@ -3186,6 +3186,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBoxTangentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBoxInteractionExpansion
 import FormalProof4FHE.LWE.GSWOneCircularBoxInteractionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBoxChangesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularStoredBoxSecurity
+import FormalProof4FHE.LWE.GSWOneCircularStoredBoxTransport
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22950,6 +22952,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.conditional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.reaches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.at_center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.real_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.uniform_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.center_gap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.carry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.at_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredBox.zero
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

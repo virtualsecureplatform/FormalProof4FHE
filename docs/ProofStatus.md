@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Moving the auxiliary product into the stored key](GSWOneCircular.md#moving-the-auxiliary-product-into-the-stored-key)
+states the remaining comparison on the actual stored
+responses for any choice of the auxiliary block.
+
 [Changing coordinates after seeing the entire box vector](GSWOneCircular.md#changing-coordinates-after-seeing-the-entire-box-vector)
 permits changing a few entries of the independent vector
 even as a function of the original vector, key and errors.
