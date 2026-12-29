@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Explicit depth for the parity comparison on a local block](GSWOneCircular.md#explicit-depth-for-the-parity-comparison-on-a-local-block)
+gives two explicit growing level counts for arbitrary
+polynomial degree on the interval family.
+
 [One high response in the genuine interval key](GSWOneCircular.md#one-high-response-in-the-genuine-interval-key)
 reduces full interval security to a single high
 response change and allows circuit-dependent exceptions.

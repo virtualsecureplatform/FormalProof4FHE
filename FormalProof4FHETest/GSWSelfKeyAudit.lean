@@ -3088,6 +3088,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSecretFilterAverage
 import FormalProof4FHE.LWE.GSWOneCircularSecretFilterColumns
 import FormalProof4FHE.LWE.GSWOneCircularSecretFilterOffset
 import FormalProof4FHE.LWE.GSWOneCircularSecretFilterSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSeedBudgetParameters
+import FormalProof4FHE.LWE.GSWOneCircularSeedBudgetProjection
+import FormalProof4FHE.LWE.GSWOneCircularSeedBudgetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21774,6 +21777,37 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.local_of_one
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.local_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SecretFilter.one_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.sizeBound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.digits_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.slots
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.local_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.scale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.below
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.later
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.local_fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.full_fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.local_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.local_grows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.global_grows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.small_region
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.raw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.global
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

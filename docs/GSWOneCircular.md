@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Explicit depth for the parity comparison on a local block](#explicit-depth-for-the-parity-comparison-on-a-local-block)
+proves explicit growing numbers of complete top levels
+with all mask words, for polynomial observers of any degree.
+
 [One high response in the genuine interval key](#one-high-response-in-the-genuine-interval-key)
 reduces full security to one public addition to a single
 high product response of the unmodified interval key.
@@ -21169,6 +21173,48 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Explicit depth for the parity comparison on a local block
+
+[SeedBudget.global](../FormalProof4FHE/LWE/GSWOneCircularSeedBudgetSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Write L = floor(log₂(k+1)), r = floor(log₂ L) and
+h = 2r + 2 floor(log₂ r) + 12. Take
+
+    a = floor(5 L / h) − 2.
+
+This choice tends to infinity. Every polynomial observer
+obeying LocalLevels.Reads for the full set of positions
+is secure on the interval key at this a. The test may
+read all masks and all responses except for specified
+bits of off-diagonal products, with relative differences
+also available as in LocalLevels.Agrees. At level l it
+may read the lowest l+a+1 bits. In particular the top
+a+1 levels are complete.
+
+The local result `secure` takes j = 2^(r²) and a = 2r.
+Only pairs inside a block of dimension(j) positions have
+the restrictions. The observer can use any such block.
+The variant `raw` expresses this with individual input
+bits. For every fixed b the number of omitted positions
+raised to b is eventually at most k. These are explicit
+choices for the interface of LocalLevels. They use the
+outer-index binary LWE assumption.
+
+[The seed estimate](../FormalProof4FHE/LWE/GSWOneCircularSeedBudgetProjection.lean)
+applies to any injection of d bits that varies only in
+n coordinates. A label chosen from the seed may select
+a translation. If there are at most 2ᵇ labels, it suffices
+that
+
+    2ᵇ (n+1)^(FreeSet.aux k) 2^(2w) ≤ 2ᵈ.
+
+Indeed each overlap has a fixed contribution from outside
+the block. For parity encodings, one padded slot per seed
+bit proves injectivity. [The parameter bound](../FormalProof4FHE/LWE/GSWOneCircularSeedBudgetParameters.lean)
+takes d = floor(n^(1/(a+2))) − 1 and leaves room
+for b = 128 L² r² bits in both choices. This does not
+cover observers using all omitted response bits.
 
 ### One high response in the genuine interval key
 
