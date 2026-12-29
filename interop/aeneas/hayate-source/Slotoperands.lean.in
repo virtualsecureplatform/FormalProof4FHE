@@ -1,0 +1,220 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {e : Visit α}
+open HayateRustMir (events)
+open RustPack (sizes)
+open rowdraws (draw_whir_rows draw_whir_rows_loop)
+variable {pos limit : Usize} {acc : Vec Sextic}
+open SourceHashes (Slot slotRead writer SlotsWritten)
+open TranscriptFrame (littleEndian fromLittleEndian fromLittleEndian_littleEndian)
+open stacklog (Commitment stacked_virtual_slot_commitments_loop)
+open HayateRustLoopOrder (Groups slot_groups)
+open HayateRustHashReceivers (localSlice)
+open Runtime.Packets (read decoded)
+variable {ctx dg : Digest} {prior later : List (V α)} {es : Lines α (Point T)}
+    {e₁ e₂ e₃ e₄ e₅ : Line (Item α) (Point T)} {start : Nat}
+theorem ReadAt.slot_arg (step : ReadAt w id machine nested slotDigests.id a prior e)
+    (code : Visitors machine) (data : slotData a = some (ctx,limit))
+    (used : e.ref.letter = 3 ∨ e.ref.letter = 4)
+    (len : prior.length + 1 = 5*start + e.ref.letter) :
+    (returned w id base e).arg 1 =
+      if e.ref.letter = 3 then octets (List.ofFn ctx) else octets (littleEndian 8 start) := by
+  have ok : localSlice slotDigests.id e.ref.letter = true := by
+    rcases used with f|f <;> rw [f] <;> rfl
+  have pickup : prior.length % 5 = 2 ∨ prior.length % 5 = 3 := by omega
+  obtain ⟨bs,raw,equal⟩ := step.slice (data := slotBytes a prior.length) code.slots ok
+    (fun c => ite_eq_left pickup)
+  rw [← returned_arg e w id base 1 (by decide),equal]
+  rw [slotBytes,data] at raw
+  change (if prior.length % 5 = 2 then some (List.ofFn ctx)
+    else some (littleEndian 8 (prior.length/5))) = some bs at raw
+  rw [show prior.length / 5 = start by omega] at raw
+  rcases used with f|f
+  · rw [ite_eq_left (show prior.length % 5 = 2 by omega)] at raw
+    rw [ite_eq_left f,← Option.some.inj raw]
+  rw [ite_eq_right (show prior.length % 5 ≠ 2 by omega)] at raw
+  rw [ite_eq_right (by omega),← Option.some.inj raw]
+theorem ordered_slots {ns : List Nat} (code : Visitors machine)
+    (data : slotData a = some (ctx,limit)) (shape : Groups ns)
+    (names : (xs.map (line w id base)).map HayateRustFlow.Event.letter = ns)
+    (size : xs.length + 5*start = 5*limit.val + 1)
+    (startAt : prior.length = 5*start)
+    (feed : Feed (ReadAt w id machine nested slotDigests.id a) prior xs later)
+    (found : ∀ e ∈ xs, Located w id base nested slotDigests.id a e) :
+    SlotBlocks ctx limit start (xs.map (line w id base)) := by
+  rw [List.map_map] at names
+  induction shape generalizing start prior xs with
+  | finish =>
+    obtain ⟨e,tail,rfl,first,eq⟩ := List.map_eq_cons_iff.mp names
+    cases List.map_eq_nil_iff.mp eq
+    rw [List.length_singleton] at size
+    rw [show start = limit.val by omega]
+    exact .finish first
+  | next tail ih =>
+    obtain ⟨v1,xs,rfl,h1,names⟩ := List.map_eq_cons_iff.mp names
+    change v1.ref.letter = 1 at h1
+    obtain ⟨p1,feed⟩ := feed.next
+    obtain ⟨v2,xs,rfl,h2,names⟩ := List.map_eq_cons_iff.mp names
+    change v2.ref.letter = 2 at h2
+    obtain ⟨p2,feed⟩ := feed.next
+    obtain ⟨v3,xs,rfl,h3,names⟩ := List.map_eq_cons_iff.mp names
+    change v3.ref.letter = 3 at h3
+    obtain ⟨p3,feed⟩ := feed.next
+    obtain ⟨v4,xs,rfl,h4,names⟩ := List.map_eq_cons_iff.mp names
+    change v4.ref.letter = 4 at h4
+    obtain ⟨p4,feed⟩ := feed.next
+    obtain ⟨v5,xs,rfl,h5,names⟩ := List.map_eq_cons_iff.mp names
+    change v5.ref.letter = 5 at h5
+    obtain ⟨p5,feed⟩ := feed.next
+    simp only [List.length_cons] at size
+    have b₁ := found v2 (by simp)
+    obtain ⟨out,r,bound⟩ := b₁.assigned
+    rw [h2] at bound
+    have b₂ := p3.slot_arg (base := base) (start := start) code data (.inl h3)
+      (by simp only [List.length_append,List.length_singleton];omega)
+    rw [ite_eq_left h3] at b₂
+    have b₃ := p4.slot_arg (base := base) (start := start) code data (.inr h4)
+      (by simp only [List.length_append,List.length_singleton];omega)
+    rw [ite_eq_right (by omega)] at b₃
+    obtain ⟨d,outd⟩ := (found v5 (by simp)).call.reset (by rw [listed,h5];rfl)
+    have rest := ih names (start := start+1) (by omega)
+      (by simp only [List.length_append,List.length_singleton];omega) feed
+      (fun e he => found e (by simp [he]))
+    exact .next (by omega) h1 h2 h3 h4 h5 bound.2.2.1 b₂ b₃
+      ((ret_eq _ _ _ _).trans outd) rest
+theorem slot_inputs (hit : slotData a = some (ctx,limit)) :
+    a.arg 0 = dig ctx ∧ a.arg 1 = sizes limit := by
+  obtain ⟨d,get,h⟩ := Option.bind_eq_some_iff.mp hit
+  obtain ⟨k,read,eq⟩ := Option.bind_eq_some_iff.mp h
+  cases eq
+  refine ⟨?_,decoded read⟩
+  unfold Callbacks.getDigest at get
+  split at get
+  · cases get;assumption
+  contradiction
+
+theorem values_seen (xs : List (Visit α)) :
+    slotValues (xs.map (line w id base)) = slotVector (xs.map Visit.ret) := by
+  unfold slotValues
+  rw [List.map_map]
+  congr 1
+  exact List.map_congr_left (fun e _ => ret_eq e w id base)
+
+def Return.slots (w : World) (id : Block) (b : Point T) (r : Return α) :=
+  r.method = slotDigests.id →
+    SlotsWritten (attach r.method r.arg r.ret (replay w id b r.start) (replay w id b r.stop))
+      (events (timeline w id b r.calls))
+
+theorem slots_exact (code : Visitors machine) :
+    FrameProperty w id machine (Return.slots w id base) := by
+  intro nested fuel i a p t vs xs q val below top path result segment eq
+  change i = slotDigests.id at eq
+  subst i
+  obtain ⟨⟨n,num,count⟩,out⟩ := path.collected_vector base code (.inr (.inl rfl)) result
+  rw [iterations,ite_eq_left rfl] at num
+  obtain ⟨⟨ctx,k⟩,data,rfl⟩ := Option.map_eq_some_iff.mp num
+  obtain ⟨first,second⟩ := slot_inputs data
+  have facts := path.facts (base := base) (a := a) (parent := {a with out := val})
+    (fun _ _ => rfl) (HayateRustReturnValues.finished result)
+  have actual := ordered_slots (base := base) (start := 0) (prior := []) (xs := xs) code data
+    (slot_groups facts.trace) rfl (by simpa using count) rfl (path.feed (path.passed base result))
+    (fun e member => path.located top result segment member)
+  obtain ⟨v,run,values⟩ := actual.execute (pos := 0#usize)
+    (buffer := Vec.with_capacity _ k) actual [] rfl rfl rfl
+  dsimp only
+  rw [recorded,SlotsWritten,kept _ _ _ _ (by unfold HayateRustIsolation.detached;decide)]
+  refine ⟨ctx,k,v,first,second,?_,run⟩
+  change val = .fields (slotResults v)
+  rw [values,values_seen]
+  rw [visitValue,ite_eq_left rfl] at out
+  exact out
+end Native
+
+#print axioms Native.ReadAt.slot_arg
+#print axioms Native.ordered_slots
+#print axioms Native.slot_inputs
+#print axioms Native.values_seen
+#print axioms Native.slots_exact
+end
+end RustMachine
