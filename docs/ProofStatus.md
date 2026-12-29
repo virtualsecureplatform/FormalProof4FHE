@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Exact uniformity off the matching overlap](GSWOneCircular.md#exact-uniformity-off-the-matching-overlap)
+bounds the mean square error of the overlap
+experiments at every pair of short binary strings.
+
 [Security from joint approximation of the row experiments](GSWOneCircular.md#security-from-joint-approximation-of-the-row-experiments)
 gives an unconditional finite bound and a
 negligible bound for compressible row probabilities.

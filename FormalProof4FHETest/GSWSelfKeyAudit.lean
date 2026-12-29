@@ -3377,6 +3377,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenRowBlank
 import FormalProof4FHE.LWE.GSWOneCircularHiddenRowSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRowCenterBounds
 import FormalProof4FHE.LWE.GSWOneCircularRowCenterSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSubsetRowsMove
+import FormalProof4FHE.LWE.GSWOneCircularSubsetRowsSigns
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24799,6 +24801,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowCenter.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowCenter.short
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RowCenter.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.digits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.overlap_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.cheap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.switch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.match_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.miss_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.below
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.concentration
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.walsh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.advantage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.signed_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SubsetRows.small_loss
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

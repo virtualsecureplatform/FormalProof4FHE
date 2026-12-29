@@ -3433,6 +3433,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenRowBlank
 import FormalProof4FHE.LWE.GSWOneCircularHiddenRowSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRowCenterBounds
 import FormalProof4FHE.LWE.GSWOneCircularRowCenterSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSubsetRowsMove
+import FormalProof4FHE.LWE.GSWOneCircularSubsetRowsSigns
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice

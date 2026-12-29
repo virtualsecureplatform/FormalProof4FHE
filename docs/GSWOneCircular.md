@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exact uniformity off the matching overlap](#exact-uniformity-off-the-matching-overlap)
+derives a Walsh matrix of probabilities from
+the stored game by changing subsets of short mask rows.
+
 [Security from joint approximation of the row experiments](#security-from-joint-approximation-of-the-row-experiments)
 proves security if all row probabilities admit
 a common approximation with fewer than 2^d labels.
@@ -21726,6 +21730,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exact uniformity off the matching overlap
+
+[SubsetRows.match_law and SubsetRows.miss_law](../FormalProof4FHE/LWE/GSWOneCircularSubsetRowsMove.lean)
+work over the actual modulus 2^w. Choose a subset x of
+the short rows and an integer p between 0 and d.
+Add the same independent uniform vector r to each
+chosen row. Add p r and an independent uniform vector
+of low h bits to the responses. Here h is the floor
+of the base two logarithm of the narrow error bound.
+
+If the sum m of the secret bits on x equals p then
+the extra error consists of those low bits. Otherwise
+the new table is exactly uniform. In the latter case
+the gcd of p−m and 2^w divides 2^h. This lets a
+translation of r absorb the omitted high bits even
+for an even difference. Theorem cheap bounds the cost
+of each change by that of one input translation.
+
+[SubsetRows.square](../FormalProof4FHE/LWE/GSWOneCircularSubsetRowsSigns.lean)
+subtracts the reference acceptance from the paired
+test for each p and sums with signs (−1)^p.
+Let δ be the difference between the two centers.
+On a short table with secret s, exact tags and no
+initial error, this sum approximates δ (−1)^m
+with mean squared error at most (d+1)^2 times
+IntervalTriangle.cost. The bound holds at every
+s and x. Theorem small_loss proves it negligible
+without assuming LWE. Twice |δ| is exactly the original
+real versus zero advantage. The estimate alone does
+not bound δ.
 
 ### Security from joint approximation of the row experiments
 
