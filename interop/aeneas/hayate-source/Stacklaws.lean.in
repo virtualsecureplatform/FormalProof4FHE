@@ -246,12 +246,23 @@ theorem dispatch_rules (sel : HayateRustUllbcUnitSites.Selected i) :
       (DispatchStart meaning h system.cleanup i a)
       (DispatchMark meaning h system.cleanup i a) :=
   ⟨dispatch_private sel,dispatch_parallel sel,dispatch_external sel,dispatch_edges sel⟩
+/-- The selected group is recovered by running the raw worker. All four
+    components of its projected execution follow from that same selection. -/
+theorem worker_rules {u : HayateRustUllbcGroupRoute.Witness} {inputs : Tables.Data}
+    {ix : Usize} {root : Digest} {members : Vec Usize} {proof : Tables.Path}
+    (sel : GroupRun.SelectedGroup a u inputs ix root members proof) :
+    let h := system.engine.handler w id fuel depth
+    LocalRules system enc api meaning w id fuel depth tableWorker.id a
+      (GroupRun.Boundary meaning h system.cleanup a u)
+      (GroupRun.During meaning h system.cleanup a u) :=
+  ⟨sel.calls,GroupRun.parallel,GroupRun.external,sel.edges⟩
 /-- Local invariants for the remaining private methods and the public
-    submissions. The two table dispatchers are proved above. -/
+    submissions. Both dispatchers and the group worker are proved above. -/
 structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) : Prop where
   exports : Exports api meaning
   methods : ∀ {i a left heap state}, ¬ HayateRustUllbcUnitSites.Selected i →
+    i ≠ tableWorker.id →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
       LocalRules system enc api meaning w id fuel depth i a R mark ∧
@@ -285,7 +296,13 @@ theorem Laws.for_call (law : Laws system enc api meaning)
   by_cases sel : HayateRustUllbcUnitSites.Selected i
   · exact ⟨_,_,dispatch_rules sel,dispatch_initial sel entering exec output,
       fun out stop done => dispatch_end sel out stop done⟩
-  exact law.methods (i := i) sel entering w id fuel depth
+  by_cases group₀ : i = tableWorker.id
+  · subst i
+    obtain ⟨session,u,inputs,ix,root,members,proof,chosen,live⟩ :=
+      GroupRun.recover (system := system) entering exec output
+    exact ⟨_,_,worker_rules chosen,⟨session,rfl,rfl,live⟩,
+      fun out stop done => chosen.done out stop done⟩
+  exact law.methods (i := i) sel group₀ entering w id fuel depth
 theorem Laws.descend (law : Laws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -308,5 +325,7 @@ end Native
 
 #print axioms Native.StackRun.dispatch_rules
 #print axioms Native.StackRun.Laws.for_call
+
+#print axioms Native.StackRun.worker_rules
 end
 end RustMachine

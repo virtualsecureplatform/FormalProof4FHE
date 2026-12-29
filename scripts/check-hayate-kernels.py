@@ -3454,6 +3454,7 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.worker_rules",
     "RustMachine.Native.StackRun.GroupRun.SelectedGroup.calls",
     "RustMachine.Native.StackRun.GroupRun.packet",
     "RustMachine.Native.StackRun.GroupRun.SelectedGroup.leaf_decoded",
