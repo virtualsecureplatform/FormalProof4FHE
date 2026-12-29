@@ -3194,6 +3194,9 @@ import FormalProof4FHE.LWE.GSWOneCircularBodyLabelsEnergy
 import FormalProof4FHE.LWE.GSWOneCircularBodyLabelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularResponseQuantileBounds
 import FormalProof4FHE.LWE.GSWOneCircularResponseQuantileSecurity
+import FormalProof4FHE.LWE.GSWOneCircularReverseCubeCharge
+import FormalProof4FHE.LWE.GSWOneCircularReverseCubeRate
+import FormalProof4FHE.LWE.GSWOneCircularReverseCubeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23041,6 +23044,42 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.smooth
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.mass_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.mass_succ
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.cut_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.commute_diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.alternate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.remove
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.last
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.excess_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.load_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.ordered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.interchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.endpoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.iterate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.closed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.terminal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.simple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

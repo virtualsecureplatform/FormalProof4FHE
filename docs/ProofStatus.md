@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Charging mixed differences at the translated endpoint](GSWOneCircular.md#charging-mixed-differences-at-the-translated-endpoint)
+uses a comparison for one shifted input with one label
+to charge local certificates at the final vertex of a cube.
+
 [Exceptional diagonal scores at fixed responses](GSWOneCircular.md#exceptional-diagonal-scores-at-fixed-responses)
 allows approximate agreement with different sets of
 responses for each secret, with a negligible average penalty.

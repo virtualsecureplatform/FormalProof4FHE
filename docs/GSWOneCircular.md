@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Charging mixed differences at the translated endpoint](#charging-mixed-differences-at-the-translated-endpoint)
+bounds the decision gap using the excess weight of local
+certificates averaged only on uniform inputs.
+
 [Exceptional diagonal scores at fixed responses](#exceptional-diagonal-scores-at-fixed-responses)
 reduces the full comparison to rows in which fewer than
 2^u response shifts retain half the diagonal magnitude.
@@ -21382,6 +21386,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Charging mixed differences at the translated endpoint
+
+[ReverseCube.comparison](../FormalProof4FHE/LWE/GSWOneCircularReverseCubeSecurity.lean)
+works on a finite additive group. Let X have the real
+law and let U be uniform. A random index j gives an
+increment d(j) and b labels. Give each label l a test
+v(l) with values in [0,1]. Let w(y,j) be the sum of
+its b test values at y. Starting at y, if removing a
+sequence of increments changes the decision f, the
+weights of the removed increments at y must sum to at
+least one. Supported expresses this via a cost function
+on the resulting points.
+
+Assume the mean absolute gap on X + z + d(j) versus U
+is at most δ for each fixed z, allowing one label of j
+to select the test. Include f and the constant one in
+the test class and allow D successive multiplications
+by label tests and translations. Put
+
+    ρ = E_U max(E_j w(U,j) − q, 0).
+
+For 0 ≤ q ≤ 1 and positive b,D the theorem gives
+
+    |E f(X) − E f(U)| ≤
+      (2^D − 1) δ + (2Dq)^D + (4Db)^D (ρ + bδ).
+
+[The charging argument](../FormalProof4FHE/LWE/GSWOneCircularReverseCubeCharge.lean)
+takes the certificate at the sum of all D increments
+added to X. Removing one increment gives two smaller
+mixed differences. In both terms the weight remains a
+test of the new endpoint, possibly translated. At the
+last increment all earlier weights can thus be tested
+together with one label from that last increment.
+[The iteration](../FormalProof4FHE/LWE/GSWOneCircularReverseCubeRate.lean)
+bounds their uniform expectation and charges the excess
+ρ. There is no corresponding cost hypothesis under X.
+The result still requires certificates and the indexed
+comparison for the functions used.
 
 ### Exceptional diagonal scores at fixed responses
 
