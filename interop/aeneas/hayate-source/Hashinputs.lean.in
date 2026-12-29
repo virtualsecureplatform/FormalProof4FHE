@@ -1,0 +1,167 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open Runtime.Packets (writers packet success node row leafInput)
+open HayateRustParameters (ordinaryHash liftedHash matrixHash contents)
+open HayateRustHeaderSites (check Writer)
+variable {e : Visit α} {l : Nat} {parent : C α} {results₀ : Local (Item α)}
+open HayateRustCells (Cell)
+open HayateRustReturnValues (fill)
+open HayateRustHashReceivers (tuplePosition)
+open Runtime.Packets (tuple fixedBytes columnValue baseValue singleValue groupValue
+  liftGroup plainGroup liftSingle)
+variable {cs : List (Cell (Item α))} {raw : C α}
+open HayateRustHeaderSites (helper97From helper106From helper112From helper113From
+  helper114From helper116From helper117From)
+open Runtime.Packets (fixed_result)
+/-- The fields that determine the domain of a fixed serializer.
+The context and table contents remain completely arbitrary. -/
+structure HashInputs (fn : Target) (a : C α) : Prop where
+  plain : fn = .body plainDigest.id → (a.arg 0).get 0 = octets (parameterTag false)
+  lift : fn = .body liftDigest.id → (a.arg 0).get 0 = octets (parameterTag true)
+  extension : fn = .body extensionFixed.id →
+    ∃ ctx r idx vs, a.arg 0 = piece (leafInput ctx r idx vs)
+  column : fn = .body helper97.id →
+    (a.arg 0).get 0 = octets (utf8 "LWH1") ∨ (a.arg 0).get 0 = octets (utf8 "WHG1")
+  flat : fn = .body helper112.id → (a.arg 0).get 0 = octets (utf8 "WHG1")
+  ordinary : fn = .body helper116.id → (a.arg 0).get 0 = octets (utf8 "WHB1")
+  single : fn = .body helper117.id → (a.arg 0).get 0 = octets liftSingle
+  group : fn = .body helper106.id →
+    (a.arg 0).get 0 = octets plainGroup ∨ (a.arg 0).get 0 = octets liftGroup
+  singleFn : fn = .body helper113.id → ((a.arg 1).get 0).get 0 = octets liftSingle
+  groupFn : fn = .body helper114.id → ((a.arg 1).get 0).get 0 = octets liftGroup
+
+theorem HashInputs.initial (surface : Surface) (wrapper : Bool) (a : C α) :
+    HashInputs (.body (HayateRustPrepared.entry surface wrapper)) a := by
+  cases wrapper <;> cases surface <;> constructor <;> intro eq <;> cases eq
+theorem Located.single (h : Located w id base nested i a e)
+    (prior : HashInputs (.body i) a) (fn : target i e.ref = .body helper117.id) :
+    (e.arg.arg 0).get 0 = octets liftSingle := by
+  obtain ⟨rfl,l⟩ := helper117From h.checked ((listed i e.ref).symm.trans fn)
+  obtain ⟨out,r,bound⟩ := h.assigned
+  rw [l] at bound
+  rw [h.same fn (by unfold HayateRustIsolation.detached;decide),bound.2.2.1]
+  exact prior.singleFn rfl
+
+theorem Located.group (h : Located w id base nested i a e)
+    (prior : HashInputs (.body i) a) (fn : target i e.ref = .body helper106.id) :
+    (e.arg.arg 0).get 0 = octets plainGroup ∨ (e.arg.arg 0).get 0 = octets liftGroup := by
+  rcases helper106From h.checked ((listed i e.ref).symm.trans fn) with ⟨rfl,l⟩|⟨rfl,l⟩
+  · rw [h.call.tuple (n := 0) fn (by decide) (by rw [l];rfl)]
+    exact .inl rfl
+  obtain ⟨out,r,bound⟩ := h.assigned
+  rw [l] at bound
+  rw [h.same fn (by unfold HayateRustIsolation.detached;decide),bound.2.2.1]
+  exact .inr (prior.groupFn rfl)
+theorem Located.inputs (h : Located w id base nested i a e)
+    (prior : HashInputs (.body i) a) : HashInputs (target i e.ref) e.arg := by
+  refine ⟨h.plain,h.lift,h.row,?_,?_,?_,h.single prior,h.group prior,?_,?_⟩
+  · intro fn
+    rcases helper97From h.checked ((listed i e.ref).symm.trans fn) with ⟨rfl,l⟩|⟨rfl,l⟩ <;>
+      rw [h.call.tuple (n := 0) fn (by decide) (by rw [l]; rfl)]
+    · exact .inl rfl
+    exact .inr rfl
+  · intro fn
+    obtain ⟨rfl,l⟩ := helper112From h.checked ((listed i e.ref).symm.trans fn)
+    rw [h.call.tuple (n := 0) fn (by decide) (by rw [l]; rfl)]
+    rfl
+  · intro fn
+    obtain ⟨rfl,l⟩ := helper116From h.checked ((listed i e.ref).symm.trans fn)
+    rw [h.call.tuple (n := 0) fn (by decide) (by rw [l]; rfl)]
+    rfl
+  · intro fn
+    obtain ⟨rfl,l⟩ := helper113From h.checked ((listed i e.ref).symm.trans fn)
+    rw [h.call.tuple (n := 1) fn (by decide) (by rw [l]; rfl),l]
+    rfl
+  · intro fn
+    obtain ⟨rfl,l⟩ := helper114From h.checked ((listed i e.ref).symm.trans fn)
+    rw [h.call.tuple (n := 1) fn (by decide) (by rw [l]; rfl),l]
+    rfl
+end Native
+
+#print axioms Native.HashInputs.initial
+#print axioms Native.Located.single
+#print axioms Native.Located.group
+#print axioms Native.Located.inputs
+end
+end RustMachine
