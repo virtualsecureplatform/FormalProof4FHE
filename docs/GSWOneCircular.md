@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Parity correlation for shared Boolean circuits](#parity-correlation-for-shared-boolean-circuits)
+counts shared gates once per layer and permits
+input predicates depending on small sets of bits.
+
 [Unconditional bounded depth security for the interval sampler](#unconditional-bounded-depth-security-for-the-interval-sampler)
 proves real versus zero security for all randomized AC⁰
 readers of the stored key without a hardness assumption.
@@ -21646,6 +21650,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Parity correlation for shared Boolean circuits
+
+[SharedLayers.average](../FormalProof4FHE/LWE/GSWOneCircularSharedLayersCorrelation.lean)
+bounds the correlation of a randomized Boolean circuit
+with parity on n input bits. The circuit may use d
+layers of at most m new unbounded fan-in disjunctions
+each. It may reuse all available signals and apply
+arbitrary unary Boolean maps, so it may use AND and
+NOT. Input predicates can themselves be computed by
+decision trees of depth strictly less than t.
+
+For 2 ≤ t and t² (16t+1)^d ≤ n the bound is
+
+    (d m + t) 2^(−t).
+
+The proof records a single failure event for all
+signals available at a layer. When none have failed,
+every new gate is a disjunction of short trees.
+One switching step bounds each failure by 2^(−t).
+A union bound over the new gates pays m times this
+amount. Reused signals stay short under further
+restrictions. The last term pays for retaining t free
+positions, enough to cancel parity on every short tree.
+
+This combinatorial estimate is independent of the
+underlying ciphertext distribution.
 
 ### Unconditional bounded depth security for the interval sampler
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Parity correlation for shared Boolean circuits](GSWOneCircular.md#parity-correlation-for-shared-boolean-circuits)
+gives a switching bound linear in the number of
+layers times the maximum number of new gates.
+
 [Unconditional bounded depth security for the interval sampler](GSWOneCircular.md#unconditional-bounded-depth-security-for-the-interval-sampler)
 gives unconditional interval security for randomized AC⁰
 observers, including an absolute comparison to uniform.

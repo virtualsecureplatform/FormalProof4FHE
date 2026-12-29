@@ -3339,6 +3339,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPairQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularParitySystemsRules
 import FormalProof4FHE.LWE.GSWOneCircularParitySystemsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalAC0Security
+import FormalProof4FHE.LWE.GSWOneCircularSharedLayersCorrelation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24442,6 +24443,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.criterion
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.unary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.closed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.passes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.next
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.layers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.sample_short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.corr
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.local_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.average
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
