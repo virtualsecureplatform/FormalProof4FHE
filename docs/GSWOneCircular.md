@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An exact extra sample with an intact ordinary table](#an-exact-extra-sample-with-an-intact-ordinary-table)
+proves security of the exact extra response under ordinary
+auxiliary LWE and an equivalence for the triangular table.
+
 [A joint circuit for the entire exact scalar](#a-joint-circuit-for-the-entire-exact-scalar)
 combines the high and low digit estimates for the exact
 response and accounts for each gate in the reduction.
@@ -21318,6 +21322,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An exact extra sample with an intact ordinary table
+
+[ExtraPrivacy.ordinary](../FormalProof4FHE/LWE/GSWOneCircularExtraPrivacySecurity.lean)
+uses only OuterLWE.Secure FreeSet.index FreeSet.aux.
+Give a joint circuit the ordinary table of n = binom(d,2)
+samples, with d = FreeSet.aux i, together with a fresh
+uniform mask and its exact inner product under the same
+binary secret. Both of the following gaps are negligible
+in mean absolute value over the secret.
+
+* Replace only the additional response by an independent
+  uniform scalar.
+* Supply an independent uniform table, mask and scalar.
+
+The observer receives all original noisy samples in the
+first comparison. The input position c used to embed the
+additional pair in the second input is arbitrary. Theorem
+one gives the ExtraSample.Private game directly.
+
+[The parameter proof](../FormalProof4FHE/LWE/GSWOneCircularExtraPrivacyParameters.lean)
+uses one bit per coefficient, u equal to the auxiliary
+word width w, and a polynomial bound on the label count.
+For tags drawn from zero and a common nonzero value,
+the projected sum has at most n+1 possibilities. Theorem
+strong_iff gives an unconditional equivalence between
+TableParity.Private and the two joint comparisons for
+any tags satisfying this count. Theorem triangle_iff uses
+the stated LWE hypothesis to equate IntervalTriangle.Private
+with just the extra-response challenge on the quadratic
+table. Hiding the quadratic table itself remains open.
 
 ### A joint circuit for the entire exact scalar
 

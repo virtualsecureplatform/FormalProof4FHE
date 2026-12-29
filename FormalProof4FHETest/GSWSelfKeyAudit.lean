@@ -3171,6 +3171,8 @@ import FormalProof4FHE.LWE.GSWOneCircularLabelledHashSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSampleHashComparison
 import FormalProof4FHE.LWE.GSWOneCircularSampleHashLinear
 import FormalProof4FHE.LWE.GSWOneCircularExtraCircuitSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacyParameters
+import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22753,6 +22755,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraCircuit.independent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraCircuit.second
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraCircuit.entire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.cost_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.magnitude_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.extraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.small_total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.binary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.challenge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.triangle_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.forget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.strong_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraPrivacy.full
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

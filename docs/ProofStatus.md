@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An exact extra sample with an intact ordinary table](GSWOneCircular.md#an-exact-extra-sample-with-an-intact-ordinary-table)
+proves joint privacy for ordinary auxiliary LWE and one
+extra exact sample without dropping any original column.
+
 [A joint circuit for the entire exact scalar](GSWOneCircular.md#a-joint-circuit-for-the-entire-exact-scalar)
 bounds the extra-sample gap and the full joint gap in
 terms of the earlier table moment at a larger budget.
