@@ -3219,6 +3219,9 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.Source.Accepts.valid", "RustMachine.Native.Source.Accepts.verify",
+    "RustMachine.Native.Source.Accepts.live", "RustMachine.Native.Source.Accepts.reconstructed",
+    "RustMachine.Native.source_concrete", "RustMachine.Native.source_pq128",
     "RustMachine.Native.WriteDraw.shared_trace", "RustMachine.Native.Source.checks",
     "RustMachine.Native.Procedures.checks",
     "RustMachine.Native.ReadAt.check_proof", "RustMachine.Native.shared_order",
