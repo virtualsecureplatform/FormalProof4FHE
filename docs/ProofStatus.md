@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A small independent outer product at fixed errors](GSWOneCircular.md#a-small-independent-outer-product-at-fixed-errors)
+leaves a comparison with pair products of a small independent
+integer vector, with the original stored sampler unchanged.
+
 [Matching conditional averages by affine shifts](GSWOneCircular.md#matching-conditional-averages-by-affine-shifts)
 charges the ratio of two sets of shifts when matching
 conditional averages over all masks.

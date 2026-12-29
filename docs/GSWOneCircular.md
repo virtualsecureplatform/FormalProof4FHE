@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A small independent outer product at fixed errors](#a-small-independent-outer-product-at-fixed-errors)
+derives the conditional estimate for all polynomial tests
+with an independent vector in a short box added through its pair products.
+
 [Matching conditional averages by affine shifts](#matching-conditional-averages-by-affine-shifts)
 allows a separate matching with affine shifts at each
 secret and error tape, with cost given by a cardinality ratio.
@@ -21354,6 +21358,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A small independent outer product at fixed errors
+
+[BoxTangent.secure](../FormalProof4FHE/LWE/GSWOneCircularBoxTangentSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Let
+L = floor(log₂(k+1)), R = floor(log₂ L), u = 8R², and H the
+product height on the short triangular table. Draw each
+coordinate of z independently and uniformly in [−u,u].
+A fixed center b can be added to this vector. Use the
+following response in each column i < j.
+
+    ⟨s,Aᵢⱼ⟩ + fᵢⱼ − H sᵢ sⱼ + H (bᵢ+zᵢ)(bⱼ+zⱼ).
+
+For all polynomial tests the absolute acceptance gap from
+uniform at fixed s,f,z, averaged over s,f,z, is negligible.
+This is uniform in b. The test receives the table alone.
+Theorem apply_shift uses the affine translation from
+Tangent.phase with parameter b+z−s. For each secret the
+map z ↦ z−s is injective into a box of side 2u+2. The
+auxiliary dimension d is at most uL eventually, so the
+volume ratio ((2u+2)/(2u+1))^d is at most k+1.
+
+Theorem full_iff equates Full to a negligible difference
+between the genuine table and this perturbed table at
+b = 0 for the compiled stored tests. The absolute value
+here is outside the average. Theorem triangle_iff gives
+the stronger conditional comparison at b = 0 for all
+polynomial tests as an equivalent of IntervalTriangle.Private.
+Neither theorem removes the extra product.
 
 ### Matching conditional averages by affine shifts
 

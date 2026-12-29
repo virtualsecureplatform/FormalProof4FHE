@@ -3238,6 +3238,7 @@ import FormalProof4FHE.LWE.GSWOneCircularShiftCoverList
 import FormalProof4FHE.LWE.GSWOneCircularShiftCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTapePrivacySecurity
 import FormalProof4FHE.LWE.GSWOneCircularTapeAffineSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBoxTangentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
