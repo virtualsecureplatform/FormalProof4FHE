@@ -26,7 +26,7 @@ public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
 For the four projected Rust entry points, start with
-[`RustMachine.Native.Direct.any_return`](#what-an-ordinary-verifier-return-establishes).
+[`RustMachine.Native.Checked.any_return`](#what-an-ordinary-verifier-return-establishes).
 It derives the execution obligations for accepted typed proofs.
 The source checker, ideal oracle and explicit resource limits define
 the scope of this result.
@@ -350,16 +350,17 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Release.any_return`, in
-`Releasebounds.lean.in`. The input is a successful prepared key
+The main result is `RustMachine.Native.Checked.any_return`, in
+`Checkedbounds.lean.in`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 Execution starts at Rust block zero. It follows the statements of
 each block in order and takes the normal edge of its terminator.
-There is no fixed bound on the number of blocks or the call depth.
+For a compiler assertion the moved Boolean must match the expected
+result. There is no fixed bound on block count or call depth.
 The execution carries the transcript receiver, hash memory, registers,
-local call results and return writes. The caller supplies the local
-computations erased by the projection. The proof derives the return
-values and request history from the execution.
+local call results and return writes. The caller supplies the remaining
+local computations erased by the projection. The proof derives the
+return values, request history and local safety facts.
 
 The source check uses the four `Prepared::verify_pq128_*` methods and
 the corresponding release examples in HasteBoots at `4336c60`. The
@@ -427,6 +428,13 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Release.accepted_iff` and `.machine_iff` | Acceptance at the release blocks is equivalent both to a direct return and to an ordinary execution for some implementing machine and service. |
 | `Native.Release.Accepted.calls` and `.unique` | All completed calls are classified. Acceptances agree on setup, replay point and usage. |
 | `Native.Release.failure_eq` | The measured failure event for release blocks equals the union of the ordinary events for the same effective local calculations. |
+| `Native.Checked.no_guard` and `.expression_passes` | The extracted scalar calculations are disjoint from all installed control overrides. |
+| `Native.Checked.storage` and `.internal` | Storage allocation and a recognized expression both use the unit input. |
+| `Native.Checked.value_of_test` and `.passed_iff` | The moved Boolean is the actual result of the recorded comparison. It passes exactly when the unsigned index is in range or the divisor is nonzero. |
+| `Native.Checked.calculation` and `.at_access` | The proof splits the execution at the actual assignment or access. The expressions are defined and the indices are in range at those positions. |
+| `Native.Checked.same_tree` and `.annotated_iff` | Retaining these facts in all frames, including worker calls, preserves and reflects acceptance at the same depth and fuel. |
+| `Native.Checked.Returns.project` and `.calls` | A checked return gives a release return and a replay with the same final receiver and classified calls. |
+| `Native.Checked.contained` | The checked failure event is included in the earlier release event. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -670,29 +678,77 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Release.any_return` gives one exceptional event covering all
+### Local expressions and compiler assertions
+
+`Native.Checked.Code.run` further reduces the inputs at each position.
+The source checker finds 1,043 constant assignments and 719 binary
+operations on local words. `HayateRustWordSites.verified` checks the
+statement number, destination and register views. The evaluator in
+`HayateRustWordEval` uses 64-bit bit vectors for unsigned arithmetic,
+including wrapping add, subtract, multiply and shift. The comparison
+instructions produce a Boolean encoded as zero or one.
+
+`HayateRustWordFlow.verified` checks a second backwards analysis
+including the operands of these expressions and the moved Booleans.
+It covers the 21,173 `StorageLive` statements. No value allocated by
+one of these statements can reach a modeled read before a write.
+`HayateRustWordOrigins.AtStatement.inputs` follows every normal
+predecessor, including loop edges. An expression operand that still
+comes from method entry must come from a `usize` argument. Twenty
+such slots are live at entry across 17 methods. The evaluator
+restores those words from the call using the tracked copy origins.
+
+The 105 compiler assertions comprise 96 bounds checks, five checks
+before division and four before remainder. The extractor takes the
+operands of the assignment to the Boolean moved into the assertion.
+The panic payload can name a different copy. It checks the width,
+comparison and expected result. `HayateRustAssertSites.covered` and
+`.actual` link the tests and the projected blocks in both directions.
+
+The extraction also follows the length of each indexed slice back
+to its pointer metadata. For two table-worker loads it checks the
+temporary raw pointer and the reload of the same shared field.
+Array lengths come from the monomorphized types. There are 100
+index projections including repeated uses, a place mention and two
+constant indices into a pair. `HayateRustGuardedSites.verified`
+checks every incoming edge, the absence of intervening writes to the
+index and length, and the position of every division and remainder
+at the start of its block. The two constant indices are checked
+directly against the array size.
+
+`Native.Checked.Accepted` requires the normal Boolean result at
+each assertion. `Native.Checked.Annotated` carries the derived
+facts at every use in every frame. The equivalence of the two
+uses the actual local writes, receiver states and child replies.
+`Native.Release.Accepted` retains only the normal assertion edge.
+The projection from checked returns to these release returns is
+one way. The argument concerns the operand values in the model.
+For instance, the input supplying an erased metadata read must
+represent the actual slice length for the conclusion to apply to
+the Rust access.
+
+### Resource limits and remaining assumptions
+
+`Native.Checked.any_return` gives one exceptional event covering all
 finite accepting executions with the same effective local calculations,
-table jobs and submission selector. It covers all register initializations,
-return functions, transform caches, fallbacks and unused callback lists.
+table jobs and submission selector. The same event covers both the
+checked and annotated returns.
 Outside that event the statement is in range, the key has the required
 dimensions and the proof header is bound. The typed correctness
 conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Release.concrete` gives the bound as a function of both query
-budgets. `Native.Release.pq128` bounds the event of an incorrect,
+`Native.Checked.concrete` gives the bound as a function of both query
+budgets. `Native.Checked.pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The block interface is `Native.Release.Accepted`. It requires
-a successful extracted constructor and a finite call tree using the
-installed procedures. For an unwritten result, the selected local
-computation must produce a value. The theorem derives all the local
-frame obligations from that execution. A projected compiler assertion
-keeps its success target and permits a normal step to that target.
-The projection still uses
-`Native.Direct.Code.run` for the erased words, free operands and
-table calculations at the required positions. It uses
+The checked interface requires a successful extracted constructor and
+a finite call tree using the installed procedures. For an unwritten
+result, the selected local computation must produce a value.
+The projection still uses `Native.Checked.Code.run` for erased
+words, free operands and table calculations at the required positions.
+It uses
 `Native.Ordinary.Arithmetic` for the contracts of silent external calls
 and models a linearization of Rayon callbacks.
 Applying the result to an arbitrary return of a compiled verifier requires
@@ -713,12 +769,15 @@ expansion, the project's Lean container and Lake dependencies.
 python3 scripts/test-hayate-foreign.py
 python3 scripts/test-hayate-dispatch.py
 python3 scripts/test-hayate-support.py
+python3 scripts/test-hayate-assertions.py
+python3 scripts/test-hayate-words.py
+python3 scripts/test-hayate-indexing.py
 python3 scripts/check-hayate-source.py
 python3 scripts/check-hayate-kernels.py
 ```
 
-The first three commands test signatures, dispatch, result tags and
-higher-order helper discovery on small inputs.
+The first six commands test signatures, dispatch, result tags, helper
+discovery, compiler checks, word operations and indexing on small inputs.
 The two source checks compare generated data with the checked-in
 sources, build the required Lean targets and report the checked
 theorems and their axiom dependencies. The kernel script prepares
