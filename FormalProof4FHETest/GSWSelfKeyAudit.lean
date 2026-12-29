@@ -3258,6 +3258,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeSupport
 import FormalProof4FHE.LWE.GSWOneCircularStableChargeMoment
 import FormalProof4FHE.LWE.GSWOneCircularStableChargeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularStableRecordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23723,6 +23724,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.rare_nonneg
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.moment
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableRecords.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableRecords.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableRecords.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableRecords.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableRecords.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableRecords.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableRecords.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

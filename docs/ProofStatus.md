@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A constant threshold for stable tests on stored keys](GSWOneCircular.md#a-constant-threshold-for-stable-tests-on-stored-keys)
+uses the uniform law alone to bound the
+frequency of exceptional records.
+
 [Stable records with a uniform moment bound](GSWOneCircular.md#stable-records-with-a-uniform-moment-bound)
 bounds a mixed difference using the constant
 reader and uniform moments.

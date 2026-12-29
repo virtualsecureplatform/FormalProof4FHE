@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A constant threshold for stable tests on stored keys](#a-constant-threshold-for-stable-tests-on-stored-keys)
+uses any fixed mean cost threshold strictly
+below one half.
+
 [Stable records with a uniform moment bound](#stable-records-with-a-uniform-moment-bound)
 charges the real input by a moment of the
 direction costs under uniform inputs alone.
@@ -21490,6 +21494,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A constant threshold for stable tests on stored keys
+
+[StableRecords.secure](../FormalProof4FHE/LWE/GSWOneCircularStableRecordsSecurity.lean)
+applies the stable record estimate under
+OuterLWE.Secure FreeSet.index FreeSet.aux.
+For each m-element set A of secret positions use
+the positive high response shift of SparseSigns
+with m = FreeSet.amount k. A polynomial circuit
+for each fixed A supplies a cost between zero and
+one. The circuits can be chosen separately, with
+the same polynomial size bound. No circuit sees
+the hidden set as part of the actual game.
+
+For any input and its translate by A, require
+unit cost for A at both ends or agreement of both
+the acceptance probability and all costs. Suppose
+that on a uniform raw input the mean cost over A
+exceeds some fixed p < 1/2 only with negligible
+probability. Then the real versus zero comparison
+holds with IntervalCover.noise and the same-key
+public rows for this reader.
+
+For any target exponent a, take c with (2p)^c ≤ 1/2
+and use c(a+3)(1+floor(log₂(k+1))) differences.
+The geometric term is at most (k+1)^(−a−1).
+The factor on the LWE and exceptional errors is
+polynomial for each fixed a. This proof still
+requires a stable record with a small enough
+uniform mean.
 
 ### Stable records with a uniform moment bound
 
