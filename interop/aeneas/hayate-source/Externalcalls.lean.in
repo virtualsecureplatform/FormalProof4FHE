@@ -1,0 +1,159 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+
+open RustMachine.Sequential.Computation (unit issue stop bound issued stopped)
+open HayateFlow (identity)
+open HayateRustOpening (challenge)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustSource.Messages (Tag format)
+variable {l buf ctx : Slice U8} {k : Usize} {fs : List Token}
+    {g : Unit} {result : V α}
+variable {dst : C α} {tag : Tag} {ns : List Nat} {xs : List U128}
+
+open Borrowed (Memory Edit)
+open Shake (Engine)
+open HayateOracleSetup (hash)
+open stream (profileBytes)
+
+variable {mem mem' : Memory} {slot : Option (Nat × Nat)} {j t : Nat} {engine : Engine}
+/-- Dispatch after resolving the monomorphized target. Synchronous
+arithmetic calls use the extracted kernel relation at the returned
+operands. They have no transcript or hash access. -/
+def methodCall (id : Block) (name : String) (c : C α) : Computation T (C α) Unit :=
+  if name = build then
+    if c.arg 0 = dig (profileBytes id) then createCall c else stop
+  else if name = RustMachine.append then messageCall c
+  else if name = challenge then sampleCall c
+  else if name = RustMachine.vector then valuesCall c
+  else if name = RustMachine.bytes then bufferCall c
+  else if name = RustMachine.fork then extensionCall c
+  else if name = RustMachine.finish then releaseCall c
+  else if name = observer then unit (output c (.flag true)) ()
+  else (unit c ()).restrict (fun w _ _ _ _ => Frames.emitted w id name c [])
+
+theorem methodReport (h : (methodCall id name c).run w u = some (dst,g,v)) :
+    Reported w id name c dst u v := by
+  unfold methodCall at h
+  split at h
+  · subst name
+    split at h
+    · rename_i profile; exact createReport profile h
+    exact False.elim (stopped h)
+  split at h
+  · subst name;exact messageReport h
+  split at h
+  · subst name;exact sampleReport h
+  split at h
+  · subst name;exact valuesReport h
+  split at h
+  · subst name;exact bufferReport h
+  split at h
+  · subst name;exact extensionReport h
+  split at h
+  · subst name;exact releaseReport id h
+  split at h
+  · subst name
+    obtain ⟨rfl,_,rfl⟩ := Computation.returned h
+    exact observeReport _ _ _ _
+  obtain ⟨given,pure⟩ := Computation.restricted.mp h
+  obtain ⟨rfl,_,rfl⟩ := Computation.returned given
+  exact ⟨rfl,rfl,[],(List.append_nil _).symm,pure⟩
+def operation (id : Block) (slot : Option (Nat × Nat)) (name : String)
+    (c : C α) (mem : Memory) : Computation T (C α × Memory) Unit :=
+  match slot with
+  | some (j,t) => hashCall name c mem j t
+  | none =>
+    if name ≠ newHash ∧ name ≠ updateHash ∧ name ≠ resetHash then
+      (methodCall id name c).bind fun ret => unit (ret,mem) ()
+    else stop
+
+def external (id : Block) (slot : Option (Nat × Nat)) (name : String)
+    (c : C α) (mem : Memory) : Computation T (C α × Memory) Unit :=
+  (operation id slot name c mem).restrict fun w u d _ v =>
+    Instrument.foreign w name d.1 u v
+
+structure External (w : World) (id : Block) (slot : Option (Nat × Nat))
+    (name : String) (dst : C α) (mem mem' : Memory) (u v : Point T) : Prop where
+  trace : ∃ ts, v.events = u.events ++ ts ∧ Edit w id dst slot name mem ts mem'
+  movement : Reads w u v
+  ordinary : Instrument.foreign w name dst u v
+
+theorem called (h : (external id slot name c mem).run w u = some ((dst,mem'),g,v)) :
+    dst.arg = c.arg ∧ dst.info = c.info ∧ External w id slot name dst mem mem' u v := by
+  have read := (external id slot name c mem).reads h
+  obtain ⟨run,pure⟩ := Computation.restricted.mp h
+  unfold operation at run
+  split at run
+  · obtain ⟨args,info,seen⟩ := hashReport id run
+    exact ⟨args,info,seen,read,pure⟩
+  split at run
+  · rename_i other
+    obtain ⟨_,_,_,invoked,ret⟩ := bound run
+    cases ret
+    obtain ⟨args,info,ts,seen,facts⟩ := methodReport invoked
+    exact ⟨args,info,⟨ts,seen,.other other facts⟩,read,pure⟩
+  · exact False.elim (stopped run)
+end Sequential
+
+#print axioms Sequential.methodReport
+#print axioms Sequential.called
+end
+end RustMachine

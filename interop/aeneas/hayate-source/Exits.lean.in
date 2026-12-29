@@ -1,0 +1,163 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+open HayateRustRegisterView (Views)
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustValueReads (result)
+open HayateRustInstructions (tags)
+variable {worker : Option SiteRef} {how : Poll} {j k d : Nat} {op : Instruction}
+open Interaction (Answer)
+open HayateRustFrozen (assign initial)
+open HayateRustValueReads (direct)
+open HayateRustJumps (Jump)
+variable {bb : BasicBlock} {ops : List Instruction} {pc : Nat}
+variable {host : Host α} {s t : Locals α} {step : Update α}
+    {A B : Type} {value : B} {us : List (V α)}
+open HayateRustLeave (select selected)
+variable {exitOp : Terminator}
+def go (s : Locals α) (pc : Nat) : Process α T (Nat × Locals α) :=
+  unit ((pc,s),[]) []
+
+def jump (sub : Child α T) (id : Block) (i : Nat) (a : C α) (s : Locals α)
+    (free : C α) : Terminator → Process α T (Nat × Locals α)
+  | .abort => stop
+  | .ret _ => if (methods i).checked = true → verdict i s 0 = 0 then go s 0 else stop
+  | .jump j | .drop j | .assertOk j | .invoke _ _ j => go s (j+1)
+  | .bool d yes no hook =>
+    if verdict i s d = 0 then
+      match hook with
+      | none => go s (no+1)
+      | some ref =>
+        (enter sub id i a s.bank ref free s.memory).transform
+          (fun (val,m,vs) => ((no+1,{s with memory := m,returns := s.returns ++ [val]}),vs))
+          (fun u _ c v => logEntry ref c u v)
+    else go s (yes+1)
+  | .switchInt d table other => go s ((select (verdict i s d) table).getD other + 1)
+
+def Jumped (w : World) (id : Block) (depth i : Nat) (a : C α) (s : Locals α)
+    (term : Terminator) (pc : Nat) (t : Locals α) (vs : List (V α))
+    (u : Point T) (xs : FrameLog α T) (v : Point T) :=
+  Jump (methods i).checked (verdict i s) term xs pc ∧
+    Executed w id depth i a s.bank s.memory t.memory vs u xs v ∧
+    t.reg = s.reg ∧ t.bank = s.bank
+theorem jumped {free : C α} (nested : Realizes w id depth sub)
+    (h : (jump sub id i a s free exitOp).run w u = some (((pc,t),vs),xs,v)) :
+    Jumped w id depth i a s exitOp pc t vs u xs v := by
+  cases exitOp <;> simp only [jump.eq_def] at h
+  · exact False.elim (stopped h)
+  · split at h
+    · rename_i pass
+      cases h; exact ⟨.ret _ pass,.none,rfl,rfl⟩
+    exact False.elim (stopped h)
+  · cases h; exact ⟨.jump _,.none,rfl,rfl⟩
+  · cases h; exact ⟨.drop _,.none,rfl,rfl⟩
+  · cases h; exact ⟨.assertOk _,.none,rfl,rfl⟩
+  · cases h; exact ⟨.invoke _ _ _,.none,rfl,rfl⟩
+  · rename_i d yes no hook
+    split at h
+    · rename_i zero
+      cases hook with
+      | none =>
+        cases h
+        exact ⟨.no d yes no none ⟨free,u,u⟩ zero,.none,rfl,rfl⟩
+      | some ref =>
+        obtain ⟨⟨_,_,_⟩,dst,call,eq,eq'⟩ := Sequential.Computation.transformed.mp h
+        cases eq;cases eq'
+        exact ⟨.no d yes no (some ref) (⟨dst,u,v⟩ : Span (Item α) (Point T)) zero,(entered nested call).2,rfl,rfl⟩
+    · rename_i ne
+      cases h; exact ⟨.yes _ _ _ _ ne,.none,rfl,rfl⟩
+  · rename_i d table fallback
+    have choice := HayateRustLeave.selected (verdict i s d) table
+    cases e : HayateRustLeave.select (verdict i s d) table <;> rw [e] at h choice <;> cases h
+    · exact ⟨.fallback _ _ _ choice,.none,rfl,rfl⟩
+    · exact ⟨.found _ _ _ _ choice,.none,rfl,rfl⟩
+def leave (sub : Child α T) (host : Host α) (id : Block) (i : Nat)
+    (a : C α) (bb : BasicBlock) (s : Locals α) : Process α T (Nat × Locals α) :=
+  usingPast fun history =>
+    let free := (host.localData i a bb.number bb.instructions.length s history).free []
+    (jump sub id i a s free bb.endOp).restrict fun _ _ _ xs _ =>
+      HayateRustComparators.exit Operators.apply (methods i) xs (verdict i s) bb.endOp
+
+theorem left (nested : Realizes w id depth sub)
+    (h : (leave sub host id i a bb s).run w u = some (((pc,t),vs),xs,v)) :
+    Jumped w id depth i a s bb.endOp pc t vs u xs v ∧
+    HayateRustComparators.exit Operators.apply (methods i) xs (verdict i s) bb.endOp := by
+  dsimp only [leave,usingPast] at h
+  obtain ⟨e,ok⟩ := Sequential.Computation.restricted.mp h
+  exact ⟨jumped nested e,ok⟩
+end Runtime
+
+#print axioms Runtime.jumped
+#print axioms Runtime.left
+end
+end RustMachine

@@ -1,0 +1,196 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+open HayateRustRegisterView (Views)
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustValueReads (result)
+open HayateRustInstructions (tags)
+variable {worker : Option SiteRef} {how : Poll} {j k d : Nat} {op : Instruction}
+open Interaction (Answer)
+open HayateRustFrozen (assign initial)
+open HayateRustValueReads (direct)
+open HayateRustJumps (Jump)
+variable {bb : BasicBlock} {ops : List Instruction} {pc : Nat}
+variable {host : Host α} {s t : Locals α} {step : Update α}
+    {A B : Type} {value : B} {us : List (V α)}
+variable {G H : Type} {fuel fuel' depth' : Nat} {other : Child α T}
+    {advice : LocalData α} {free : C α} {batch : List (C α)}
+variable {term : Terminator}
+theorem ExtendsCalls.poll (h : ExtendsCalls sub other) :
+    Extends (Runtime.poll sub id i j k a r bank mem advice ref d how worker)
+      (Runtime.poll other id i j k a r bank mem advice ref d how worker) := by
+  unfold Runtime.poll
+  apply Extends.transform
+  apply Extends.seq h.jobs
+  rintro ⟨os,m,ws⟩
+  apply Extends.transform
+  apply Extends.seq h.enter
+  exact fun _ => .refl
+
+theorem ExtendsCalls.perform (h : ExtendsCalls sub other) :
+    Extends (Runtime.perform sub id i j k a r bank mem advice op)
+      (Runtime.perform other id i j k a r bank mem advice op) := by
+  cases op <;> rw [Runtime.perform,Runtime.perform]
+  · exact .refl
+  · exact .refl
+  · exact h.enter.transform
+  exact h.poll
+
+theorem ExtendsCalls.instruction (h : ExtendsCalls sub other) :
+    Extends (Runtime.instruction sub host id i j k a s op)
+      (Runtime.instruction other host id i j k a s op) := by
+  unfold Runtime.instruction
+  exact .past (fun _ => h.perform.transform.restrict)
+
+theorem ExtendsCalls.block (h : ExtendsCalls sub other) :
+    Extends (Runtime.block sub host id i a bb k ops s)
+      (Runtime.block other host id i a bb k ops s) := by
+  induction ops generalizing k s with
+  | nil => exact .refl
+  | cons op rest ih =>
+    rw [Runtime.block,Runtime.block]
+    exact h.instruction.thenRun (fun _ => ih)
+
+theorem ExtendsCalls.jump (h : ExtendsCalls sub other) :
+    Extends (Runtime.jump sub id i a s free term) (Runtime.jump other id i a s free term) := by
+  cases term <;> simp only [Runtime.jump.eq_def] <;> try exact .refl
+  rename_i d yes no hook
+  split
+  · cases hook with
+    | none => exact .refl
+    | some ref => exact h.enter.transform
+  exact .refl
+
+theorem ExtendsCalls.leave (h : ExtendsCalls sub other) :
+    Extends (Runtime.leave sub host id i a bb s) (Runtime.leave other host id i a bb s) := by
+  unfold Runtime.leave
+  exact .past (fun _ => h.jump.restrict)
+theorem ExtendsCalls.blocks (h : ExtendsCalls sub other) (more : fuel ≤ fuel') :
+    Extends (Runtime.blocks sub host id i a fuel pc s)
+      (Runtime.blocks other host id i a fuel' pc s) := by
+  induction fuel generalizing fuel' pc s with
+  | zero =>
+    rw [Runtime.blocks]
+    split
+    · subst pc; cases fuel' <;> rw [Runtime.blocks,ite_eq_left rfl] <;> exact .refl
+    exact .stop
+  | succ fuel ih =>
+    cases fuel' with
+    | zero => cases more
+    | succ fuel' =>
+      rw [Runtime.blocks,Runtime.blocks]
+      split
+      · exact .refl
+      split
+      · exact .refl
+      apply Extends.thenRun h.block
+      intro m
+      apply Extends.thenRun h.leave
+      rintro ⟨_,_⟩
+      exact ih (Nat.le_of_succ_le_succ more)
+
+theorem ExtendsCalls.frame (h : ExtendsCalls sub other) (more : fuel ≤ fuel') :
+    ExtendsCalls (Runtime.frame sub host id fuel) (Runtime.frame other host id fuel') := by
+  intro i a
+  unfold Runtime.frame
+  apply Extends.past
+  intro history
+  apply Extends.transform
+  apply Extends.restrict
+  apply Extends.transform
+  apply Extends.seq (h.blocks more)
+  exact fun _ => .refl
+
+theorem monotone (host : Host α) (id : Block) (more : fuel ≤ fuel') (deeper : depth ≤ depth') :
+    ExtendsCalls (unfoldCalls (T := T) host id fuel depth) (unfoldCalls host id fuel' depth') := by
+  induction depth generalizing depth' with
+  | zero => exact fun _ _ => .stop
+  | succ d ih =>
+    cases depth' with
+    | zero => cases deeper
+    | succ d' =>
+      rw [unfoldCalls,unfoldCalls]
+      exact (ih (Nat.le_of_succ_le_succ deeper)).frame more
+end Runtime
+
+#print axioms Runtime.ExtendsCalls.poll
+#print axioms Runtime.ExtendsCalls.perform
+#print axioms Runtime.ExtendsCalls.instruction
+#print axioms Runtime.ExtendsCalls.block
+#print axioms Runtime.ExtendsCalls.jump
+#print axioms Runtime.ExtendsCalls.leave
+#print axioms Runtime.ExtendsCalls.blocks
+#print axioms Runtime.ExtendsCalls.frame
+#print axioms Runtime.monotone
+end
+end RustMachine

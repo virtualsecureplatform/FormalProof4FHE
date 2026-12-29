@@ -1,0 +1,167 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+
+open RustMachine.Sequential.Computation (unit issue stop bound issued stopped)
+open HayateFlow (identity)
+open HayateRustOpening (challenge)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustSource.Messages (Tag format)
+variable {l buf ctx : Slice U8} {k : Usize} {fs : List Token}
+    {g : Unit} {result : V α}
+variable {dst : C α} {tag : Tag} {ns : List Nat} {xs : List U128}
+
+open HayateRustSource.Messages (tags)
+def messageCall (c : C α) : Computation T (C α) Unit :=
+  match abiSlice (c.arg 1) with
+  | none => stop
+  | some l =>
+    match HayateRustSource.Messages.tags.find? (fun tag => decide (data l = utf8 tag.label)) with
+    | none => stop
+    | some tag =>
+      if (format Messages.lang tag).accepts (c.arg 2) then sendCall c tag l else stop
+
+theorem messageReport (h : (messageCall c).run w u = some (dst,g,v)) :
+    Reported w id RustMachine.append c dst u v := by
+  unfold messageCall at h
+  split at h
+  · exact False.elim (stopped h)
+  rename_i l label
+  split at h
+  · exact False.elim (stopped h)
+  rename_i tag hit
+  split at h
+  · rename_i typed
+    have found := List.find?_some hit
+    exact sendReport (tag := tag) (abi_read label) (of_decide_eq_true found) typed h
+  exact False.elim (stopped h)
+
+def sampleCall (c : C α) : Computation T (C α) Unit :=
+  match abiSlice (c.arg 1) with
+  | none => stop
+  | some l => scalarCall c l
+
+def count (v : V α) : Option Usize :=
+  if h : ∃ n : Usize, v = .word n.val then some h.choose else none
+
+theorem counted (h : count result = some k) : result = .word k.val := by
+  unfold count at h
+  split at h
+  · rename_i yes
+    cases h; exact yes.choose_spec
+  · cases h
+
+def valuesCall (c : C α) : Computation T (C α) Unit :=
+  match abiSlice (c.arg 1),count (c.arg 2) with
+  | some l,some k => vectorCall c l k
+  | _,_ => stop
+
+def extensionCall (c : C α) : Computation T (C α) Unit :=
+  match abiSlice (c.arg 1),abiSlice (c.arg 2) with
+  | some l,some ctx => borrowCall c l ctx
+  | _,_ => stop
+
+/-- The destination is overwritten by the reader. Its length selects
+the Rust request. -/
+def bufferCall (c : C α) : Computation T (C α) Unit :=
+  match abiSlice (c.arg 1),slice (List.replicate (c.arg 2).len 0) with
+  | some l,some b => bytesCall c l b
+  | _,_ => stop
+theorem sampleReport (h : (sampleCall c).run w u = some (dst,g,v)) :
+    Reported w id challenge c dst u v := by
+  unfold sampleCall at h
+  split at h
+  · exact False.elim (stopped h)
+  · rename_i _ label; exact scalarReport (abi_read label) h
+
+theorem valuesReport (h : (valuesCall c).run w u = some (dst,g,v)) :
+    Reported w id RustMachine.vector c dst u v := by
+  unfold valuesCall at h
+  split at h
+  · rename_i _ _ label k; exact vectorReport (abi_read label) (counted k) h
+  · exact False.elim (stopped h)
+
+theorem extensionReport (h : (extensionCall c).run w u = some (dst,g,v)) :
+    Reported w id RustMachine.fork c dst u v := by
+  unfold extensionCall at h
+  split at h
+  · rename_i _ _ label ctx; exact borrowReport (abi_read label) (abi_read ctx) h
+  · exact False.elim (stopped h)
+
+theorem bufferReport (h : (bufferCall c).run w u = some (dst,g,v)) :
+    Reported w id RustMachine.bytes c dst u v := by
+  unfold bufferCall at h
+  split at h
+  · rename_i _ b label len
+    have count : (c.arg 2).len = b.val.length := by
+      simpa only [data,List.length_map,List.length_replicate] using
+        congrArg List.length (sliced len).symm
+    exact bytesReport (abi_read label) count h
+  · exact False.elim (stopped h)
+end Sequential
+
+#print axioms Sequential.messageReport
+#print axioms Sequential.counted
+#print axioms Sequential.sampleReport
+#print axioms Sequential.valuesReport
+#print axioms Sequential.extensionReport
+#print axioms Sequential.bufferReport
+end
+end RustMachine

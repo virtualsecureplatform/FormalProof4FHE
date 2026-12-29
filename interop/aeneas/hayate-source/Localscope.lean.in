@@ -1,0 +1,186 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+open HayateRustRegisterView (Views)
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustValueReads (result)
+open HayateRustInstructions (tags)
+variable {worker : Option SiteRef} {how : Poll} {j k d : Nat} {op : Instruction}
+open Interaction (Answer)
+open HayateRustFrozen (assign initial)
+open HayateRustValueReads (direct)
+open HayateRustJumps (Jump)
+abbrev BasicBlock := HayateRustMir.Block
+variable {bb : BasicBlock} {ops : List Instruction} {pc : Nat}
+/-- A hidden checkpoint is consumed by the wrapper. Its contents do
+not belong to the ordinary Rust caller's observations. -/
+def visible : Interaction.Action × Answer → Answer
+  | (.snapshot _,_) | (.parent _,_) => .done
+  | (_,out) => out
+
+def past (x : Point T) := x.loc.2.map visible
+
+def usingPast {A G : Type} (f : List Answer → Task T A G) : Task T A G where
+  run w u := (f (past u)).run w u
+  reads := fun h => Sequential.Computation.reads _ h
+  consistent := by
+    intro w w' u u' _ _ _ _ _ _ same left right
+    have eq : past u = past u' := by rw [past,past,same]
+    rw [← eq] at right
+    exact (f _).consistent same left right
+
+/-- Ordinary data in the current stack frame. There is no access to a
+reader state, the oracle world, or the private execution record. -/
+structure Locals (α : Type) where
+  reg : Register
+  bank : Bank (Item α)
+  memory : Memory
+  last : V α
+  position : Nat
+  returns : List (V α)
+
+/-- Deterministic semantics for the local computations erased by the
+ULLBC projection. The inputs to an unobserved computation are the
+current frame and already returned answers. -/
+structure Host (α : Type) where
+  initialTags : Nat → C α → List Answer → Register
+  localData : Nat → C α → Nat → Nat → Locals α → List Answer → LocalData α
+  fallback : Nat → C α → Locals α → List Answer → V α
+
+def Locals.start (host : Host α) (i : Nat) (a : C α) (seen : List Answer) : Locals α :=
+  ⟨host.initialTags i a seen,initial (HayateRustSource.registers i) a,fun _ => none,
+    .fields [],0,[]⟩
+
+def Locals.fresh (s : Locals α) := {s with last := .fields []}
+
+def applied (prev v : V α) : Instruction → V α
+  | .put .. => prev
+  | _ => v
+
+def Locals.update (s : Locals α) (i j k : Nat) (a : C α) (op : Instruction)
+    (step : Update α) : Locals α :=
+  ⟨step.reg,assign env a op (assignment i j k) s.bank (applied s.last step.payload op),
+    step.memory,step.payload,s.position + 1,s.returns ++ step.values⟩
+
+def verdict (i : Nat) (s : Locals α) :=
+  HayateRustInstructions.tags (views i) s.bank s.reg
+
+variable {host : Host α} {s t : Locals α} {step : Update α}
+
+theorem bank_updated (ok : actual w id depth i j k a s.bank s.reg s.memory op u step xs v)
+    (args : HayateRustIsolation.Matches i a c) :
+    (s.update i j k a op step).bank =
+      assign env c op (assignment i j k) s.bank (HayateRustValueReads.direct s.last xs op) := by
+  have ret : applied s.last step.payload op = HayateRustValueReads.direct s.last xs op := by
+    rw [← ok.2.1]
+    cases op <;> rfl
+  simp only [Locals.update,ret]
+  exact HayateRustIsolation.updated args j k
+/-- Comparisons are checked on the computed result and arguments of
+this instruction. A local cannot set an arbitrary outgoing tag when
+its value is tracked by the projection. -/
+def instruction (sub : Child α T) (host : Host α) (id : Block)
+    (i j k : Nat) (a : C α) (s : Locals α) (op : Instruction) :
+    Task T (Locals α × List (V α)) (FrameLog α T) :=
+  usingPast fun seen =>
+    ((perform sub id i j k a s.reg s.bank s.memory (host.localData i a j k s seen) op).transform
+      (fun step => (s.update i j k a op step,step.writes))
+      (fun _ _ log _ => log)).restrict fun _ _ endAt xs _ =>
+      HayateRustComparators.instruction Operators.apply (methods i) xs (verdict i endAt.1) op
+
+structure InstructionAt (w : World) (id : Block) (depth i j k : Nat) (a : C α)
+    (s : Locals α) (op : Instruction) (t : Locals α) (ws : List (V α)) (u : Point T)
+    (xs : FrameLog α T) (v : Point T) : Prop where
+  calls : Executed w id depth i a s.bank s.memory t.memory ws u xs v
+  checks : HayateRustComparators.instruction Operators.apply (methods i) xs (verdict i t) op
+  last : t.last = result xs
+  computed : ∀ c, HayateRustIsolation.Matches i a c →
+    Advance (views i) env c s.bank (assignment i j k) (producer i j k) s.reg op xs t.reg ∧
+      t.bank = assign env c op (assignment i j k) s.bank (HayateRustValueReads.direct s.last xs op)
+
+theorem at_instruction (nested : Realizes w id depth sub)
+    (h : (instruction sub host id i j k a s op).run w u = some ((t,vs),xs,v)) :
+    InstructionAt w id depth i j k a s op t vs u xs v := by
+  unfold instruction at h
+  dsimp only [usingPast] at h
+  obtain ⟨old,check⟩ := Sequential.Computation.restricted.mp h
+  obtain ⟨step,log,run,eq,same⟩ := Sequential.Computation.transformed.mp old
+  cases eq;cases same
+  have ok := performed nested run
+  exact ⟨ok.1,check,ok.2.1.symm,fun c args => ⟨ok.2.2 c args,bank_updated ok args⟩⟩
+end Runtime
+
+#print axioms Runtime.bank_updated
+#print axioms Runtime.at_instruction
+end
+end RustMachine

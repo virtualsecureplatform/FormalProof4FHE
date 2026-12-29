@@ -1,0 +1,139 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+    {r₁ : A} {g₁ : G} {r₂ : B} {g₂ : H}
+namespace Computation
+variable {f : Computation T A G} {k : A → Computation T B H}
+  {test : World → Point T → A → G → Point T → Prop}
+  {note : Point T → A → G → Point T → H} {send : A → B}
+/-- A semantic constraint may rule out a return. It cannot furnish
+information to a continuation or alter a returned value. -/
+def restrict (f : Computation T A G) (test : World → Point T → A → G → Point T → Prop) :
+    Computation T A G where
+  run w u := (f.run w u).filter (fun (r,g,v) => decide (test w u r g v))
+  reads := by
+    intro _ _ _ _ _ h
+    exact f.reads (Option.filter_eq_some_iff.mp h).1
+  consistent := by
+    intro _ _ _ _ _ _ _ _ _ _ e h k
+    exact f.consistent e (Option.filter_eq_some_iff.mp h).1 (Option.filter_eq_some_iff.mp k).1
+
+theorem restricted :
+    (f.restrict test).run w u = some (r₁,g₁,v) ↔
+    f.run w u = some (r₁,g₁,v) ∧ test w u r₁ g₁ v := by
+  exact Option.filter_eq_some_iff.trans (and_congr_right fun _ => decide_eq_true_iff)
+
+/-- Preserve a separate proof record for the execution of each call. -/
+def transform (f : Computation T A G) (send : A → B)
+    (note : Point T → A → G → Point T → H) : Computation T B H where
+  run w u := (f.run w u).map fun (a,g,v) => (send a,note u a g v,v)
+  reads := by
+    intro _ _ _ _ _ h
+    obtain ⟨⟨_,_,_⟩,old,eq⟩ := Option.map_eq_some_iff.mp h
+    cases eq
+    exact f.reads old
+  consistent := by
+    intro _ _ _ _ _ _ _ _ _ _ e h k
+    obtain ⟨⟨_,_,_⟩,old,eq⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨⟨_,_,_⟩,other,eq'⟩ := Option.map_eq_some_iff.mp k
+    cases eq; cases eq'
+    rcases f.consistent e old other with ⟨same,rfl⟩|fork
+    · exact .inl ⟨same,rfl⟩
+    exact .inr fork
+
+theorem transformed :
+    (f.transform send note).run w u = some (r₂,g₂,v) ↔
+    ∃ a g, f.run w u = some (a,g,v) ∧ send a = r₂ ∧ note u a g v = g₂ := by
+  constructor
+  · intro h
+    obtain ⟨⟨_,_,_⟩,old,eq⟩ := Option.map_eq_some_iff.mp h
+    cases eq
+    exact ⟨_,_,old,rfl,rfl⟩
+  rintro ⟨a,g,h,rfl,rfl⟩
+  exact Option.map_eq_some_iff.mpr ⟨_,h,rfl⟩
+def bind (f : Computation T A G) (k : A → Computation T B H) : Computation T B H :=
+  (f.seq k).transform (fun x => x) (fun _ _ g _ => g.2)
+
+theorem bound (h : (f.bind k).run w u = some (r₂,g₂,z)) :
+    ∃ a g v, f.run w u = some (a,g,v) ∧ (k a).run w v = some (r₂,g₂,z) := by
+  obtain ⟨b,⟨g,j⟩,run,rfl,rfl⟩ := transformed.mp h
+  obtain ⟨a,v,h₁,h₂⟩ := sequenced run
+  exact ⟨a,g,v,h₁,h₂⟩
+
+theorem returned {a : A} {g : G} (h : (unit a g).run w u = some (r₁,g₁,v)) :
+    a = r₁ ∧ g = g₁ ∧ u = v := by cases h; exact ⟨rfl,rfl,rfl⟩
+
+theorem stopped (h : stop.run w u = some (r₁,g₁,v)) : False := by cases h
+
+theorem issued {g : Unit} (h : (issue q).run w u = some (reply,g,v)) :
+    ∃ ys d, Move w u.live q ys d reply ∧ v = after w u q ys d reply := by
+  obtain ⟨⟨_,_,_⟩,run,eq⟩ := Option.map_eq_some_iff.mp h
+  cases eq
+  exact ⟨_,_,Running.evaluated run,rfl⟩
+end Computation
+end Sequential
+
+#print axioms Sequential.Computation.restricted
+#print axioms Sequential.Computation.transformed
+#print axioms Sequential.Computation.bound
+#print axioms Sequential.Computation.returned
+#print axioms Sequential.Computation.stopped
+#print axioms Sequential.Computation.issued
+end
+end RustMachine

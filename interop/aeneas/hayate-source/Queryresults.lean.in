@@ -1,0 +1,143 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+
+open RustMachine.Sequential.Computation (unit issue stop bound issued stopped)
+open HayateFlow (identity)
+open HayateRustOpening (challenge)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustSource.Messages (Tag format)
+variable {l buf ctx : Slice U8} {k : Usize} {fs : List Token}
+    {g : Unit} {result : V α}
+variable {dst : C α} {tag : Tag} {ns : List Nat} {xs : List U128}
+
+def output (c : C α) (result : V α) : C α := {c with out := result}
+
+def Reported (w : World) (id : Block) (method : String)
+    (c dst : C α) (u v : Point T) :=
+  dst.arg = c.arg ∧ dst.info = c.info ∧
+    ∃ ts, v.events = u.events ++ ts ∧ Frames.emitted w id method dst ts
+def vectorCall (c : C α) (l : Slice U8) (k : Usize) : Computation T (C α) Unit :=
+  (writes [message (typed true),message (marker false)]).bind fun _ =>
+    (readField l k).bind fun vs => unit (output c (words vs)) ()
+
+def scalarCall (c : C α) (l : Slice U8) : Computation T (C α) Unit :=
+  (writes (message (typed false) :: extension)).bind fun _ =>
+    (readField l 6#usize).bind fun vs =>
+      unit (output c (RustRounds.scalar (HayateRustChannel.reply vs))) ()
+
+def bytesCall (c : C α) (l buf : Slice U8) : Computation T (C α) Unit :=
+  (readBytes l buf).bind fun vs => unit (output c (octets vs)) ()
+
+theorem vectorReport (label : c.arg 1 = octets (data l)) (size : c.arg 2 = .word k.val)
+    (h : (vectorCall c l k).run w u = some (dst,g,v)) :
+    Reported w id RustMachine.vector c dst u v := by
+  obtain ⟨⟨⟩,_,_,mark,h⟩ := bound h
+  obtain ⟨vs,_,_,read,ret⟩ := bound h
+  obtain ⟨rfl,_,rfl⟩ := Computation.returned ret
+  obtain ⟨xs,valid,rfl,seen⟩ := fieldRead read
+  rw [written mark,List.append_assoc] at seen
+  refine ⟨rfl,rfl,_,seen,?_⟩
+  obtain ⟨v,got,result⟩ := Coefficients.prime_vector Monomial.cold id id l valid
+  unfold Hooks.inspect at got
+  obtain ⟨⟨r,t⟩,actual,eq⟩ := advance got
+  obtain ⟨same,calls⟩ := Prod.mk.inj (Result.ok.inj eq)
+  change r = v at same
+  subst v
+  exact ⟨l,k,xs,r,t,label,size,actual,by rw [result];rfl,calls.symm⟩
+
+theorem scalarReport (label : c.arg 1 = octets (data l))
+    (h : (scalarCall c l).run w u = some (dst,g,v)) :
+    Reported w id challenge c dst u v := by
+  obtain ⟨⟨⟩,_,_,mark,h⟩ := bound h
+  obtain ⟨vs,_,_,read,ret⟩ := bound h
+  obtain ⟨rfl,_,rfl⟩ := Computation.returned ret
+  obtain ⟨xs,valid,rfl,seen⟩ := fieldRead read
+  rw [written mark,List.append_assoc] at seen
+  refine ⟨rfl,rfl,_,seen,?_⟩
+  have got := Coefficients.scalar Monomial.cold id id l valid
+  unfold Hooks.inspect at got
+  obtain ⟨⟨r,t⟩,actual,eq⟩ := advance got
+  obtain ⟨same,calls⟩ := Prod.mk.inj (Result.ok.inj eq)
+  change r = Coefficients.form xs at same
+  refine ⟨Monomial.cold,l,xs,r,t,label,actual,?_,calls.symm⟩
+  rw [same,Coefficients.form,wide.sextic_array]
+  rfl
+theorem bytesReport (label : c.arg 1 = octets (data l)) (len : (c.arg 2).len = buf.val.length)
+    (h : (bytesCall c l buf).run w u = some (dst,g,v)) :
+    Reported w id RustMachine.bytes c dst u v := by
+  obtain ⟨bs,_,_,read,ret⟩ := bound h
+  obtain ⟨rfl,_,rfl⟩ := Computation.returned ret
+  obtain ⟨r,rfl,seen⟩ := bytesRead read
+  refine ⟨rfl,rfl,_,seen,?_⟩
+  have got := Hooks.body (xs := Vec.new U64) id id false l buf r
+  unfold Hooks.inspect at got
+  obtain ⟨⟨t,b⟩,actual,eq⟩ := advance got
+  obtain ⟨calls,same⟩ := Prod.mk.inj (Result.ok.inj eq)
+  change b = r at same
+  subst b
+  exact ⟨l,buf,r,r,false,t,label,len,actual,rfl,calls.symm⟩
+end Sequential
+
+#print axioms Sequential.vectorReport
+#print axioms Sequential.scalarReport
+#print axioms Sequential.bytesReport
+end
+end RustMachine

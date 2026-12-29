@@ -1,0 +1,192 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+open HayateRustRegisterView (Views)
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustValueReads (result)
+open HayateRustInstructions (tags)
+variable {worker : Option SiteRef} {how : Poll} {j k d : Nat} {op : Instruction}
+open Interaction (Answer)
+open HayateRustFrozen (assign initial)
+open HayateRustValueReads (direct)
+open HayateRustJumps (Jump)
+variable {bb : BasicBlock} {ops : List Instruction} {pc : Nat}
+variable {host : Host α} {s t : Locals α} {step : Update α}
+    {A B : Type} {value : B} {us : List (V α)}
+variable {fuel : Nat}
+/-- Only the proof copy sees the private trails. The branch operands
+and ordinary return registers are computed before this operation. -/
+def attach (i : Nat) (a : C α) (out : V α) (x y : Point T) : C α :=
+  let recorded := if HayateRustIsolation.detached i then
+      fun j => if j = 0 then Value.atom (.trail x.trail) else a.arg j
+    else a.arg
+  let metadata := if i = quadraticSteps.id then
+      match out.get 1 with
+      | .atom (.scalar q) => Item.endState y.trail q
+      | _ => a.info
+    else if i = variablePoint.id then .trail y.trail else a.info
+  ⟨recorded,out,metadata⟩
+
+theorem attached (i : Nat) (a : C α) (out : V α) (x y : Point T) :
+    HayateRustIsolation.Matches i a (attach i a out x y) := by
+  intro j accepted
+  by_cases special : HayateRustIsolation.detached i
+  · simp only [attach,ite_eq_left special,ite_eq_right (accepted special)]
+  simp only [attach,ite_eq_right special]
+
+theorem ordinary (nonprivate : ¬ HayateRustIsolation.detached i) :
+    attach i a a.out u v = a := by
+  simp only [attach,ite_eq_right nonprivate,
+    ite_eq_right (show i ≠ quadraticSteps.id from fun e => nonprivate (.inr e)),
+    ite_eq_right (show i ≠ variablePoint.id from fun e => nonprivate (.inl e))]
+
+/-- A local audit contains the extracted semantic equations for
+the remaining arithmetic kernels and borrowed buffers. The path and
+the list of completed children are computed by `blocks`. -/
+def finish (host : Host α) (i : Nat) (a : C α) (t : Locals α) (vs : List (V α)) :
+    Task T (V α) Unit :=
+  usingPast fun seen =>
+    match HayateRustReturnValues.finish vs (host.fallback i a t seen) with
+    | some y => unit y ()
+    | none => stop
+
+def frame (sub : Child α T) (host : Host α) (id : Block) (fuel : Nat) : Child α T :=
+  fun i a => usingPast fun seen =>
+    let first := Locals.start host i a seen
+    let traced := ((blocks sub host id i a fuel 1 first).seq fun (t,ws) =>
+        finish host i a t ws).transform (fun y => y)
+      (fun u out g v => (attach i a out u v,HayateRustMir.events g.1))
+    (traced.restrict fun w u _ (c,es) v =>
+      Borrowed.Buffers i c es ∧ SourceHashes.Body w i c u v es).transform
+        (fun y => y) (fun _ _ g _ => g.1)
+theorem frame_returns (nested : Realizes w id depth sub) :
+    Realizes w id (depth+1) (frame sub host id fuel) := by
+  intro i a u out c v ok
+  dsimp only [frame,usingPast] at ok
+  obtain ⟨_,⟨d,es⟩,good,rfl,rfl⟩ := Sequential.Computation.transformed.mp ok
+  obtain ⟨trace,buffers,body⟩ := Sequential.Computation.restricted.mp good
+  obtain ⟨_,⟨xs,⟨⟩⟩,whole,rfl,same⟩ := Sequential.Computation.transformed.mp trace
+  cases same
+  obtain ⟨⟨t,vs⟩,m,path,ret⟩ := Sequential.Computation.sequenced whole
+  dsimp only [finish,usingPast] at ret
+  split at ret
+  · rename_i result returned
+    obtain ⟨rfl,_,rfl⟩ := Sequential.Computation.returned ret
+    have proof := routed nested path
+    have args := attached i a result u m
+    have fit : Fits (attach i a result u m) vs := HayateRustReturnValues.finished returned
+    have real := proof.control _ args fit
+    dsimp only [Locals.start] at real
+    rw [HayateRustIsolation.initial_values args] at real
+    refine ⟨args,rfl,trivial,_,xs,real,?_,buffers,body⟩
+    exact ⟨⟨t.memory,proof.effects.localState⟩,proof.effects.external⟩
+  exact False.elim (stopped ret)
+def unfoldCalls (host : Host α) (id : Block) (fuel : Nat) : Nat → Child α T
+  | 0 => fun _ _ => stop
+  | d+1 => frame (unfoldCalls host id fuel d) host id fuel
+
+theorem realized (host : Host α) (id : Block) (fuel depth : Nat) (w : World) :
+    Realizes w id depth (unfoldCalls (T := T) host id fuel depth) := by
+  induction depth with
+  | zero =>
+    intro i a u out c v h
+    exact False.elim (stopped h)
+  | succ d ih =>
+    rw [unfoldCalls]
+    exact frame_returns ih
+
+theorem entered_frame (ok : (unfoldCalls host id fuel depth i a).run w u = some (val,dst,v)) :
+    HayateRustIsolation.Matches i a dst ∧ dst.out = val ∧
+    ReturnsWith ProjectedRun.raw Operators.apply env (Sequential.localEffects w id) i dst u v := by
+  obtain ⟨args,result,run⟩ := realized host id fuel depth w ok
+  exact ⟨args,result,depth+1,run⟩
+theorem returned_call (h : (unfoldCalls host id fuel depth i a).run w u = some (val,dst,v)) :
+    dst = attach i a val u v := by
+  cases depth with
+  | zero => exact False.elim (stopped h)
+  | succ depth =>
+    dsimp only [unfoldCalls,frame,usingPast] at h
+    obtain ⟨_,⟨d,es⟩,good,rfl,rfl⟩ := Sequential.Computation.transformed.mp h
+    obtain ⟨trace,_⟩ := Sequential.Computation.restricted.mp good
+    obtain ⟨_,_,_,rfl,same⟩ := Sequential.Computation.transformed.mp trace
+    exact (Prod.mk.inj same).1.symm
+end Runtime
+
+#print axioms Runtime.attached
+#print axioms Runtime.ordinary
+#print axioms Runtime.frame_returns
+#print axioms Runtime.realized
+#print axioms Runtime.entered_frame
+#print axioms Runtime.returned_call
+end
+end RustMachine

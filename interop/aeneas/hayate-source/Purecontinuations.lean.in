@@ -1,0 +1,138 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+    {r₁ : A} {g₁ : G} {r₂ : B} {g₂ : H}
+/-- `A` is the result returned to the continuation. `G` is used only
+in the proof and can include the instrumented execution states. -/
+structure Computation (T A G : Type) where
+  run : World → Point T → Option (A × G × Point T)
+  reads : ∀ {w u a g v}, run w u = some (a,g,v) → Reads w u v
+  consistent : ∀ {w w' u u' a a' g g' v v'}, u.loc = u'.loc →
+    run w u = some (a,g,v) → run w' u' = some (a',g',v') →
+    (v.loc = v'.loc ∧ a = a') ∨ Diverge v.loc.2 v'.loc.2
+
+namespace Computation
+
+def unit (a : A) (g : G) : Computation T A G where
+  run _ u := some (a,g,u)
+  reads := by intro _ _ _ _ _ h; cases h; exact .nil
+  consistent := by
+    intro _ _ _ _ _ _ _ _ _ _ e h k
+    cases h; cases k
+    exact .inl ⟨e,rfl⟩
+
+def stop : Computation T A G where
+  run _ _ := none
+  reads := by intro _ _ _ _ _ h; cases h
+  consistent := by intro _ _ _ _ _ _ _ _ _ _ _ h; cases h
+
+def issue (q : Action) : Computation T Answer Unit where
+  run w u := (evaluate w u.live q).map fun (ys,d,r) => (r,(),after w u q ys d r)
+  reads := by
+    intro _ _ _ _ _ h
+    obtain ⟨⟨_,_,_⟩,step,eq⟩ := Option.map_eq_some_iff.mp h
+    cases eq
+    exact .snoc .nil step
+  consistent := by
+    intro _ _ s t left right _ _ _ _ e h k
+    obtain ⟨⟨ys,d,a⟩,_,eq⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨⟨ys',d',b⟩,_,eq'⟩ := Option.map_eq_some_iff.mp k
+    cases eq; cases eq'
+    by_cases ne : left = right
+    · exact .inl ⟨by simp only [after,State.next,record,ne,e],ne⟩
+    exact .inr ⟨s.loc.2,q,left,right,[],[],ne,rfl,by simp only [after,State.next,record,e]⟩
+/-- Sequential composition. The second computation is chosen using
+only the ordinary output of the first one. -/
+def seq (f : Computation T A G) (k : A → Computation T B H) :
+    Computation T B (G × H) where
+  run w s := do
+    let (a,g,t) ← f.run w s
+    let (b,h,u) ← (k a).run w t
+    return (b,(g,h),u)
+  reads := by
+    intro _ _ _ _ _ h
+    obtain ⟨⟨_,_,_⟩,first,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨_,_,_⟩,second,h⟩ := Option.bind_eq_some_iff.mp h
+    cases h
+    exact (f.reads first).join ((k _).reads second)
+  consistent := by
+    intro _ _ s t _ _ _ _ _ _ e h j
+    obtain ⟨⟨a,_,_⟩,ha,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨_,_,_⟩,hb,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨a',_,_⟩,ja,j⟩ := Option.bind_eq_some_iff.mp j
+    obtain ⟨⟨_,_,_⟩,jb,j⟩ := Option.bind_eq_some_iff.mp j
+    cases h; cases j
+    rcases f.consistent e ha ja with ⟨same,rfl⟩|fork
+    · exact (k a).consistent same hb jb
+    exact .inr (fork.extend ((k a).reads hb).extendsLog.2 ((k a').reads jb).extendsLog.2)
+
+theorem sequenced {f : Computation T A G} {k : A → Computation T B H} {g : G × H}
+    (h : (f.seq k).run w u = some (r₂,g,z)) :
+    ∃ a v, f.run w u = some (a,g.1,v) ∧ (k a).run w v = some (r₂,g.2,z) := by
+  obtain ⟨⟨_,_,_⟩,first,h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨_,_,_⟩,second,h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  exact ⟨_,_,first,second⟩
+
+end Computation
+end Sequential
+
+#print axioms Sequential.Computation.sequenced
+end
+end RustMachine

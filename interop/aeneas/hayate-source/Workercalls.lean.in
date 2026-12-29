@@ -1,0 +1,142 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+variable {free : C α} {batch : List (C α)} {results us : List (V α)}
+    {worker : Option SiteRef}
+theorem Executed.none :
+    Executed w id depth i a bank mem mem [] u [] u :=
+  ⟨.nil _,fun _ _ _ => .done _⟩
+
+theorem Executed.join (left : Executed w id depth i a bank mem mid vs u xs v)
+    (right : Executed w id depth i a bank mid mem' us v ys z) :
+    Executed w id depth i a bank mem mem' (vs ++ us) u (xs ++ ys) z := by
+  refine ⟨left.effects.merge right.effects,?_⟩
+  intro c m h
+  exact HayateRustSupply.join (left.calls c m h.append.1) (right.calls c m h.append.2)
+
+/-- Successful callbacks run with the worker site's register arguments
+and the previous callback's exit state. -/
+def workers (sub : Child α T) (id : Block) (i : Nat) (a : C α) (bank : Bank (Item α))
+    (ref : SiteRef) :
+    List (C α) → Memory → Task T (List (V α) × Memory × List (V α)) (FrameLog α T)
+  | [],mem => unit ([],mem,[]) []
+  | free :: rest,mem =>
+    ((enter sub id i a bank ref free mem).seq fun (out,m,vs) =>
+      (workers sub id i a bank ref rest m).transform
+        (fun (os,t,ws) => (out :: os,t,vs ++ ws))
+        (fun v _ log _ => (v,log))).transform
+      (fun t => t)
+      (fun u _ (c,v,log) _ => logEntry ref c u v ++ log)
+
+theorem worked (nested : Realizes w id depth sub)
+    (h : (workers sub id i a bank ref batch mem).run w u = some ((results,mem',vs),xs,v)) :
+    (∃ calls, xs = HayateRustMir.visits ref calls) ∧
+    Executed w id depth i a bank mem mem' vs u xs v := by
+  induction batch generalizing mem u results vs xs with
+  | nil =>
+    rw [workers] at h; cases h
+    exact ⟨⟨[],rfl⟩,.none⟩
+  | cons free tail ih =>
+    rw [workers] at h
+    obtain ⟨_,⟨c,s,log⟩,whole,rfl,eq⟩ := Sequential.Computation.transformed.mp h
+    obtain ⟨⟨out,m,rs⟩,t,first,rest⟩ := Sequential.Computation.sequenced whole
+    obtain ⟨⟨os,p,ws⟩,events,run,eq₁,eq₂⟩ := Sequential.Computation.transformed.mp rest
+    cases eq₁; cases eq₂; cases eq
+    obtain ⟨⟨calls,rfl⟩,path⟩ := ih run
+    exact ⟨⟨⟨c,u,s⟩ :: calls,rfl⟩,(entered nested first).2.join path⟩
+
+def jobs (sub : Child α T) (id : Block) (i : Nat) (a : C α) (bank : Bank (Item α))
+    (worker : Option SiteRef) (args : List (C α)) (mem : Memory) :
+    Task T (List (V α) × Memory × List (V α)) (FrameLog α T) :=
+  match worker with
+  | none => unit ([],mem,[]) []
+  | some j => workers sub id i a bank j args mem
+
+theorem assigned (nested : Realizes w id depth sub)
+    (h : (jobs sub id i a bank worker batch mem).run w u = some ((results,mem',vs),xs,v)) :
+    HayateRustMir.Workers worker xs ∧ Executed w id depth i a bank mem mem' vs u xs v := by
+  cases worker with
+  | none =>
+    rw [jobs] at h;cases h
+    exact ⟨.none,.none⟩
+  | some j =>
+    obtain ⟨⟨calls,rfl⟩,h⟩ := worked nested (ref := j) (batch := batch) (bank := bank)
+      (i := i) (a := a) (mem := mem) h
+    exact ⟨.callbacks j calls,h⟩
+end Runtime
+
+#print axioms Runtime.Executed.none
+#print axioms Runtime.Executed.join
+#print axioms Runtime.worked
+#print axioms Runtime.assigned
+end
+end RustMachine

@@ -1,0 +1,184 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+
+open RustMachine.Sequential.Computation (unit issue stop bound issued stopped)
+open HayateFlow (identity)
+open HayateRustOpening (challenge)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustSource.Messages (Tag format)
+variable {l buf ctx : Slice U8} {k : Usize} {fs : List Token}
+    {g : Unit} {result : V α}
+variable {dst : C α} {tag : Tag} {ns : List Nat} {xs : List U128}
+
+open Borrowed (Memory Edit)
+open Shake (Engine)
+open HayateOracleSetup (hash)
+open stream (profileBytes)
+
+variable {mem mem' : Memory} {slot : Option (Nat × Nat)} {j t : Nat} {engine : Engine}
+/-- Decode only byte vectors and scalar lengths in the image of the ABI. -/
+def abiSlice (v : V α) : Option (Slice U8) :=
+  if h : ∃ bs : Slice U8, v = octets (data bs) then some h.choose else none
+
+theorem abi_read (h : abiSlice result = some buf) : result = octets (data buf) := by
+  unfold abiSlice at h
+  split at h
+  · rename_i yes
+    cases h; exact yes.choose_spec
+  · cases h
+
+def digest (xs : Input) : Digest := fun i => xs[i.val]?.getD 0
+
+theorem digest_read (d : Digest) : digest (List.ofFn d) = d := by
+  funext i
+  rw [digest,List.getElem?_eq_getElem (by rw [List.length_ofFn];exact i.isLt),List.getElem_ofFn]
+  rfl
+
+def resetCall (c : C α) (s : Input) : Computation T (C α) Unit :=
+  if h : ¬ HayateDomains.challenge s then
+    (issue (.hash s h .bytes)).bind fun
+      | .bytes xs => unit (output c (dig (digest xs))) ()
+      | _ => stop
+  else stop
+
+theorem resetReport (h : (resetCall c addr).run w u = some (dst,g,v)) :
+    dst = output c (dig (hash w addr)) ∧
+      v.events = u.events ++ [.hash addr (List.ofFn (hash w addr))] := by
+  unfold resetCall at h
+  split at h
+  · obtain ⟨_,_,_,step,h⟩ := bound h
+    obtain ⟨_,_,move,rfl⟩ := issued step
+    cases move with
+    | hash =>
+      obtain ⟨rfl,_,rfl⟩ := Computation.returned
+        (a := output c (dig (digest (List.ofFn (hash w addr))))) (g := ()) h
+      rw [digest_read]
+      exact ⟨rfl,rfl⟩
+  · exact False.elim (stopped h)
+/-- Mutating operations refer to the current SHAKE owner, whose
+current contents are the bytes supplied by preceding updates. -/
+def hashCall (name : String) (c : C α) (mem : Memory) (j t : Nat) :
+    Computation T (C α × Memory) Unit :=
+  if name = newHash ∧ t = 0 then
+    unit (output c (octets []),Borrowed.set mem j ⟨[]⟩) ()
+  else
+    match mem j with
+    | none => stop
+    | some e =>
+      if c.arg 0 = octets e.inner then
+        if name = updateHash then
+          match abiSlice (c.arg 1) with
+          | none => stop
+          | some b => unit (c,Borrowed.set mem j ⟨e.inner ++ data b⟩) ()
+        else if name = resetHash then
+          (resetCall c e.inner).bind fun d => unit (d,Borrowed.set mem j ⟨[]⟩) ()
+        else stop
+      else stop
+
+theorem hashReport (id : Block)
+    (h : (hashCall name c mem j t).run w u = some ((dst,mem'),g,v)) :
+    dst.arg = c.arg ∧ dst.info = c.info ∧
+    ∃ ts, v.events = u.events ++ ts ∧ Edit w id dst (some (j,t)) name mem ts mem' := by
+  unfold hashCall at h
+  split at h
+  · rename_i caseNew
+    obtain ⟨rfl,rfl⟩ := caseNew
+    cases h
+    exact ⟨rfl,rfl,[],(List.append_nil _).symm,.create (Shake.empty w) rfl⟩
+  split at h
+  · exact False.elim (stopped h)
+  rename_i e loan
+  split at h
+  · rename_i operand
+    split at h
+    · rename_i updated
+      subst name
+      split at h
+      · exact False.elim (stopped h)
+      · rename_i bs args
+        cases h
+        exact ⟨rfl,rfl,[],(List.append_nil _).symm,
+          .update loan operand (abi_read args) (Shake.update w e.inner bs)⟩
+    split at h
+    · rename_i hit
+      subst name
+      obtain ⟨_,_,_,result,h⟩ := bound h
+      obtain ⟨rfl,seen⟩ := resetReport result
+      cases h
+      have correct := Shake.reset_eq w e.inner
+      unfold Shake.reset at correct
+      obtain ⟨⟨d,r⟩,actual,eq⟩ := advance correct
+      obtain ⟨digestEq,empty⟩ := Prod.mk.inj (Result.ok.inj eq)
+      have same : r = (⟨[]⟩ : Engine) := by cases r; congr 1
+      subst r
+      change profileBytes d = _ at digestEq
+      rw [← digestEq] at seen ⊢
+      exact ⟨rfl,rfl,_,seen,.reset loan operand actual rfl⟩
+    · exact False.elim (stopped h)
+  · exact False.elim (stopped h)
+end Sequential
+
+#print axioms Sequential.abi_read
+#print axioms Sequential.digest_read
+#print axioms Sequential.resetReport
+#print axioms Sequential.hashReport
+end
+end RustMachine
