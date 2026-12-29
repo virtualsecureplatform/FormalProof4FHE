@@ -529,7 +529,7 @@ def sites : Nat → Site
   | 18 => ⟨.foreign "pcs::whir::whir_plain_total", true, false,
     [[.ret 8, .field 8 (.arg 4), .field 5 (.arg 0), .hole]]⟩
   | 19 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 4)]]⟩
   | _ => ⟨.foreign "", false, false, []⟩
 
 def plan : Plan :=

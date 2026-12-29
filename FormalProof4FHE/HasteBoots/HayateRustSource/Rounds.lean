@@ -635,7 +635,7 @@ def sites : Nat → Site
   | 20 => ⟨.foreign "pcs::whir::whir_next", true, false,
     [[.field 7 (.arg 1), .field 1 (.ret 19), .ret 9]]⟩
   | 21 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 20)]]⟩
   | _ => ⟨.foreign "", false, false, []⟩
 
 def plan : Plan :=
@@ -779,7 +779,7 @@ def sites : Nat → Site
   | 16 => ⟨.foreign "pcs::whir::whir_next", true, false,
     [[.field 7 (.arg 1), .field 1 (.ret 15), .ret 8]]⟩
   | 17 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 16)]]⟩
   | _ => ⟨.foreign "", false, false, []⟩
 
 def plan : Plan :=

@@ -42,8 +42,8 @@ end helper17
 namespace helper18
 def initialized : Nat → Nat
   | 1 => 0x6
-  | 3 => 0x76
-  | 5 => 0x76
+  | 3 => 0x7e
+  | 5 => 0x7f
   | _ => 0
 
 theorem assigned_before_use :
@@ -55,8 +55,8 @@ end helper18
 namespace helper19
 def initialized : Nat → Nat
   | 1 => 0x6
-  | 3 => 0x76
-  | 5 => 0x76
+  | 3 => 0x7e
+  | 5 => 0x7f
   | _ => 0
 
 theorem assigned_before_use :

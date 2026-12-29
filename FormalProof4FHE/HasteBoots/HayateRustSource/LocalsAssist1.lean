@@ -48,15 +48,17 @@ end helper17
 
 namespace helper18
 def definitions : Nat → Term
+  | 0 => .unary .mapErr (.reg 3)
   | 1 => .arg 0
   | 2 => .arg 1
+  | 3 => .ret 1
   | 4 => .unary .shared (.unary .deref (.reg 1))
   | 5 => .unary .shared (.unary .deref (.reg 6))
   | 6 => .unary .shared (.field 1 (.unary .deref (.reg 2)))
   | _ => .opaque
 def arguments : Nat → List Term
   | 0 => [.reg 4,.reg 5]
-  | 8 => []
+  | 8 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | _ => .opaque
@@ -69,15 +71,17 @@ end helper18
 
 namespace helper19
 def definitions : Nat → Term
+  | 0 => .unary .mapErr (.reg 3)
   | 1 => .arg 0
   | 2 => .arg 1
+  | 3 => .ret 1
   | 4 => .unary .shared (.unary .deref (.reg 1))
   | 5 => .unary .shared (.unary .deref (.reg 6))
   | 6 => .unary .shared (.field 2 (.unary .deref (.reg 2)))
   | _ => .opaque
 def arguments : Nat → List Term
   | 0 => [.reg 4,.reg 5]
-  | 8 => []
+  | 8 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | _ => .opaque

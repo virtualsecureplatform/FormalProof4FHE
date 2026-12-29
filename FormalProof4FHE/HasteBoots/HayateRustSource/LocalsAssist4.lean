@@ -95,6 +95,7 @@ end liftCube
 
 namespace hiddenCube
 def definitions : Nat → Term
+  | 0 => .ret 1
   | 1 => .arg 0
   | 2 => .arg 1
   | 3 => .field 0 (.reg 2)
@@ -109,7 +110,7 @@ def definitions : Nat → Term
   | _ => .opaque
 def arguments : Nat → List Term
   | 4 => [.reg 4,.reg 8,.reg 9]
-  | 8 => []
+  | 8 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | _ => .opaque
@@ -176,6 +177,7 @@ end helper69
 
 namespace helper70
 def definitions : Nat → Term
+  | 0 => .unary .ok (.reg 966)
   | 1 => .arg 0
   | 3 => .arg 2
   | 4 => .arg 3
@@ -394,6 +396,7 @@ def definitions : Nat → Term
   | 953 => .reg 307
   | 954 => .reg 193
   | 955 => .reg 312
+  | 966 => .reg 285
   | 995 => .bytes [72,97,115,116,101,66,111,111,116,115,32,76,105,102,116,87,72,73,82,32,109,117,108,116,105,45,114,111,111,116,32,118,51]
   | 996 => .unary .shared (.reg 995)
   | 997 => .bytes [76,105,102,116,87,72,73,82,32,98,97,116,99,104,32,68,69,69,80,32,97,108,112,104,97]
@@ -466,9 +469,9 @@ def arguments : Nat → List Term
   | 726 => [.reg 567,.opaque,.opaque]
   | 820 => [.opaque,.reg 626,.opaque]
   | 834 => [.opaque,.reg 636]
-  | 894 => []
-  | 956 => []
-  | 958 => []
+  | 894 => [.unary .result (.reg 0)]
+  | 956 => [.unary .result (.reg 0)]
+  | 958 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | 6 => .reg 14

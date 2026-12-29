@@ -148,12 +148,14 @@ def writes : Nat → Nat → Option Term
     | 2 => some (.unary .shared (.unary .deref (.reg 3))) -- _8
     | 4 => some (.field 1 (.reg 1)) -- _11
     | 5 => some (.field 5 (.field 3 (.unary .deref (.reg 11)))) -- _9
+    | 6 => some (.ret 1) -- _0
     | _ => none
   | _ => fun _ => none
 
 def registers : HayateRustAssignments.Program :=
   ⟨[1, 2],writes,arguments,observations⟩
 def proposed : File
+  | 0 => .ret 1
   | 1 => .arg 0
   | 2 => .arg 1
   | 3 => .field 0 (.arg 1)
@@ -632,6 +634,10 @@ def writes : Nat → Nat → Option Term
   | 360 => fun
     | 1 => some (.ret 35) -- _940
     | _ => none
+  | 375 => fun
+    | 2 => some (.reg 285) -- _966
+    | 3 => some (.unary .ok (.reg 966)) -- _0
+    | _ => none
   | 410 => fun
     | 7 => some (.bytes [76,105,102,116,87,72,73,82,32,86,69,73,76,32,50,48,50,54,45,52,52,56,32,98,97,116,99,104,32,116,97,105,108,32,118,49]) -- _1025
     | 9 => some (.unary .shared (.reg 1025)) -- _1026
@@ -651,6 +657,7 @@ def writes : Nat → Nat → Option Term
 def registers : HayateRustAssignments.Program :=
   ⟨[1, 3, 4, 5, 6, 7],writes,arguments,observations⟩
 def proposed : File
+  | 0 => .ret 10
   | 1 => .arg 0
   | 3 => .arg 2
   | 4 => .arg 3
@@ -869,6 +876,7 @@ def proposed : File
   | 953 => .ret 14
   | 954 => .ret 6
   | 955 => .ret 15
+  | 966 => .ret 10
   | 995 => .bytes [72,97,115,116,101,66,111,111,116,115,32,76,105,102,116,87,72,73,82,32,109,117,108,116,105,45,114,111,111,116,32,118,51]
   | 996 => .bytes [72,97,115,116,101,66,111,111,116,115,32,76,105,102,116,87,72,73,82,32,109,117,108,116,105,45,114,111,111,116,32,118,51]
   | 997 => .bytes [76,105,102,116,87,72,73,82,32,98,97,116,99,104,32,68,69,69,80,32,97,108,112,104,97]

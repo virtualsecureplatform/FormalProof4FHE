@@ -219,6 +219,7 @@ end plainDigest
 
 namespace helper88
 def definitions : Nat → Term
+  | 0 => .unary .ok (.reg 526)
   | 1 => .arg 0
   | 3 => .arg 2
   | 4 => .arg 3
@@ -341,6 +342,7 @@ def definitions : Nat → Term
   | 518 => .unary .shared (.unary .deref (.reg 519))
   | 519 => .unary .shared (.field 8 (.unary .deref (.reg 5)))
   | 520 => .field 5 (.unary .deref (.reg 1))
+  | 526 => .reg 140
   | 551 => .bytes [87,72,73,82,32,115,104,97,114,101,100,32,109,117,108,116,105,45,114,111,111,116,32,105,110,115,116,97,110,99,101,32,118,50]
   | 552 => .unary .shared (.reg 551)
   | 553 => .bytes [87,72,73,82,32,115,104,97,114,101,100,32,109,117,108,116,105,45,114,111,111,116,32,101,116,97,32,118,49]
@@ -371,9 +373,9 @@ def arguments : Nat → List Term
   | 344 => [.opaque,.opaque]
   | 358 => [.reg 473,.opaque,.opaque,.opaque,.opaque,.reg 484,.reg 488,.reg 492]
   | 444 => [.reg 514,.reg 516,.reg 520,.opaque]
-  | 522 => []
-  | 532 => []
-  | 534 => []
+  | 522 => [.unary .result (.reg 0)]
+  | 532 => [.unary .result (.reg 0)]
+  | 534 => [.unary .result (.reg 0)]
   | _ => []
 def observations : Nat → Term
   | 3 => .reg 12

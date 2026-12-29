@@ -1152,7 +1152,7 @@ def sites : Nat → Site
   | 8 => ⟨.foreign "pcs::whir::verify_batch_tail_eval", true, false,
     [[.hole, .hole, .hole, .hole, .ret 33]]⟩
   | 9 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 19)]]⟩
   | 10 => ⟨.body 133, true, false,
     [[.arg 0]]⟩
   | 11 => ⟨.body 126, true, false,
@@ -1427,7 +1427,7 @@ def sites : Nat → Site
   | 7 => ⟨.body 131, true, false,
     [[.ret 9, .hole, .hole, .hole, .hole, .field 0 (.ret 6), .field 9 (.arg 4), .hole]]⟩
   | 8 => ⟨.foreign "mir::return", false, false,
-    [[]]⟩
+    [[.result (.ret 12)]]⟩
   | 9 => ⟨.body 123, true, false,
     [[.arg 0]]⟩
   | 10 => ⟨.body 126, true, false,

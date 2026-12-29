@@ -588,13 +588,18 @@ class Operands:
             } or self.whir or self.binding or self.lookup or self.gate or self.f.key in {
                     "lookup", "stacked", "beep", "directPreflight", "stackedPreflight",
                     "knownPoint", "accBind", "relation", "hadamard", "accumulator", "monomial", "prefixMono",
-                    "knownStep", "extractStep", "rotationStep", "matrixContext"}:
+                    "knownStep", "extractStep", "rotationStep", "matrixContext",
+                    "liftChecksOutsideFold", "plainChecksOutsideFold",
+                    "liftStepOutsideFold", "plainStepOutsideFold",
+                    "helper70", "helper88", "helper102", "helper110"}:
                 disabled = self.f.key == "beep"
                 value = self.payload(disabled)
                 return [("zeroResult" if disabled else "result", value)], None
-            if self.f.key in {"plainCube", "liftCube"}:
+            if self.f.key in {"plainCube", "liftCube", "hiddenCube", "helper18", "helper19"}:
+                # The cube closures return final_cube directly. br_oracles
+                # and ks_oracles map only the error of public_oracles.
                 value = self.value(0)
-                require(value == ("ok", ("ret", 1)), self.f.key, "cube callback must forward Result")
+                require(value == ("ok", ("ret", 1)), self.f.key, "expected forwarded Result")
                 return [("result", value[1])], None
             if self.f.key in {"extensionCoin", "liftGamma", "plainGamma",
                               "plainContext", "liftContext", "matrixDigest", "plainDigest", "liftDigest"}:
