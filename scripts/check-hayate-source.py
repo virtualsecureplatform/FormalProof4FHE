@@ -303,7 +303,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCapture",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCallExamples",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcExecute",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPublic"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPublic",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcDispatch",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcResume",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReborrow",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForward"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
