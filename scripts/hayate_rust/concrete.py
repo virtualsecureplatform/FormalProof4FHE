@@ -7,7 +7,7 @@ same printed path. Resolve regular calls by their ULLBC definition IDs.
 from collections import defaultdict
 from pathlib import Path
 
-from . import assignments, dispatch, foreign, initialized, literals, loans, messages, mir, proofs, return_types, support, switches, tag_reads, values as registers
+from . import assertions, assignments, dispatch, foreign, initialized, literals, loans, messages, mir, proofs, return_types, support, switches, tag_reads, values as registers
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
@@ -178,6 +178,7 @@ def concrete(c, rust):
     instances = {key: c.functions[i] for i, key in keys.items()}
     modules, targets = mir.Modules(), defaultdict(set)
     modules.tag_reads = {}
+    modules.assertions = {}
     modules.proofs = proofs.generate(c, instances)
     modules.returns = {k: return_types.shape(c, k, f) for k, f in instances.items()}
     regular_names = {path(item) for item in instances.values()}
@@ -248,6 +249,7 @@ def concrete(c, rust):
                     selected[i] = action, letter, name + "<GoldilocksExtension6>", line
                 else:
                     require(name not in regular_names, key, i, name, "unresolved concrete callee")
+            modules.assertions[key] = assertions.inventory(c, f)
             modules.blocks[key] = mir.rows(c, f, selected, args, sinks, hints, returns_result)
             item = (f, edges, plan, selected, names, args, guards)
             eqs = registers.Equations(c, item)
