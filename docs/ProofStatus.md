@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Predicting one missing linear hint beside all the affine samples](GSWOneCircular.md#predicting-one-missing-linear-hint-beside-all-the-affine-samples)
+reduces the full stored comparison to prediction
+of one linear hint with inverse-polynomial error.
+
 [A single vote without an endpoint bit](GSWOneCircular.md#a-single-vote-without-an-endpoint-bit)
 removes any need to know which correction
 works at a fixed secret.

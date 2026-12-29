@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Predicting one missing linear hint beside all the affine samples](#predicting-one-missing-linear-hint-beside-all-the-affine-samples)
+isolates a single erased hint bit with all
+affine equations present.
+
 [A single vote without an endpoint bit](#a-single-vote-without-an-endpoint-bit)
 combines both endpoint tests and proves
 weak security transfers in both directions.
@@ -21806,6 +21810,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Predicting one missing linear hint beside all the affine samples
+
+[HiddenHint.full_iff](../FormalProof4FHE/LWE/GSWOneCircularHiddenHintSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+At each pair i < j draw an independent bit tᵢⱼ and
+give the SingleHint equation and binary linear hint
+
+    yᵢⱼ = ⟨s,Aᵢⱼ⟩ + eᵢⱼ + g tᵢⱼ    modulo 2ʷ
+    hᵢⱼ = tᵢⱼ XOR sᵢ XOR sⱼ.
+
+Keep every mask and response with the same
+independently signed narrow errors. Erase just
+one h bit, setting that position to zero, and ask
+for its original value. The position can be fixed
+in advance at zero or vary with the parameter.
+
+Require an eventual inverse-polynomial lower bound
+on the error for each compiled predictor. Theorem
+full_iff equates this condition with the full
+fresh stored comparison. Theorem sufficient allows
+the stronger premise for every randomized predictor
+with a polynomial circuit bound at fixed visible hint.
+This last prediction guarantee is still open.
+The signed error and auxiliary bits belong only to
+the reduction. The conclusion keeps the same-key
+public rows and the original interval sampler.
+
+[HiddenHint.event](../FormalProof4FHE/LWE/GSWOneCircularHiddenHintDigit.lean)
+gives the success probability on each input. A fair
+private coin selects the combined vote on the one
+completion or its complement on the zero completion.
+Theorem identity gives success (p+1−u)/2 with the
+two scores from HintVote. Theorem fresh gives success
+exactly one half for any predictor if the target bit
+is replaced by an independent fair coin, even with
+the table and other hints fixed.
 
 ### A single vote without an endpoint bit
 

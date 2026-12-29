@@ -3419,6 +3419,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHintHoleLaw
 import FormalProof4FHE.LWE.GSWOneCircularHintHoleUniform
 import FormalProof4FHE.LWE.GSWOneCircularHintVoteBalance
 import FormalProof4FHE.LWE.GSWOneCircularHintVoteWeak
+import FormalProof4FHE.LWE.GSWOneCircularHiddenHintDigit
+import FormalProof4FHE.LWE.GSWOneCircularHiddenHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25215,6 +25217,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintVote.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintVote.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintVote.weak
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.other
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.completed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.event
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.blind
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.one_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.built
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenHint.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
