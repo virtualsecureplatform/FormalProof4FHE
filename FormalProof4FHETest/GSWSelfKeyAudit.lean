@@ -3404,6 +3404,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSplitCenterVotes
 import FormalProof4FHE.LWE.GSWOneCircularSharedColumnComparison
 import FormalProof4FHE.LWE.GSWOneCircularSharedColumnPermutation
 import FormalProof4FHE.LWE.GSWOneCircularInPlaceTestSecurity
+import FormalProof4FHE.LWE.GSWOneCircularColumnSumComparison
+import FormalProof4FHE.LWE.GSWOneCircularColumnSumPermutation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25076,6 +25078,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.reaches_pulse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.InPlaceTest.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.total_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.total_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.kill
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.erased
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.good
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.sum_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.row_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.masks_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.on_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.fixed_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ColumnSum.read_size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

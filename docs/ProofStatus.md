@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Using one reader for either sign at any response](GSWOneCircular.md#using-one-reader-for-either-sign-at-any-response)
+checks a single reader that handles both signs
+of a public shift at any chosen response.
+
 [Weak testing of one smaller shift inside the original triangular table](GSWOneCircular.md#weak-testing-of-one-smaller-shift-inside-the-original-triangular-table)
 proves a weak criterion on a single lower bit
 addition inside the original short table.

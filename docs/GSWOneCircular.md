@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Using one reader for either sign at any response](#using-one-reader-for-either-sign-at-any-response)
+sums all short columns before mixing and
+proves cancellation for either sign of the total.
+
 [Weak testing of one smaller shift inside the original triangular table](#weak-testing-of-one-smaller-shift-inside-the-original-triangular-table)
 reduces unrestricted security to weak testing
 on one shifted response with no extra sample.
@@ -21778,6 +21782,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Using one reader for either sign at any response
+
+[ColumnSum.ordinary](../FormalProof4FHE/LWE/GSWOneCircularColumnSumComparison.lean)
+extends the comparison to any public response change y
+with v ∑ yⱼ equal to H or −H. A single reader works for
+all of these changes. Its input is still the same short
+table. Instead of reusing one designated column, add v mⱼ
+times the sum of all columns to column j and then add v zⱼ
+to its response. Both coefficient vectors are independent
+of the table and of the location of the change.
+
+[ColumnSum.row_injective](../FormalProof4FHE/LWE/GSWOneCircularColumnSumPermutation.lean)
+uses the unit 1 + v ∑ mⱼ. Thus the transformation preserves
+uniformity of the masks and of a uniform input table.
+For n columns with narrow errors bounded by B, the sum
+of the errors is bounded by nB. The translated comparison
+uses the same two changes of variables with either sign
+and that larger error allowance. The genuine error
+increment is v times a vector bounded by S n B + S.
+This is a finite comparison for fixed translations.
 
 ### Weak testing of one smaller shift inside the original triangular table
 
