@@ -43,13 +43,13 @@ theorem extended (h : Vec.extend_from_slice copier.cloneInst v v'.deref = ok out
     · contradiction
   · contradiction
 
-theorem counts (h : check_table_counts_loop cs ms n j = ok (Ok ())) :
+theorem counts (h : check_table_counts_loop cs b ms n j = ok (Ok ())) :
     Counted cs n.val (ms.val.drop j.val) := by
   induction dist : ms.val.length - j.val using Nat.strong_induction_on generalizing j with
   | ind l ih =>
     unfold check_table_counts_loop at h
     rw [loop.eq_1] at h
-    cases e : check_table_counts_loop.body cs ms n j with
+    cases e : check_table_counts_loop.body cs b ms n j with
     | fail | div => simp only [e] at h; contradiction
     | ok r =>
       simp only [e] at h
@@ -60,7 +60,7 @@ theorem counts (h : check_table_counts_loop cs ms n j = ok (Ok ())) :
         obtain ⟨t,ht,e⟩ := advance e
         obtain ⟨xs,hx,e⟩ := advance e
         split at e
-        · rw [← Result.ok.inj e] at h; cases h
+        · split at e <;> rw [← Result.ok.inj e] at h <;> cases h
         next eq =>
           obtain ⟨k,hk,e⟩ := advance e
           rw [← Result.ok.inj e] at h
@@ -125,7 +125,7 @@ theorem join_loop
       split at e
       next lt =>
         change j.val < ms.val.length at lt
-        have reject : r ≠ done (Err ()) := by rintro rfl; cases h
+        have reject : ∀ {msg}, r ≠ done (Err msg) := by rintro msg rfl; cases h
         obtain ⟨t,ht,e⟩ := advance e
         obtain ⟨xs,hx,e⟩ := advance e
         obtain ⟨z,hz,e⟩ := advance e
@@ -275,8 +275,7 @@ theorem gathered (good : Compatible f cache)
         obtain ⟨s,flat,e⟩ := advance e
         cases s with
         | Err error =>
-          cases error
-          have eq : r = done (Err ()) := (Result.ok.inj e).symm
+          have eq : r = done (Err error) := (Result.ok.inj e).symm
           rw [eq] at h
           cases h
         | Ok z =>
@@ -328,7 +327,7 @@ theorem computed (good : Compatible f cache)
   simp only [table_hashes] at h
   obtain ⟨r,test,h⟩ := advance h
   cases r with
-  | Err u => cases u; cases h
+  | Err u => cases h
   | Ok u =>
     cases u
     have size : Counted cs ids.len.val ms.val := counts (j := 0#usize) test
@@ -348,7 +347,7 @@ theorem source {tables : Data} {depth g : Usize}
   obtain ⟨⟨root,members⟩,entry,h⟩ := advance h
   obtain ⟨r,hashes,h⟩ := advance h
   cases r with
-  | Err u => cases u; cases h
+  | Err u => cases h
   | Ok ds =>
     obtain ⟨_,cf,h⟩ := advance h
     have cont := Result.ok.inj cf
@@ -358,7 +357,7 @@ theorem source {tables : Data} {depth g : Usize}
     obtain ⟨proof,path,h⟩ := advance h
     obtain ⟨pass,auth,h⟩ := advance h
     cases pass
-    · cases h
+    · cases e : tables.lifted <;> simp [e] at h
     have hx := computed good hashes
     exact ⟨_,_,_,_,indexed entry,indexed path,hx.1,hx.2,good.path _ _ _ _ _ auth⟩
 variable {us : List Usize} {position depth width group m : Nat}

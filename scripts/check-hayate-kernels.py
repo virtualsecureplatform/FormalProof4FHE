@@ -554,6 +554,35 @@ pub trait Writer {
                  *constants, *encoders, dst, init, put]) + "\n"
 
 
+# Aeneas cannot currently reduce the static string references carried
+# through these loops. Keep each message and its branch distinct.
+TABLE_ERRORS = {
+    "LiftCount": "unexpected LiftWHIR multi-root column count",
+    "BaseCount": "unexpected shared multi-root base block count",
+    "Overflow": "LiftWHIR column block size overflow",
+    "LiftSize": "unexpected LiftWHIR multi-root column block size",
+    "BaseSize": "unexpected shared multi-root base block size",
+    "LiftPath": "invalid LiftWHIR multi-root Merkle multiproof",
+    "BasePath": "invalid shared multi-root round-0 Merkle multiproof",
+}
+
+
+def table_errors(whir, src):
+    if whir.count("pub struct Error(pub &'static str);") != 1:
+        raise RuntimeError("unexpected table diagnostic type")
+    for label, message in TABLE_ERRORS.items():
+        literal = json.dumps(message)
+        if src.count(literal) != 1:
+            raise RuntimeError("unexpected table diagnostic " + label)
+        src = src.replace(literal, "Error::" + label)
+    src, direct = re.subn(r'Error\((Error::[A-Za-z]+)\)', r'\1', src)
+    src, branch = re.subn(r'Error\((if (?:tables\.)?lifted \{\s*Error::[A-Za-z]+\s*}'
+                             r' else \{\s*Error::[A-Za-z]+\s*})\)', r'\1', src)
+    if (direct, branch) != (3, 2) or "Error(" in src:
+        raise RuntimeError("unexpected table diagnostic construction")
+    return src
+
+
 def source_items(rust):
     def read(path):
         return (rust / path).read_text()
@@ -2156,9 +2185,9 @@ impl Sequence {
         src = replace(src, "F: Copy + Serialize, H: Hash + Send + Sync", "F: Copy, H: Hash<F>")
         src = replace(src, "F: Copy + Serialize, H: Hash", "F: Copy, H: Hash<F>")
         src = replace(src, "MerkleTree::<H>::check_multi", "H::check_multi")
-        src = re.sub(r'Error\(if (?:tables\.)?lifted \{[^}]*} else \{[^}]*}\)', 'Error', code + src)
+        src = table_errors(whir, code + src)
         return (
-            "pub struct Error;\n"
+            "pub enum Error { " + ", ".join(TABLE_ERRORS) + " }\n"
             + item(tree, "pub struct MerkleMultiProof<O> {")
             + decl + "pub trait Hash<F> {\n"
             "    type Output;\n"
@@ -2166,7 +2195,7 @@ impl Sequence {
             "    fn encode_column(v: &(&[u8; 4], &Self::Output, u64, &[F])) -> Self::Output;\n"
             "    fn check_multi(root: &Self::Output, depth: usize, ids: &[usize],\n"
             "        digests: &[Self::Output], proof: &MerkleMultiProof<Self::Output>) -> bool;\n"
-            "}\n" + re.sub(r'Error\("[^"]+"\)', 'Error', src)
+            "}\n" + src
         )
 
     def table_roots():
@@ -3160,6 +3189,8 @@ axiom core.option.Option.Insts.CoreCmpPartialEqOption.ne
         lean = lean.replace(old, """def core.num.Usize.reverse_bits (x : Std.Usize) :
     Result Std.Usize := ok ⟨x.bv.reverse⟩""")
     if name == "tablescan":
+        lean += "\ndef tablescan.Error.message : tablescan.Error → String\n" + "".join(
+            f"  | .{tag} => {json.dumps(text)}\n" for tag, text in TABLE_ERRORS.items())
         # The pinned backend omits Vec::clear. Vec models the element list,
         # ignoring capacity and allocator state. T is Copy in the only caller.
         old = ('@[rust_fun "alloc::vec::{alloc::vec::Vec<@T>}::clear"]\n'
