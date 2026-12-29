@@ -3123,6 +3123,8 @@ import FormalProof4FHE.LWE.GSWOneCircularTableParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularFirstSampleDelay
 import FormalProof4FHE.LWE.GSWOneCircularFirstSampleRestore
 import FormalProof4FHE.LWE.GSWOneCircularFirstSampleSecurity
+import FormalProof4FHE.LWE.GSWOneCircularDigitEraseAlternation
+import FormalProof4FHE.LWE.GSWOneCircularDigitEraseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22173,6 +22175,38 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstSample.cover
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstSample.protected_of_private
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstSample.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.run_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.wash_move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.at_part
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.changes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.project
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.integrated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.recovered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.via_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.via_energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.of_control
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.observed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.reduced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.residue
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.statistical
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Alternating changes to the stored responses](#alternating-changes-to-the-stored-responses)
+gives a statistical comparison for signed sums of tests
+that change sign on adding one power of two to a response.
+
 [A fresh ordinary sample after the other triangular columns](#a-fresh-ordinary-sample-after-the-other-triangular-columns)
 leaves just a public change to a fresh ordinary LWE
 response with the remaining same-key columns visible.
@@ -21234,6 +21238,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Alternating changes to the stored responses
+
+[DigitErase.statistical](../FormalProof4FHE/LWE/GSWOneCircularDigitEraseSecurity.lean)
+applies to either fresh noise law and to arbitrary observers
+of the full stored key, with no gate bound or computational
+assumption. Write acceptance as a function of the joint
+mask and response. One part may be invariant under adding
+the true signal for each secret. Express the rest as a
+signed sum of terms with polynomial total absolute weight.
+
+Each term F can choose a column c and a digit j such that
+adding 2ʲ to response c negates F. Let h be the width at
+FreeSet.index k. A sufficient condition on each term of
+magnitude at most one is the following mean real rank bound.
+
+* Take a uniform mask A. At row s of a matrix use responses
+  sᵀA + v(s) for an arbitrary function v fixed before A.
+* In the mask, randomize the digits above j at c, independently
+  of the responses. Column x of the matrix toggles digit j at c
+  on the rows selected by x. Evaluate F on the resulting input.
+* Require the mean rank over the two mask draws to be at most
+  2^(n−2h), uniformly in v. Here n is the full key dimension.
+
+[Theorem via_rank](../FormalProof4FHE/LWE/GSWOneCircularDigitEraseAlternation.lean)
+bounds the squared Walsh coefficients on this matrix.
+The sign change makes their averages recover the conditional
+scores exactly. The absolute difference of the two stored
+scores costs at most twice the total weight times 2^(−h).
+The alternative condition Controlled uses the coefficients
+directly. Theorem residue permits keeping an arbitrary
+remainder and comparing its advantage separately. A suitable
+decomposition for all polynomial observers remains open.
 
 ### A fresh ordinary sample after the other triangular columns
 

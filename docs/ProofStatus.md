@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Alternating changes to the stored responses](GSWOneCircular.md#alternating-changes-to-the-stored-responses)
+bounds alternating response tests for arbitrary noise
+with no computational assumption.
+
 [A fresh ordinary sample after the other triangular columns](GSWOneCircular.md#a-fresh-ordinary-sample-after-the-other-triangular-columns)
 turns the first short response into an ordinary LWE
 challenge after preparing the other columns.
