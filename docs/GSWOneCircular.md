@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Removing products on a few uniformly chosen one bits](#removing-products-on-a-few-uniformly-chosen-one-bits)
+reduces full interval security to restoring the products
+among a small set of uniformly chosen one bits.
+
 [Adaptive reads below degree fifteen for the interval distribution](#adaptive-reads-below-degree-fifteen-for-the-interval-distribution)
 applies native binary LWE to adaptive acceptance paths
 for the interval keys near degree fifteen.
@@ -21157,6 +21161,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Removing products on a few uniformly chosen one bits
+
+[ActiveSet.full_iff](../FormalProof4FHE/LWE/GSWOneCircularActiveSetSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux from
+the degree-fifteen result. Here the observer may have
+any polynomial size and read every input. Full denotes
+the original real versus zero interval-key game at all
+degrees. Stable compares the genuine real key with the
+following modified key. The theorem proves Full ↔ Stable
+under the stated ordinary binary LWE assumption. Stable
+is an open goal.
+
+[ActiveSet.sample](../FormalProof4FHE/LWE/GSWOneCircularActiveSetGame.lean)
+starts with the usual uniform secret. Write K = k+1,
+L = floor(log₂ K) and m = 128 floor(log₂ L)³. When
+the secret has at least m ones and at least K² zeros,
+choose uniformly m of its one positions. Suppress the
+product on each ordered pair of distinct selected
+positions at every gadget level. Keep all masks, all
+errors, the same-key public rows, direct terms,
+diagonals and every other pair. In the other cases
+use the original real key. The set stays hidden.
+
+The modified key has negligible gap from the uniform
+stored score. To see this, flip the chosen ones to
+zero to form an affine center. Given the center, the
+possible original keys come from filling a uniformly
+chosen set of m zero positions. There are at least Kᵐ
+possibilities, enough for the overlap estimate.
+[The exact exchange](../FormalProof4FHE/LWE/GSWOneCircularActiveSetExchange.lean)
+keeps the binomial normalization for each number of
+ones and charges at most 2 · 2⁻ᵏ for the exceptional
+secrets. Thus the original secret remains uniform
+even though the selected positions depend on it.
 
 ### Adaptive reads below degree fifteen for the interval distribution
 

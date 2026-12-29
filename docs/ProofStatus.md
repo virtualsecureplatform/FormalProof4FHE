@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Removing products on a few uniformly chosen one bits](GSWOneCircular.md#removing-products-on-a-few-uniformly-chosen-one-bits)
+reduces the all-degree interval question to restoring
+products on randomly selected active positions.
+
 [Adaptive reads below degree fifteen for the interval distribution](GSWOneCircular.md#adaptive-reads-below-degree-fifteen-for-the-interval-distribution)
 bounds adaptive reads near degree fifteen in the interval
 game under the native binary LWE assumption.

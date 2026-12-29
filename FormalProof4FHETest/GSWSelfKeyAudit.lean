@@ -3079,6 +3079,9 @@ import FormalProof4FHE.LWE.GSWOneCircularTransversalCover
 import FormalProof4FHE.LWE.GSWOneCircularTransversalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalTracePartition
 import FormalProof4FHE.LWE.GSWOneCircularIntervalTraceSecurity
+import FormalProof4FHE.LWE.GSWOneCircularActiveSetExchange
+import FormalProof4FHE.LWE.GSWOneCircularActiveSetGame
+import FormalProof4FHE.LWE.GSWOneCircularActiveSetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21681,6 +21684,41 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.threshold
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.near
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.degree_fourteen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.zeros_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.partition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.flip_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.eligible_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.distribute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.public_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.signal_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.subtype_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.at_center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.chosen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.belongs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.sample_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.private_view
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.zero_bias
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.zero_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.negligible_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.rate_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.observer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ActiveSet.all_degrees
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
