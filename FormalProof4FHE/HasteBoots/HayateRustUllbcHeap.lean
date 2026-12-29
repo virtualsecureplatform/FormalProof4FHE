@@ -25,6 +25,7 @@ inductive Root
 
 inductive Address
   | root (base : Root)
+  | staticText (s : String)
   | field (base : Address) (form : Field) (index : Nat)
   | element (base : Address) (index : Nat)
   | metadata (base : Address)
@@ -35,7 +36,6 @@ inductive Address
 inductive Datum
   | vacant
   | bits (n : Nat)
-  | text (s : String)
   | function (decl : Nat)
   | tuple (fields : List Datum)
   | data (decl : Nat) (variant : Option Nat) (fields : List Datum)
@@ -75,8 +75,13 @@ def Datum.fields : Datum → Field → Option (List Datum)
 def Datum.elements : Datum → Option (List Datum)
   | .array xs | .vector xs => some xs
   | _ => none
+/-- A Rust string literal is an immutable reference to its UTF-8
+    bytes. Its address survives a move or the end of a local slot. -/
+def textBytes (s : String) := s.toUTF8.data.toList.map fun b => Datum.bits b.toNat
+
 def Address.load (mem : Heap) : Address → Option Datum
   | .root base => (mem base).present
+  | .staticText s => some (.array (textBytes s))
   | .field base form k => do
     let obj ← base.load mem
     let fields ← obj.fields form
@@ -116,7 +121,7 @@ def literal : Literal → Datum
   | .uint _ n => .bits n
   | .bool b => .bits b.toNat
   | .unit => .tuple []
-  | .text s => .text s
+  | .text s => .pointer (.staticText s) (some s.utf8ByteSize)
   | .function f => .function f
 
 def operand (mem : Heap) : Operand → Option Datum

@@ -79,5 +79,17 @@ example : (cast (.scalar .u64 .u32) (.bits (2^32+1))).bind Datum.bits? =
 example : unary sample (.bits 0) .isPower = some 0 := by decide +kernel
 example : unary sample (.bits 17) .nextPower = some 32 := by decide +kernel
 example : unary sample (.bits (2^63+1)) .nextPower = some 0 := by decide +kernel
+private def stringSteps : List Step :=
+  [.assign (.slot 6 7) (.use (.lit (.text "é!") 7) true),
+   .assign (.slot 7 7) (.ref .shared (.deref (.slot 6 7) 8) (.copy (.metadata (.slot 6 7) 5))),
+   .dead 6]
+
+example : (run sample (schedule stringSteps)).bind
+    (fun mem => peek mem (.metadata (.slot 7 7) 5)) = some 3 := by decide +kernel
+example : (run sample (schedule stringSteps)).bind
+    (fun mem => peek mem (.index (.deref (.slot 7 7) 8) (.fixed 1 5) 9)) =
+    some 169 := by decide +kernel
+example : (HayateRustUllbcStore.store sample (.staticText "abc") .vacant).isNone =
+    true := by decide +kernel
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcExamples

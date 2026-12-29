@@ -39,7 +39,7 @@ def store (mem : Heap) : Address → Datum → Option Heap
     | .vector xs =>
       if k < xs.length then store mem base (.vector (xs.set k x)) else none
     | _ => none
-  | .metadata _, _ | .slice .., _ => none
+  | .staticText _, _ | .metadata _, _ | .slice .., _ => none
 
 def write (mem : Heap) (p : Place) (v : Datum) : Option Heap := do
   let q ← address mem p
@@ -100,6 +100,6 @@ theorem load_store (ok : store mem ptr v = some after) :
         rw [List.getElem?_set_self lt]
         rfl
       · contradiction
-  | metadata | slice => contradiction
+  | staticText | metadata | slice => contradiction
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcStore
