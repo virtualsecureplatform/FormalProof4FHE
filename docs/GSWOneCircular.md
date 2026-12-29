@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The independent-set test is necessary and sufficient](#the-independent-set-test-is-necessary-and-sufficient)
+identifies a single mean square equivalent to the
+fresh-key game.
+
 [Absolute gaps at fixed secrets and second moments](#absolute-gaps-at-fixed-secrets-and-second-moments)
 proves that ordinary privacy of a tagged table is
 equivalent to a mean absolute gap at fixed secrets.
@@ -21254,6 +21258,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The independent-set test is necessary and sufficient
+
+[IntervalMoment.independent_iff](../FormalProof4FHE/LWE/GSWOneCircularIntervalMomentSecurity.lean)
+proves Full ↔ PositiveSet.Stable under
+OuterLWE.Secure FreeSet.index FreeSet.aux. Thus taking
+absolute values separately for each secret and set is
+necessary as well as sufficient in this formulation.
+
+[Theorem full_iff](../FormalProof4FHE/LWE/GSWOneCircularIntervalMomentSecurity.lean)
+gives a second criterion. Sample a genuine stored interval
+key and an independent uniform set A of FreeSet.amount k
+positions. For each public subset x of the entire secret
+use FirstParity.guess with the same observer, direction
+−ActiveProducts.correction k A and scalar 1. Take its centered
+acceptance as a function of x on the fixed key. Evaluate the
+Walsh coefficient at the secret, square it, then average
+over the set, secret and key randomness. Require a negligible
+result for every polynomial observer. The square of the
+PositiveSet mean is at most (2W)² times this quantity.
+
+[The wiring proof](../FormalProof4FHE/LWE/GSWOneCircularIntervalMomentStored.lean)
+passes between raw tables and stored views with no gate
+increase. It includes the original same-key public rows.
+Necessity uses the marginal real-to-uniform comparison
+and TableMoment.small. Sufficiency uses PositiveSet.security.
+Proving the resulting mean square bound without assuming
+Full remains open.
 
 ### Absolute gaps at fixed secrets and second moments
 

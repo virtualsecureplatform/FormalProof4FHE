@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The independent-set test is necessary and sufficient](GSWOneCircular.md#the-independent-set-test-is-necessary-and-sufficient)
+gives two exact criteria using a public set chosen
+independently of the key.
+
 [Absolute gaps at fixed secrets and second moments](GSWOneCircular.md#absolute-gaps-at-fixed-secrets-and-second-moments)
 equates table privacy with bounding a second moment
 on the same sampled table.

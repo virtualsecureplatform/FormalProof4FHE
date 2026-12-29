@@ -3135,6 +3135,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPositiveSetCount
 import FormalProof4FHE.LWE.GSWOneCircularPositiveSetSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTableMomentSecond
 import FormalProof4FHE.LWE.GSWOneCircularTableMomentSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalMomentSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalMomentStored
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22340,6 +22342,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.robust_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.ordinary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.eval_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.necessary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.independent_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.decode_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.lift_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.via_decode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.additive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.convert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.residual_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.inhabited
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.cost_of_guess
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
