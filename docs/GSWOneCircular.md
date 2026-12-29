@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exceptional observations measured under the uniform law](#exceptional-observations-measured-under-the-uniform-law)
+allows a negligible set of exceptional raw inputs
+measured under the uniform distribution.
+
 [Growing degree and depth with quartic adaptive queries](#growing-degree-and-depth-with-quartic-adaptive-queries)
 permits (k+1)⁴ adaptive polynomial tests with both
 query degree and shared circuit depth tending to infinity.
@@ -21678,6 +21682,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exceptional observations measured under the uniform law
+
+[FiberCharge.family](../FormalProof4FHE/LWE/GSWOneCircularFiberChargeSecurity.lean)
+keeps the same fresh GSW game, all public rows, the
+reusable interval family and the ordinary outer-index
+binary LWE assumption. Let F be the polynomial
+observer. Give a second polynomial observer G whose
+acceptance probability on the uniform stored view is
+negligible. The approximation condition of FiberProbe
+is now needed only at raw inputs X where G accepts
+with probability less than one. At all other inputs
+there is no condition on F. The check G is applied
+before the secret-dependent shift. The uniform law
+can be used to bound its frequency even though the
+comparison takes place after projection.
+
+[Weighted estimate](../FormalProof4FHE/LWE/GSWOneCircularFiberChargeProjection.lean).
+At a fixed observation the error may include the
+average of a nonnegative charge over the restricted
+keys. Switching inside each overlap class and averaging
+over keys restores the original mean charge. Theorem
+absolute needs only a bound on the projected mean of
+this charge for every fixed translation.
+
+Theorem secure allows a check G indexed by the secret.
+For this extension, its dependence on the key needs
+a separate FiberProbe.Close estimate on the unshifted
+observation. Its ideal acceptance is averaged over an
+independent uniform secret and view. The ordinary
+key-independent check of theorem rare needs only a
+circuit bound and the negligible ideal acceptance.
+The proof does not yet construct suitable checks or
+approximations for arbitrary polynomial observers.
 
 ### Growing degree and depth with quartic adaptive queries
 
