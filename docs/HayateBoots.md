@@ -915,6 +915,33 @@ and still requires validated replies. The public proof does not
 establish that a Rust deserializer or a library layout implements
 the encoding. The argument starts with typed proof objects.
 
+### Passing the arguments into verifier memory
+
+`Native.LinkedRun.invokeEntry` runs the public caller with a verifier
+that starts from the four objects the caller actually dereferenced.
+`HayateRustUllbcArguments.bind` creates the argument pointers and
+preserves backing allocations from index four onwards. It gives
+the verifier key its own base in place of the enclosing prepared
+structure. `HayateRustUllbcLink.route_at` identifies this image
+with the layout computed by the verifier from its own arguments.
+`LinkedRun.initialized` reads the four objects back from slots one
+through four, including the length metadata of a statement slice.
+
+`LinkedRun.returned_iff` requires the verifier to put exactly
+`Ok(())` in slot zero. It requires validated inner interactions,
+as in `RawRun`. `LinkedRun.Accepted.replay` recovers a frame
+execution on that same initial heap and with that same return.
+`LinkedRun.Accepted.unique` and `.calls` preserve the point and
+request accounting. `LinkedRun.any_return` and `.pq128` hold for
+each fixed platform, choice of field encoders for the four versions
+and submission selector. The field encoders now feed verifier
+memory and must be fixed across the experiment.
+
+These statements concern the declared argument fields and the
+frame model. They do not prove an address-level alias invariant
+for arbitrary encoders or convert an unvalidated reply trace
+into an accepting run.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
