@@ -259,7 +259,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustNormalPaths",
                     "FormalProof4FHE.HasteBoots.HayateRustReturnCheck",
                     "FormalProof4FHE.HasteBoots.HayateRustReturnAgreement",
-                    "FormalProof4FHE.HasteBoots.HayateRustReturnedObjects"])
+                    "FormalProof4FHE.HasteBoots.HayateRustReturnedObjects",
+                    "FormalProof4FHE.HasteBoots.HayateRustReturnCoverage"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
