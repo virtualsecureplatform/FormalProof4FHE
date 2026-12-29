@@ -155,6 +155,65 @@ class TableOperation(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "table layout", ir.table_fields, *args)
 
 
+class FixedSerializers(unittest.TestCase):
+    def setUp(self):
+        self.c = SimpleNamespace(resolve=lambda t: t)
+        self.byte = {"Literal": {"UInt": "U8"}}
+        self.word = {"Literal": {"UInt": "Usize"}}
+        self.buf = {"Ref": [1, {"Slice": self.byte}, "Mut"]}
+        self.sig = {"abi": "Rust", "is_unsafe": False, "is_variadic": False,
+                    "inputs": [self.buf], "output": self.word}
+
+    def test_writable_bytes(self):
+        def validate():
+            ir.fixed_signature(self.c, self.sig, ["&mut [u8]"], "usize", None)
+
+        validate()
+        self.buf["Ref"][0] = 2
+        validate()
+        self.buf["Ref"][2] = "Shared"
+        self.assertRaisesRegex(ValueError, "serializer arguments", validate)
+        self.buf["Ref"][2] = "Mut"
+        self.buf["Ref"][1] = {"Slice": self.word}
+        self.assertRaisesRegex(ValueError, "serializer arguments", validate)
+        self.buf["Ref"][1] = {"Slice": self.byte}
+        self.sig["output"] = self.byte
+        self.assertRaisesRegex(ValueError, "serializer return", validate)
+        self.sig["is_variadic"] = True
+        self.assertRaisesRegex(ValueError, "serializer ABI", validate)
+
+    def test_range_prefix(self):
+        length = dict(literal("2048"), ty=self.word)
+        self.sig["inputs"] = [{"Ref": [3, {"Array": [self.byte, length]}, "Shared"]}]
+        self.sig["output"] = {"Ref": [4, {"Slice": self.byte}, "Shared"]}
+
+        def validate():
+            ir.fixed_signature(self.c, self.sig, ["&[u8;2048]"], "&[u8]", None)
+
+        validate()
+        length["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "2047"
+        self.assertRaisesRegex(ValueError, "serializer arguments", validate)
+        length["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "2048"
+        self.sig["output"]["Ref"][2] = "Mut"
+        self.assertRaisesRegex(ValueError, "serializer return", validate)
+
+    def test_fixed_layouts(self):
+        self.assertEqual(len(ir.FIXED_VALUES), 7)
+        tags = set()
+        for key in ir.FIXED_VALUES:
+            spec = ir.fixed_calls(key)
+            self.assertIn("::Varint,", spec[2][3])
+            self.assertEqual(spec[4][2], [spec[2][3]])
+            self.assertIn("::Fixint,", spec[4][3])
+            self.assertEqual(spec[7][2], [spec[13][2][0], "&mut [u8]", spec[4][3]])
+            self.assertEqual(spec[13][2][1], spec[4][3])
+            self.assertEqual(spec[9][2], ["&[u8;2048]", "core::ops::range::RangeTo<usize>"])
+            self.assertEqual(spec[9][3], "&[u8]")
+            tags.update([spec[7][0], spec[13][0]])
+        self.assertEqual(len(tags), 14)
+        self.assertNotEqual(ir.FIXED_VALUES["helper97"][2], ir.FIXED_VALUES["helper112"][2])
+
+
 class HashOperation(unittest.TestCase):
     @staticmethod
     def declaration(name, kind):

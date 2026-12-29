@@ -1050,3 +1050,98 @@ def slice_tests(c, modules, instances, calls):
                         *tag, "slice return")
                 seen.add(name)
     require(seen == set(SLICE_TESTS), "missing slice method")
+
+
+# The seven monomorphizations of hash_value_fixed share their control
+# flow but not the Serde instance for the borrowed value.
+FIXED_EXT = f"algebra::extension::binomial_extension::BinomialExtensionField<{TABLE_FIELD},6>"
+FIXED_PAIR = f"{TABLE_FIELD},{FIXED_EXT}"
+FIXED_ROOT = f"&[u8],&{TABLE_DIGEST},&{TABLE_DIGEST}"
+FIXED_HEADER = f"&[u8;4],&{TABLE_DIGEST}"
+FIXED_VALUES = {
+    "liftDigest": (2932, 2933,
+                   f"&(&[u8;29],alloc::string::String,usize,&pcs::whir::LiftParameters<{FIXED_PAIR}>)"),
+    "helper97": (2939, 2940, f"&({FIXED_HEADER},u64,&[{TABLE_FIELD}])"),
+    "helper106": (3099, 3100, f"&({FIXED_ROOT},u32,u32)"),
+    "extensionFixed": (3109, 3110, f"&({FIXED_HEADER},u32,u64,&[{FIXED_EXT}])"),
+    "helper112": (3219, 3220, f"&({FIXED_HEADER},u64,{TABLE_FLAT})"),
+    "helper116": (3330, 3331, f"&({FIXED_HEADER},u32,u64,&[{TABLE_FIELD}])"),
+    "helper117": (3336, 3337, f"&({FIXED_ROOT})"),
+}
+
+
+def bincode_config(mode):
+    return (f"bincode::config::Configuration<bincode::config::LittleEndian,"
+            f"bincode::config::{mode},bincode::config::NoLimit>")
+
+
+def fixed_calls(key):
+    put, own, value = FIXED_VALUES[key]
+    standard, fixed = bincode_config("Varint"), bincode_config("Fixint")
+    error = "bincode::error::EncodeError"
+    serde = "bincode::features::serde::ser"
+    return {
+        2: (53, "bincode::config::standard", [], standard, 123),
+        4: (2931, "bincode::config::impl::with_fixed_int_encoding", [standard], fixed, 1289),
+        7: (put, serde + "::encode_into_slice", [value, "&mut [u8]", fixed],
+            f"core::result::Result<usize,{error}>", 1270),
+        9: (2838, "core::array::impl::index", ["&[u8;2048]", "core::ops::range::RangeTo<usize>"],
+            "&[u8]", None),
+        13: (own, serde + "::encode_to_vec", [value, fixed],
+             f"core::result::Result<{table_vec('u8')},{error}>", 121),
+    }
+
+
+def fixed_signature(c, sig, inputs, output, decl):
+    require(sig["abi"] == "Rust" and sig["is_unsafe"] is False and sig["is_variadic"] is False,
+            "fixed serializer ABI")
+    require([rust_type(c, t) for t in sig["inputs"]] == inputs, "fixed serializer arguments")
+    require(rust_type(c, sig["output"]) == output, "fixed serializer return")
+    if decl is not None:
+        require(effects.adt(c, sig["output"]) == decl, "fixed serializer destination")
+
+
+def fixed_serializers(c, modules, instances, calls):
+    """Validate both encoding paths and the exact integer and byte-array layout."""
+    table_fields(c, 616, [("end", "usize")])
+    table_fields(c, 68, [("total_vars", "usize"), ("lift_vars", "usize"), ("num_rows", "usize"),
+                         ("inner", f"pcs::whir::Parameters<{FIXED_PAIR}>"), ("zk_tail_len", "usize")])
+    table_fields(c, 67, [("num_vars", "usize"), ("blowup", "usize"),
+                         *((name, table_vec("usize")) for name in ("folding_factors", "domain_shifts",
+                                                                   "queries")),
+                         ("final_vars", "usize"), ("domain_root", TABLE_FIELD),
+                         ("pow_bits", "usize"), ("beep_samples", "usize"),
+                         ("_ext", f"core::marker::PhantomData<{FIXED_EXT}>")])
+    err = c.types[122]["kind"]["Enum"][0]
+    require(path(c.types[122]) == "bincode::error::EncodeError" and
+            err["name"] == "UnexpectedEnd" and not err["fields"], "failed stack write")
+    private = {d["def_id"] for d in instances.values()}
+    seen = set()
+    for group in modules.values():
+        for f, _, _, selected, *_ in group:
+            if f.key not in FIXED_VALUES:
+                continue
+            seen.add(f.key)
+            fixed_signature(c, instances[f.key]["signature"], [FIXED_VALUES[f.key][2]], TABLE_DIGEST, 5)
+            for j, (d, name, inputs, output, decl) in fixed_calls(f.key).items():
+                tag = f.key, j, name
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                require(j not in selected and calls[f.key].get(j) == d and d not in private and
+                        path(c.functions[d]) == c.callee(inv) == name and
+                        inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": d}},
+                        *tag, "fixed serializer declaration")
+                sig = c.functions[d]["signature"]
+                fixed_signature(c, sig, inputs, output, decl)
+                require(len(inv["args"]) == len(inputs) and
+                        all("Move" in a and type_key(c, a["Move"]["ty"]) == type_key(c, t)
+                            for a, t in zip(inv["args"], sig["inputs"])), *tag, "serializer operands")
+                require(type_key(c, inv["dest"]["ty"]) == type_key(c, sig["output"]),
+                        *tag, "serializer output")
+                if j in (7, 13):
+                    item, error = dispatch.result_types(c, sig["output"], tag)
+                    require(effects.adt(c, error) == 122 and
+                            rust_type(c, item) == ("usize" if j == 7 else table_vec("u8")),
+                            *tag, "serializer result")
+                if j == 9:
+                    require(effects.adt(c, sig["inputs"][1]) == 616, *tag, "range type")
+    require(seen == set(FIXED_VALUES), "missing fixed serializer")
