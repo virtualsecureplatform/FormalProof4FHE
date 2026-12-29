@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Uniform certificate costs on fresh interval GSW](GSWOneCircular.md#uniform-certificate-costs-on-fresh-interval-gsw)
+applies the endpoint estimate to independent positive clique
+shifts, with the circuit budget growing linearly in the number of tests.
+
 [Charging mixed differences at the translated endpoint](GSWOneCircular.md#charging-mixed-differences-at-the-translated-endpoint)
 uses a comparison for one shifted input with one label
 to charge local certificates at the final vertex of a cube.

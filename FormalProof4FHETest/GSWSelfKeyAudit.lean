@@ -3197,6 +3197,9 @@ import FormalProof4FHE.LWE.GSWOneCircularResponseQuantileSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReverseCubeCharge
 import FormalProof4FHE.LWE.GSWOneCircularReverseCubeRate
 import FormalProof4FHE.LWE.GSWOneCircularReverseCubeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularUniformChargeCircuit
+import FormalProof4FHE.LWE.GSWOneCircularUniformChargeDepth
+import FormalProof4FHE.LWE.GSWOneCircularUniformChargeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23080,6 +23083,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.terminal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.simple
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReverseCube.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.true_test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.translation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.indexed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.amplification
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.price_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.overhead_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

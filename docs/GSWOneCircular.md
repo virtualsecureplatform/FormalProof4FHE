@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Uniform certificate costs on fresh interval GSW](#uniform-certificate-costs-on-fresh-interval-gsw)
+proves the actual game for polynomial observers with
+efficient weights of small average excess on uniform inputs.
+
 [Charging mixed differences at the translated endpoint](#charging-mixed-differences-at-the-translated-endpoint)
 bounds the decision gap using the excess weight of local
 certificates averaged only on uniform inputs.
@@ -21386,6 +21390,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Uniform certificate costs on fresh interval GSW
+
+[UniformCharge.secure](../FormalProof4FHE/LWE/GSWOneCircularUniformChargeSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux and the
+original real versus zero game with IntervalCover.noise.
+Let K = k+1, L = floor(log₂ K), R = floor(log₂ L) and
+m = 128 R³. Choose a uniform m-set A. The increment adds
+2^t to responses on every ordered off-diagonal pair in A
+at levels t ≥ W − w. No other field changes. The increment
+is used only in the proof.
+
+For each A choose a list of b labels from a common set
+of size at most K^m, with 1 ≤ b ≤ L^c for a fixed c.
+A label specifies a polynomial-size randomized circuit.
+Let w(y,A) be the sum of their acceptance probabilities
+on y. The list need not be computed by a circuit.
+Require the certificate property Supported above with
+these increments. It suffices that
+
+    E_{y uniform} max(E_A w(y,A) − 1/L², 0)
+
+be negligible. No assumption is made about this expectation
+on the real key. The observer may have arbitrary polynomial
+size. The conclusion covers the same-key public rows.
+
+[The circuit construction](../FormalProof4FHE/LWE/GSWOneCircularUniformChargeCircuit.lean)
+charges for one product and one translation at each step.
+The last increment uses SparseSigns with a single label
+and the appropriate translated test, retaining the law
+of all raw masks and responses before storing the key.
+
+[The depth bound](../FormalProof4FHE/LWE/GSWOneCircularUniformChargeDepth.lean)
+uses D = floor((a+1)(L+1)/R) + 1 for target exponent a.
+Eventually (2D/L²)^D ≤ K^(−a−1) and (4Db)^D is at most
+K^((2c+4)(2(a+1)+1)). This permits a different depth
+for each exponent without changing the actual observer,
+noise or parameter family. Existence of suitable weights
+for general polynomial tests is open.
 
 ### Charging mixed differences at the translated endpoint
 
