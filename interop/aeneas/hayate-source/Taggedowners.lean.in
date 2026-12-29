@@ -1,0 +1,153 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open Shake (Engine)
+open HayateRustHashOrder (permit Seen)
+variable {before after : Option Nat} {buf : Engine} {pre : Input} {e : Visit α}
+def Tagged (v : V α) :=
+  ∀ xs, v = octets xs → xs ≠ [] ∧ xs.head? ≠ some 0
+
+/-- All live hashes have a prefix disjoint from framed requests.
+The distinguished owner has already absorbed a nonempty header. -/
+structure Owners (before : Option Nat) (mem : Memory) : Prop where
+  clear : ∀ j x, mem j = some x → x.inner.head? ≠ some 0
+  filled : ∀ j x, mem j = some x → before = some j → x.inner ≠ []
+
+theorem Owners.empty : Owners none (fun _ => none) :=
+  ⟨(fun _ _ e => nomatch e),fun _ _ e => nomatch e⟩
+
+theorem Owners.forget (h : Owners before mem) : Owners none mem :=
+  ⟨h.clear,fun _ _ _ e => nomatch e⟩
+
+theorem Owners.reset (h : Owners before mem) (j : Nat) :
+    Owners none (Borrowed.set mem j ⟨[]⟩) := by
+  refine ⟨?_,fun _ _ _ e => nomatch e⟩
+  intro k x hk
+  rw [Borrowed.set] at hk
+  split at hk
+  · cases hk;decide
+  exact h.clear _ _ hk
+
+theorem Owners.domain (h : Owners before mem) (j : Nat) (name : String) :
+    Domain mem j name :=
+  fun _ hx _ collision => h.clear _ _ hx collision.1
+theorem Owners.write (h : Owners before mem)
+    (filled : pre ≠ [] ∧ pre.head? ≠ some 0) (next : after = none ∨ after = some j) :
+    Owners after (Borrowed.set mem j ⟨pre⟩) := by
+  constructor
+  · intro k x hk
+    rw [Borrowed.set] at hk
+    split at hk
+    · cases hk; exact filled.2
+    exact h.clear _ _ hk
+  intro k x hk eq
+  rcases next with rfl|rfl
+  · cases eq
+  cases eq
+  rw [Borrowed.same] at hk
+  cases hk
+  exact filled.1
+
+theorem Owners.absorb (h : Owners before mem) (got : mem j = some ⟨pre⟩)
+    (new : (addr ≠ [] ∧ addr.head? ≠ some 0) ∨ before = some j)
+    (next : after = none ∨ after = some j) :
+    Owners after (Borrowed.set mem j ⟨pre ++ addr⟩) := by
+  apply h.write _ next
+  cases pre with
+  | nil =>
+    rcases new with data|eq
+    · exact data
+    exact False.elim (h.filled _ _ got eq rfl)
+  | cons =>
+    have safe := h.clear _ _ got
+    exact ⟨List.cons_ne_nil _ _,safe⟩
+end Native
+
+#print axioms Native.Owners.empty
+#print axioms Native.Owners.forget
+#print axioms Native.Owners.reset
+#print axioms Native.Owners.domain
+#print axioms Native.Owners.write
+#print axioms Native.Owners.absorb
+end
+end RustMachine
