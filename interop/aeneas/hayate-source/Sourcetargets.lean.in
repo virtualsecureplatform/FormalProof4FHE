@@ -79,7 +79,7 @@ theorem Enter.simulate (children : Children w id base nested sub)
     Sim w id base p₀ p₁ (visit (methods i) ref)
       ((Runtime.enter sub id i a bank ref free mem).run w (at₀ p₀) =
         some ((val,mem',vs),returned w id base (event i ref c val p₀ p₁),at₀ p₁)) := by
-  obtain ⟨prepared,called⟩ := h
+  obtain ⟨⟨raw,prepared,rfl⟩,called⟩ := h
   unfold Runtime.enter
   rw [prepared]
   change Sim _ _ _ _ _ (cost (target i ref)) _

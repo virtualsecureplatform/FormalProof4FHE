@@ -139,8 +139,8 @@ have been erased. The return writes come from the current registers. -/
 structure Enter (w : World) (id : Block) (nested : Nested α) (i : Nat) (a : C α)
     (bank : Bank (Item α)) (ref : SiteRef) (free : C α) (s : Store α) (mem : Memory)
     (out : V α) (t : Store α) (m : Memory) (c : C α) (vs : List (V α)) : Prop where
-  prepared : HayateRustReturnValues.prepare powers env i a bank ref
-    (supplied i ref free mem) = some (c,vs)
+  prepared : ∃ raw, HayateRustReturnValues.prepare powers env i a bank ref
+    (supplied i ref free mem) = some (c,raw) ∧ vs = Runtime.writes i ref out raw
   invoked : Invocation w id nested i ref c s mem out t m
 end Native
 

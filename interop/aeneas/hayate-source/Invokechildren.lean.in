@@ -122,6 +122,20 @@ def receiver (slot : Option (Nat × Nat)) (fn : Target) (free : C α) (mem : Mem
 def supplied (i : Nat) (ref : SiteRef) (free : C α) (mem : Memory) : C α :=
   receiver (hashPlace i ref.letter) (target i ref) free mem
 
+/-- A reset whose destination is the return place is itself a
+return write. The receiver analysis checks every normal continuation
+for intervening uses or writes of that place. -/
+def writes (i : Nat) (ref : SiteRef) (out : V α) (vs : List (V α)) :=
+  if returnsReset i ref.letter then Borrowed.returned i out :: vs else vs
+
+theorem prior (h : Fits c (writes i ref val vs)) : Fits c vs := by
+  intro v hv
+  apply h
+  unfold writes
+  split
+  · exact List.mem_cons_of_mem _ hv
+  exact hv
+
 /-- Pure operands from the caller are overlaid with register reads.
 A request for a value at a return marker is collected in the parent. -/
 def enter (sub : Child α T) (id : Block) (i : Nat) (a : C α) (bank : Bank (Item α))
@@ -131,7 +145,7 @@ def enter (sub : Child α T) (id : Block) (i : Nat) (a : C α) (bank : Bank (Ite
   | none => stop
   | some (c,vs) =>
     (invoke sub id i ref c mem).transform
-      (fun (out,m) => (out,m,vs)) (fun _ _ d _ => d)
+      (fun (out,m) => (out,m,writes i ref out vs)) (fun _ _ d _ => d)
 
 abbrev Called (w : World) (id : Block) (depth i : Nat) (a : C α) (bank : Bank (Item α)) :=
   Calls ProjectedRun.raw (HayateRustSource.registers i) (methods i) env a (run (α := α) (T := T) w id depth) bank
@@ -154,11 +168,13 @@ theorem entered {free : C α} (nested : Realizes w id depth sub)
   obtain ⟨agrees,ret,invoked,effects⟩ := invoked nested run
   refine ⟨ret,effects,?_⟩
   intro c matchArgs fits
-  exact .passed (HayateRustReturnValues.prepared ProjectedRun.raw_return matchArgs made agrees fits)
+  exact .passed (HayateRustReturnValues.prepared ProjectedRun.raw_return matchArgs made agrees (prior fits))
     invoked (.done _)
 end Runtime
 
 #print axioms Runtime.invoked
 #print axioms Runtime.entered
+
+#print axioms Runtime.prior
 end
 end RustMachine

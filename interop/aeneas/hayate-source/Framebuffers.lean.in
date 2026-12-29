@@ -67,8 +67,7 @@ theorem location (ne : j ≠ 0) (small : j < HayateRustSource.count)
 
 /-- The borrowed buffers are captured at updates. Their final contents
     and digest results are derived by following MIR through reset. -/
-structure Buffers (i : Nat) (c : C α) (es : Lines α (State S)) : Prop where
-  assigned : Direct i c es
+structure EncodedWrites (i : Nat) (c : C α) (es : Lines α (State S)) : Prop where
   node : i = internalNode.id → NodeWritten c es
   piece : i = extensionFixed.id → PieceWritten c (child (library i) es)
   profile : i = profileHash.id → DescriptorWritten c (child (library i) es)
@@ -78,6 +77,10 @@ structure Buffers (i : Nat) (c : C α) (es : Lines α (State S)) : Prop where
     (fixed.hash_value_fixed buffer (Binary.serde Binary.ordinary) (c.arg 0))
   raised : i = liftDigest.id → Written (child (library i) es)
     (fixed.hash_value_fixed buffer (Binary.serde Binary.lifted) (c.arg 0))
+
+structure Buffers (i : Nat) (c : C α) (es : Lines α (State S)) : Prop
+    extends EncodedWrites i c es where
+  assigned : Direct i c es
 
 structure Remaining (result : Bool) (name : String) (c : C α) (calls : Args α) : Prop where
   tree : name = multi → MultiResult result calls c
