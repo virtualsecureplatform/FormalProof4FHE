@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Every triangle parity and a short record of the hint](#every-triangle-parity-and-a-short-record-of-the-hint)
+covers all cycle information and a logarithmic
+record, even with both tables present.
+
 [Joint readers of both affine tables](#joint-readers-of-both-affine-tables)
 proves security for joint readers with polynomially
 many distinct tests at fixed auxiliary bits.
@@ -21418,6 +21422,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Every triangle parity and a short record of the hint
+
+[HintCycles.secure](../FormalProof4FHE/LWE/GSWOneCircularHintCyclesSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. At any
+vertex a form the star hₐᵢ, using zero for its diagonal.
+The triangle record has bit hᵢⱼ XOR hₐᵢ XOR hₐⱼ on
+each pair. The reader may use both complete affine tables,
+all triangle bits and an arbitrary additional c floor(log₂(k+1))
+bits computed from h for any fixed c. Its test at each
+fixed hint must have polynomial size.
+
+Each triangle uses every vertex an even number of times.
+Theorem invariant shows that its bits are unchanged by
+adding cut(s), so at fixed t they contribute no variation
+to the list of tests. Theorem same proves the converse.
+Two hints have the same triangle record precisely when
+one is obtained from the other by adding a cut.
+
+Theorem all shows that at d = FreeSet.aux k the triangle
+record and d−1 bits suffice for any function of h. One
+can retain the star except for its fixed zero. The
+logarithmic allowance does not yet reach d−1 bits.
+Theorem stored applies the proven allowance to a compiled
+column selector whenever its dependence on the hint
+satisfies this condition.
 
 ### Joint readers of both affine tables
 

@@ -3218,6 +3218,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPairSyndromeColumns
 import FormalProof4FHE.LWE.GSWOneCircularPairSyndromeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintBatchesBatch
 import FormalProof4FHE.LWE.GSWOneCircularHintBatchesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHintCyclesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23279,6 +23280,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintBatches.costs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintBatches.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintBatches.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.recovers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.spoke
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.cancellation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.cover_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HintCycles.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
