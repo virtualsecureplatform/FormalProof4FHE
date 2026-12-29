@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A packed game at the original LWE modulus](#a-packed-game-at-the-original-lwe-modulus)
+reduces the fresh game to any arrangement of pair
+products in distinct digits of wide responses.
+
 [Packing many pair equations in one wide response](#packing-many-pair-equations-in-one-wide-response)
 bounds every digit carry, proves joint uniformity of
 selected slots and charges zero gates for extracting them.
@@ -21105,6 +21109,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A packed game at the original LWE modulus
+
+[PackedTriangle.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularPackedTriangleReduction.lean)
+uses ordinary binary LWE at the native dimension.
+Let W = (k+1)², e = ⌊√k⌋+1, r = k+1+2e and P = 2^(2r+e).
+Use any allowed inner dimension d. Draw a uniform
+binary d-vector s. Each wide sample consists of a
+fresh uniform mask A modulo 2ᵂ and
+
+    sᵀA + f + Z(s)  mod 2ᵂ,
+
+using the exact `narrow k` error f, independently
+sampled across columns. Assign every pair i < j a
+distinct slot specifying a column and a base-P
+digit position below L, where L(2r+e) ≤ W. Require
+that digit of the added word Z(s) to equal
+
+    −2^(r+e) sᵢ sⱼ  mod P.
+
+The test compares the complete wide batch against
+uniform. The theorem is an equivalence for converted
+stored observers. Theorem `sufficient` allows all
+polynomial observers of this batch instead.
+
+[The proof](../FormalProof4FHE/LWE/GSWOneCircularPackedTriangleEquations.lean)
+selects the same digit in the mask and response.
+The carried errors may be correlated with all the
+selected masks. Their common bound d+(k+1)⁴+2 is
+eventually at most 2ᵉ. The pointwise compiler estimate
+therefore applies before taking any averages. The
+sampler for the actual GSW controls and same-key
+public rows is unchanged. The reduction leaves
+security of these packed additions to be proved.
 
 ### Packing many pair equations in one wide response
 

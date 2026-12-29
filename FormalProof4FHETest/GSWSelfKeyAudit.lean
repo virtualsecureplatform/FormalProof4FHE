@@ -3048,6 +3048,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSeedSubsetTransform
 import FormalProof4FHE.LWE.GSWOneCircularWordPackingCarry
 import FormalProof4FHE.LWE.GSWOneCircularWordPackingTranscript
 import FormalProof4FHE.LWE.GSWOneCircularWordPackingUniform
+import FormalProof4FHE.LWE.GSWOneCircularPackedTriangleEquations
+import FormalProof4FHE.LWE.GSWOneCircularPackedTriangleReduction
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21432,6 +21434,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.read
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.WordPacking.masks_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedTriangle.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
