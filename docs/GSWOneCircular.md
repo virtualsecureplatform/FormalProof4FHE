@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sharing the depth and query budget](#sharing-the-depth-and-query-budget)
+proves security with a joint bound on Boolean depth,
+adaptive query count and binary degree.
+
 [Adaptive computation on shared Boolean outputs](#adaptive-computation-on-shared-boolean-outputs)
 turns shared Boolean outputs and adaptive binary
 polynomial queries into the approximation criterion.
@@ -21670,6 +21674,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sharing the depth and query budget
+
+[LayerBudget.family](../FormalProof4FHE/LWE/GSWOneCircularLayerBudgetSecurity.lean)
+proves reusable correctness and stored game security
+for the existing interval sampler under
+OuterLWE.Secure FreeSet.index FreeSet.aux. Theorem
+uniform gives one bound for all readers of the stated
+polynomial sizes. The assumption uses ordinary
+binary-secret samples at the auxiliary parameters,
+with circuit size and error measured in k.
+
+Let L = floor(log₂(k+1)), R = floor(log₂ L),
+B = R + floor(log₂ R) + 9 and w = width (FreeSet.index k).
+Theorem stored permits any polynomial number of
+shared Boolean outputs of polynomial width, computed
+from the actual stored wires. Theorem features permits
+the preprocessing described above. Let d denote
+Boolean depth, b the number of adaptive queries and
+v the binary degree of each query.
+
+[Plan](../FormalProof4FHE/LWE/GSWOneCircularLayerBudgetSpace.lean)
+requires natural numbers a,r,j such that
+
+    r ≤ w ≤ r a,    b ≤ 2^j,
+    (d+a+4) B + 2(vr+1) + j ≤ 5L.
+
+The proof spends a additional restriction rounds to
+reach degree r on the circuit outputs. It reserves
+2^(2(vr+1)+j+B) free bits for the probes. The extra
+4B in the inequality covers the probe margin, the
+sampling cost and the overlap blocks.
+
+The joint bound is still a condition on the reader.
+No assumption on a key-dependent LWE distribution
+is added.
 
 ### Adaptive computation on shared Boolean outputs
 

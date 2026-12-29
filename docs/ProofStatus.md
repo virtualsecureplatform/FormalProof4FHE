@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Sharing the depth and query budget](GSWOneCircular.md#sharing-the-depth-and-query-budget)
+combines growing Boolean layers with adaptive
+polynomial tests under the projected LWE hypothesis.
+
 [Adaptive computation on shared Boolean outputs](GSWOneCircular.md#adaptive-computation-on-shared-boolean-outputs)
 supports adaptive binary polynomial questions on
 many shared Boolean circuit outputs.
