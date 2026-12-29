@@ -2992,6 +2992,9 @@ import FormalProof4FHE.LWE.GSWOneCircularSplitSeedGates
 import FormalProof4FHE.LWE.GSWOneCircularSplitSeedTables
 import FormalProof4FHE.LWE.GSWOneCircularAssociatedSampler
 import FormalProof4FHE.LWE.GSWOneCircularAssociatedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPhaseLinkBound
+import FormalProof4FHE.LWE.GSWOneCircularPhaseLinkCorrection
+import FormalProof4FHE.LWE.GSWOneCircularPhaseLinkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20928,6 +20931,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Associated.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Associated.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Associated.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.average_charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.off_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.small_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.nonnegative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.uniform_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.all_wrong
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.lookup
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.vanish
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.wrong
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.normalize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.canonical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseLink.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

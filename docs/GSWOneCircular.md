@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One bound for every different second key](#one-bound-for-every-different-second-key)
+permits any dependence between the two keys
+as long as the second key differs from the first.
+
 [Two tables with unchanged individual laws](#two-tables-with-unchanged-individual-laws)
 uses the exact narrow sampler to compare one
 shared secret with two independent secrets.
@@ -21037,6 +21041,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One bound for every different second key
+
+[PhaseLink.uniform_pair](../FormalProof4FHE/LWE/GSWOneCircularPhaseLinkBound.lean)
+fixes x from any ready family and allows **every** binary
+string t of the same length as the second key in
+`Associated.sample`. Write K(x,t) for the expected
+compiled score. For each polynomial stored observer,
+under `Hard twoWidths`, there is one nonnegative
+error b(x) with negligible mean. For all large indices
+
+    |K(x,x) − fresh mean| ≤ b(x)
+    |K(x,t) − ideal mean| ≤ b(x)    for every t ≠ x.
+
+After the first mask is randomized, only the phase
+of the second table relative to x affects the score.
+[The correction argument](../FormalProof4FHE/LWE/GSWOneCircularPhaseLinkCorrection.lean)
+shows this phase is uniform for each unequal pair,
+even with the second error tape fixed.
+
+[PhaseLink.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularPhaseLinkSecurity.lean)
+therefore permits a comparison with any deliberately
+different second key, including one that changes just
+one bit. The second key can be chosen as a function of
+the first. The remaining step is to compare the two
+scores when moving to the equal pair.
 
 ### Two tables with unchanged individual laws
 

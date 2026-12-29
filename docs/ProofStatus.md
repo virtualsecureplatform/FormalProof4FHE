@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One bound for every different second key](GSWOneCircular.md#one-bound-for-every-different-second-key)
+bounds the compiled score for every unequal pair
+using a common error for each first key.
+
 [Two tables with unchanged individual laws](GSWOneCircular.md#two-tables-with-unchanged-individual-laws)
 keeps both individual input laws fixed when comparing
 one shared secret with two independent secrets.
