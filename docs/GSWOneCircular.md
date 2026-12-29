@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Randomly changing hints independently of the key](#randomly-changing-hints-independently-of-the-key)
+proves privacy after toggling disjoint groups
+of incident edges with independent vertex bits.
+
 [Genuine single-table hints outside a small set of pairs](#genuine-single-table-hints-outside-a-small-set-of-pairs)
 proves the comparison with modified entries
 on at most one in R² of the pairs.
@@ -21458,6 +21462,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Randomly changing hints independently of the key
+
+[ShiftSecret.full_block](../FormalProof4FHE/LWE/GSWOneCircularShiftSecretSecurity.lean)
+uses the earlier OuterLWE.Secure FreeSet.index FreeSet.aux.
+Assign each pair to either endpoint, with arbitrary choices
+fixed before sampling. Draw fresh uniform bits x on the
+vertices, independently of the genuine secret s and the
+pair bits t. Toggle the genuine hint bit at each edge
+according to x at its assigned endpoint. All the equations
+are unchanged.
+
+For every fixed public hint z the response bit tᵢⱼ is now
+
+    zᵢⱼ XOR sᵢ XOR sⱼ XOR x at the assigned endpoint.
+
+The mean absolute gap from a uniform table at fixed s
+and x is negligible, uniformly over z, the assignments
+and the polynomial test. The test sees the table and z.
+Theorem small_block uses the assumption at dimension
+2w and assigns only edges inside any block of 2w vertices.
+No hint outside this block is changed.
+
+[The public transformation](../FormalProof4FHE/LWE/GSWOneCircularShiftSecretAction.lean)
+changes a fixed secret x to x XOR r. It negates mask rows
+selected by r and subtracts their original sum from the
+response in every column. This preserves the phase and
+the uniform reference. Averaging over r separates the
+secret in the observed equations from the assignment
+coins in UnaryHint. Removing all the toggles remains open.
 
 ### Genuine single-table hints outside a small set of pairs
 

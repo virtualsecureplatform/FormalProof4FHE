@@ -3241,6 +3241,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockLWELarger
 import FormalProof4FHE.LWE.GSWOneCircularBlockLWEPad
 import FormalProof4FHE.LWE.GSWOneCircularUnaryHintComparison
 import FormalProof4FHE.LWE.GSWOneCircularUnaryHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShiftSecretAction
+import FormalProof4FHE.LWE.GSWOneCircularShiftSecretSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23514,6 +23516,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.draw_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.inverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.phase_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.average_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.profile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.orientation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.directed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.spread
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.full_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftSecret.small_block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
