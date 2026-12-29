@@ -3209,6 +3209,9 @@ import FormalProof4FHE.LWE.GSWOneCircularGroupOffsetsUniform
 import FormalProof4FHE.LWE.GSWOneCircularGroupGraphCells
 import FormalProof4FHE.LWE.GSWOneCircularGroupGraphComplete
 import FormalProof4FHE.LWE.GSWOneCircularGroupGraphUniform
+import FormalProof4FHE.LWE.GSWOneCircularGroupUnionCost
+import FormalProof4FHE.LWE.GSWOneCircularGroupUnionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGroupUnionWeights
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23180,6 +23183,39 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.entry
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.of_common
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupGraph.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.by_sets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.triple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.by_union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.closed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.origin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.store
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.affordable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.zero_of_local
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.more
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.vanishes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.empty_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.signs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.exact_union
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupUnion.bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Different omitted pairs in different parts of the decision](GSWOneCircular.md#different-omitted-pairs-in-different-parts-of-the-decision)
+derives an exact remaining interaction by inclusion
+and exclusion over unions of directed graphs.
+
 [Complete sets of groups inside larger patterns](GSWOneCircular.md#complete-sets-of-groups-inside-larger-patterns)
 permits arbitrary pair functions outside a selected
 square in a sum of response offsets.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Different omitted pairs in different parts of the decision](#different-omitted-pairs-in-different-parts-of-the-decision)
+allows sums of arbitrary terms with different omitted
+group patterns. The patterns can overlap.
+
 [Complete sets of groups inside larger patterns](#complete-sets-of-groups-inside-larger-patterns)
 covers simultaneous changes on any graph containing
 a complete set of m groups, including overlapping sets.
@@ -21402,6 +21406,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Different omitted pairs in different parts of the decision
+
+[GroupUnion.secure](../FormalProof4FHE/LWE/GSWOneCircularGroupUnionSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux for the
+original stored interval game. Fix a group layout. Choose
+a nonempty family S of nonempty directed graphs, each
+containing all internal ordered edges of some m groups.
+At every raw stored input and every choice of positions
+form the function f(G) of the changed graph G, evaluating
+the original acceptance probability after the corresponding
+response shifts.
+
+Suppose f is a finite sum of arbitrary real functions.
+For each summand g there must be a V in S such that
+
+    g(G ∪ V) = g(G) for every G.
+
+Each input and selection can use its own expansion.
+Different summands may use different V, and the number
+of terms and magnitudes of all coefficients are unrestricted.
+Only the original observer has a circuit bound.
+
+[The cost](../FormalProof4FHE/LWE/GSWOneCircularGroupUnionCost.lean)
+must be polynomial. For s graphs with e distinct edges in
+their union, the cost is at most min(2^s,3^e). In particular
+either s or e can be logarithmic with the other unrestricted.
+One may use the actual sum of absolute coefficients instead.
+
+[The alternating sum](../FormalProof4FHE/LWE/GSWOneCircularGroupUnionWeights.lean)
+runs over subfamilies T of S, with value f(⋃ T) and sign
+(−1)^|T|. Grouping by the union G gives a coefficient of
+absolute value at most 2^|G|. Adding or deleting V cancels
+each summand exactly, even for intersecting graphs. Each
+nonempty union contains a complete set of groups and so
+admits the preceding comparison after averaging over keys
+and positions.
+
+For an arbitrary polynomial observer, theorem comparison
+equates security with negligibility of the absolute mean
+of this alternating sum. The averaging uses the real key
+before the graph changes. Bounding it without the
+decomposition hypothesis remains open.
 
 ### Complete sets of groups inside larger patterns
 
