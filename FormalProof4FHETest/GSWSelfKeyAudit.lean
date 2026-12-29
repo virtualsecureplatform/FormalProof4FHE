@@ -3177,6 +3177,7 @@ import FormalProof4FHE.LWE.GSWOneCircularProjectedTagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIncidentTagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularColumnVarianceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveTranslateSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSumsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22841,6 +22842,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveTranslate.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveTranslate.conditional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveTranslate.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.values
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.place
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.base_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.realizes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

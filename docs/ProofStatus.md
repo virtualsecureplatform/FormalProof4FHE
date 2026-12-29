@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Dense sums chosen after part of the table is visible](GSWOneCircular.md#dense-sums-chosen-after-part-of-the-table-is-visible)
+lets the chosen dense sums depend on all low data and
+complete masks outside a reserved set.
+
 [Choosing a response translation from the remaining information](GSWOneCircular.md#choosing-a-response-translation-from-the-remaining-information)
 uses the conditional comparison to allow secret and table
 dependent choices from a polynomial list of response shifts.

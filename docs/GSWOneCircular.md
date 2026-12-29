@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Dense sums chosen after part of the table is visible](#dense-sums-chosen-after-part-of-the-table-is-visible)
+allows a data-dependent family of sums using selected
+positions in a reserved set of columns.
+
 [Choosing a response translation from the remaining information](#choosing-a-response-translation-from-the-remaining-information)
 allows one joint offset vector selected by a label
 unchanged by exact column refreshes.
@@ -21338,6 +21342,28 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Dense sums chosen after part of the table is visible
+
+[AdaptiveSums.stored](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveSumsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux and the
+following condition on IntervalTriangle.observer. Reserve
+a set T of columns. The choice of up to ExactFamily.limit b k
+subset sums may depend on all low mask and response bits,
+and the full masks outside T. Each sum must contain a position
+in T used by no other sum. These positions may themselves
+depend on the visible data. Low bits here are the bits below
+the height of a product. The final test can use all masks
+in full, all low responses and the selected full sums.
+
+Theorem realizes gives an exact simulation of the visible
+change using a label recording one position and one count
+per sum. Indeed, if n is the number of columns, each change
+is a negative multiple of the height with multiplier in
+0 through n. This costs at most n^r (n+1)^r labels for r
+sums, regardless of how many different subsets could be
+chosen. Theorem secure gives a mean absolute estimate at
+fixed secrets. Only the final observer needs a circuit bound.
 
 ### Choosing a response translation from the remaining information
 
