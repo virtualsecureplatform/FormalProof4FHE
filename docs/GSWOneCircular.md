@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common response for all choices of upper mask digits](#a-common-response-for-all-choices-of-upper-mask-digits)
+fixes every ordinary response while adding one
+upper increment per selected pair.
+
 [A fixed mask for every inner secret and error tape](#a-fixed-mask-for-every-inner-secret-and-error-tape)
 bounds the compiler for every completion of one
 low mask, simultaneously over secrets and tests.
@@ -21025,6 +21029,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common response for all choices of upper mask digits
+
+[MaskLift.block](../FormalProof4FHE/LWE/GSWOneCircularMaskLiftSecurity.lean)
+uses `Hard twoWidths` and the four independent-symbol
+families. In the first family choose one of κ positions
+in each of 6κ blocks and let x be the binary indicator.
+
+Use the smaller triangular table with modulus 2ʷ and
+one column per i < j. Draw uniform mask digits modulo
+2^(κ+j₀), where j₀ = atRoot k. Extend the masks to full
+words A in any way and choose any errors within the
+narrow bound. Both choices may depend on x and all the
+randomness. Form the ordinary responses xᵀA + e once.
+The two calls have identical responses. In the second
+call increment row j of column (i,j) by H = 2^(w−2κ)
+exactly when both endpoints are selected. This affects
+binom(6κ,2) mask entries.
+
+[The identity](../FormalProof4FHE/LWE/GSWOneCircularMaskLiftBound.lean)
+uses xᵀΔA to cancel the genuine quadratic phase.
+Alternatively `linear_iff` increments row i by H xⱼ,
+a linear function of x. Neither change affects the
+low digits used in the compiler.
+
+Theorem `concentrated` bounds the mean absolute distance
+of the signed change in compiled acceptance from the
+full genuine minus ideal score. This distance is
+negligible even for arbitrary placement coefficients
+satisfying `Fits` and any seed law of negligible mean
+cost. For all polynomial stored observers, negligibility
+of the signed comparison after averaging is equivalent
+to `Circular`. This last bound is open.
 
 ### A fixed mask for every inner secret and error tape
 

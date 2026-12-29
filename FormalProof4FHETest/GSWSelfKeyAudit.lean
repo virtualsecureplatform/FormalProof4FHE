@@ -2985,6 +2985,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFirstSecretEquivalence
 import FormalProof4FHE.LWE.GSWOneCircularTriangleBitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTableSeedCompiler
 import FormalProof4FHE.LWE.GSWOneCircularTableSeedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMaskLiftBound
+import FormalProof4FHE.LWE.GSWOneCircularMaskLiftSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20861,6 +20863,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.congruent
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TableSeed.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.linear_fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.sparse_fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.sparse_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.same_price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.endpoints
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.uniform_charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.concentrated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.cheap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.linear_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.sparse_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.block
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

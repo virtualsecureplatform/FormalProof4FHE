@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A common response for all choices of upper mask digits](GSWOneCircular.md#a-common-response-for-all-choices-of-upper-mask-digits)
+keeps all responses fixed during a change to the upper
+mask digits, including secret-dependent choices.
+
 [A fixed mask for every inner secret and error tape](GSWOneCircular.md#a-fixed-mask-for-every-inner-secret-and-error-tape)
 proves one common mask estimate for every secret,
 bounded error tape and stored observer.
