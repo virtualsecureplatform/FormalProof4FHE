@@ -134,10 +134,12 @@ def Check (i : Nat) (a : Nat → V α) : Prop :=
   else if i ∈ [callReadyDirect.id,callReadyBatch.id,callReadyPrefix.id,callReadyWired.id,
       serveDirect.id,serveBatch.id,servePrefix.id,serveWired.id] then SurfaceAt (a 0)
   else if i = v16.id then PublicAt (a 0) (a 1)
-  else if i ∈ [batch16.id,v17.id,general.id] then PublicAt (a 0) (a 1) ∧ (a 2).len ≤ 1024
+  else if i = batch16.id then PublicAt (a 0) (a 1) ∧ 2 ≤ (a 2).len ∧ (a 2).len ≤ 1024
+  else if i ∈ [v17.id,general.id] then PublicAt (a 0) (a 1) ∧ (a 2).len ≤ 1024
   else if i = wired.id then PublicAt (a 0) (a 1) ∧ ((a 2).get 1).len ≤ 1024
   else if i = direct.id then RotationAt (a 0) (a 1)
-  else if i ∈ [fused.id,prefixed.id] then RotationAt (a 0) (a 1) ∧ (a 2).len ≤ 1024
+  else if i = fused.id then RotationAt (a 0) (a 1) ∧ 2 ≤ (a 2).len ∧ (a 2).len ≤ 1024
+  else if i = prefixed.id then RotationAt (a 0) (a 1) ∧ (a 2).len ≤ 1024
   else if i ∈ [handoff.id,HayateRustSource.key.id] then SwitchAt (a 1) (a 2)
   else if i ∈ [handoffs.id,keyBatch.id] then SwitchAt (a 1) (a 2) ∧ (a 3).len ≤ 1024
   else if i ∈ [plainEntryTrait.id,liftEntryTrait.id,plainEntry.id,liftEntry.id,dispatch.id] then
