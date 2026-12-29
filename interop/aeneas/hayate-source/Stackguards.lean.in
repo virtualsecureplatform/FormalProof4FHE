@@ -339,17 +339,37 @@ theorem Inside.leaves
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph (.invoke ref d .result worker)
       post s left acc)
     (body : target i ref = .body tableLeaves.id) (c : C α) (meaning : Interpretation α G) :
-    ∃ ds : List Digest, meaning.output tableLeaves.id c lastHeap (roots ds) ∧
-      answer = ⟨HayateRustUllbcLeafSlots.result ds,[]⟩ ∧ ds.length < 2^64 ∧
+    ∃ addr n, ∃ ds : List Digest, req.values[4]? = some (.pointer addr (some n)) ∧
+      meaning.output tableLeaves.id c lastHeap (roots ds) ∧
+      answer = ⟨HayateRustUllbcLeafSlots.result ds,[]⟩ ∧ ds.length = n % 2^64 ∧
       (∀ z ∈ ds, ∃ msg, z = HayateOracleSetup.hash w msg) ∧
       changed = after ∧ x₀.step.state = x₀.state := by
   have ok : HayateRustUllbcExit.success answer.value = true := (step.accepted top spot body).2
-  obtain ⟨ds,out,eq,len,each⟩ := HayateRustUllbcLeafReturns.returned
+  obtain ⟨addr,n,ds,ptr,out,eq,len,each⟩ := HayateRustUllbcLeafQueries.from_run
     (read := system.readHash w) (eval := Tables.eval) system.safe
     (by intro _ _ _ _ ran; exact Tables.no_changes ran) step.returned.frame ok
-  refine ⟨ds,meaning.leaves.mpr ⟨_,out,rfl,len⟩,eq,len,each,?_,?_⟩
+  refine ⟨addr,n,ds,ptr,meaning.leaves.mpr ⟨_,out,rfl,?_⟩,eq,len,each,?_,?_⟩
+  · rw [len]
+    exact Nat.mod_lt _ (by decide)
   · exact HayateRustUllbcPathResult.unchanged (.inr (.inl rfl)) step.returned
   exact HayateRustUllbcDigestReceiver.receiver (by decide +kernel) step.returned.frame
+theorem Inside.sized_leaves {addr : Address} {n : Nat}
+    (step : Inside system w id fuel depth i tableLeaves.id x₀ heap ph oper after req inv
+      n₀ lastHeap changed answer)
+    (top : i < count)
+    (spot : Monitor system w id fuel depth i mark x₀ k heap ph (.invoke ref d .result worker)
+      post s left acc)
+    (body : target i ref = .body tableLeaves.id) (c : C α) (meaning : Interpretation α G)
+    (src : req.values[4]? = some (.pointer addr (some n))) (bound : n < 2^64) :
+    ∃ ds : List Digest, meaning.output tableLeaves.id c lastHeap (roots ds) ∧
+      answer = ⟨HayateRustUllbcLeafSlots.result ds,[]⟩ ∧ ds.length = n ∧
+      (∀ z ∈ ds, ∃ msg, z = HayateOracleSetup.hash w msg) ∧
+      changed = after ∧ x₀.step.state = x₀.state := by
+  obtain ⟨b,m,ds,ptr,more⟩ := step.leaves top spot body c meaning
+  rw [src] at ptr
+  cases ptr
+  rw [Nat.mod_eq_of_lt bound] at more
+  exact ⟨ds,more⟩
 end StackRun
 end Native
 
@@ -366,5 +386,7 @@ end Native
 #print axioms Native.StackRun.Inside.digest
 
 #print axioms Native.StackRun.Inside.leaves
+
+#print axioms Native.StackRun.Inside.sized_leaves
 end
 end RustMachine

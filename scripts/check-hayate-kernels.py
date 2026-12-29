@@ -426,7 +426,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcLeafReturns",
             "HayateRustUllbcLeafCount",
             "HayateRustUllbcLeafCounter",
-            "HayateRustUllbcLeafLength")]
+            "HayateRustUllbcLeafLength",
+            "HayateRustUllbcLeafQueries")]
 
 
 def run(command, log, cwd=ROOT):
@@ -3434,6 +3435,7 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.Inside.sized_leaves",
     "RustMachine.Native.StackRun.Inside.leaves",
     "RustMachine.Native.StackRun.Interpretation.leaves",
     "RustMachine.Native.StackRun.replay_leaves",

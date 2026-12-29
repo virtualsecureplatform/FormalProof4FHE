@@ -438,7 +438,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafReturns",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafCount",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafCounter",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafLength"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafLength",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafQueries"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
