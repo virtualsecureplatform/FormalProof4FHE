@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stable vertex records up to the four-phase cutoff](GSWOneCircular.md#stable-vertex-records-up-to-the-four-phase-cutoff)
+proves the fresh real versus zero game for stable
+records of up to 64% of vertices, and more generally p < 1 − √2 / 4.
+
 [The cost of repeating the vertex comparison](GSWOneCircular.md#the-cost-of-repeating-the-vertex-comparison)
 removes the avoidance condition in the finite
 bound on the stored score.

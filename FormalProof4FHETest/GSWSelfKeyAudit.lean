@@ -3310,6 +3310,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPhaseTangentFormula
 import FormalProof4FHE.LWE.GSWOneCircularPhaseTangentSelection
 import FormalProof4FHE.LWE.GSWOneCircularPhaseTrialsFinite
 import FormalProof4FHE.LWE.GSWOneCircularPhaseTrialsPrice
+import FormalProof4FHE.LWE.GSWOneCircularPhaseVerticesParameters
+import FormalProof4FHE.LWE.GSWOneCircularPhaseVerticesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24164,6 +24166,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseTrials.recover
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseTrials.scaled_price
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseTrials.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.base_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.rates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.improves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.example_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.trials
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.size_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

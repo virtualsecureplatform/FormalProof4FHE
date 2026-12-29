@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stable vertex records up to the four-phase cutoff](#stable-vertex-records-up-to-the-four-phase-cutoff)
+raises the stable vertex fraction to any constant
+below 1 − √2 / 4, including 64%.
+
 [The cost of repeating the vertex comparison](#the-cost-of-repeating-the-vertex-comparison)
 removes the avoidance condition using a bound
 on the uniform probability of a large vertex record.
@@ -21586,6 +21590,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stable vertex records up to the four-phase cutoff
+
+[PhaseVertices.size_bound](../FormalProof4FHE/LWE/GSWOneCircularPhaseVerticesSecurity.lean)
+proves security for every fixed p < 1 − √2 / 4.
+The comparison uses the fresh GSW bootstrapping key,
+including public rows under its own secret, and the
+zero-message key with the same sampler. The only
+computational hypothesis is ordinary binary LWE at
+OuterLWE.Secure FreeSet.index FreeSet.aux. Circuit size
+and negligible advantage are measured in the outer k.
+
+The [stable record condition](../FormalProof4FHE/LWE/GSWOneCircularStableVerticesSecurity.lean)
+is unchanged. Given all masks, free response fields and
+all pair reference words touching the reported set of
+vertices, the decision probability and the set must
+be fixed. Membership tests and the reader may have
+any polynomial size. Only on uniform views must the
+set have at most pN vertices except with negligible
+probability. Theorem example_rate verifies p = 16/25.
+The result leaves arbitrary polynomial readers open.
+
+[Choice of parameters](../FormalProof4FHE/LWE/GSWOneCircularPhaseVerticesParameters.lean).
+Choose a ≥ 1 and r, q with 2/a + √2 / 4 < r < q < 1 − p
+and q < 1. Put R = 2/a + √2 / 4. Choose an integer c
+such that (q/r)^c and (r/R)^c are both at least two.
+For a desired inverse power z put
+
+    u = (z+3)(floor(log₂(k+1))+1), n = cu, t = ceil(r^(−n)).
+
+Then t q^n ≥ 2^u and t R^n ≤ 2/2^u. There are at most
+4^n trials, polynomial in k for each z. The first
+inequality controls the chance of missing every clean
+sample. The second pays for the four-phase estimate
+in each trial. Together with the comparison for the
+zero key these give negligible advantage.
 
 ### The cost of repeating the vertex comparison
 
