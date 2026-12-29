@@ -746,6 +746,35 @@ It does not implement Rust's heap, lifetimes or the complete source
 of external library functions. Relating an actual process to the
 model still requires the local code and external contracts below.
 
+### Frame-local Rust state
+
+`Native.Stateful.Computer` specifies a type of private data, its initial
+value for each method and call, access to local code and its update
+at an instruction or block boundary. The update can see both frame
+states. It has no access to the oracle, receiver or private request
+log. A child starts from the arguments supplied to that call.
+The passing of shared data between frames still has to follow the
+modeled calling convention.
+
+The checker assigns ranks to the 2,209 blocks with no monitored
+instruction. `HayateRustBlockDepth.decrease` proves that a normal
+exit strictly lowers a counter bounded by 19. At block entry the
+counter is at most 18. Each instruction advances the position.
+This excludes cycles at a fixed position, including paths made of
+drops or jumps. With a common prefix of visible replies,
+`Native.Stateful.Route.reconstruct` recovers the entire frame,
+including the private data.
+
+`Native.Stateful.accepted_iff` proves equivalence to the ULLBC return
+for one fixed replay program at all block budgets and nesting depths.
+It requires no witness of a successful replay from the caller.
+`Native.Stateful.Accepted.calls` preserves the final receiver, return
+classification and usage. `Native.Stateful.pq128` and `.any_return`
+use the same budgets as the ULLBC theorems. The result applies to
+every fixed deterministic computer. Identifying its layouts,
+arguments and external effects with a Rust process is a separate
+obligation.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
@@ -851,7 +880,7 @@ in-budget acceptance by $2^{-128}$ using a finite-read cover.
 The checked interface requires a successful extracted constructor and
 a finite call tree using the installed procedures. For an unwritten
 result, the selected local computation must produce a value.
-The projection still uses `Native.LiveCode.Code.run` for live scalar
+The projection still relies on frame-local code for live scalar
 inputs, free operands and table calculations. A proof that a value
 is dead concerns the reads in this projection. An erased calculation
 in Rust can still use it internally. The projection uses
