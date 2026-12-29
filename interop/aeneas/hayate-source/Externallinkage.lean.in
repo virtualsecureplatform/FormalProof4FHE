@@ -1,0 +1,194 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Direct
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open HayateRustWhirProfile (Roles Role Main safe)
+open HayateRustAtFrame (Facts)
+open Weights (fixed)
+open Indexed (enabled permitted split_calls)
+open HayateRustExternalSites (localMarker Resolved resolved)
+open HayateRustSource.External (Declaration atBlock)
+variable {e : Visit α} {item : Return α} {code : Code α} {decl : Declaration}
+/-- A quiet primitive uses only its argument and output bundle, leaving
+    the transcript receiver and the hash memory unchanged. -/
+theorem quiet_result (off : silent name)
+    (run : Ordinary.Primitive w id name c mem slot left dst mem' right) :
+    dst = c ∧ mem' = mem ∧ right = left ∧ Ordinary.Arithmetic name c := by
+  cases run with
+  | transcript h => cases off.1.symm.trans h.names.1
+  | hash h => cases off.2.symm.trans h.names
+  | compute _ actual => exact ⟨rfl,rfl,rfl,actual⟩
+
+def AtDeclaration (w : World) (id : Block) (i : Nat) (e : Visit α)
+    (decl : Declaration) :=
+  (∃ b ∈ (methods i).blocks, e.ref ∈ places b ∧
+    Resolved i b e.ref decl.symbol decl) ∧
+  (∃ p mem dst mem' q,
+    Ordinary.Primitive w id decl.symbol e.arg mem (hashPlace i e.ref.letter) p dst mem' q ∧
+    e.ret = dst.out) ∧
+  (silent decl.symbol → e.ret = e.arg.out ∧ Ordinary.Arithmetic decl.symbol e.arg)
+
+theorem distinct {otherDecl : Declaration} (h : AtDeclaration w id i e decl)
+    (g : AtDeclaration w id i e otherDecl) : decl = otherDecl := by
+  obtain ⟨x,_,_,lx,px,_⟩ := h.1
+  obtain ⟨y,_,_,ly,py,_⟩ := g.1
+  have num : x.number = y.number := Nat.eq_of_mul_eq_mul_left (by decide : 0 < 2)
+    (px.symm.trans py)
+  rw [num] at lx
+  exact congrArg HayateRustSource.External.Link.decl (Option.some.inj (lx.symm.trans ly))
+theorem call_site (top : i < 183) (occurs : Occurs w id nested i a e)
+    (targetEq : e.fn = .foreign name) (genuine : localMarker name = false) :
+    ∃! decl, name = decl.symbol ∧ AtDeclaration w id i e decl := by
+  obtain ⟨fn,b,hit,site,bank,free,p,mem,q,mem',vs,call⟩ := occurs
+  have atTarget := fn.symm.trans targetEq
+  obtain ⟨entry,ok,_⟩ := resolved top hit site atTarget genuine
+  have value := ok.2.2.1
+  have siteRun : AtDeclaration w id i e entry := by
+    refine ⟨⟨b,hit,site,by rw [value];exact ok⟩,?_⟩
+    rw [value]
+    generalize e.ret = out at call ⊢
+    cases call.invoked with
+    | definition hit => cases hit.symm.trans atTarget
+    | primitive hit action =>
+      cases Target.foreign.inj (hit.symm.trans atTarget)
+      have result := Ordinary.primitive_iff.mpr action
+      exact ⟨⟨_,_,_,_,_,result,rfl⟩,fun off =>
+        ⟨congrArg HayateRustCalls.Call.out (quiet_result off result).1,
+          (quiet_result off result).2.2.2⟩⟩
+  exact ⟨entry,⟨value.symm,siteRun⟩,fun _ g => distinct g.2 siteRun⟩
+def Linked (w : World) (id : Block) (r : Return α) :=
+  ∀ e ∈ r.calls, ∀ name, e.fn = .foreign name → localMarker name = false →
+    ∃! decl, name = decl.symbol ∧ AtDeclaration w id r.method e decl
+
+theorem linked (run : src.Accepts v₀ keys select w key ready finalState)
+    (mem : item ∈ finalState.returns) : Linked w (identifier ready) item := by
+  cases run.native.executed _ mem with
+  | run _ top _ _ segment =>
+    exact fun _ he _ fn genuine => call_site top (segment.occurs he) fn genuine
+
+theorem ordinary_linkage
+    (ok : Ordinary.Accepted (verifierSource machine svc) v₀ keys select w key ready right) :
+    ∃ s : Store α, s.receiver = right ∧
+      (verifierSource machine svc).Accepts v₀ keys select w key ready s ∧
+      ok.usage = Ordinary.Usage.ofRun ready (result w ready key s) ∧
+      ∀ r ∈ s.returns, Linked w (identifier ready) r := by
+  obtain ⟨s,eq,run⟩ := Ordinary.accepted_iff.mp ok
+  exact ⟨s,eq,run,ok.metered run,fun _ hr => linked run hr⟩
+/-- Recover the same receiver and usage, with external declaration
+    identities for every immediate call of every completed frame. -/
+theorem Code.Returns.linkage (ok : code.Returns v₀ keys select w key ready right) :
+    ∃ s : Store α, s.receiver = right ∧
+      (code.erased.control.source fixed).Accepts v₀ keys select w key ready s ∧
+      ok.usage = Ordinary.Usage.ofRun ready (result w ready key s) ∧
+      ok.usage.verifier = requestInputs s.requests ∧
+      ∀ r ∈ s.returns, Linked w (identifier ready) r ∧ Indexed.Enumerated r ∧
+        (r.method = beep.id → r.arg.arg 6 = .word 0) ∧
+        (r.method = stageWeights.id → Weights.ReadyAt r.arg) := by
+  obtain ⟨s,eq,recorded,paid,count,items⟩ := ok.records
+  exact ⟨s,eq,recorded,paid,count,fun r hr => ⟨linked recorded hr,items r hr⟩⟩
+end Direct
+end Native
+
+#print axioms Native.Direct.quiet_result
+#print axioms Native.Direct.distinct
+#print axioms Native.Direct.call_site
+#print axioms Native.Direct.linked
+#print axioms Native.Direct.ordinary_linkage
+#print axioms Native.Direct.Code.Returns.linkage
+end
+end RustMachine
