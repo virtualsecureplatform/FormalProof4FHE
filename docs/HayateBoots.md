@@ -350,9 +350,9 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-`RustMachine.Native.LiveCode.any_return` in `Livebounds.lean.in`
-refines `RustMachine.Native.Checked.any_return` by eliminating
-unobservable scalar inputs. The input is a successful prepared key
+`RustMachine.Native.Ullbc.any_return` in `Ullbcsecurity.lean.in`
+executes the raw normal block lists using the live local inputs
+from `RustMachine.Native.LiveCode`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 Execution starts at Rust block zero. It follows the statements of
 each block in order and takes the normal edge of its terminator.
@@ -442,6 +442,11 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.LiveCode.Equivalent.recorded` and `.metered` | Altering dead words preserves the entire checked record and the measured usage. |
 | `Native.LiveCode.inventory`, `.unique_positions` and `.counts` | A scalar input is required exactly at a position marked live by the word inventory. |
 | `Native.LiveCode.failure_eq` and `.recover_failure` | The failure event is unchanged when all implementations represented by the same live code are allowed. |
+| `Native.Ullbc.word`, `.same_need` and `Program.source_eq` | The raw statement evaluator selects the same local data and calculates the same independent words as checked execution. |
+| `Native.Ullbc.execute_eq` and `.leave_iff` | Traversing the raw statements and taking a normal edge reproduces the projected effects and the moved Boolean check. |
+| `Native.Ullbc.blocks_iff`, `.tree_eq` and `.accepted_iff` | Raw normal execution and checked execution agree in both directions, with the same receiver, finite block budget and depth. |
+| `Native.Ullbc.complete`, `.metered` and `.realized_failure` | A single program realizes every return of a fixed checked implementation and preserves its query usage and failure event. |
+| `Native.Ullbc.concrete`, `.pq128` and `.any_return` | The finite-read bound covers arbitrary typed submissions accepted by that normal execution. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -715,6 +720,31 @@ the set of selected positions. `HayateRustUllbcConditions.guard_iff`
 identifies success with the test on the original moved local.
 These checks still rely on Charon, its reader, the primitive type
 layout and the association of calls with protocol operations.
+
+### Execution of the raw normal blocks
+
+`Native.Ullbc.Accepted` takes a preparation result and a finite
+execution starting at block zero. Every frame looks up its own ULLBC
+body. For an assignment the evaluator reads the original place,
+right-hand side and monitoring label. Storage deaths and place
+mentions leave the observed state unchanged. An unwrapped call first
+checks the receiver tag. A monitored call can update the transcript,
+issue indexed worker calls and deliver a value to a subsequent write.
+A failed assertion, abort or unwind has no accepting continuation.
+
+The functions in `Native.Ullbc.Program` supply scalar values, call
+arguments and workers at the remaining positions. A function sees
+the method and arguments, block number, instruction offset, position
+and earlier visible replies. `Context.atSite` identifies the statement
+or terminator phase at that position. A program is fixed before the
+world and submission are chosen. `Native.Ullbc.realize` constructs one
+such program for each checked local implementation. The recovered
+program is a mathematical witness and can use classical choice.
+
+The proof concerns the monitored semantics of the raw ULLBC lists.
+It does not implement Rust's heap, lifetimes or the complete source
+of external library functions. Relating an actual process to the
+model still requires the local code and external contracts below.
 
 ### Local expressions and compiler assertions
 
