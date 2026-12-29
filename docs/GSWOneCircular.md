@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One changed endpoint per stored quadratic column](#one-changed-endpoint-per-stored-quadratic-column)
+proves security with a hidden small set of vertices
+complemented at selected product occurrences.
+
 [Sparse Walsh representations after public reflections](#sparse-walsh-representations-after-public-reflections)
 proves the stored comparison when the average
 number of nonzero Walsh coefficients is polynomial.
@@ -21470,6 +21474,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One changed endpoint per stored quadratic column
+
+[StoredStar.uniform](../FormalProof4FHE/LWE/GSWOneCircularStoredStarSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux on
+the stored interval game. Put R = FreeSet.rounds k and
+
+    h = 32 R² (1 + floor(log₂ R)).
+
+Draw a uniform h-element subset A of the secret positions
+and set t by complementing exactly those bits of s.
+For every off-diagonal product at every gadget level ℓ,
+choose one of the following two phases.
+
+    −2^ℓ tᵢ sⱼ     or     −2^ℓ sᵢ tⱼ.
+
+The choices can differ across levels and orientations.
+[Theorem endpoints](../FormalProof4FHE/LWE/GSWOneCircularStoredStarProduct.lean)
+checks both expressions down to level zero. All
+public, direct and diagonal terms keep the original
+secret and the same fresh distribution.
+
+The mean absolute conditional gap from uniform is
+negligible for every polynomial gate bound. Even the
+choices, reader and an extra response shift can use
+t and a label of (s,A) with up to (k+1)^h values.
+For fixed t and label the altered terms are affine.
+The overlap counts of a key within h flips need at
+most (2h+1)^d codes. Theorem smaller shows that every
+fixed multiple of h is eventually bounded by the earlier
+FreeSet.amount k.
+
+Theorem full_iff permits any fixed endpoint choices.
+Under the same LWE assumption it equates Full with
+the comparison between the genuine game and the
+average over A. The comparison with the genuine
+game remains open.
 
 ### Sparse Walsh representations after public reflections
 

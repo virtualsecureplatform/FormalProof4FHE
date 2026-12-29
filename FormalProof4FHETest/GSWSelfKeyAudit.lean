@@ -3247,6 +3247,8 @@ import FormalProof4FHE.LWE.GSWOneCircularEdgeReflectionAction
 import FormalProof4FHE.LWE.GSWOneCircularEdgeReflectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReflectionSpectrumSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReflectionSpectrumWalsh
+import FormalProof4FHE.LWE.GSWOneCircularStoredStarProduct
+import FormalProof4FHE.LWE.GSWOneCircularStoredStarSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23581,6 +23583,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.extract
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.recover
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.subtract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.at_same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.fits_term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.no_product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.public_none
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.linear_none
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.diagonal_none
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.endpoints
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.compress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.smaller
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.spherical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One changed endpoint per stored quadratic column](GSWOneCircular.md#one-changed-endpoint-per-stored-quadratic-column)
+uses a smaller sphere and keeps all public,
+direct and diagonal terms genuine.
+
 [Sparse Walsh representations after public reflections](GSWOneCircular.md#sparse-walsh-representations-after-public-reflections)
 proves security with polynomial mean Walsh
 support of the conditional score over vertex coins.
