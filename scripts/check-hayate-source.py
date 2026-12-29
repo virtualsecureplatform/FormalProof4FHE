@@ -469,7 +469,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleBreaks",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleBounds",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleRead",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleCompare"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleCompare",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleIteration",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleOrdered",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleQueries"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
