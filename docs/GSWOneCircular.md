@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Joint readers of both affine tables](#joint-readers-of-both-affine-tables)
+proves security for joint readers with polynomially
+many distinct tests at fixed auxiliary bits.
+
 [Linear equations with a binary hint and a column selector](#linear-equations-with-a-binary-hint-and-a-column-selector)
 gives a linear hint game equivalent to the full
 stored key comparison for the compiled tests.
@@ -21414,6 +21418,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Joint readers of both affine tables
+
+[HintBatches.secure](../FormalProof4FHE/LWE/GSWOneCircularHintBatchesSecurity.lean)
+allows a reader to use the hint and both complete tables.
+Fix the reader's public hint h. Its remaining test of the
+two tables must have polynomial size. This condition holds
+for the column selectors in the stored-key equivalence
+by theorem wire. The reader may use an arbitrary function
+of h to choose this test.
+
+Suppose that, for each fixed t, the tests obtained by
+setting h = t XOR cut(s) as s varies belong to a list
+of polynomial length. Here cut(s) has bit sᵢ XOR sⱼ on
+each pair. Neither finding the test on the list nor
+constructing the list has an efficiency requirement.
+Theorem costs gives a common negligible bound on the mean
+absolute conditional difference from two uniform tables
+with the same h. It holds for the genuine hint under this
+list condition. It holds for the independent hint with
+no list condition.
+
+[The simulation](../FormalProof4FHE/LWE/GSWOneCircularHintBatchesBatch.lean)
+splits one ordinary LWE batch into two disjoint prefixes
+with a shared secret. For each fixed t it translates both
+mask matrices and both response vectors. The only
+computational assumption is OuterLWE.Secure FreeSet.index
+FreeSet.aux. Proving a small list or another bound for
+unrestricted column selectors remains open.
 
 ### Linear equations with a binary hint and a column selector
 

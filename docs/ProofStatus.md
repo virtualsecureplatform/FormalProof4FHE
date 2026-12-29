@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Joint readers of both affine tables](GSWOneCircular.md#joint-readers-of-both-affine-tables)
+bounds the joint comparison using the number of
+reader functions that occur at fixed auxiliary bits.
+
 [Linear equations with a binary hint and a column selector](GSWOneCircular.md#linear-equations-with-a-binary-hint-and-a-column-selector)
 reduces the full interval game to selecting
 one noisy linear equation per pair by a binary hint.
