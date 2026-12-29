@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.dont_write_bytecode = True
-from hayate_rust import block_depth, borrow_paths, ullbc as ir
+from hayate_rust import block_depth, borrow_paths, return_needs, ullbc as ir
 
 
 def slot(i, t=24):
@@ -18,6 +18,38 @@ def literal(n, width="Usize"):
 
 def projection(p):
     return {"kind": {"Projection": [slot(1), p]}, "ty": {"Deduplicated": 25}}
+
+
+class ReturnNeeds(unittest.TestCase):
+    @staticmethod
+    def block(kind, sets=False):
+        statements = [{"kind": {"Assign": [slot(0), {}]}}] if sets else []
+        return {"statements": statements, "terminator": {"kind": kind}}
+
+    def test_cleanup_diamond(self):
+        f = SimpleNamespace(key="branch", blocks=[
+            self.block({"Switch": {"targets": {"If": [1, 2]}}}),
+            self.block({"Goto": {"target": 3}}, True),
+            self.block({"Goto": {"target": 3}}, True),
+            self.block({"Drop": {"target": 4}}),
+            self.block("Return"),
+        ])
+        gates = {}
+        roots = return_needs.rejects(f, gates, {0})
+        self.assertEqual(roots, {3})
+        return_needs.tails(f, gates, roots)
+        self.assertEqual(gates, {0: ".never", 1: ".never", 2: ".never", 3: ".ok 0", 4: ".ok 0"})
+        self.assertRaisesRegex(ValueError, "conflicting return", return_needs.tails, f, gates, {2})
+
+    def test_local_at_join(self):
+        f = SimpleNamespace(key="join", blocks=[
+            self.block({"Goto": {"target": 2}}), self.block({"Goto": {"target": 2}}),
+            self.block({"Call": {"target": 3}}), self.block("Return"),
+        ])
+        gates = {}
+        for j in [0, 1]:
+            return_needs.through_jumps(f, gates, j, 17)
+        self.assertEqual(gates, {0: ".ok 17", 1: ".ok 17", 2: ".ok 17"})
 
 
 class ResultOperation(unittest.TestCase):
