@@ -26,7 +26,7 @@ public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
 For the four projected Rust entry points, start with
-[`RustMachine.Native.Control.any_return`](#what-an-ordinary-verifier-return-establishes).
+[`RustMachine.Native.Erased.any_return`](#what-an-ordinary-verifier-return-establishes).
 It derives the execution obligations for accepted typed proofs.
 The source checker, ideal oracle and explicit resource limits define
 the scope of this result.
@@ -350,14 +350,13 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Control.any_return`, in
-`Servicebounds.lean.in`. The input is a successful prepared key
+The main result is `RustMachine.Native.Erased.any_return`, in
+`Erasedbounds.lean.in`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 The execution carries the transcript receiver, hash memory, registers,
-local call results and return writes. The caller supplies the initial
-register tags and erased operands.
-The proof derives the return values and request history from the
-execution.
+local call results and return writes. The caller supplies the local
+computations erased by the projection. The proof derives the return
+values and request history from the execution.
 
 The source check uses the four `Prepared::verify_pq128_*` methods and
 the corresponding release examples in HasteBoots at `4336c60`. The
@@ -399,6 +398,10 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Control.returns_projection` | For the same control inputs, a fixed-service return is equivalent to a successful ordinary execution for some service. |
 | `Native.Control.Accepted.determined` | The setup, replay point and usage agree across successful service choices. |
 | `Native.Control.union_eq` | The measured failure event over all return functions and services equals the event for the fixed implementation. |
+| `Native.TagState.path` and `.tree` | Changing entry tags and adapting erased inputs preserves the path and call tree, including the final store. |
+| `Native.Control.trees_iff` | For the same normalized operand calculations the two partial implementations agree at every stack depth and fuel bound. |
+| `Native.Erased.projection` and `.project` | A normalized return is equivalent to an ordinary acceptance for some service. Projection preserves the replay point and usage. |
+| `Native.Erased.union_eq` | For fixed normalized operand calculations, allowing arbitrary entry registers, services and return functions gives the same measured failure event. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -461,8 +464,25 @@ the receiver, request history and measured usage. This argument uses
 the cache's logical publication model and gives no memory reclamation
 or physical scheduling guarantee.
 
-The quantity `Native.Control.Accepted.usage` is determined by the
-replay. `Native.Control.Accepted.records` connects its verifier
+The raw control registers can start at zero. `HayateRustTagReads.verified`
+checks the generated live registers backwards through each instruction
+and every normal edge in all 183 methods. A checked return, switch or
+unwrap can read a bank cell or a tag produced in the frame. Copies of
+untouched entry tags can exist in the frame, but their values cannot
+reach these tests. Direct call comparisons read the newly produced tag.
+
+Erased calculations can inspect raw registers. Simply zeroing them
+could change the result of an existing calculation.
+`Native.TagState.snapshot` keeps computed tags and the source index
+of each untouched entry tag or copy, with zero for its value.
+`Native.Machine.erased` adapts an existing calculation by restoring
+these values locally. The proof covers every original machine.
+To share one exceptional event, the machines must agree on this
+adapted calculation. `Native.Erased.record_operands` proves that a
+calculation written for snapshots is independent of the initial tags.
+
+The quantity `Native.Erased.Returns.usage` is determined by the
+replay. `Native.Erased.Returns.records` connects its verifier
 component to the sum of `Native.methodInputs` over the reconstructed
 calls, including callbacks. A hash reset or byte read contributes one
 input. A scalar or prime vector draw contributes two, including the
@@ -528,29 +548,29 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Control.any_return` gives one exceptional event covering all
-finite accepting executions with fixed control inputs and submission
-selector. The same event works simultaneously for every return
-function, transform cache and fallback. Outside
-that event the statement is in range, the key has the required
-dimensions and the proof header is bound. The typed correctness
+`Native.Erased.any_return` gives one exceptional event covering all
+finite accepting executions with fixed normalized operand calculations
+and submission selector. It covers all register initializations, return
+functions, transform caches and fallbacks. Outside that event the
+statement is in range, the key has the required dimensions and the
+proof header is bound. The typed correctness
 conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Control.any_concrete` gives the bound as a function of both query
-budgets. `Native.Control.any_pq128` bounds the event of an incorrect,
+`Native.Erased.any_concrete` gives the bound as a function of both query
+budgets. `Native.Erased.any_pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The fixed-service interface is `Native.Control.Returns`. It requires
+The normalized interface is `Native.Erased.Returns`. It requires
 a successful extracted constructor and a finite call tree using the
 installed procedures. For an unwritten result, the selected local
 computation must produce a value. The theorem derives all the local
 frame obligations from that execution. The projection still uses
-`Native.Control` for initial tags and erased operands and
-`Native.Ordinary.Arithmetic` for the contracts of silent external
-calls. It models a linearization of Rayon callbacks. Applying
-the result to an arbitrary return of a compiled verifier requires
+`Native.Erased.data` for the erased word, callback inputs and free
+operands. It uses `Native.Ordinary.Arithmetic` for the contracts of
+silent external calls and models a linearization of Rayon callbacks.
+Applying the result to an arbitrary return of a compiled verifier requires
 faithfulness of these choices, the projection and the compiler.
 The theorem gives no concrete SHAKE reduction, decryption error
 estimate or running time guarantee.
