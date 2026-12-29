@@ -3162,6 +3162,9 @@ import FormalProof4FHE.LWE.GSWOneCircularTaggedExactInduction
 import FormalProof4FHE.LWE.GSWOneCircularTaggedExactSampling
 import FormalProof4FHE.LWE.GSWOneCircularTaggedExactTransfer
 import FormalProof4FHE.LWE.GSWOneCircularExactFamilySecurity
+import FormalProof4FHE.LWE.GSWOneCircularErrorHintsAdaptive
+import FormalProof4FHE.LWE.GSWOneCircularErrorHintsDisclosure
+import FormalProof4FHE.LWE.GSWOneCircularErrorHintsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22640,6 +22643,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.ordinary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.triangle_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.expect_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.sum_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.adaptive_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.query
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.involution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.independent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.real_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.ideal_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.positions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.paths
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.forget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.triangle_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ErrorHints.full
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reading errors adaptively after seeing the noisy table](#reading-errors-adaptively-after-seeing-the-noisy-table)
+proves ordinary auxiliary LWE security for a growing
+number of adaptive error requests after the entire table is visible.
+
 [A growing set of exact responses in auxiliary LWE](#a-growing-set-of-exact-responses-in-auxiliary-lwe)
 gives a uniform negligible bound for a growing number
 of arbitrary exact positions under the auxiliary binary LWE assumption.
@@ -21298,6 +21302,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reading errors adaptively after seeing the noisy table
+
+[ErrorHints.ordinary](../FormalProof4FHE/LWE/GSWOneCircularErrorHintsSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux. Give
+the entire noisy ordinary table to an observer, who can
+request the actual error at a column and continue reading
+the table. Later choices may depend on all previous
+answers. In the ideal branch use a uniform table and a
+single independent error tape of the same law, answering
+repeated requests consistently. The mean absolute gap
+over the secret is negligible. The number of requests
+can be as large as ExactFamily.limit b k for each fixed b.
+
+[The adaptive model](../FormalProof4FHE/LWE/GSWOneCircularErrorHintsAdaptive.lean)
+charges a polynomial circuit budget along each accepting
+path. Earlier decisions must be included in the test for
+that path. Theorem query permits a new column request by
+predicates computed from the table and the known errors.
+It charges these predicates and the gate selecting the
+branch. The number of index sequences at this depth is
+polynomial, even counting repeated columns.
+
+[For a fixed set](../FormalProof4FHE/LWE/GSWOneCircularErrorHintsDisclosure.lean),
+start from a table with its selected positions exact.
+Add fresh errors to them and disclose those errors.
+Swapping just the selected coordinates between independent
+error tapes proves the exact joint law. Theorem triangle_iff
+gives the corresponding equivalence for the quadratic
+correction, with IntervalTriangle.Private still open.
+Disclosing errors of ordinary samples alone does not
+supply the missing product terms.
 
 ### A growing set of exact responses in auxiliary LWE
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reading errors adaptively after seeing the noisy table](GSWOneCircular.md#reading-errors-adaptively-after-seeing-the-noisy-table)
+permits adaptive disclosure of actual errors after the
+full auxiliary table is given to the observer.
+
 [A growing set of exact responses in auxiliary LWE](GSWOneCircular.md#a-growing-set-of-exact-responses-in-auxiliary-lwe)
 proves ordinary auxiliary LWE privacy with exact responses
 on any set up to a growing threshold.
