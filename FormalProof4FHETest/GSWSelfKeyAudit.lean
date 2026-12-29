@@ -3367,6 +3367,8 @@ import FormalProof4FHE.LWE.GSWOneCircularTriangleZeroGates
 import FormalProof4FHE.LWE.GSWOneCircularTriangleZeroShuffle
 import FormalProof4FHE.LWE.GSWOneCircularCoupledVoteChoice
 import FormalProof4FHE.LWE.GSWOneCircularCoupledVoteSecurity
+import FormalProof4FHE.LWE.GSWOneCircularWideCenterBounds
+import FormalProof4FHE.LWE.GSWOneCircularWideCenterPrices
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24704,6 +24706,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoupledVote.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoupledVote.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CoupledVote.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.ballot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.ballot_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.plenty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.scales
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.cap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.flood
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.rounding
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideCenter.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

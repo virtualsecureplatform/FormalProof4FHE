@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Tolerance for mixing one additional noisy sample](#tolerance-for-mixing-one-additional-noisy-sample)
+extends concentration of the genuine compiler to
+errors of size 2^(2 floor(w/9)).
+
 [A direct weak criterion for the full original stored game](#a-direct-weak-criterion-for-the-full-original-stored-game)
 proves an unconditional equivalence to weak testing
 for the paired readers on a single short table.
@@ -21706,6 +21710,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Tolerance for mixing one additional noisy sample
+
+[WideCenter.real](../FormalProof4FHE/LWE/GSWOneCircularWideCenterBounds.lean)
+gives concentration at the stored real score for
+each fixed short secret and every fixed error vector
+in a larger box. Write w for the short width and
+S = 2^floor(w/9). Each centered error may have
+magnitude up to S². Theorem ballot controls the
+acceptance rate after logarithmically many votes
+on one such input. Its error bound is negligible
+for every fixed schedule.
+
+[WideCenter.enough](../FormalProof4FHE/LWE/GSWOneCircularWideCenterPrices.lean)
+reserves room for e + m f + z with e,f bounded by
+the usual narrow precision and m,z bounded by S.
+The increase affects only the error allowance in
+the proof. The compiler, stored key distribution
+and input widths stay the same. The result is a
+fixed-input comparison and uses no LWE premise.
 
 ### A direct weak criterion for the full original stored game
 
