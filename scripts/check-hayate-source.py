@@ -420,7 +420,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupSlice",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupBound",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcUnitFrames",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcVectorSites"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcVectorSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcVectors"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
