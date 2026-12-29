@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Security from joint approximation of the row experiments](GSWOneCircular.md#security-from-joint-approximation-of-the-row-experiments)
+gives an unconditional finite bound and a
+negligible bound for compressible row probabilities.
+
 [Weak testing on two conditional tables without extra samples](GSWOneCircular.md#weak-testing-on-two-conditional-tables-without-extra-samples)
 compares tables conditioned on one coordinate
 without a computational assumption in the equivalence.

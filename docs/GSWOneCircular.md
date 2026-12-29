@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Security from joint approximation of the row experiments](#security-from-joint-approximation-of-the-row-experiments)
+proves security if all row probabilities admit
+a common approximation with fewer than 2^d labels.
+
 [Weak testing on two conditional tables without extra samples](#weak-testing-on-two-conditional-tables-without-extra-samples)
 proves an exact weak criterion on one conditioned
 short secret coordinate with no extra observation.
@@ -21722,6 +21726,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Security from joint approximation of the row experiments
+
+[RowCenter.everywhere](../FormalProof4FHE/LWE/GSWOneCircularRowCenterBounds.lean)
+takes one short table and, for each of the d rows,
+averages the paired test after erasing that row.
+The vector of probabilities is close in expected
+sum of absolute errors to the two centers selected
+coordinatewise by the short secret. This holds
+separately at every fixed secret and bounded error tape.
+
+[RowCenter.finite and RowCenter.secure](../FormalProof4FHE/LWE/GSWOneCircularRowCenterSecurity.lean)
+allow any common approximation with fewer than 2^d
+possible labels. For every short secret it suffices
+that on some bounded tape the mean sum of errors
+is at most ε. Two different short secrets then admit
+a common representative. At a coordinate where the
+two differ this bounds the original stored advantage
+by 4(d·cost + ε). The cost term stays negligible.
+
+Theorem family includes reusable correctness and
+needs no computational assumption when the exact
+vector eventually takes fewer than 2^d values. No
+such bound on the range has been proved for
+general polynomial circuits.
 
 ### Weak testing on two conditional tables without extra samples
 
