@@ -453,7 +453,9 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupPathArgs",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupVote",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupRoute",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupExecution"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupExecution",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableWorkers",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableVerified"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
