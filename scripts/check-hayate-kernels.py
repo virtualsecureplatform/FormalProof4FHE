@@ -411,7 +411,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcVectorSites",
             "HayateRustUllbcVectors",
             "HayateRustUllbcSlicePatch",
-            "HayateRustUllbcSliceSync")]
+            "HayateRustUllbcSliceSync",
+            "HayateRustUllbcVectorWrites")]
 
 
 def run(command, log, cwd=ROOT):

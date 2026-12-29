@@ -423,7 +423,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcVectorSites",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcVectors",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcSlicePatch",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSliceSync"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSliceSync",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcVectorWrites"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
