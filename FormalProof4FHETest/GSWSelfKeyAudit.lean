@@ -3251,6 +3251,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredStarProduct
 import FormalProof4FHE.LWE.GSWOneCircularStoredStarSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredReflectionAction
 import FormalProof4FHE.LWE.GSWOneCircularStoredReflectionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCliquePackingBlocks
+import FormalProof4FHE.LWE.GSWOneCircularCliquePackingSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23640,6 +23642,32 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.edges_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.free
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.fill
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.nonempty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.options_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.fill_of_hide
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.fiber
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.radius_ge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.joint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CliquePacking.available
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

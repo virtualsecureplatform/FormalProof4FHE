@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A uniform packing of hidden sets of vertices](#a-uniform-packing-of-hidden-sets-of-vertices)
+allows simultaneous changes on many blocks
+with no repeated pair.
+
 [Public reflections of the genuine stored key](#public-reflections-of-the-genuine-stored-key)
 realizes the changed-endpoint experiment by public
 operations on a genuine stored key.
@@ -21478,6 +21482,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A uniform packing of hidden sets of vertices
+
+[CliquePacking.uniform](../FormalProof4FHE/LWE/GSWOneCircularCliquePackingSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Write h = StoredStar.radius k, t = 4h and K = k+1.
+Take u labeled sets of t secret positions, sampled
+uniformly subject to the condition that no two sets
+share a pair of distinct positions. Vertices may recur.
+Theorem available permits every u satisfying
+
+    8 u t³ ≤ K¹⁰
+
+at all sufficiently large parameters. Choose any
+nonempty set of labels. In each chosen block A, add
+
+    2^ℓ aᵢ aⱼ
+
+to the response of each ordered pair of distinct
+positions i,j in A at every level ℓ ≥ W−w. The signs
+can depend on the label and A. Every mask, same-key
+public row and fresh error is retained. A further
+fixed translation of the responses is allowed.
+
+For any polynomial gate budget the mean absolute
+gap from uniform over the packing is negligible.
+A common bound works for every such selection.
+[Theorem options_card](../FormalProof4FHE/LWE/GSWOneCircularCliquePackingBlocks.lean)
+leaves at least (K⁴)^t choices for one block with
+all the others fixed. It counts independent sets
+avoiding the pairs already used. Theorem conditional
+averages over these choices with their exact weights.
+Theorem labeled even lets the other blocks and a
+label with K^h values select the test and an extra
+translation. The estimate requires a changed block.
+The empty selection still gives the original problem.
 
 ### Public reflections of the genuine stored key
 

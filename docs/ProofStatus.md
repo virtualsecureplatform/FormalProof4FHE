@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A uniform packing of hidden sets of vertices](GSWOneCircular.md#a-uniform-packing-of-hidden-sets-of-vertices)
+retains the LWE estimate after conditioning on
+all other blocks.
+
 [Public reflections of the genuine stored key](GSWOneCircular.md#public-reflections-of-the-genuine-stored-key)
 gives a public comparison on genuine stored keys
 and verifies the finite retry cost.
