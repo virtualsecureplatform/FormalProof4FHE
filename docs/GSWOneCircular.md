@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stable records with a uniform moment bound](#stable-records-with-a-uniform-moment-bound)
+charges the real input by a moment of the
+direction costs under uniform inputs alone.
+
 [Near-linear numbers of pairs in each summand](#near-linear-numbers-of-pairs-in-each-summand)
 covers sums of terms with nearly linear numbers
 of pairs per term via a uniform packing.
@@ -21486,6 +21490,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stable records with a uniform moment bound
+
+[StableCharge.threshold](../FormalProof4FHE/LWE/GSWOneCircularStableChargeSecurity.lean)
+works on a finite abelian group. Let dᵢ be a
+public shift at index i and let wᵢ(y) be a cost
+between zero and one. On the edge from y to y+dᵢ
+require either unit cost in direction i at both
+ends or agreement of the decision and the whole
+cost record. Write a(y) for the mean of wᵢ(y) at
+a uniform index.
+
+Take an input X and a uniform U. Suppose the mean
+absolute gap for X + z + dᵢ versus U is at most ε
+for every fixed z and test in a class that includes
+the decision f and the constant one. The class
+must allow t+1 successive multiplications by costs
+and translations, with fixed indices independent
+of the last random direction.
+
+[Theorem error](../FormalProof4FHE/LWE/GSWOneCircularStableChargeMoment.lean)
+expands t+1 successive differences. At each step
+the corresponding cost can multiply both terms
+without changing their difference. For a nonempty
+shift the proof bounds one cost by one, keeping
+the other costs as tests. At the unshifted input
+the remaining term is f(X) a(X)^(t+1).
+
+The mixed difference of the constant one is zero.
+Applying the same estimate to it bounds the moment
+of a(X) on the original input. Theorem comparison
+therefore gives
+
+    |E f(X) − E f(U)| ≤ (2^(t+1)−1) (2 E a(U)^t + 3 ε).
+
+If a(U) exceeds q ≥ 0 with probability at most ρ,
+the bound is at most 4 (2q)^t + 2^(t+1) (2ρ+3ε).
+No bound on the cost under X is needed.
 
 ### Near-linear numbers of pairs in each summand
 

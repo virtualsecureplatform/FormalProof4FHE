@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stable records with a uniform moment bound](GSWOneCircular.md#stable-records-with-a-uniform-moment-bound)
+bounds a mixed difference using the constant
+reader and uniform moments.
+
 [Near-linear numbers of pairs in each summand](GSWOneCircular.md#near-linear-numbers-of-pairs-in-each-summand)
 isolates the remaining terms above that order
 for every stored reader.

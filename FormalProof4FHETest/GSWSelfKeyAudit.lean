@@ -3256,6 +3256,8 @@ import FormalProof4FHE.LWE.GSWOneCircularCliquePackingSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeInterpolation
 import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPackingDegreeSupport
+import FormalProof4FHE.LWE.GSWOneCircularStableChargeMoment
+import FormalProof4FHE.LWE.GSWOneCircularStableChargeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23699,6 +23701,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.reference
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackingDegree.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.multiply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.distribute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.next_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.next_cross
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.dominate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.principal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.pay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.rare_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.moment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StableCharge.threshold
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
