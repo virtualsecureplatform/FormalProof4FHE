@@ -1,0 +1,214 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateGateProjection (Values Encoded PostedSum target)
+open HayateScalarMatrix (vector)
+open HayateTerminalAnswers (rows each_iff)
+open HayatePayload (atSlot)
+open HayateProfiles (Tape)
+open HayateGoldSix (K)
+open HayateRustAccess (page)
+open HayateRustScript (phases)
+open HayateLookupPoint (early full coords time jobs depth)
+open HayateLeaves (decode)
+open tuples (GateData gateValue readValue)
+open HayateBundles (Tuple)
+variable {xs : List Input} {l : List Tape} {pg : Page} {e : Nat}
+open HayateTerminalAnswers (Each each_iff)
+open HayateTerminalRecovery (Shared)
+open support (CopiedMatrix CopiedPair coefficients vecMap)
+variable {one two : Claim} {points : Vec PolyQuery}
+set_option maxHeartbeats 300000
+open HayateTerminalMessages (directProduct directLookup batchedProduct stackedLookup exact_bytes)
+open HayatePackedMessages (Offset)
+variable {emit : Emit α} {o : Offset}
+set_option maxHeartbeats 430000
+def FirstChecks (h : MatchedRegion rr first last cache prof nG) (pg : Page) :=
+  let v := useAt (parentData h) (recorded _)
+  Shared (parentData h) b nG ∧
+    (if HayateStageOrder.direct (branch k) nG then
+      directProduct b pg v ∧ directLookup (tablePlan h.region.bound) b pg v
+    else batchedProduct b (branch k) nG pg v ∧ stackedLookup b nG pg v)
+
+theorem BatchBuilt.first_checks (built : BatchBuilt mr)
+    (seen : SentValues (terminalEmit emit) b k a pg) (printed : Printed look pg)
+    (many : singleGate k = false) (pos : 0 < nG)
+    (mode : HayateStageOrder.direct (branch k) nG = false)
+    (size : built.qs.val.length = HayateStageOrder.shared nG) :
+    FirstChecks mr pg := by
+  obtain ⟨_,_,⟨st⟩,_⟩ := built.products
+  obtain ⟨left,right⟩ := seen.many many
+  refine ⟨st.shared,?_⟩
+  rw [ite_eq_right (by simp [mode])]
+  refine ⟨(exact_bytes ..).mpr ?_,printed.stacked,(exact_bytes ..).mpr ?_⟩
+  · refine ⟨(submittedGroup built.keys,submittedGroups built.coefficients),?_,
+      built.product_answers size⟩
+    have hit := left.trans (congrArg some
+      (product_bytes (b := b) (version := branch k) built.shared built.data))
+    cases b <;> cases k <;> exact hit
+  refine ⟨submittedGroup built.evaluations,?_,built.lookup_answers pos mode⟩
+  unfold AtMessage at right
+  rw [built.answers] at right
+  have eq : terminalEmit emit (evalTopic b) (arrayVec packedRows built.evaluations) =
+      HayateTerminalAnswers.group.encode (submittedGroup built.evaluations) := by
+    cases b <;> exact word_group built.evaluations
+  rw [eq] at right
+  cases b <;> exact right
+theorem MatchedRegion.first_solo {rr : RoleRun (source cfg bundle w globals) ctx
+      (lookupWire (endWire codec)) id p w b k a x y}
+    (h : MatchedRegion rr first last cache prof 1)
+    (incl : Includes extra authFx) (detail : Detailed extra rr) (len : gates b k a = 1)
+    (mode : singleGate k = HayateStageOrder.direct (branch k) 1)
+    (seen : SentValues (terminalEmit emit) b k a pg)
+    {look : LookupAt rr cache 1} (printed : Printed look pg)
+    (phase : SoloPhase w cache o b k a rr.r x rr.beginLookup) :
+    FirstChecks h pg := by
+  rcases phase.origin with (⟨rfl,vs,body,_,ret⟩|⟨shared,_,_,_,ret⟩)
+  · obtain ⟨built⟩ := h.solo_built incl.builder detail
+    obtain ⟨issued⟩ := h.direct_listed incl detail
+    obtain ⟨st⟩ := built.products
+    refine ⟨st.shared,?_⟩
+    rw [← mode,ite_eq_left (show singleGate .direct16 = true by rfl)]
+    refine ⟨(exact_bytes ..).mpr ⟨submittedColumn vs,?_,built.product_answers ret⟩,
+      built.lookup_answers issued printed⟩
+    have hit := seen.simple rfl
+    unfold AtMessage at hit
+    rw [body] at hit
+    exact hit.trans (congrArg some (column_bytes vs))
+  obtain ⟨built⟩ := h.batch_built incl.builder detail shared len
+  apply built.first_checks seen printed shared (by decide) (mode.symm.trans shared)
+  have msgs := Value.fields.inj (built.product.symm.trans ret)
+  simpa [HayateStageOrder.shared] using congrArg List.length msgs
+
+theorem MatchedRegion.first_many {g : Nat}
+    (h : MatchedRegion rr first last cache prof (g+1))
+    (incl : Includes extra authFx) (detail : Detailed extra rr) (len : gates b k a = g+1)
+    (mode : singleGate k = HayateStageOrder.direct (branch k) (g+1))
+    (seen : SentValues (terminalEmit emit) b k a pg)
+    {look : LookupAt rr cache (g+1)} (printed : Printed look pg)
+    (more : 0 < g) (phase : BatchPhase w cache o b k a rr.r x rr.beginLookup g) :
+    FirstChecks h pg := by
+  obtain ⟨shared,_,_,_,ret⟩ := phase.origin
+  obtain ⟨built⟩ := h.batch_built incl.builder detail shared len
+  apply built.first_checks seen printed shared (by omega) (mode.symm.trans shared)
+  have msgs := Value.fields.inj (built.product.symm.trans ret)
+  have size : built.qs.val.length = 6 := by
+    simpa only [List.length_map,List.length_ofFn] using congrArg List.length msgs
+  simp [HayateStageOrder.shared,size,show g ≠ 0 by omega]
+
+#print axioms BatchBuilt.first_checks
+#print axioms MatchedRegion.first_solo
+#print axioms MatchedRegion.first_many
+end
+end RustMachine

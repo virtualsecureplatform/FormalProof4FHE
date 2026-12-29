@@ -1,0 +1,187 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+def HasLetters (emit : Emit α) (x : State S) (ms : Letters α) :=
+  ∀ t, recordedAt x t = letters emit t ms
+
+theorem HasLetters.extend (h : HasLetters emit x ms) (run : Writes emit p w x y ns)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (done : y.live.view.parent = none) (le : children y ≤ children x) :
+    HasLetters emit y (ms ++ ns) := by
+  intro t
+  rw [run.record start before done le,h,letters_append]
+
+theorem Invoked.first_letters
+    (h : Invoked ctx (parentWire emit codec) id p w first last cfg bundle globals s setup stmt obj)
+    (start : Start w app id init first) : HasLetters emit h.start [] := by
+  have intro' : Unwritten p w first h.adapted := by
+    obtain ⟨u,f,g⟩ := h.converted
+    have one : Unwritten p w first u := by
+      rcases f with e|⟨c,run⟩
+      · rw [e];exact .rfl _
+      exact unwritten_call run (fun e => by contradiction)
+    refine one.trans ?_
+    rcases g with e|⟨c,run⟩
+    · rw [e];exact .rfl _
+    exact unwritten_call run (fun e => by contradiction)
+  obtain ⟨_,_,_,chain⟩ := h.initialized
+  have left := intro'.trans (unwritten_chain chain (by cases s.kind <;> decide +kernel))
+  exact fun tag => (left.keep start .refl tag).trans (start.empty_header tag.name)
+
+abbrev ScriptRole (cfg : wiring.Config) (bundle : Bundle α) (globals : String → V α)
+    (ctx : Contexts α) (emit : Emit α) (codec : Codec α) (id : Block) (p : S → Op S)
+    (w : World) (b : Bool) (k : Entry) (a : C α) (x y : State S) :=
+  RoleRun (source cfg bundle w globals) ctx (parentWire emit codec) id p w b k a x y
+
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+
+def introduction (rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y)
+    (stored : V α) (ms : Letters α) :=
+  ms ++ [headerLetter (source cfg bundle w globals) a rr.r stored b k]
+
+def comparedLetters (rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y)
+    (stored : V α) (ms : Letters α) :=
+  ms ++ earlyLetters (source cfg bundle w globals) a rr.r stored b k ++ [compareLetter b k a]
+
+def allLetters (rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y)
+    (stored : V α) (ms : Letters α) := comparedLetters rr stored ms ++ lateLetters a b k
+structure WrittenRole (rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y)
+    (stored : V α) (ms : Letters α) : Prop where
+  lead : ∃ u, Steps p w x u ∧ Steps p w u rr.beginLookup ∧
+    effective u.inputs = effective x.inputs ∧ HasLetters emit u (introduction rr stored ms)
+  borrowed : singleGate k = true → ∃ u, Steps p w rr.beginLookup u ∧ Steps p w u rr.endLookup ∧
+    effective u.inputs = effective rr.beginLookup.inputs ∧
+    HasLetters emit u (comparedLetters rr stored ms)
+  beginAt : HasLetters emit rr.beginPcs (allLetters rr stored ms)
+  endAt : HasLetters emit rr.endPcs (allLetters rr stored ms)
+
+theorem RoleRun.recorded (rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y)
+    (incl : Includes extra protocolFx) (body : Detailed extra rr)
+    (parts : ParentParts rr first last cache) (start : Start w app id init first)
+    (initial : HasLetters emit x ms) :
+    HeadWrites emit p w x rr.beginLookup (source cfg bundle w globals) a rr.r stored b k →
+      WrittenRole rr stored ms := by
+  rintro ⟨early,lead⟩
+  obtain ⟨check⟩ := rr.lookup_write
+  have late := rr.late incl body
+  have left := parts.head
+  have right := parts.tail
+  have prior := left.prior.trans early.progress
+  have before := initial.extend early start left.prior left.after left.flat
+  have next : HasLetters emit rr.endLookup (comparedLetters rr stored ms) := by
+    intro tag
+    simp only [check.record start prior left.after right.before,before tag,comparedLetters,letters_append]
+  have full := next.extend late start right.prior right.after right.flat
+  refine ⟨?_,?_,full,fun t =>
+    (rr.pcs_keeps.keep start (right.prior.trans late.progress) t).trans (full t)⟩
+  · obtain ⟨u,pay,head,rest⟩ := lead
+    have segment := left.segment start .refl head.progress rest
+    exact ⟨u,pay.progress,rest,pay.empty_effective start left.prior,
+      initial.extend head start left.prior segment.after segment.flat⟩
+  · intro one
+    have through := check.prior.progress.trans check.post.progress
+    refine ⟨check.right,through,check.rest.progress,?_,fun tag => ?_⟩
+    · have pl := check.place
+      rw [ite_eq_left one] at pl
+      rw [check.post.inputs]
+      exact pl.2.keep start prior
+    · simp only [check.added start prior left.after right.before,before tag,comparedLetters,
+        letters_append,compareLetter]
+
+theorem RoleRun.written (rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y)
+    (incl : Includes extra protocolFx) (body : Detailed extra rr)
+    (parts : ParentParts rr first last cache) (start : Start w app id init first)
+    (initial : HasLetters emit x ms) :
+    ∃ stored, WrittenRole rr stored ms := by
+  obtain ⟨stored,writes⟩ := rr.early
+  exact ⟨stored,rr.recorded incl body parts start initial writes⟩
+theorem WrittenRole.opening (run : WrittenRole rr stored ms)
+    (start : Start w app id init first) (prior : Steps p w first rr.beginPcs)
+    (log : Logged w cache rr.endPcs.inputs) (free : ¬ Collision cache)
+    (paid : effective rr.endPcs.inputs = effective rr.beginPcs.inputs ++ ds)
+    (atPage : At cache ds i pg) (t : Topic) :
+    fields t.name (parent pg) = letters emit t (allLetters rr stored ms) := by
+  obtain ⟨addr,hit,read⟩ := atPage
+  have inside := rr.pcs_keeps.progress.between start prior log free paid
+    (List.mem_of_getElem? hit) read
+  exact inside.recorded run.beginAt run.endAt t
+
+#print axioms HasLetters.extend
+#print axioms Invoked.first_letters
+#print axioms RoleRun.written
+#print axioms WrittenRole.opening
+
+#print axioms RoleRun.recorded
+end
+end RustMachine

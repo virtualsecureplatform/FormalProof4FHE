@@ -1,0 +1,268 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateDeferredStages (Valid stages)
+open HayateStageOrder (grouped block shared Request)
+open HayateRustFactorTables (Provided spacing coefficient publicRow termIndex termIndex_le)
+open HayateRustLanes (Served)
+open HayateMatrix (Point)
+open curves (MVec)
+variable {index rowIndex number sample : Nat} {req : Request}
+    {columnRows : Answers} {packed : PolyQuery} {n : Nat} {pt : Point n}
+open HayateRustAssembly (rotation_tail)
+open support (RotationGroup RotationPair IssuedStage)
+open HayateStageOrder (fusedGate)
+variable {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+    {mainRegion : MatchedRegion mainRun first last cache prof nG}
+    {v₀ v₁ : V α}
+open curves (CmxClaim CmxClaims Endpoints MVec Matches CmxVerified)
+open HayateMatrix (Point)
+open HayateRustCyclic (Half Replies)
+open AccumulatorPackedQueries (whole)
+variable {q : Point 10} {coef : Point 7} {half : Half}
+    {acc : HayateTransform.Pair} {qv : MVec} {e : Endpoints}
+    {ms : V α}
+open HayateRustCyclic (divided full_query)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateRustAssembly (shapeId baseId)
+open HayateStage (Stage)
+open HayateViewRows (entry)
+open HayateCubic (Pool)
+open HayateBundles (Tuple)
+open HayateEquality (Track)
+open HayateNative (accTrack)
+open HayatePackedContinuity (residual)
+open HayatePackedMessages (Offset)
+open HayateGeometry (Rotation)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {key : HayateStatementWords.Key} {g : Fin nG} {gateSt : GoldPbsInstance}
+    {o : Offset} {ds : List Input} {bs : List Bool}
+    {fusedPlan : HayateReadRows.Plan (HayateLocations.count .fused nG)}
+    {st : Stage 18 (HayateLocations.count .fused nG) bs}
+open curves (MonoProof MonoClaim MonoClaims FusedVerified SubmittedRows WordsList digitsAt
+  readCell loadRow)
+variable {batch : ProductRows} {rowClaim : MonoClaim} {tag : Option Usize}
+    {pkg : List (Vec Raw)} {cells : Vec Raw} {factors : WordsList}
+    {fusedEntry : HayateReadOpening.Entry (HayateLocations.count .fused nG)}
+    {mon : MonoProof} {claims : MonoClaims}
+open HayateTerminalAnswers (Each each_iff)
+open HayateTerminalRecovery (Shared)
+open support (CopiedMatrix CopiedPair coefficients vecMap)
+variable {one two : Claim} {points : Vec PolyQuery}
+set_option maxHeartbeats 300000
+open curves.cyclic (VirtualCmuxProof)
+variable {accum : VirtualCmuxProof Raw} {res : CmxClaims}
+    {tests : HayateTerminalAnswers.Answers}
+set_option maxHeartbeats 650000
+def AccCopied (res : CmxClaims) (proof : VirtualCmuxProof Raw) :=
+  res.1.2.val = [proof.input_acc_values] ∧
+  ∃ vs x y, res.2.1.2.val = [vs] ∧ vs.val = [x,y] ∧
+    proof.sum_product_values.val[0]? = some x ∧ proof.sum_product_values.val[1]? = some y
+
+def MonoCopied (claims : MonoClaims) (proof : MonoProof) :=
+  claims.1.2.val.map Subtype.val = [[proof.input_acc_ntt_value]] ∧
+  claims.2.1.2.val.map Subtype.val = proof.digit_a_ntt_values.val.map (fun v => [v]) ∧
+  claims.2.2.2.val.map Subtype.val = proof.digit_b_ntt_values.val.map (fun v => [v])
+
+theorem GateRow.submitted
+    (h : GateRow model (enhanced extra ctx codec id p w) p w cache o k a r i ds)
+    (incl : Includes extra monomialFx) :
+    ∃ (accum : VirtualCmuxProof Raw) (mon : MonoProof) (res : CmxClaims) (claims : MonoClaims),
+      MemberAt (rotationOut k r) i (.fields [cmxResult res, monomialResult claims]) ∧
+      componentProof k a i 6 = cmxProof accum ∧
+      monoMessage (componentProof k a i 7) = .fields [arrayVec residue mon.input_acc_ntt_value,
+        packedRows mon.digit_a_ntt_values,packedRows mon.digit_b_ntt_values] ∧
+      AccCopied res accum ∧ MonoCopied claims mon := by
+  obtain ⟨d,_,_,mem,_,mono,_,_,_,_,finish⟩ := h.collected
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,given,ret,_,check⟩ := h.acc.verified
+  obtain ⟨shape,ends,point,proof,res,_,_,_,input,out,valid⟩ :=
+    (incl.accumulate.cyclic.foreign check).2 rfl
+  obtain ⟨_,_,_,_,_,_,_,source,_,result,run⟩ := finish
+  obtain ⟨_,_,_,_,_,mon,_,claims,_,_,_,_,acc,first,last,returned,_,pass⟩ :=
+    incl.monomial.foreign run rfl
+  rw [returned] at result
+  rw [ret,out,result] at mem
+  refine ⟨proof,mon,res,claims,mem,given.symm.trans input,?_,
+    (curves.cyclic_receipt valid).1,(curves.monomial_receipt pass).1⟩
+  rw [← mono,← source,monoMessage,acc,first,last]
+theorem FusedRowsAt.cmux_answers
+    (mainRegion : MatchedRegion mainRun first last cache prof nG)
+    (h : FusedRowsAt mainRegion.region.work.data.reg g.val (cmxResult res) v₁)
+    (mode : hasPrefix k = false) (ok : AccCopied res accum) :
+    let v := useAt (parentData mainRegion) (recorded _)
+    let i := 3+5*g.val
+    Each 14 (submittedRows accum.input_acc_values) (v i 0) ∧
+      ∃ x y, accum.sum_product_values.val[0]? = some x ∧ accum.sum_product_values.val[1]? = some y ∧
+        v (i+1) 0 0 (support.words x.deref) ∧ v (i+1) 0 1 (support.words y.deref) := by
+  obtain ⟨pre,xs,tail,rows,eq,sz,⟨r,s,u,v,w,rfl,A,B,_⟩,out⟩ := h
+  have ret : packedAcc (α := α) rows.1 = cmxResult res :=
+    (List.cons.inj (Value.fields.inj out)).1
+  obtain ⟨left,right⟩ := List.cons.inj (Value.fields.inj ret)
+  obtain ⟨⟨first⟩,_⟩ := mainRegion.fused_stage (j := 0) (claim := r)
+    (req := ⟨[20*g.val+17],14,false⟩) mode g.isLt (by decide) eq sz rfl rfl
+  obtain ⟨⟨second⟩,_⟩ := mainRegion.fused_stage (j := 1) (claim := s)
+    (req := ⟨[20*g.val+16],2,false⟩) mode g.isLt (by decide) eq sz rfl rfl
+  obtain ⟨sent,vs,x,y,col,arr,hx,hy⟩ := ok
+  have input : r.values_per_table.val = [accum.input_acc_values] := by
+    rw [A.2.1,(cmx_sent (α := α) (proof := res.1) left).2,sent]
+  have prod : s.values_per_table.val = [vs] := by
+    rw [B.2.1,(cmx_sent (α := α) (proof := res.2.1) (List.cons.inj right).1).2,col]
+  have size : r.queries.val.length = 14 := congrArg (fun t => t.2.1)
+    (mainRegion.stage_spec (req := ⟨[20*g.val+17],14,false⟩) first.original
+      ((fused_request _ mode g.isLt (j := 0) (by decide)).trans rfl))
+  have atC : s.values_per_table.val[0]? = some vs := by rw [prod]; rfl
+  refine ⟨?_,x,y,hx,hy,second.cell atC (by rw [arr];rfl) _,second.cell atC (by rw [arr];rfl) _⟩
+  rw [← size]
+  exact first.column_length (by rw [input];rfl) _
+theorem FusedRowsAt.mono_answers
+    (mainRegion : MatchedRegion mainRun first last cache prof nG)
+    (h : FusedRowsAt mainRegion.region.work.data.reg g.val v₀ (monomialResult claims))
+    (mode : hasPrefix k = false) (ok : MonoCopied claims mon) :
+    let v := useAt (parentData mainRegion) (recorded _)
+    let i := 3+5*g.val
+    v (i+2) 0 0 (support.words mon.input_acc_ntt_value.deref) ∧
+      (Each 8 (submittedRows mon.digit_a_ntt_values) fun j => v (i+3) j 0) ∧
+      Each 8 (submittedRows mon.digit_b_ntt_values) fun j => v (i+4) j 0 := by
+  obtain ⟨pre,xs,tail,rows,eq,sz,⟨r,s,u,v,w,rfl,_,_,C,D,E⟩,out⟩ := h
+  have ret : packedMono (α := α) rows.2 = monomialResult claims :=
+    (List.cons.inj (List.cons.inj (Value.fields.inj out)).2).1
+  obtain ⟨x,z⟩ := List.cons.inj (Value.fields.inj ret)
+  obtain ⟨y,z⟩ := List.cons.inj z
+  obtain ⟨⟨base⟩,t₀⟩ := mainRegion.fused_stage (j := 2) (claim := u)
+    (req := ⟨[20*g.val+17],1,true⟩) mode g.isLt (by decide) eq sz rfl rfl
+  obtain ⟨⟨first⟩,t₁⟩ := mainRegion.fused_stage (j := 3) (claim := v)
+    (req := ⟨block (20*g.val) 8,1,true⟩) mode g.isLt (by decide) eq sz rfl rfl
+  obtain ⟨⟨second⟩,t₂⟩ := mainRegion.fused_stage (j := 4) (claim := w)
+    (req := ⟨block (20*g.val+8) 8,1,true⟩) mode g.isLt (by decide) eq sz rfl rfl
+  obtain ⟨one,a,b⟩ := ok
+  have initial : u.values_per_table.val.map Subtype.val = [[mon.input_acc_ntt_value]] := by
+    rw [C.2.1,(cmx_sent (α := α) (proof := claims.1) x).2,one]
+  have hit := congrArg (fun l => l[0]?) initial
+  erw [List.getElem?_map] at hit
+  obtain ⟨col,hcol,eq⟩ := Option.map_eq_some_iff.mp hit
+  have lenA := congrArg List.length t₁
+  have lenB := congrArg List.length t₂
+  simp only [support.numbers,List.length_map,block,List.length_range] at lenA lenB
+  refine ⟨base.cell hcol (show col.val[0]? = some mon.input_acc_ntt_value by rw [eq];rfl) _,
+    first.individual ?_ lenA _,second.individual ?_ lenB _⟩
+  · rw [D.2.1,(cmx_sent (α := α) (proof := claims.2.1) y).2];exact a
+  rw [E.2.1,(cmx_sent (α := α) (proof := claims.2.2) (List.cons.inj z).1).2];exact b
+
+#print axioms GateRow.submitted
+#print axioms FusedRowsAt.cmux_answers
+#print axioms FusedRowsAt.mono_answers
+end
+end RustMachine

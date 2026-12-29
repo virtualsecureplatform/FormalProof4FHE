@@ -1,0 +1,225 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Typed
+open RustPack (arrayOf residue arrayVec)
+open HayateRustRoles (singleGate)
+open HayateRustSource.Proofs
+open HayateCircuit (Claim)
+open HayateStatementWords (Key)
+open HayateTransform (Pair)
+open WhirMultiProof (Raw)
+open wiring.Concrete (raw io)
+open HayateExtractor (issue recover)
+open HayateKnowledge (Witness relation)
+variable {s : Surface} {stmt : Public s} {obj : Object s} {pk : Key}
+    {setup : V α} {inner : C α} {z₀ : Claim (gateCount s stmt)}
+
+set_option maxHeartbeats 3000000
+def accumulators : (s : Surface) → Object s → List (Vec U64)
+  | .direct16, proof => [proof.payload.final_accumulator]
+  | .batch16, proof => proof.payload.final_accumulators_per_gate.val
+  | .nand17, proof => proof.payload.final_accumulators_per_gate.val
+  | .wired17, proof => proof.v17_proof.payload.final_accumulators_per_gate.val
+
+def identifier : (s : Surface) → Object s → Block
+  | .direct16, proof => proof.profile_id
+  | .batch16, proof => proof.profile_id
+  | .nand17, proof => proof.profile_id
+  | .wired17, proof => proof.v17_proof.profile_id
+
+def version : (s : Surface) → Object s → U32
+  | .direct16, proof => proof.payload.protocol_version
+  | .batch16, proof => proof.payload.protocol_version
+  | .nand17, proof => proof.payload.protocol_version
+  | .wired17, proof => proof.v17_proof.payload.protocol_version
+
+def row (v : Vec U64) : V α := .fields (v.val.map fun g => .word g.val)
+
+def payload (s : Surface) (obj : Object s) : V α := (original s (argument s obj)).get 1
+
+theorem columns (s : Surface) (obj : Object s) (multi : singleGate s.kind = false) :
+    (payload (α := α) s obj).get 3 = .fields ((accumulators s obj).map row) := by
+  cases s
+  · contradiction
+  all_goals rfl
+
+theorem header (h : RustKernels.Verified model s bundle setup stmt (argument s obj) inner) :
+    Value.fields [dig (stream.profileBytes (identifier s obj))] = setup.get 0 ∧
+    (version s obj).val = protocol s := by
+  have eq : (payload (α := α) s obj).get 0 = .word (version s obj).val := by cases s <;> rfl
+  exact ⟨(show Value.fields [dig (α := α) (stream.profileBytes (identifier s obj))] =
+    (original s (argument s obj)).get 0 by cases s <;> rfl).trans h.proofId,
+    Value.word.inj (eq.symm.trans h.version)⟩
+theorem length (h : RustKernels.Verified model s bundle setup stmt (argument s obj) inner) :
+    (accumulators s obj).length = gateCount s stmt := by
+  by_cases many : singleGate s.kind = false
+  · have payloadEq : inner.arg 3 = payload s obj := by
+      rw [h.evidence.entry.payloadArg]
+      cases s <;> rfl
+    have count := counted_input h.input
+    have hs := HayateRustSchedule.gates_match s.kind h.evidence.entry.accepted many
+    rw [payloadEq,columns _ _ many,Value.len,List.length_map] at hs
+    rw [HayateRustSchedule.gates,ite_eq_right (Bool.eq_false_iff.mp many)] at count
+    exact hs.trans count
+  cases s
+  · rfl
+  all_goals exact (many rfl).elim
+
+theorem read_row {i : Fin (gateCount s stmt)} {v : Vec U64}
+    (hv : (accumulators s obj)[i.val]? = some v) :
+    submittedAccumulator s (argument (α := α) s obj) i.val = row v := by
+  by_cases many : singleGate s.kind = false
+  · change (if singleGate s.kind then (payload (α := α) s obj).get 3
+      else ((payload s obj).get 3).get i.val) = row v
+    rw [ite_eq_right (Bool.eq_false_iff.mp many),columns _ _ many,Value.get,List.getElem?_map,hv]
+    rfl
+  cases s
+  · have hi := i.isLt
+    change i.val < 1 at hi
+    rw [show i.val = 0 by omega] at hv
+    change some obj.payload.final_accumulator = some v at hv
+    rw [← Option.some.inj hv]
+    rfl
+  all_goals exact (many rfl).elim
+theorem row_words (h : PostedClaim pk s stmt (argument (α := α) s obj) z₀)
+    (len : (accumulators s obj).length = gateCount s stmt)
+    (i : Fin (gateCount s stmt)) :
+    let v := (accumulators s obj)[i.val]'(by rw [len]; exact i.isLt)
+    v.val.length = 2048 ∧ curves.AccWords (v.val.map raw) (z₀.handoff i) := by
+  let v := (accumulators s obj)[i.val]'(by rw [len]; exact i.isLt)
+  have hv : (accumulators s obj)[i.val]? = some v := List.getElem?_eq_getElem _
+  obtain ⟨xs,eq,size,ok⟩ := h.accumulator i
+  have got : xs.val = v.val.map raw := by
+    have split := (read_row (α := α) hv).symm.trans eq
+    have same : arrayOf (α := α) residue xs.val = arrayOf residue (v.val.map raw) := by
+      rw [← show arrayVec residue xs = arrayOf (α := α) residue xs.val from rfl,
+        ← split,arrayOf,List.map_map]
+      rfl
+    exact List.map_injective_iff.mpr RustPack.residue_inj (Value.fields.inj same)
+  rw [got,List.length_map] at size
+  rw [got] at ok
+  exact ⟨size,ok⟩
+theorem prefix_count {a : C α} (pass : Accepted model Entry.general17.inner a) :
+    ((a.arg 3).get 1).num = (a.arg 2).len := by
+  obtain ⟨r,t,h⟩ := pass.record
+  have tests := prefixed.tests (f := fun g => g.admits (eval model a r g.expr).tag) h.control
+  have test := tests 3 (by decide)
+    ⟨11,16,.unequal (.field 1 (.arg 3)) (.length (.arg 2)),false,[1]⟩ rfl
+  simp [Guard.admits,eval,Value.num,Value.tag] at test
+  exact test
+
+def announced : (s : Surface) → Object s → Nat
+  | .direct16, _ => 1
+  | .batch16, proof => proof.payload.coefficients_per_gate.val.length
+  | .nand17, proof => proof.payload.num_gates.val
+  | .wired17, proof => proof.v17_proof.payload.num_gates.val
+
+theorem batch_count {a : C α} (pass : Accepted model Entry.batch.inner a) :
+    ((a.arg 3).get 1).len = (a.arg 2).len := by
+  obtain ⟨r,t,h⟩ := pass.record
+  have tests := fused.tests (f := fun g => g.admits (eval model a r g.expr).tag) h.control
+  have test := tests 3 (by decide)
+    ⟨15,18,.unequal (.length (.field 1 (.arg 3))) (.length (.arg 2)),false,[1]⟩ rfl
+  by_contra ne
+  simp [Guard.admits,eval,Value.num,Value.tag,ne] at test
+
+theorem announced_count (h : RustKernels.Verified model s bundle setup stmt (argument s obj) inner) :
+    announced s obj = gateCount s stmt := by
+  have en := h.evidence.entry
+  have count := counted_input h.input
+  have eq := en.payloadArg
+  cases s
+  · rfl
+  · have n := batch_count en.accepted
+    rw [eq] at n
+    change (inner.arg 2).len = _ at count
+    have hs : (payload (α := α) .batch16 obj).get 1 = .fields
+        (obj.payload.coefficients_per_gate.val.map (fields.vec (Commitment.encode fields)).emit) := rfl
+    change ((payload (α := α) .batch16 obj).get 1).len = _ at n
+    rw [hs,Value.len,List.length_map] at n
+    exact n.trans count
+  all_goals
+    have n := prefix_count en.accepted
+    rw [eq] at n
+    change (inner.arg 2).len = _ at count
+    exact n.trans count
+/-- Data inherited from the actual gate-count guards and two identifier
+checks. These facts hold even on an exceptional oracle run. -/
+structure Header (s : Surface) (stmt : Public s) (obj : Object s) (id : Block) : Prop where
+  profile : identifier s obj = id
+  protocolNumber : (version s obj).val = protocol s
+  declared : announced s obj = gateCount s stmt
+  rows : (accumulators s obj).length = gateCount s stmt
+
+theorem actual_header {m : Nat} {domain : 34 ≤ m} {app : Slice U8} {init : S}
+    (e : SourceResult codec m domain p w app id init bundle globals prof pk s stmt
+      (argument s obj) first last) : Header s stmt obj id := by
+  obtain ⟨inner,done⟩ := e.execution
+  have h := done.calls.source.source
+  obtain ⟨he,ver⟩ := header h
+  refine ⟨?_,ver,announced_count h,length h⟩
+  apply digest_bytes
+  rw [e.identifier]
+  exact digest_injective (List.cons.inj (Value.fields.inj he)).1
+end Typed
+
+#print axioms Typed.columns
+#print axioms Typed.header
+#print axioms Typed.length
+#print axioms Typed.read_row
+#print axioms Typed.row_words
+#print axioms Typed.prefix_count
+#print axioms Typed.batch_count
+#print axioms Typed.announced_count
+#print axioms Typed.actual_header
+end
+end RustMachine

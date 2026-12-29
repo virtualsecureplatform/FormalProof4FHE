@@ -1,0 +1,142 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+variable {inv : Invoked ctx (parentWire (terminalEmit emit) codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 185000
+theorem Spelled.main_answers (spell : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra prefixFx) (run : CompleteRun extra inv)
+    (range : InRange s stmt) (seen : SentValues (terminalEmit emit) true s.kind inv.mainCall pg)
+    (mr : MatchedRegion inv.rotation first last cache prof nG)
+    (look : LookupAt inv.rotation cache nG)
+    (eq : nG = gateCount s stmt) (printed : Printed look pg) :
+    TerminalRead mr pg := by
+  have endpoint := incl.fusion.accumulate.gates.transfers.endpoints
+  have auth := endpoint.grouped.auth
+  have len := inv.mainCount.trans eq.symm
+  have mode : singleGate s.kind = HayateStageOrder.direct (branch s.kind) nG :=
+    by rw [eq]; exact range.direct
+  rcases spell with ⟨v,_⟩ | ⟨batch,v,_⟩
+  · have one := eq.trans v.gatesEq
+    clear eq
+    subst one
+    exact (mr.first_solo (look := look) (codec := writeWire (terminalEmit emit) codec) auth run.rotation len mode seen printed v.main).finish
+      (v.late.answers (codec := writeWire (terminalEmit emit) codec) mr incl run.rotation len seen)
+  have many := eq.trans v.gatesEq
+  clear eq
+  subst many
+  exact (mr.first_many (look := look) (codec := writeWire (terminalEmit emit) codec) (g := batch.pred) auth run.rotation len mode seen printed batch.multiple v.main).finish
+    (v.late.answers (codec := writeWire (terminalEmit emit) codec) mr incl run.rotation len seen)
+theorem Spelled.key_answers (spell : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra prefixFx) (run : CompleteRun extra inv)
+    (range : InRange s stmt) (seen : SentValues (terminalEmit emit) false s.kind inv.keyCall pg)
+    (mr : MatchedRegion inv.switching first last cache prof nG)
+    (look : LookupAt inv.switching cache nG)
+    (eq : nG = gateCount s stmt) (printed : Printed look pg) :
+    TerminalRead mr pg := by
+  have endpoint := incl.fusion.accumulate.gates.transfers.endpoints
+  have auth := endpoint.grouped.auth
+  have len := inv.keyCount.trans eq.symm
+  have mode : singleGate s.kind = HayateStageOrder.direct (branch s.kind) nG :=
+    by rw [eq]; exact range.direct
+  apply FirstChecks.finish _ (mr.key_answers endpoint run.switching len mode seen)
+  rcases spell with ⟨v,_⟩ | ⟨batch,v,_⟩
+  · have one := eq.trans v.gatesEq
+    clear eq
+    subst one
+    exact mr.first_solo (look := look) (codec := writeWire (terminalEmit emit) codec) auth run.switching len mode seen printed v.key
+  have many := eq.trans v.gatesEq
+  clear eq
+  subst many
+  exact mr.first_many (look := look) (codec := writeWire (terminalEmit emit) codec) (g := batch.pred) auth run.switching len mode seen printed batch.multiple v.key
+
+#print axioms Spelled.main_answers
+#print axioms Spelled.key_answers
+end
+end RustMachine

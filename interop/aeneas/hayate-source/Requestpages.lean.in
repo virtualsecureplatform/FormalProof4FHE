@@ -1,0 +1,197 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+theorem emitted_one (op : Op S) (l : Live) (w : World) :
+    (emitted w l op).length ≤ 1 := by
+  cases op <;> simp [emitted]
+  all_goals split <;> simp
+
+theorem request_here {ys : List Input} {d : Live} {s : S}
+    (start : Start w app id init first) (before : Steps p w first x)
+    (log : Logged w cache x.inputs) (free : ¬ Collision cache)
+    (call : Move w x.live (p x.loc) ys d s)
+    (hit : addr ∈ effective ys) (read : (HayateHistory.read addr).read cache = some pg) :
+    AtCursor cache x.live.view pg := by
+  have len := emitted_one (p x.loc) x.live w
+  have tr := event call
+  generalize emitted w x.live (p x.loc) = t at len tr
+  cases t with
+  | nil => have := (peaceful tr).2;subst ys;contradiction
+  | cons hd tail =>
+    simp at len
+    subst tail
+    exact HayateRustInterval.request
+      (Execution.walk (before.returned start.returned) start.main) free log tr.only hit read
+
+theorem Steps.filtered_prefix (h : Steps p w x y) :
+    HayateCallList.effective x.inputs <+: HayateCallList.effective y.inputs := by
+  obtain ⟨within,eq⟩ := h.more_inputs
+  exact ⟨within,eq.symm⟩
+
+theorem Steps.request (h : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (log : Logged w cache y.inputs) (free : ¬ Collision cache)
+    (paid : HayateCallList.effective y.inputs = HayateCallList.effective x.inputs ++ ds)
+    (hit : addr ∈ ds)
+    (read : (HayateHistory.read addr).read cache = some pg) :
+    ∃ u, Steps p w x u ∧ Steps p w u y ∧ AtCursor cache u.live.view pg := by
+  induction h generalizing ds with
+  | refl =>
+    have eq := List.append_cancel_left ((List.append_nil _).trans paid)
+    subst ds
+    contradiction
+  | @next z ys d t past move ih =>
+    obtain ⟨xs,part⟩ := past.more_inputs
+    have eq : HayateCallList.effective (z.next w (p z.loc) ys d t).inputs =
+        HayateCallList.effective z.inputs ++ HayateCallList.effective ys := by
+      simp only [State.next,HayateCallList.effective,List.filter_append]
+    rw [eq,part,List.append_assoc] at paid
+    have e := List.append_cancel_left paid
+    subst ds
+    rcases List.mem_append.mp hit with here|here
+    · obtain ⟨u,left,right,frame⟩ := ih log.prior part here
+      exact ⟨u,left,.next right move,frame⟩
+    exact ⟨z,past,.next .refl move,
+      request_here start (before.trans past) log.prior free move here read⟩
+theorem Steps.fields (h : Steps p w x y)
+    (start : Start w app id init first) (before : Steps p w first x) (tag : String) :
+    values tag (outer x.live.view) <+: values tag (outer y.live.view) := by
+  obtain ⟨_,_,tr,_⟩ := h.trace
+  exact label_prefix tr (start.held before) tag
+
+structure Between (x y : State S) (pg : Page) : Prop where
+  lower : ∀ tag, values tag (outer x.live.view) <+: fields tag (parent pg)
+  upper : ∀ tag, fields tag (parent pg) <+: values tag (outer y.live.view)
+  outside : y.live.view.parent = none → children y ≤ children x → HayatePayload.child pg = []
+
+theorem Steps.between (h : Steps p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) (log : Logged w cache y.inputs) (free : ¬ Collision cache)
+    (paid : effective y.inputs = effective x.inputs ++ ds) (hit : addr ∈ ds)
+    (read : (HayateHistory.read addr).read cache = some pg) : Between x y pg := by
+  obtain ⟨_,lead,rest,same,root,_,_⟩ := h.request start before log free paid hit read
+  have prior := before.trans lead
+  refine ⟨fun tag => ?_,fun tag => ?_,fun top le => ?_⟩
+  · rw [same];exact lead.fields start before tag
+  · rw [same];exact rest.fields start prior tag
+  exact root (rest.parent start prior top (le.trans (lead.children start before).2))
+
+theorem Between.fixed (h : Between x y pg)
+    {tag : String} (same : values tag (outer y.live.view) = values tag (outer x.live.view)) :
+    fields tag (parent pg) = values tag (outer x.live.view) := by
+  have a := h.upper tag
+  rw [same] at a
+  exact a.eq_of_length (Nat.le_antisymm a.length_le (h.lower tag).length_le)
+
+theorem Between.recorded (h : Between x y pg) {ms : Letters α} {emit : Emit α}
+    (left : ∀ t, recordedAt x t = letters emit t ms)
+    (right : ∀ t, recordedAt y t = letters emit t ms) (t : Topic) :
+    fields t.name (parent pg) = letters emit t ms :=
+  (h.fixed (tag := t.name) ((right t).trans (left t).symm)).trans (left t)
+open HayateRustClosed (closed Occurs)
+open HayateAncestry (finishInput)
+open NativeTranscript (Transcript)
+open HayateHistory (frames)
+open HayateTerminalMessages (finished)
+
+theorem Steps.extends_frames (h : Steps p w x y)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    frames (outer x.live.view).input <+: frames (outer y.live.view).input := by
+  obtain ⟨_,_,tr,_⟩ := h.trace
+  exact HayateRustClosed.earlier tr (start.held before)
+
+theorem Steps.page_header (h : Steps p w x y)
+    (start : Start w app id init first)
+    (before : Steps p w first x) (log : Logged w cache y.inputs) (free : ¬ Collision cache)
+    (paid : effective y.inputs = effective x.inputs ++ ds) (hit : addr ∈ ds)
+    (read : (HayateHistory.read addr).read cache = some pg)
+    {u : List TranscriptFrame.Frame} {f : TranscriptFrame.Frame} (lastCode : f.kind = 1)
+    (includes : u ++ [f] <+: frames (outer x.live.view).input) :
+    u ++ [f] <+: HayatePayload.parent pg := by
+  obtain ⟨_,lead,_,now⟩ := h.request start before log free paid hit read
+  exact now.header _ _ lastCode (includes.trans (lead.extends_frames start before))
+
+theorem Steps.page_finish (h : Steps p w x y)
+    (start : Start w app id init first)
+    (before : Steps p w first x) (log : Logged w cache y.inputs) (free : ¬ Collision cache)
+    (paid : effective y.inputs = effective x.inputs ++ ds) (hit : addr ∈ ds)
+    (read : (HayateHistory.read addr).read cache = some pg)
+    {s : Transcript} (seen : Occurs cache s (if b then 0 else 2) (closed x.live.view)) :
+    finished pg b = frames (finishInput s) := by
+  obtain ⟨_,lead,_,now⟩ := h.request start before log free paid hit read
+  have eq := now.completed _ _ (lead.carry start before seen)
+  rw [finished,eq]
+  rfl
+
+#print axioms emitted_one
+#print axioms request_here
+#print axioms Steps.filtered_prefix
+#print axioms Steps.request
+#print axioms Steps.fields
+#print axioms Steps.between
+#print axioms Between.fixed
+#print axioms Between.recorded
+
+#print axioms Steps.extends_frames
+#print axioms Steps.page_header
+#print axioms Steps.page_finish
+end
+end RustMachine

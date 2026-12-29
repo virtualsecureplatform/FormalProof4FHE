@@ -1,0 +1,219 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open transforms (Parameter Inventory Parameters Requests Sent Rebuilt build)
+open HayateRustParameters (matrixParams matrixHash ordinaryHash ordinaryTuple liftedHash liftedTuple
+  scheduleValue liftValue ordinary_value lifted_value)
+open HayateParameterLog (innerInput liftedInput)
+open HayateDigestLog (matrixInput)
+open HayateOracleSetup (compute)
+open HayateStoredKey (Tables)
+open WhirMultiProof (Raw)
+open HayateStatementWords (Key)
+variable {src : Tables Raw} {params₀ : Parameters} {main key : Vec Block}
+    {r₀ r₁ : List NativeTranscript.Observation} {f : Requests} {k : Usize}
+set_option maxHeartbeats 3400000
+structure PublicCodecs (α : Type) where
+  profile : fixed.Serialize profile.ClassicalProfile
+  matrix : fixed.Serialize (V α)
+  inner : fixed.Serialize (V α)
+  lift : fixed.Serialize (V α)
+
+structure PublicCodecs.Valid (e : PublicCodecs α) : Prop where
+  profile : fixed.Codec profilePreimage e.profile
+  matrix : fixed.Codec matrixHash e.matrix
+  inner : fixed.Codec ordinaryHash e.inner
+  lift : fixed.Codec liftedHash e.lift
+
+/-- The same derived field visits and extracted writers used by the release
+parameter checks also supply the eight preprocessing requests. -/
+def PublicCodecs.bincode : PublicCodecs α where
+  profile := Binary.serde Binary.descriptor
+  matrix := Binary.serde Binary.matrix
+  inner := Binary.serde Binary.ordinary
+  lift := Binary.serde Binary.lifted
+
+theorem PublicCodecs.bincode_valid : (PublicCodecs.bincode (α := α)).Valid :=
+  ⟨Binary.descriptor_codec,Binary.matrix_codec,Binary.ordinary_codec,Binary.lifted_codec⟩
+
+/-- Return the actual reset preimage with the digest, so the setup trace
+can be compared at the byte level. -/
+def capture (w : World) (x : Input) : Result (Input × Digest) := do
+  let (d,_) ← Shake.reset w x
+  ok (x,d)
+
+def publicRequests (bundle : Bundle α) (e : PublicCodecs α) (w : World) : Requests
+  | .Profile => do
+    let q := bundle.profile
+    let result ← fixed.Descriptor.id e.profile (fixed.channel (capture w)) ⟨q.merkle_suite,q⟩
+    match result with
+    | some d => ok d
+    | none => fail .panic
+  | .Matrix i => do
+    let role ← Array.index_usize bundle.roles i
+    fixed.matrix_digest (fixed.channel (capture w)) e.matrix role
+  | .Inner i => do
+    let role ← Array.index_usize bundle.roles i
+    let x := (role.get 7).get 0
+    let inner := if (role.get 7).tag = 1 then x.get 3 else x
+    fixed.hash_value_fixed (fixed.channel (capture w)) e.inner (ordinaryTuple inner)
+  | .Lifted => do
+    let role ← Array.index_usize bundle.roles 0#usize
+    fixed.hash_value_fixed (fixed.channel (capture w)) e.lift (liftedTuple ((role.get 7).get 0))
+
+theorem setup_reset {d : Digest} {xs : Input}
+    (h : capture w xs = ok (addr,d)) :
+    addr = xs ∧ d = HayateOracleSetup.hash w xs := by
+  rw [capture,Shake.reset_eq,bind_tc_ok] at h
+  cases h
+  exact ⟨rfl,rfl⟩
+
+variable {e : PublicCodecs α}
+
+theorem profile_received (sel : Selected prof bundle) (valid : e.Valid) :
+    Sent w (publicRequests bundle e w) .Profile (HayatePreprocess.request prof 0) := by
+  intro addr d run
+  rw [publicRequests] at run
+  obtain ⟨out,eq,run⟩ := advance run
+  cases out with
+  | none => contradiction
+  | some reply =>
+    cases run
+    have h := fixed.channel_descriptor_source (v := ⟨bundle.profile.merkle_suite,bundle.profile⟩)
+      sel.descriptor.merkle valid.profile eq
+    change capture w (HayateProfileBytes.tag ++ descriptorBytes bundle.profile) = _ at h
+    rw [sel.descriptor.bytes] at h
+    exact setup_reset h
+theorem setup_role {b opened : Bool} {i : Usize}
+    (sel : Selected prof bundle)
+    (index : i.val = if b then (if opened then 0 else 1) else (if opened then 2 else 3))
+    (h : Array.index_usize bundle.roles i = ok v) :
+    v = matrixParams prof b opened := by
+  have entry := sel.role b opened
+  rw [← index] at entry
+  obtain ⟨lt,eq⟩ := List.getElem?_eq_some_iff.mp entry
+  obtain ⟨out,run,hv⟩ := WP.spec_imp_exists (Array.index_usize_spec bundle.roles i lt)
+  rw [← Result.ok.inj (run.symm.trans h),hv,eq]
+
+theorem matrix_received {b opened : Bool} {i : Usize}
+    (sel : Selected prof bundle) (valid : e.Valid)
+    (index : i.val = if b then (if opened then 0 else 1) else (if opened then 2 else 3)) :
+    Sent w (publicRequests bundle e w) (.Matrix i)
+      (matrixInput (HayateParameterBytes.matrix prof b opened)) := by
+  intro addr d run
+  rw [publicRequests] at run
+  obtain ⟨v,h,run⟩ := advance run
+  have q := fixed.channel_matrix_source valid.matrix run
+  rw [setup_role sel index h,HayateRustParameters.matrix_value] at q
+  exact setup_reset q
+
+theorem inner_received {b : Bool} {i : Usize} (sel : Selected prof bundle) (valid : e.Valid)
+    (index : i.val = if b then 0 else 2) :
+    Sent w (publicRequests bundle e w) (.Inner i)
+      (innerInput (HayateParameterBytes.whir false (HayateRounds.schedule prof true b))) := by
+  intro addr d run
+  rw [publicRequests] at run
+  obtain ⟨v,h,run⟩ := advance run
+  have eq := setup_role (b := b) (opened := true) sel index h
+  have q := fixed.channel_source valid.inner run
+  have shape : (if (v.get 7).tag = 1 then ((v.get 7).get 0).get 3 else (v.get 7).get 0) =
+      scheduleValue (HayateRounds.schedule prof true b) := by rw [eq]; cases b <;> rfl
+  rw [shape,ordinary_value] at q
+  exact setup_reset q
+
+theorem lift_received (sel : Selected prof bundle) (valid : e.Valid) :
+    Sent w (publicRequests bundle e w) .Lifted (HayatePreprocess.request prof 6) := by
+  intro addr d run
+  rw [publicRequests] at run
+  obtain ⟨v,h,run⟩ := advance run
+  have eq := setup_role (b := true) (opened := true) sel rfl h
+  have q := fixed.channel_source valid.lift run
+  have shape : (v.get 7).get 0 = liftValue (HayateRounds.schedule prof true true) := by
+    rw [eq];rfl
+  rw [shape,lifted_value] at q
+  exact setup_reset q
+
+theorem setup_requests (sel : Selected prof bundle) (valid : e.Valid) :
+    Inventory w prof (publicRequests bundle e w) where
+  profile := profile_received sel valid
+  rotation := matrix_received (b := true) (opened := true) sel valid rfl
+  rotationHelper := matrix_received (b := true) (opened := false) sel valid rfl
+  switching := matrix_received (b := false) (opened := true) sel valid rfl
+  switchingHelper := matrix_received (b := false) (opened := false) sel valid rfl
+  inner := inner_received (b := true) sel valid rfl
+  lifted := lift_received sel valid
+  plain := inner_received (b := false) sel valid rfl
+def FromTables (src : Tables Raw) (bundle : Bundle α) (w : World)
+    (params : Parameters) (main key : Vec Block) (profileLog keyLog : List NativeTranscript.Observation) :=
+  ∃ (extra count : Usize) (codecs : PublicCodecs α), codecs.Valid ∧
+    transforms.expansion bundle.profile.specification.blowup = ok (some (extra,count)) ∧
+    transforms.provisioned src w (publicRequests bundle codecs w) extra =
+      ok ((params,main,key),profileLog,keyLog)
+
+theorem FromTables.rebuilt (sel : Selected prof bundle)
+    (run : FromTables src bundle w params₀ main key r₀ r₁) :
+    Rebuilt src w prof params₀ main key r₀ r₁ := by
+  obtain ⟨_,_,_,valid,expand,run⟩ := run
+  exact transforms.rebuilt (setup_requests sel valid)
+    (transforms.expansion_ok sel.descriptor.blowup expand).1 run
+
+#print axioms setup_reset
+#print axioms profile_received
+#print axioms setup_role
+#print axioms matrix_received
+#print axioms inner_received
+#print axioms lift_received
+#print axioms setup_requests
+#print axioms FromTables.rebuilt
+
+#print axioms PublicCodecs.bincode_valid
+end
+end RustMachine

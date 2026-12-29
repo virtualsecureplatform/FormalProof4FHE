@@ -1,0 +1,192 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustGkr (requests backend multiplicities linearName)
+open HayateRustGkr (sourceName)
+
+abbrev Emit (α : Type) := Topic → V α → Input
+abbrev Letters (α : Type) := List (Topic × V α)
+variable {emit : Emit α} {ms ns : Letters α}
+
+def topicOf (tag : Input) := HayateRustWrites.topics.find? (fun t => utf8 t.name == tag)
+
+theorem topic_of (u : Topic) : topicOf (utf8 u.name) = some u := by
+  cases u <;> decide +kernel
+
+theorem topic_inj {u v : Topic} : utf8 u.name = utf8 v.name ↔ u = v := by
+  refine ⟨fun e => Option.some.inj ?_,fun e => e ▸ rfl⟩
+  rw [← topic_of u,← topic_of v,e]
+
+def writeWire (emit : Emit α) (rest : Codec α) : Codec α := fun tag v msg =>
+  match topicOf tag with
+  | some t => msg = emit t v
+  | none => rest tag v msg
+
+abbrev parentWire (emit : Emit α) (rest : Codec α) := lookupWire (endWire (writeWire emit rest))
+
+theorem parent_message {msg : Input}
+    (enc : parentWire emit codec (utf8 topic.name) v msg) : msg = emit topic v := by
+  have away : utf8 topic.name ≠ utf8 rootTag ∧ utf8 topic.name ≠ utf8 evalTag ∧
+      utf8 topic.name ≠ utf8 polyTag ∧
+      utf8 topic.name ≠ utf8 (instanceTag true) ∧ utf8 topic.name ≠ utf8 (instanceTag false) ∧
+      ¬ (utf8 topic.name = utf8 firstDeep ∨ utf8 topic.name = utf8 secondDeep) ∧
+      utf8 topic.name ≠ utf8 HayateRustDeferred.claimName ∧
+      utf8 topic.name ≠ utf8 HayateRustDeferred.layoutsName ∧
+      utf8 topic.name ≠ utf8 HayateRustDeferred.transformName ∧
+      utf8 topic.name ≠ utf8 HayateRustDeferred.evalsName ∧
+      utf8 topic.name ≠ utf8 requests ∧ utf8 topic.name ≠ utf8 backend ∧
+      utf8 topic.name ≠ utf8 linearName ∧ utf8 topic.name ≠ utf8 multiplicities ∧
+      utf8 topic.name ≠ utf8 sourceName := by
+    cases topic <;> decide +kernel
+  obtain ⟨a,b,c,d,e,f,g,j,k,l,m,n,o,p,q⟩ := away
+  simp only [parentWire,lookupWire,ordinaryWire,whirWire,initialWire,deferredWire,
+    registryWire,endWire,writeWire,topic_of,
+    ite_eq_right a,ite_eq_right b,ite_eq_right c,ite_eq_right d,ite_eq_right e,ite_eq_right f,
+    ite_eq_right g,ite_eq_right j,ite_eq_right k,ite_eq_right l,ite_eq_right m,ite_eq_right n,
+    ite_eq_right o,ite_eq_right p,ite_eq_right q] at enc
+  exact enc
+def letters (emit : Emit α) (topic : Topic) (ms : Letters α) :=
+  ms.filterMap fun e => if e.1 = topic then some (emit e.1 e.2) else none
+
+theorem letters_append :
+    letters emit topic (ms ++ ns) = letters emit topic ms ++ letters emit topic ns :=
+  List.filterMap_append
+
+theorem letters_cons {u : Topic} :
+    letters emit topic ((u,v) :: ms) =
+      (if u = topic then [emit u v] else []) ++ letters emit topic ms := by
+  by_cases eq : u = topic <;> simp [letters,eq]
+
+def recordedAt (x : State S) (t : Topic) := values t.name (outer x.live.view)
+
+structure Writes (emit : Emit α) (p : S → Op S) (w : World) (x y : State S)
+    (ms : Letters α) : Prop where
+  progress : Steps p w x y
+  record : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x → y.live.view.parent = none →
+    children y ≤ children x →
+    ∀ tag, recordedAt y tag = recordedAt x tag ++ letters emit tag ms
+
+theorem Unwritten.writes (h : Unwritten p w x y) : Writes emit p w x y [] :=
+  ⟨h.progress,fun start before _ _ tag => by
+    simpa only [recordedAt,letters,List.filterMap_nil,List.append_nil] using
+      h.keep start before tag⟩
+
+theorem Writes.trans (h : Writes emit p w x y ms) (g : Writes emit p w y z ns) :
+    Writes emit p w x z (ms ++ ns) := by
+  refine ⟨h.progress.trans g.progress,fun start before top le tag => ?_⟩
+  have prior := before.trans h.progress
+  have bound := le.trans (h.progress.children start before).2
+  rw [g.record start prior top bound,h.record start before
+    (g.progress.parent start prior top bound) ((g.progress.children start prior).2.trans le),
+    letters_append,List.append_assoc]
+
+theorem Writes.left (h : Writes emit p w y z ms) (g : Unwritten p w x y) :
+    Writes emit p w x z ms := g.writes.trans h
+
+theorem Writes.right (h : Writes emit p w x y ms) (g : Unwritten p w y z) :
+    Writes emit p w x z ms := by simpa only [List.append_nil] using h.trans g.writes
+
+theorem Posted.writes (h : Posted p w x y (utf8 topic.name) (emit topic v)) :
+    Writes emit p w x y [(topic,v)] := by
+  refine ⟨h.progress,fun start before top le tag => ?_⟩
+  have firstTop := h.progress.parent start before top le
+  have dec := (start.held before).1
+  unfold recordedAt
+  unfold outer at dec ⊢
+  rw [firstTop] at dec
+  rw [h.cursor,show (HayateFlow.message x.live.view _ _).parent = x.live.view.parent from rfl,
+    firstTop,letters_cons]
+  change values tag.name (NativeTranscript.appendBytes x.live.view.current _ _) =
+    values tag.name x.live.view.current ++ (_ ++ [])
+  rw [HayateRustFrames.values_append dec h.size h.bound,List.append_nil]
+  simp only [topic_inj]
+abbrev ParentAt (model : M α) (ctx : Contexts α) (emit : Emit α) (codec : Codec α)
+    (id : Block) (p : S → Op S) (w : World) (i : Nat) (a : C α)
+    (r : Local (Item α)) (es : List (HayateRustFlow.Event (C α))) :=
+  Child library model (roleFx ctx (parentWire emit codec) id p w) i a r es
+
+theorem write_child {l : Nat}
+    (run : ParentAt model ctx emit codec id p w i a r es l x y)
+    (target : ((library i).sites l).target = .foreign append)
+    (args : ∀ c, Bound model a r ((library i).sites l) l c →
+      c.arg 1 = HayateRustOrdinary.label topic.name ∧ c.arg 2 = v) :
+    Writes emit p w x y [(topic,v)] := by
+  obtain ⟨c,_,arg,run⟩ := run
+  obtain ⟨label,value⟩ := args _ arg
+  rw [target] at run
+  cases run with
+  | foreign _ h =>
+    have post : Post (fx (parentWire emit codec) id p w) topic.name v x y :=
+      ⟨c,label,value,h.1.1.1.1.1⟩
+    obtain ⟨msg,enc,sent⟩ := posted post
+    rw [parent_message enc] at sent
+    exact sent.writes
+
+#print axioms topic_of
+#print axioms topic_inj
+#print axioms parent_message
+#print axioms letters_append
+#print axioms letters_cons
+#print axioms Unwritten.writes
+#print axioms Writes.trans
+#print axioms Writes.left
+#print axioms Writes.right
+#print axioms Posted.writes
+#print axioms write_child
+end
+end RustMachine

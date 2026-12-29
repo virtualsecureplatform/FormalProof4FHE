@@ -1,0 +1,186 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustRoles (singleGate)
+open HayateRustVerifiers (comparisons direct_compare batch_compare)
+open HayateRustChecks (directId batchId)
+open HayateCallList (effective)
+
+def compareLabel (b solo : Bool) : Topic :=
+  if solo then if b then .pairRoots else .keyRoots
+  else if b then .mainEvals else .keyEvals
+
+def compareLetter (b : Bool) (k : Entry) (a : C α) : Topic × V α :=
+  (compareLabel b (singleGate k),(comparisons b a).get (if singleGate k then 0 else 2))
+
+structure LookupWrite (emit : Emit α) (p : S → Op S) (w : World) (x y : State S)
+    (b solo : Bool) (data : V α) where
+  left : State S
+  right : State S
+  prior : Unwritten p w x left
+  post : Posted p w left right (utf8 (compareLabel b solo).name)
+    (emit (compareLabel b solo) (data.get (if solo then 0 else 2)))
+  rest : Unwritten p w right y
+  place : if solo then Unmoved x left ∧ Unaffected .draws p w x left else Unmoved right y
+theorem direct_lookup_write
+    (run : Emits model ctx emit codec id p w (directId b) a x y) :
+    Nonempty (LookupWrite emit p w x y b true (a.arg 5)) := by
+  obtain ⟨r,t,tr,seq⟩ := decompose run
+  cases b
+  · have ord := seq _ (single.order (active tr))
+    change Chain _ ((path [1,2,3,4]) ++ path [5,7,8,6,9]) _ _ at ord
+    obtain ⟨_,lead,rest⟩ := ord.split
+    obtain ⟨_,post,tail⟩ := rest.next
+    refine ⟨_,_,unwritten_chain lead (by decide +kernel),
+      posted_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩),
+      unwritten_chain tail (by decide +kernel),?_⟩
+    exact ⟨unmoved_chain lead (by decide +kernel),unaffected_chain lead (by decide +kernel)⟩
+  · have ord := seq _ (pair.order (active tr))
+    change Chain _ (([⟨[1],[2]⟩] ++ path [3,4]) ++ path [5,7,8,6,9]) _ _ at ord
+    obtain ⟨_,lead,rest⟩ := ord.split
+    obtain ⟨_,post,tail⟩ := rest.next
+    refine ⟨_,_,unwritten_chain lead (by decide +kernel),
+      posted_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩),
+      unwritten_chain tail (by decide +kernel),?_⟩
+    exact ⟨unmoved_chain lead (by decide +kernel),unaffected_chain lead (by decide +kernel)⟩
+
+theorem batch_lookup_write
+    (run : Emits model ctx emit codec id p w (batchId b) a x y) :
+    Nonempty (LookupWrite emit p w x y b false (HayateRustVirtual.proof b a)) := by
+  obtain ⟨r,t,tr,seq⟩ := decompose run
+  cases b
+  · have ord := seq _ (batchSingle.order (active tr))
+    change Chain _ ((path [10,4,1,5,6,2,7,8,9]) ++ path [3,11]) _ _ at ord
+    obtain ⟨_,lead,rest⟩ := ord.split
+    obtain ⟨_,post,tail⟩ := rest.next
+    refine ⟨_,_,unwritten_chain lead (by decide +kernel),
+      posted_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩),
+      unwritten_chain tail (by decide +kernel),?_⟩
+    exact unmoved_chain tail (by decide +kernel)
+  · have ord := seq _ (batchPair.order (active tr))
+    change Chain _ ((path [10,4,1,5,6,2,7,8,9]) ++ path [3,11]) _ _ at ord
+    obtain ⟨_,lead,rest⟩ := ord.split
+    obtain ⟨_,post,tail⟩ := rest.next
+    refine ⟨_,_,unwritten_chain lead (by decide +kernel),
+      posted_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩),
+      unwritten_chain tail (by decide +kernel),?_⟩
+    exact unmoved_chain tail (by decide +kernel)
+theorem RoleRun.lookup_write (h : RoleRun model ctx (parentWire emit codec) id p w b k a x y) :
+    Nonempty (LookupWrite emit p w h.beginLookup h.endLookup b (singleGate k)
+      (comparisons b a)) := by
+  by_cases one : singleGate k = true
+  · have eq : k = .direct16 := by cases k <;> first | rfl | contradiction
+    subst k
+    obtain ⟨c,_,_,_,_,proof,_,run⟩ := direct_compare h.compare
+    rw [← proof]
+    exact direct_lookup_write run
+  have many := Bool.eq_false_iff.mpr one
+  obtain ⟨c,_,_,_,_,proof,_,run⟩ := batch_compare many h.compare
+  rw [many,← proof]
+  exact batch_lookup_write run
+variable {solo : Bool}
+
+theorem LookupWrite.location (h : LookupWrite emit p w x y b solo v)
+    (left : x.live.view.parent = none) (right : y.live.view.parent = none) :
+    h.right.live.view.parent = none := by
+  have e := h.place
+  split at e
+  · rw [h.post.cursor]
+    exact e.1.parent.trans left
+  exact e.parent.symm.trans right
+
+theorem LookupWrite.added (h : LookupWrite emit p w x y b solo v)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (left : x.live.view.parent = none) (right : y.live.view.parent = none) (t : Topic) :
+    recordedAt h.right t = recordedAt x t ++ letters emit t
+      [(compareLabel b solo,v.get (if solo then 0 else 2))] := by
+  have le : children h.right ≤ children h.left := by
+    unfold children
+    rw [h.post.cursor]
+    exact Nat.le_refl _
+  exact (h.post.writes.record start (before.trans h.prior.progress) (h.location left right)
+    le t).trans (congrArg (· ++ _) (h.prior.keep start before t))
+
+theorem LookupWrite.roots (h : LookupWrite emit p w x y b true v)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    effective h.right.inputs = effective x.inputs := by
+  rw [h.post.inputs]
+  have e : Unmoved x h.left ∧ Unaffected .draws p w x h.left := h.place
+  exact e.2.keep start before
+
+theorem LookupWrite.record
+    (h : LookupWrite emit p w x y b (singleGate k) (comparisons b a))
+    (start : Start w app id init first) (before : Steps p w first x)
+    (left : x.live.view.parent = none) (right : y.live.view.parent = none) (t : Topic) :
+    recordedAt y t = recordedAt x t ++ letters emit t [compareLetter b k a] :=
+  (h.rest.keep start ((before.trans h.prior.progress).trans h.post.progress) t).trans
+    (h.added start before left right t)
+
+#print axioms direct_lookup_write
+#print axioms batch_lookup_write
+#print axioms RoleRun.lookup_write
+#print axioms LookupWrite.location
+#print axioms LookupWrite.added
+#print axioms LookupWrite.roots
+#print axioms LookupWrite.record
+end
+end RustMachine

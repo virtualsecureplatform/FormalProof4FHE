@@ -1,0 +1,211 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input}
+
+structure RoleSpan (rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y)
+    (first last : State S) (cache : Cache) (f h l m : List Input) : Prop where
+  parts : ParentParts rr first last cache
+  firstSlice : effective rr.beginLookup.inputs = effective x.inputs ++ f
+  lookup : effective rr.endLookup.inputs = effective rr.beginLookup.inputs ++ h
+  later : effective rr.beginPcs.inputs = effective rr.endLookup.inputs ++ l
+  pcs : effective rr.endPcs.inputs = effective rr.beginPcs.inputs ++ m
+  after : Steps p w rr.endPcs last
+  slot : claimIndex rr.beginPcs = if b then 0 else 1
+
+variable (path : RoleSpan rr first last cache f h l m) (start : Start w app id init first)
+
+namespace RoleSpan
+include path
+theorem end_log : Logged w cache rr.endPcs.inputs :=
+  path.after.prefix_log path.parts.head.log
+
+theorem at_pcs : Steps p w first rr.beginPcs :=
+  path.parts.tail.prior.trans (role_chain rr.post)
+
+theorem all_draws : effective rr.endPcs.inputs = effective x.inputs ++ phases f h l m := by
+  rw [path.pcs,path.later,path.lookup,path.firstSlice,phases]
+  simp only [List.append_assoc]
+
+include start
+
+theorem frames (atPage : At cache (phases f h l m) i pg) : Between x rr.endPcs pg := by
+  obtain ⟨addr,hit,read⟩ := atPage
+  have advance := (role_chain rr.pre).trans ((role_step rr.compare).trans
+    ((role_chain rr.post).trans rr.pcs_keeps.progress))
+  exact advance.between start path.parts.head.prior path.end_log path.parts.head.free
+    path.all_draws (List.mem_of_getElem? hit) read
+
+theorem header (words : WrittenRole rr stored ms)
+    (atPage : At cache (phases f h l m) i pg) (tag : Topic) :
+    letters emit tag (introduction rr stored ms) <+: fields tag.name (parent pg) := by
+  obtain ⟨u,lead,rest,paid,messages⟩ := words.lead
+  have step := rest.trans ((role_step rr.compare).trans
+    ((role_chain rr.post).trans rr.pcs_keeps.progress))
+  have all := path.all_draws
+  rw [← paid] at all
+  obtain ⟨addr,hit,read⟩ := atPage
+  rw [← messages tag]
+  exact (step.between start (path.parts.head.prior.trans lead) path.end_log
+    path.parts.head.free all (List.mem_of_getElem? hit) read).lower tag.name
+
+theorem roots (words : WrittenRole rr stored ms) (direct : singleGate k = true)
+    (atPage : At cache (phases f h l m) i pg) (reached : f.length ≤ i) (tag : Topic) :
+    letters emit tag (comparedLetters rr stored ms) <+: fields tag.name (parent pg) := by
+  obtain ⟨u,lead,rest,paid,messages⟩ := words.borrowed direct
+  have step := rest.trans ((role_chain rr.post).trans rr.pcs_keeps.progress)
+  have all : effective rr.endPcs.inputs = effective u.inputs ++ (h ++ (l ++ m)) := by
+    rw [path.pcs,path.later,path.lookup,paid,List.append_assoc,List.append_assoc]
+  obtain ⟨addr,hit,read⟩ := atPage
+  rw [phases,List.getElem?_append_right reached] at hit
+  rw [← messages tag]
+  exact (step.between start ((path.parts.head.prior.trans (role_chain rr.pre)).trans lead)
+    path.end_log path.parts.head.free all (List.mem_of_getElem? hit) read).lower tag.name
+
+theorem final_frames (words : WrittenRole rr stored ms) (atPage : At cache m i pg)
+    (tag : Topic) : fields tag.name (parent pg) = letters emit tag (allLetters rr stored ms) :=
+  words.opening start path.at_pcs path.end_log path.parts.head.free path.pcs atPage tag
+open HayateRustDeferred (claimName)
+open HayateRustGkr (backend)
+
+theorem before_claim (atPage : At cache (phases f h l m) i pg)
+    (early : i < f.length + h.length + l.length) :
+    (fields claimName (parent pg)).length ≤ if b then 0 else 1 := by
+  have step := (role_chain rr.pre).trans ((role_step rr.compare).trans (role_chain rr.post))
+  have all : effective rr.beginPcs.inputs = effective x.inputs ++ (f ++ h ++ l) := by
+    rw [path.later,path.lookup,path.firstSlice]
+    simp only [List.append_assoc]
+  obtain ⟨addr,hit,read⟩ := atPage
+  rw [phases,← List.append_assoc h l,← List.append_assoc f,
+    List.getElem?_append_left (by simpa [Nat.add_assoc] using early)] at hit
+  have saw := step.between start path.parts.head.prior
+    (rr.pcs_keeps.progress.prefix_log path.end_log) path.parts.head.free all
+    (by simpa only [List.append_assoc] using List.mem_of_getElem? hit) read
+  exact (saw.upper claimName).length_le.trans_eq path.slot
+
+theorem backends (atPage : At cache (phases f h l m) i pg) :
+    fields backend (parent pg) <+: values backend (outer rr.endLookup.live.view) := by
+  have keep := rr.registry_post.keep start path.parts.tail.prior backend (by
+    simp [HayateRustFilter.labels])
+  rw [← keep]
+  exact (path.frames start atPage).upper backend
+
+theorem initial_backends (atPage : At cache (phases f h l m) i pg) (early : i < f.length) :
+    fields backend (parent pg) = values backend (outer x.live.view) := by
+  obtain ⟨addr,hit,read⟩ := atPage
+  rw [phases,List.getElem?_append_left early] at hit
+  have seen := (role_chain rr.pre).between start path.parts.head.prior
+    (path.parts.head.later.prefix_log path.parts.head.log) path.parts.head.free path.firstSlice
+    (List.mem_of_getElem? hit) read
+  exact seen.fixed (rr.registry_pre.keep start path.parts.head.prior backend (by
+    simp [HayateRustFilter.labels]))
+
+theorem local_page (atPage : At cache (phases f h l m) i pg)
+    (early : i < f.length + h.length + l.length) :
+    HayatePayload.child pg = [] ∨ At cache h (i-f.length) pg := by
+  obtain ⟨addr,hit,read⟩ := atPage
+  unfold phases at hit
+  by_cases before : i < f.length
+  · rw [List.getElem?_append_left before] at hit
+    have top := path.parts.head
+    exact .inl (((role_chain rr.pre).between start top.prior
+      (top.later.prefix_log top.log) top.free path.firstSlice (List.mem_of_getElem? hit)
+      read).outside top.after top.flat)
+  rw [List.getElem?_append_right (Nat.le_of_not_lt before)] at hit
+  by_cases inside : i-f.length < h.length
+  · rw [List.getElem?_append_left inside] at hit
+    exact .inr ⟨addr,hit,read⟩
+  rw [List.getElem?_append_right (Nat.le_of_not_lt inside),List.getElem?_append_left
+    (by omega : i-f.length-h.length < l.length)] at hit
+  have top := path.parts.tail
+  exact .inl (((role_chain rr.post).between start top.prior
+    (top.later.prefix_log top.log) top.free path.later (List.mem_of_getElem? hit)
+    read).outside top.after top.flat)
+
+end RoleSpan
+
+#print axioms RoleSpan.end_log
+#print axioms RoleSpan.at_pcs
+#print axioms RoleSpan.all_draws
+#print axioms RoleSpan.frames
+#print axioms RoleSpan.header
+#print axioms RoleSpan.roots
+#print axioms RoleSpan.final_frames
+#print axioms RoleSpan.before_claim
+#print axioms RoleSpan.backends
+#print axioms RoleSpan.initial_backends
+#print axioms RoleSpan.local_page
+end
+end RustMachine

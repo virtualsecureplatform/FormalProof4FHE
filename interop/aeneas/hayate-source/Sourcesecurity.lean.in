@@ -1,0 +1,154 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustSchedule (branch)
+open HayateStatementWords (Key)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+
+variable {B : Type} {m l : Nat}
+    (domain : 34 ≤ m) (prof : Profile) (pk : Key) (version : Version) (gates : Nat)
+    (code : Setup → S → Op S) (steps : Nat)
+    (initial : Work (D m) (X m) B → S)
+/-- The public driver and the map from quantum outputs to initial states
+    are fixed before the byte world is sampled. Proof values, decoders,
+    source witnesses, and the terminal clock need no such independence.
+    The verifier budget counts actual queries, including preprocessing. -/
+def SourceFailure (calls : Nat) : Event m B := fun world input =>
+  let p := code (HayatePreprocess.prepare prof pk world)
+  ∃ (A : Type) (s : Surface) (stmt : Public s) (obj : Proof A s)
+    (compiled : Bool) (ctx : Contexts A) (codec : Codec A)
+    (bundle : Bundle A) (globals : String → V A)
+    (app : Slice U8) (id : Block) (first last : State S),
+    branch s.kind = version ∧ gateCount s stmt = gates ∧
+    Selected prof bundle ∧ InRange s stmt ∧ Within m last.inputs ∧
+    HayatePreprocess.cost prof + last.inputs.length ≤ calls ∧ Ends p last steps ∧
+    AcceptedSource compiled ctx codec id p world app (initial input) bundle globals
+      prof pk s stmt obj first last ∧
+    ¬ Successful m domain p world app id (initial input) last.clock prof pk s stmt obj
+
+variable [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (limit : 1830 ≤ m) (queries : q ≤ 2^64)
+include limit queries
+
+theorem source_concrete (calls : Nat) (cap : calls ≤ 2^40) :
+    Bounded adversary q (HayateConcrete.error q calls)
+      (SourceFailure domain prof pk version gates code steps initial calls) := by
+  by_cases sized : 1 ≤ gates ∧ gates ≤ 1024
+  · have h := HayateRustSoundness.fixed (g := gates*54) (h := gates*25) prof pk domain
+      (instructions code) adversary steps q initial limit queries calls cap version gates sized.1 sized.2
+    apply h.mono
+    rintro world input ⟨A,s,stmt,obj,compiled,ctx,codec,bundle,globals,app,id,first,last,
+      rfl,rfl,sel,range,fit,cap,deadline,run,bad⟩
+    exact (run.checked sel range domain fit).covered limit range fit cap deadline bad
+  apply HayateRustEnvelope.empty (HayateRustBreach.nonneg _ _)
+  rintro world input ⟨_,s,stmt,_,_,_,_,_,_,_,_,_,_,_,rfl,_,range,_⟩
+  exact sized ⟨range.positive,range.bound⟩
+
+theorem source_bound :
+    Bounded adversary q (1/2^131)
+      (SourceFailure domain prof pk version gates code steps initial (2^40)) :=
+  (source_concrete domain prof pk version gates code steps initial adversary q
+    limit queries (2^40) le_rfl).relax (HayateConcrete.pq128Limit queries le_rfl)
+/-- One exceptional event covers all source executions for these public
+    parameters. In particular there is no probability union over proof
+    objects or parser paths. Both typed entries and the concrete wrappers
+    are covered. The stronger bound includes the setup and proof queries. -/
+theorem arbitrary_accepted :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      let p := code (HayatePreprocess.prepare prof pk world)
+      ∀ {A : Type} {s : Surface} {stmt : Public s} {obj : Proof A s}
+        {compiled : Bool} {ctx : Contexts A} {codec : Codec A}
+        {bundle : Bundle A} {globals : String → V A}
+        {app : Slice U8} {id : Block} {first last : State S},
+        branch s.kind = version → gateCount s stmt = gates →
+        Selected prof bundle → InRange s stmt → Within m last.inputs →
+        HayatePreprocess.cost prof + last.inputs.length ≤ 2^40 → Ends p last steps →
+        AcceptedSource compiled ctx codec id p world app (initial input) bundle globals
+          prof pk s stmt obj first last →
+        Successful m domain p world app id (initial input) last.clock prof pk s stmt obj := by
+  obtain ⟨bad,cover,finite,bound⟩ :=
+    source_bound domain prof pk version gates code steps initial adversary q limit queries
+  refine ⟨bad,finite,HayateFiniteRead.integrable _ _ _ finite,bound,?_⟩
+  intro world input ok p A s stmt obj compiled ctx codec bundle globals app id first last
+    ver size sel range fit cap deadline run
+  by_contra wrong
+  exact ok (cover world input ⟨A,s,stmt,obj,compiled,ctx,codec,bundle,globals,app,id,first,last,
+    ver,size,sel,range,fit,cap,deadline,run,wrong⟩)
+/-- A concrete failure event may impose any additional parser or interface
+    checks. Only this application-specific probability needs to be integrable. -/
+theorem source_pq128 (event : Event m B)
+    (bad : ∀ world input, event world input →
+      SourceFailure domain prof pk version gates code steps initial (2^40) world input)
+    (meas : Integrable (HayateFiniteRead.cost adversary q event) law) :
+    (∫ world, HayateFiniteRead.cost adversary q event world ∂law) ≤ 1/2^128 := by
+  have h := source_bound domain prof pk version gates code steps initial adversary q limit queries
+  exact ((h.mono bad).probability meas).trans (by norm_num)
+
+#print axioms source_bound
+#print axioms arbitrary_accepted
+#print axioms source_pq128
+
+#print axioms source_concrete
+end
+end RustMachine

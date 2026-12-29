@@ -1,0 +1,219 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+variable {pub : PreparedKey} {pk : Key}
+variable {inv : Invoked ctx (parentWire (terminalEmit emit) codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+open HayateStatementWords (accumulator mask)
+open HayateRustAssembly (normalizedId)
+variable {q : MainRootsAt s stmt} {u : KeyRootsAt s stmt}
+set_option maxHeartbeats 3500000
+theorem RootData.coefficient_bytes (q : RootData b k n) (small : n ≤ 1024)
+    (mode : singleGate k = true ↔ HayateParentBytes.direct (branch k) n)
+    (fit : relationD b + 1 < 2^64) :
+    columnsValue k commitsBytes (perColumn k (fun i => rootWords (α := α) (q.cs i))) =
+    (HayateParentBytes.gates (branch k) n small
+      (HayateSetupBytes.roots (relationD b + 1) fit)).encode q.cs :=
+  columns_value _ _ _ _ small mode (fun i => root_bytes (q.cs i) fit)
+
+theorem Grounded.input_bytes (ground : Grounded inv pk) (range : InRange s stmt)
+    (spoken : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra frontendFx) (run : CompleteRun extra inv)
+    (profile : VirtualProfile prof cfg bundle setup) :
+    columnsValue s.kind (gateValue s.kind) (inv.rotation.r (normalizedId s.kind)) =
+    (HayateParentBytes.gates (branch s.kind) (gateCount s stmt) range.bound
+      (HayateStatementWords.gate (branch s.kind))).encode ground.gates := by
+  rw [run.rotation.submission incl range.positive inv.mainCount (fun i => ⟨_,ground.presented i⟩)]
+  exact columns_value _ _ _ _ range.bound range.mode_eq
+    (fun i => (ground.presented i).encoding (spoken.gate_width incl run profile i))
+
+theorem Grounded.acc_bytes (ground : Grounded inv pk) (range : InRange s stmt) :
+    columnsValue s.kind wordRow
+      (perColumn s.kind (fun i => arrayVec (α := α) residue (ground.words i).accumulator)) =
+    (HayateParentBytes.gates (branch s.kind) (gateCount s stmt) range.bound
+      HayateStatementWords.accumulator).encode (fun i => (ground.words i).rawAcc) :=
+  columns_value _ _ _ _ range.bound range.mode_eq (fun i => (ground.words i).acc_bytes)
+theorem Grounded.main_bytes (ground : Grounded inv pk) (range : InRange s stmt)
+    (spoken : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra (materialFx ctx)) (run : CompleteRun extra inv)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (visible : HeadersAt inv pub) (filed : Filed h.joint.rotation pub.2.1 q) (stored : V α) :
+    headerOutput (source cfg bundle w globals) inv.mainCall inv.rotation.r stored true s.kind =
+      (HayateParentBytes.rotation (branch s.kind) (gateCount s stmt) range.bound).encode
+        (ground.primary pub q) := by
+  have initial := start_bytes (q := q) range.bound range.mode_eq filed.extra
+  change startBytes s.kind ((inv.mainCall.arg 3).get 2) = _ at initial
+  rw [main_output,version_code,mainBody,main_number range.bound range.mode_eq inv.mainCount,
+    visible.main,inner_bytes,visible.mainStampAt,context_bytes _ (by decide),
+    ground.input_bytes range spoken incl.publicInputs run profile,filed.coefficients,
+    q.coefficient_bytes range.bound range.mode_eq (by decide),initial,filed.borrowed,
+    q.borrow_bytes range.bound range.mode_eq (by decide),ground.received_columns range,
+    ground.acc_bytes range,List.append_assoc (HayateSetupBytes.setup.encode _) [0]]
+  rfl
+theorem Grounded.mask_bytes (ground : Grounded inv pk) (range : InRange s stmt) :
+    columnsValue s.kind wordRow
+      (perColumn s.kind (fun i => arrayVec (α := α) residue (ground.words i).mask)) =
+    (HayateParentBytes.gates (branch s.kind) (gateCount s stmt) range.bound
+      HayateStatementWords.mask).encode (fun i => (ground.words i).rawMask) :=
+  columns_value _ _ _ _ range.bound range.mode_eq (fun i => (ground.words i).mask_bytes)
+
+theorem Grounded.body_bytes (ground : Grounded inv pk) (range : InRange s stmt) :
+    columnsValue s.kind rawValue
+      (perColumn s.kind (fun i => residue (α := α) (ground.words i).body)) =
+    (HayateParentBytes.gates (branch s.kind) (gateCount s stmt) range.bound
+      WhirProofBytes.word).encode (fun i => (ground.words i).body) :=
+  columns_value _ _ _ _ range.bound range.mode_eq (fun i => raw_value (ground.words i).body)
+
+theorem HeadersAt.switch_names (visible : HeadersAt inv pub) :
+    switchNames s.kind inv.switching.r (switchList ctx inv.keyCall) =
+      arrayOf dig (List.ofFn (switchStamp pub)) := by
+  unfold switchNames
+  split
+  · exact visible.switchAt
+  next many => exact visible.batchAt (Bool.eq_false_iff.mpr many)
+
+theorem Grounded.switch_bytes (ground : Grounded inv pk) (range : InRange s stmt)
+    (incl : Includes extra (materialFx ctx)) (run : CompleteRun extra inv)
+    (visible : HeadersAt inv pub) (filed : Filed h.joint.switching pub.2.2 u) :
+    headerOutput (source cfg bundle w globals) inv.keyCall inv.switching.r
+        (switchList ctx inv.keyCall) false s.kind =
+      (HayateParentBytes.key (branch s.kind) (gateCount s stmt) range.bound).encode
+        (ground.secondary pub u) := by
+  obtain ⟨acc,mask,body⟩ := ground.endpoint_columns range incl.publicInputs.transfers.endpoints run
+  rw [switch_output,switchBody,key_number range.mode_eq inv.keyCount,
+    visible.key,RustMachine.switch_bytes,visible.switch_names,context_bytes _ (by decide),
+    acc,mask,body,ground.acc_bytes range,ground.mask_bytes range,ground.body_bytes range,
+    filed.coefficients,u.coefficient_bytes range.bound range.mode_eq (by decide),
+    filed.borrowed,u.borrow_bytes range.bound range.mode_eq (by decide)]
+  rfl
+
+#print axioms RootData.coefficient_bytes
+#print axioms Grounded.input_bytes
+#print axioms Grounded.acc_bytes
+#print axioms Grounded.main_bytes
+#print axioms Grounded.mask_bytes
+#print axioms Grounded.body_bytes
+#print axioms HeadersAt.switch_names
+#print axioms Grounded.switch_bytes
+end
+end RustMachine

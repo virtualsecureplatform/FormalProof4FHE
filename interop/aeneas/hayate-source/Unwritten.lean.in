@@ -1,0 +1,188 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+def Omitted (ts : List Token) := ∀ t ∈ ts, ∀ u : Topic, misses u.name t
+
+theorem no_main_write (n : Nat) : Omitted (mainFrames.take n) := by
+  intro t ht tag
+  have mem := List.mem_of_mem_take ht
+  simp only [mainFrames,List.mem_cons,List.not_mem_nil,or_false] at mem
+  rcases mem with rfl|rfl|rfl|rfl|rfl <;> simp only [message,misses] <;> cases tag <;> decide +kernel
+
+theorem no_digest_write (h : DigestCall name c ts) : Omitted ts := by
+  unfold DigestCall at h
+  split_ifs at h
+  · rw [h.2];exact fun _ m => nomatch m
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    exact fun _ m => nomatch m
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    intro t m
+    cases List.mem_singleton.mp m
+    exact fun _ => trivial
+  rw [h.2.2]
+  exact fun _ m => nomatch m
+
+private theorem either_write {r yes no : Prop} [Decidable r] (h : if r then yes else no) :
+    (r ∧ yes) ∨ no := by
+  split at h
+  next w => exact Or.inl ⟨w,h⟩
+  exact Or.inr h
+
+private theorem skip_write {r yes no : Prop} [Decidable r]
+    (h : if r then yes ∧ ts = [] else no)
+    (pass : no → Omitted ts) : Omitted ts := by
+  rcases either_write h with ⟨_,_,rfl⟩|proof
+  · exact fun _ m => nomatch m
+  exact pass proof
+
+theorem no_write (h : TranscriptCall codec id name c ts)
+    (sep : Avoid name c) : Omitted ts := by
+  unfold TranscriptCall at h
+  rcases either_write h with ⟨e,h⟩|h
+  · obtain ⟨a,_,eq,_,rfl⟩ := h
+    intro t mem tag
+    cases List.mem_singleton.mp mem
+    exact fun he => sep e tag (eq.trans ((congrArg octets he).trans (label_octets tag.name).symm))
+  rcases either_write h with ⟨_,h⟩|h
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    intro t mem tag
+    simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+      or_false] at mem
+    rcases mem with rfl|rfl|rfl|rfl <;> first | trivial | (simp only [message,misses]; cases tag <;> decide +kernel)
+  rcases either_write h with ⟨_,h⟩|h
+  · subst ts;exact fun _ m => nomatch m
+  rcases either_write h with ⟨_,h⟩|h
+  · obtain ⟨_,_,_,_,_,_,rfl⟩ := h
+    intro t mem tag
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+    rcases mem with rfl|rfl|rfl <;> first | trivial | (simp only [message,misses]; cases tag <;> decide +kernel)
+  rcases either_write h with ⟨_,h⟩|h
+  · obtain ⟨_,_,_,_,_,_,rfl⟩ := h
+    intro t mem tag
+    cases List.mem_singleton.mp mem
+    trivial
+  rcases either_write h with ⟨_,h⟩|h
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    intro t mem tag
+    simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+      or_false] at mem
+    rcases mem with rfl|rfl|rfl|rfl|rfl <;> first | trivial | (simp only [message,misses]; cases tag <;> decide +kernel)
+  rcases either_write h with ⟨_,h⟩|h
+  · subst ts
+    intro t mem tag
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+    rcases mem with rfl|rfl <;> trivial
+  iterate 27
+    refine skip_write h ?_
+    clear h
+    intro h
+  rcases either_write h with ⟨_,absurd⟩|h
+  · contradiction
+  cases e : constructor name with
+  | none =>
+    rw [e] at h
+    exact no_digest_write h
+  | some n =>
+    rw [e] at h
+    rw [h.2]
+    exact no_main_write n
+structure Unwritten (p : S → Op S) (w : World) (x y : State S) : Prop where
+  progress : Steps p w x y
+  keep : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x →
+    ∀ tag : Topic, values tag.name (outer y.live.view) = values tag.name (outer x.live.view)
+
+theorem Unwritten.rfl (x : State S) : Unwritten p w x x := ⟨.refl,fun _ _ _ => Eq.refl _⟩
+
+theorem Unwritten.trans (h : Unwritten p w x y) (g : Unwritten p w y z) :
+    Unwritten p w x z :=
+  ⟨h.progress.trans g.progress,fun start before tag =>
+    (g.keep start (before.trans h.progress) tag).trans (h.keep start before tag)⟩
+
+theorem unwritten_leaf (sep : Avoid name c)
+    (h : (roleFx ctx codec id p w).leaf name c x y) : Unwritten p w x y := by
+  obtain ⟨step,ts,log,pass⟩ := stack_leaf h.1
+  obtain ⟨_,trace,_⟩ := step.traced log
+  exact ⟨step,fun start before tag =>
+    HayateRustFrames.unchanged trace (start.held before) fun t ht => no_write pass sep t ht tag⟩
+
+theorem unwritten_chain
+    (run : Chain (Child library model (roleFx ctx codec id p w) i a r es) ps x y)
+    (ok : HayateRustWrites.safe i ps = true) : Unwritten p w x y :=
+  HayateRustWrites.segment Unwritten.rfl Unwritten.trans unwritten_leaf run ok
+
+theorem unwritten_child {l : Nat}
+    (run : Child library model (roleFx ctx codec id p w) i a r es l x y)
+    (ok : HayateRustWrites.clean i l = true) : Unwritten p w x y :=
+  HayateRustWrites.site Unwritten.rfl Unwritten.trans unwritten_leaf run ok
+
+theorem unwritten_call {target : Target}
+    (run : Run library model (roleFx ctx codec id p w) target c x y)
+    (ok : Clear target c) : Unwritten p w x y :=
+  HayateRustWrites.whole Unwritten.rfl Unwritten.trans unwritten_leaf run ok
+
+#print axioms no_main_write
+#print axioms no_digest_write
+#print axioms no_write
+#print axioms Unwritten.rfl
+#print axioms Unwritten.trans
+#print axioms unwritten_leaf
+#print axioms unwritten_chain
+#print axioms unwritten_child
+#print axioms unwritten_call
+end
+end RustMachine

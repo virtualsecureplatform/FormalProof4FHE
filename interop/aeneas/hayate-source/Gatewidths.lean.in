@@ -1,0 +1,282 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+open HayateRustAssembly (normalizedId)
+open wiring (Goldilocks)
+open HayateRustRoleOpening (prefixed)
+variable {mainRun : ScriptRole cfg bundle globals ctx emit codec id p w true k a x y}
+    {aa bb : V α}
+theorem PublicPair.size (h : PublicPair c) (profile : RustKernels.Shape cfg)
+    (par : c.arg 0 = config cfg) :
+    ((c.arg 1).get 0).len = 728 ∧ ((c.arg 1).get 2).len = 728 ∧
+      ((c.arg 1).get 4).len = 728 := by
+  obtain ⟨cfg',s,q,x,hc,hs,_,run⟩ := h
+  cases config_inj (hc.symm.trans par)
+  have pass := run profile.stride
+  unfold wiring.public_inputs at pass
+  dsimp only at pass
+  split at pass
+  · cases Result.ok.inj pass
+  next left =>
+    split at pass
+    · cases Result.ok.inj pass
+    next right =>
+      split at pass
+      · cases Result.ok.inj pass
+      next out =>
+        simp only [bne_iff_ne,not_not] at left right out
+        rw [hs]
+        exact ⟨(wire_len s.left_a.val).trans ((congrArg UScalar.val left).trans profile.lwe),
+          (wire_len s.right_a.val).trans ((congrArg UScalar.val right).trans profile.lwe),
+          (wire_len s.output_a.val).trans ((congrArg UScalar.val out).trans profile.lwe)⟩
+theorem PublicPrefix.size (h : PublicPrefix c) (profile : RustKernels.Shape cfg)
+    (par : c.arg 0 = config cfg) (lt : i < (c.arg 1).len) :
+    let t := (c.arg 1).get i
+    (t.get 0).len = 728 ∧ (t.get 2).len = 1024 ∧ (t.get 3).len = 728 := by
+  obtain ⟨cfg',ss,ps,xs,hc,hs,_,run⟩ := h
+  cases config_inj (hc.symm.trans par)
+  rw [hs,arrayOf,Value.len,List.length_map] at lt
+  obtain ⟨t,q,x,ht,_,_,pass⟩ := (prefix_plans run).each i lt
+  have replace : (c.arg 1).get i = wireGeneral t := by
+    simp only [hs,arrayOf,Value.get,List.getElem?_map,ht,Option.map_some,Option.getD_some]
+  rw [replace]
+  unfold wiring.public_inputs_general at pass
+  dsimp only at pass
+  split at pass
+  · cases Result.ok.inj pass
+  next input =>
+    split at pass
+    · cases Result.ok.inj pass
+    next out =>
+      split at pass
+      · cases Result.ok.inj pass
+      next lut =>
+        simp only [bne_iff_ne,not_not] at input out lut
+        exact ⟨(wire_len t.input_a.val).trans ((congrArg UScalar.val input).trans profile.lwe),
+          (wire_len t.lut.val).trans ((congrArg UScalar.val lut).trans profile.n),
+          (wire_len t.output_a.val).trans ((congrArg UScalar.val out).trans profile.lwe)⟩
+theorem Detailed.gate_width (incl : Includes extra frontendFx)
+    (detail : Detailed extra mainRun) (lt : i < gates true k a)
+    (par : (a.arg 1).get 0 = config cfg) (profile : RustKernels.Shape cfg)
+    (origin : Origin (source cfg bundle w globals)
+      (enhanced extra ctx (parentWire emit codec) id p w) k a mainRun.r i aa bb) :
+    WellSized k (submittedGate k a i) := by
+  unfold Origin at origin
+  split at origin
+  next pref =>
+    have isGeneral : k = .general17 := by cases k <;> first | rfl | cases pref
+    subst k
+    obtain ⟨size,atSlot⟩ := detail.normalized incl lt rfl
+    obtain ⟨_,_,c,hc,hs,_,pass⟩ := HayateRustAssembly.prefix_inputs detail.pre
+    have r := ((incl.frontend.foreign pass).2.1 rfl).size profile (hc.trans par)
+      (i := i) (by rw [hs];exact size)
+    rw [hs] at r
+    unfold WellSized
+    rw [← atSlot]
+    exact r
+  next fused =>
+    obtain ⟨_,proof,_,_⟩ := origin
+    unfold FromStatement at proof
+    split at proof
+    next single =>
+      have one : k = .direct16 := by cases k <;> first | rfl | cases single
+      subst k
+      obtain ⟨_,_,c,_,arg,out,step⟩ := HayateRustAssembly.statement_call detail.pre
+      obtain ⟨_,_,d,src,res,call⟩ := HayateRustAssembly.borrowed_call detail.pre
+      have same := ((incl.transfers.handoff.foreign step).1 rfl).actual
+      have borrow := ((incl.transfers.handoff.foreign call).2.1 rfl).actual
+      obtain ⟨_,_,q,hc,hs,_,pass⟩ := HayateRustAssembly.direct_inputs detail.pre
+      have r := ((incl.frontend.foreign pass).1 rfl).size profile (hc.trans par)
+      rw [hs,res,borrow,src,out,same,arg] at r
+      exact r
+    next many =>
+      have batch : k = .batch := by cases k <;> first | rfl | exact False.elim (many rfl) | exact False.elim (fused rfl)
+      subst k
+      obtain ⟨_,atSlot⟩ := detail.normalized incl lt rfl
+      obtain ⟨b,q,_,_,_,src,hc,hs,_,borrow,pass⟩ := proof
+      have same := ((incl.transfers.handoff.foreign borrow).2.1 rfl).actual
+      have r := ((incl.frontend.foreign pass).1 rfl).size profile (hc.trans par)
+      rw [hs,same,src] at r
+      unfold WellSized
+      rw [← atSlot]
+      exact r
+theorem Detailed.submission (incl : Includes extra frontendFx)
+    (detail : Detailed extra mainRun) (pos : 0 < nG) (len : gates true k a = nG)
+    (given : ∀ i : Fin nG, ∃ t, GivenGate k (submittedGate k a i.val) t) :
+    mainRun.r (normalizedId k) =
+      perColumn k (fun i : Fin nG => wireInput (submittedGate k a i.val)) := by
+  by_cases one : singleGate k = true
+  · have eq : k = .direct16 := by cases k <;> first | rfl | cases one
+    subst k
+    have h : nG = 1 := len.symm
+    subst nG
+    obtain ⟨_,_,_,_,arg,out,step⟩ := HayateRustAssembly.statement_call detail.pre
+    have same := ((incl.transfers.handoff.foreign step).1 rfl).actual
+    exact out.trans (same.trans (congrArg wireInput arg))
+  have many := Bool.eq_false_iff.mpr one
+  rw [perColumn,ite_eq_right one]
+  obtain ⟨_,_,m,_,src,mapper,res,step⟩ := HayateRustAssembly.collect_call many detail.pre
+  have rule := (incl.transfers.handoff.foreign step).2.2.1 rfl
+  have flag := mapper.trans (normalized_mapper k)
+  refine column_ext pos ?_ ?_ ?_
+  · rw [res,rule.count flag,src]
+    rw [gates,ite_eq_right one] at len
+    exact len
+  · intro j
+    exact (detail.normalized incl (j.isLt.trans_eq len.symm) many).2
+  obtain ⟨t,h⟩ := given ⟨0,pos⟩
+  generalize submittedGate k a (⟨0,pos⟩ : Fin nG).val = v at h ⊢
+  cases h <;> simp [wireInput,wireStatement,wireGeneral]
+variable {inv : Invoked ctx (parentWire (terminalEmit emit) codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+theorem EndAt.input_origin {q e reps : Nat} (rows : EndAt inv extra cache q e reps)
+    (lt : i < q) : ∃ aa bb, InputOrigin inv extra i aa bb := by
+  cases h : hasPrefix s.kind
+  · obtain ⟨tests,_⟩ := rows.fused h
+    obtain ⟨d,_,_,_,_,_,args,_⟩ := (tests.rows ⟨i,lt⟩).collected
+    exact ⟨_,_,args.origin h⟩
+  unfold InputOrigin Origin
+  simp only [h,ite_true]
+  exact ⟨_,_,rfl,rfl⟩
+
+theorem Spelled.gate_width (spoken : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra frontendFx) (detail : CompleteRun extra inv)
+    (profile : VirtualProfile prof cfg bundle setup) (j : Fin (gateCount s stmt)) :
+    WellSized s.kind (submittedGate s.kind inv.mainCall j.val) := by
+  have hx : ∃ aa bb, InputOrigin inv extra j.val aa bb := by
+    rcases spoken with ⟨one,_⟩ | ⟨_,many,_⟩
+    · exact one.late.input_origin (j.isLt.trans_eq one.gatesEq)
+    exact many.late.input_origin (j.isLt.trans_eq many.gatesEq)
+  obtain ⟨_,_,origin⟩ := hx
+  have par : inv.mainCall.arg 1 = setup.get 2 := inv.externalInput.evidence.entry.setupArg
+  exact detail.rotation.gate_width incl (j.isLt.trans_eq inv.mainCount.symm)
+    (by rw [par,profile.trusted.configField]) profile.trusted.shape origin
+
+#print axioms PublicPair.size
+#print axioms PublicPrefix.size
+#print axioms Detailed.gate_width
+#print axioms Detailed.submission
+#print axioms EndAt.input_origin
+#print axioms Spelled.gate_width
+end
+end RustMachine

@@ -1,0 +1,210 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+variable {pub : PreparedKey} {pk : Key}
+variable {inv : Invoked ctx (parentWire allHeaders codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+open HayateStatementWords (accumulator mask)
+open HayateRustAssembly (normalizedId)
+variable {q : MainRootsAt s stmt} {u : KeyRootsAt s stmt}
+set_option maxHeartbeats 3500000
+open HayateRustStation (mainNow keyNow rotation_plan key_plan)
+open HayateRustOuter (reading)
+open HayateRustInstanceRead (ContextAt)
+open HayateStatementReader (trailer trailing)
+open HayateParentBytes (firstBorrow lastBorrow)
+open HayatePublicClaim (normal)
+variable {ground : Grounded inv pk} {ds' : List Input} {tapes : List HayateProfiles.Tape}
+    {label : String} {m' : Nat}
+theorem past_length (atPage : At cache ds' i pg) : (past w ds' i).length = i := by
+  obtain ⟨_,eq,_⟩ := atPage
+  have lt := (List.getElem?_eq_some_iff.mp eq).choose
+  rw [past,List.length_take,List.length_map,Nat.min_eq_left lt.le]
+
+theorem RootData.trailer (q : RootData b k n)
+    (mode : singleGate k = true ↔ HayateParentBytes.direct (branch k) n)
+    (fit : borrowSize b < 2^64)
+    (eq : HayateParentBytes.direct (branch k) n → m' = d)
+    (sent : HayateParentBytes.direct (branch k) n → m' ≤ i →
+      atSlot (parent pg) label 0 =
+        some ((HayateSetupBytes.roots (borrowSize b) fit).encode q.delayed)) :
+    ∃ ds, HayateStatementReader.trailer (parent pg)
+        (HayateParentBytes.direct (branch k) n ∧ d ≤ i) label (borrowSize b) fit = some ds ∧
+      (¬ (i < m' ∧ HayateParentBytes.direct (branch k) n) → ds = q.delayed) := by
+  by_cases yes : HayateParentBytes.direct (branch k) n ∧ d ≤ i
+  · refine ⟨q.delayed,?_,fun _ => rfl⟩
+    rw [trailing,ite_eq_left yes]
+    exact sent yes.1 ((eq yes.1).trans_le yes.2)
+  refine ⟨0,?_,?_⟩
+  · rw [trailing,ite_eq_right yes]
+  intro late
+  have no : ¬ HayateParentBytes.direct (branch k) n :=
+    fun direct => late ⟨(eq direct).symm ▸ Nat.lt_of_not_le (fun ge => yes ⟨direct,ge⟩),direct⟩
+  rw [RootData.delayed,dite_eq_right (fun h => no (mode.mp h.2))]
+theorem Framed.rotation (record : Framed h pair f₁ f₂ l₁ l₂ pub ground q u)
+    (range : InRange s stmt) (len : f₁.length = early true (gateCount s stmt))
+    (atPage : At cache (phases f₁ h.jobs.left l₁ pair.first) i pg)
+    (seen : ContextAt pg true pair.rotation.layout.ctx) :
+    ∃ ds : Roots 2,
+      HayateStatementReader.rotation (branch s.kind) (gateCount s stmt) h.joint.small pk
+        pg (past w (phases f₁ h.jobs.left l₁ pair.first) i) =
+      some (mainNow pair.rotation (ground.primary pub q) ds pg,
+        normal (branch s.kind) ground.claim) ∧
+      (¬ (i < f₁.length ∧ HayateParentBytes.direct (branch s.kind) (gateCount s stmt)) →
+        ds = q.delayed) := by
+  have time : HayateParentBytes.direct (branch s.kind) (gateCount s stmt) → f₁.length = 19 :=
+    fun d => by rw [len,d.2];rfl
+  obtain ⟨ds,tail,late⟩ := q.trailer range.mode_eq (by decide) time (record.primary atPage)
+  refine ⟨ds,?_,late⟩
+  rw [HayateStatementReader.primary]
+  refine ⟨_,ds,_,record.main (.inl atPage),ground.validated pub q,?_,
+    ContextAt.read (p := pair.rotation) seen,rfl,ground.recorded pub q⟩
+  rw [past_length atPage]
+  exact tail
+theorem Framed.switching (record : Framed h pair f₁ f₂ l₁ l₂ pub ground q u)
+    (range : InRange s stmt) (len : f₂.length = early false (gateCount s stmt))
+    (atPage : At cache (phases f₂ h.jobs.right l₂ pair.second) i pg)
+    (seen : ContextAt pg false pair.switching.layout.ctx) :
+    ∃ ds : Roots 12,
+      HayateStatementReader.switching (branch s.kind) (gateCount s stmt) h.joint.small pk
+        pg (past w (phases f₂ h.jobs.right l₂ pair.second) i) =
+      some (keyNow pair.switching (ground.secondary pub u) ds pg,
+        normal (branch s.kind) ground.claim) ∧
+      (¬ (i < f₂.length ∧ HayateParentBytes.direct (branch s.kind) (gateCount s stmt)) →
+        ds = u.delayed) := by
+  have time : HayateParentBytes.direct (branch s.kind) (gateCount s stmt) → f₂.length = 17 :=
+    fun d => by rw [len,d.2];rfl
+  obtain ⟨ds,tail,late⟩ := u.trailer range.mode_eq (by decide) time (record.last atPage)
+  refine ⟨ds,?_,late⟩
+  rw [HayateStatementReader.secondary]
+  refine ⟨_,_,ds,_,record.main (.inr atPage),record.key atPage,ground.validated pub q,
+    record.repeated,?_,ContextAt.read (p := pair.switching) seen,rfl,ground.recorded pub q⟩
+  rw [past_length atPage]
+  exact tail
+
+#print axioms past_length
+#print axioms RootData.trailer
+#print axioms Framed.rotation
+#print axioms Framed.switching
+end
+end RustMachine

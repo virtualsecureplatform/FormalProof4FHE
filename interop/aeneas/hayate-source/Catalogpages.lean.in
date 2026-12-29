@@ -1,0 +1,193 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open HayateRustGkr (backend)
+open HayateLookupPoint (jobs)
+open HayateLookupRead (bound Manifest)
+open HayateLookupManifest (Sent Covers)
+open HayateLookupRequests (Spec)
+
+variable {j d len off slot : Nat} {spec : Fin (j+1) → Spec d} {fit : j+1 < 2^64}
+    {manifest₀ : Manifest d} {linear : Bool}
+theorem Registration.positions
+    (reg : Registration p w x y linear spec fit len manifest₀)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (incoming : Incoming x.live.view.current linear slot off) (idx : Fin (j+1)) :
+    (values backend y.live.view.current)[off+idx.val]? =
+      some (HayateLookupWire.backend.encode (bound manifest₀ (spec idx) len)) := by
+  have join (xs ys : SentMessages) :
+      RustMachine.messages backend (xs ++ ys) = RustMachine.messages backend xs ++ RustMachine.messages backend ys :=
+    List.filterMap_append
+  have skip : RustMachine.messages backend (linearPart linear) = [] := by cases linear <;> decide +kernel
+  rw [reg.messages.read start before,join,skip,List.nil_append,registry_entries,
+    ite_eq_right (by decide +kernel),ite_eq_left rfl,List.nil_append,
+    List.getElem?_append_right (by rw [incoming.bindings]; omega),
+    incoming.bindings,Nat.add_sub_cancel_left,List.getElem?_map,
+    List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact idx.isLt),List.getElem_ofFn]
+  rfl
+
+theorem Link.fork_parent {src dst : Input} (link : Link p w (forkTokens src dst) x y) :
+    x.live.view.parent = none := by
+  obtain ⟨_,_,_,tr,_⟩ := link
+  obtain ⟨_,_,_,event,_,_⟩ := tr.first
+  cases event with
+  | fork _ _ _ _ top _ => exact top
+theorem lookup_parent (q : LookupAt rr cache nG) :
+    q.ev.algorithm.posted.live.view.parent = none := by
+  obtain ⟨u,z,a,b,msg,pre,post,idle,link,exit⟩ := q.ev.algorithm.forked
+  have top := link.fork_parent
+  have counts := printed_counts q.ev.proof.registered pre
+  rw [idle.cursor, post.cursor] at top
+  change u.live.view.parent = none at top
+  rw [counts.cursor,q.ev.algorithm.silent.cursor] at top
+  exact top
+theorem RoleSpan.registry_position (path : RoleSpan rr first last cache f h l m)
+    (q : LookupAt rr cache nG) (start : Start w app id init first)
+    (place : Placement rr) (ready : ReadyAt rr) (idx : Fin (jobs b+1)) :
+    (values backend (outer rr.endLookup.live.view))[(if b then 0 else 18)+idx.val]? =
+      some (HayateLookupWire.backend.encode
+        (bound q.catalog (questions b idx) (spanSize b nG (stackPower nG)))) := by
+  have before := path.parts.head.prior.trans (role_chain rr.pre)
+  have le : children rr.endLookup ≤ children rr.beginLookup + 1 := by
+    rw [place.exit,place.enter]
+    cases b <;> exact le_rfl
+  have log := (role_chain rr.post).prefix_log (path.parts.tail.later.prefix_log path.parts.tail.log)
+  have incoming := (q.registry start before le path.parts.head.free log ready).1
+  have lead := before.trans q.context.pre.progress
+  have prior := lead.trans q.ev.algorithm.registered.messages.bill.progress
+  have later := q.ev.algorithm.silent.progress.trans
+    (q.ev.algorithm.forked.bill.progress.trans (q.ev.algorithm.progress.trans
+      (q.ev.finish.order.bill.progress.trans q.context.post.progress)))
+  obtain ⟨xs,same⟩ := later.fields start prior backend
+  rw [outer,lookup_parent q] at same
+  have pos := q.ev.algorithm.registered.positions start lead incoming idx
+  rw [← same,List.getElem?_append_left (List.getElem?_eq_some_iff.mp pos).choose]
+  exact pos
+theorem covers_questions (b : Bool) : HayateLookupManifest.Covers (questions b) := by
+  cases b
+  · exact HayateLookupManifest.switching
+  exact HayateLookupManifest.rotation
+
+theorem RoleSpan.catalog (path : RoleSpan rr first last cache f h l m)
+    (q : LookupAt rr cache nG) (start : Start w app id init first)
+    (place : Placement rr) (ready : ReadyAt rr)
+    (atPage : At cache (phases f h l m) i pg) :
+    HayateGeometryBindings.Matches (questions b) (spanSize b nG (stackPower nG))
+      (if b then 0 else 18) pg q.catalog := by
+  intro other sent
+  refine HayateLookupManifest.unique (by cases b <;> decide) (covers_questions b) sent ?_
+  intro idx
+  have prev := (HayateLookupRead.received _ _ _ _ _).mp (sent idx)
+  change (fields backend (parent pg))[(if b then 0 else 18)+idx.val]? = some _ at prev
+  obtain ⟨ys,eq⟩ := path.backends start atPage
+  have pos := path.registry_position q start place ready idx
+  rw [← eq,List.getElem?_append_left (List.getElem?_eq_some_iff.mp prev).choose] at pos
+  exact (HayateLookupRead.received _ _ _ _ _).mpr pos
+
+theorem RoleSpan.catalog_time (path : RoleSpan rr first last cache f h l m)
+    (start : Start w app id init first) (ready : ReadyAt rr)
+    (atPage : At cache (phases f h l m) i pg)
+    {catalog : Manifest (slotCount b)} {n : Nat}
+    (sent : Sent (questions b) n (if b then 0 else 18) pg catalog) : f.length ≤ i := by
+  by_contra! early
+  have len := ready.bindings
+  rw [rr.registry_pre.keep start path.parts.head.prior backend
+    (by simp [HayateRustFilter.labels])] at len
+  have hit := (HayateLookupRead.received _ _ _ _ _).mp (sent ⟨0,by omega⟩)
+  change (fields backend (parent pg))[(if b then 0 else 18)+0]? = some _ at hit
+  rw [path.initial_backends start atPage early,List.getElem?_eq_none (by omega)] at hit
+  contradiction
+
+#print axioms Registration.positions
+#print axioms Link.fork_parent
+#print axioms lookup_parent
+#print axioms RoleSpan.registry_position
+#print axioms covers_questions
+#print axioms RoleSpan.catalog
+#print axioms RoleSpan.catalog_time
+end
+end RustMachine

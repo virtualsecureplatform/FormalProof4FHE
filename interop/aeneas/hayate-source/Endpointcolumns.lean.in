@@ -1,0 +1,252 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+open RustPack (residue_inj)
+variable {keyRun : ScriptRole cfg bundle globals ctx emit codec id p w false k a x y}
+    {pk : Key}
+theorem per_column {xs : Fin n → V α} (pos : 0 < n) (len : singleGate k = false → v.len = n)
+    (atIndex : ∀ i : Fin n, (if singleGate k then v else v.get i.val) = xs i)
+    (full : xs ⟨0,pos⟩ ≠ .fields []) : v = perColumn k xs := by
+  unfold perColumn
+  by_cases one : singleGate k = true
+  · rw [ite_eq_left one]
+    cases n
+    · omega
+    rw [oneColumn,List.ofFn_succ,List.headD_cons]
+    simpa only [ite_eq_left one] using atIndex 0
+  rw [ite_eq_right one]
+  exact column_ext pos (len (Bool.eq_false_iff.mpr one))
+    (fun i => by simpa only [ite_eq_right one] using atIndex i) full
+
+theorem nonempty_vec {xs : Vec Raw} (pos : 0 < xs.val.length) :
+    arrayVec (α := α) residue xs ≠ .fields [] := by
+  intro h
+  have eq := congrArg List.length (Value.fields.inj h)
+  simp only [List.length_map,List.length_nil] at eq
+  omega
+
+theorem fetch_words {xs : List Raw} (size : xs.length = n) :
+    List.ofFn (fun i : Fin n => xs[i.val]'(i.isLt.trans_eq size.symm)) = xs := by
+  subst n
+  exact List.ofFn_get xs
+
+def EndpointWords.rawMask (v : EndpointWords k a i) : HayateStatementWords.Mask :=
+  fun j => v.mask.val[j.val]'(j.isLt.trans_eq v.width.symm)
+
+theorem EndpointWords.acc_bytes (v : EndpointWords k a i) :
+    wordRow (arrayVec (α := α) residue v.accumulator) =
+      HayateStatementWords.accumulator.encode v.rawAcc := by
+  have eq := array_fixed (α := α) residue rawValue WhirProofBytes.word v.rawAcc (by decide) raw_value
+  rw [show List.ofFn v.rawAcc = v.accumulator.val from fetch_words v.length] at eq
+  exact eq
+
+theorem EndpointWords.mask_bytes (v : EndpointWords k a i) :
+    wordRow (arrayVec (α := α) residue v.mask) =
+      HayateStatementWords.mask.encode v.rawMask := by
+  have eq := array_fixed (α := α) residue rawValue WhirProofBytes.word v.rawMask (by decide) raw_value
+  rw [show List.ofFn v.rawMask = v.mask.val from fetch_words v.width] at eq
+  exact eq
+theorem Detailed.endpoint_lengths (incl : Includes extra endpointsFx)
+    (detail : Detailed extra keyRun) (many : singleGate k = false) :
+    ((keyRun.r 24).get 0).len = (a.arg 3).len ∧
+    ((keyRun.r 24).get 1).len = (a.arg 3).len ∧
+    ((keyRun.r 24).get 2).len = (a.arg 3).len := by
+  obtain ⟨_,_,c,ret,_,_,src,_,_,pass⟩ := HayateRustAssembly.endpoints detail.pre
+  rw [ite_eq_right (Bool.eq_false_iff.mp many)] at pass
+  obtain ⟨_,_,_,_,_,res,_,_,ac,_,_,eq,run⟩ :=
+    (incl.endpoint.foreign pass).2.1 rfl
+  obtain ⟨ha,hm,hb,_⟩ := (curves.prepared_batch run).length
+  rw [ret,eq,← src,ac]
+  change (arrayVec (α := α) (arrayVec residue) res.1).len = _ ∧
+    (arrayVec (α := α) (arrayVec residue) res.2.1).len = _ ∧
+    (arrayVec (α := α) residue res.2.2.1).len = _
+  simp only [arrayVec,arrayOf,Value.len,List.length_map]
+  exact ⟨ha,hm,hb⟩
+theorem EndpointWords.output {ys : List Goldilocks} {b : Goldilocks}
+    (v : EndpointWords k a i) (ma : argumentAt k a i 4 = wireMask ys)
+    (bo : argumentAt k a i 5 = wireScalar b) : (v.rawMask,v.body) = cipher ys b := by
+  have same : ys.map raw = v.mask.val := by
+    apply array_injective (α := α) residue_inj
+    change arrayOf (α := α) residue (ys.map raw) = arrayVec residue v.mask
+    rw [← v.arg4,ma,wireMask,arrayOf,arrayOf,List.map_map];rfl
+  have len : ys.length = 728 := by rw [← v.width,← same,List.length_map]
+  have body : v.body = raw b := residue_inj (v.arg5.symm.trans bo)
+  refine Prod.ext ?_ body
+  apply List.ofFn_injective
+  exact (fetch_words v.width).trans (same.symm.trans (get_words b len).symm)
+variable {inv : Invoked ctx (parentWire (terminalEmit emit) codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+theorem Invoked.key_length (u : Invoked ctx (parentWire emit codec) id p w first last cfg
+    bundle globals s setup stmt obj) (many : singleGate s.kind = false) :
+    (u.keyCall.arg 3).len = gateCount s stmt := by
+  have h := u.keyCount
+  rw [gates,ite_eq_right (Bool.eq_false_iff.mp many)] at h
+  exact h
+
+theorem Grounded.received_columns (ground : Grounded inv pk) (range : InRange s stmt) :
+    (inv.mainCall.arg 3).get 3 = perColumn s.kind
+      (fun i => arrayVec residue (ground.words i).accumulator) := by
+  refine per_column range.positive ?_ ground.received
+    (nonempty_vec (by rw [EndpointWords.length];decide))
+  intro many
+  rw [← inv.handoff.input]
+  exact inv.key_length many
+
+theorem Grounded.output (ground : Grounded inv pk) (incl : Includes extra handoffFx)
+    (run : CompleteRun extra inv) (j : Fin (gateCount s stmt)) :
+    ((ground.words j).rawMask,(ground.words j).body) = (ground.gates j).2 := by
+  obtain ⟨xs,b,eq,ma,bo⟩ := (ground.presented j).columns
+  obtain ⟨a,c⟩ := run.handoff incl j.isLt
+  exact ((ground.words j).output (a.trans ma) (c.trans bo)).trans eq.symm
+
+theorem Grounded.endpoint_columns (ground : Grounded inv pk) (range : InRange s stmt)
+    (incl : Includes extra endpointsFx) (run : CompleteRun extra inv) :
+    let u := inv.switching.r 24
+    u.get 0 = perColumn s.kind (fun i => arrayVec residue (ground.words i).accumulator) ∧
+    u.get 1 = perColumn s.kind (fun i => arrayVec residue (ground.words i).mask) ∧
+    u.get 2 = perColumn s.kind (fun i => residue (ground.words i).body) := by
+  have lens := run.switching.endpoint_lengths incl
+  have same := fun j : Fin (gateCount s stmt) =>
+    run.switching.endpoint_copies incl (j.isLt.trans_eq inv.keyCount.symm)
+  exact ⟨per_column range.positive (fun many => (lens many).1.trans (inv.key_length many))
+      (fun i => (same i).1.trans (ground.words i).arg3)
+      (nonempty_vec (by rw [EndpointWords.length];decide)),
+    per_column range.positive (fun many => (lens many).2.1.trans (inv.key_length many))
+      (fun i => (same i).2.1.trans (ground.words i).arg4)
+      (nonempty_vec (by rw [EndpointWords.width];decide)),
+    per_column range.positive (fun many => (lens many).2.2.trans (inv.key_length many))
+      (fun i => (same i).2.2.trans (ground.words i).arg5) (by simp [residue])⟩
+
+#print axioms per_column
+#print axioms nonempty_vec
+#print axioms fetch_words
+#print axioms EndpointWords.acc_bytes
+#print axioms EndpointWords.mask_bytes
+#print axioms Detailed.endpoint_lengths
+#print axioms EndpointWords.output
+#print axioms Invoked.key_length
+#print axioms Grounded.received_columns
+#print axioms Grounded.output
+#print axioms Grounded.endpoint_columns
+end
+end RustMachine

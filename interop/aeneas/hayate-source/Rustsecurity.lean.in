@@ -1,0 +1,186 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustSchedule (branch)
+open transforms (stored)
+open HayateStoredKey (Tables)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+
+variable {B : Type} {m l : Nat}
+    (domain : 34 ≤ m) (prof : Profile) (src : Tables Raw) (version : Version) (gates : Nat)
+    (code : SetupFields → S → Op S) (steps : Nat)
+    (initial : Work (D m) (X m) B → S)
+/-- The only key input is the public schedule of stored NTT words.
+The exception is uniform over all accepted proofs and both direct and
+monomorphized entry points. -/
+def TypedFailure (calls : Nat) : Event m B := fun world input =>
+  ∃ (setup : SetupFields) (history : List NativeTranscript.Observation)
+    (A : Type) (s : Surface) (stmt : Public s) (obj : Typed.Object s)
+    (compiled : Bool) (ctx : Contexts A) (codec : Codec A)
+    (bundle : Bundle A) (globals : String → V A)
+    (app : Slice U8) (id : Block) (first last : State S),
+    branch s.kind = version ∧ gateCount s stmt = gates ∧
+    Selected prof bundle ∧ InRange s stmt ∧ Within m last.inputs ∧
+    history.length + last.inputs.length ≤ calls ∧ Ends (code setup) last steps ∧
+    AcceptedRust compiled ctx codec id (code setup) world app (initial input) bundle globals
+      src setup history s stmt obj first last ∧
+    ¬ RustResult A m domain (code setup) world app id (initial input) last.clock prof src setup history
+      s stmt obj
+
+theorem typed_failure (calls : Nat) :
+    ∀ world input, TypedFailure domain prof src version gates code steps initial calls world input →
+      BlockFailure domain prof src version gates code steps initial calls world input := by
+  rintro world input ⟨setup,history,A,s,stmt,obj,compiled,ctx,codec,bundle,globals,app,id,first,last,
+    ver,size,sel,range,fit,cap,deadline,run,bad⟩
+  exact ⟨setup,history,A,s,stmt,Typed.argument s obj,compiled,ctx,codec,bundle,globals,app,id,first,last,
+    ver,size,sel,range,fit,cap,deadline,run.blocks,fun h => bad (run.result sel range fit h)⟩
+
+variable [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (limit : 1830 ≤ m) (queries : q ≤ 2^64)
+include limit queries
+
+theorem typed_concrete (calls : Nat) (cap : calls ≤ 2^40) :
+    Bounded adversary q (HayateConcrete.error q calls)
+      (TypedFailure domain prof src version gates code steps initial calls) :=
+  (blocks_concrete domain prof src version gates code steps initial adversary q limit queries
+    calls cap).mono (typed_failure domain prof src version gates code steps initial calls)
+
+theorem typed_bound :
+    Bounded adversary q (1/2^131)
+      (TypedFailure domain prof src version gates code steps initial (2^40)) :=
+  (typed_concrete domain prof src version gates code steps initial adversary q limit queries
+    (2^40) le_rfl).relax (HayateConcrete.pq128Limit queries le_rfl)
+/-- A single exceptional event for all typed proof records, all four
+entry paths in the selected branch, and every execution of those paths.
+The public driver and its initial state function are fixed before sampling
+the oracle. -/
+theorem arbitrary_rust :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {setup : SetupFields} {history : List NativeTranscript.Observation}
+        {A : Type} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+        {compiled : Bool} {ctx : Contexts A} {codec : Codec A}
+        {bundle : Bundle A} {globals : String → V A}
+        {app : Slice U8} {id : Block} {first last : State S},
+        branch s.kind = version → gateCount s stmt = gates →
+        Selected prof bundle → InRange s stmt → Within m last.inputs →
+        history.length + last.inputs.length ≤ 2^40 → Ends (code setup) last steps →
+        AcceptedRust compiled ctx codec id (code setup) world app (initial input) bundle globals
+          src setup history s stmt obj first last →
+        RustResult A m domain (code setup) world app id (initial input) last.clock prof
+          src setup history s stmt obj := by
+  obtain ⟨bad,cover,finite,bound⟩ :=
+    typed_bound domain prof src version gates code steps initial adversary q limit queries
+  refine ⟨bad,finite,HayateFiniteRead.integrable _ _ _ finite,bound,?_⟩
+  intro world input ok setup history A s stmt obj compiled ctx codec bundle globals app id first last
+    ver size sel range fit cap deadline run
+  by_contra wrong
+  exact ok (cover world input ⟨setup,history,A,s,stmt,obj,compiled,ctx,codec,bundle,globals,app,id,
+    first,last,ver,size,sel,range,fit,cap,deadline,run,wrong⟩)
+
+theorem typed_pq128 (event : Event m B)
+    (bad : ∀ world input, event world input →
+      TypedFailure domain prof src version gates code steps initial (2^40) world input)
+    (meas : Integrable (HayateFiniteRead.cost adversary q event) law) :
+    (∫ world, HayateFiniteRead.cost adversary q event world ∂law) ≤ 1/2^128 := by
+  have h := typed_bound domain prof src version gates code steps initial adversary q limit queries
+  exact ((h.mono bad).probability meas).trans (by norm_num)
+include domain
+
+/-- The same event covers any decoder, including one which accepts
+several encodings of the same typed input. No property of deserialization
+on malformed inputs is needed. -/
+theorem arbitrary_decode :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {setup : SetupFields} {history : List NativeTranscript.Observation}
+        {A InputBytes : Type} {s : Surface} (decode : InputBytes → Option (Public s × Typed.Object s))
+        (bytes : InputBytes) {compiled : Bool} {ctx : Contexts A} {codec : Codec A}
+        {bundle : Bundle A} {globals : String → V A}
+        {app : Slice U8} {id : Block} {first last : State S},
+        branch s.kind = version → Selected prof bundle → Within m last.inputs →
+        history.length + last.inputs.length ≤ 2^40 → Ends (code setup) last steps →
+        (∃ stmt obj, decode bytes = some (stmt,obj) ∧ gateCount s stmt = gates ∧ InRange s stmt ∧
+          AcceptedRust compiled ctx codec id (code setup) world app (initial input) bundle globals
+            src setup history s stmt obj first last) →
+        ∃ stmt obj, decode bytes = some (stmt,obj) ∧ Typed.Header s stmt obj id ∧
+          Typed.Correct (stored src) s stmt obj := by
+  obtain ⟨bad,finite,integrable,bound,sound⟩ :=
+    arbitrary_rust domain prof src version gates code steps initial adversary q limit queries
+  refine ⟨bad,finite,integrable,bound,?_⟩
+  rintro world input ok setup history A InputBytes s decode bytes compiled ctx codec bundle globals
+    app id first last ver sel fit cap deadline ⟨stmt,obj,got,size,range,run⟩
+  have result := sound world input ok ver size sel range fit cap deadline run
+  exact ⟨stmt,obj,got,result.header,result.correct⟩
+
+#print axioms typed_failure
+#print axioms typed_concrete
+#print axioms typed_bound
+#print axioms arbitrary_rust
+#print axioms typed_pq128
+#print axioms arbitrary_decode
+end
+end RustMachine

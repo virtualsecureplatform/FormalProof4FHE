@@ -1,0 +1,260 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+variable {pub : PreparedKey} {pk : Key}
+variable {inv : Invoked ctx (parentWire allHeaders codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+open HayateStatementWords (accumulator mask)
+open HayateRustAssembly (normalizedId)
+variable {q : MainRootsAt s stmt} {u : KeyRootsAt s stmt}
+set_option maxHeartbeats 3500000
+open HayateRustStation (mainNow keyNow rotation_plan key_plan)
+open HayateRustOuter (reading)
+open HayateRustInstanceRead (ContextAt)
+open HayateStatementReader (trailer trailing)
+open HayateParentBytes (firstBorrow lastBorrow)
+open HayatePublicClaim (normal)
+variable {ground : Grounded inv pk} {ds' : List Input} {tapes : List HayateProfiles.Tape}
+    {label : String} {m' : Nat}
+open HayateDigestLog (logged matrixInput)
+open HayateParameterBytes (parameters)
+open HayateParameterLog (innerInput liftedInput)
+open HayateLoggedReader (rotationLog switchingLog mainOrder keyOrder)
+open HayateRustContext (MainPages KeyPages)
+open HayateRustOrderRead (ChecksAt)
+open HayateRustOuter (instanceAt)
+open HayateStatementReader (rotation switching)
+open HayateNativeReader (header)
+set_option maxHeartbeats 2400000
+open HayateRustBootstrap (build prior prefix_calls constructor_calls)
+open HayateRustOrdinary (leaf)
+open HayateRustLaunch (BoundFront AtFront)
+open HayateRustVerifiers (role)
+open HayateProfileBytes (profileLabel)
+open HayateFlow (Cursor)
+open HayateRustTokens (Trace)
+open HayateHistory (frames)
+variable {d₁ d₂ : C α} {target : Target}
+set_option maxHeartbeats 2800000
+open HayateRustParameters (matrixParams scheduleValue liftValue)
+open HayateParameterBytes (matrix)
+open HayatePreprocess (prepare)
+open HayateRustRounds (publicParams)
+open HayateRustDispatch (Configured)
+open InputIndexedOracle (block)
+set_option maxHeartbeats 2800000
+def nativeConfig : wiring.Config :=
+  ⟨1024#usize,728#usize,8#u32,5#u32,1#usize,1#usize⟩
+
+structure Selected (prof : Profile) (bundle : Bundle α) : Prop where
+  descriptor : Descriptor prof bundle.profile
+  roles : bundle.roles.val =
+    [matrixParams prof true true, matrixParams prof true false,
+     matrixParams prof false true, matrixParams prof false false]
+
+theorem Selected.role (sel : Selected prof bundle) (b opened : Bool) :
+    bundle.roles.val[if b then (if opened then 0 else 1) else (if opened then 2 else 3)]? =
+      some (matrixParams prof b opened) := by rw [sel.roles]; cases b <;> cases opened <;> rfl
+
+theorem Selected.main (sel : Selected prof bundle) {v : V α}
+    (h : bundle.roles.val[0]? = some v) : v = matrixParams prof true true :=
+  Option.some.inj (h.symm.trans (sel.role true true))
+
+theorem Selected.key (sel : Selected prof bundle) {v : V α}
+    (h : bundle.roles.val[2]? = some v) : v = matrixParams prof false true :=
+  Option.some.inj (h.symm.trans (sel.role false true))
+
+theorem concrete_packed (prof : Profile) (b : Bool) :
+    PackedParameters b (matrixParams (α := Item α) prof b true) := by
+  have size := (HayateParameterBytes.sizes prof b true).1
+  refine ⟨?_,rfl,rfl,rfl,?_,?_⟩
+  · change Value.word (if b then (HayateParameterBytes.geometry prof b true).numVars else (HayateParameterBytes.geometry prof b true).numVars - 3)
+        = (Value.word (if b then 18 else 8) : V α)
+    rw [size]
+    cases b <;> rfl
+  · rintro rfl; rfl
+  · rintro rfl; rfl
+theorem Selected.virtual (sel : Selected prof bundle) (u : PreparedKey) :
+    VirtualProfile prof nativeConfig bundle (setupValue u) := by
+  have conf : PublicBundle bundle := by
+    constructor
+    · intro v h; rw [sel.main h]; exact ⟨rfl,rfl,rfl⟩
+    · intro v h; rw [sel.key h]; exact ⟨rfl,rfl,rfl⟩
+  have trusted : PublicSetup nativeConfig bundle (setupValue u) :=
+    ⟨conf,rfl,⟨rfl,rfl,rfl⟩,⟨rfl,rfl⟩,⟨rfl,rfl⟩⟩
+  have source : PublicSchedule prof bundle := by
+    constructor
+    · intro v h; rw [sel.main h]; exact HayateRustParameters.compatible prof true
+    · intro v h; rw [sel.main h]; rfl
+    · intro v h; rw [sel.key h]; exact HayateRustParameters.compatible prof false
+  refine ⟨⟨trusted,source,?_,?_,rfl,rfl⟩,rfl,rfl⟩
+  · intro v h; rw [sel.main h]; exact concrete_packed prof true
+  · intro v h; rw [sel.key h]; exact concrete_packed prof false
+theorem Selected.listed (sel : Selected prof bundle) (b opened : Bool)
+    (a : C α) {pp : profile.Parameters (V α)}
+    (proj : profile.Projected bundle pp) (arg : a.arg 0 = parameterValue pp) :
+    matrixParams prof b opened ∈ mainParams (a.arg 0) := by
+  rw [arg]
+  cases b <;> cases opened
+  · rw [← Option.some.inj (proj.keyHelper.symm.trans (sel.role false false))]
+    exact List.mem_of_getElem? (i := 16) rfl
+  · rw [← sel.key proj.key]
+    exact List.mem_of_getElem? (i := 11) rfl
+  · rw [← Option.some.inj (proj.helper.symm.trans (sel.role true false))]
+    exact List.mem_of_getElem? (i := 5) rfl
+  · rw [← sel.main proj.main]
+    exact List.mem_of_getElem? (i := 0) rfl
+
+theorem CompleteRun.matrix_parameters (run : CompleteRun extra inv)
+    (incl : Includes extra (materialFx ctx)) (sel : Selected prof bundle)
+    (log : Logged w cache last.inputs) (b opened : Bool) :
+    InBook w cache (dig (α := α) (ctx false (matrixParams prof b opened)))
+      (matrixInput (matrix prof b opened)) := by
+  obtain ⟨pp,proj,arg⟩ := inv.externalInput.parameters
+  have after := (role_step inv.rotation.compare).trans inv.rotation.remaining
+  have book := run.rotation.manifest incl after log (sel.listed b opened _ proj arg)
+  rw [HayateRustParameters.matrix_value] at book
+  exact book
+
+theorem CompleteRun.images (run : CompleteRun extra inv)
+    (incl : Includes extra (materialFx ctx)) (sel : Selected prof bundle)
+    (log : Logged w cache last.inputs) (pk : Key) :
+    PublicImages ctx bundle (HayatePreprocess.prepare prof pk w) := by
+  have value (b opened : Bool) := digest_injective
+    (run.matrix_parameters incl sel log b opened).value
+  constructor
+  · intro v hv; rw [sel.main hv];exact value true true
+  · intro v hv; rw [Option.some.inj (hv.symm.trans (sel.role true false))];exact value true false
+  · intro v hv; rw [sel.key hv];exact value false true
+  · intro v hv; rw [Option.some.inj (hv.symm.trans (sel.role false false))];exact value false false
+
+#print axioms Selected.role
+#print axioms Selected.main
+#print axioms Selected.key
+#print axioms concrete_packed
+#print axioms Selected.virtual
+#print axioms Selected.listed
+#print axioms CompleteRun.matrix_parameters
+#print axioms CompleteRun.images
+end
+end RustMachine

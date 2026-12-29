@@ -1,0 +1,206 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+variable {pub : PreparedKey} {pk : Key}
+variable {inv : Invoked ctx (parentWire allHeaders codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+open HayateStatementWords (accumulator mask)
+open HayateRustAssembly (normalizedId)
+variable {q : MainRootsAt s stmt} {u : KeyRootsAt s stmt}
+set_option maxHeartbeats 3500000
+open HayateRustStation (mainNow keyNow rotation_plan key_plan)
+open HayateRustOuter (reading)
+open HayateRustInstanceRead (ContextAt)
+open HayateStatementReader (trailer trailing)
+open HayateParentBytes (firstBorrow lastBorrow)
+open HayatePublicClaim (normal)
+variable {ground : Grounded inv pk} {ds' : List Input} {tapes : List HayateProfiles.Tape}
+    {label : String} {m' : Nat}
+open HayateDigestLog (logged matrixInput)
+open HayateParameterBytes (parameters)
+open HayateParameterLog (innerInput liftedInput)
+open HayateLoggedReader (rotationLog switchingLog mainOrder keyOrder)
+open HayateRustContext (MainPages KeyPages)
+open HayateRustOrderRead (ChecksAt)
+open HayateRustOuter (instanceAt)
+open HayateStatementReader (rotation switching)
+open HayateNativeReader (header)
+set_option maxHeartbeats 2400000
+structure ProfileLog (cache : Cache) (prof : Profile) (pub : PreparedKey) : Prop where
+  main : logged cache (matrixInput (parameters prof).rotation) pub.1.rotation
+  key : logged cache (matrixInput (parameters prof).switching) pub.1.switching
+  helper : logged cache (matrixInput (parameters prof).rotationHelper) pub.1.rotationHelper
+  keyHelper : logged cache (matrixInput (parameters prof).switchingHelper) pub.1.switchingHelper
+  inner : logged cache (innerInput (parameters prof).inner) pub.1.inner
+  lifted : logged cache (liftedInput (parameters prof).lifted) pub.1.lifted
+  plain : logged cache (innerInput (parameters prof).plain) pub.1.plain
+
+structure PairHashes (h : FullSchedule inv prof cache extra) (pair : SourcesPair h.joint)
+    (pub : PreparedKey) : Prop where
+  main : pair.leftContext = pub.1.rotation
+  key : pair.rightContext = pub.1.switching
+  inner : pair.left.inner = pub.1.inner
+  lifted : pair.rotation.layout.ctx = pub.1.lifted
+  plain : pair.switching.layout.ctx = pub.1.plain
+
+theorem late_context {r : Nat} (plan : HayateReadRows.Plan r)
+    (hit : instanceAt pg b ≠ none) : (reading plan b pg).layout.ctx = plan.layout.ctx := by
+  rw [reading,ite_eq_right hit]
+theorem Transcribed.main_log (t : Transcribed h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (range : InRange s stmt)
+    (place : Placement inv.rotation) (ready : ReadyAt inv.rotation)
+    (atPage : At cache (phases f₁ h.jobs.left l₁ pair.first) i pg)
+    (images : HeadersAt inv pub) (inputs : ProfileLog cache prof pub)
+    (same : PairHashes h pair pub) (d : Roots 2) (ground : Grounded inv pk) :
+    rotationLog (logged cache) (parameters prof) (stackPower (gateCount s stmt))
+      (mainNow pair.rotation (ground.primary pub q) d pg) pg := by
+  have helper := inputs.helper
+  rw [← images.roles.rotationHelper] at helper
+  have auth := t.main.authenticated (look := h.jobs.rotation) (mr := h.joint.rotation)
+    h.jobs.rotation start place ready atPage range.direct helper
+  rw [images.roles.rotation] at auth
+  refine ⟨pub.1.inner,pub.1.lifted,⟨⟨inputs.main,inputs.inner,inputs.lifted⟩,auth⟩,?_⟩
+  intro hit
+  exact (late_context pair.rotation (b := true) (pg := pg) hit).trans same.lifted
+theorem Transcribed.key_log (t : Transcribed h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (range : InRange s stmt)
+    (place : Placement inv.switching) (ready : ReadyAt inv.switching)
+    (atPage : At cache (phases f₂ h.jobs.right l₂ pair.second) i pg)
+    (images : HeadersAt inv pub) (inputs : ProfileLog cache prof pub)
+    (same : PairHashes h pair pub) (d : Roots 12) (ground : Grounded inv pk) :
+    switchingLog (logged cache) (branch s.kind) (parameters prof) (stackPower (gateCount s stmt))
+      (keyNow pair.switching (ground.secondary pub u) d pg) pg := by
+  have helper := inputs.keyHelper
+  rw [← images.roles.switchingHelper] at helper
+  have auth := t.key.authenticated (look := h.jobs.switching) (mr := h.joint.switching)
+    h.jobs.switching start place ready atPage range.direct helper
+  rw [images.roles.switching] at auth
+  refine ⟨pub.1.plain,⟨⟨inputs.key,inputs.plain⟩,auth⟩,?_⟩
+  intro hit
+  exact (late_context pair.switching (b := false) (pg := pg) hit).trans same.plain
+
+#print axioms late_context
+#print axioms Transcribed.main_log
+#print axioms Transcribed.key_log
+end
+end RustMachine
