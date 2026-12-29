@@ -1,0 +1,269 @@
+namespace claims
+open alloc.vec (Vec)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open WhirMultiProof (Raw baseValue)
+open HayateRustSix (expand)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 24000
+
+def base (n : Raw) : Sextic := fun j => if j = 0 then n else 0
+
+theorem base_correct (n : Raw) : decode (base n) = HayateBase.up (baseValue n) := by
+  rw [expand]
+  simp [HayateRustSix.eval,HayateRustSix.up,HayateRustSix.values,base,baseValue,HayateBase.up]
+
+def field : Field Sextic where
+  coremarkerCopyInst := {cloneInst := {clone := fun s => ok s}}
+  coreopsarithAddInst := ⟨wide.apply2 wide.plus⟩
+  coreopsarithMulInst := ⟨wide.apply2 wide.times⟩
+  coreopsarithSubInst := ⟨wide.apply2 wide.minus⟩
+  zero := ok (base 0)
+  one := ok (base 1)
+
+theorem base_zero : decode (base 0) = 0 := by
+  simp [base_correct,baseValue,HayateBase.up]
+
+theorem base_one : decode (base 1) = 1 := by
+  simp [base_correct,baseValue,HayateBase.up]
+
+theorem add {x y z} (h : field.coreopsarithAddInst.add x y = ok z) :
+    decode z = decode x + decode y := wide.arithmetic.add h
+theorem mul {x y z} (h : field.coreopsarithMulInst.mul x y = ok z) :
+    decode z = decode x * decode y := wide.arithmetic.mul h
+
+variable {vals : Slice Sextic} {eta x y u v : Sextic} {ps ps' : Vec Sextic} {i j : Usize}
+
+def value (xs : List Sextic) (i : Nat) := decode (xs[i]?.getD (base 0))
+
+def powers (eta : K) (n : Nat) := (List.range n).map (eta ^ ·)
+
+def weighted (xs : List Sextic) (eta : K) (n : Nat) :=
+  ∑ j ∈ Finset.range n, eta^j * value xs j
+
+theorem powered
+    (le : i.val ≤ vals.val.length)
+    (prev : ps.val.map decode = powers (decode eta) i.val)
+    (pow : decode x = decode eta ^ i.val)
+    (sum : decode y = weighted vals.val (decode eta) i.val)
+    (h : shared_claim_loop field vals eta ps x y i = ok (ps',u,v)) :
+    ps'.val.map decode = powers (decode eta) vals.val.length ∧
+    decode u = decode eta ^ vals.val.length ∧
+    decode v = weighted vals.val (decode eta) vals.val.length := by
+  induction dist : vals.val.length - i.val using Nat.strong_induction_on generalizing ps x y i with
+  | ind d ih =>
+    rw [shared_claim_loop,loop.eq_1] at h
+    cases e : shared_claim_loop.body field vals eta ps x y i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [shared_claim_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < vals.val.length at lt
+        obtain ⟨q,append,e⟩ := advance e
+        obtain ⟨a,pick,e⟩ := advance e
+        obtain ⟨z,prod,e⟩ := advance e
+        obtain ⟨s,total,e⟩ := advance e
+        obtain ⟨b,next,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        refine ih (vals.val.length - j.val) (by omega) (by omega) ?_ ?_ ?_ h rfl
+        · rw [pushed append,List.map_append,prev,step,powers,powers,List.range_succ,List.map_append]
+          simp [pow]
+        · rw [mul next,pow,step,pow_succ]
+        · rw [add total,mul prod,pow,sum,weighted,step,weighted,Finset.sum_range_succ]
+          simp [value,indexed pick]
+      next stop =>
+        change ¬ i.val < vals.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show vals.val.length = i.val by omega]
+        exact ⟨prev,pow,sum⟩
+
+theorem shared
+    (h : shared_claim (F := Raw) (O := NativeRootMessage.Digest) field vals eta none none =
+      ok (ps,u,v)) :
+    ps.val.map decode = powers (decode eta) vals.val.length ∧
+    decode u = decode eta ^ vals.val.length ∧
+    decode v = weighted vals.val (decode eta) vals.val.length := by
+  change (do
+    let (p,x,y) ← shared_claim_loop field vals eta (Vec.with_capacity Sextic vals.len) (base 1)
+      (base 0) 0#usize
+    ok (p,x,y)) = ok (ps,u,v) at h
+  obtain ⟨⟨_,_,_⟩,pass,h⟩ := advance h
+  cases h
+  exact powered (Nat.zero_le _) rfl (by change _ = _ ^ (0:Nat); rw [base_one,pow_zero])
+    (by change _ = weighted _ _ 0; simp [weighted,base_zero]) pass
+
+abbrev Matrix := Slice (Vec Sextic)
+
+def cells (a : Matrix) (t : Nat) := (a.val[t]?.map Subtype.val).getD []
+def height (a : Matrix) (t : Nat) := (cells a t).length
+def offset (a : Matrix) (t : Nat) := ∑ k ∈ Finset.range t, height a k
+
+def dot (a b : Matrix) (c : Slice Sextic) (t n : Nat) :=
+  ∑ i ∈ Finset.range n, value c.val (offset a t + i) * value (cells b t) i
+
+def total (a b : Matrix) (c : Slice Sextic) (t : Nat) :=
+  ∑ k ∈ Finset.range t, dot a b c k (height a k)
+
+def partialSum (a b : Matrix) (c : Slice Sextic) (t n : Nat) :=
+  total a b c t + dot a b c t n
+
+variable {a b d : Matrix} {t pos last : Usize} {w z : Sextic}
+
+theorem selected {row : Vec Sextic} (h : Slice.index_usize a t = ok row) :
+    cells a t.val = row.val := by
+  rw [cells,indexed h]
+  rfl
+
+theorem partial_zero :
+    partialSum a b vals t.val 0 = total a b vals t.val := by simp [partialSum,dot]
+
+theorem partial_succ {n : Nat}
+    (eq : n = i.val + 1) (step : pos.val = offset a t.val + i.val)
+    (sum : decode x = partialSum a b vals t.val i.val)
+    {row : Vec Sextic} (cells : Slice.index_usize b t = ok row)
+    {entry coeff prod : Sextic}
+    (pick : row.index (core.slice.index.SliceIndexUsizeSlice Sextic) i = ok entry)
+    (read : Slice.index_usize vals pos = ok coeff)
+    (m : field.coreopsarithMulInst.mul coeff entry = ok prod)
+    (s : field.coreopsarithAddInst.add x prod = ok y) :
+    decode y = partialSum a b vals t.val n := by
+  rw [add s,mul m,sum,partialSum,partialSum,dot,dot,eq,Finset.sum_range_succ,← add_assoc,
+    ← step]
+  rw [selected cells]
+  simp only [value,atVec pick,indexed read,Option.getD_some]
+
+theorem inner_loop
+    (le : i.val ≤ height a t.val)
+    (step : pos.val = offset a t.val + i.val)
+    (one : decode x = partialSum a a vals t.val i.val)
+    (two : decode u = partialSum a b vals t.val i.val)
+    (three : decode w = partialSum a d vals t.val i.val)
+    (h : lift_mix_loop0_loop0 field a b d vals x u w pos t i = ok (y,v,z,last)) :
+    last.val = offset a (t.val + 1) ∧ decode y = total a a vals (t.val + 1) ∧
+    decode v = total a b vals (t.val + 1) ∧ decode z = total a d vals (t.val + 1) := by
+  induction dist : height a t.val - i.val using Nat.strong_induction_on
+      generalizing x u w pos i with
+  | ind n ih =>
+    rw [lift_mix_loop0_loop0,loop.eq_1] at h
+    cases e : lift_mix_loop0_loop0.body field a b d vals t x u w pos i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      unfold lift_mix_loop0_loop0.body at e
+      obtain ⟨xs,here,e⟩ := advance e
+      have size : height a t.val = xs.val.length := by
+        rw [height,selected here]
+      dsimp only at e
+      split at e
+      next lt =>
+        change i.val < xs.val.length at lt
+        obtain ⟨coeff,read,e⟩ := advance e
+        obtain ⟨_,h₁,e⟩ := advance e
+        obtain ⟨_,m₁,e⟩ := advance e
+        obtain ⟨_,s₁,e⟩ := advance e
+        obtain ⟨_,snd,e⟩ := advance e
+        obtain ⟨_,h₂,e⟩ := advance e
+        obtain ⟨_,m₂,e⟩ := advance e
+        obtain ⟨_,s₂,e⟩ := advance e
+        obtain ⟨_,thd,e⟩ := advance e
+        obtain ⟨_,h₃,e⟩ := advance e
+        obtain ⟨_,m₃,e⟩ := advance e
+        obtain ⟨_,s₃,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        obtain ⟨q,addPos,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have ij := increment inc
+        have pq := increment addPos
+        refine ih (height a t.val - j.val) (by omega) (by omega) (by omega)
+          (partial_succ ij step one here h₁ read m₁ s₁)
+          (partial_succ ij step two snd h₂ read m₂ s₂)
+          (partial_succ ij step three thd h₃ read m₃ s₃) h rfl
+      next stop =>
+        change ¬ i.val < xs.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        have endRow : i.val = height a t.val := by omega
+        rw [step,one,two,three,endRow]
+        simp only [partialSum,offset,total,Finset.sum_range_succ,and_self]
+
+theorem outer_loop
+    (le : t.val ≤ a.val.length)
+    (step : pos.val = offset a t.val)
+    (one : decode x = total a a vals t.val)
+    (two : decode u = total a b vals t.val)
+    (three : decode w = total a d vals t.val)
+    (h : lift_mix_loop0 field a b d vals x u w pos t = ok (y,v,z)) :
+    decode y = total a a vals a.val.length ∧
+    decode v = total a b vals a.val.length ∧ decode z = total a d vals a.val.length := by
+  induction dist : a.val.length - t.val using Nat.strong_induction_on generalizing x u w pos t with
+  | ind n ih =>
+    rw [lift_mix_loop0,loop.eq_1] at h
+    cases e : lift_mix_loop0.body field a b d vals x u w pos t with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [lift_mix_loop0.body] at e
+      split at e
+      next lt =>
+        change t.val < a.val.length at lt
+        obtain ⟨⟨p,q,r,next⟩,mix,e⟩ := advance e
+        obtain ⟨l,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have lt' := increment inc
+        obtain ⟨next',a₁,b₁,c₁⟩ := inner_loop (Nat.zero_le _) step
+          (one.trans partial_zero.symm) (two.trans partial_zero.symm) (three.trans partial_zero.symm) mix
+        rw [← lt'] at next' a₁ b₁ c₁
+        exact ih (a.val.length - l.val) (by omega) (by omega) next' a₁ b₁ c₁ h rfl
+      next stop =>
+        change ¬ t.val < a.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show a.val.length = t.val by omega]
+        exact ⟨one,two,three⟩
+
+theorem mixed (h : lift_mix field a b d vals (base 0,base 0,base 0) = ok (y,v,z)) :
+    decode y = total a a vals a.val.length ∧
+    decode v = total a b vals a.val.length ∧ decode z = total a d vals a.val.length := by
+  apply outer_loop (t := 0#usize) (pos := 0#usize) (x := base 0) (u := base 0) (w := base 0)
+      (Nat.zero_le _) _ _ _ _ h
+  all_goals simp [base_zero,offset,total]
+
+def clean (a b d : Matrix) (vals : Slice Sextic) (gamma delta : Sextic) :=
+  lift_claim (F := Raw) (O := NativeRootMessage.Digest) field
+    (T3 := Unit) ⟨fun _ _ => fail .panic⟩ a b d vals gamma delta none none
+      (Vec.deref (Vec.new _)) ()
+
+theorem lifted (h : clean a b d vals u v = ok x) :
+    decode x = total a a vals a.val.length + decode u * total a b vals a.val.length +
+      decode v * total a d vals a.val.length := by
+  change (do
+    let (i,j,k) ← lift_mix field a b d vals (base 0,base 0,base 0)
+    let f ← field.coreopsarithMulInst.mul u j
+    let g ← field.coreopsarithAddInst.add i f
+    let h ← field.coreopsarithMulInst.mul v k
+    field.coreopsarithAddInst.add g h) = ok x at h
+  obtain ⟨⟨_,_,_⟩,looped,h⟩ := advance h
+  obtain ⟨_,mul1,h⟩ := advance h
+  obtain ⟨_,add1,h⟩ := advance h
+  obtain ⟨_,mul2,h⟩ := advance h
+  obtain ⟨one,two,three⟩ := mixed looped
+  rw [add h,add add1,mul mul1,mul mul2,one,two,three]
+end
+end claims
+#print axioms claims.base_correct
+#print axioms claims.base_zero
+#print axioms claims.base_one
+#print axioms claims.powered
+#print axioms claims.shared
+#print axioms claims.inner_loop
+#print axioms claims.outer_loop
+#print axioms claims.mixed
+#print axioms claims.lifted

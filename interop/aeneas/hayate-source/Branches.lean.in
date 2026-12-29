@@ -1,0 +1,505 @@
+namespace branches
+open WhirMultiProof
+open NativeRootMessage (Digest)
+open alloc.vec (Vec)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2300000
+set_option maxRecDepth 26000
+
+abbrev Row := Usize × Digest
+abbrev Rows := Vec Row
+def entry (p : Row) : Entry := (p.1.val,p.2)
+def entries (xs : Rows) : List Entry := xs.val.map entry
+variable {H : Type} {hash : Hash H Digest} {proof : MerkleMultiProof Digest}
+    {cache : Cache} {root : Digest} {depth : Usize}
+    {indices : Slice Usize} {leaves : Slice Digest} {limit : Usize}
+    {cur next : Rows} {n a i : Usize}
+def keys (xs : Slice Usize) := xs.val.map UScalar.val
+
+theorem sorted (pass : check_multi_loop0 indices limit 0#usize = ok indices.len) :
+    (keys indices).Pairwise (· < ·) ∧ ∀ x ∈ keys indices, x < limit.val := by
+  let P := fun j : Nat => ∃ k, indices.val[j]? = some k ∧ k.val < limit.val ∧
+    (0 < j → ∃ l, indices.val[j-1]? = some l ∧ l.val < k.val)
+  have each (j : Nat) (hj : j < indices.val.length) : P j := by
+    refine checked (P := P) (step := check_multi_loop0.body indices limit)
+      ?_ pass j (by simp) hj
+    intro u r h
+    simp only [check_multi_loop0.body] at h
+    split at h
+    · obtain ⟨k,hk,h⟩ := advance h
+      split at h
+      · exact .inl (Result.ok.inj h).symm
+      next small =>
+        have lt : k.val < limit.val := lt_of_not_ge small
+        split at h
+        · obtain ⟨p,hp,h⟩ := advance h
+          obtain ⟨l,hl,h⟩ := advance h
+          split at h
+          · exact .inl (Result.ok.inj h).symm
+          next prev =>
+            obtain ⟨v,hv,h⟩ := advance h
+            refine .inr ⟨v,(Result.ok.inj h).symm,increment hv,k,indexed hk,lt,
+              fun _ => ⟨l,?_,lt_of_not_ge prev⟩⟩
+            have sub := subbed hp
+            simp at sub
+            rw [show u.val - 1 = p.val by omega]
+            exact indexed hl
+        next zero =>
+          obtain ⟨v,hv,h⟩ := advance h
+          exact .inr ⟨v,(Result.ok.inj h).symm,increment hv,k,indexed hk,lt,
+            fun pos => False.elim (zero pos)⟩
+    · exact .inl (Result.ok.inj h).symm
+  constructor
+  · rw [List.pairwise_iff_getElem]
+    intro i j hi hj lt
+    simp only [keys,List.length_map] at hi hj
+    simp only [keys,List.getElem_map]
+    induction j with
+    | zero => omega
+    | succ j ih =>
+      obtain ⟨k,hk,_,ne⟩ := each _ hj
+      obtain ⟨l,hl,less⟩ := ne (by omega)
+      rw [List.getElem?_eq_getElem hj] at hk
+      simp only [Nat.add_sub_cancel] at hl
+      have here : j < indices.val.length := by omega
+      rw [List.getElem?_eq_getElem here] at hl
+      cases hk
+      cases hl
+      by_cases eq : i = j
+      · subst j
+        exact less
+      exact lt_trans (ih (by simpa [keys] using here) (by omega) here) less
+  · intro x hx
+    obtain ⟨u,hu,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨j,hj⟩ := List.mem_iff_getElem?.mp hu
+    obtain ⟨k,hk,lt,_⟩ := each j (List.getElem?_eq_some_iff.mp hj).choose
+    rw [hj] at hk
+    cases hk
+    exact lt
+theorem zip_loop {out : Rows} {j : Usize}
+    (hi : indices.val.length = n.val) (hl : leaves.val.length = n.val)
+    (pass : check_multi_loop1 indices leaves n cur j = ok out) :
+    entries out = entries cur ++ ((keys indices).zip leaves.val).drop j.val := by
+  have len : ((keys indices).zip leaves.val).length = n.val := by simp [keys,hi,hl]
+  induction rem : n.val - j.val using Nat.strong_induction_on generalizing j cur with
+  | ind count ih =>
+    rw [check_multi_loop1,loop.eq_1] at pass
+    dsimp only at pass
+    cases hb : check_multi_loop1.body indices leaves n cur j with
+    | fail | div => rw [hb] at pass; contradiction
+    | ok v =>
+      rw [hb] at pass
+      simp only [check_multi_loop1.body] at hb
+      split at hb
+      next lt =>
+        change j.val < n.val at lt
+        obtain ⟨x,hx,hb⟩ := advance hb
+        obtain ⟨y,hy,hb⟩ := advance hb
+        obtain ⟨next,hnext,hb⟩ := advance hb
+        obtain ⟨z,hz,hb⟩ := advance hb
+        cases hb
+        have adv := increment hz
+        have tail := ih (n.val - z.val) (by omega) (j := z) (cur := next) pass rfl
+        rw [tail,adv,List.drop_eq_getElem_cons (l := (keys indices).zip leaves.val)
+          (i := j.val) (by omega), List.getElem_zip]
+        have hx := indexed hx
+        have hy := indexed hy
+        rw [List.getElem?_eq_getElem (by omega)] at hx
+        rw [List.getElem?_eq_getElem (by omega)] at hy
+        cases hx
+        cases hy
+        simp [entries,entry,pushed hnext,keys]
+      next ge =>
+        cases hb
+        change Result.ok cur = Result.ok out at pass
+        cases pass
+        change ¬ j.val < n.val at ge
+        rw [List.drop_eq_nil_of_le (by omega),List.append_nil]
+theorem shifted (h : 1#usize <<< depth = ok limit) : limit.val ≤ 2^depth.val := by
+  have small : depth.val < UScalarTy.Usize.numBits := by
+    change UScalar.shiftLeft 1#usize depth.val = ok limit at h
+    unfold UScalar.shiftLeft at h
+    split at h
+    · assumption
+    · contradiction
+  obtain ⟨d,hd,val,_⟩ := WP.spec_imp_exists
+    (UScalar.ShiftLeft_spec 1#usize depth _ small rfl)
+  rw [h] at hd
+  cases hd
+  rw [val]
+  apply le_trans (Nat.mod_le _ _)
+  simp [Nat.shiftLeft_eq]
+
+theorem half {k j : Usize} (h : k / 2#usize = ok j) : j.val = k.val / 2 := by
+  obtain ⟨v,hv,e⟩ := UScalar.div_spec k (y := 2#usize) (by simp)
+  rw [h] at hv
+  cases hv
+  simpa using e
+
+theorem parity {k j : Usize} (h : k % 2#usize = ok j) : j.val = k.val % 2 := by
+  obtain ⟨v,hv,e⟩ := WP.spec_imp_exists (UScalar.rem_spec k (y := 2#usize) (by simp))
+  rw [h] at hv
+  cases hv
+  simpa using e
+open TranscriptFrame (littleEndian)
+
+theorem truncate (n : Nat) : littleEndian 4 (n % 2^32) = littleEndian 4 n := by
+  simp only [littleEndian,List.cons.injEq,Fin.mk.injEq,and_true]
+  exact ⟨by omega,by omega,by omega,by omega⟩
+
+def Compatible (hash : Hash H Digest) (cache : Cache) : Prop :=
+  ∀ l i x y d, hash.hash_internal_node l i x y = ok d →
+    cache (node l.val i.val (x,y)) = some d
+
+variable {l : U8} {aux tail : List Digest} {x y : Entry} {xs : List Entry}
+    {gs : List Group}
+
+theorem paired (pair : x.1%2 = 0 ∧ y.1 = x.1+1)
+    (h : group xs aux = some (gs,tail)) :
+    group (x::y::xs) aux = some ((x.1/2,x.2,y.2)::gs,tail) := by
+  rw [group.eq_def]
+  simp [pair,h]
+
+theorem alone {s : Digest}
+    (sep : ∀ z zs, xs = z :: zs → ¬(x.1%2 = 0 ∧ z.1 = x.1+1))
+    (h : group xs aux = some (gs,tail)) :
+    group (x::xs) (s::aux) = some (single x s :: gs,tail) := by
+  cases xs with
+  | nil =>
+    simp only [group,Option.some.injEq,Prod.mk.injEq] at h
+    rw [← h.1,← h.2,group]
+  | cons y ys =>
+    rw [group.eq_def]
+    simp [sep y ys rfl,h]
+
+theorem drop_at {A : Type} {v : List A} {i : Nat} {x : A} (h : v[i]? = some x) :
+    v.drop i = x :: v.drop (i+1) := by
+  obtain ⟨hi,rfl⟩ := List.getElem?_eq_some_iff.mp h
+  exact List.drop_eq_getElem_cons hi
+
+def Layer (cache : Cache) (l : U8) (proof : MerkleMultiProof Digest)
+    (cur : Rows) (a : Usize) (next : Rows) (i : Usize)
+    (pos : Usize) (out : Rows) : Prop :=
+  ∃ gs ys, group ((entries cur).drop i.val) (proof.aux_hashes.val.drop a.val) =
+      some (gs,proof.aux_hashes.val.drop pos.val) ∧
+    parents cache l.val gs = some ys ∧ entries out = entries next ++ ys
+
+theorem extend_layer {pos b j : Usize} {out more : Rows} {g : Group}
+    {idx parent : Usize} {p q d : Digest}
+    (okHash : Compatible hash cache)
+    (step : ∀ gs tail, group ((entries cur).drop j.val) (proof.aux_hashes.val.drop b.val) =
+        some (gs,tail) →
+      group ((entries cur).drop i.val) (proof.aux_hashes.val.drop a.val) =
+        some (g::gs,tail))
+    (par : idx / 2#usize = ok parent) (fields : g = (idx.val/2,p,q))
+    (hn : hash.hash_internal_node l (UScalar.cast .U32 parent) p q = ok d)
+    (pushedIn : next.push (parent,d) = ok more)
+    (rest : Layer cache l proof cur b more j pos out) :
+    Layer cache l proof cur a next i pos out := by
+  obtain ⟨gs,ys,hgroup,hparents,eq⟩ := rest
+  refine ⟨g::gs,(parent.val,d)::ys,step gs _ hgroup,?_,?_⟩
+  · rw [fields,← half par,parents]
+    have nodeHash := okHash _ _ _ _ _ hn
+    rw [UScalar.cast_val_eq] at nodeHash
+    change cache (node l.val (parent.val % 2^32) (p,q)) = some d at nodeHash
+    unfold node at nodeHash
+    rw [truncate] at nodeHash
+    change cache (node l.val parent.val (p,q)) = some d at nodeHash
+    rw [nodeHash,hparents]
+    rfl
+  · rw [eq]
+    simp [entries,pushed pushedIn,entry]
+theorem present {idx : Usize} {d : Digest} (h : cur.val[i.val]? = some (idx,d)) :
+    (entries cur)[i.val]? = some (idx.val,d) := by
+  simp [entries,h,entry]
+
+abbrev Taken := Usize × Rows × Usize
+abbrev Finished := MerkleMultiProof Digest × Usize × Rows × Usize
+
+def Progress (cache : Cache) (l : U8) (proof : MerkleMultiProof Digest)
+    (cur : Rows) (a : Usize) (next : Rows) (i : Usize)
+    (r : ControlFlow Taken Finished) : Prop :=
+  r = done (proof,a,next,i) ∨
+  ∃ b more j, r = cont (b,more,j) ∧ i.val < j.val ∧
+    ∀ pos out, Layer cache l proof cur b more j pos out →
+      Layer cache l proof cur a next i pos out
+
+theorem lone {idx b j parent : Usize} {d s t : Digest} {more : Rows}
+    (okHash : Compatible hash cache) (hx : cur.val[i.val]? = some (idx,d))
+    (sep : ∀ z zs, (entries cur).drop (i.val+1) = z :: zs →
+      ¬(idx.val%2 = 0 ∧ z.1 = idx.val+1))
+    (hs : proof.aux_hashes.val[a.val]? = some s) (hb : a+1#usize = ok b)
+    (hj : i+1#usize = ok j)
+    (par : idx / 2#usize = ok parent)
+    (hn : hash.hash_internal_node l (UScalar.cast .U32 parent)
+      (single (idx.val,d) s).2.1 (single (idx.val,d) s).2.2 = ok t)
+    (push : next.push (parent,t) = ok more) :
+    Progress cache l proof cur a next i (cont (b,more,j)) := by
+  refine .inr ⟨b,more,j,rfl,by rw [increment hj]; omega,?_⟩
+  intro pos out rest
+  refine extend_layer (g := single (idx.val,d) s) okHash ?_ par ?_ hn push rest
+  · intro gs tail step
+    rw [increment hb,increment hj] at step
+    rw [drop_at (present hx),drop_at hs]
+    exact alone (x := (idx.val,d)) sep step
+  · unfold single
+    split <;> rfl
+
+theorem together {idx j k parent y : Usize} {d s t : Digest} {more : Rows}
+    (okHash : Compatible hash cache) (hx : cur.val[i.val]? = some (idx,d))
+    (he : idx.val % 2 = 0) (hy : cur.val[j.val]? = some (y,s))
+    (hj : i+1#usize = ok j) (hval : y.val = idx.val+1) (hk : i+2#usize = ok k)
+    (par : idx / 2#usize = ok parent)
+    (hn : hash.hash_internal_node l (UScalar.cast .U32 parent) d s = ok t)
+    (push : next.push (parent,t) = ok more) :
+    Progress cache l proof cur a next i (cont (a,more,k)) := by
+  have adv : k.val = i.val + 2 := by simpa using added hk
+  refine .inr ⟨a,more,k,rfl,by omega,?_⟩
+  intro pos out rest
+  refine extend_layer (g := (idx.val/2,d,s)) okHash ?_ par rfl hn push rest
+  intro gs tail step
+  rw [drop_at (present hx),← increment hj,drop_at (present hy)]
+  rw [show k.val = j.val+1 by rw [increment hj,adv]] at step
+  exact paired (x := (idx.val,d)) (y := (y.val,s)) ⟨he,hval⟩ step
+theorem body {r : ControlFlow Taken Finished} (okHash : Compatible hash cache)
+    (h : check_multi_loop2_loop0.body hash proof cur l a next i = ok r) :
+    Progress cache l proof cur a next i r := by
+  simp only [check_multi_loop2_loop0.body] at h
+  split at h
+  case isFalse => exact .inl (Result.ok.inj h).symm
+  obtain ⟨⟨idx,d⟩,hx,h⟩ := advance h
+  have hx := atVec hx
+  obtain ⟨rem,hr,h⟩ := advance h
+  split at h
+  next even =>
+    have he := parity hr
+    rw [even] at he
+    have he : idx.val % 2 = 0 := by simpa using he.symm
+    obtain ⟨j,hj,h⟩ := advance h
+    split at h
+    · obtain ⟨⟨y,s⟩,hy,h⟩ := advance h
+      obtain ⟨z,hz,h⟩ := advance h
+      split at h
+      next pair =>
+        obtain ⟨⟨w,t⟩,hw,h⟩ := advance h
+        have eq := (atVec hy).symm.trans (atVec hw)
+        cases eq
+        obtain ⟨k,hk,h⟩ := advance h
+        obtain ⟨parent,hp,h⟩ := advance h
+        obtain ⟨u,hu,h⟩ := advance h
+        cases hu
+        obtain ⟨v,hv,h⟩ := advance h
+        obtain ⟨more,hm,h⟩ := advance h
+        cases h
+        exact together okHash hx he (atVec hy) hj ((congrArg UScalar.val pair).trans (increment hz)) hk hp hv hm
+      next unpaired =>
+        split at h
+        · exact .inl (Result.ok.inj h).symm
+        obtain ⟨s,hs,h⟩ := advance h
+        obtain ⟨b,hb,h⟩ := advance h
+        rw [bind_tc_ok] at h
+        obtain ⟨parent,hp,h⟩ := advance h
+        obtain ⟨u,hu,h⟩ := advance h
+        cases hu
+        obtain ⟨v,hv,h⟩ := advance h
+        obtain ⟨more,hm,h⟩ := advance h
+        cases h
+        refine lone okHash hx ?_ (atVec hs) hb hj hp ?_ hm
+        · intro q qs eq cond
+          rw [← increment hj,drop_at (present (atVec hy))] at eq
+          cases eq
+          apply unpaired
+          apply UScalar.eq_of_val_eq
+          exact cond.2.trans (increment hz).symm
+        · simpa only [single,he,↓reduceIte] using hv
+    next last =>
+      split at h
+      · exact .inl (Result.ok.inj h).symm
+      obtain ⟨s,hs,h⟩ := advance h
+      obtain ⟨b,hb,h⟩ := advance h
+      rw [bind_tc_ok] at h
+      obtain ⟨parent,hp,h⟩ := advance h
+      obtain ⟨u,hu,h⟩ := advance h
+      cases hu
+      obtain ⟨v,hv,h⟩ := advance h
+      obtain ⟨more,hm,h⟩ := advance h
+      cases h
+      refine lone okHash hx ?_ (atVec hs) hb hj hp ?_ hm
+      · intro q qs eq
+        have ge : (entries cur).length ≤ j.val := by
+          simpa [entries] using (show cur.val.length ≤ j.val from le_of_not_gt last)
+        rw [← increment hj,List.drop_eq_nil_of_le ge] at eq
+        contradiction
+      · simpa only [single,he,↓reduceIte] using hv
+  next odd =>
+    have ho : idx.val % 2 ≠ 0 := by
+      intro eq
+      exact odd (UScalar.eq_of_val_eq ((parity hr).trans eq))
+    split at h
+    · exact .inl (Result.ok.inj h).symm
+    obtain ⟨s,hs,h⟩ := advance h
+    obtain ⟨b,hb,h⟩ := advance h
+    obtain ⟨j,hj,h⟩ := advance h
+    rw [bind_tc_ok] at h
+    obtain ⟨parent,hp,h⟩ := advance h
+    obtain ⟨u,hu,h⟩ := advance h
+    cases hu
+    obtain ⟨v,hv,h⟩ := advance h
+    obtain ⟨more,hm,h⟩ := advance h
+    cases h
+    refine lone okHash hx (fun _ _ _ p => ho p.1) (atVec hs) hb hj hp ?_ hm
+    simpa only [single,ho,↓reduceIte] using hv
+theorem layer {out : Rows} {pos : Usize} {proof' : MerkleMultiProof Digest}
+    (okHash : Compatible hash cache)
+    (pass : check_multi_loop2_loop0 hash proof cur a l next i =
+      ok (proof',pos,out,cur.len)) :
+    proof' = proof ∧ Layer cache l proof cur a next i pos out := by
+  induction rem : cur.val.length - i.val using Nat.strong_induction_on generalizing a next i with
+  | ind count ih =>
+    rw [check_multi_loop2_loop0,loop.eq_1] at pass
+    dsimp only at pass
+    cases hb : check_multi_loop2_loop0.body hash proof cur l a next i with
+    | fail | div => rw [hb] at pass; contradiction
+    | ok r =>
+      rw [hb] at pass
+      rcases body okHash hb with rfl|⟨b,more,j,rfl,adv,step⟩
+      · change Result.ok (proof,a,next,i) = ok (proof',pos,out,cur.len) at pass
+        cases pass
+        exact ⟨rfl,[],[],by simp [entries,group],rfl,by simp⟩
+      · have hi : i.val < cur.val.length := by
+          by_contra hl
+          have ge : ¬ i < cur.len := hl
+          simp only [check_multi_loop2_loop0.body,ite_eq_right ge] at hb
+          cases hb
+        obtain ⟨eq,finish⟩ := ih (cur.val.length - j.val) (by omega) (a := b)
+          (next := more) (i := j) pass rfl
+        exact ⟨eq,step pos out finish⟩
+theorem layers {out : Rows} {proof' : MerkleMultiProof Digest}
+    (okHash : Compatible hash cache) (small : depth.val ≤ 32)
+    (endRoot : entries out = [(0,root)])
+    (pass : check_multi_loop2 hash depth proof cur a i =
+      ok (proof',out,proof'.aux_hashes.len,depth)) :
+    run cache root (depth.val-i.val) i.val (entries cur)
+      (proof.aux_hashes.val.drop a.val) = true := by
+  induction rem : depth.val - i.val using Nat.strong_induction_on generalizing cur a i with
+  | ind count ih =>
+    rw [check_multi_loop2,loop.eq_1] at pass
+    dsimp only at pass
+    cases hb : check_multi_loop2.body hash depth proof cur a i with
+    | fail | div => rw [hb] at pass; contradiction
+    | ok r =>
+      rw [hb] at pass
+      simp only [check_multi_loop2.body] at hb
+      split at hb
+      next lt =>
+        change i.val < depth.val at lt
+        obtain ⟨j,hj,hb⟩ := advance hb
+        obtain ⟨u,hu,hb⟩ := advance hb
+        cases hu
+        obtain ⟨⟨pf,b,more,k⟩,hl,hres⟩ := advance hb
+        split at hres
+        · cases hres
+          change Result.ok (pf,cur,b,i) = ok (proof',out,proof'.aux_hashes.len,depth) at pass
+          have eq := (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Result.ok.inj pass)).2).2).2
+          exact False.elim ((show i ≠ depth from ne_of_lt lt) eq)
+        next eq =>
+          have done : k = cur.len := by simpa only [bne_iff_ne,not_not] using eq
+          subst k
+          obtain ⟨rfl,gs,ys,hg,hp,he⟩ := layer okHash hl
+          have le : (UScalar.cast .U8 j).val = i.val + 1 := by
+            rw [UScalar.cast_val_eq,increment hj,Nat.mod_eq_of_lt]
+            change i.val + 1 < 2^8
+            omega
+          simp only [UScalar.ofNatCore_val_eq, List.drop_zero] at hg
+          rw [le] at hp
+          have ey : entries more = ys := by
+            rw [he]
+            rfl
+          obtain ⟨z,hz,hcont⟩ := advance hres
+          cases hcont
+          have adv := increment hz
+          have rest := ih (depth.val-z.val) (by omega) (cur := more) (a := b)
+            (i := z) pass rfl
+          rw [show count = depth.val - z.val + 1 by omega,run,hg]
+          simp only [hp]
+          rw [adv,ey] at rest
+          rw [adv]
+          exact rest
+      · cases hb
+        change Result.ok (proof,cur,a,i) = ok (proof',out,proof'.aux_hashes.len,depth) at pass
+        cases pass
+        simp [← rem,run,endRoot]
+theorem accepted
+    (okHash : Compatible hash cache) (eq : hash.corecmpPartialEqInst = _root_.group.digestEq)
+    (pass : check_multi hash root depth indices leaves proof = ok true) :
+    check cache root depth.val (keys indices) leaves.val proof.aux_hashes.val = true := by
+  simp only [check_multi,core.slice.Slice.is_empty,bind_tc_ok] at pass
+  split at pass
+  · cases pass
+  next h =>
+    have small : depth.val ≤ 32 := le_of_not_gt h
+    split at pass
+    · cases pass
+    next ne =>
+      have nonempty : keys indices ≠ [] := by simpa [keys] using ne
+      split at pass
+      · cases pass
+      next eqLen =>
+        have len : indices.len = leaves.len := by simpa only [bne_iff_ne,not_not] using eqLen
+        obtain ⟨bound,hbound,pass⟩ := advance pass
+        obtain ⟨n,hn,pass⟩ := advance pass
+        split at pass
+        · cases pass
+        next en =>
+          have e : n = indices.len := by simpa only [bne_iff_ne,not_not] using en
+          subst n
+          obtain ⟨hp,hi⟩ := sorted hn
+          obtain ⟨xs,hxs,pass⟩ := advance pass
+          have hl : leaves.val.length = indices.len.val := by rw [len]; rfl
+          have z : entries xs = (keys indices).zip leaves.val := zip_loop rfl hl hxs
+          obtain ⟨⟨pf,ys,a,k⟩,hlayers,pass⟩ := advance pass
+          split at pass
+          case isFalse => cases pass
+          next hk =>
+            change k = depth at hk
+            subst k
+            split at pass
+            case isFalse => cases pass
+            next ha =>
+              change a = pf.aux_hashes.len at ha
+              subst a
+              split at pass
+              case isFalse => cases pass
+              next one =>
+                obtain ⟨⟨idx,d⟩,pick,pass⟩ := advance pass
+                split at pass
+                case isFalse => cases pass
+                next zero =>
+                  change idx = 0#usize at zero
+                  subst idx
+                  have eqRoot : d = root := by simpa [eq,_root_.group.digestEq] using pass
+                  subst d
+                  have ey : entries ys = [(0,root)] := by
+                    have l : ys.val.length = 1 := congrArg UScalar.val one
+                    have h := drop_at (atVec pick)
+                    simp [List.drop_eq_nil_of_le (show ys.val.length ≤ 1 by omega)] at h
+                    rw [entries,h]
+                    rfl
+                  have verified := layers okHash small ey hlayers
+                  refine Bool.and_eq_true_iff.mpr ⟨decide_eq_true ?_,?_⟩
+                  · refine ⟨small,nonempty,?_,hp,fun j mem => (hi j mem).trans_le (shifted hbound)⟩
+                    simp only [keys,List.length_map]
+                    exact hl.symm
+                  · simpa [z] using verified
+
+#print axioms shifted
+#print axioms sorted
+#print axioms zip_loop
+#print axioms truncate
+#print axioms body
+#print axioms layer
+#print axioms layers
+#print axioms accepted
+end
+end branches

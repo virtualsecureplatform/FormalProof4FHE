@@ -1,0 +1,50 @@
+namespace squaring
+open wide (val)
+open NativeFields (goldilocksModulus)
+open HayateRustCalls (Generator prefixSum Value)
+set_option maxHeartbeats 1400000
+set_option maxRecDepth 14000
+
+abbrev fn := BuiltinFn U64 U64
+def square (x : U64) := wide.mul x x
+
+theorem run {x z : U64} {n : Usize}
+    (h : whir_square_n fn x n square = ok z) : val z = val x ^ (2^n.val) := by
+  unfold whir_square_n at h
+  induction dist : n.val using Nat.strong_induction_on generalizing n x with
+  | ind i ih =>
+    rw [whir_square_n_loop,loop.eq_1] at h
+    cases eq : whir_square_n_loop.body fn square x n with
+    | fail | div => simp only [eq] at h; contradiction
+    | ok output =>
+      simp only [eq] at h
+      unfold whir_square_n_loop.body at eq
+      split at eq
+      next lt =>
+        obtain ⟨y,prod,eq⟩ := advance eq
+        obtain ⟨m,sub,eq⟩ := advance eq
+        rw [← Result.ok.inj eq] at h
+        have step : i = m.val + 1 := by
+          change 0 < n.val at lt
+          have l : m.val = n.val - 1 := (_root_.progress.diff sub).1
+          omega
+        rw [ih m.val (by omega) h rfl,wide.mul_value (x := x) (y := x) (z := y) prod,
+          ← pow_two,← pow_mul,step,pow_succ' 2 m.val]
+      next le =>
+        rw [← Result.ok.inj eq] at h
+        cases h
+        change ¬ 0 < n.val at le
+        rw [show i = 0 by omega,pow_zero,pow_one]
+
+theorem generator {α : Type} {v : Value α} {i : Nat} {x z : U64} {n : Usize}
+    (first : (v.get 6).num = x.val)
+    (count : prefixSum (v.get 3) i = n.val)
+    (h : whir_square_n fn x n square = ok z) :
+    Generator v i (.word z.val) := by
+  rw [Generator,first,count]
+  apply (ZMod.natCast_eq_natCast_iff' z.val _ goldilocksModulus).mp
+  rw [Nat.cast_pow]
+  exact run h
+end squaring
+#print axioms squaring.run
+#print axioms squaring.generator

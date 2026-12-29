@@ -1,0 +1,129 @@
+namespace stacklog
+open NativeRootMessage (Digest)
+open nodes (Read asSlice bytes)
+open InputIndexedOracle (Input)
+open HayateHashInputs (slotInput stackInput)
+open stream (data le64 cast64)
+open alloc.vec (Vec)
+open Aeneas.Std (Array)
+
+set_option maxHeartbeats 1600000
+set_option maxRecDepth 19000
+noncomputable section
+
+def crypto (read : Read) : Hash Input Digest where
+  coreconvertAsRefSelf_OutputSliceU8Inst := ⟨fun d => ok (asSlice d)⟩
+  new := ok []
+  update_hash_value s b := ok (s ++ data b)
+  output_reset s := do return (← read s,[])
+
+variable {P : Type} {read : Read} {base : P → Digest} {pc : StackedVirtualPcs P}
+    {d ctx : Digest} {i k : Usize} {xs ys : Vec (Commitment Digest)}
+
+def backend (f : P → Digest) : Base P Digest := ⟨fun p => ok (.Ok (f p))⟩
+
+theorem context_hash
+    (pass : context (crypto read) (backend base) pc = ok (.Ok d)) :
+    read (stackInput (base pc.base) pc.num_vars.val pc.width.val) = ok d := by
+  unfold context at pass
+  obtain ⟨r,call,pass⟩ := advance pass
+  cases call
+  obtain ⟨cf,br,pass⟩ := advance pass
+  cases br
+  dsimp only at pass
+  simp only [crypto,lift,bind_tc_ok,List.nil_append,bytes,le64,cast64] at pass
+  obtain ⟨_,out,pass⟩ := advance pass
+  obtain ⟨_,h,out⟩ := advance out
+  cases out
+  cases pass
+  exact h
+abbrev Step := core.iter.range.IteratorRange.next core.iter.range.StepUsize
+
+theorem step {o : Option Usize} {r : core.ops.range.Range Usize}
+    (le : i.val ≤ k.val) (h : Step ⟨i,k⟩ = ok (o,r)) :
+    (i.val = k.val ∧ o = none) ∨
+      (i.val < k.val ∧ o = some i ∧ ∃ j : Usize, j.val = i.val+1 ∧ r = ⟨j,k⟩) := by
+  unfold Step core.iter.range.IteratorRange.next at h
+  obtain ⟨b,cmp,h⟩ := advance h
+  change ok (decide (i < k)) = ok b at cmp
+  by_cases lt : i.val < k.val
+  · have t : i < k := lt
+    rw [decide_eq_true t] at cmp
+    cases cmp
+    dsimp only at h
+    obtain ⟨a,copy,h⟩ := advance h
+    cases copy
+    obtain ⟨n,inc,h⟩ := advance h
+    change core.iter.range.StepUsize.forward_checked i 1#usize = _ at inc
+    unfold core.iter.range.StepUsize.forward_checked core.iter.range.UScalarStep.forward_checked at inc
+    split at inc
+    · cases inc
+      cases h
+      exact .inr ⟨lt,rfl,_,by simp,rfl⟩
+    cases inc
+    cases h
+  · have t : ¬ i < k := lt
+    rw [decide_eq_false t] at cmp
+    cases cmp
+    cases h
+    exact .inl ⟨by omega,rfl⟩
+structure Slots (read : Read) (ctx : Digest) (n : Nat) (v : Vec (Commitment Digest)) : Prop where
+  size : v.val.length = n
+  hit : ∀ (j : Nat) (r : Commitment Digest), v.val[j]? = some r → read (slotInput ctx j) = ok r.root
+
+theorem Slots.next {v : Commitment Digest} {j : Nat} (old : Slots read ctx j xs)
+    (add : xs.push v = ok ys) (computed : read (slotInput ctx j) = ok v.root) :
+    Slots read ctx (j+1) ys := by
+  refine ⟨by rw [pushed add,List.length_append,old.size];rfl,?_⟩
+  intro l r atSlot
+  rw [pushed add] at atSlot
+  by_cases lt : l < j
+  · rw [List.getElem?_append_left (by rw [old.size];exact lt)] at atSlot
+    exact old.hit _ _ atSlot
+  have bound := (List.getElem?_eq_some_iff.mp atSlot).choose
+  rw [List.length_append,old.size,List.length_singleton] at bound
+  have same : l = j := by omega
+  subst l
+  rw [List.getElem?_append_right (by rw [old.size]),old.size,Nat.sub_self] at atSlot
+  cases atSlot
+  exact computed
+
+theorem slots_loop (le : i.val ≤ k.val) (prev : Slots read ctx i.val xs)
+    (h : stacked_virtual_slot_commitments_loop (crypto read) ⟨i,k⟩ ctx xs = ok ys) :
+    Slots read ctx k.val ys := by
+  induction dist : k.val - i.val using Nat.strong_induction_on generalizing i xs with
+  | ind d ih =>
+    rw [stacked_virtual_slot_commitments_loop,loop.eq_1] at h
+    cases e : stacked_virtual_slot_commitments_loop.body (crypto read) ctx ⟨i,k⟩ xs with
+    | fail | div => simp only [e] at h;contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [stacked_virtual_slot_commitments_loop.body] at e
+      obtain ⟨⟨slot,iter⟩,next,e⟩ := advance e
+      rcases step le next with ⟨eq,rfl⟩ | ⟨lt,rfl,j,inc,rfl⟩
+      · cases e
+        cases h
+        rwa [eq] at prev
+      · dsimp only at e
+        simp only [crypto,lift,bind_tc_ok,List.nil_append,bytes,le64,cast64] at e
+        obtain ⟨_,out,e⟩ := advance e
+        obtain ⟨z,pr,out⟩ := advance out
+        cases out
+        obtain ⟨v,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        refine ih (k.val-j.val) (by omega) (by omega) (xs := v) ?_ h rfl
+        rw [inc]
+        exact prev.next push pr
+
+theorem slots (pass : stacked_virtual_slot_commitments (crypto read) ctx k = ok ys) :
+    Slots read ctx k.val ys :=
+  slots_loop (i := 0#usize) (xs := Vec.with_capacity _ k)
+    (Nat.zero_le _) ⟨rfl,by intro j r h;change ([] : List (Commitment Digest))[j]? = _ at h;simp at h⟩
+    pass
+end
+end stacklog
+#print axioms stacklog.context_hash
+#print axioms stacklog.step
+#print axioms stacklog.Slots.next
+#print axioms stacklog.slots_loop
+#print axioms stacklog.slots

@@ -1,0 +1,628 @@
+
+namespace RustKernels
+open Aeneas Aeneas.Std Result
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open FormalProof4FHE.HasteBoots HayateRustCalls HayateRustEntry HayateRustRoles
+  HayateRustAccepted wiring wiring.Concrete
+open FormalProof4FHE.HasteBoots.HayateStatementWords (Key value)
+open FormalProof4FHE.HasteBoots.HayateTransform (Pair)
+
+set_option maxRecDepth 20000
+set_option maxHeartbeats 1400000
+
+noncomputable section
+
+/-- Payloads are left parametric below the parts touched by these kernels. -/
+inductive Item (α : Type) where
+  | user (x : α)
+  | gateOutput (x : CT Goldilocks)
+  | statement (s : S)
+  | converted (t : G)
+  | mapper
+  | profile (p : profile.ClassicalProfile)
+  | digest (root : NativeRootMessage.Digest)
+  | scalar (x : HayateLeaves.Sextic)
+  | trail (t : quadratic.Trail)
+  | endState (t : quadratic.Trail) (claim : HayateLeaves.Sextic)
+
+abbrev V (α : Type) := Value (Item α)
+abbrev M (α : Type) := Model (Item α)
+abbrev C (α : Type) := Call (Item α)
+
+variable {α : Type}
+
+def rows {T : Type} (tag : T → Item α) (xs : Slice T) : V α :=
+  .fields (xs.val.map fun x => .atom (tag x))
+
+theorem rows_inj {T : Type} {tag : T → Item α} (inj : Function.Injective tag)
+    {xs ys : Slice T} (h : rows tag xs = rows tag ys) : xs = ys := by
+  have he := Value.fields.inj h
+  have hi : Function.Injective (fun x => Value.atom (tag x)) :=
+    fun x y eq => inj (Value.atom.inj eq)
+  have same : xs.val = ys.val := (List.map_injective_iff.mpr hi) he
+  exact Subtype.ext same
+
+def reference : WireRef → V α
+  | .ProgramInput i => .variant 0 [.word i.val]
+  | .GateOutput i => .variant 1 [.word i.val]
+
+def gatePair (p : WireRef × WireRef) : V α :=
+  .fields [reference p.1,reference p.2]
+
+def outputIndex (i : Usize) : V α := .word i.val
+
+/-- Keep the actual four fields visible. The prepared entry point reads the
+length of field 1 before the resolver consumes the complete program. -/
+def wireProgram (q : WiredProgram Goldilocks) : V α :=
+  .fields [rows .gateOutput q.inputs.deref,.fields (q.gates.val.map gatePair),
+    .fields (q.output_gates.val.map outputIndex),rows .gateOutput q.outputs.deref]
+
+theorem reference_inj : Function.Injective (reference (α := α)) := by
+  intro a b eq
+  cases a <;> cases b <;> simp only [reference,Value.variant.injEq,
+    List.cons.injEq,Value.word.injEq,and_true,true_and] at eq
+  · exact congrArg _ (UScalar.eq_of_val_eq eq)
+  · cases eq.1
+  · cases eq.1
+  · exact congrArg _ (UScalar.eq_of_val_eq eq)
+
+theorem gatePair_inj : Function.Injective (gatePair (α := α)) := by
+  rintro ⟨a,b⟩ ⟨c,d⟩ h
+  obtain ⟨r,s⟩ := List.cons.inj (Value.fields.inj h)
+  exact Prod.ext (reference_inj r) (reference_inj (List.cons.inj s).1)
+
+theorem wireProgram_inj : Function.Injective (wireProgram (α := α)) := by
+  rintro ⟨a,b,c,d⟩ ⟨a',b',c',d'⟩ h
+  obtain ⟨i,h⟩ := List.cons.inj (Value.fields.inj h)
+  obtain ⟨j,h⟩ := List.cons.inj h
+  obtain ⟨k,h⟩ := List.cons.inj h
+  have vin : a.deref = a'.deref := rows_inj (fun _ _ => Item.gateOutput.inj) i
+  have vout : d.deref = d'.deref := rows_inj (fun _ _ => Item.gateOutput.inj) (List.cons.inj h).1
+  have ea : a = a' := Subtype.ext (congrArg Subtype.val vin)
+  have eb : b = b' := Subtype.ext
+    ((List.map_injective_iff.mpr gatePair_inj) (Value.fields.inj j))
+  have ec : c = c' := Subtype.ext
+    ((List.map_injective_iff.mpr (show Function.Injective (outputIndex (α := α)) from
+      fun _ _ eq => UScalar.eq_of_val_eq (Value.word.inj eq))) (Value.fields.inj k))
+  have ed : d = d' := Subtype.ext (congrArg Subtype.val vout)
+  subst_vars
+  rfl
+
+theorem wireProgram_length (q : WiredProgram Goldilocks) :
+    ((wireProgram (α := α) q).get 1).len = q.gates.val.length :=
+  List.length_map (gatePair (α := α))
+
+#print axioms reference_inj
+#print axioms gatePair_inj
+#print axioms wireProgram_inj
+#print axioms wireProgram_length
+
+def config (p : Config) : V α :=
+  .fields [.word p.n.val,.word p.lwe.val,.word p.br_bits.val,.word p.ks_bits.val,
+    .word p.lut_step.val,.word p.repetitions.val]
+
+def resolves (cfg : Config) (c : C α) :=
+  ∃ q zs ss, c.arg 0 = wireProgram q ∧ c.arg 1 = rows .gateOutput zs ∧
+    c.arg 2 = .word cfg.lwe.val ∧
+    validate_and_resolve_wired_statements goldCopy goldEq q zs cfg.lwe = ok (Ok ss) ∧
+    c.out = rows .statement ss
+
+def maps (cfg : Config) (c : C α) :=
+  ∃ ss ts, c.arg 0 = config cfg ∧ c.arg 1 = rows .statement ss ∧
+    c.arg 2 = .atom .mapper ∧ convert cfg ss = ok (Ok ts) ∧
+    c.out = rows .converted ts
+
+def bindInput (cfg : Config) (m : M α) : M α where
+  named name := if name = HayateRustEntry.fromNand then .atom .mapper else m.named name
+  primitive name c :=
+    if name = resolver then resolves cfg c
+    else if name = nandStatements then maps cfg c
+    else m.primitive name c
+
+variable {m : M α} {cfg : Config}
+
+theorem resolution {q : WiredProgram Goldilocks} {zs : Slice (CT Goldilocks)}
+    {width out : V α}
+    (h : HayateRustAccepted.Resolved (bindInput cfg m)
+      (wireProgram q) (rows .gateOutput zs) width out) :
+    ∃ ss, validate_and_resolve_wired_statements goldCopy goldEq q zs cfg.lwe = ok (Ok ss) ∧
+      out = rows .statement ss := by
+  obtain ⟨c,h,hq,hz,_,rfl⟩ := h
+  change resolves cfg c at h
+  obtain ⟨p,ys,ss,hp,hy,_,pass,ret⟩ := h
+  cases wireProgram_inj (hq.symm.trans hp)
+  cases rows_inj (fun _ _ => Item.gateOutput.inj) (hz.symm.trans hy)
+  exact ⟨ss,pass,ret⟩
+
+theorem mapped {ss : Slice S} {p out : V α}
+    (h : Mapped (bindInput cfg m) p (rows .statement ss) out) :
+    ∃ ts, convert cfg ss = ok (Ok ts) ∧ out = rows .converted ts := by
+  obtain ⟨c,h,_,hs,_,rfl⟩ := h
+  change maps cfg c at h
+  obtain ⟨ys,ts,_,hy,_,pass,ret⟩ := h
+  cases rows_inj (fun _ _ => Item.statement.inj) (hs.symm.trans hy)
+  exact ⟨ts,pass,ret⟩
+
+structure Shape (p : Config) : Prop where
+  n : p.n.val = 1024
+  lwe : p.lwe.val = 728
+  stride : p.lut_step.val = 1
+
+def wireProof (zs : Slice (CT Goldilocks)) (inner : V α) : V α :=
+  .fields [rows .gateOutput zs,inner]
+
+variable {bundle setup : V α} {inner : C α}
+
+theorem prefixed {ss : Slice S} {proof : V α} (shape : Shape cfg)
+    (h : Evidence (bindInput cfg m) .nand17 bundle setup (rows .statement ss) proof inner) :
+    ∃ ts : Vec G, inner.arg 2 = rows .converted ts ∧ ts.val.length = ss.val.length ∧
+    ∀ i, i < ss.val.length → ∃ s t, ss.val[i]? = some s ∧
+      ts.val[i]? = some t ∧ Converted s t := by
+  obtain ⟨ts,pass,ret⟩ := mapped h.prepared
+  exact ⟨ts,ret,nand cfg ss ts shape.lwe pass⟩
+
+def Matched (q : WiredProgram Goldilocks) (zs : Slice (CT Goldilocks))
+    (ts : Vec G) (key : Key) (handoff : Gate q → Pair) :=
+    ∃ count : q.output_gates.val.length = q.outputs.val.length,
+    ∃ len : zs.val.length = q.gates.val.length,
+    ∃ h : (program q count).Valid,
+      (program q count).check (wires q zs len) = true ∧
+      ((program q count).submit h key (wires q zs len) handoff).matched ∧
+      ∀ g : Gate q, ∃ t, ts.val[g.val]? = some t ∧
+        let c := ((program q count).submit h key (wires q zs len) handoff).batch
+        HayateStatementWords.sent .prefixed (operands t) (c.statement.inputs g) ∧
+        value (cipher t.output_a.val t.output_b) = c.outputs g
+
+theorem wired {q : WiredProgram Goldilocks} {zs : Slice (CT Goldilocks)}
+    {p : V α} (shape : Shape cfg)
+    (h : Evidence (bindInput cfg m) .wired17 bundle setup
+      (wireProgram q) (wireProof zs p) inner) :
+    ∃ ts : Vec G, inner.arg 2 = rows .converted ts ∧ ts.val.length = q.gates.val.length ∧
+      ∀ key handoff, Matched q zs ts key handoff := by
+  obtain ⟨out,hr,hc⟩ := h.prepared
+  obtain ⟨ss,pass,rfl⟩ := resolution (q := q) (zs := zs) hr
+  obtain ⟨ts,call,ret⟩ := mapped hc
+  have ns := (validation goldEq q zs goldCopy cfg.lwe ss pass).2.1
+  have nt := (nand cfg ss ts shape.lwe call).1
+  refine ⟨ts,ret,nt.trans ns,?_⟩
+  intro key handoff
+  obtain ⟨_,c,l,v,ch,valid,all⟩ := program_nand q zs cfg ss ts shape.lwe pass call key handoff
+  refine ⟨c,l,v,ch,valid,?_⟩
+  intro g
+  obtain ⟨s,t,_,ht,_,ok⟩ := all g
+  exact ⟨t,ht,ok⟩
+
+theorem arbitrary_wired {B : Type} {q : WiredProgram Goldilocks}
+    {decode : B → Slice (CT Goldilocks) → V α → Prop} {bytes : B}
+    (shape : Shape cfg)
+    (pass : Accepts (bindInput cfg m) .wired17
+      (fun bs proof => ∃ zs p, decode bs zs p ∧ proof = wireProof zs p)
+      bundle setup (wireProgram q) bytes) :
+    ∃ zs p inner, decode bytes zs p ∧
+      Evidence (bindInput cfg m) .wired17 bundle setup
+        (wireProgram q) (wireProof zs p) inner ∧
+      ∃ ts : Vec G, inner.arg 2 = rows .converted ts ∧ ts.val.length = q.gates.val.length ∧
+        ∀ key handoff, Matched q zs ts key handoff := by
+  obtain ⟨_,c,⟨zs,p,dec,rfl⟩,h⟩ := arbitrary pass
+  exact ⟨zs,p,c,dec,h,wired shape h⟩
+
+#print axioms prefixed
+#print axioms arbitrary_wired
+
+open HayateRustChecks HayateRustDirect
+open FormalProof4FHE.HasteBoots.HayateRustOpening (whirProof Checked)
+open FormalProof4FHE.HasteBoots.HayateRustDispatch (tag)
+open FormalProof4FHE.HasteBoots.HayateDelayed (Plan rotation switching)
+open FormalProof4FHE.HasteBoots.NativeRootMessage (Digest)
+
+def bits (r : Bool) := if r then 8 else 5
+def digitsFor (r : Bool) := if r then 8 else 13
+def borrowSize (r : Bool) := if r then 2 else 12
+def groupPlan (r : Bool) := if r then rotation else switching
+def rootCount (r : Bool) := if r then 16 else 13
+
+/-- The values of the trusted public setup at the Rust field offsets. -/
+structure Layout (r : Bool) (setup : V α) : Prop where
+  basis : (setup.get 0).get 2 = .word (bits r)
+  roots : ((if r then setup.get 1 else setup).get (if r then 0 else 2)).len = rootCount r
+
+def words32 (xs : Slice U32) : V α :=
+  .fields (xs.val.map fun x => .word x.val)
+
+def AtOpening (p : V α) (rs : Slice Digest) (ss cs : Slice U32) :=
+  p.get 0 = rows .digest rs ∧ p.get 1 = words32 ss ∧ p.get 2 = words32 cs
+
+def CountReturns (c : C α) :=
+  ∃ (d : Usize) (b pair : Bool) (late : Usize),
+    c.arg 0 = .word d.val ∧ c.arg 1 = .flag b ∧
+    c.arg 2 = .flag pair ∧ c.arg 3 = .word late.val ∧
+    group.virtual_borrow_count d b pair late = ok true
+
+def GroupReturns (c : C α) :=
+  ∀ r : Bool, (c.arg 1).tag = tag r →
+    ∃ rs ss cs, ∃ e k l : Usize,
+      AtOpening (whirProof r (c.arg 1)) rs ss cs ∧
+      c.arg 2 = .word e.val ∧ c.arg 3 = .word k.val ∧ c.arg 4 = .word l.val ∧
+      group.witness_group group.digestEq rs ss cs e k l = ok true
+
+def Number (r : Bool) (out : V α) :=
+  ∃ d : Usize, group.count_digits group.goldTop
+    (if r then 256#u128 else 32#u128) = ok d ∧ out = .word d.val
+
+theorem number {r : Bool} {out : V α} (p : Number r out) :
+    out = .word (digitsFor r) := by
+  obtain ⟨d,h,rfl⟩ := p
+  cases r
+  · rw [group.key_digits h]; rfl
+  · rw [group.byte_digits h]; rfl
+
+def radixInput (q : radices.Config) : V α :=
+  .fields [.word q.basis_bits.val,.word q.logical_len.val,.word q.repetitions.val]
+
+/-- A successful digit query witnesses validation of the same Rust config.
+    The radix test can fail on invalid configurations. -/
+def DigitsChecked (input : V α) :=
+  ∃ q : radices.Config, ∃ n, input = radixInput q ∧ q.num_digits = ok (Ok n)
+
+/-- Primitive returns consumed by the two direct-verifier paths. The
+    configuration adapters are projections on the public data. Only a
+    successful call on the specified public basis bits is constrained. -/
+structure ColumnCall (name : String) (c : C α) : Prop where
+  decompose : ∀ r, name = decomp r → c.out.get 0 = (c.arg 0).get 2
+  lengths : ∀ r, name = publicOracles r → c.out.len = ((c.arg 1).get (if r then 0 else 2)).len
+  digit : name = digits → ∀ r, (c.arg 0).get 0 = .word (bits r) → Number r c.out ∧ DigitsChecked (c.arg 0)
+  keyDigit : name = keyDigits → (c.arg 0).get 2 = .word 5 → Number false c.out
+  radix : name = special → ∀ r, (c.arg 0).get 0 = .word (bits r) →
+    DigitsChecked (c.arg 0) → ∃ n, Number r (α := α) n ∧ c.out = .flag (r && (n.num == 8))
+  count : name = borrowCount → CountReturns c
+  check : name = groupCheck → GroupReturns c
+
+def withColumns (base : M α) : M α :=
+  { base with primitive := fun n c => ColumnCall n c ∧ base.primitive n c }
+
+abbrev combined (p : Config) (base : M α) := bindInput p (withColumns base)
+
+theorem digit_result {r : Bool} {cfg' result : V α}
+    (basis : cfg'.get 0 = .word (bits r))
+    (ok : Applied (combined cfg m) digits cfg' result) :
+    result = .word (digitsFor r) := by
+  obtain ⟨c,h,rfl,rfl⟩ := ok
+  have calls : ColumnCall digits c := h.1
+  exact number (calls.digit rfl r basis).1
+
+theorem radix_result {r : Bool} {cfg' result count : V α}
+    (basis : cfg'.get 0 = .word (bits r))
+    (checked : Applied (combined cfg m) digits cfg' count)
+    (ok : Applied (combined cfg m) special cfg' result) :
+    result = .flag r := by
+  obtain ⟨c,h,rfl,rfl⟩ := ok
+  have calls : ColumnCall special c := h.1
+  obtain ⟨a,ha,same,_⟩ := checked
+  have input : ColumnCall digits a := ha.1
+  have valid := (input.digit rfl r (by rw [same];exact basis)).2
+  rw [same] at valid
+  obtain ⟨n,d,eq⟩ := calls.radix rfl r basis valid
+  rw [eq,number d]
+  cases r <;> rfl
+
+theorem trailer {r : Bool} {cfg' proof : V α}
+    (basis : cfg'.get 0 = .word (bits r))
+    (ok : Counted (combined cfg m) r cfg' proof) :
+    (proof.get 0).len = borrowSize r := by
+  obtain ⟨c,h,hd,hb,hp,hl⟩ := ok
+  have calls : ColumnCall borrowCount c := h.1
+  obtain ⟨d,b,pair,l,x,y,z,w,pass⟩ := calls.count rfl
+  have num := Value.word.inj (x.symm.trans (digit_result basis hd))
+  cases Value.flag.inj (y.symm.trans (radix_result basis hd hb))
+  cases Value.flag.inj (z.symm.trans hp)
+  have e := group.count pass
+  rw [← Value.word.inj (w.symm.trans hl),e,num]
+  cases r <;> rfl
+
+def BoundColumns (r : Bool) (opening : V α) :=
+  ∃ (rs : Slice Digest) (ss cs : Slice U32),
+    AtOpening (whirProof r opening) rs ss cs ∧
+    rs.val.length = (if r then 36 else 39) ∧
+    ss.val.length = rs.val.length ∧ cs.val.length = rs.val.length ∧
+    let desc := fun i : Fin rs.val.length => group.descriptor rs ss cs i.val
+    HayateJointOrder.Witness (groupPlan r) (borrowSize r) desc ∧
+    (groupPlan r).joined desc
+
+theorem columns {r : Bool} {ps op : V α} (variant : op.tag = tag r)
+    (ok : Group (combined cfg m) ps op (early r (digitsFor r)) (rootCount r) (borrowSize r)) :
+    BoundColumns r op := by
+  obtain ⟨c,pass,_,hop,he,hk,hl⟩ := ok
+  have tests : ColumnCall groupCheck c := pass.1
+  obtain ⟨rs,ss,cs,e,k,l,where_,ee,ek,el,body⟩ :=
+    tests.check rfl r (by rw [hop]; exact variant)
+  rw [hop] at where_
+  have ev := Value.word.inj (ee.symm.trans he)
+  have kv := Value.word.inj (ek.symm.trans hk)
+  have lv := Value.word.inj (el.symm.trans hl)
+  have a : (groupPlan r).early = e.val := by rw [ev]; cases r <;> rfl
+  have b : (groupPlan r).keys = k.val := by rw [kv]; cases r <;> rfl
+  obtain ⟨hw,j⟩ := group.joined ss cs e k rs l (groupPlan r) a b body
+  obtain ⟨sz,slots,counts,_⟩ := group.groups group.digestEq rs ss cs e k l body
+  rw [lv] at hw
+  refine ⟨rs,ss,cs,where_,?_,slots,counts,hw,j⟩
+  have len := hw.1
+  rw [len]
+  cases r <;> rfl
+
+theorem key_number {p d : V α}
+    (basis : p.get 2 = .word 5)
+    (call : Applied (combined cfg m) keyDigits p d) : d = .word 13 := by
+  obtain ⟨c,h,rfl,rfl⟩ := call
+  have tests : ColumnCall keyDigits c := h.1
+  exact number (tests.keyDigit rfl basis)
+
+theorem direct_columns {r : Bool} {ps setup sub op : V α}
+    (layout : Layout r setup) (variant : op.tag = tag r)
+    (calls : Slices (combined cfg m) r ps setup sub op) :
+    (sub.get 0).len = borrowSize r ∧ BoundColumns r op := by
+  obtain ⟨conf,d,key,hc,hd,load,count,_,_,branches⟩ := calls
+  obtain ⟨c,pc,a,b⟩ := hc
+  have field : conf.get 0 = .word (bits r) := by
+    have dc : ColumnCall (decomp r) c := by cases r <;> exact pc.1
+    rw [← b,dc.decompose r rfl,a,layout.basis]
+  have num : d = .word (digitsFor r) := by
+    cases r
+    · exact key_number layout.basis hd
+    · exact digit_result field hd
+  have len : key.len = rootCount r := by
+    obtain ⟨v,pv,_,ha,hv⟩ := load
+    have oc : ColumnCall (publicOracles r) v := by cases r <;> exact pv.1
+    rw [hv,oc.lengths r rfl,ha,layout.roots]
+  have late := trailer field count
+  refine ⟨late,?_⟩
+  rcases branches with empty | checked
+  · rw [late] at empty
+    cases r <;> contradiction
+  · rw [late,len,num] at checked
+    exact columns variant checked
+
+structure DirectSetup (model : M α) (bundle setup : V α) : Prop where
+  parameters : ∀ ps, Applied model param bundle ps → Parameters ps
+  main : Layout true (setup.get 2)
+  key : Layout false ((setup.get 2).get 2)
+
+structure DirectResult (model : M α) (bundle setup statement proof : V α)
+    (c : C α) : Prop where
+  execution : Evidence model .direct16 bundle setup statement proof c
+  both : Both model .direct16 (c.arg 0) (proof.get 1)
+  rotation : (((proof.get 1).get 5).get 0).len = 2 ∧
+    BoundColumns true ((proof.get 1).get 8)
+  switching : ((((proof.get 1).get 9).get 3).get 0).len = 12 ∧
+    BoundColumns false (((proof.get 1).get 9).get 5)
+
+theorem direct {statement proof : V α}
+    (shape : DirectSetup (combined cfg m) bundle setup)
+    (h : Evidence (combined cfg m) .direct16 bundle setup statement proof inner) :
+    DirectResult (combined cfg m) bundle setup statement proof inner := by
+  have both := h.openings (shape.parameters _ h.entry.parameters)
+  obtain ⟨main,key,left,right⟩ := both
+  have rot : Slices (combined cfg m) true (inner.arg 0) (setup.get 2)
+      ((proof.get 1).get 5) ((proof.get 1).get 8) := h.roles.rotation.1
+  have sw : Slices (combined cfg m) false ((inner.arg 0).get 8) ((setup.get 2).get 2)
+      (((proof.get 1).get 9).get 3) (((proof.get 1).get 9).get 5) := h.roles.switching.1
+  exact ⟨h,⟨main,key,left,right⟩,direct_columns shape.main left.1 rot,
+    direct_columns shape.key right.1 sw⟩
+
+theorem arbitrary_direct {B : Type} {statement : V α}
+    {decode : B → V α → Prop} {bytes : B}
+    (shape : DirectSetup (combined cfg m) bundle setup)
+    (pass : Accepts (combined cfg m) .direct16 decode bundle setup statement bytes) :
+    ∃ p inner, decode bytes p ∧ DirectResult (combined cfg m) bundle setup statement p inner := by
+  obtain ⟨p,c,h,e⟩ := arbitrary pass
+  exact ⟨p,c,h,direct shape e⟩
+
+#print axioms trailer
+#print axioms direct_columns
+#print axioms arbitrary_direct
+
+open FormalProof4FHE.HasteBoots.HayateRustDispatch (Configured)
+
+abbrev Bundle (α : Type) := profile.ProfileParameters (V α)
+
+/-- The version is exposed to the MIR branch. Keep the complete typed
+    descriptor as the payload for the profile encoder. -/
+def profileValue (q : profile.ClassicalProfile) : V α :=
+  .fields [.word q.version.val,.atom (.profile q)]
+
+def bundleValue (b : Bundle α) : V α :=
+  .fields [profileValue b.profile,.fields b.roles.val]
+
+def stageValue (s : profile.final_stage.Parameters (V α)) : V α :=
+  .fields [s.coefficients,s.evaluations,s.key,s.input,s.borrows,s.helper]
+
+def parameterValue (p : profile.Parameters (V α)) : V α :=
+  .fields [p.coefficients,p.evaluations,p.key,p.inputs,p.borrows,p.helper,
+    .fields p.accumulators.val,p.monomial,stageValue p.final_stage]
+
+structure PublicBundle (b : Bundle α) : Prop where
+  rotation : ∀ p, b.roles.val[0]? = some p → Configured true p
+  switching : ∀ p, b.roles.val[2]? = some p → Configured false p
+
+def shakeSuite : V α := .bytes ("shake256-512-v1".toUTF8.data.toList.map (fun x => x.toNat))
+
+def literal (base : M α) (name : String) : V α :=
+  if name = suite then shakeSuite
+  else if name = version .general17 then .word profile.PROTOCOL_VERSION_GKR_PREFIX.val
+  else if name = version .direct16 then .word profile.PROTOCOL_VERSION_GKR_VIRTUAL.val
+  else if name = "snarks::packed_pbs::canonical::statement" then .flag false
+  else if name = "snarks::packed_pbs::canonical::normalize_general_statement" then .flag true
+  else base.named name
+
+def publicCalls (b : Bundle α) (base : M α) : M α where
+  named := literal base
+  primitive name c :=
+    (name = param → c.arg 0 = bundleValue b →
+      ∃ p, profile.classical.parameters b = ok p ∧ c.out = parameterValue p) ∧
+    (name = getter → c.arg 0 = bundleValue b → c.out = profileValue b.profile) ∧
+    base.primitive name c
+
+abbrev release (p : Config) (b : Bundle α) (base : M α) :=
+  combined p (publicCalls b base)
+
+variable {b : Bundle α}
+
+theorem parameters_of_bundle (ok : PublicBundle b) {v : V α}
+    (h : Applied (release cfg b m) param (bundleValue b) v) :
+    Parameters v ∧ ∃ p : profile.Parameters (V α), profile.Projected b p ∧ v = parameterValue p := by
+  obtain ⟨c,pass,eq,rfl⟩ := h
+  have call : (publicCalls b m).primitive param c := pass.2
+  obtain ⟨p,hp,ret⟩ := call.1 rfl eq
+  have projection := profile.project hp
+  rw [ret]
+  exact ⟨⟨ok.rotation _ projection.main,ok.switching _ projection.key⟩,p,projection,rfl⟩
+
+theorem version_number (k : Entry) :
+    (release cfg b m).named (version k) = .word (match k with
+      | .general17 => 17
+      | _ => 16) := by
+  cases k <;>
+    simp [release,combined,bindInput,withColumns,publicCalls,literal,version,suite,
+      HayateRustEntry.fromNand,profile.PROTOCOL_VERSION_GKR_PREFIX,
+      profile.PROTOCOL_VERSION_GKR_VIRTUAL]
+
+theorem observed_profile {x : V α} {name : String}
+    (h : OnProfile (release cfg b m) (bundleValue b) name x) :
+    Applied (release cfg b m) name (profileValue b.profile) x := by
+  obtain ⟨z,⟨c,hc,hb,ho⟩,hz⟩ := h
+  have call : (publicCalls b m).primitive getter c := hc.2
+  rw [← ho,call.2.1 rfl hb] at hz
+  exact hz
+
+/-- The direct and batch APIs take NAND statements. Only the wired API
+    takes gate outputs from the proof and a separate public program. -/
+def Public : Surface → Type
+  | .direct16 => S
+  | .batch16 | .nand17 => Slice S
+  | .wired17 => WiredProgram Goldilocks
+
+def Proof (α : Type) : Surface → Type
+  | .wired17 => Slice (CT Goldilocks) × V α
+  | _ => V α
+
+def argument : (s : Surface) → Public s → V α
+  | .direct16, t => .atom (.statement t)
+  | .batch16, ts | .nand17, ts => rows .statement ts
+  | .wired17, q => wireProgram q
+
+def proofArg : (s : Surface) → Proof α s → V α
+  | .direct16, p | .batch16, p | .nand17, p => p
+  | .wired17, p => wireProof p.1 p.2
+
+def original : (s : Surface) → Proof α s → V α
+  | .direct16, p | .batch16, p | .nand17, p => p
+  | .wired17, p => p.2
+
+def API (s : Surface) (b : Bundle α) (setup : V α) (x : Public s)
+    (proof : Proof α s) (c : C α) :=
+  c.arg 0 = bundleValue b ∧ c.arg 1 = setup ∧ c.arg 2 = argument s x ∧
+    c.arg 3 = proofArg s proof
+
+def Inputs : (s : Surface) → Public s → Proof α s → C α → Prop
+  | .direct16, x, _, c => c.arg 2 = .atom (.statement x)
+  | .batch16, xs, _, c => c.arg 2 = rows .statement xs
+  | .nand17, ss, _, c =>
+    ∃ ts : Vec G, c.arg 2 = rows .converted ts ∧ ts.val.length = ss.val.length ∧
+      ∀ i, i < ss.val.length → ∃ s t, ss.val[i]? = some s ∧
+        ts.val[i]? = some t ∧ Converted s t
+  | .wired17, q, p, c =>
+    ∃ ts : Vec G, c.arg 2 = rows .converted ts ∧ ts.val.length = q.gates.val.length ∧
+      ∀ key handoff, Matched q p.1 ts key handoff
+
+structure PublicSetup (p : Config) (b : Bundle α) (setup : V α) : Prop where
+  bundle : PublicBundle b
+  configField : (setup.get 2).get 0 = config p
+  shape : Shape p
+  main : Layout true (setup.get 2)
+  key : Layout false ((setup.get 2).get 2)
+
+def protocol : Surface → Nat
+  | .direct16 | .batch16 => 16
+  | .nand17 | .wired17 => 17
+
+structure Verified (model : M α) (s : Surface) (b : Bundle α) (setup : V α)
+    (x : Public s) (proof : Proof α s) (c : C α) : Prop where
+  evidence : Evidence model s (bundleValue b) setup (argument s x) (proofArg s proof) c
+  input : Inputs s x proof c
+  parameters : ∃ p : profile.Parameters (V α), profile.Projected b p ∧ c.arg 0 = parameterValue p
+  profileId : Applied model HayateRustEntry.profileId (profileValue b.profile) (setup.get 0)
+  proofId : (original s proof).get 0 = setup.get 0
+  suiteId : setup.get 1 = shakeSuite
+  version : ((original s proof).get 1).get 0 = .word (protocol s)
+  openings : Both model s.kind (c.arg 0) ((original s proof).get 1)
+  direct : s = .direct16 → DirectResult model (bundleValue b) setup (argument s x)
+    (proofArg s proof) c
+
+variable {s : Surface} {x : Public s} {proof : Proof α s}
+
+theorem verified (scope : PublicSetup cfg b setup)
+    (h : Evidence (release cfg b m) s (bundleValue b) setup
+      (argument s x) (proofArg s proof) inner) :
+    Verified (release cfg b m) s b setup x proof inner := by
+  obtain ⟨cfgOk,p,applied,hp⟩ := parameters_of_bundle scope.bundle h.entry.parameters
+  have same : submitted s (proofArg s proof) = original s proof := by cases s <;> rfl
+  have ident := h.entry.profile
+  have num : (original s proof).get 0 = setup.get 0 := same ▸ ident.proofId
+  have body := h.roles.starts.1
+  rw [same,version_number] at body
+  have opening := h.openings cfgOk
+  rw [same] at opening
+  refine ⟨h,?_,⟨p,applied,hp⟩,observed_profile ident.setupId,num,ident.suiteId,?_,opening,?_⟩
+  · cases s with
+    | direct16 | batch16 => exact h.prepared
+    | nand17 => exact prefixed scope.shape h
+    | wired17 => exact wired scope.shape h
+  · cases s <;> exact body
+  · intro e
+    subst s
+    exact direct ⟨fun _ hc => (parameters_of_bundle scope.bundle hc).1,scope.main,scope.key⟩ h
+
+/-- Quantify over the actual submitted object, with no construction,
+    serialization, well-formedness or honest-prover hypothesis on it. -/
+theorem any_proof {call : C α} (scope : PublicSetup cfg b setup)
+    (input : API s b setup x proof call)
+    (pass : Accepted (release cfg b m) s.id call) :
+    ∃ c, Verified (release cfg b m) s b setup x proof c := by
+  obtain ⟨c,h⟩ := accepted s pass
+  rw [input.1,input.2.1,input.2.2.1,input.2.2.2] at h
+  exact ⟨c,verified scope h⟩
+
+theorem any_decode {B : Type} {decode : B → Proof α s → Prop} {bytes : B}
+    (scope : PublicSetup cfg b setup)
+    (ok : Accepts (release cfg b m) s
+      (fun bs p => ∃ obj, decode bs obj ∧ p = proofArg s obj) (bundleValue b) setup
+      (argument s x) bytes) :
+    ∃ obj c, decode bytes obj ∧ Verified (release cfg b m) s b setup x obj c := by
+  obtain ⟨_,c,⟨obj,dec,rfl⟩,h⟩ := arbitrary ok
+  exact ⟨obj,c,dec,verified scope h⟩
+
+#print axioms any_proof
+#print axioms any_decode
+
+theorem any_instance {call : C α} (scope : PublicSetup cfg b setup)
+    (input : API s b setup x proof call)
+    (pass : Accepted (release cfg b m) s.compiled call) :
+    ∃ c, Verified (release cfg b m) s b setup x proof c := by
+  obtain ⟨c,h⟩ := HayateRustAccepted.compiled s pass
+  rw [input.1,input.2.1,input.2.2.1,input.2.2.2] at h
+  exact ⟨c,verified scope h⟩
+
+theorem decoded_instance {B : Type} {decode : B → Proof α s → Prop} {bytes : B}
+    (scope : PublicSetup cfg b setup)
+    (ok : ∃ call proof, decode bytes proof ∧ API s b setup x proof call ∧
+      Accepted (release cfg b m) s.compiled call) :
+    ∃ proof c, decode bytes proof ∧ Verified (release cfg b m) s b setup x proof c := by
+  obtain ⟨call,proof,read,input,pass⟩ := ok
+  obtain ⟨c,h⟩ := any_instance scope input pass
+  exact ⟨proof,c,read,h⟩
+
+#print axioms any_instance
+#print axioms decoded_instance
+
+end
+end RustKernels

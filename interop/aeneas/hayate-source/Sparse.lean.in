@@ -1,0 +1,252 @@
+namespace sparse
+
+open InputIndexedOracle (World Input)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateRustWhir (Reader reply)
+open HayateReadBatch (coeff)
+open Protocol16VirtualAndQromSecurity (batchFoldNext)
+open NativeTranscript (utf8 appendBytes)
+open Aeneas.Std (Array)
+open alloc.vec (Vec)
+open quadratic (Trail cursor advanceSlice advance_some advance_none)
+open stream (data state cast64)
+open scoped Classical
+
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 20000
+
+abbrev Pair := Array Sextic 2#usize
+def pair (p : Pair) := (p.val[0]'(by have := p.property; simp at this; omega),
+  p.val[1]'(by have := p.property; simp at this; omega))
+
+def field : Field Sextic where
+  coremarkerCopyInst := {cloneInst := {clone := fun x => ok x}}
+  coreopsarithAddInst := ⟨wide.apply2 wide.plus⟩
+  coreopsarithMulInst := ⟨wide.apply2 wide.times⟩
+  coreopsarithSubInst := ⟨wide.apply2 wide.minus⟩
+
+theorem sub {x y z} (h : field.coreopsarithSubInst.sub x y = ok z) :
+    decode z = decode x - decode y :=
+  wide.operation (f := (· - ·)) (op := wide.minus) (fun q => wide.subtracted q) h
+
+theorem projected {x a b r y : Sextic} {q : whir.SumcheckPoly Sextic}
+    (poly : whir.projective_sumcheck_poly field x a b = ok q)
+    (ev : whir.SumcheckPoly.eval field q r = ok y) :
+    decode y = batchFoldNext (decode x) (decode a,decode b) (decode r) := by
+  unfold whir.projective_sumcheck_poly at poly
+  obtain ⟨u,hu,poly⟩ := advance poly
+  obtain ⟨v,hv,poly⟩ := advance poly
+  obtain ⟨z,hz,poly⟩ := advance poly
+  cases poly
+  have qev : quadratic.SumcheckPoly.eval wide.field ⟨a,z,b⟩ r = ok y := ev
+  rw [wide.arithmetic.eval qev,HayateBatchFold.next_horner]
+  change decode a + decode r * (decode z + decode r * decode b) = _
+  rw [sub hz,sub hv,sub hu]
+  rfl
+abbrev post := "LiftWHIR sparse BatchFold polynomial v1"
+abbrev alpha := "LiftWHIR sparse BatchFold variable v1"
+def payload (i : Nat) (p : Pair) := (HayateReadBatch.poly i).encode (pair p)
+
+def driver (w : World) : Feedback Trail Sextic where
+  append_message s a m := do
+    let u ← quadratic.emit w s.here (data a) (payload m.1.val m.2)
+    ok ⟨u,s.pairs⟩
+  get_challenge := (quadratic.driver w).get_challenge
+
+variable {w : World} {s t : Trail} {p : Pair} {i j : Usize}
+    {x y a : Sextic}
+
+def Posted (w : World) (s : Trail) (i : Nat) (p : Pair) (a : Sextic) (t : Trail) :=
+  ∃ (u : Trail) (l r : Slice U8) (n : U64),
+    data l = utf8 post ∧ data r = utf8 alpha ∧ n.val = i ∧
+    (driver w).append_message s l (n,p) = ok u ∧ (driver w).get_challenge u r = ok (a,t)
+
+theorem step (h : challenge field (driver w) s x i p = ok (a,t,y)) :
+    Posted w s i.val p a t ∧
+    decode y = batchFoldNext (decode x) (coeff (pair p)) (decode a) := by
+  simp only [challenge,lift,bind_tc_ok] at h
+  obtain ⟨u,posted,h⟩ := advance h
+  obtain ⟨⟨v,r⟩,draw,h⟩ := advance h
+  obtain ⟨b,hb,h⟩ := advance h
+  obtain ⟨c,hc,h⟩ := advance h
+  obtain ⟨q,hq,h⟩ := advance h
+  obtain ⟨z,hz,h⟩ := advance h
+  cases h
+  have e : pair p = (b,c) := by
+    obtain ⟨val,sz⟩ := p
+    simp at sz
+    obtain _|⟨u,_|⟨v,_|⟨w,ws⟩⟩⟩ := val <;> simp at sz
+    simp only [Array.index_usize] at hb hc
+    cases hb
+    cases hc
+    rfl
+  rw [e]
+  exact ⟨⟨_,_,_,_,rfl,rfl,cast64 i,posted,draw⟩,projected hq hz⟩
+inductive Steps (w : World) :
+    Nat → Trail → K → List Pair → List Sextic → Trail → K → Prop
+  | nil (i : Nat) (s : Trail) (x : K) : Steps w i s x [] [] s x
+  | cons {i : Nat} {s t u : Trail} {x z : K} {p : Pair} {a : Sextic} {ps as} (sent : Posted w s i p a t)
+      (rest : Steps w (i+1) t (batchFoldNext x (coeff (pair p)) (decode a)) ps as u z) :
+      Steps w i s x (p :: ps) (a :: as) u z
+
+variable {ps : Slice Pair} {as zs : Vec Sextic}
+
+theorem continued {res}
+    (pick : advanceSlice (cursor ps i) = ok (some (i,p),cursor ps j))
+    (h : verify_point_loop.body field (driver w) (cursor ps i) s x as = ok res) :
+    ∃ t y a as', res = cont (cursor ps j,t,y,as') ∧
+      Posted w s i.val p a t ∧ decode y = batchFoldNext (decode x) (coeff (pair p)) (decode a) ∧
+      as'.val = as.val ++ [a] := by
+  unfold verify_point_loop.body at h
+  unfold advanceSlice at pick
+  rw [pick,bind_tc_ok] at h
+  obtain ⟨⟨a,t,y⟩,post,h⟩ := advance h
+  obtain ⟨as',push,h⟩ := advance h
+  exact ⟨t,y,a,as',(Result.ok.inj h).symm,(step post).1,(step post).2,pushed push⟩
+
+theorem traversed
+    (pass : verify_point_loop field (driver w) (cursor ps i) s x as = ok (t,y,zs)) :
+    ∃ rest, zs.val = as.val ++ rest ∧
+      Steps w i.val s (decode x) (ps.val.drop i.val) rest t (decode y) := by
+  induction n : ps.val.length - i.val generalizing i s x as with
+  | zero =>
+    have h := advance_none ps i (by omega)
+    unfold advanceSlice at h
+    rw [verify_point_loop,loop.eq_1] at pass
+    simp only [verify_point_loop.body,h,bind_tc_ok] at pass
+    cases pass
+    rw [List.drop_eq_nil_of_le (by omega)]
+    exact ⟨[],(List.append_nil _).symm,.nil ..⟩
+  | succ n ih =>
+    have hi : i.val < ps.val.length := by omega
+    obtain ⟨j,hj,h⟩ := advance_some ps i hi
+    rw [verify_point_loop,loop.eq_1] at pass
+    dsimp only at pass
+    cases hp : verify_point_loop.body field (driver w) (cursor ps i) s x as with
+    | fail | div => rw [hp] at pass; contradiction
+    | ok v =>
+      rw [hp] at pass
+      obtain ⟨u,z,a,bs,rfl,post,ev,ext⟩ := continued h hp
+      obtain ⟨rest,fin,tail⟩ := ih (i := j) (s := u) (x := z) (as := bs) pass (by omega)
+      rw [ev,hj] at tail
+      rw [List.drop_eq_getElem_cons hi]
+      exact ⟨a :: rest,by rw [fin,ext,List.append_assoc]; rfl,.cons post tail⟩
+
+theorem source
+    (pass : verify_point field (driver w) s x ps = ok ((zs,y),t)) :
+    Steps w 0 s (decode x) ps.val zs.val t (decode y) := by
+  simp only [verify_point,core.slice.Slice.iter,core.slice.iter.IteratorSliceIter.enumerate,bind_tc_ok] at pass
+  obtain ⟨⟨u,z,bs⟩,run,pass⟩ := advance pass
+  cases pass
+  obtain ⟨rest,e,more⟩ := traversed (i := 0#usize) (ps := ps)
+    (s := s) (x := x) (as := alloc.vec.Vec.with_capacity Sextic ps.len) (w := w) run
+  change bs.val = rest at e
+  rw [e]
+  exact more
+open HayateRustChannel (prompted request)
+open HayateRustBatch (channel Batch Chain)
+
+theorem Posted.inputs {j : Nat} (h : Posted w s j p a t) :
+    ∃ z, HayateStreamField.read w (prompted (state s.here) channel j (pair p)) (utf8 alpha) 6 =
+      some z ∧ a = reply z.values ∧ state t.here = (NativeTranscript.finishField w z.phase).run.1 ∧
+      t.pairs = s.pairs ++ [(request (state s.here) channel j (pair p),HayateFlow.receipt z)] := by
+  obtain ⟨u,l,m,n,hl,hm,rfl,post,draw⟩ := h
+  simp only [driver,quadratic.driver] at post draw
+  obtain ⟨b,hb,endPost⟩ := advance post
+  cases Result.ok.inj endPost
+  obtain ⟨v,hv,draw⟩ := advance draw
+  obtain ⟨⟨vals,next,first,last⟩,built,fin⟩ := advance draw
+  cases Result.ok.inj fin
+  have ep := quadratic.emitted hb
+  rw [hl] at ep
+  have ev := quadratic.entered hv
+  change state v = HayateTypedInput.prepare (state b) .extension at ev
+  rw [ep] at ev
+  obtain ⟨z,read,values,firstEq,lastEq,tEq,_⟩ := stream.field _ _ _ _ built
+  rw [ev,hm] at read firstEq
+  refine ⟨z,read,by rw [values],tEq,?_⟩
+  rw [firstEq,lastEq]
+  rfl
+
+theorem Steps.batch {j : Nat} {inputs : List Pair} {out : List Sextic} {x y : K}
+    (h : Steps w j s x inputs out t y) :
+    Chain x ((inputs.map pair).map coeff) (out.map decode) y ∧
+    ∃ xs, t.pairs = s.pairs ++ xs ∧
+      Batch w j (state s.here) (inputs.map pair) out (state t.here) xs := by
+  induction h with
+  | nil => exact ⟨.nil _,[],(List.append_nil _).symm,.nil ..⟩
+  | cons step _ ih =>
+    obtain ⟨z,read,rfl,fin,eq⟩ := step.inputs
+    obtain ⟨h,xs,log,batch⟩ := ih
+    rw [fin] at batch
+    rw [eq,List.append_assoc] at log
+    exact ⟨.cons h,_,log,.cons _ _ read batch⟩
+
+structure Verified (w : World) (s t : Trail) (x y : Sextic)
+    (ps : List Pair) (as : List Sextic) {d : Nat} (v : Fin d → HayateRustBatch.Pair)
+    (xs : List Reader) : Prop where
+  messages : ps.map pair = List.ofFn v
+  challenges : as.length = d
+  readers : xs.length = d
+  log : t.pairs = s.pairs ++ xs
+  batch : Batch w 0 (state s.here) (List.ofFn v) as (state t.here) xs
+  chain : Chain (decode x) (List.ofFn (coeff ∘ v)) (as.map decode) (decode y)
+
+theorem verified (pass : verify_point field (driver w) s x ps = ok ((zs,y),t)) :
+    ∃ (v : Fin ps.val.length → HayateRustBatch.Pair), ∃ xs,
+      Verified w s t x y ps.val zs.val v xs := by
+  obtain ⟨h,xs,log,batch⟩ := (source pass).batch
+  have toFn : ∃ v : Fin ps.val.length → HayateRustBatch.Pair, ps.val.map pair = List.ofFn v :=
+    ⟨pair ∘ ps.val.get,by rw [← List.map_ofFn,List.ofFn_get]⟩
+  obtain ⟨v,hv⟩ := toFn
+  obtain ⟨hc,hr⟩ := batch.length
+  rw [List.length_map] at hc hr
+  rw [hv] at batch h
+  rw [List.map_ofFn] at h
+  exact ⟨v,xs,hv,hc.symm,hr.symm,log,batch,h⟩
+open HayateRustBatch (variableAt gamma rho)
+open HayateSparse (Trace)
+
+variable {d g m r q u : Nat} {msgs : List Pair} {as' : List Sextic}
+    {v : Fin d → HayateRustBatch.Pair} {xs : List Reader}
+
+theorem Verified.published (h : Verified w s t x y msgs as' v xs)
+    {ys : HayatePayload.Stream} (init : TranscriptFrame.decodeAll (state s.here).input = some ys)
+    (fresh : HayatePayload.fields post ys = []) (j : Fin d) (a : Reader)
+    (atStep : xs[j.val]? = some a) :
+    HayateTypedInput.matchesDraw HayateRustBatch.draw a.1 ∧
+    ∃ fs, TranscriptFrame.decodeAll a.1 = some fs ∧
+      HayateReadBatch.steps fs d (j.val+2) =
+        some (fun i => if i.val+2 ≤ j.val+2 then coeff (v i) else 0) :=
+  HayateRustBatch.parsed h.batch init fresh j a atStep
+
+theorem Verified.final (h : Verified w s t x y msgs as' v xs)
+    (tr : Trace d g m r q u)
+    (sent : tr.sent = coeff ∘ v)
+    (start : decode x = tr.req.target (gamma tr) (rho tr))
+    (safe : ∀ (j : Fin d) a, xs[j.val]? = some a →
+      HayateReply.Available w a.1 (tr.raw ⟨j.val+2,by omega⟩))
+    (terminal : tr.req.terminal (gamma tr) (rho tr) (as'.map decode) tr.opened = decode y) :
+    tr.finalState.check ∧ tr.finalState.xs = as'.map decode := by
+  have answers : as'.map decode = List.ofFn (variableAt tr) :=
+    h.batch.answers (raw := fun j : Fin d => tr.raw ⟨j.val+2,by omega⟩) List.length_ofFn.symm safe
+  have run := h.chain
+  rw [start,← sent,answers] at run
+  rw [answers] at terminal
+  exact ⟨HayateRustBatch.checked tr run terminal,
+    (HayateRustBatch.replay tr run).2.2.2.trans answers.symm⟩
+
+#print axioms projected
+#print axioms step
+#print axioms traversed
+#print axioms source
+#print axioms Posted.inputs
+#print axioms Steps.batch
+#print axioms verified
+#print axioms Verified.published
+#print axioms Verified.final
+
+end
+end sparse

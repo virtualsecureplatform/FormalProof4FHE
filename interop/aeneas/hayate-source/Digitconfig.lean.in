@@ -1,0 +1,204 @@
+namespace radices
+open Aeneas Aeneas.Std Result
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustVirtual (rounded)
+
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 24500
+
+variable {d : Usize} {q : Config}
+
+theorem checked_loop (n : Nat) {top radix : U128} {i : Usize}
+    (pos : radix.val ≠ 0) (upper : top.val / radix.val^n = 0)
+    (safe : i.val + n < UScalar.size .Usize)
+    (pass : count_digits_loop top radix i = ok d) :
+    group.count_digits_loop top radix i = ok d := by
+  induction n generalizing top i with
+  | zero =>
+    simp at upper
+    have eq : top = 0#u128 := by scalar_tac
+    rw [count_digits_loop,loop.eq_1,eq] at pass
+    rw [group.count_digits_loop,loop.eq_1,eq]
+    exact (show ok i = ok d from pass)
+  | succ n ih =>
+    rw [count_digits_loop,loop.eq_1] at pass
+    rw [group.count_digits_loop,loop.eq_1]
+    by_cases z : top = 0#u128
+    · rw [z] at pass ⊢
+      exact (show ok i = ok d from pass)
+    have nz : (top != 0#u128) = true := bne_iff_ne.mpr z
+    obtain ⟨q',hq,qv⟩ := UScalar.div_spec top pos
+    simp only [count_digits_loop.body,group.count_digits_loop.body,nz,↓reduceIte,hq,bind_tc_ok]
+      at pass ⊢
+    have one : (1#usize : Usize).val = 1 := by simp
+    have okSum : i.val + (1#usize : Usize).val ≤ UScalar.max .Usize := by
+      rw [one,UScalar.max]
+      rw [UScalar.size] at safe
+      omega
+    have spec := UScalar.add_spec okSum
+    have success : ∃ v, i + 1#usize = ok v := by
+      cases hv : i + 1#usize with
+      | ok v => exact ⟨v,rfl⟩
+      | fail | div => simp [hv] at spec
+    obtain ⟨v,hv⟩ := success
+    have ev := added hv
+    have same : Usize.wrapping_add i 1#usize = v := by
+      apply UScalar.eq_of_val_eq
+      rw [Usize.wrapping_add_val_eq,one,Nat.mod_eq_of_lt (by omega),ev,one]
+    rw [same] at pass
+    rw [hv]
+    have bound : q'.val / radix.val ^ n = 0 := by
+      rw [qv,Nat.div_div_eq_div_mul,← pow_succ',upper]
+    exact ih bound (i := v) (by omega) pass
+
+def radixValue (b : Bool) : U128 := if b then 256#u128 else 32#u128
+
+theorem checked_count {b : Bool} (h : count_digits group.goldTop (radixValue b) = ok d) :
+    group.count_digits group.goldTop (radixValue b) = ok d := by
+  exact checked_loop 13 (i := 0#usize) (top := group.goldTop) (radix := radixValue b)
+    (by cases b <;> decide) (by cases b <;> decide) (by
+      rw [UScalar.size,UScalarTy.Usize_numBits_eq]
+      rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide) h
+def bitWidth (b : Bool) : Nat := if b then 8 else 5
+def base (b : Bool) : Usize := if b then 256#usize else 32#usize
+
+theorem selected {b : Bool} (bits : q.basis_bits.val = bitWidth b) :
+    q.radix = ok (Ok (base b)) := by
+  have nz : q.basis_bits ≠ 0#u32 := by
+    intro e
+    rw [e] at bits
+    cases b <;> contradiction
+  have small : bitWidth b < Usize.numBits := by
+    rw [Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> cases b <;> decide
+  simp only [Config.radix,nz,↓reduceIte,core.num.Usize.checked_shl,bits,small,bind_tc_ok,
+    core.option.Option.ok_or]
+  congr 2
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.val,BitVec.toNat_ofNat,UScalarTy.Usize_numBits_eq]
+  rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> cases b <;> decide
+theorem converted (b : Bool) :
+    UScalar.cast .U128 (base b) = radixValue b := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.val,UScalar.cast,BitVec.toNat_setWidth]
+  change (base b).val % _ = _
+  cases b <;> decide
+
+theorem digits {b : Bool} (bits : q.basis_bits.val = bitWidth b)
+    (h : q.num_digits = ok (Ok d)) :
+    group.count_digits group.goldTop (radixValue b) = ok d := by
+  rw [Config.num_digits] at h
+  obtain ⟨r,_,h⟩ := advance h
+  cases r with
+  | Err => cases h
+  | Ok =>
+    simp only [bind_tc_ok,Aeneas.Std.core.result.Result.Insts.CoreOpsTry.branch,
+      selected bits,converted] at h
+    obtain ⟨v,hv,h⟩ := advance h
+    obtain ⟨t,ht,h⟩ := advance h
+    obtain ⟨j,hj,h⟩ := advance h
+    cases h
+    have top : group.goldTop = v := Result.ok.inj hv
+    have rad : radixValue b = t := Result.ok.inj ht
+    apply checked_count
+    rwa [top,rad]
+
+theorem small_radix {b : Bool} (bits : q.basis_bits.val = bitWidth b)
+    (valid : q.num_digits = ok (Ok d)) : is_goldilocks_radix8 q = ok b := by
+  have n := digits bits valid
+  rw [is_goldilocks_radix8,selected bits]
+  cases b
+  · rfl
+  · have value : d = 8#usize := UScalar.eq_of_val_eq (group.byte_digits n)
+    rw [value] at valid
+    simp only [bind_tc_ok,core.result.Result.ok,core.option.Option.Insts.CoreCmpPartialEqOption.eq,
+      base,↓reduceIte,valid]
+    rfl
+theorem new_fields {bits : U32} {n r : Usize} (h : Config.new bits n r = ok (Ok q)) :
+    q = ⟨bits,n,r⟩ := by
+  rw [Config.new] at h
+  obtain ⟨a,_,h⟩ := advance h
+  cases a <;> cases h
+  rfl
+
+theorem switching {s : Switching} (pass : s.decomposition = ok (Ok q)) :
+    q = ⟨s.bits,Usize.wrapping_mul 2#usize s.n,s.repetitions⟩ :=
+  new_fields pass
+
+theorem switch_count {s : Switching} (h : s.digits = ok (Ok d)) (bits : s.bits.val = 5) :
+    group.count_digits group.goldTop 32#u128 = ok d := by
+  rw [Switching.digits] at h
+  obtain ⟨r,hq,h⟩ := advance h
+  cases r with
+  | Err => cases h
+  | Ok v =>
+    exact digits (b := false) (q := v) (by rw [switching hq];exact bits) h
+
+theorem times {u v : Usize} (h : u.checked_mul v = some d) :
+    d.val = u.val * v.val := by
+  have spec := Usize.checked_mul_bv_spec u v
+  rw [h] at spec
+  exact spec.2.1
+theorem rounded_ok {n : Usize}
+    (h : core.num.Usize.checked_next_power_of_two n = ok (some d)) :
+    d.val = rounded n.val := by
+  rw [core.num.Usize.checked_next_power_of_two] at h
+  let v := if n.val ≤ 1 then 1 else 2 ^ ((n.val - 1).log2 + 1)
+  by_cases bound : v < Usize.size
+  · rw [ite_eq_left bound] at h
+    cases h
+    rw [UScalar.val,BitVec.toNat_ofNat,Nat.mod_eq_of_lt]
+    · change v = rounded n.val
+      by_cases h : n.val ≤ 1
+      · simp [v,rounded,h]
+      rw [rounded,ite_eq_right h,Nat.mod_eq_of_lt]
+      · exact (ite_eq_right h)
+      have small : Usize.size ≤ 2^64 := by
+        rw [Usize.size,Usize.numBits,UScalarTy.Usize_numBits_eq]
+        rcases System.Platform.numBits_eq with k|k <;> rw [k]
+        decide
+      have le := lt_of_lt_of_le bound small
+      simpa only [v,h,↓reduceIte] using le
+    · rwa [Usize.size,Usize.numBits] at bound
+  · rw [ite_eq_right bound] at h
+    cases h
+
+theorem rotation {s : Rotation} (h : s.decomposition = ok (Ok q)) :
+    q.basis_bits = s.br_bits ∧ q.logical_len.val = s.n.val * rounded s.lwe.val * 2 ∧
+      q.repetitions = s.repetitions := by
+  rw [Rotation.decomposition] at h
+  obtain ⟨r,hr,h⟩ := advance h
+  cases r with
+  | none => cases h
+  | some n =>
+    cases hn : s.n.checked_mul n with
+    | none =>
+      simp only [bind_tc_ok,core.option.Option.ok_or,Aeneas.Std.core.result.Result.Insts.CoreOpsTry.branch,
+        hn] at h
+      cases h
+    | some u =>
+      simp only [bind_tc_ok,core.option.Option.ok_or,Aeneas.Std.core.result.Result.Insts.CoreOpsTry.branch,
+        hn] at h
+      obtain ⟨o,ho,h⟩ := advance h
+      cases Result.ok.inj ho
+      obtain ⟨val,hv,h⟩ := advance h
+      have eq : u.checked_mul 2#usize = val := Result.ok.inj hv
+      cases val with
+      | none => cases h
+      | some l =>
+        have fields := new_fields (n := l) (bits := s.br_bits) (r := s.repetitions) h
+        rw [fields]
+        exact ⟨rfl,by rw [times eq,times hn,rounded_ok hr];rfl,rfl⟩
+end radices
+#print axioms radices.checked_loop
+#print axioms radices.checked_count
+#print axioms radices.selected
+#print axioms radices.converted
+#print axioms radices.digits
+#print axioms radices.small_radix
+#print axioms radices.new_fields
+#print axioms radices.switching
+#print axioms radices.switch_count
+#print axioms radices.times
+#print axioms radices.rounded_ok
+#print axioms radices.rotation

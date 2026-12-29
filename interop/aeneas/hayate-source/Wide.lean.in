@@ -1,0 +1,1016 @@
+
+namespace wide
+
+open Aeneas.Std (Array)
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K basis sextic)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 30000
+
+abbrev F := NativeFields.Goldilocks
+abbrev p := NativeFields.goldilocksModulus
+abbrev eps : U64 := 4294967295#u64
+def val (x : U64) : F := (x.val : F)
+
+abbrev add := Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+abbrev sub := Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+abbrev mul := Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+abbrev test := Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq
+abbrev reduceSub := U64.Insts.WideReduceSubReduceGoldilocksModulusU64U64.sub_reduce
+abbrev reduceAdd := U64.Insts.WideAddReduceGoldilocksModulusU64U64.add_reduce
+
+theorem epsilon : EPSILON = ok eps := by unfold EPSILON; rfl
+theorem pd : p = 18446744069414584321 := rfl
+theorem sz : UScalar.size .U64 = 2^64 := by simp [U64.size,U64.numBits]
+theorem sz128 : UScalar.size .U128 = 2^128 := by simp [U128.size,U128.numBits]
+theorem epsv : eps.val = 4294967295 := rfl
+
+theorem small64 (x : U64) : x.val < 2^64 := x.hmax
+theorem small128 (x : U128) : x.val < 2^128 := x.hmax
+
+theorem under (x y : U64) :
+    let u := core.num.U64.overflowing_sub x y
+    u.1.val + y.val = x.val + (if u.2 then 2^64 else 0) := by
+  have h := core.num.U64.overflowing_sub_eq x y
+  dsimp only at *
+  split at h
+  · rw [h.2]
+    rw [sz] at h
+    exact h.1
+  · rw [h.2,h.1]
+    simp only [Bool.false_eq_true,↓reduceIte]
+    omega
+
+theorem adjusted (b : Bool) :
+    (U64.wrapping_mul (UScalar.cast_fromBool .U64 b) eps).val =
+      if b then 4294967295 else 0 := by cases b <;> rfl
+
+theorem less {x y z : U64} (pass : reduceSub x y () = ok z) :
+    ∃ k : ℕ, z.val + y.val = x.val + k*p := by
+  simp only [reduceSub,U64.Insts.WideReduceSubReduceGoldilocksModulusU64U64.sub_reduce,
+    lift,epsilon,bind_tc_ok] at pass
+  have h₁ := under x y
+  cases e : core.num.U64.overflowing_sub x y with
+  | mk u b =>
+    rw [e] at pass h₁
+    let v := U64.wrapping_mul (UScalar.cast_fromBool .U64 b) eps
+    have va : v.val = if b then 4294967295 else 0 := adjusted _
+    have h₂ := under u v
+    cases e' : core.num.U64.overflowing_sub u v with
+    | mk t c =>
+      rw [e'] at h₂
+      unfold v at e'
+      rw [e'] at pass
+      refine ⟨b.toNat + c.toNat,?_⟩
+      rw [pd]
+      have ht := small64 t
+      cases c
+      · change ok t = ok z at pass
+        cases pass
+        cases b <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,↓reduceIte]
+          at * <;> omega
+      · change ok (U64.wrapping_sub t eps) = ok z at pass
+        rw [← Result.ok.inj pass,U64.wrapping_sub_val_eq,sz,epsv]
+        have hv := small64 v
+        cases b <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,↓reduceIte]
+          at * <;> omega
+
+theorem more {x y z : U64} (pass : reduceAdd x y () = ok z) :
+    ∃ k : ℕ, x.val + y.val = z.val + k*p := by
+  simp only [reduceAdd,U64.Insts.WideAddReduceGoldilocksModulusU64U64.add_reduce,
+    lift,epsilon,bind_tc_ok] at pass
+  have h₁ := wiring.Concrete.wrap x y
+  cases e : core.num.U64.overflowing_add x y with
+  | mk u b =>
+    rw [e] at pass h₁
+    let v := U64.wrapping_mul (UScalar.cast_fromBool .U64 b) eps
+    have va : v.val = if b then 4294967295 else 0 := adjusted _
+    have h₂ := wiring.Concrete.wrap u v
+    cases e' : core.num.U64.overflowing_add u v with
+    | mk t c =>
+      rw [e'] at h₂
+      unfold v at e'
+      rw [e'] at pass
+      refine ⟨b.toNat + c.toNat,?_⟩
+      rw [pd]
+      have ht := small64 u
+      cases c
+      · change ok t = ok z at pass
+        cases pass
+        cases b <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,↓reduceIte]
+          at * <;> omega
+      · change ok (U64.wrapping_add t eps) = ok z at pass
+        rw [← Result.ok.inj pass,U64.wrapping_add_val_eq,sz,epsv]
+        cases b <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,↓reduceIte]
+          at * <;> omega
+
+theorem fp : (p : F) = 0 := ZMod.natCast_self _
+theorem limb : ((2^64 : ℕ) : F) = 4294967295 := by decide +kernel
+theorem top : ((2^128 : ℕ) : F) = -(2^32) := by decide +kernel
+
+theorem add_value {x y z : Goldilocks} (pass : add x y = ok z) :
+    val z = val x + val y := by
+  unfold add Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add at pass
+  obtain ⟨u,hu,h⟩ := advance pass
+  obtain ⟨k,hk⟩ := more hu
+  rw [← Result.ok.inj h]
+  unfold val
+  rw [← Nat.cast_add,hk,Nat.cast_add,Nat.cast_mul,fp,mul_zero,add_zero]
+
+theorem sub_word {x y z : U64} (pass : reduceSub x y () = ok z) :
+    val z = val x - val y := by
+  obtain ⟨k,hk⟩ := less pass
+  apply eq_sub_of_add_eq
+  unfold val
+  rw [← Nat.cast_add,hk,Nat.cast_add,Nat.cast_mul,fp,mul_zero,add_zero]
+
+theorem sub_value {x y z : Goldilocks} (pass : sub x y = ok z) :
+    val z = val x - val y := by
+  unfold sub Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub at pass
+  obtain ⟨u,hu,h⟩ := advance pass
+  rw [← Result.ok.inj h]
+  exact sub_word hu
+
+theorem reduced {x y : Goldilocks} (h : Goldilocks.as_canonical_u64 x = ok y) :
+    val x = val y := by
+  unfold Goldilocks.as_canonical_u64 at h
+  split at h
+  next bound =>
+    rw [← Result.ok.inj h]
+    have hp : modulus.goldilocks.P.val = p := by unfold modulus.goldilocks.P; rfl
+    have hv : modulus.goldilocks.P.val ≤ x.val := bound
+    unfold val
+    rw [U64.wrapping_sub_val_eq,sz,show x.val + (2^64 - modulus.goldilocks.P.val) =
+      x.val - modulus.goldilocks.P.val + 2^64 by have := small64 modulus.goldilocks.P; omega,
+      Nat.add_mod_right,Nat.mod_eq_of_lt (by have := small64 x; omega),Nat.cast_sub hv,hp,fp,
+      sub_zero]
+  · rw [Result.ok.inj h]
+
+theorem eq_value {x y : Goldilocks} (pass : test x y = ok true) : val x = val y := by
+  unfold test Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq at pass
+  obtain ⟨i,hi,pass⟩ := advance pass
+  obtain ⟨j,hj,pass⟩ := advance pass
+  have e : i = j := of_decide_eq_true (Result.ok.inj pass)
+  rw [reduced hi,reduced hj,e]
+
+/-- ADD r64,r64 sets CF. SBB r32,r32 zero-extends its low-word
+difference, independently of the original low word. -/
+def sbb (v : BitVec 32) (c : Bool) : BitVec 64 :=
+  (v - v - BitVec.ofNat 32 c.toNat).zeroExtend 64
+
+def adjustment (c : Bool) :=
+  UScalar.cast .U64 (core.num.U32.wrapping_sub 0#u32 (UScalar.cast_fromBool .U32 c))
+
+theorem flags (v : BitVec 32) (c : Bool) : sbb v c = (adjustment c).bv ∧
+    (adjustment c).val = if c then 4294967295 else 0 := by
+  rw [sbb,BitVec.sub_self]
+  cases c <;> exact ⟨rfl,rfl⟩
+
+theorem single {x y z : U64} (bound : x.val + y.val < 2^64 + p)
+    (h : add_no_canonicalize_trashing_input x y = ok z) : val z = val x + val y := by
+  have sum := wiring.Concrete.wrap x y
+  simp only [add_no_canonicalize_trashing_input,lift,bind_tc_ok] at h
+  cases e : core.num.U64.overflowing_add x y with
+  | mk u c =>
+    rw [e] at h sum
+    change ok (U64.wrapping_add u (adjustment c)) = ok z at h
+    have adj := (flags (BitVec.ofNat 32 y.val) c).2
+    have he : x.val + y.val = z.val + c.toNat * p := by
+      rw [← Result.ok.inj h,U64.wrapping_add_val_eq,sz]
+      rw [pd] at bound ⊢
+      have lo := small64 u
+      cases c <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,
+        ↓reduceIte] at adj sum ⊢ <;> omega
+    unfold val
+    rw [← Nat.cast_add,he,Nat.cast_add,Nat.cast_mul,fp,mul_zero,add_zero]
+
+theorem shr64 (x : U128) :
+    (U128.wrapping_shr x 64#u32).val = x.val / 2^64 := by
+  change (x.bv >>> 64).toNat = _
+  rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem shr32 (x : U64) :
+    (U64.wrapping_shr x 32#u32).val = x.val / 2^32 := by
+  change (x.bv >>> 32).toNat = _
+  rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem shl32 (x : U64) (small : x.val < 2^32) :
+    (U64.wrapping_shl x 32#u32).val = x.val * 2^32 := by
+  change (x.bv <<< 32).toNat = _
+  rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,Nat.mod_eq_of_lt]
+  · rfl
+  change x.val * 2^32 < 2^64
+  omega
+
+theorem narrow (x : U128) : (UScalar.cast .U64 x).val = x.val % 2^64 :=
+  UScalar.cast_val_eq _ _
+
+theorem widen (x : U64) : (UScalar.cast .U128 x).val = x.val := by
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+  exact (small64 x).trans (by decide)
+
+theorem split_spec {x : U128} {lo hi : U64} (h : split x = ok (lo,hi)) :
+    x.val = lo.val + 2^64 * hi.val := by
+  simp only [split,lift,bind_tc_ok] at h
+  cases Result.ok.inj h
+  change x.val = (UScalar.cast .U64 x).val + 2^64 *
+    (UScalar.cast .U64 (U128.wrapping_shr x 64#u32)).val
+  rw [narrow,narrow,shr64,Nat.mod_eq_of_lt (show x.val / 2^64 < 2^64 by have := small128 x; omega)]
+  exact (Nat.mod_add_div ..).symm
+
+set_option maxHeartbeats 350000
+
+theorem low_term {x h : U64} (small : h.val < 2^32)
+    {a : U64} (okLow : (if (core.num.U64.overflowing_sub x h).2 then
+      ok (U64.wrapping_sub (core.num.U64.overflowing_sub x h).1 eps) else
+      ok (core.num.U64.overflowing_sub x h).1) = ok a) :
+    val a = val x - val h := by
+  have less := under x h
+  cases e : core.num.U64.overflowing_sub x h with
+  | mk t b =>
+    rw [e] at okLow less
+    have adj : a.val + h.val = x.val + b.toNat * p := by
+      rw [pd]
+      have ht := small64 t
+      cases b
+      · change ok t = ok a at okLow
+        rw [← Result.ok.inj okLow]
+        simp only [Bool.toNat_false,reduceCtorEq,↓reduceIte] at *; omega
+      · change ok (U64.wrapping_sub t eps) = ok a at okLow
+        rw [← Result.ok.inj okLow,U64.wrapping_sub_val_eq,sz,epsv]
+        simp only [Bool.toNat_true,↓reduceIte] at *; omega
+    apply eq_sub_of_add_eq
+    unfold val
+    rw [← Nat.cast_add,adj,Nat.cast_add,Nat.cast_mul,fp,mul_zero,add_zero]
+
+theorem beta : (2^32 : F) * 4294967295 = -1 := by decide +kernel
+
+theorem residue {x : U128} {z : U64} (okRes : reduce128 x = ok z) :
+    val z = (x.val : F) := by
+  simp only [reduce128,lift,epsilon,bind_tc_ok,
+    show (⟨(32#i32).bv⟩ : U32) = 32#u32 from rfl] at okRes
+  obtain ⟨⟨lo,hi⟩,eq,okRes⟩ := advance okRes
+  let h := U64.wrapping_shr hi 32#u32
+  let l := hi &&& eps
+  have low : l.val = hi.val % 2^32 := by
+    change (hi &&& eps).val = _
+    rw [UScalar.val_and]
+    exact Nat.and_two_pow_sub_one_eq_mod _ 32
+  have high : h.val = hi.val / 2^32 := shr32 hi
+  have whole : hi.val = l.val + 2^32 * h.val := by rw [low,high,Nat.mod_add_div]
+  have little : l.val < 2^32 := low ▸ Nat.mod_lt _ (by decide)
+  have short : h.val < 2^32 := by have := small64 hi; omega
+  have separated : ∃ u, (if (core.num.U64.overflowing_sub lo h).2 then
+      ok (U64.wrapping_sub (core.num.U64.overflowing_sub lo h).1 eps) else
+      ok (core.num.U64.overflowing_sub lo h).1) = ok u ∧
+      add_no_canonicalize_trashing_input u (U64.wrapping_mul l eps) = ok z := by
+    split at okRes
+    · rename_i test
+      rw [ite_eq_left test]
+      exact ⟨_,rfl,okRes⟩
+    · rename_i test
+      rw [ite_eq_right test]
+      exact ⟨_,rfl,okRes⟩
+  obtain ⟨u,hu,hu'⟩ := separated
+  have a := low_term (a := u) (x := lo) (h := h) short hu
+  have prod : (U64.wrapping_mul l eps).val = l.val * 4294967295 := by
+    rw [U64.wrapping_mul_val_eq,sz,epsv,Nat.mod_eq_of_lt (by omega)]
+  have fits : u.val + (U64.wrapping_mul l eps).val < 2^64 + p := by
+    rw [prod,pd]
+    have := small64 u
+    omega
+  rw [single fits hu',a,split_spec eq,whole]
+  unfold val
+  rw [prod]
+  simp only [Nat.cast_add,Nat.cast_mul,limb]
+  have d : ((2^32 : ℕ) : F) = 2^32 := by norm_num
+  rw [d,Nat.cast_ofNat]
+  linear_combination -(h.val : F) * beta
+
+def product (x y : U64) :=
+  U128.wrapping_mul (UScalar.cast .U128 x) (UScalar.cast .U128 y)
+
+theorem product_value (x y : U64) : (product x y).val = x.val * y.val := by
+  unfold product
+  rw [U128.wrapping_mul_val_eq,sz128,widen,widen,Nat.mod_eq_of_lt]
+  exact (Nat.mul_lt_mul'' (small64 x) (small64 y)).trans_le (by decide)
+
+theorem mul_value {x y z : Goldilocks} (pass : mul x y = ok z) :
+    val z = val x * val y := by
+  unfold mul Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul at pass
+  obtain ⟨i,hi,h⟩ := advance pass
+  change reduce128 (product x y) = ok i at hi
+  rw [← Result.ok.inj h]
+  exact (residue hi).trans (by rw [product_value,Nat.cast_mul]; rfl)
+
+def total (lo : U128) (hi : U64) := lo.val + 2^128 * hi.val
+
+theorem residue160 {lo : U128} {hi z : U64} (bound : hi.val < 2^32)
+    (h : reduce160 lo hi = ok z) : val z = (total lo hi : F) := by
+  simp only [reduce160,lift,bind_tc_ok,show (⟨(32#i32).bv⟩ : U32) = 32#u32 from rfl] at h
+  obtain ⟨a,ha,h⟩ := advance h
+  change reduceSub a (U64.wrapping_shl hi 32#u32) () = ok z at h
+  rw [sub_word h,residue ha,total,Nat.cast_add,Nat.cast_mul,top]
+  unfold val
+  rw [shl32 hi bound,Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat]
+  ring
+
+theorem wrap128 (x y : U128) :
+    let z := core.num.U128.overflowing_add x y
+    z.1.val + (if z.2 then 2^128 else 0) = x.val + y.val := by
+  have h := core.num.U128.overflowing_add_eq x y
+  dsimp only at *
+  split at h
+  · rw [h.2]
+    rw [sz128] at h
+    exact h.1
+  · rw [h.2]
+    exact h.1
+
+theorem add160_exact {lo a next : U128} {hi top : U64} (small : hi.val < 2^32)
+    (h : add160 lo hi a = ok (next,top)) :
+    total next top = total lo hi + a.val := by
+  simp only [add160,lift,bind_tc_ok] at h
+  have q := wrap128 lo a
+  cases e : core.num.U128.overflowing_add lo a with
+  | mk v b =>
+    rw [e] at h q
+    cases Result.ok.inj h
+    unfold total
+    rw [U64.wrapping_add_val_eq,sz]
+    have m : (core.convert.num.FromU64Bool.from b).val = b.toNat := by cases b <;> rfl
+    rw [m]
+    cases b <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,↓reduceIte]
+      at q ⊢ <;> omega
+
+theorem shl64 (x : U128) (small : x.val < 2^64) :
+    (U128.wrapping_shl x 64#u32).val = x.val * 2^64 := by
+  change (x.bv <<< 64).toNat = _
+  rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,Nat.mod_eq_of_lt]
+  · rfl
+  change x.val * 2^64 < 2^128
+  omega
+
+def combine (x y : U128) : U128 :=
+  UScalar.cast .U128 (UScalar.cast .U64 x) |||
+    U128.wrapping_shl (UScalar.cast .U128 (UScalar.cast .U64 y)) 64#u32
+
+theorem combined (x y : U128) :
+    (combine x y).val = x.val % 2^64 + 2^64 * (y.val % 2^64) := by
+  unfold combine
+  rw [UScalar.val_or,shl64 _ (by rw [widen]; exact small64 _),widen,widen,
+    narrow,narrow,Nat.or_comm,Nat.mul_comm _ (2^64),
+    ← Nat.two_pow_add_eq_or_of_lt (Nat.mod_lt _ (by decide : 0 < 2^64)),Nat.add_comm]
+
+def timesSeven (x : U128) := U128.wrapping_mul x 7#u128
+
+theorem small_seven (x : U128) (h : x.val < 2^64) : (timesSeven x).val = x.val * 7 := by
+  rw [timesSeven,U128.wrapping_mul_val_eq,sz128]
+  change x.val * 7 % 2^128 = _
+  exact Nat.mod_eq_of_lt (by omega)
+
+theorem seven160_exact {lo next : U128} {hi top : U64} (small : hi.val < 2^32)
+    (h : mul7_160 lo hi = ok (next,top)) :
+    total next top = total lo hi * 7 := by
+  let a := UScalar.cast .U128 (UScalar.cast .U64 lo)
+  let b := U128.wrapping_shr lo 64#u32
+  let x := timesSeven a
+  let y := U128.wrapping_add (timesSeven b) (U128.wrapping_shr x 64#u32)
+  let z := UScalar.cast .U64 (U128.wrapping_shr y 64#u32)
+  let t := U64.wrapping_add (U64.wrapping_mul hi 7#u64) z
+  have hl := small128 lo
+  have ha : a.val = lo.val % 2^64 := (widen _).trans (narrow _)
+  have hb : b.val = lo.val / 2^64 := shr64 _
+  have hx : x.val = a.val * 7 := small_seven _ (by omega)
+  have hy : y.val = b.val * 7 + x.val / 2^64 := by
+    unfold y
+    rw [U128.wrapping_add_val_eq,small_seven b (by omega),shr64 x,sz128,Nat.mod_eq_of_lt (by omega)]
+  have hz : z.val = y.val / 2^64 := by
+    rw [show z.val = _ from narrow (U128.wrapping_shr y 64#u32),shr64,Nat.mod_eq_of_lt (by omega)]
+  have ht : t.val = hi.val * 7 + z.val := by
+    rw [show t.val = _ from U64.wrapping_add_val_eq (U64.wrapping_mul hi 7#u64) z,
+      U64.wrapping_mul_val_eq,sz]
+    change (hi.val * 7 % 2^64 + z.val) % 2^64 = _
+    rw [Nat.mod_eq_of_lt (show hi.val * 7 < 2^64 by omega),Nat.mod_eq_of_lt (by omega)]
+  simp only [mul7_160,lift,bind_tc_ok,show (⟨(64#i32).bv⟩ : U32) = 64#u32 from rfl] at h
+  change ok (combine x y,t) = ok (next,top) at h
+  have hn := Prod.mk.inj (Result.ok.inj h)
+  rw [←hn.1,←hn.2,total,total,ht,combined]
+  omega
+
+/-- A strict bound in units of 2^128 doubles as a high-limb bound.
+It is propagated for each of the six unrolled dot products. -/
+structure Acc (lo : U128) (hi : U64) (b : ℕ) (v : F) : Prop where
+  size : total lo hi < b * 2^128
+  value : (total lo hi : F) = v
+
+variable {lo next : U128} {hi h : U64} {b : ℕ} {v : F}
+
+theorem Acc.high (a : Acc lo hi b v) (s : b ≤ 2^32) : hi.val < 2^32 := by
+  have q := a.size
+  unfold total at q
+  omega
+
+theorem Acc.start (x y : U64) : Acc (product x y) 0#u64 1 (val x * val y) := by
+  have e : total (product x y) 0#u64 = (product x y).val := by
+    change _ + 2^128 * 0 = _
+    simp only [Nat.mul_zero,Nat.add_zero]
+  constructor
+  · rw [e,one_mul]
+    exact small128 _
+  · rw [e,product_value,Nat.cast_mul]
+    rfl
+
+theorem Acc.add (a : Acc lo hi b v) {x y : U64} (small : b ≤ 2^32)
+    (run : add160 lo hi (product x y) = ok (next,h)) :
+    Acc next h (b+1) (v + val x * val y) := by
+  have eq := add160_exact (a.high small) run
+  constructor
+  · rw [eq,add_mul,one_mul]
+    exact Nat.add_lt_add a.size (small128 _)
+  · rw [eq,Nat.cast_add,a.value,product_value,Nat.cast_mul]
+    rfl
+
+theorem Acc.seven (a : Acc lo hi b v) (small : b ≤ 2^32) (run : mul7_160 lo hi = ok (next,h)) :
+    Acc next h (b*7) (v * 7) := by
+  have eq := seven160_exact (a.high small) run
+  constructor
+  · rw [eq,mul_right_comm b]
+    exact (Nat.mul_lt_mul_of_pos_right a.size (by decide : 0 < 7))
+  · rw [eq,Nat.cast_mul,a.value,Nat.cast_ofNat]
+
+theorem Acc.finish (a : Acc lo hi b v) (small : b ≤ 2^32) {z : U64}
+    (run : reduce160 lo hi = ok z) : val z = v :=
+  (residue160 (a.high small) run).trans a.value
+
+#print axioms add_value
+#print axioms sub_value
+#print axioms mul_value
+#print axioms eq_value
+#print axioms flags
+#print axioms single
+#print axioms residue
+#print axioms residue160
+#print axioms add160_exact
+#print axioms seven160_exact
+
+end
+end wide
+
+namespace wide
+
+open Aeneas.Std (Array)
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K basis)
+open HayateRustSix (values)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 4200000
+set_option maxRecDepth 25000
+
+abbrev Six := Array Goldilocks 6#usize
+def word (x : Raw) : U64 := ⟨BitVec.ofFin x⟩
+def raw (x : U64) : Raw := x.bv.toFin
+def array (x : Sextic) : Six :=
+  ⟨List.ofFn (fun i => word (x i)),by rw [List.length_ofFn]; rfl⟩
+
+def atSix (a : Six) (i : Fin 6) : U64 :=
+  a.val[i.val]'(by rw [Array.length_eq]; exact i.isLt)
+
+def sextic (a : Six) : Sextic := fun i => raw (atSix a i)
+
+theorem at_array (x : Sextic) (i : Fin 6) : atSix (array x) i = word (x i) := by
+  simp only [atSix,array,List.getElem_ofFn]
+
+theorem sextic_array (x : Sextic) : sextic (array x) = x := by
+  funext i
+  rw [sextic,at_array]
+  rfl
+
+theorem indexed (a : Six) (i : Usize) (j : Fin 6) (e : i.val = j.val) :
+    Array.index_usize a i = ok (atSix a j) := by
+  obtain ⟨x,eq,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i
+    (by rw [Array.length,Array.length_eq,e]; exact j.isLt))
+  simp only [eq,atSix,e]
+
+theorem convolution {a b c : Six} (pass : goldilocks_ext6_mul a b = ok c) :
+    values (sextic c) = HayateRustSix.combine (values (sextic a)) (values (sextic b)) := by
+  simp only [goldilocks_ext6_mul,lift,bind_tc_ok,Goldilocks.Insts.WideFieldU64.new,
+    indexed _ 0#usize 0 rfl,
+    indexed _ 1#usize 1 rfl,
+    indexed _ 2#usize 2 rfl,
+    indexed _ 3#usize 3 rfl,
+    indexed _ 4#usize 4 rfl,
+    indexed _ 5#usize 5 rfl] at pass
+  have u := Acc.start (atSix a 1) (atSix b 5)
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 2) (y := atSix b 4) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 3) (y := atSix b 3) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 4) (y := atSix b 2) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 5) (y := atSix b 1) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.seven (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 0) (y := atSix b 0) (by decide) h
+  obtain ⟨c0,h,pass⟩ := advance pass
+  have v0 := u.finish (by decide) h
+  have u := Acc.start (atSix a 2) (atSix b 5)
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 3) (y := atSix b 4) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 4) (y := atSix b 3) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 5) (y := atSix b 2) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.seven (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 0) (y := atSix b 1) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 1) (y := atSix b 0) (by decide) h
+  obtain ⟨c1,h,pass⟩ := advance pass
+  have v1 := u.finish (by decide) h
+  have u := Acc.start (atSix a 3) (atSix b 5)
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 4) (y := atSix b 4) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 5) (y := atSix b 3) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.seven (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 0) (y := atSix b 2) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 1) (y := atSix b 1) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 2) (y := atSix b 0) (by decide) h
+  obtain ⟨c2,h,pass⟩ := advance pass
+  have v2 := u.finish (by decide) h
+  have u := Acc.start (atSix a 4) (atSix b 5)
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 5) (y := atSix b 4) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.seven (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 0) (y := atSix b 3) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 1) (y := atSix b 2) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 2) (y := atSix b 1) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 3) (y := atSix b 0) (by decide) h
+  obtain ⟨c3,h,pass⟩ := advance pass
+  have v3 := u.finish (by decide) h
+  have u := Acc.start (atSix a 5) (atSix b 5)
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.seven (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 0) (y := atSix b 4) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 1) (y := atSix b 3) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 2) (y := atSix b 2) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 3) (y := atSix b 1) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 4) (y := atSix b 0) (by decide) h
+  obtain ⟨c4,h,pass⟩ := advance pass
+  have v4 := u.finish (by decide) h
+  have u := Acc.start (atSix a 0) (atSix b 5)
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 1) (y := atSix b 4) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 2) (y := atSix b 3) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 3) (y := atSix b 2) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 4) (y := atSix b 1) (by decide) h
+  obtain ⟨⟨_,_⟩,h,pass⟩ := advance pass
+  have u := u.add (x := atSix a 5) (y := atSix b 0) (by decide) h
+  obtain ⟨c5,h,pass⟩ := advance pass
+  have v5 := u.finish (by decide) h
+  rw [← Result.ok.inj pass]
+  funext i
+  fin_cases i
+  · exact v0
+  · exact v1
+  · exact v2
+  · exact v3
+  · exact v4
+  · exact v5
+
+#print axioms convolution
+
+end
+end wide
+
+namespace wide
+
+open Aeneas.Std (Array)
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K basis)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1600000
+set_option maxRecDepth 22000
+
+abbrev Element := BinomialExtensionField Goldilocks 6#usize
+abbrev params := Goldilocks.Insts.WideBinomialExtensionParameters6
+abbrev baseOps := Goldilocks.Insts.WideFieldU64
+abbrev equality := Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+abbrev equ := BinomialExtensionField.Insts.CoreCmpPartialEqBinomialExtensionField 6#usize equality
+
+abbrev plus :=
+  BinomialExtensionField.Insts.CoreOpsArithAddBinomialExtensionFieldBinomialExtensionField.add
+    baseOps params
+
+abbrev minus :=
+  BinomialExtensionField.Insts.CoreOpsArithSubBinomialExtensionFieldBinomialExtensionField.sub
+    baseOps params
+
+abbrev times :=
+  BinomialExtensionField.Insts.CoreOpsArithMulBinomialExtensionFieldBinomialExtensionField.mul
+    baseOps params
+
+def read (a : Element) := decode (sextic a.value)
+
+theorem specialized {a b : Six} {o : Option Six}
+    (h : params.specialized_mul a b = ok o) :
+    ∃ c, o = some c ∧ decode (sextic c) = decode (sextic a) * decode (sextic b) := by
+  change Goldilocks.Insts.WideBinomialExtensionParameters6.specialized_mul a b = _ at h
+  unfold Goldilocks.Insts.WideBinomialExtensionParameters6.specialized_mul at h
+  obtain ⟨c,hc,h⟩ := advance h
+  exact ⟨c,(Result.ok.inj h).symm,HayateRustSix.extension (convolution hc)⟩
+
+theorem multiplied {x y z : Element} (h : times x y = ok z) : read z = read x * read y := by
+  unfold times
+    BinomialExtensionField.Insts.CoreOpsArithMulBinomialExtensionFieldBinomialExtensionField.mul at h
+  obtain ⟨o,ho,h⟩ := advance h
+  obtain ⟨c,rfl,eq⟩ := specialized ho
+  cases h
+  exact eq
+
+def update (op : U64 → U64 → Result U64) (b : Six) (s : Six × Usize) :
+    Result (ControlFlow (Six × Usize) Six) := do
+  if s.2 < 6#usize then
+    let (x,back) ← Array.index_mut_usize s.1 s.2
+    let y ← Array.index_usize b s.2
+    let v ← op x y
+    ok (cont (back v,Usize.wrapping_add s.2 1#usize))
+  else ok (done s.1)
+
+theorem changed (a : Six) (i : Usize) (x : U64) (j : Fin 6) :
+    atSix (a.set i x) j = if i.val = j.val then x else atSix a j := by
+  simp only [atSix,Array.set_val_eq,List.getElem_set]
+
+theorem update_loop {op : U64 → U64 → Result U64} {f : F → F → F}
+    (good : ∀ {x y z}, op x y = ok z → val z = f (val x) (val y))
+    {a b c : Six} {i : Usize} (h : loop (update op b) (a,i) = ok c)
+    (j : Fin 6) : val (atSix c j) =
+      if i.val ≤ j.val then f (val (atSix a j)) (val (atSix b j)) else val (atSix a j) := by
+  induction n : 6 - i.val generalizing a i with
+  | zero =>
+    have h₁ : ¬ i < 6#usize := by change ¬ i.val < 6; omega
+    rw [loop.eq_1] at h
+    simp only [update,h₁,↓reduceIte] at h
+    cases h
+    rw [ite_eq_right (by omega)]
+  | succ n ih =>
+    have h₁ : i < 6#usize := by change i.val < 6; omega
+    let k : Fin 6 := ⟨i.val,by omega⟩
+    have step : (Usize.wrapping_add i 1#usize).val = i.val + 1 := by
+      rw [Usize.wrapping_add_val_eq,Nat.mod_eq_of_lt]
+      · rfl
+      exact Nat.lt_of_le_of_lt (show i.val + (1#usize).val ≤ 6 from h₁) (by
+        rw [UScalar.size,UScalarTy.Usize_numBits_eq]
+        rcases System.Platform.numBits_eq with e | e <;> rw [e] <;> decide)
+    rw [loop.eq_1] at h
+    simp only [update,h₁,↓reduceIte,Array.index_mut_usize,
+      indexed a i k rfl,indexed b i k rfl,bind_tc_ok] at h
+    cases hv : op (atSix a k) (atSix b k) with
+    | fail _ | div => rw [hv] at h; contradiction
+    | ok v =>
+      rw [hv] at h
+      rw [ih (i := Usize.wrapping_add i 1#usize) (a := a.set i v) h (by omega),step,changed]
+      by_cases e : i.val = j.val
+      · rw [ite_eq_left e,ite_eq_right (by omega),ite_eq_left (by omega),good hv,
+          show k = j from Fin.ext e]
+      · simp only [ite_eq_right e,show i.val+1 ≤ j.val ↔ i.val ≤ j.val by omega]
+
+theorem added {x y z : Element} (h : plus x y = ok z) : read z = read x + read y := by
+  unfold plus
+    BinomialExtensionField.Insts.CoreOpsArithAddBinomialExtensionFieldBinomialExtensionField.add at h
+  obtain ⟨a,ha,h⟩ := advance h
+  cases h
+  have step (i : Fin 6) := update_loop (op := add) (f := (· + ·))
+    (fun h => add_value h) (a := x.value) (b := y.value) (c := a) (i := 0#usize) ha i
+  apply basis.equivFun.injective
+  funext i
+  rw [read,read,read,map_add,Pi.add_apply,HayateLeaves.coordinates,HayateLeaves.coordinates,
+    HayateLeaves.coordinates]
+  exact (step i).trans (ite_eq_left (Nat.zero_le _))
+
+theorem subtracted {x y z : Element} (h : minus x y = ok z) : read z = read x - read y := by
+  unfold minus
+    BinomialExtensionField.Insts.CoreOpsArithSubBinomialExtensionFieldBinomialExtensionField.sub at h
+  obtain ⟨a,ha,h⟩ := advance h
+  cases h
+  have step (i : Fin 6) := update_loop (op := sub) (f := (· - ·))
+    (fun h => sub_value h) (a := x.value) (b := y.value) (c := a) (i := 0#usize) ha i
+  apply basis.equivFun.injective
+  funext i
+  rw [read,read,read,map_sub,Pi.sub_apply,HayateLeaves.coordinates,HayateLeaves.coordinates,
+    HayateLeaves.coordinates]
+  exact (step i).trans (ite_eq_left (Nat.zero_le _))
+
+def agree (p : Goldilocks × Goldilocks) : Result Bool := do
+  let b ← equality.ne p.1 p.2
+  ok (¬ b)
+
+theorem agrees {x y : Goldilocks} (h : agree (x,y) = ok true) : val x = val y := by
+  unfold agree at h
+  obtain ⟨b,hb,h⟩ := advance h
+  cases b
+  · change (do let b ← test x y; ok (!b)) = _ at hb
+    obtain ⟨b,hb,e⟩ := advance hb
+    cases b
+    · cases e
+    exact eq_value hb
+  cases h
+
+theorem all {xs ys : List Goldilocks} (len : xs.length = ys.length)
+    (h : (xs.zip ys).allM agree = ok true) : xs.map val = ys.map val := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp_all
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp at len
+    | cons y ys =>
+      rw [List.zip_cons_cons,List.allM_cons] at h
+      obtain ⟨b,hb,h⟩ := advance h
+      cases b
+      · cases h
+      rw [List.map_cons,List.map_cons,agrees hb,ih (Nat.succ.inj len) h]
+
+theorem compared {x y : Element} (h : equ.eq x y = ok true) : read x = read y := by
+  change core.array.equality.PartialEqArray.eq equality x.value y.value = _ at h
+  have len := (Array.length_eq x.value).trans (Array.length_eq y.value).symm
+  rw [core.array.equality.PartialEqArray.eq,ite_eq_left len] at h
+  have eq := all len h
+  apply basis.equivFun.injective
+  funext i
+  rw [read,read,HayateLeaves.coordinates,HayateLeaves.coordinates]
+  have atI := congrArg (fun vs => vs[i.val]?) eq
+  have hi : i.val < x.value.val.length := by rw [Array.length_eq]; exact i.isLt
+  have hj := hi.trans_eq len
+  simp only [List.getElem?_map,List.getElem?_eq_getElem hi,List.getElem?_eq_getElem hj,
+    Option.map_some,Option.some.injEq] at atI
+  exact atI
+
+def into (x : Sextic) : Element := ⟨array x⟩
+
+def apply2 (op : Element → Element → Result Element) (x y : Sextic) : Result Sextic := do
+  let z ← op (into x) (into y)
+  ok (sextic z.value)
+
+theorem read_into (x : Sextic) : read (into x) = decode x := by
+  simp only [read,into,sextic_array]
+
+theorem operation {op : Element → Element → Result Element} {f : K → K → K}
+    (correct : ∀ {a b c}, op a b = ok c → read c = f (read a) (read b))
+    {x y z} (h : apply2 op x y = ok z) : decode z = f (decode x) (decode y) := by
+  unfold apply2 at h
+  obtain ⟨v,hv,h⟩ := advance h
+  rw [←Result.ok.inj h,←read_into x,←read_into y,←correct hv]
+  rfl
+
+def different (x y : Sextic) := equ.ne (into x) (into y)
+
+theorem same {x y} (h : different x y = ok false) : decode x = decode y := by
+  change (do let b ← equ.eq (into x) (into y); ok (!b)) = ok false at h
+  obtain ⟨b,hb,h⟩ := advance h
+  cases b
+  · cases h
+  rw [←read_into x,←read_into y]
+  exact compared hb
+
+def field : quadratic.Field Sextic where
+  coremarkerCopyInst := {cloneInst := {clone := fun x => ok x}}
+  corecmpPartialEqInst := {eq := fun x y => equ.eq (into x) (into y)}
+  coreopsarithAddInst := ⟨apply2 plus⟩
+  coreopsarithMulInst := ⟨apply2 times⟩
+
+theorem arithmetic : quadratic.Arithmetic decode field where
+  add h := operation (f := (· + ·)) (op := plus) (fun q => added q) h
+  mul h := operation (f := (· * ·)) (op := times) (fun q => multiplied q) h
+  eq h := same h
+
+#print axioms specialized
+#print axioms multiplied
+#print axioms added
+#print axioms subtracted
+#print axioms compared
+#print axioms arithmetic
+
+end
+end wide
+namespace wide.inverse
+
+open HayateBase (up)
+open HayateGoldSix (K)
+open core.ops.range (Range)
+open core.iter.range
+open U64.Insts.WidePowReduceGoldilocksModulusU64
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 3000000
+set_option maxRecDepth 24000
+
+variable {a b c x y z : U64}
+
+theorem canon (h : to_canonical_u64 x = ok y) : val y = val x :=
+  (reduced (x := x) (y := y) h).symm
+
+theorem times (h : mul a b = ok c) : val c = val a * val b := by
+  exact (residue (x := product a b) h).trans (by rw [product_value,Nat.cast_mul]; rfl)
+
+theorem square_value (h : square a = ok b) : val b = val a ^ 2 := by
+  rw [pow_two]; exact times (a := a) (b := a) h
+
+theorem step {r s : Range U32} {o : Option U32}
+    (h : IteratorRange.next StepU32 r = ok (o,s)) :
+    match o with
+    | none => r.end.val ≤ r.start.val
+    | some _ => s.start.val = r.start.val + 1 ∧ s.end = r.end ∧ r.start.val < r.end.val := by
+  unfold IteratorRange.next at h
+  obtain ⟨v,cmp,h⟩ := advance h
+  change ok (decide (r.start.val < r.end.val)) = ok v at cmp
+  rw [← Result.ok.inj cmp] at h
+  split at h
+  next lt =>
+    obtain ⟨x',copy,h⟩ := advance h
+    change ok r.start = ok x' at copy
+    rw [← Result.ok.inj copy] at h
+    obtain ⟨m,inc,h⟩ := advance h
+    change core.iter.range.UScalarStep.forward_checked r.start 1#usize = ok m at inc
+    unfold core.iter.range.UScalarStep.forward_checked at inc
+    split at inc
+    · rw [← Result.ok.inj inc] at h
+      cases h
+      exact ⟨UScalar.ofNatCore_val_eq _,rfl,of_decide_eq_true lt⟩
+    · rw [← Result.ok.inj inc] at h
+      contradiction
+  next ge =>
+    cases h
+    simpa using ge
+
+theorem repeat_square {r : Range U32}
+    (h : pow_reduce_loop0 r x = ok y) :
+    val y = val x ^ (2 ^ (r.end.val - r.start.val)) := by
+  induction dist : r.end.val - r.start.val using Nat.strong_induction_on generalizing r x with
+  | ind n ih =>
+    rw [pow_reduce_loop0,loop.eq_1] at h
+    cases e : pow_reduce_loop0.body r x with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      unfold pow_reduce_loop0.body at e
+      obtain ⟨⟨o,s⟩,atIter,e⟩ := advance e
+      have st := step atIter
+      cases o with
+      | none =>
+        dsimp only at st
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show n = 0 by omega,pow_zero,pow_one]
+      | some x' =>
+        dsimp only at st
+        obtain ⟨z,pair,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have d : n = s.end.val - s.start.val + 1 := by rw [st.1,st.2.1]; omega
+        rw [ih _ (by rw [d]; omega) h rfl,square_value (a := x) (b := z) pair,
+          ← pow_mul,d,pow_succ']
+def Len (n : Usize) := n = 3#usize ∨ n = 6#usize ∨ n = 12#usize ∨ n = 32#usize
+
+def size32 (n : Usize) := UScalar.cast .U32 n
+
+theorem word32 {n : Usize} (h : Len n) : (size32 n).val = n.val := by
+  rw [size32,UScalar.cast_val_eq]
+  apply Nat.mod_eq_of_lt
+  rcases h with rfl|rfl|rfl|rfl <;> exact (by change _ < 2^32; decide)
+
+theorem mode {n : Usize} (h : Len n) :
+    let t := size32 n
+    let e := U64.wrapping_shl 1#u64 t
+    e ≠ 0#u64 ∧ core.num.U64.trailing_zeros e = ok t ∧
+      t > 0#u32 ∧ U64.wrapping_shr e t = 1#u64 := by
+  rcases h with rfl|rfl|rfl|rfl
+  all_goals
+    have eq : ∀ a b : U32, a.val = b.val → a = b := fun _ _ => UScalar.eq_of_val_eq
+  · rw [eq _ 3#u32 (word32 (Or.inl rfl : Len 3#usize))]
+    exact ⟨by decide +kernel,rfl,by decide +kernel,rfl⟩
+  · rw [eq _ 6#u32 (word32 (Or.inr (Or.inl rfl) : Len 6#usize))]
+    exact ⟨by decide +kernel,rfl,by decide +kernel,rfl⟩
+  · rw [eq _ 12#u32 (word32 (Or.inr (Or.inr (Or.inl rfl)) : Len 12#usize))]
+    exact ⟨by decide +kernel,rfl,by decide +kernel,rfl⟩
+  · rw [eq _ 32#u32 (word32 (Or.inr (Or.inr (Or.inr rfl)) : Len 32#usize))]
+    exact ⟨by decide +kernel,rfl,by decide +kernel,rfl⟩
+theorem accumulated {n : Usize} (valid : Len n)
+    (h : exp_acc n x y = ok z) : val z = val x ^ (2^n.val) * val y := by
+  obtain ⟨nz,count,pos,one⟩ := mode valid
+  change (do
+    let a ← pow_reduce x (U64.wrapping_shl 1#u64 (size32 n)) ()
+    mul a y) = ok z at h
+  obtain ⟨a,acc,h⟩ := advance h
+  rw [times h]
+  unfold pow_reduce at acc
+  rw [ite_eq_right nz] at acc
+  obtain ⟨base,canonical,acc⟩ := advance acc
+  rw [count,bind_tc_ok,ite_eq_left pos] at acc
+  obtain ⟨b,inner,acc⟩ := advance acc
+  simp only [lift,bind_tc_ok,one,↓reduceIte] at acc
+  cases acc
+  rw [repeat_square inner,canon canonical]
+  congr 3
+  exact (Nat.sub_zero _).trans (word32 valid)
+theorem chain (h : try_inverse x = ok (some y)) :
+    val y = val x ^ (p - 2) := by
+  unfold try_inverse at h
+  obtain ⟨b,hb,h⟩ := advance h
+  split at h
+  · cases h
+  obtain ⟨_,s₁,h⟩ := advance h
+  obtain ⟨t2,a₂,h⟩ := advance h
+  obtain ⟨_,s₂,h⟩ := advance h
+  obtain ⟨t3,a₃,h⟩ := advance h
+  obtain ⟨t6,a₆,h⟩ := advance h
+  obtain ⟨t12,a₁₂,h⟩ := advance h
+  obtain ⟨t24,a₂₄,h⟩ := advance h
+  obtain ⟨t30,a₃₀,h⟩ := advance h
+  obtain ⟨_,s₃,h⟩ := advance h
+  obtain ⟨t31,a₃₁,h⟩ := advance h
+  obtain ⟨t63,a₆₃,h⟩ := advance h
+  obtain ⟨_,s₄,h⟩ := advance h
+  obtain ⟨_,last,h⟩ := advance h
+  cases h
+  have e2 : val t2 = val b ^ 3 := by rw [times a₂,square_value s₁,← pow_succ]
+  have e3 : val t3 = val b ^ 7 := by rw [times a₃,square_value s₂,e2,← pow_mul,← pow_succ]
+  have e6 : val t6 = val b ^ 63 := by
+    rw [accumulated (.inl rfl) a₆,e3,← pow_mul,← pow_add]
+    rfl
+  have e12 : val t12 = val b ^ 4095 := by
+    rw [accumulated (.inr (.inl rfl)) a₁₂,e6,← pow_mul,← pow_add]
+    rfl
+  have e24 : val t24 = val b ^ 16777215 := by
+    rw [accumulated (.inr (.inr (.inl rfl))) a₂₄,e12,← pow_mul,← pow_add]
+    rfl
+  have e30 : val t30 = val b ^ 1073741823 := by
+    rw [accumulated (.inr (.inl rfl)) a₃₀,e24,e6,← pow_mul,← pow_add]
+    rfl
+  have e31 : val t31 = val b ^ 2147483647 := by
+    rw [times a₃₁,square_value s₃,e30,← pow_mul,← pow_succ]
+  have e63 : val t63 = val b ^ 9223372034707292159 := by
+    rw [accumulated (.inr (.inr (.inr rfl))) a₆₃,e31,← pow_mul,← pow_add]
+    rfl
+  rw [times last,square_value s₄,e63,← pow_mul,← pow_succ,canon hb]
+  rfl
+
+abbrev divide := Goldilocks.Insts.CoreOpsArithDivGoldilocksGoldilocks.div
+
+theorem division (nz : val y ≠ 0) (h : divide x y = ok z) :
+    val z = val x * (val y)⁻¹ := by
+  unfold divide Goldilocks.Insts.CoreOpsArithDivGoldilocksGoldilocks.div at h
+  obtain ⟨m,hm,e⟩ := advance h
+  unfold U64.Insts.WideDivReduceGoldilocksModulusU64U64.div_reduce at hm
+  obtain ⟨v,hv,mul⟩ := advance hm
+  unfold U64.Insts.WideInvReduceGoldilocksModulus.inv_reduce at hv
+  obtain ⟨o,inv,hv⟩ := advance hv
+  cases o with
+  | none => cases hv
+  | some a =>
+    have ha : a = v := Result.ok.inj hv
+    rw [← Result.ok.inj e,times (a := x) (b := v) (c := m) mul,← ha,chain inv]
+    congr 1
+    apply eq_inv_of_mul_eq_one_left
+    rw [← pow_succ,show p-2+1 = p-1 by decide]
+    exact ZMod.pow_card_sub_one_eq_one nz
+end
+end wide.inverse
+#print axioms wide.inverse.canon
+#print axioms wide.inverse.times
+#print axioms wide.inverse.square_value
+#print axioms wide.inverse.step
+#print axioms wide.inverse.repeat_square
+#print axioms wide.inverse.word32
+#print axioms wide.inverse.mode
+#print axioms wide.inverse.accumulated
+#print axioms wide.inverse.chain
+#print axioms wide.inverse.division

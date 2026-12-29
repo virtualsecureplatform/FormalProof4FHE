@@ -1,0 +1,3820 @@
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+def raw : PrimeField Raw := ⟨units.field.coremarkerCopyInst⟩
+
+def field : Field Sextic where
+  coremarkerCopyInst := wide.field.coremarkerCopyInst
+  corecmpPartialEqInst := wide.field.corecmpPartialEqInst
+  coreopsarithAddInst := ⟨wide.apply2 wide.plus⟩
+  coreopsarithMulInst := ⟨wide.apply2 wide.times⟩
+  coreopsarithMulAssignInst := ⟨wide.apply2 wide.times⟩
+  zero := ok (base 0)
+  one := ok (base 1)
+
+def scale : core.ops.arith.Mul Sextic Raw Sextic := ⟨wide.scale⟩
+
+theorem add {x y z} (h : field.coreopsarithAddInst.add x y = ok z) :
+    decode z = decode x + decode y := wide.arithmetic.add h
+
+theorem mul {x y z} (h : field.coreopsarithMulInst.mul x y = ok z) :
+    decode z = decode x * decode y := wide.arithmetic.mul h
+
+theorem eq {x y} (h : field.corecmpPartialEqInst.eq x y = ok true) :
+    decode x = decode y := by
+  rw [← wide.read_into x,← wide.read_into y]
+  exact wide.compared h
+
+variable {i n : Usize} {y x v r : Sextic} {ws ps table : Vec Sextic}
+    {weights : Slice Sextic} {row : Slice Raw} {rows : Slice (Vec Raw)}
+
+theorem power_loop
+    (le : i.val ≤ n.val)
+    (prev : ps.val.map decode = powers (decode y) i.val)
+    (pow : decode x = decode y ^ i.val)
+    (h : tuple_powers_loop field n y ps x i = ok ws) :
+    ws.val.map decode = powers (decode y) n.val := by
+  induction dist : n.val - i.val using Nat.strong_induction_on generalizing ps x i with
+  | ind d ih =>
+    rw [tuple_powers_loop,loop.eq_1] at h
+    cases e : tuple_powers_loop.body field n y ps x i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [tuple_powers_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < n.val at lt
+        obtain ⟨q,append,e⟩ := advance e
+        obtain ⟨b,next,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        refine ih (n.val - j.val) (by omega) (by omega) ?_ ?_ h rfl
+        · rw [pushed append,List.map_append,prev,step,powers,powers,List.range_succ,List.map_append]
+          simp [pow]
+        · rw [mul next,pow,step,pow_succ]
+      next stop =>
+        change ¬ i.val < n.val at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show n.val = i.val by omega]
+
+theorem powered (h : tuple_powers field n y = ok ws) :
+    ws.val.map decode = powers (decode y) n.val :=
+  power_loop (ps := Vec.with_capacity _ n) (x := base 1) (i := 0#usize)
+    (Nat.zero_le _) rfl (by rw [base_one]; exact (pow_zero _).symm) h
+theorem row_loop
+    (size : row.val.length = weights.val.length)
+    (bound : i.val ≤ row.val.length)
+    (sum : decode x = dot weights.val (row.val.take i.val))
+    (h : tuple_value_loop field scale row weights x i = ok v) :
+    decode v = dot weights.val row.val := by
+  induction dist : row.val.length - i.val using Nat.strong_induction_on
+      generalizing x i with
+  | ind n ih =>
+    rw [tuple_value_loop,loop.eq_1] at h
+    cases e : tuple_value_loop.body field scale row weights x i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [tuple_value_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < row.val.length at lt
+        split at e
+        next =>
+          obtain ⟨coef,read,e⟩ := advance e
+          obtain ⟨a,elem,e⟩ := advance e
+          obtain ⟨term,prod,e⟩ := advance e
+          obtain ⟨u,total,e⟩ := advance e
+          obtain ⟨j,nxt,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have step := increment nxt
+          apply ih (row.val.length - j.val) (by omega) (by omega) _ h rfl
+          rw [add total,wide.scale_value prod,sum,step,List.take_add_one,indexed elem]
+          change _ = dot weights.val (row.val.take i.val ++ [a])
+          rw [dot_one,List.length_take,Nat.min_eq_left bound,claims.value,indexed read]
+          rfl
+        next no =>
+          change ¬ i.val < weights.val.length at no
+          omega
+      next stop =>
+        change ¬ i.val < row.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show i.val = row.val.length by omega,List.take_length] at sum
+
+theorem valued (size : row.val.length = weights.val.length)
+    (h : tuple_value raw field scale row weights = ok v) :
+    decode v = dot weights.val row.val :=
+  row_loop (x := base 0) (i := 0#usize) size (Nat.zero_le _)
+    (by simp [base_zero,dot]) h
+theorem table_loop
+    (size : ∀ v ∈ rows.val, v.val.length = weights.val.length)
+    (bound : i.val ≤ rows.val.length)
+    (prev : ps.val.map decode =
+      (rows.val.take i.val).map (fun v => dot weights.val v.val))
+    (h : tuple_values_loop raw field scale rows weights ps i = ok table) :
+    table.val.map decode = rows.val.map (fun v => dot weights.val v.val) := by
+  induction dist : rows.val.length - i.val using Nat.strong_induction_on generalizing ps i with
+  | ind n ih =>
+    rw [tuple_values_loop,loop.eq_1] at h
+    cases e : tuple_values_loop.body raw field scale rows weights ps i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [tuple_values_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < rows.val.length at lt
+        obtain ⟨a,pick,e⟩ := advance e
+        obtain ⟨term,prod,e⟩ := advance e
+        obtain ⟨q,append,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        have value := valued (size a (List.mem_of_getElem? (indexed pick))) prod
+        refine ih (rows.val.length - j.val) (by omega) (by omega) ?_ h rfl
+        rw [pushed append,List.map_append,prev,step,List.take_add_one,indexed pick]
+        change _ = List.map (fun v => dot weights.val v.val) (rows.val.take i.val ++ [a])
+        rw [List.map_append]
+        change _ ++ [decode term] = _ ++ [dot weights.val a.val]
+        rw [value]
+      next stop =>
+        change ¬ i.val < rows.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show i.val = rows.val.length by omega,List.take_length] at prev
+
+def word (x : Raw) : K := up (baseValue x)
+def line (x : Vec Raw) := x.val.map word
+
+theorem combined {d : Nat} {v : Vec Raw} {f : Fin d → K}
+    (pw : weights.val.map decode = powers (decode y) d) (row : line v = List.ofFn f) :
+    dot weights.val v.val = combine f (decode y) := by
+  have len : v.val.length = d := by
+    simpa [line] using congrArg List.length row
+  rw [dot,len,← Fin.sum_univ_eq_sum_range,combine]
+  apply Finset.sum_congr rfl
+  intro j _
+  have p := congrArg (fun xs : List K => xs[j.val]?) pw
+  have h := congrArg (fun xs : List K => xs[j.val]?) row
+  simp only [powers,line,List.getElem?_map,List.getElem?_ofFn,j.isLt,↓reduceDIte,
+    Fin.eta,List.getElem?_range,Option.map_some] at p h
+  unfold claims.value
+  cases hx : weights.val[j.val]? with
+  | none => rw [hx] at p; contradiction
+  | some x =>
+    rw [hx] at p
+    cases he : v.val[j.val]? with
+    | none => rw [he] at h; contradiction
+    | some a =>
+      rw [he] at h
+      change decode x * word a = _
+      rw [Option.some.inj p,Option.some.inj h]
+
+open HayateLookup (Rows rejected)
+variable {m d : Nat} {T : Rows K m d}
+
+theorem compressed
+    (pw : weights.val.map decode = powers (decode y) (d+1))
+    (reg : rows.val.map line = (List.ofFn T).map List.ofFn)
+    (h : tuple_values raw field scale rows weights = ok table) :
+    table.val.map decode = List.ofFn fun i => combine (T i) (decode y) := by
+  have size : ∀ v ∈ rows.val, v.val.length = weights.val.length := by
+    intro v hv
+    have elem := List.mem_map_of_mem (f := line) hv
+    rw [reg,List.mem_map] at elem
+    obtain ⟨f,hf,he⟩ := elem
+    have le := congrArg List.length pw
+    have lt := congrArg List.length he
+    simp only [powers,line,List.length_map,List.length_range,List.length_ofFn] at le lt
+    exact lt.symm.trans le.symm
+  rw [table_loop (ps := Vec.with_capacity _ rows.len) (i := 0#usize) size (Nat.zero_le _) rfl h]
+  apply List.ext_getElem?
+  intro i
+  have val := congrArg (fun xs : List (List K) => xs[i]?) reg
+  simp only [List.getElem?_map,List.getElem?_ofFn] at val ⊢
+  split at val
+  next fit =>
+    rw [dite_eq_left fit]
+    cases e : rows.val[i]? with
+    | none => rw [e] at val;contradiction
+    | some a =>
+      rw [e] at val
+      exact congrArg some (combined pw (Option.some.inj val))
+  next miss =>
+    rw [dite_eq_right miss]
+    cases e : rows.val[i]? with
+    | none => rfl
+    | some a => rw [e] at val;contradiction
+variable {rejection : Bool}
+
+theorem rejected_loop
+    (prior : rejection = true → rejected T (decode y) (decode r))
+    (values : weights.val.map decode = List.ofFn fun l => combine (T l) (decode y))
+    (h : tuple_rejected_loop field (base 0) weights r rejection i = ok true) :
+    rejected T (decode y) (decode r) := by
+  induction dist : weights.val.length - i.val using Nat.strong_induction_on
+      generalizing rejection i with
+  | ind n ih =>
+    rw [tuple_rejected_loop,loop.eq_1] at h
+    cases e : tuple_rejected_loop.body field (base 0) weights r rejection i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [tuple_rejected_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < weights.val.length at lt
+        split at e
+        next already => exact prior already
+        next no =>
+          obtain ⟨a,pick,e⟩ := advance e
+          obtain ⟨sum,total,e⟩ := advance e
+          obtain ⟨flag,same,e⟩ := advance e
+          obtain ⟨j,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have step := increment inc
+          refine ih (weights.val.length - j.val) (by omega) ?_ h rfl
+          intro flagged
+          subst flag
+          have hit := eq same
+          rw [add total,base_zero] at hit
+          have atI := congrArg (fun xs : List K => xs[i.val]?) values
+          have sz : weights.val.length = m := by simpa using congrArg List.length values
+          have pos : i.val < m := lt.trans_eq sz
+          simp only [List.getElem?_map,indexed pick,Option.map_some,List.getElem?_ofFn,pos,
+            ↓reduceDIte,Option.some.injEq] at atI
+          rw [atI] at hit
+          exact Or.inr ⟨⟨i.val,pos⟩,hit⟩
+      next =>
+        rw [← Result.ok.inj e] at h
+        exact prior (Result.ok.inj h)
+
+theorem hit (values : weights.val.map decode = List.ofFn fun l => combine (T l) (decode y))
+    (h : tuple_rejected field weights r = ok true) :
+    rejected T (decode y) (decode r) := by
+  rw [tuple_rejected] at h
+  obtain ⟨t,z,h⟩ := advance h
+  change ok (base 0) = ok t at z
+  rw [← Result.ok.inj z] at h
+  obtain ⟨flag,same,h⟩ := advance h
+  refine rejected_loop ?_ values h
+  rintro rfl
+  exact .inl ((eq same).trans base_zero)
+
+variable {C : Type} {fb : Feedback C Sextic} {s t s₁ s₂ : C}
+
+def hashLabel := NativeTranscript.utf8 "extension tuple hash challenge"
+def reciprocal := NativeTranscript.utf8 "extension tuple reciprocal challenge"
+
+def Draw (fb : Feedback C Sextic) (s : C) (label : InputIndexedOracle.Input)
+    (x : Sextic) (t : C) :=
+  ∃ a, stream.data a = label ∧ fb.get_challenge s a = ok (x,t)
+
+theorem retry
+    (values : table.val.map decode = List.ofFn fun l => combine (T l) (decode y))
+    (h : tuple_draw_loop field fb s table x = ok (t,r)) :
+    rejected T (decode y) (decode x) ∨ (s = t ∧ x = r) := by
+  rw [tuple_draw_loop,loop.eq_1] at h
+  cases e : tuple_draw_loop.body field fb table s x with
+  | fail | div => simp only [e] at h; contradiction
+  | ok result =>
+    simp only [e] at h
+    dsimp only [tuple_draw_loop.body] at e
+    obtain ⟨flag,reject,e⟩ := advance e
+    split at e
+    next he => exact .inl (hit values (he ▸ reject))
+    next =>
+      rw [← Result.ok.inj e] at h
+      cases h
+      exact .inr ⟨rfl,rfl⟩
+/-- Every completed tuple draw exposes its first two challenges in order.
+    If the first pair is legal, the returned values and final state are
+    exactly those of this pair. Later retries need no replay assumption. -/
+theorem sampled (count : n.val = d+1)
+    (reg : rows.val.map line = (List.ofFn T).map List.ofFn)
+    (h : tuple_draw raw field scale fb s n rows = ok ((ws,table,r),t)) :
+    ∃ y x a b, Draw fb s hashLabel y a ∧ Draw fb a reciprocal x b ∧
+      ws.val.map decode = powers (decode y) (d+1) ∧
+      table.val.map decode = List.ofFn (fun l => combine (T l) (decode y)) ∧
+      tuple_draw_loop field fb b table x = ok (t,r) ∧
+      (rejected T (decode y) (decode x) ∨ (b = t ∧ x = r)) := by
+  rw [tuple_draw] at h
+  obtain ⟨label,hash,h⟩ := advance h
+  obtain ⟨⟨y,a⟩,first,h⟩ := advance h
+  obtain ⟨ps,pw,h⟩ := advance h
+  obtain ⟨tbl,vs,h⟩ := advance h
+  obtain ⟨label',den,h⟩ := advance h
+  obtain ⟨⟨x,b⟩,second,h⟩ := advance h
+  obtain ⟨⟨_,_⟩,loop,h⟩ := advance h
+  cases h
+  have powers := powered pw
+  rw [count] at powers
+  have values := compressed powers reg vs
+  refine ⟨y,x,a,b,⟨label,?_,first⟩,⟨label',?_,second⟩,powers,values,loop,retry values loop⟩
+  · cases hash
+    rfl
+  · cases den
+    rfl
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open progress (halved low)
+
+theorem exp_loop {x a z : Sextic} {e : U64} (h : pow_ef_loop field x e a = ok z) :
+    decode z = decode a * decode x ^ e.val := by
+  induction dist : e.val using Nat.strong_induction_on generalizing x e a with
+  | ind n ih =>
+    rw [pow_ef_loop,loop.eq_1] at h
+    cases eq : pow_ef_loop.body field x e a with
+    | fail | div => simp only [eq] at h; contradiction
+    | ok output =>
+      simp only [eq] at h
+      unfold pow_ef_loop.body at eq
+      split at eq
+      next lt =>
+        change 0 < e.val at lt
+        obtain ⟨_,lo,eq⟩ := advance eq
+        rw [← Result.ok.inj lo] at eq
+        have branch : ∃ b, decode b = decode a * decode x ^ (e.val % 2) ∧
+            (do
+              let y ← field.coreopsarithMulAssignInst.mul_assign x x
+              let m ← e >>> 1#i32
+              ok (cont (y, m, b))) = ok output := by
+          dsimp only at eq
+          split at eq
+          next yes =>
+            obtain ⟨b,hb,eq⟩ := advance eq
+            exact ⟨b,by rw [mul hb,(low e).mp yes,pow_one],eq⟩
+          next no =>
+            refine ⟨a,?_,eq⟩
+            have ne := mt (low e).mpr no
+            rw [show e.val % 2 = 0 from by omega,pow_zero,mul_one]
+        obtain ⟨b,valB,run⟩ := branch
+        obtain ⟨y,square,run⟩ := advance run
+        obtain ⟨m,shift,run⟩ := advance run
+        rw [← Result.ok.inj run] at h
+        have half := halved shift
+        rw [← dist,ih m.val (by omega) h rfl,valB,mul square,← pow_two,← pow_mul,mul_assoc,
+          ← pow_add,half,Nat.mod_add_div]
+      next le =>
+        rw [← Result.ok.inj eq] at h
+        cases h
+        change ¬ 0 < e.val at le
+        rw [← dist,Nat.eq_zero_of_not_pos le,pow_zero,mul_one]
+
+theorem exponentiation {x z : Sextic} {e : U64} (h : pow_ef field x e = ok z) :
+    decode z = decode x ^ e.val := by
+  have e' := exp_loop (a := base 1) (e := e) (x := x) (z := z) h
+  rwa [base_one,one_mul] at e'
+
+variable {i : Usize} {mult : Slice U32} {size total : U64}
+
+theorem widen (v : U32) : (UScalar.cast .U64 v).val = v.val := by
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+  exact (show v.val < 2^32 from v.hmax).trans (by decide)
+
+theorem count_loop (le : i.val ≤ mult.val.length)
+    (prev : total.val = ((mult.val.take i.val).map UScalar.val).sum)
+    (h : correct_total_loop mult size i total = ok true) :
+    (mult.val.map UScalar.val).sum = size.val := by
+  induction dist : mult.val.length - i.val using Nat.strong_induction_on generalizing i total with
+  | ind n ih =>
+    rw [correct_total_loop,loop.eq_1] at h
+    cases e : correct_total_loop.body mult size i total with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [correct_total_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < mult.val.length at lt
+        obtain ⟨x,pick,e⟩ := advance e
+        obtain ⟨m,cast,e⟩ := advance e
+        rw [← Result.ok.inj cast] at e
+        obtain ⟨space,_,e⟩ := advance e
+        split at e
+        next =>
+          rw [← Result.ok.inj e] at h
+          cases h
+        next =>
+          obtain ⟨value,sum,e⟩ := advance e
+          obtain ⟨j,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have step := increment inc
+          have plus := UScalar.add_equiv total (UScalar.cast .U64 x)
+          rw [sum] at plus
+          refine ih (mult.val.length - j.val) (by omega) (by omega) ?_ h rfl
+          rw [step,List.take_add_one,indexed pick,plus.2.1,prev,widen]
+          simp
+      next stop =>
+        change ¬ i.val < mult.val.length at stop
+        rw [← Result.ok.inj e] at h
+        have eq := of_decide_eq_true (Result.ok.inj h)
+        rw [show i.val = mult.val.length by omega,List.take_length,eq] at prev
+        exact prev.symm
+
+theorem count (h : correct_total mult size = ok true) :
+    (mult.val.map UScalar.val).sum = size.val :=
+  count_loop (i := 0#usize) (total := 0#u64) (Nat.zero_le _) rfl h
+variable {x y r : Sextic} {table : Slice Sextic}
+
+def powerAt (mult : Slice U32) (i : Nat) := ((mult.val[i]?).getD 0#u32).val
+
+def target (table : Slice Sextic) (r : Sextic) (mult : Slice U32) (k : Nat) :=
+  ∏ i ∈ Finset.range k, (decode r + claims.value table.val i) ^ powerAt mult i
+
+theorem product_loop_eq (le : i.val ≤ mult.val.length)
+    (prev : decode x = target table r mult i.val)
+    (h : product_loop field table r mult x i = ok y) :
+    decode y = target table r mult mult.val.length := by
+  induction dist : mult.val.length - i.val using Nat.strong_induction_on generalizing i x with
+  | ind n ih =>
+    rw [product_loop,loop.eq_1] at h
+    cases e : product_loop.body field table r mult x i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [product_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < mult.val.length at lt
+        obtain ⟨m,pick,e⟩ := advance e
+        have step : ∃ (a : Sextic) (j : Usize), decode a = decode x *
+            (decode r + claims.value table.val i.val) ^ m.val ∧
+            j.val = i.val + 1 ∧ result = cont (a,j) := by
+          split at e
+          next =>
+            obtain ⟨t,loc,e⟩ := advance e
+            obtain ⟨v,term,e⟩ := advance e
+            obtain ⟨u,cast,e⟩ := advance e
+            obtain ⟨p,pow,e⟩ := advance e
+            obtain ⟨a,entry,e⟩ := advance e
+            obtain ⟨j,inc,e⟩ := advance e
+            refine ⟨a,j,?_,increment inc,(Result.ok.inj e).symm⟩
+            rw [mul entry,exponentiation pow,← Result.ok.inj cast,widen,add term,claims.value,indexed loc]
+            rfl
+          next zero =>
+            obtain ⟨_,held,e⟩ := advance e
+            cases held
+            obtain ⟨j,inc,e⟩ := advance e
+            have eq : m.val = 0 := by simpa using zero
+            exact ⟨x,j,by rw [eq,pow_zero,mul_one],increment inc,
+              (Result.ok.inj e).symm⟩
+        obtain ⟨a,j,val,inc,rfl⟩ := step
+        refine ih (mult.val.length - j.val) (by omega) (by omega) ?_ h rfl
+        rw [target] at prev
+        rw [inc,target,Finset.prod_range_succ,← prev,powerAt,indexed pick,Option.getD_some,val]
+      next stop =>
+        change ¬ i.val < mult.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show mult.val.length = i.val by omega]
+
+open HayateLookup (Rows)
+variable {m d : Nat} {T : Rows K m d} {counts : Fin m → Nat}
+
+theorem total_count (values : mult.val.map UScalar.val = List.ofFn counts)
+    (h : correct_total mult size = ok true) :
+    ∑ j, counts j = size.val := by
+  have sum := count h
+  rw [values,List.sum_ofFn] at sum
+  exact sum
+
+theorem grand
+    (values : table.val.map decode = List.ofFn fun i => combine (T i) (decode x))
+    (numbers : mult.val.map UScalar.val = List.ofFn counts)
+    (h : product field table r mult = ok y) :
+    decode y = ∏ i, (decode r + combine (T i) (decode x)) ^ counts i := by
+  have len : mult.val.length = m := by simpa using congrArg List.length numbers
+  have eq := product_loop_eq (x := base 1) (table := table) (r := r) (mult := mult)
+    (i := 0#usize) (y := y) (Nat.zero_le _) (by simp [target,base_one]) h
+  rw [eq,target,len,← Fin.prod_univ_eq_prod_range]
+  apply Finset.prod_congr rfl
+  intro i _
+  have p := congrArg (fun l : List K => l[i.val]?) values
+  have e := congrArg (fun l : List Nat => l[i.val]?) numbers
+  simp only [List.getElem?_map,List.getElem?_ofFn,i.isLt,↓reduceDIte,Fin.eta] at p e
+  unfold claims.value powerAt
+  cases hx : table.val[i.val]? with
+  | none => rw [hx] at p; contradiction
+  | some v =>
+    rw [hx] at p
+    cases hm : mult.val[i.val]? with
+    | none => rw [hm] at e; contradiction
+    | some n =>
+      rw [hm] at e
+      simp only [Option.getD_some,Option.some.inj p,Option.some.inj e]
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+
+open Aeneas.Std (Array)
+abbrev Pair := Array Sextic 2#usize
+abbrev Ticket := Usize × Coin Sextic
+
+variable {S : Type} {fb : Feedback S Sextic} {post : Post S}
+    {s t : S} {q : Config Raw} {top : Slice Pair} {i : Usize}
+    {out ys : Vec Ticket} {m : Slice U32}
+
+theorem picked {A : Type} {n j : Usize} {a : Array A n} {x : A}
+    (h : a.index_usize j = ok x) : a.val[j.val]? = some x := by
+  unfold Array.index_usize at h
+  change (match a.val[j.val]? with | none => fail arrayOutOfBounds | some z => ok z) = ok x at h
+  split at h
+  · contradiction
+  next z eq => exact eq.trans (congrArg some (Result.ok.inj h))
+
+theorem pair {a : Pair} {x y}
+    (l : a.index_usize 0#usize = ok x) (r : a.index_usize 1#usize = ok y) :
+    a.val = [x,y] := by
+  have e : a.val[0]? = some x := picked l
+  have f : a.val[1]? = some y := picked r
+  have len : a.val.length = 2 := a.property
+  generalize a.val = xs at *
+  match xs with
+  | p::q::[] => simp only [List.getElem?_cons_zero,List.getElem?_cons_succ,Option.some.injEq] at e f; rw [e,f]
+  | [] | [_] | _::_::_::_ => simp at len
+
+theorem width {n : Usize} {a d : Nat} {T : HayateLookup.Rows K a d}
+    (rows : q.table.val.map line = (List.ofFn T).map List.ofFn)
+    (h : Config.num_columns raw q = ok n) :
+    n.val = d + 1 := by
+  rw [Config.num_columns] at h
+  obtain ⟨r,first,h⟩ := advance h
+  cases h
+  change r.val.length = _
+  have row := congrArg (fun xs => xs[0]?) rows
+  have pos : q.table.val[0]? = some r := atVec first
+  simp only [List.getElem?_map,pos,Option.map_some,List.getElem?_ofFn] at row
+  split at row
+  · have eq := congrArg List.length (Option.some.inj row)
+    simpa [line] using eq
+  · contradiction
+
+def Proved (fb : Feedback S Sextic) (s t : S) (q : Config Raw) (m : Slice U32)
+    (a : Pair) (coin : Coin Sextic) : Prop :=
+  ∃ n table x y v, Config.num_columns raw q = ok n ∧
+    tuple_draw raw field scale fb s n q.table.deref = ok ((coin.powers,table,coin.r),t) ∧
+    a.val = [x,y] ∧ product field table.deref coin.r m = ok v ∧ decode x * decode y = decode v
+theorem repeated
+    (one : q.repetitions.val = 1)
+    (h : repeated_products raw field scale fb s i q m top out = ok (.Ok ys,t)) :
+    ∃ a coin, top.val[out.val.length]? = some a ∧ Proved fb s t q m a coin ∧
+      ys.val = out.val ++ [(i,coin)] := by
+  rw [repeated_products,repeated_products_loop,loop.eq_1] at h
+  dsimp only at h
+  cases e : repeated_products_loop.body raw field scale fb i q m top s out 0#usize with
+  | fail | div => rw [e] at h; contradiction
+  | ok result =>
+    rw [e] at h
+    dsimp only [repeated_products_loop.body] at e
+    obtain ⟨rep,hr,e⟩ := advance e
+    change ok q.repetitions = _ at hr
+    cases hr
+    split at e
+    next =>
+      obtain ⟨n,col,e⟩ := advance e
+      obtain ⟨tbl,read,e⟩ := advance e
+      change ok q.table.deref = _ at read
+      cases read
+      obtain ⟨⟨⟨ws,vs,r⟩,s'⟩,draw,e⟩ := advance e
+      obtain ⟨a,loc,e⟩ := advance e
+      obtain ⟨x,l,e⟩ := advance e
+      obtain ⟨y,z,e⟩ := advance e
+      obtain ⟨u,prod,e⟩ := advance e
+      obtain ⟨v,p,e⟩ := advance e
+      obtain ⟨b,ne,e⟩ := advance e
+      cases b with
+      | true =>
+        simp only [↓reduceIte] at e
+        rw [← Result.ok.inj e] at h
+        cases h
+      | false =>
+        simp only [Bool.false_eq_true,↓reduceIte] at e
+        obtain ⟨out',push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        have val : j.val = 1 := increment inc
+        rw [← Result.ok.inj e] at h
+        dsimp only at h
+        rw [loop.eq_1] at h
+        dsimp only at h
+        have stop : repeated_products_loop.body raw field scale fb i q m top s' out' j =
+            ok (done (.Ok out',s')) := by
+          have end' : ¬ j < q.repetitions := by
+            change ¬ j.val < q.repetitions.val
+            omega
+          simp only [repeated_products_loop.body,Config.impl.repetitions,bind_tc_ok,end',↓reduceIte]
+        rw [stop] at h
+        cases h
+        refine ⟨a,⟨ws,r⟩,indexed loc,⟨n,vs,x,y,v,col,draw,pair l z,p,?_⟩,pushed push⟩
+        rw [← mul prod]
+        exact wide.arithmetic.eq ne
+    next bad =>
+      change ¬ 0 < q.repetitions.val at bad
+      omega
+def requestLabel := NativeTranscript.utf8 "shared lookup challenge request"
+
+variable {rs : Slice (Request Raw)} {ms : Slice (Vec U32)}
+
+def Announce (post : Post S) (s : S) (i : Usize) (z : S) :=
+  ∃ label, stream.data label = requestLabel ∧ post.append_message s label i = ok z
+
+inductive Sequence (fb : Feedback S Sextic) (post : Post S)
+    (rs : Slice (Request Raw)) (ms : Slice (Vec U32)) (top : Slice Pair)
+    (ys : Vec Ticket) : Nat → S → S → Prop
+  | halt (s : S) : Sequence fb post rs ms top ys rs.val.length s s
+  | step {s z u t : S} {i : Usize} {q : Request Raw} {m : Vec U32} {a : Pair} {c : Coin Sextic} :
+      Announce post s i z →
+      rs.val[i.val]? = some q → ms.val[i.val]? = some m → top.val[i.val]? = some a →
+      ys.val[i.val]? = some (i,c) → Proved fb z u q.config m.deref a c →
+      Sequence fb post rs ms top ys (i.val+1) u t →
+      Sequence fb post rs ms top ys i.val s t
+
+def Once (rs : Slice (Request Raw)) :=
+  ∀ r ∈ rs.val, r.config.repetitions.val = 1
+
+theorem top_loop (one : Once rs) (bound : i.val ≤ rs.val.length)
+    (len : out.val.length = i.val)
+    (h : top_products_loop raw field scale fb post s rs ms top out i = ok (.Ok ys,t)) :
+    ys.val.length = rs.val.length ∧ out.val <+: ys.val ∧ Sequence fb post rs ms top ys i.val s t := by
+  induction dist : rs.val.length - i.val using Nat.strong_induction_on generalizing i out s with
+  | ind n ih =>
+    rw [top_products_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : top_products_loop.body raw field scale fb post rs ms top s out i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [top_products_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < rs.val.length at lt
+        obtain ⟨label,lab,e⟩ := advance e
+        obtain ⟨z,msg,e⟩ := advance e
+        obtain ⟨q,req,e⟩ := advance e
+        obtain ⟨m,mult,e⟩ := advance e
+        obtain ⟨⟨status,u⟩,called,e⟩ := advance e
+        have ann : Announce post s i z := ⟨label,by cases lab; rfl,msg⟩
+        cases status with
+        | Err err =>
+          obtain ⟨br,branch,e⟩ := advance e
+          cases branch
+          dsimp only at e
+          obtain ⟨val,res,e⟩ := advance e
+          cases res
+          rw [← Result.ok.inj e] at h
+          cases h
+        | Ok val =>
+          obtain ⟨br,branch,e⟩ := advance e
+          cases branch
+          dsimp only at e
+          obtain ⟨j,add,e⟩ := advance e
+          have nxt := increment add
+          rw [← Result.ok.inj e] at h
+          have rep := one q (List.mem_of_getElem? (indexed req))
+          obtain ⟨a,c,tope,valid,push⟩ := repeated rep called
+          rw [len] at tope
+          have length : val.val.length = j.val := by simp [push,len,nxt]
+          obtain ⟨end',⟨more,tail⟩,chain⟩ :=
+            ih (rs.val.length - j.val) (by omega) (by omega) length h rfl
+          rw [nxt] at chain
+          rw [push,List.append_assoc] at tail
+          refine ⟨end',⟨_,tail⟩,.step ann (indexed req) (indexed mult) tope ?_ valid chain⟩
+          rw [← tail,← len,List.getElem?_append_right (le_refl _),Nat.sub_self]
+          rfl
+      next stop =>
+        change ¬ i.val < rs.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        have he : i.val = rs.val.length := by omega
+        rw [he]
+        exact ⟨len.trans he,List.prefix_rfl,.halt _⟩
+
+theorem requested (one : Once rs)
+    (h : top_products raw field scale fb post s rs ms top = ok (.Ok ys,t)) :
+    ys.val.length = rs.val.length ∧ Sequence fb post rs ms top ys 0 s t := by
+  have e := top_loop (i := 0#usize) (out := Vec.with_capacity Ticket top.len) one
+    (Nat.zero_le _) rfl h
+  exact ⟨e.1,e.2.2⟩
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+
+variable {rs : Slice (Request Raw)} {ms : Slice (Vec U32)} {size : U64} {i : Usize}
+
+def Counted (rs : Slice (Request Raw)) (ms : Slice (Vec U32)) (size : U64) (j : Nat) :=
+  ∃ q mult, rs.val[j]? = some q ∧ ms.val[j]? = some mult ∧
+    q.config.table.val.length = mult.val.length ∧ correct_total mult.deref size = ok true
+
+theorem totals_loop (h : correct_totals_loop raw rs ms size i = ok true)
+    (j : Nat) (lo : i.val ≤ j) (hi : j < rs.val.length) : Counted rs ms size j := by
+  induction dist : j - i.val using Nat.strong_induction_on generalizing i with
+  | ind n ih =>
+    rw [correct_totals_loop,loop.eq_1] at h
+    cases e : correct_totals_loop.body raw rs ms size i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [correct_totals_loop.body] at e
+      split at e
+      next =>
+        obtain ⟨r,get,e⟩ := advance e
+        obtain ⟨tbl,table,e⟩ := advance e
+        change ok r.config.table.deref = _ at table
+        cases table
+        obtain ⟨m,read,e⟩ := advance e
+        split at e
+        · rw [← Result.ok.inj e] at h; cases h
+        next length =>
+          have eq : (Vec.deref r.config.table).len.val = m.len.val := by simpa using length
+          obtain ⟨b,total,e⟩ := advance e
+          split at e
+          next good =>
+            obtain ⟨k,inc,e⟩ := advance e
+            have step := increment inc
+            rw [← Result.ok.inj e] at h
+            rcases lo.eq_or_lt with rfl | gt
+            · exact ⟨r,m,indexed get,indexed read,eq,good ▸ total⟩
+            exact ih (j-k.val) (by omega) h (by omega) rfl
+          rw [← Result.ok.inj e] at h; cases h
+      next stop =>
+        change ¬ i.val < rs.val.length at stop
+        omega
+
+theorem totals (h : correct_totals raw rs ms size = ok true) :
+    rs.val.length = ms.val.length ∧ ∀ j, j < rs.val.length → Counted rs ms size j := by
+  dsimp only [correct_totals] at h
+  split at h
+  · cases h
+  next he =>
+    have eq : rs.len.val = ms.len.val := by simpa using he
+    exact ⟨eq,fun j hj => totals_loop h j (Nat.zero_le _) hj⟩
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+abbrev Oracle := CanonicalVerifierOracle
+variable {O P S : Type} {src : Slice (Oracle O P)} {slots : Slice Usize}
+    {i count n k sum : Usize} {xs out : Vec (Oracle O P)}
+    {fb : Issue S Raw O P} {s t : S} {helper : P} {rs : Slice (Request Raw)}
+    {geometry : Option (Usize × Usize)}
+
+def shared (A : Type) : core.marker.Copy A := ⟨{ clone := ok }⟩
+
+def Uses (src : Slice (Oracle O P)) (slot : Usize) (r : Oracle O P) :=
+  src.val[slot.val]? = some r
+
+theorem snoc {A B : Type} {R : A → B → Prop} {as : List A} {bs : List B} {a : A} {b : B}
+    (h : List.Forall₂ R as bs) (end' : R a b) :
+    List.Forall₂ R (as ++ [a]) (bs ++ [b]) := by
+  induction h with
+  | nil => exact .cons end' .nil
+  | cons eq _ ih => exact .cons eq ih
+
+theorem source_order
+    (le : i.val ≤ slots.val.length)
+    (prev : List.Forall₂ (Uses src) (slots.val.take i.val) xs.val)
+    (h : ordinal_sources_loop src slots xs i = ok out) :
+    List.Forall₂ (Uses src) slots.val out.val := by
+  induction dist : slots.val.length - i.val using Nat.strong_induction_on generalizing xs i with
+  | ind d ih =>
+    rw [ordinal_sources_loop,loop.eq_1] at h
+    cases e : ordinal_sources_loop.body src slots xs i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [ordinal_sources_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < slots.val.length at lt
+        obtain ⟨slot,pick,e⟩ := advance e
+        obtain ⟨u,get,e⟩ := advance e
+        obtain ⟨_,append,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        refine ih (slots.val.length - j.val) (by omega) (by omega) ?_ h rfl
+        rw [pushed append,step,List.take_add_one,indexed pick]
+        exact snoc prev (indexed get)
+      next stop =>
+        change ¬ i.val < slots.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show i.val = slots.val.length by omega,List.take_length] at prev
+
+theorem selected (h : ordinal_sources (shared O) (shared P) src slots = ok out) :
+    List.Forall₂ (Uses src) slots.val out.val :=
+  source_order (i := 0#usize) (xs := Vec.with_capacity _ slots.len) (Nat.zero_le _) .nil h
+inductive Submissions (fb : Issue S Raw O P) (helper : P)
+    (src : Slice (Oracle O P)) (n k : Usize) : List (Request Raw) → S → S → Prop
+  | finish (s : S) : Submissions fb helper src n k [] s s
+  | bind {q : Request Raw} {qs : List (Request Raw)} {s u t : S}
+      {local' : Slice (Oracle O P)}
+      (picked : List.Forall₂ (Uses src) q.source_slots.val local'.val)
+      (sent : fb.bind s q.config helper local' = ok (.Ok (n,k),u))
+      (rest : Submissions fb helper src n k qs u t) :
+      Submissions fb helper src n k (q::qs) s t
+
+theorem submitted_loop (one : Once rs)
+    (le : i.val ≤ rs.val.length) (len : count.val = i.val)
+    (h : issue_requests_loop raw (shared O) (shared P) fb s helper src rs geometry count i =
+      ok (.Ok (n,k,sum),t)) :
+    sum.val = rs.val.length ∧
+    (geometry ≠ none → geometry = some (n,k)) ∧
+    Submissions fb helper src n k (rs.val.drop i.val) s t := by
+  induction dist : rs.val.length - i.val using Nat.strong_induction_on
+      generalizing i count s geometry with
+  | ind d ih =>
+    rw [issue_requests_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : issue_requests_loop.body raw (shared O) (shared P) fb helper src rs
+        s geometry count i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [issue_requests_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < rs.val.length at lt
+        obtain ⟨q,req,e⟩ := advance e
+        obtain ⟨ls,pick,e⟩ := advance e
+        obtain ⟨⟨status,u⟩,called,e⟩ := advance e
+        have rep := one q (List.mem_of_getElem? (indexed req))
+        have local' := selected pick
+        have atI := indexed req
+        have moved : rs.val.drop i.val = q :: rs.val.drop (i.val+1) := by
+          rw [List.drop_eq_getElem_cons lt]
+          rw [List.getElem?_eq_getElem lt] at atI
+          simp only [Option.some.injEq] at atI
+          rw [atI]
+        rw [moved]
+        cases status with
+        | Err err =>
+          obtain ⟨br,branch,e⟩ := advance e
+          cases branch
+          dsimp only at e
+          obtain ⟨val,res,e⟩ := advance e
+          cases res
+          rw [← Result.ok.inj e] at h
+          cases h
+        | Ok val =>
+          obtain ⟨br,branch,e⟩ := advance e
+          cases branch
+          dsimp only at e
+          have cont : ∀ x j : Usize, x.val = j.val → j.val = i.val+1 →
+              issue_requests_loop raw (shared O) (shared P) fb u helper src rs
+                (some val) x j = ok (.Ok (n,k,sum),t) →
+              val = (n,k) ∧ sum.val = rs.val.length ∧
+              Submissions fb helper src n k (q::rs.val.drop (i.val+1)) s t := by
+            intro x j count' next rest
+            obtain ⟨full,prior,trace⟩ := ih (rs.val.length - j.val) (by omega)
+              (by omega) count' rest rfl
+            have fixed := Option.some.inj (prior (by simp))
+            rw [fixed] at called
+            rw [next] at trace
+            exact ⟨fixed,full,.bind local' called trace⟩
+          cases geometry with
+          | none =>
+            dsimp only at e
+            obtain ⟨r,reps,e⟩ := advance e
+            cases reps
+            obtain ⟨_,_,e⟩ := advance e
+            split at e
+            · rw [← Result.ok.inj e] at h; cases h
+            obtain ⟨x,inc,e⟩ := advance e
+            obtain ⟨j,next,e⟩ := advance e
+            rw [← Result.ok.inj e] at h
+            have step := increment next
+            obtain ⟨_,total,ok⟩ := cont x j (by rw [added inc,len,rep,step]) step h
+            exact ⟨total,by simp,ok⟩
+          | some prev =>
+            dsimp only at e
+            split at e
+            · rw [← Result.ok.inj e] at h; cases h
+            next h₁ =>
+              split at e
+              · rw [← Result.ok.inj e] at h; cases h
+              next h₂ =>
+                obtain ⟨r,reps,e⟩ := advance e
+                cases reps
+                obtain ⟨_,_,e⟩ := advance e
+                split at e
+                · rw [← Result.ok.inj e] at h; cases h
+                obtain ⟨x,inc,e⟩ := advance e
+                obtain ⟨j,next,e⟩ := advance e
+                rw [← Result.ok.inj e] at h
+                have step := increment next
+                obtain ⟨eq,total,ok⟩ := cont x j (by rw [added inc,len,rep,step]) step h
+                have same : prev = val := Prod.ext
+                  (UScalar.eq_of_val_eq (by simpa using h₁)) (UScalar.eq_of_val_eq (by simpa using h₂))
+                exact ⟨total,fun _ => congrArg some (same.trans eq),ok⟩
+      next stop =>
+        change ¬ i.val < rs.val.length at stop
+        obtain ⟨pair,out,e⟩ := advance e
+        cases geometry <;> cases out
+        rw [← Result.ok.inj e] at h
+        cases h
+        have end' : i.val = rs.val.length := by omega
+        rw [end',List.drop_length]
+        exact ⟨len.trans end',fun _ => rfl,.finish _⟩
+
+theorem issued (one : Once rs)
+    (h : issue_requests raw (shared O) (shared P) fb s helper src rs = ok (.Ok (n,k,sum),t)) :
+    sum.val = rs.val.length ∧ Submissions fb helper src n k rs.val s t := by
+  obtain ⟨a,_,b⟩ := submitted_loop (i := 0#usize) (count := 0#usize) (geometry := none)
+    one (Nat.zero_le _) rfl h
+  exact ⟨a,b⟩
+def contexts (ctx : P → O) : HasContext P O := ⟨fun par => ok (.Ok (ctx par))⟩
+
+def descriptor (ctx : P → O) (a : Oracle O P) := (ctx a.«parameters», a.commitment)
+
+theorem contexts_loop {v dest : Vec (O × O)} (ctx : P → O) (j : Nat)
+    (le : j ≤ src.val.length)
+    (prev : v.val = (src.val.take j).map (descriptor ctx))
+    (h : oracle_contexts_loop (contexts ctx) ⟨src,j⟩ v = ok (.Ok dest)) :
+    dest.val = src.val.map (descriptor ctx) := by
+  induction dist : src.val.length - j using Nat.strong_induction_on generalizing j v with
+  | ind d ih =>
+    rw [oracle_contexts_loop,loop.eq_1] at h
+    cases e : oracle_contexts_loop.body (contexts ctx) ⟨src,j⟩ v with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [oracle_contexts_loop.body,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : j < src.val.length
+      · have l : j < src.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨val,read,e⟩ := advance e
+        cases read
+        obtain ⟨br,branch,e⟩ := advance e
+        cases branch
+        dsimp only at e
+        obtain ⟨vs,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        refine ih (src.val.length - (j+1)) (by omega) (j+1) (by omega) ?_ h rfl
+        rw [pushed push,prev,List.take_add_one,List.getElem?_eq_getElem lt]
+        rw [List.map_append]
+        rfl
+      · have l : ¬ j < src.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        dsimp only at e
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show j = src.val.length by omega,List.take_length] at prev
+
+theorem linked_contexts {dest : Vec (O × O)} {ctx : P → O}
+    (h : oracle_contexts (shared O) (contexts ctx) src = ok (.Ok dest)) :
+    dest.val = src.val.map (descriptor ctx) :=
+  contexts_loop (src := src) (v := Vec.with_capacity _ src.len) ctx 0
+    (Nat.zero_le _) rfl h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+def canonicalPcs : Pcs Unit Raw := ⟨fun _ row => ok row⟩
+
+theorem retained {A : Type} {cl : core.clone.Clone A} {v u : Vec A}
+    (pure : ∀ a, cl.clone a = ok a)
+    (h : alloc.vec.CloneVec.clone cl v = ok u) : v = u := by
+  have ⟨w,k,eq⟩ := WP.spec_imp_exists (Slice.clone_spec (s := v) (fun x _ => pure x))
+  have e := Result.ok.inj (k.symm.trans h)
+  exact eq.trans e
+
+theorem rows_retained {src : Slice (Vec Raw)} {v dest : Vec (Vec Raw)} (j : Nat)
+    (le : j ≤ src.val.length) (prev : v.val = src.val.take j)
+    (h : canonical_config_loop raw canonicalPcs ⟨src,j⟩ () v = ok dest) :
+    dest.val = src.val := by
+  induction dist : src.val.length - j using Nat.strong_induction_on generalizing j v with
+  | ind d ih =>
+    rw [canonical_config_loop,loop.eq_1] at h
+    cases e : canonical_config_loop.body raw canonicalPcs () ⟨src,j⟩ v with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [canonical_config_loop.body,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : j < src.val.length
+      · have l : j < src.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨copy,cloned,e⟩ := advance e
+        rw [← retained (fun _ => rfl) cloned] at e
+        obtain ⟨val,read,e⟩ := advance e
+        cases read
+        obtain ⟨vs,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        refine ih (src.val.length - (j+1)) (by omega) (j+1) (by omega) ?_ h rfl
+        rw [pushed push,prev,List.take_add_one,List.getElem?_eq_getElem lt]
+        rfl
+      · have l : ¬ j < src.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        dsimp only at e
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show j = src.val.length by omega,List.take_length] at prev
+
+theorem config_retained {q : Config Raw} {o}
+    (h : canonical_config raw canonicalPcs q () = ok o) : o = .Ok q := by
+  unfold canonical_config at h
+  obtain ⟨a,get,h⟩ := advance h
+  cases get
+  obtain ⟨iter,start,h⟩ := advance h
+  cases start
+  obtain ⟨rows,loop,h⟩ := advance h
+  have same : rows = q.table := Subtype.ext (rows_retained (src := q.table)
+    (v := Vec.with_capacity _ q.table.len) 0 (Nat.zero_le _) rfl loop)
+  subst rows
+  exact (Result.ok.inj h).symm
+theorem requests_retained {src : Slice (Request Raw)} {v dest : Vec (Request Raw)} (j : Nat)
+    (le : j ≤ src.val.length) (prev : v.val = src.val.take j)
+    (h : canonical_requests_loop raw canonicalPcs ⟨src,j⟩ () v = ok (.Ok dest)) :
+    dest.val = src.val := by
+  induction dist : src.val.length - j using Nat.strong_induction_on generalizing j v with
+  | ind d ih =>
+    rw [canonical_requests_loop,loop.eq_1] at h
+    cases e : canonical_requests_loop.body raw canonicalPcs () ⟨src,j⟩ v with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [canonical_requests_loop.body,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : j < src.val.length
+      · have l : j < src.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨q,read,e⟩ := advance e
+        rw [config_retained read] at e
+        obtain ⟨br,branch,e⟩ := advance e
+        cases branch
+        dsimp only at e
+        obtain ⟨copy,cloned,e⟩ := advance e
+        rw [← retained (fun _ => rfl) cloned] at e
+        obtain ⟨vs,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        refine ih (src.val.length - (j+1)) (by omega) (j+1) (by omega) ?_ h rfl
+        rw [pushed push,prev,List.take_add_one,List.getElem?_eq_getElem lt]
+        rfl
+      · have l : ¬ j < src.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        dsimp only at e
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show j = src.val.length by omega,List.take_length] at prev
+
+theorem unchanged {src : Slice (Request Raw)} {dest : Vec (Request Raw)}
+    (h : canonical_requests raw canonicalPcs src () = ok (.Ok dest)) : dest.val = src.val :=
+  requests_retained (src := src) (v := Vec.with_capacity _ src.len) 0 (Nat.zero_le _) rfl h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+def datum : Datum Raw where
+  coremarkerCopyInst := raw.coremarkerCopyInst
+  corecmpPartialEqInst := {eq := fun x y => wide.test (wide.word x) (wide.word y)}
+  zero := ok 0
+
+def readSix (a : Array Raw 6#usize) : Sextic :=
+  fun i => a.val[i.val]'(by rw [Array.length_eq]; exact i.isLt)
+
+def letters : Letters Sextic Raw where
+  D := ok 6#usize
+  from_base a := ok (base a)
+  from_base_slice a := do
+    let b ← copy_extension 6#usize raw.coremarkerCopyInst a
+    ok (readSix b.value)
+
+theorem canonical_eq {u v}
+    (h : datum.corecmpPartialEqInst.ne u v = ok false) : baseValue u = baseValue v := by
+  change (do let b ← wide.test (wide.word u) (wide.word v); ok (!b)) = ok false at h
+  obtain ⟨b,hb,h⟩ := advance h
+  cases b
+  · cases h
+  exact wide.eq_value hb
+
+variable {row front : Slice Raw} {i : Usize} {x y z : Sextic}
+
+theorem copied {s : Slice Raw} (h : letters.from_base_slice s = ok x) :
+    ∀ j : Fin 6, s.val[j.val]? = some (x j) := by
+  change (do let b ← copy_extension 6#usize raw.coremarkerCopyInst s
+             ok (readSix b.value)) = ok x at h
+  unfold copy_extension core.array.TryFromArrayCopySlice.try_from at h
+  split at h
+  · cases h
+    exact fun j => List.getElem?_eq_getElem _
+  contradiction
+
+def AtRow (row : List Raw) (x : Sextic) :=
+  ∀ j : Fin 8, baseValue (row[j.val]?.getD 0) = vector (decode x) j
+
+theorem read_coefficients {row : Slice Raw}
+    (h : element_loop datum field letters 6#usize 8#usize row i = ok (.Ok x))
+    (bounds : 6 ≤ i.val ∧ i.val ≤ 8) (size : row.val.length = 8)
+    (padding : ∀ j : Fin 8, 6 ≤ j.val → j.val < i.val → baseValue (row.val[j.val]?.getD 0) = 0) :
+    AtRow row.val x := by
+  induction dist : 8 - i.val using Nat.strong_induction_on generalizing i with
+  | ind d ih =>
+    rw [element_loop,loop.eq_1] at h
+    cases e : element_loop.body datum field letters 6#usize 8#usize row i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [element_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < 8 at lt
+        obtain ⟨a,ha,e⟩ := advance e
+        obtain ⟨b,hb,e⟩ := advance e
+        cases hb
+        obtain ⟨ne,cmp,e⟩ := advance e
+        cases ne
+        · simp only [Bool.false_eq_true,↓reduceIte] at e
+          obtain ⟨k,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have next := increment inc
+          refine ih (8-k.val) (by omega) h (by omega) ?_ rfl
+          intro j low jlt
+          by_cases eq : j.val = i.val
+          · rw [eq,indexed ha,Option.getD_some,canonical_eq cmp]
+            simp [baseValue]
+          exact padding j low (by omega)
+        cases e
+        cases h
+      next stop =>
+        change ¬ i.val < 8 at stop
+        obtain ⟨s,sub,e⟩ := advance e
+        obtain ⟨a,copy,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        cases h
+        have len : (6#usize).val ≤ row.val.length := by rw [size]; decide
+        change core.slice.index.SliceIndexRangeToUsizeSlice.index ⟨6#usize⟩ row = _ at sub
+        unfold core.slice.index.SliceIndexRangeToUsizeSlice.index at sub
+        split at sub
+        · cases sub
+          intro j
+          rw [vector]
+          split
+          next small =>
+            have result := copied copy ⟨j.val,small⟩
+            change (row.val.take 6)[j.val]? = _ at result
+            rw [List.getElem?_take_of_lt small] at result
+            rw [result,Option.getD_some,decode,LinearEquiv.apply_symm_apply]
+          next => exact padding j (by omega) (by omega)
+        contradiction
+theorem source_element
+    (h : element datum field letters 8#usize row = ok (.Ok x)) :
+    row.val.length = 8 ∧ AtRow row.val x := by
+  unfold element at h
+  obtain ⟨d,_,h⟩ := advance h
+  obtain ⟨q,b,h⟩ := advance h
+  cases d <;> cases b
+  case Err => cases h
+  dsimp only at h
+  split at h
+  · cases h
+  next same =>
+    have size : row.val.length = 8 := by simpa using same
+    obtain ⟨i,e,h⟩ := advance h
+    cases e
+    exact ⟨size,read_coefficients h (by decide) size (by intro j a b;change j.val < 6 at b;omega)⟩
+def IsValue (row : Vec Raw) (x : Sextic) := row.val.length = 8 ∧ AtRow row.val x
+
+theorem element_rows {src : Slice (Vec Raw)} {v dest : Vec Sextic} (j : Nat)
+    (le : j ≤ src.val.length) (prev : List.Forall₂ IsValue (src.val.take j) v.val)
+    (h : project_sources_loop datum field letters ⟨src,j⟩ 8#usize v = ok (.Ok dest)) :
+    List.Forall₂ IsValue src.val dest.val := by
+  induction dist : src.val.length - j using Nat.strong_induction_on generalizing j v with
+  | ind d ih =>
+    rw [project_sources_loop,loop.eq_1] at h
+    cases e : project_sources_loop.body datum field letters 8#usize ⟨src,j⟩ v with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [project_sources_loop.body,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : j < src.val.length
+      · have l : j < src.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨q,read,e⟩ := advance e
+        obtain ⟨br,branch,e⟩ := advance e
+        cases q <;> cases branch
+        swap
+        · cases e
+          cases h
+        dsimp only at e
+        obtain ⟨vs,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        refine ih (src.val.length - (j+1)) (by omega) (j+1) (by omega) ?_ h rfl
+        rw [pushed push,List.take_add_one,List.getElem?_eq_getElem lt]
+        exact snoc prev (source_element read)
+      · have l : ¬ j < src.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        dsimp only at e
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show j = src.val.length by omega,List.take_length] at prev
+
+theorem projected_rows {src : Slice (Vec Raw)} {dest : Vec Sextic}
+    (h : project_sources datum field letters 8#usize src = ok (.Ok dest)) : List.Forall₂ IsValue src.val dest.val :=
+  element_rows (src := src) (v := Vec.with_capacity _ src.len) 0 (Nat.zero_le _) .nil h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {d n : Nat} {ws xs : Slice Sextic} {ks : Slice Usize} {i : Usize}
+    {x y z : Sextic} {src : Fin d → K} {a : Affine d} {f : VirtualLinear Raw}
+    {t : Spec d} {u : K}
+
+theorem named_value (align : xs.val.map decode = List.ofFn src) (j : Fin d) :
+    claims.value xs.val j.val = src j := by
+  have read := congrArg (fun l : List K => l[j.val]?) align
+  simp only [List.getElem?_map,List.getElem?_ofFn,j.isLt,↓reduceDIte,Fin.eta] at read
+  unfold claims.value
+  cases h : xs.val[j.val]? <;> rw [h] at read
+  · contradiction
+  exact Option.some.inj read
+
+theorem pow_at (align : ws.val.map decode = powers u n) (j : Fin n) :
+    claims.value ws.val j.val = u ^ j.val := by
+  refine named_value (src := fun i : Fin n => u ^ i.val) ?_ j
+  rw [align,powers]
+  exact List.ext_getElem (by simp) fun i _ _ => by simp
+
+def directSum (ks : Slice Usize) (ws xs : Slice Sextic) (n : Nat) :=
+  ∑ i ∈ Finset.range n,
+    claims.value ws.val i * claims.value xs.val (ks.val[i]?.getD 0#usize).val
+
+theorem direct_sum
+    (le : i.val ≤ ks.val.length)
+    (prev : decode x = directSum ks ws xs i.val)
+    (h : direct_value_loop field ks ws xs x i = ok z) :
+    decode z = directSum ks ws xs ks.val.length := by
+  induction dist : ks.val.length - i.val using Nat.strong_induction_on generalizing x i with
+  | ind d ih =>
+    rw [direct_value_loop,loop.eq_1] at h
+    cases e : direct_value_loop.body field ks ws xs x i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [direct_value_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < ks.val.length at lt
+        obtain ⟨w,coef,e⟩ := advance e
+        obtain ⟨idx,slot,e⟩ := advance e
+        obtain ⟨a,elem,e⟩ := advance e
+        obtain ⟨term,prod,e⟩ := advance e
+        obtain ⟨b,total,e⟩ := advance e
+        obtain ⟨j,nxt,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment nxt
+        refine ih (ks.val.length - j.val) (by omega) (by omega) ?_ h rfl
+        rw [add total,mul prod,prev,step,directSum,directSum,Finset.sum_range_succ,
+          indexed slot,Option.getD_some]
+        simp only [claims.value,indexed coef,indexed elem,Option.getD_some]
+      next stop =>
+        change ¬ i.val < ks.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show i.val = ks.val.length by omega] at prev
+
+def Slots (ks : Slice Usize) (t : Spec d) :=
+  ks.val.map UScalar.val = List.ofFn fun i => (t.slots i).val
+
+theorem direct_equation
+    (data : xs.val.map decode = List.ofFn src)
+    (pw : ws.val.map decode = powers u (t.table.degree+1))
+    (slots : Slots ks t)
+    (pass : direct_value field ks ws xs = ok z) :
+    decode z = combine (fun i => src (t.slots i)) u := by
+  have len : ks.val.length = t.table.degree+1 := by
+    simpa using congrArg List.length slots
+  rw [direct_sum (x := base 0) (i := 0#usize) (Nat.zero_le _) (by simp [base_zero,directSum]) pass]
+  rw [directSum,len,← Fin.sum_univ_eq_sum_range,combine]
+  refine Finset.sum_congr rfl ?_
+  intro j _
+  have e := congrArg (fun l : List Nat => l[j.val]?) slots
+  simp only [List.getElem?_map,List.getElem?_ofFn,j.isLt,↓reduceDIte,Fin.eta] at e
+  have step : (ks.val[j.val]?.getD 0#usize).val = (t.slots j).val := by
+    cases h : ks.val[j.val]? <;> rw [h] at e
+    · contradiction
+    exact Option.some.inj e
+  rw [pow_at pw,step,named_value data]
+abbrev Terms := Vec (Raw × Usize)
+
+def linearSum (terms : List (Raw × Usize)) (xs : Slice Sextic) :=
+  (terms.map fun p => word p.1 * claims.value xs.val p.2.val).sum
+
+theorem affine_sum {terms : Terms} {c : K}
+    (le : i.val ≤ terms.val.length)
+    (prev : decode x = c + linearSum (terms.val.take i.val) xs)
+    (h : affine_value_loop field letters terms xs x i = ok z) :
+    decode z = c + linearSum terms.val xs := by
+  induction dist : terms.val.length - i.val using Nat.strong_induction_on generalizing x i with
+  | ind d ih =>
+    rw [affine_value_loop,loop.eq_1] at h
+    cases e : affine_value_loop.body field letters terms xs x i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [affine_value_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < terms.val.length at lt
+        obtain ⟨⟨v,idx⟩,pick,e⟩ := advance e
+        dsimp only at e
+        obtain ⟨w,coef,e⟩ := advance e
+        cases coef
+        obtain ⟨a,elem,e⟩ := advance e
+        obtain ⟨term,prod,e⟩ := advance e
+        obtain ⟨b,total,e⟩ := advance e
+        obtain ⟨j,nxt,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment nxt
+        refine ih (terms.val.length - j.val) (by omega) (by omega) ?_ h rfl
+        rw [add total,mul prod,claims.base_correct,prev,step,List.take_add_one,indexed pick]
+        change _ = _ + linearSum (terms.val.take i.val ++ [(v,idx)]) xs
+        rw [linearSum,linearSum,List.map_append,List.sum_append,add_assoc]
+        simp [word,claims.value,indexed elem]
+      next stop =>
+        change ¬ i.val < terms.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show i.val = terms.val.length by omega,List.take_length] at prev
+
+def Form (f : VirtualLinear Raw) (a : Affine d) :=
+  f.«constant» = a.constant ∧ f.terms.val.map (fun p => (p.1,p.2.val)) =
+    a.terms.map (fun p => (p.1,p.2.val))
+
+theorem affine_equation (data : xs.val.map decode = List.ofFn src)
+    (form : Form f a)
+    (pass : affine_value datum field letters f xs = ok z) :
+    decode z = affine a src := by
+  have eq := affine_sum (terms := f.terms) (c := word f.«constant») (xs := xs)
+    (x := base f.«constant») (i := 0#usize) (z := z) (Nat.zero_le _)
+    (by simp [word,claims.base_correct,linearSum]) pass
+  have mapped := congrArg (List.map (fun p : Raw × Nat => word p.1 * claims.value xs.val p.2)) form.2
+  simp only [List.map_map,Function.comp_def,named_value data] at mapped
+  rw [eq,form.1,linearSum,mapped]
+  rfl
+abbrev Forms := Slice (Option (VirtualLinear Raw))
+
+def Matches (f : Option (VirtualLinear Raw)) (t : Spec d) :=
+  match f with
+  | none => t.linear = none
+  | some v => ∃ a, t.linear = some a ∧ Form v a
+
+theorem scalar_form (h : t.linear = some a) :
+    combine (value t src) u = affine a src := by
+  have len := t.scalar (by rw [h];rfl)
+  simp only [value,h,combine]
+  rw [Finset.sum_eq_single (⟨0,Nat.succ_pos _⟩ : Fin (t.table.degree+1))]
+  · rw [show (⟨0,Nat.succ_pos _⟩ : Fin (t.table.degree+1)).val = 0 by rfl,pow_zero,one_mul]
+  · intro j _ ne
+    exact (ne (Fin.ext (by change j.val = 0;omega))).elim
+  · intro h'
+    exact (h' (Finset.mem_univ _)).elim
+
+theorem leaf_equation {forms : Forms}
+    (data : xs.val.map decode = List.ofFn src)
+    (pw : ws.val.map decode = powers u (t.table.degree+1))
+    (slots : Slots ks t) (forms_at : Matches (forms.val[i.val]?.getD none) t)
+    (pass : leaf_value datum field letters ks forms i ws xs = ok z) :
+    decode z = combine (value t src) u := by
+  have direct (h : t.linear = none) (p : direct_value field ks ws xs = ok z) :
+      decode z = combine (value t src) u := by
+    rw [show value t src = (fun l => src (t.slots l)) by funext l; simp [value,h]]
+    exact direct_equation data pw slots p
+  dsimp only [leaf_value] at pass
+  split at pass
+  next =>
+    obtain ⟨v,idx,pass⟩ := advance pass
+    rw [indexed idx,Option.getD_some] at forms_at
+    cases v with
+    | none => exact direct forms_at pass
+    | some f =>
+      dsimp only at pass
+      obtain ⟨a,some',form⟩ := forms_at
+      obtain ⟨w,get,pass⟩ := advance pass
+      obtain ⟨v,sum,pass⟩ := advance pass
+      have first := pow_at pw ⟨0,Nat.succ_pos _⟩
+      change claims.value ws.val (0#usize).val = u ^ (0 : Nat) at first
+      rw [claims.value,indexed get,Option.getD_some,pow_zero] at first
+      rw [mul pass,first,one_mul,affine_equation data form sum,scalar_form some']
+  next large =>
+    change ¬ i.val < forms.val.length at large
+    rw [List.getElem?_eq_none (by omega),Option.getD_none] at forms_at
+    exact direct forms_at pass
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {d : Nat} {xs ys : Slice Sextic} {rs : Slice (Request Raw)}
+    {forms : Forms} {ch : Slice Ticket} {req : Request Raw} {c : Coin Sextic}
+    {i key : Usize} {k : Nat} {t : Spec d} {src : Fin d → K} {a : K}
+
+theorem checked_at
+    (input : ch.val[k]? = some (key,c))
+    (task : rs.val[key.val]? = some req)
+    (slots : Slots req.source_slots t)
+    (form : Matches (forms.val[key.val]?.getD none) t)
+    (powers' : c.powers.val.map decode = powers a (t.table.degree+1))
+    (words : xs.val.map decode = List.ofFn src)
+    (le : i.val ≤ k)
+    (h : terminal_loop datum field letters rs forms ch ys xs i = ok true) :
+    claims.value ys.val k = decode c.r + combine (value t src) a := by
+  induction dist : k - i.val using Nat.strong_induction_on generalizing i with
+  | ind d ih =>
+    rw [terminal_loop,loop.eq_1] at h
+    cases e : terminal_loop.body datum field letters rs forms ch ys xs i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [terminal_loop.body] at e
+      split at e
+      next =>
+        obtain ⟨⟨j,ticket⟩,get,e⟩ := advance e
+        obtain ⟨q,pick,e⟩ := advance e
+        dsimp only at e
+        split at e
+        · cases e;cases h
+        next =>
+          obtain ⟨v,result',e⟩ := advance e
+          obtain ⟨claim,read,e⟩ := advance e
+          obtain ⟨total,sum,e⟩ := advance e
+          obtain ⟨ne,eq,e⟩ := advance e
+          split at e
+          · cases e;cases h
+          next same =>
+            have valid : decode claim = decode total := wide.same (by
+              rw [Bool.not_eq_true] at same; rw [same] at eq;exact eq)
+            obtain ⟨u,nxt,e⟩ := advance e
+            rw [← Result.ok.inj e] at h
+            by_cases here : i.val = k
+            · have pos := indexed get
+              rw [here,input] at pos
+              cases pos
+              cases (indexed pick).symm.trans task
+              rw [claims.value,← here,indexed read,Option.getD_some,valid,add sum]
+              exact congrArg (_ + ·) (leaf_equation words powers' slots form result')
+            have step := increment nxt
+            exact ih (k - u.val) (by omega) (by omega) h rfl
+      next stop =>
+        change ¬ i.val < ch.val.length at stop
+        have := (List.getElem?_eq_some_iff.mp input).choose
+        omega
+
+theorem checked_leaf
+    (input : ch.val[k]? = some (key,c))
+    (task : rs.val[key.val]? = some req)
+    (slots : Slots req.source_slots t)
+    (form : Matches (forms.val[key.val]?.getD none) t)
+    (powers' : c.powers.val.map decode = powers a (t.table.degree+1))
+    (words : xs.val.map decode = List.ofFn src)
+    (h : terminal datum field letters rs forms ch ys xs = ok true) :
+    claims.value ys.val k = decode c.r + combine (value t src) a := by
+  dsimp only [terminal] at h
+  split at h
+  · cases h
+  exact checked_at (i := 0#usize) input task slots form powers' words (Nat.zero_le _) h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {Q : Type} {rows : Slice (Vec Raw)}
+    {xs : Vec Usize} {qs : Slice Q} {first : Option (Vec Q)}
+    {vs : Vec (Vec (Vec Raw))} {y : Vec Usize × Vec (Vec Q) × Vec (Vec (Vec Raw))}
+
+theorem no_matrix {A : Type} (op : Apply A Raw Sextic) {extra : A} {k : Usize}
+    {out : Vec Sextic}
+    (h : project_terminal datum field letters op ⟨none,extra⟩ k rows = ok (.Ok out)) :
+    project_sources datum field letters k rows = ok (.Ok out) := h
+
+def identityPcs (Q : Type) : Normalize Unit Raw Q := ⟨fun _ q v => ok (.Ok (q,v))⟩
+def copyPair (Q : Type) : core.clone.Clone Q := { clone := ok }
+
+def column (rows : Slice (Vec Raw)) (i : Usize) := rows.val[i.val]?.toList
+
+structure Selected (xs : Vec Usize) (qs : Slice Q) (rows : Slice (Vec Raw))
+    (y : Vec Usize × Vec (Vec Q) × Vec (Vec (Vec Raw))) : Prop where
+  reps : y.1 = xs
+  points : y.2.1.val.map Subtype.val = [qs.val]
+  replies : y.2.2.val.map Subtype.val = xs.val.map (column rows)
+  valid : ∀ i ∈ xs.val, i.val < rows.val.length
+theorem selection_loop (j : Nat)
+    (le : j ≤ xs.val.length)
+    (valid : ∀ i ∈ xs.val.take j, i.val < rows.val.length)
+    (one : ∀ u, first = some u → u.val = qs.val)
+    (prev : vs.val.map Subtype.val = (xs.val.take j).map (column rows))
+    (h : selected_claims_loop datum (copyPair Q) (identityPcs Q) ⟨xs,j⟩ () xs qs rows first vs =
+      ok (.Ok y)) : Selected xs qs rows y := by
+  induction dist : xs.val.length - j using Nat.strong_induction_on generalizing j first vs with
+  | ind d ih =>
+    rw [selected_claims_loop,loop.eq_1] at h
+    cases e : selected_claims_loop.body datum (copyPair Q) (identityPcs Q) () xs qs rows
+        ⟨xs,j⟩ first vs with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [selected_claims_loop.body,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : j < xs.val.length
+      · have l : j < xs.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨q,copy,e⟩ := advance e
+        have ⟨w,hc,eq⟩ := WP.spec_imp_exists
+          (alloc.slice.Slice.to_vec_spec (copyPair Q) qs (by intros; rfl))
+        have eq' := Result.ok.inj (hc.symm.trans copy)
+        subst w
+        obtain ⟨v,get,e⟩ := advance e
+        obtain ⟨u,cloned,e⟩ := advance e
+        rw [← retained (fun _ => rfl) cloned] at e
+        have hit := indexed get
+        have bounded := (List.getElem?_eq_some_iff.mp hit).choose
+        have hx : q.val = qs.val := by exact congrArg Subtype.val eq'.symm
+        dsimp only [identityPcs,bind_tc_ok,core.result.Result.Insts.CoreOpsTry.branch] at e
+        cases first with
+        | none | some =>
+          simp only [core.option.Option.is_none,bind_tc_ok] at e
+          obtain ⟨col,pack,e⟩ := advance e
+          cases pack
+          obtain ⟨answer,push,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          refine ih (xs.val.length - (j+1)) (by omega) (j+1) (by omega) ?_ ?_ ?_ h rfl
+          · rw [List.take_add_one,List.getElem?_eq_getElem lt]
+            intro i hi
+            rcases List.mem_append.mp hi with h'|h'
+            · exact valid i h'
+            rw [List.mem_singleton.mp h']
+            exact bounded
+          · intro v' h'
+            cases h'
+            first | exact hx | exact one _ rfl
+          · erw [List.take_add_one,List.getElem?_eq_getElem lt,pushed push,
+              List.map_append,List.map_append,prev]
+            congr 1
+            change [[v]] = [rows.val[xs[j].val]?.toList]
+            exact congrArg (fun o : Option (Vec Raw) => [o.toList]) hit.symm
+      · have l : ¬ j < xs.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        dsimp only at e
+        cases first with
+        | none => cases e;cases h
+        | some q =>
+          cases e
+          cases h
+          rw [show j = xs.val.length by omega,List.take_length] at prev valid
+          exact ⟨rfl,congrArg (fun z => [z]) (one q rfl),prev,valid⟩
+theorem claimed (h : selected_claims datum (copyPair Q) (identityPcs Q) () xs qs rows =
+      ok (.Ok y)) : Selected xs qs rows y :=
+  selection_loop (first := none) (vs := Vec.with_capacity _ xs.len) 0 (Nat.zero_le _)
+    (by simp) (by simp) rfl h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {O P : Type} {src : Slice (Oracle O P)} {xs : Slice Usize}
+    {a b : Slice Raw} {i j : Usize} {root : O} {k : Nat}
+
+def compares (O : Type) [DecidableEq O] : core.cmp.PartialEq O O :=
+  {eq := fun x y => ok (decide (x = y))}
+
+theorem values_agree
+    (le : i.val ≤ k) (lt : k < a.val.length)
+    (h : consistent_source_loop datum a b i = ok true) :
+    a.val[k]?.map baseValue = b.val[k]?.map baseValue := by
+  induction dist : k - i.val using Nat.strong_induction_on generalizing i with
+  | ind d ih =>
+    rw [consistent_source_loop,loop.eq_1] at h
+    cases e : consistent_source_loop.body datum a b i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [consistent_source_loop.body] at e
+      split at e
+      · obtain ⟨v,hv,e⟩ := advance e
+        obtain ⟨u,hu,e⟩ := advance e
+        obtain ⟨ne,eq,e⟩ := advance e
+        split at e
+        · cases e; cases h
+        next same =>
+          by_cases hit : i.val = k
+          · rw [Bool.not_eq_true] at same
+            rw [same] at eq
+            rw [← hit,indexed hv,indexed hu]
+            exact congrArg some (canonical_eq eq)
+          obtain ⟨r,step,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have := increment step
+          exact ih (k - r.val) (by omega) (by omega) h rfl
+      next no =>
+        change ¬ i.val < a.val.length at no
+        omega
+
+theorem consistent (h : consistent_source datum a b = ok true) :
+    a.val.map baseValue = b.val.map baseValue := by
+  dsimp only [consistent_source] at h
+  split at h
+  · cases h
+  next same =>
+    have size : a.val.length = b.val.length :=
+      congrArg UScalar.val (show a.len = b.len from by
+        by_contra ne
+        exact same (bne_iff_ne.mpr ne))
+    apply List.ext_getElem?
+    intro r
+    rw [List.getElem?_map,List.getElem?_map]
+    by_cases hr : r < a.val.length
+    · exact values_agree (by change 0 ≤ r; omega) hr h
+    rw [List.getElem?_eq_none (by omega),List.getElem?_eq_none (by omega)]
+variable [DecidableEq O]
+
+theorem matched_root (n : Nat) (le : n ≤ xs.val.length)
+    (h : source_representative_loop (compares O) ⟨xs,n⟩ src root = ok (some j)) :
+    j ∈ xs.val ∧ (src.val[j.val]?).map (·.commitment) = some root := by
+  induction dist : xs.val.length - n using Nat.strong_induction_on generalizing n with
+  | ind d ih =>
+    rw [source_representative_loop,loop.eq_1] at h
+    cases e : source_representative_loop.body (compares O) src root ⟨xs,n⟩ with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [source_representative_loop.body,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : n < xs.val.length
+      · have l : n < xs.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨v,hv,e⟩ := advance e
+        dsimp only [compares] at e
+        rw [bind_tc_ok] at e
+        split at e
+        next eq =>
+          cases e; cases h
+          refine ⟨List.getElem_mem ..,?_⟩
+          rw [indexed hv]
+          exact congrArg some (of_decide_eq_true eq)
+        cases e
+        exact ih (xs.val.length - (n+1)) (by omega) (n+1) (by omega) h rfl
+      · have l : ¬ n < xs.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        cases e;cases h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open quadratic (advance_some advance_none cursor)
+
+variable {O P : Type} {src : Slice (Oracle O P)}
+    {used : Slice Bool} {rows : Slice (Vec Raw)}
+    {xs out : Vec Usize} {i n : Usize} {bc : Option O}
+
+def rootAt (src : Slice (Oracle O P)) (i : Nat) :=
+  src.val[i]?.map (·.commitment)
+def rowAt (rows : Slice (Vec Raw)) (i : Nat) :=
+  rows.val[i]?.map (fun w => w.val.map baseValue)
+
+def Represents (src : Slice (Oracle O P)) (rows : Slice (Vec Raw))
+    (xs : Vec Usize) (k : Nat) :=
+  ∃ j ∈ xs.val, rootAt src j.val = rootAt src k ∧ rowAt rows j.val = rowAt rows k
+
+def Aliases (src : Slice (Oracle O P)) (used : Slice Bool)
+    (rows : Slice (Vec Raw)) (xs : Vec Usize) (limit : Nat) :=
+  ∀ k < limit, used.val[k]? = some true → Represents src rows xs k
+
+theorem Aliases.more {ys : Vec Usize} (before : Aliases src used rows xs i.val)
+    (step : n.val = i.val+1) (retains : xs.val ⊆ ys.val)
+    (sent : used.val[i.val]? = some true → Represents src rows ys i.val) :
+    Aliases src used rows ys n.val := by
+  intro k bound hit
+  by_cases here : k = i.val
+  · exact here ▸ sent (here ▸ hit)
+  obtain ⟨j,mem,h⟩ := before k (by omega) hit
+  exact ⟨j,retains mem,h⟩
+
+variable [DecidableEq O]
+
+theorem Aliases.repeated (before : Aliases src used rows xs i.val)
+    (step : n.val = i.val+1) (hit : i.val < src.val.length)
+    {j : Usize} {a b : Vec Raw}
+    (seen : source_representative (shared O) (compares O) src xs.deref
+      src.val[i.val].commitment = ok (some j))
+    (old : rows.index_usize j = ok a) (new : rows.index_usize i = ok b)
+    (agree : consistent_source datum a.deref b.deref = ok true) :
+    Aliases src used rows xs n.val := by
+  obtain ⟨mem,eq⟩ := matched_root (xs := xs.deref) 0 (by omega) seen
+  apply before.more step (by exact fun _ h => h)
+  intro _
+  refine ⟨j,mem,?_,?_⟩
+  · unfold rootAt
+    rw [List.getElem?_eq_getElem hit]
+    exact eq
+  · unfold rowAt
+    rw [indexed old,indexed new]
+    exact congrArg some (consistent agree)
+theorem checked_aliases_loop (ctx : P → O)
+    (le : i.val ≤ src.val.length) (before : Aliases src used rows xs i.val)
+    (h : unique_used_sources_loop datum (shared O) (compares O) (contexts ctx)
+      (cursor src i) src used rows xs bc = ok (.Ok out)) :
+    Aliases src used rows out src.val.length := by
+  induction dist : src.val.length - i.val using Nat.strong_induction_on generalizing i xs bc with
+  | ind d ih =>
+    rw [unique_used_sources_loop,loop.eq_1] at h
+    cases e : unique_used_sources_loop.body datum (shared O) (compares O)
+        (contexts ctx) src used rows (cursor src i) xs bc with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      unfold unique_used_sources_loop.body at e
+      by_cases lt : i.val < src.val.length
+      · obtain ⟨n,step,pick⟩ := advance_some src i lt
+        unfold quadratic.advanceSlice at pick
+        rw [pick,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨b,read,e⟩ := advance e
+        cases b
+        · cases e
+          refine ih (src.val.length-n.val) (by omega) (i := n) (by omega) (before.more step (by exact fun _ h => h) ?_) h rfl
+          intro ne
+          cases (indexed read).symm.trans ne
+        dsimp only [contexts] at e
+        simp only [bind_tc_ok,core.result.Result.Insts.CoreOpsTry.branch] at e
+        cases bc with
+        | none | some =>
+          dsimp only at e
+          try
+            obtain ⟨b,_,e⟩ := advance e
+            split at e
+            · cases e; cases h
+          obtain ⟨found,seen,e⟩ := advance e
+          cases found with
+          | none =>
+            obtain ⟨ys,added,e⟩ := advance e
+            rw [← Result.ok.inj e] at h
+            refine ih (src.val.length-n.val) (by omega) (i := n) (xs := ys) (by omega)
+              (before.more step ?_ ?_) h rfl
+            · rw [pushed added]; exact List.subset_append_left ..
+            · intro _
+              exact ⟨i,by rw [pushed added];simp,rfl,rfl⟩
+          | some j =>
+            obtain ⟨a,old,e⟩ := advance e
+            obtain ⟨v,new,e⟩ := advance e
+            obtain ⟨ok',agree,e⟩ := advance e
+            cases ok'
+            · cases e; cases h
+            rw [← Result.ok.inj e] at h
+            exact ih (src.val.length-n.val) (by omega) (i := n) (by omega)
+              (before.repeated step lt seen old new agree) h rfl
+      · have no := advance_none src i lt
+        unfold quadratic.advanceSlice at no
+        rw [no,bind_tc_ok] at e
+        dsimp only at e
+        split at e
+        · cases e; cases h
+        cases e; cases h
+        rwa [show i.val = src.val.length by omega] at before
+
+theorem checked_aliases (ctx : P → O)
+    (h : unique_used_sources datum (shared O) (compares O) (contexts ctx)
+      src used rows = ok (.Ok out)) :
+    Aliases src used rows out src.val.length :=
+  checked_aliases_loop (xs := Vec.new _) (bc := none) (i := 0#usize)
+    ctx (Nat.zero_le _) (by intro k lt;exact False.elim (Nat.not_lt_zero _ lt)) h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open quadratic (advance_some advance_none cursor)
+
+variable {A : Type} {slots : Slice A} {used out : Vec Bool} {i : Usize}
+    {rs : Slice (Request Raw)} {fs : Forms}
+
+def Marked (used out : Vec Bool) (keys : List Nat) :=
+  ∀ k, used.val[k]? = some true ∨ k ∈ keys → out.val[k]? = some true
+
+def markStep (slot : A → Usize) (it : core.slice.iter.Iter A) (used : Vec Bool) :
+    Result (ControlFlow (core.slice.iter.Iter A × Vec Bool) (Vec Bool)) := do
+  let (o,next) ← core.slice.iter.IteratorSliceIter.next it
+  match o with
+  | none => ok (done used)
+  | some v =>
+    let (_,back) ← alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Bool) used (slot v)
+    ok (cont (next,back true))
+
+def markLoop (slot : A → Usize) (it : core.slice.iter.Iter A) (used : Vec Bool) :=
+  loop (fun (iter1,used1) => markStep slot iter1 used1) (it,used)
+
+theorem marked (slot : A → Usize) (n : Nat) (le : n ≤ slots.val.length)
+    (h : markLoop slot ⟨slots,n⟩ used = ok out) :
+    Marked used out ((slots.val.drop n).map (fun a => (slot a).val)) := by
+  induction dist : slots.val.length - n using Nat.strong_induction_on generalizing n used with
+  | ind d ih =>
+    rw [markLoop,loop.eq_1] at h
+    cases e : markStep slot ⟨slots,n⟩ used with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [markStep,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : n < slots.val.length
+      · have l : n < slots.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨⟨_,back⟩,update,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have pass := ih (slots.val.length-(n+1)) (by omega) (n+1) (by omega)
+          (used := back true) h rfl
+        obtain ⟨old,eq⟩ := packing.update update
+        have lim := (List.getElem?_eq_some_iff.mp old).choose
+        intro k key
+        apply pass
+        rw [eq,List.getElem?_set]
+        by_cases same : (slot slots[n]).val = k
+        · rw [ite_eq_left same,ite_eq_left lim]; exact Or.inl rfl
+        rw [List.drop_eq_getElem_cons lt,List.map_cons,List.mem_cons] at key
+        rw [ite_eq_right same]
+        exact key.imp_right (fun x => x.resolve_left (Ne.symm same))
+      · have l : ¬ n < slots.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        cases e;cases h
+        rw [List.drop_eq_nil_of_le (by omega : slots.val.length ≤ n)]
+        intro k hit
+        simpa using hit
+theorem markers0 : @used_slots_loop0_loop0 = markLoop _root_.id := by
+  funext it xs
+  unfold used_slots_loop0_loop0 markLoop
+  congr 1
+  funext ⟨idx,flags⟩
+  dsimp only [used_slots_loop0_loop0.body,markStep]
+  cases core.slice.iter.IteratorSliceIter.next idx with
+  | fail | div => rfl
+  | ok result =>
+    rcases result with ⟨_|v,k⟩ <;> rfl
+
+theorem markers1 : @used_slots_loop0_loop1 = markLoop _root_.id := by
+  funext it xs
+  unfold used_slots_loop0_loop1 markLoop
+  congr 1
+  funext ⟨idx,flags⟩
+  dsimp only [used_slots_loop0_loop1.body,markStep]
+  cases core.slice.iter.IteratorSliceIter.next idx with
+  | fail | div => rfl
+  | ok result =>
+    rcases result with ⟨_|v,k⟩ <;> rfl
+
+theorem markers2 : @used_slots_loop0_loop2 Raw = markLoop Prod.snd := by
+  funext it xs
+  unfold used_slots_loop0_loop2 markLoop
+  congr 1
+  funext ⟨idx,flags⟩
+  dsimp only [used_slots_loop0_loop2.body,markStep]
+  cases core.slice.iter.IteratorSliceIter.next idx with
+  | fail | div => rfl
+  | ok result =>
+    rcases result with ⟨_|⟨u,v⟩,k⟩ <;> rfl
+def slotsOf (q : Request Raw) (f : Option (VirtualLinear Raw)) :=
+  match f with
+  | none => q.source_slots.val.map UScalar.val
+  | some v => v.terms.val.map (fun x : Raw × Usize => x.2.val)
+
+theorem used_one {n : Usize} (lt : i.val < rs.val.length) (step : n.val = i.val+1)
+    {res} (h : used_slots_loop0.body fs (cursor rs i) used = ok res) :
+    ∃ v, res = cont (cursor rs n,v) ∧
+      Marked used v (slotsOf rs.val[i.val] (fs.val[i.val]?.getD none)) := by
+  obtain ⟨n',succ,hit⟩ := advance_some rs i lt
+  have eq : n' = n := UScalar.eq_of_val_eq (succ.trans step.symm)
+  subst n'
+  unfold used_slots_loop0.body at h
+  unfold quadratic.advanceSlice at hit
+  rw [hit,bind_tc_ok] at h
+  dsimp only at h
+  obtain ⟨f,read,h⟩ := advance h
+  have key : fs.val[i.val]? = f := by exact Result.ok.inj read
+  rw [key]
+  rcases f with _|(_|form)
+  all_goals
+    obtain ⟨s,access,h⟩ := advance h
+    cases access
+    obtain ⟨it,pick,h⟩ := advance h
+    cases pick
+    obtain ⟨v,pass,h⟩ := advance h
+    refine ⟨v,(Result.ok.inj h).symm,?_⟩
+  · rw [markers0] at pass
+    exact marked _root_.id (slots := rs.val[i.val].source_slots.deref) 0 (by omega) pass
+  · rw [markers1] at pass
+    exact marked _root_.id (slots := rs.val[i.val].source_slots.deref) 0 (by omega) pass
+  · rw [markers2] at pass
+    exact marked Prod.snd (slots := form.terms.deref) 0 (by omega) pass
+def Reference (rs : Slice (Request Raw)) (fs : Forms) (start k : Nat) :=
+  ∃ j q, start ≤ j ∧ rs.val[j]? = some q ∧ k ∈ slotsOf q (fs.val[j]?.getD none)
+
+theorem used_loop (k : Nat) (le : i.val ≤ rs.val.length)
+    (key : used.val[k]? = some true ∨ Reference rs fs i.val k)
+    (h : used_slots_loop0 (cursor rs i) fs used = ok out) :
+    out.val[k]? = some true := by
+  induction dist : rs.val.length - i.val using Nat.strong_induction_on generalizing i used with
+  | ind d ih =>
+    rw [used_slots_loop0,loop.eq_1] at h
+    cases e : used_slots_loop0.body fs (cursor rs i) used with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      by_cases lt : i.val < rs.val.length
+      · obtain ⟨n,step,_⟩ := advance_some rs i lt
+        obtain ⟨u,rfl,pass⟩ := used_one lt step e
+        refine ih (rs.val.length-n.val) (by omega) (i := n) (used := u) (by omega) ?_ h rfl
+        rcases key with hit|⟨j,q,ge,hit,mem⟩
+        · exact .inl (pass k (.inl hit))
+        by_cases same : i.val = j
+        · subst j
+          rw [List.getElem?_eq_getElem lt] at hit
+          cases hit
+          exact .inl (pass k (.inr mem))
+        exact .inr ⟨j,q,by omega,hit,mem⟩
+      · unfold used_slots_loop0.body at e
+        have no := advance_none rs i lt
+        unfold quadratic.advanceSlice at no
+        rw [no,bind_tc_ok] at e
+        cases e; cases h
+        rcases key with h|⟨j,q,ge,hit,_⟩
+        · exact h
+        have := (List.getElem?_eq_some_iff.mp hit).choose
+        omega
+
+theorem referred {k : Nat} (key : Reference rs fs 0 k)
+    (h : used_slots datum i rs fs = ok out) :
+    out.val[k]? = some true := by
+  unfold used_slots at h
+  obtain ⟨used,_,h⟩ := advance h
+  exact used_loop (rs := rs) (i := 0#usize) (used := used) k (Nat.zero_le _) (.inr key) h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open HayateLookupTables (Table lo hi guard)
+abbrev Cells := Vec (Vec Raw)
+
+def little (n : Nat) := HayateLookupTables.raw n
+
+def preset : Preset Raw where
+  PrimeFieldInst := raw
+  DatumInst := datum
+  word v := ok (.Ok (little v.val))
+  one := ok (little 1)
+  neg_one := ok HayateLookupRequests.neg
+  copy_config := ok
+
+def contents (t : Table) := List.ofFn fun i => List.ofFn (t.words i)
+
+variable {t : Table} {i start size : Usize} {v dest : Cells}
+
+theorem entries (t : Table) : (contents t).length = t.entries := List.length_ofFn
+
+theorem push_row {r : Vec Raw} {v' : Cells}
+    (push : v.push r = ok v')
+    (prev : v.val.map Subtype.val = (contents t).take i.val)
+    (lt : i.val < t.entries)
+    (curr : r.val = List.ofFn (t.words ⟨i.val,lt⟩)) :
+    v'.val.map Subtype.val = (contents t).take (i.val+1) := by
+  erw [pushed push,List.map_append,prev,List.take_add_one]
+  have atRow : (contents t)[i.val]? = some r.val := by
+    rw [contents,List.getElem?_ofFn,dite_eq_left lt,curr]
+  rw [atRow]
+  rfl
+
+theorem completed (prev : v.val.map Subtype.val = (contents t).take i.val)
+    (lt : t.entries ≤ i.val) : v.val.map Subtype.val = contents t := by
+  rwa [List.take_of_length_le (by rw [entries]; exact lt)] at prev
+theorem lower_rows (le : i.val ≤ 256)
+    (prev : v.val.map Subtype.val = (contents lo).take i.val)
+    (h : lower_loop preset v i = ok (.Ok dest)) :
+    dest.val.map Subtype.val = contents lo := by
+  induction dist : 256 - i.val using Nat.strong_induction_on generalizing i v with
+  | ind d ih =>
+    rw [lower_loop,loop.eq_1] at h
+    cases e : lower_loop.body preset v i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [lower_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < 256 at lt
+        obtain ⟨_,x,e⟩ := advance e
+        cases x
+        obtain ⟨_,y,e⟩ := advance e
+        cases y
+        obtain ⟨_,z,e⟩ := advance e
+        cases z
+        obtain ⟨_,a,e⟩ := advance e
+        cases a
+        obtain ⟨r,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        refine ih (256-j.val) (by omega) (by omega) ?_ h rfl
+        rw [step]
+        apply push_row push prev (show i.val < 257 by omega)
+        simp only [lo,lt,↓reduceIte]
+        rfl
+      next stop =>
+        change ¬ i.val < 256 at stop
+        obtain ⟨_,x,e⟩ := advance e
+        cases x
+        obtain ⟨_,y,e⟩ := advance e
+        cases y
+        obtain ⟨_,a,e⟩ := advance e
+        cases a
+        obtain ⟨r,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        cases h
+        have last := push_row push prev (show i.val < 257 by omega) (by
+          simp only [lo,ite_eq_right stop]; rfl)
+        rwa [List.take_of_length_le (by rw [entries]; change 257 ≤ i.val + 1;omega)] at last
+
+theorem lower_table (h : lower preset = ok (.Ok dest)) :
+    dest.val.map Subtype.val = contents lo :=
+  lower_rows (i := 0#usize) (v := Vec.with_capacity _ 257#usize)
+    (Nat.zero_le _) (by rw [show (0#usize).val = 0 by rfl,List.take_zero]; rfl) h
+theorem singleton_rows
+    (spec : ∀ j : Fin t.entries, List.ofFn (t.words j) = [little (start.val+j.val)])
+    (size' : size.val = t.entries) (le : i.val ≤ t.entries)
+    (prev : v.val.map Subtype.val = (contents t).take i.val)
+    (h : singletons_loop preset start size v i = ok (.Ok dest)) :
+    dest.val.map Subtype.val = contents t := by
+  induction dist : t.entries - i.val using Nat.strong_induction_on generalizing i v with
+  | ind d ih =>
+    rw [singletons_loop,loop.eq_1] at h
+    cases e : singletons_loop.body preset start size v i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [singletons_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < size.val at lt
+        obtain ⟨next,sum,e⟩ := advance e
+        obtain ⟨_,x,e⟩ := advance e
+        cases x
+        obtain ⟨_,y,e⟩ := advance e
+        cases y
+        obtain ⟨_,a,e⟩ := advance e
+        cases a
+        obtain ⟨r,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        refine ih (t.entries-j.val) (by omega) (by omega) ?_ h rfl
+        rw [step]
+        apply push_row push prev (by omega)
+        rw [spec]
+        change [little next.val] = [little (start.val + i.val)]
+        rw [added sum]
+      next stop =>
+        change ¬ i.val < size.val at stop
+        cases e
+        cases h
+        exact completed prev (by omega)
+
+theorem upper_table (h : singletons preset 0#usize 256#usize = ok (.Ok dest)) :
+    dest.val.map Subtype.val = contents hi :=
+  singleton_rows (start := 0#usize) (size := 256#usize) (i := 0#usize)
+    (v := Vec.with_capacity _ 256#usize)
+    (fun j => by rw [show (0#usize).val = 0 by rfl,zero_add]; rfl) rfl
+    (Nat.zero_le _) rfl h
+
+theorem guard_table (h : singletons preset 1#usize 1021#usize = ok (.Ok dest)) :
+    dest.val.map Subtype.val = contents guard :=
+  singleton_rows (start := 1#usize) (size := 1021#usize) (i := 0#usize)
+    (v := Vec.with_capacity _ 1021#usize)
+    (fun j => by rw [Nat.add_comm (1#usize).val j.val];rfl) rfl (Nat.zero_le _) rfl h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open HayateLookupTables (Table lo hi guard)
+def ConfigAt (c : Config Raw) (len : Usize) (t : Table) :=
+  c.logical_len = len ∧ c.repetitions = 1#usize ∧ c.table.val.map Subtype.val = contents t
+
+def expression (f : VirtualLinear Raw) : Raw × List (Raw × Nat) :=
+  (f.«constant»,f.terms.val.map fun p => (p.1,p.2.val))
+
+def formula {d : Nat} (f : Affine d) : Raw × List (Raw × Nat) :=
+  (f.constant,f.terms.map fun p => (p.1,p.2.val))
+
+structure Aligned {d : Nat} (len : Usize) (q : Request Raw)
+    (f : Option (VirtualLinear Raw)) (spec : Spec d) : Prop where
+  config : ConfigAt q.config len spec.table
+  slots : q.source_slots.val.map UScalar.val = List.ofFn fun i => (spec.slots i).val
+  linear : f.map expression = spec.linear.map formula
+variable {i len : Usize} {a b c : Config Raw}
+  {q : Request Raw} {f : Option (VirtualLinear Raw)}
+
+theorem assignment {cs : Slice (Config Raw)} (sources : cs.val = [a,b,c])
+    (low : ConfigAt a len lo) (high : ConfigAt b len hi) (z : ConfigAt c len guard)
+    (size : i.val < 18)
+    (run : route preset i cs (little 1020) HayateLookupRequests.neg = ok (q,f)) :
+    Aligned len q f (HayateLookupRequests.main ⟨i.val,size⟩) := by
+  unfold route at run
+  obtain ⟨half,div,run⟩ := advance run
+  obtain ⟨digit,rem,run⟩ := advance run
+  obtain ⟨off,mul,run⟩ := advance run
+  obtain ⟨flag,add,run⟩ := advance run
+  obtain ⟨_,h,hv⟩ := UScalar.div_spec i (y := 9#usize) (by decide)
+  rw [Result.ok.inj (h.symm.trans div)] at hv
+  obtain ⟨_,r,rv⟩ := WP.spec_imp_exists (UScalar.rem_spec i (y := 9#usize) (by decide))
+  rw [Result.ok.inj (r.symm.trans rem)] at rv
+  have off' : off.val = 8 * (i.val / 9) := by rw [mult mul,hv,Nat.mul_comm];rfl
+  have flag' : flag.val = 16 + i.val / 9 := by rw [added add,hv];rfl
+  change digit.val = i.val % 9 at rv
+  simp only [HayateLookupRequests.main,HayateLookupRequests.byHalf]
+  split at run
+  next lt =>
+    change digit.val < 4 at lt
+    rw [dite_eq_left (show i.val % 9 < 4 by omega)]
+    obtain ⟨row,pick,run⟩ := advance run
+    have at0 := indexed pick
+    rw [sources] at at0
+    have ar : a = row := Option.some.inj at0
+    subst row
+    obtain ⟨_,copy,run⟩ := advance run
+    cases copy
+    obtain ⟨idx,sum,run⟩ := advance run
+    obtain ⟨_,read,run⟩ := advance run
+    cases read
+    cases run
+    refine ⟨low,?_,rfl⟩
+    change [idx.val,flag.val] = [8*(i.val/9) + i.val%9,16+i.val/9]
+    rw [added sum,off',rv,flag']
+  next ge =>
+    change ¬ digit.val < 4 at ge
+    rw [dite_eq_right (show ¬ i.val % 9 < 4 by omega)]
+    split at run
+    next lt =>
+      change digit.val < 8 at lt
+      rw [dite_eq_left (show i.val % 9 < 8 by omega)]
+      obtain ⟨row,pick,run⟩ := advance run
+      have at1 := indexed pick
+      rw [sources] at at1
+      have ar : b = row := Option.some.inj at1
+      subst row
+      obtain ⟨_,copy,run⟩ := advance run
+      cases copy
+      obtain ⟨idx,sum,run⟩ := advance run
+      obtain ⟨_,read,run⟩ := advance run
+      cases read
+      cases run
+      refine ⟨high,?_,rfl⟩
+      change [idx.val] = [8*(i.val/9) + i.val%9]
+      rw [added sum,off',rv]
+    next ge' =>
+      change ¬ digit.val < 8 at ge'
+      rw [dite_eq_right (show ¬ i.val % 9 < 8 by omega)]
+      obtain ⟨row,pick,run⟩ := advance run
+      have at2 := indexed pick
+      rw [sources] at at2
+      have ar : c = row := Option.some.inj at2
+      subst row
+      obtain ⟨_,copy,run⟩ := advance run
+      cases copy
+      obtain ⟨_,read,run⟩ := advance run
+      cases read
+      obtain ⟨j4,e4,run⟩ := advance run
+      obtain ⟨j5,e5,run⟩ := advance run
+      obtain ⟨j6,e6,run⟩ := advance run
+      obtain ⟨j7,e7,run⟩ := advance run
+      obtain ⟨_,one,run⟩ := advance run
+      cases one
+      obtain ⟨_,read,run⟩ := advance run
+      cases read
+      cases run
+      refine ⟨z,?_,?_⟩
+      · change [flag.val] = [16+i.val/9]
+        rw [flag']
+      · dsimp only [Option.map,expression,Array.to_slice,alloc.slice.Slice.into_vec,
+          Array.make,List.map]
+        rw [added e4,added e5,added e6,added e7,off',flag']
+        rfl
+abbrev Requests := Vec (Request Raw)
+abbrev LinearTerms := List (Option (VirtualLinear Raw))
+
+variable {d n : Nat} {spec : Fin n → Spec d}
+  {rs rs' : Requests} {fs fs' : LinearTerms}
+
+structure Listed (len : Usize) (spec : Fin n → Spec d) (k : Nat)
+    (rs : Requests) (fs : LinearTerms) : Prop where
+  count : rs.val.length = k
+  forms : fs.length = k
+  aligned : ∀ j : Fin n, j.val < k → ∃ q f, rs.val[j.val]? = some q ∧
+    fs[j.val]? = some f ∧ Aligned len q f (spec j)
+
+theorem Listed.push (prev : Listed len spec i.val rs fs)
+    (lt : i.val < n) (current : Aligned len q f (spec ⟨i.val,lt⟩))
+    (more : rs.push q = ok rs') (terms : fs' = fs ++ [f]) :
+    Listed len spec (i.val+1) rs' fs' := by
+  subst fs'
+  refine ⟨by erw [pushed more,List.length_append,prev.count];rfl,
+    by rw [List.length_append,prev.forms];rfl,?_⟩
+  intro j hj
+  erw [pushed more]
+  by_cases eq : j.val = i.val
+  · rw [show j = ⟨i.val,lt⟩ by exact Fin.ext eq]
+    refine ⟨q,f,?_,?_,current⟩
+    · rw [List.getElem?_append_right (by rw [prev.count]),prev.count,Nat.sub_self]; rfl
+    · rw [List.getElem?_append_right (by rw [prev.forms]),prev.forms,Nat.sub_self]; rfl
+  have lt' : j.val < i.val := by omega
+  rw [List.getElem?_append_left (by rw [prev.count]; exact lt'),
+    List.getElem?_append_left (by rw [prev.forms]; exact lt')]
+  exact prev.aligned j lt'
+
+abbrev FormsVec := Vec (Option (VirtualLinear Raw))
+
+theorem rotation_loop {cs : Array (Config Raw) 3#usize} {terms terms' : FormsVec}
+    (sources : cs.val = [a,b,c]) (low : ConfigAt a len lo)
+    (high : ConfigAt b len hi) (z : ConfigAt c len guard)
+    (le : i.val ≤ 18) (prev : Listed len HayateLookupRequests.main i.val rs terms.val)
+    (h : rotation_requests_loop preset cs (little 1020) HayateLookupRequests.neg
+      rs terms i = ok (rs',terms')) :
+    Listed len HayateLookupRequests.main 18 rs' terms'.val := by
+  induction dist : 18 - i.val using Nat.strong_induction_on generalizing i rs terms with
+  | ind d ih =>
+    rw [rotation_requests_loop,loop.eq_1] at h
+    cases e : rotation_requests_loop.body preset cs (little 1020) HayateLookupRequests.neg
+        rs terms i with
+    | fail | div => simp only [e] at h;contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [rotation_requests_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < 18 at lt
+        obtain ⟨_,s,e⟩ := advance e
+        cases s
+        obtain ⟨⟨req,form⟩,row,e⟩ := advance e
+        obtain ⟨_,push,e⟩ := advance e
+        obtain ⟨_,more,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        refine ih (18-j.val) (by omega) (by omega) ?_ h rfl
+        rw [step]
+        exact prev.push lt (assignment (cs := cs.to_slice) sources low high z lt row)
+          push (pushed more)
+      next stop =>
+        change ¬ i.val < 18 at stop
+        cases e
+        cases h
+        rwa [show i.val = 18 by omega] at prev
+theorem rotation_catalog {terms : FormsVec}
+    (h : rotation_requests preset len 1#usize = ok (.Ok (rs,terms))) :
+    Listed len HayateLookupRequests.main 18 rs terms.val := by
+  unfold rotation_requests at h
+  obtain ⟨r,lower',h⟩ := advance h
+  cases r with
+  | Err => cases h
+  | Ok l =>
+    obtain ⟨_,br,h⟩ := advance h
+    cases br
+    dsimp only at h
+    obtain ⟨_,mk,h⟩ := advance h
+    cases mk
+    obtain ⟨_,br,h⟩ := advance h
+    cases br
+    dsimp only at h
+    obtain ⟨r,upper,h⟩ := advance h
+    cases r with
+    | Err => cases h
+    | Ok u =>
+      obtain ⟨_,br,h⟩ := advance h
+      cases br
+      dsimp only at h
+      obtain ⟨_,mk,h⟩ := advance h
+      cases mk
+      obtain ⟨_,br,h⟩ := advance h
+      cases br
+      dsimp only at h
+      obtain ⟨r,guarded,h⟩ := advance h
+      cases r with
+      | Err => cases h
+      | Ok g =>
+        obtain ⟨_,br,h⟩ := advance h
+        cases br
+        dsimp only at h
+        obtain ⟨_,mk,h⟩ := advance h
+        cases mk
+        obtain ⟨_,br,h⟩ := advance h
+        cases br
+        dsimp only at h
+        obtain ⟨_,constantValue,h⟩ := advance h
+        cases constantValue
+        obtain ⟨_,br,h⟩ := advance h
+        cases br
+        dsimp only at h
+        obtain ⟨_,neg,h⟩ := advance h
+        cases neg
+        obtain ⟨⟨_,_⟩,run,h⟩ := advance h
+        cases h
+        exact rotation_loop (a := ⟨len,l,1#usize⟩) (b := ⟨len,u,1#usize⟩) (c := ⟨len,g,1#usize⟩)
+          rfl ⟨rfl,rfl,lower_table lower'⟩ ⟨rfl,rfl,upper_table upper⟩
+          ⟨rfl,rfl,guard_table guarded⟩ (Nat.zero_le _) ⟨rfl,rfl,by intro j lt; contradiction⟩ run
+theorem signed_unit :
+    wiring.Concrete.goldNeg.neg 1#u64 = ok 18446744069414584320#u64 ∧
+    wiring.Concrete.raw 18446744069414584320#u64 = HayateLookupRequests.neg := by
+  refine ⟨?_,rfl⟩
+  change wiring.Goldilocks.Insts.CoreOpsArithNegGoldilocks.neg 1#u64 = _
+  unfold wiring.Goldilocks.Insts.CoreOpsArithNegGoldilocks.neg
+    wiring.U64.Insts.WiringNegReduceGoldilocksModulusU64.neg_reduce wiring.to_canonical_u64
+    wiring.modulus.goldilocks.P
+  rfl
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open HayateLookupTables (Table first middle last)
+open HayateRadix (p outgoing)
+open RadixCanonicity (modulusDigit)
+
+variable {row bound size : Usize} {rows rows' : Cells} {v : Vec Raw} {j : Nat}
+
+theorem carry_bit (value bound : Usize) :
+    (core.convert.num.FromUsizeBool.from (decide (value > bound))).val =
+      if bound.val < value.val then 1 else 0 := by
+  unfold core.convert.num.FromUsizeBool.from
+  simp only [decide_eq_true_eq]
+  split
+  next gt => rw [ite_eq_left (show bound.val < value.val from gt)];rfl
+  next le => rw [ite_eq_right (show ¬ bound.val < value.val from le)];rfl
+
+theorem first_row (part : bound.val = modulusDigit p 32 0)
+    (h : digit_row preset true false bound row = ok (.Ok v)) :
+    v.val = [little row.val,little (outgoing 0 row.val 0)] := by
+  unfold digit_row at h
+  rw [ite_eq_left rfl] at h
+  obtain ⟨_,w,h⟩ := advance h
+  cases w
+  obtain ⟨_,br,h⟩ := advance h
+  cases br
+  dsimp only at h
+  obtain ⟨_,k,h⟩ := advance h
+  cases k
+  obtain ⟨_,w,h⟩ := advance h
+  cases w
+  obtain ⟨_,br,h⟩ := advance h
+  cases br
+  dsimp only at h
+  obtain ⟨_,s,h⟩ := advance h
+  cases s
+  cases h
+  dsimp only [alloc.slice.Slice.into_vec,Array.to_slice,Array.make]
+  rw [carry_bit,part]
+  rfl
+
+theorem further_rows {final : Bool} (part : bound.val = modulusDigit p 32 j)
+    (h : digit_row preset false final bound row = ok (.Ok v)) :
+    v.val = if final then [little (row.val/2),little (row.val%2)] else
+      [little (row.val/2),little (row.val%2),little (outgoing j (row.val/2) (row.val%2))] := by
+  unfold digit_row at h
+  rw [ite_eq_right (by decide : ¬false = true)] at h
+  obtain ⟨x,div,h⟩ := advance h
+  obtain ⟨y,rem,h⟩ := advance h
+  obtain ⟨_,e,ex⟩ := UScalar.div_spec row (y := 2#usize) (by decide)
+  rw [Result.ok.inj (e.symm.trans div)] at ex
+  obtain ⟨_,f,ey⟩ := WP.spec_imp_exists (UScalar.rem_spec row (y := 2#usize) (by decide))
+  rw [Result.ok.inj (f.symm.trans rem)] at ey
+  obtain ⟨_,w,h⟩ := advance h
+  cases w
+  obtain ⟨_,br,h⟩ := advance h
+  cases br
+  dsimp only at h
+  obtain ⟨_,w,h⟩ := advance h
+  cases w
+  obtain ⟨_,br,h⟩ := advance h
+  cases br
+  dsimp only at h
+  split at h
+  next t =>
+    obtain ⟨_,s,h⟩ := advance h
+    cases s
+    cases h
+    rw [ite_eq_left t]
+    change [little x.val,little y.val] = _
+    rw [ex,ey]
+    rfl
+  next f =>
+    obtain ⟨z,sum,h⟩ := advance h
+    obtain ⟨_,k,h⟩ := advance h
+    cases k
+    obtain ⟨_,w,h⟩ := advance h
+    cases w
+    obtain ⟨_,br,h⟩ := advance h
+    cases br
+    dsimp only at h
+    obtain ⟨_,s,h⟩ := advance h
+    cases s
+    cases h
+    rw [ite_eq_right f]
+    dsimp only [alloc.slice.Slice.into_vec,Array.to_slice,Array.make]
+    rw [carry_bit,part,added sum,ex,ey]
+    rfl
+theorem transition_rows {initial final : Bool} {t : Table}
+    (spec : ∀ (k : Usize) (entry : Vec Raw) (lt : k.val < t.entries),
+      digit_row preset initial final bound k = ok (.Ok entry) →
+      entry.val = List.ofFn (t.words ⟨k.val,lt⟩))
+    (count : size.val = t.entries) (le : row.val ≤ t.entries)
+    (prev : rows.val.map Subtype.val = (contents t).take row.val)
+    (h : transitions_loop preset initial final bound size rows row = ok (.Ok rows')) :
+    rows'.val.map Subtype.val = contents t := by
+  induction dist : t.entries - row.val using Nat.strong_induction_on generalizing row rows with
+  | ind d ih =>
+    rw [transitions_loop,loop.eq_1] at h
+    cases e : transitions_loop.body preset initial final bound size rows row with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [transitions_loop.body] at e
+      split at e
+      next lt =>
+        change row.val < size.val at lt
+        obtain ⟨r,read,e⟩ := advance e
+        cases r with
+        | Err =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨_,err,e⟩ := advance e
+          cases err
+          cases e
+          cases h
+        | Ok entry =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨_,push,e⟩ := advance e
+          obtain ⟨k,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have step := increment inc
+          refine ih (t.entries-k.val) (by omega) (by omega) ?_ h rfl
+          rw [step]
+          exact push_row push prev (by omega) (spec row entry (by omega) read)
+      next stop =>
+        change ¬ row.val < size.val at stop
+        cases e
+        cases h
+        exact completed prev (by omega)
+theorem table_at (i : Fin 13) (part : bound.val = modulusDigit p 32 i.val)
+    (h : transitions preset (decide (i.val = 0)) (decide (i.val = 12))
+      32#usize bound = ok (.Ok rows)) :
+    rows.val.map Subtype.val = contents (HayateLookupRequests.key i).table := by
+  unfold transitions at h
+  unfold HayateLookupRequests.key
+  by_cases atZero : i.val = 0
+  · rw [atZero] at part h
+    rw [ite_eq_left atZero]
+    exact transition_rows (initial := true) (final := false) (t := first)
+      (bound := bound) (row := 0#usize) (size := 32#usize)
+      (rows := Vec.with_capacity _ 32#usize)
+      (fun _ _ _ run => first_row part run) rfl (Nat.zero_le _) rfl h
+  rw [ite_eq_right atZero]
+  by_cases atEnd : i.val = 12
+  · rw [dite_eq_left atEnd]
+    have at15 : bound.val = 15 := by rw [part,atEnd];rfl
+    rw [atEnd] at h
+    obtain ⟨v,initial,h⟩ := advance h
+    obtain ⟨sz,plus,h⟩ := advance h
+    refine transition_rows (initial := false) (final := true) (t := last)
+      (size := sz) (rows := Vec.with_capacity _ sz) (bound := bound) (row := 0#usize) (fun k item _ run =>
+      further_rows part (final := true) (row := k) (v := item) run) ?_ (Nat.zero_le _) rfl h
+    rw [added plus,mult initial,at15]
+    rfl
+  rw [dite_eq_right atEnd]
+  rw [decide_eq_false atZero,decide_eq_false atEnd] at h
+  obtain ⟨v,initial,h⟩ := advance h
+  refine transition_rows (initial := false) (final := false) (t := middle i.val)
+    (size := v) (rows := Vec.with_capacity _ v) (bound := bound) (row := 0#usize) (fun k item _ run =>
+    further_rows part (final := false) (row := k) (v := item) run) ?_ (Nat.zero_le _) rfl h
+  rw [mult initial]
+  rfl
+theorem key_indices {idx : Usize} {ks : Vec Usize} (lt : idx.val < 13)
+    (h : slot_list idx 13#usize = ok ks) :
+    Slots ks (HayateLookupRequests.key ⟨idx.val,lt⟩) := by
+  unfold slot_list at h
+  unfold HayateLookupRequests.key
+  split at h
+  next eq =>
+    subst idx
+    cases h
+    rfl
+  next nz =>
+    have pos : idx.val ≠ 0 := by
+      intro e
+      apply nz
+      exact UScalar.eq_of_val_eq e
+    rw [ite_eq_right pos]
+    obtain ⟨j,inc,h⟩ := advance h
+    have inc' := increment inc
+    split at h
+    next he =>
+      subst j
+      change 13 = idx.val + 1 at inc'
+      rw [dite_eq_left (show idx.val = 12 by omega)]
+      obtain ⟨r,add,h⟩ := advance h
+      obtain ⟨s,sub,h⟩ := advance h
+      obtain ⟨_,read,h⟩ := advance h
+      cases read
+      cases h
+      change [idx.val,s.val] = [12,24]
+      have sum : r.val = 13 + idx.val := added add
+      have dec : r.val = s.val+1 := subbed sub
+      simp only [show idx.val = 12 by omega,show s.val = 24 by omega]
+    next ne =>
+      have avoid : idx.val ≠ 12 := by
+        intro e
+        apply ne
+        exact UScalar.eq_of_val_eq (show j.val = 13 by omega)
+      rw [dite_eq_right avoid]
+      obtain ⟨r,add,h⟩ := advance h
+      obtain ⟨s,sub,h⟩ := advance h
+      obtain ⟨_,read,h⟩ := advance h
+      cases read
+      cases h
+      change [idx.val,s.val,r.val] = [idx.val,12+idx.val,13+idx.val]
+      have sum : r.val = 13 + idx.val := added add
+      have dec : r.val = s.val+1 := subbed sub
+      rw [sum,show s.val = 12+idx.val by omega]
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open HayateRadix (p)
+open RadixCanonicity (modulusDigit)
+open HayateLookupRequests (key)
+
+variable {top : U128} {i len : Usize} {rs rs' : Requests}
+
+theorem boundary {v : U128} (quotient : top.val = (p-1) / 32^i.val)
+    (h : top % (UScalar.cast .U128 32#usize) = ok v) :
+    (UScalar.cast .Usize v).val = modulusDigit p 32 i.val := by
+  have mod : (UScalar.cast .U128 32#usize).val = 32 := by rw [UScalar.cast_val_eq];rfl
+  obtain ⟨a,code,val⟩ := WP.spec_imp_exists (UScalar.rem_spec top
+    (y := UScalar.cast .U128 32#usize) (by rw [mod];decide))
+  rw [Result.ok.inj (code.symm.trans h),quotient,mod] at val
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt,val]
+  · rfl
+  rw [UScalarTy.Usize_numBits_eq]
+  have small : v.val < 32 := by rw [val];exact Nat.mod_lt _ (by decide)
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] <;> omega
+
+theorem carry_top {v : U128} (quotient : top.val = (p-1) / 32^i.val)
+    (h : top / (UScalar.cast .U128 32#usize) = ok v) :
+    v.val = (p-1) / 32^(i.val+1) := by
+  have mod : (UScalar.cast .U128 32#usize).val = 32 := by rw [UScalar.cast_val_eq];rfl
+  obtain ⟨a,code,val⟩ := UScalar.div_spec top
+    (y := UScalar.cast .U128 32#usize) (by rw [mod];decide)
+  rw [Result.ok.inj (code.symm.trans h),quotient,mod,Nat.div_div_eq_div_mul,← pow_succ] at val
+  exact val
+
+theorem key_linear (j : Fin 13) : (key j).linear = none := by
+  unfold key
+  split
+  · rfl
+  split <;> rfl
+
+theorem switch_loop (le : i.val ≤ 13) (quotient : top.val = (p-1) / 32^i.val)
+    (prev : Listed len key i.val rs (List.replicate i.val none))
+    (h : interior_loop preset 13#usize 32#usize top len 1#usize rs i = ok (.Ok rs')) :
+    Listed len key 13 rs' (List.replicate 13 none) := by
+  induction dist : 13 - i.val using Nat.strong_induction_on generalizing top i rs with
+  | ind d ih =>
+    rw [interior_loop,loop.eq_1] at h
+    cases e : interior_loop.body preset 13#usize 32#usize len 1#usize top rs i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [interior_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < 13 at lt
+        obtain ⟨_,r,e⟩ := advance e
+        cases r
+        obtain ⟨v,rem,e⟩ := advance e
+        obtain ⟨_,k,e⟩ := advance e
+        cases k
+        obtain ⟨idx,inc,e⟩ := advance e
+        have step := increment inc
+        obtain ⟨result,read,e⟩ := advance e
+        cases result with
+        | Err =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨_,err,e⟩ := advance e
+          cases err
+          cases e
+          cases h
+        | Ok cells =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨_,mk,e⟩ := advance e
+          cases mk
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨ks,slots,e⟩ := advance e
+          obtain ⟨_,push,e⟩ := advance e
+          obtain ⟨_,r,e⟩ := advance e
+          cases r
+          obtain ⟨t,div,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          refine ih (13-idx.val) (by omega) (by omega) ?_ ?_ h rfl
+          · rw [step]; exact carry_top quotient div
+          rw [step]
+          refine prev.push (f := none) lt ⟨⟨rfl,rfl,?_⟩,key_indices lt slots,?_⟩ push
+            (List.replicate_succ' ..)
+          · have firstValue : i = 0#usize ↔ i.val = 0 :=
+              ⟨by intro he;subst i;rfl,fun eq => UScalar.eq_of_val_eq eq⟩
+            have lastValue : idx = 13#usize ↔ i.val = 12 := by
+              constructor
+              · intro he
+                subst idx
+                change 13 = i.val+1 at step
+                omega
+              · intro he
+                exact UScalar.eq_of_val_eq (show idx.val = 13 by omega)
+            simp only [firstValue,lastValue] at read
+            exact table_at ⟨i.val,lt⟩ (boundary quotient rem) read
+          · rw [key_linear];rfl
+      next stop =>
+        change ¬ i.val < 13 at stop
+        cases e
+        cases h
+        rwa [show i.val = 13 by omega] at prev
+
+theorem switch_catalog (pass : interior preset 13#usize 32#usize
+    group.goldTop len 1#usize = ok (.Ok rs)) :
+    Listed len key 13 rs (List.replicate 13 none) :=
+  switch_loop (top := group.goldTop) (rs := Vec.with_capacity _ 13#usize) (i := 0#usize)
+    (Nat.zero_le _) rfl ⟨rfl,rfl,by intro j lt;contradiction⟩ pass
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+def subtract : core.ops.arith.Sub Sextic Sextic Sextic := ⟨wide.apply2 wide.minus⟩
+
+structure Partition (a b : Nat) (xs ys zs : List Sextic) : Prop where
+  scalar : ys = xs.take a ++ xs.drop (a+b)
+  gates : zs = (xs.drop a).take b
+
+variable {a b : Nat} {xs ys zs : List Sextic} {x : Sextic}
+
+theorem Partition.left (h : Partition a b xs ys zs) (early : xs.length < a) :
+    Partition a b (xs ++ [x]) (ys ++ [x]) zs := by
+  have l : (xs ++ [x]).length ≤ a := by simp only [List.length_append,List.length_singleton];omega
+  constructor
+  · rw [h.scalar,List.take_of_length_le early.le,List.drop_eq_nil_of_le (by omega),
+      List.take_of_length_le l,List.drop_eq_nil_of_le (by omega),List.append_nil,List.append_nil]
+  · rw [h.gates,List.drop_eq_nil_of_le early.le,List.drop_eq_nil_of_le l]
+
+theorem Partition.right (h : Partition a b xs ys zs) (late : a+b ≤ xs.length) :
+    Partition a b (xs ++ [x]) (ys ++ [x]) zs := by
+  constructor
+  · rw [h.scalar,List.take_append_of_le_length (by omega),
+      List.drop_append_of_le_length late,List.append_assoc]
+  · rw [h.gates,List.drop_append_of_le_length (by omega),
+      List.take_append_of_le_length (by rw [List.length_drop]; omega)]
+
+theorem Partition.gate (h : Partition a b xs ys zs) (mid : a ≤ xs.length)
+    (before : xs.length < a+b) :
+    Partition a b (xs ++ [x]) ys (zs ++ [x]) := by
+  have l : (xs ++ [x]).length ≤ a+b := by simp only [List.length_append,List.length_singleton];omega
+  constructor
+  · rw [h.scalar,List.take_append_of_le_length mid,
+      List.drop_eq_nil_of_le before.le,List.drop_eq_nil_of_le l]
+  · rw [h.gates,List.take_of_length_le (by rw [List.length_drop]; omega),
+      List.take_of_length_le (by rw [List.length_drop];omega),List.drop_append_of_le_length mid]
+
+variable {i split bits : Usize} {pt : Slice Sextic} {sc gs sc' gs' : Vec Sextic}
+
+theorem splitter (le : i.val ≤ pt.val.length)
+    (prev : Partition split.val bits.val (pt.val.take i.val) sc.val gs.val)
+    (run : split_point_loop pt split bits sc gs i = ok (sc',gs')) :
+    Partition split.val bits.val pt.val sc'.val gs'.val := by
+  induction dist : pt.val.length - i.val using Nat.strong_induction_on generalizing i sc gs with
+  | ind d ih =>
+    rw [split_point_loop,loop.eq_1] at run
+    cases e : split_point_loop.body pt split bits sc gs i with
+    | fail | div => simp only [e] at run; contradiction
+    | ok result =>
+      simp only [e] at run
+      dsimp only [split_point_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < pt.val.length at lt
+        have count : (pt.val.take i.val).length = i.val := by
+          rw [List.length_take,min_eq_left le]
+        split at e
+        next early =>
+          change i.val < split.val at early
+          obtain ⟨v,get,e⟩ := advance e
+          obtain ⟨_,push,e⟩ := advance e
+          obtain ⟨_,pair,e⟩ := advance e
+          cases pair
+          dsimp only at e
+          obtain ⟨j,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at run
+          have step := increment inc
+          refine ih (pt.val.length-j.val) (by omega) (by omega) ?_ run rfl
+          rw [step,List.take_add_one,indexed get,pushed push]
+          exact prev.left (by omega)
+        next late =>
+          change ¬ i.val < split.val at late
+          obtain ⟨endBit,sum,e⟩ := advance e
+          have endAt := added sum
+          split at e
+          next after =>
+            change endBit.val ≤ i.val at after
+            obtain ⟨v,get,e⟩ := advance e
+            obtain ⟨_,push,e⟩ := advance e
+            obtain ⟨_,pair,e⟩ := advance e
+            cases pair
+            dsimp only at e
+            obtain ⟨j,inc,e⟩ := advance e
+            rw [← Result.ok.inj e] at run
+            have step := increment inc
+            refine ih (pt.val.length-j.val) (by omega) (by omega) ?_ run rfl
+            rw [step,List.take_add_one,indexed get,pushed push]
+            exact prev.right (by omega)
+          next within =>
+            change ¬ endBit.val ≤ i.val at within
+            obtain ⟨v,get,e⟩ := advance e
+            obtain ⟨_,push,e⟩ := advance e
+            obtain ⟨_,pair,e⟩ := advance e
+            cases pair
+            dsimp only at e
+            obtain ⟨j,inc,e⟩ := advance e
+            rw [← Result.ok.inj e] at run
+            have step := increment inc
+            refine ih (pt.val.length-j.val) (by omega) (by omega) ?_ run rfl
+            rw [step,List.take_add_one,indexed get,pushed push]
+            exact prev.gate (by omega) (by omega)
+      next stop =>
+        change ¬ i.val < pt.val.length at stop
+        cases e
+        cases run
+        rwa [show i.val = pt.val.length by omega,List.take_length] at prev
+
+theorem separated (h : split_point field subtract pt split bits = ok (sc,gs)) :
+    let layout : HayateStack.Layout := ⟨split.val,bits.val⟩
+    sc.val.map decode = layout.point (pt.val.map decode) ∧
+    gs.val.map decode = layout.index (pt.val.map decode) := by
+  have a := splitter (i := 0#usize) (pt := pt) (split := split) (bits := bits)
+    (sc := Vec.with_capacity _ pt.len) (gs := Vec.with_capacity _ bits)
+    (Nat.zero_le _) ⟨by simp;rfl,by simp;rfl⟩ h
+  simp only [a.scalar,a.gates,HayateStack.Layout.point,HayateStack.Layout.index,
+    List.map_append,List.map_drop,List.map_take,List.drop_drop,and_self]
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open HayateOpening (weights)
+variable {i idx size : Usize} {gates : Slice Sextic} {acc dst : Sextic}
+  {ws ws' : Vec Sextic}
+
+theorem gate_factor {r f : Sextic} {bit : Usize} (rem : idx % 2#usize = ok bit)
+    (run : (if bit = 0#usize then subtract.sub (base 1) r else ok r) = ok f) :
+    decode f = if idx.val % 2 = 0 then 1 - decode r else decode r := by
+  obtain ⟨_,a,eq⟩ := WP.spec_imp_exists (UScalar.rem_spec idx (y := 2#usize) (by decide))
+  rw [Result.ok.inj (a.symm.trans rem)] at eq
+  change bit.val = idx.val % 2 at eq
+  split at run
+  next zero =>
+    subst bit
+    rw [ite_eq_left (show idx.val % 2 = 0 from eq.symm)]
+    rw [wide.operation (op := wide.minus) (f := (· - ·)) (fun p => wide.subtracted p)
+      (x := base 1) (y := r) run,base_one]
+  next nz =>
+    cases run
+    rw [ite_eq_right (show ¬ idx.val % 2 = 0 by
+      intro h;exact nz (UScalar.eq_of_val_eq (eq.trans h)))]
+
+theorem gate_loop (le : i.val ≤ gates.val.length)
+    (range : idx.val < 2^(gates.val.length - i.val))
+    (h : gate_weight_loop field subtract (base 1) idx gates acc i = ok dst) :
+    decode dst = weights ((gates.val.drop i.val).map decode) idx.val * decode acc := by
+  induction dist : gates.val.length - i.val using Nat.strong_induction_on
+      generalizing idx acc i with
+  | ind d ih =>
+    rw [gate_weight_loop,loop.eq_1] at h
+    cases e : gate_weight_loop.body field subtract (base 1) gates idx acc i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [gate_weight_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < gates.val.length at lt
+        obtain ⟨r,read,e⟩ := advance e
+        obtain ⟨bit,rem,e⟩ := advance e
+        rw [merge] at e
+        obtain ⟨f,factor,e⟩ := advance e
+        obtain ⟨v,prod,e⟩ := advance e
+        obtain ⟨j,div,e⟩ := advance e
+        obtain ⟨k,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        obtain ⟨_,a,quot⟩ := UScalar.div_spec idx (y := 2#usize) (by decide)
+        rw [Result.ok.inj (a.symm.trans div)] at quot
+        change j.val = idx.val / 2 at quot
+        have less : j.val < 2^(gates.val.length - k.val) := by
+          rw [show gates.val.length - i.val = gates.val.length - k.val + 1 by omega,pow_succ]
+            at range
+          omega
+        have atRow := indexed read
+        rw [List.getElem?_eq_getElem lt] at atRow
+        rw [ih (gates.val.length-k.val) (by omega) (by omega) less h rfl,
+          List.drop_eq_getElem_cons lt,Option.some.inj atRow,List.map_cons,weights,
+          mul prod,gate_factor rem factor,quot,step]
+        ring
+      next stop =>
+        change ¬ i.val < gates.val.length at stop
+        cases e
+        cases h
+        rw [show gates.val.length - i.val = 0 by omega,pow_zero] at range
+        rw [List.drop_eq_nil_of_le (by omega),List.map_nil,weights,
+          ite_eq_left (by omega),one_mul]
+
+theorem gate_basis (range : idx.val < 2^gates.val.length)
+    (h : gate_weight field subtract idx gates = ok dst) :
+    decode dst = weights (gates.val.map decode) idx.val := by
+  have out := gate_loop (gates := gates) (idx := idx) (i := 0#usize) (acc := base 1)
+    (Nat.zero_le _) range h
+  rwa [show (0#usize).val = 0 by rfl,List.drop_zero,base_one,mul_one] at out
+def gate_coefficients (gs : Slice Sextic) (n : Nat) :=
+  (List.range n).map (weights (gs.val.map decode))
+
+theorem weight_series (fit : size.val ≤ 2^gates.val.length)
+    (le : i.val ≤ size.val) (prev : ws.val.map decode = gate_coefficients gates i.val)
+    (h : gate_eq_weights_loop field subtract size gates ws i = ok ws') :
+    ws'.val.map decode = gate_coefficients gates size.val := by
+  induction dist : size.val - i.val using Nat.strong_induction_on generalizing i ws with
+  | ind d ih =>
+    rw [gate_eq_weights_loop,loop.eq_1] at h
+    cases e : gate_eq_weights_loop.body field subtract size gates ws i with
+    | fail | div => simp only [e] at h;contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [gate_eq_weights_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < size.val at lt
+        obtain ⟨r,read,e⟩ := advance e
+        obtain ⟨_,push,e⟩ := advance e
+        obtain ⟨k,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        refine ih (size.val-k.val) (by omega) (by omega) ?_ h rfl
+        rw [step,pushed push,List.map_append,prev,gate_coefficients,
+          gate_coefficients,List.range_succ,List.map_append]
+        simp only [List.map_cons,List.map_nil,gate_basis (lt.trans_le fit) read]
+      next stop =>
+        change ¬ i.val < size.val at stop
+        cases e
+        cases h
+        rwa [show i.val = size.val by omega] at prev
+
+theorem weights_at (fit : size.val ≤ 2^gates.val.length)
+    (h : gate_eq_weights field subtract size gates = ok ws) :
+    ws.val.map decode = gate_coefficients gates size.val :=
+  weight_series (i := 0#usize) (ws := Vec.with_capacity _ size)
+    fit (Nat.zero_le _) rfl h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+open HayateOpening (weights)
+
+abbrev GateData := Slice Cells
+abbrev Column := Slice (Vec Raw)
+
+def readValue (v : Vec Raw) : K := decode (fun i => v.val[i.val]?.getD 0)
+
+def Complete (v : Vec Raw) : Prop := v.val.length = 8 ∧
+  ∀ i : Fin 8, baseValue (v.val[i.val]?.getD 0) = vector (readValue v) i
+
+variable {i s : Usize} {gs ws : Slice Sextic} {acc dst : Sextic}
+  {v : Vec Raw} {Q : Query Unit} {ex : Extra Unit Raw Sextic} {data : GateData}
+
+theorem row_value (h : AtRow v.val dst) : decode dst = readValue v := by
+  apply HayateGoldSix.basis.equivFun.injective
+  funext j
+  have hj := h ⟨j.val,by omega⟩
+  change baseValue (v.val[j.val]?.getD 0) =
+    (if f : j.val < 6 then HayateGoldSix.basis.equivFun (decode dst) ⟨j.val,f⟩ else 0) at hj
+  rw [dite_eq_left j.isLt,Fin.eta] at hj
+  conv_rhs => rw [readValue,HayateLeaves.coordinates]
+  exact hj.symm
+
+theorem projection_read (no : Q.post_matrix = none)
+    (pass : projected datum field letters subtract ex Q 8#usize v = ok (.Ok dst)) :
+    Complete v ∧ decode dst = readValue v := by
+  unfold projected at pass
+  rw [no] at pass
+  obtain ⟨size,h⟩ := source_element (row := v) pass
+  have eq := row_value h
+  exact ⟨⟨size,by rw [← eq];exact h⟩,eq⟩
+
+def gateValue (data : GateData) (s g : Nat) :=
+  ((data.val[g]?).bind fun a => a.val[s]?).map readValue |>.getD 0
+
+def slotTotal (gs : Slice Sextic) (data : GateData) (s n : Nat) :=
+  ∑ g ∈ Finset.range n, weights (gs.val.map decode) g * gateValue data s g
+
+def ReadAt (data : GateData) (s n : Nat) :=
+  ∀ g < n, ∃ (row : Cells) (x : Vec Raw), data.val[g]? = some row ∧
+    row.val[s]? = some x ∧ Complete x ∧ gateValue data s g = readValue x
+
+theorem reads_more {row : Cells} {k : Nat}
+    (prev : ReadAt data s.val k)
+    (read : data.val[k]? = some row) (atCell : row.val[s.val]? = some v) (good : Complete v) :
+    ReadAt data s.val (k+1) := by
+  intro j lt
+  by_cases h : j = k
+  · subst j
+    exact ⟨row,v,read,atCell,good,by simp [gateValue,read,atCell]⟩
+  exact prev j (by omega)
+
+theorem coeff_value {g : Sextic}
+    (coeff : ws.val.map decode = gate_coefficients gs data.val.length)
+    (lt : i.val < data.val.length)
+    (r : ws.index_usize i = ok g) :
+    decode g = weights (gs.val.map decode) i.val := by
+  have h := congrArg (fun l : List K => l[i.val]?) coeff
+  simp only [List.getElem?_map,indexed r,Option.map_some,gate_coefficients,
+    List.getElem?_range,lt] at h
+  exact Option.some.inj h
+theorem combine_loop (no : Q.post_matrix = none)
+    (coeff : ws.val.map decode = gate_coefficients gs data.val.length)
+    (le : i.val ≤ data.val.length) (prev : ReadAt data s.val i.val)
+    (sum : decode acc = slotTotal gs data s.val i.val)
+    (run : combined_slot_loop datum field letters subtract ex Q 8#usize s ws data acc i =
+      ok (.Ok dst)) :
+    ReadAt data s.val data.val.length ∧ decode dst = slotTotal gs data s.val data.val.length := by
+  induction dist : data.val.length - i.val using Nat.strong_induction_on generalizing i acc with
+  | ind d ih =>
+    rw [combined_slot_loop,loop.eq_1] at run
+    cases e : combined_slot_loop.body datum field letters subtract ex Q 8#usize s ws data acc i with
+    | fail | div => simp only [e] at run;contradiction
+    | ok result =>
+      simp only [e] at run
+      dsimp only [combined_slot_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < data.val.length at lt
+        obtain ⟨row,read,e⟩ := advance e
+        obtain ⟨v,cell,e⟩ := advance e
+        obtain ⟨r,pr,e⟩ := advance e
+        cases r with
+        | Err =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨_,err,e⟩ := advance e
+          cases err
+          cases e
+          cases run
+        | Ok x =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨g,gr,e⟩ := advance e
+          obtain ⟨_,prod,e⟩ := advance e
+          obtain ⟨z,total,e⟩ := advance e
+          obtain ⟨k,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at run
+          have step := increment inc
+          have atCell : row.val[s.val]? = some v := indexed (xs := row) (i := s) cell
+          have good := projection_read (v := v) no pr
+          have next := reads_more prev (indexed read) atCell good.1
+          refine ih (data.val.length-k.val) (by omega) (by omega) (step.symm ▸ next) ?_ run rfl
+          rw [add total,mul prod,coeff_value coeff lt gr,good.2,sum,step]
+          rw [slotTotal,slotTotal,Finset.sum_range_succ]
+          simp [gateValue,indexed read,atCell]
+      next stop =>
+        change ¬ i.val < data.val.length at stop
+        cases e
+        cases run
+        rw [← show i.val = data.val.length by omega]
+        exact ⟨prev,sum⟩
+
+theorem combined_value (no : Q.post_matrix = none)
+    (coeff : ws.val.map decode = gate_coefficients gs data.val.length)
+    (pass : combined_slot datum field letters subtract ex Q 8#usize s ws data = ok (.Ok dst)) :
+    ReadAt data s.val data.val.length ∧ decode dst = slotTotal gs data s.val data.val.length :=
+  combine_loop (acc := base 0) (i := 0#usize) no coeff (Nat.zero_le _)
+    (by intro g h;contradiction) (by simp [base_zero,slotTotal]) pass
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {s slots : Usize} {gs : Slice Sextic} {ws : Vec Sextic}
+  {Q : Query Unit} {ex : Extra Unit Raw Sextic} {data : GateData} {claimed : Column}
+
+def CheckedSlot (gs : Slice Sextic) (data : GateData) (claimed : Column) (j : Nat) :=
+  ReadAt data j data.val.length ∧ ∃ v, claimed.val[j]? = some v ∧ Complete v ∧
+    readValue v = slotTotal gs data j data.val.length
+
+theorem slots_loop (no : Q.post_matrix = none)
+    (coeff : ws.val.map decode = gate_coefficients gs data.val.length)
+    (pass : matches_loop datum field letters subtract ex Q 8#usize slots data claimed ws s =
+      ok (.Ok true)) : ∀ j, s.val ≤ j → j < slots.val → CheckedSlot gs data claimed j := by
+  induction dist : slots.val - s.val using Nat.strong_induction_on generalizing s with
+  | ind d ih =>
+    intro j lo hi
+    rw [matches_loop,loop.eq_1] at pass
+    cases e : matches_loop.body datum field letters subtract ex Q 8#usize slots data claimed ws s with
+    | fail | div => simp only [e] at pass;contradiction
+    | ok result =>
+      simp only [e] at pass
+      dsimp only [matches_loop.body] at e
+      rw [ite_eq_left (show s < slots from lo.trans_lt hi)] at e
+      obtain ⟨r,checked,e⟩ := advance e
+      cases r with
+      | Err =>
+        obtain ⟨_,br,e⟩ := advance e
+        cases br
+        dsimp only at e
+        obtain ⟨_,err,e⟩ := advance e
+        cases err
+        cases e
+        cases pass
+      | Ok total =>
+        obtain ⟨_,br,e⟩ := advance e
+        cases br
+        dsimp only at e
+        obtain ⟨v,get,e⟩ := advance e
+        obtain ⟨r,submitted,e⟩ := advance e
+        cases r with
+        | Err =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨_,err,e⟩ := advance e
+          cases err
+          cases e
+          cases pass
+        | Ok expected =>
+          obtain ⟨_,br,e⟩ := advance e
+          cases br
+          dsimp only at e
+          obtain ⟨b,test,e⟩ := advance e
+          split at e
+          · cases e;cases pass
+          next neg =>
+            have same : decode total = decode expected := by
+              rw [Bool.eq_false_iff.mpr neg] at test
+              exact wide.arithmetic.eq test
+            obtain ⟨i,inc,e⟩ := advance e
+            rw [← Result.ok.inj e] at pass
+            by_cases now : j = s.val
+            · subst j
+              have sum := combined_value no (ws := ws) coeff checked
+              have answer := projection_read (v := v) no submitted
+              exact ⟨sum.1,v,indexed get,answer.1,answer.2.symm.trans (same.symm.trans sum.2)⟩
+            have step := increment inc
+            exact ih (slots.val-i.val) (by omega) pass rfl j (by omega) hi
+
+theorem check_slots (no : Q.post_matrix = none)
+    (fit : data.val.length ≤ 2^gs.val.length)
+    (pass : «matches» datum field letters subtract ex Q 8#usize slots gs data claimed =
+      ok (.Ok true)) :
+    ∀ j < slots.val, CheckedSlot gs data claimed j := by
+  unfold «matches» at pass
+  obtain ⟨w,built,pass⟩ := advance pass
+  exact fun j lt => slots_loop no (weights_at (size := data.len) (gates := gs) fit built) pass j (Nat.zero_le _) lt
+
+theorem weighted_total {k : Nat} (gs : Slice Sextic) (columns : GateData)
+    (count : columns.val.length = k) (j : Nat) :
+    slotTotal gs columns j columns.val.length =
+      HayateGateProjection.weighted (gs.val.map decode)
+        (fun g : Fin k => gateValue columns j g.val) := by
+  rw [slotTotal,count,← Fin.sum_univ_eq_sum_range]
+  rfl
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {A B : Type} {f : A → B} {i : Usize}
+  {xs : Slice A} {v out : Vec B} {start : List B}
+
+def appendBody (xs : Slice A) (f : A → B) (v : Vec B) (i : Usize) :
+    Result (ControlFlow (Vec B × Usize) (Vec B)) := do
+  if i < xs.len then
+    let x ← xs.index_usize i
+    let w ← v.push (f x)
+    let j ← i + 1#usize
+    ok (cont (w,j))
+  else ok (done v)
+
+def appendLoop (xs : Slice A) (f : A → B) (v : Vec B) (i : Usize) :=
+  loop (fun (w,j) => appendBody xs f w j) (v,i)
+
+theorem appended_values (le : i.val ≤ xs.val.length)
+    (prev : v.val = start ++ (xs.val.take i.val).map f)
+    (pass : appendLoop xs f v i = ok out) :
+    out.val = start ++ xs.val.map f := by
+  induction dist : xs.val.length - i.val using Nat.strong_induction_on generalizing v i with
+  | ind d ih =>
+    rw [appendLoop,loop.eq_1] at pass
+    cases e : appendBody xs f v i with
+    | fail | div => simp only [e] at pass; contradiction
+    | ok result =>
+      simp only [e] at pass
+      dsimp only [appendBody] at e
+      split at e
+      next lt =>
+        change i.val < xs.val.length at lt
+        obtain ⟨x,read,e⟩ := advance e
+        obtain ⟨w,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at pass
+        have step := increment inc
+        refine ih (xs.val.length-j.val) (by omega) (by omega) (v := w) ?_ pass rfl
+        rw [pushed push,prev,step,List.take_add_one,indexed read,List.map_append,List.append_assoc]
+        rfl
+      next stop =>
+        change ¬ i.val < xs.val.length at stop
+        cases e
+        cases pass
+        rwa [show i.val = xs.val.length by omega,List.take_length] at prev
+
+variable {O P : Type} {copy : core.marker.Copy O} {clone : core.marker.Copy P}
+  {baseP : P} {roots : Slice O} {src dst : Vec (Oracle O P)}
+  {a b : Slice (Oracle O P)}
+
+theorem append_sources
+    (h : append_digits copy clone src a = ok dst) :
+    dst.val = src.val ++ a.val := by
+  have same := appended_values (i := 0#usize) (xs := a) (v := src) (start := src.val)
+    (f := _root_.id) (Nat.zero_le _) (by rw [show (0#usize).val = 0 by rfl];simp) h
+  rwa [List.map_id] at same
+
+theorem sources_in_order
+    (h : ordered_sources copy clone a b baseP roots = ok dst) :
+    dst.val = a.val ++ b.val ++ roots.val.map (fun r => CanonicalVerifierOracle.mk baseP r) := by
+  unfold ordered_sources at h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨cap,_,h⟩ := advance h
+  obtain ⟨v,head,h⟩ := advance h
+  obtain ⟨w,next,h⟩ := advance h
+  refine appended_values (xs := roots) (i := 0#usize) (v := w) (Nat.zero_le _) ?_ h
+  rw [append_sources next,append_sources head,
+    show (Vec.with_capacity (Oracle O P) cap).val = [] by rfl,List.nil_append,
+    show (0#usize).val = 0 by rfl,List.take_zero,List.map_nil,List.append_nil]
+
+theorem shared_parameters
+    (h : stacked_oracles copy clone baseP roots = ok dst) :
+    dst.val = roots.val.map (fun r => CanonicalVerifierOracle.mk baseP r) :=
+  appended_values (i := 0#usize) (xs := roots) (start := [])
+    (f := fun r => CanonicalVerifierOracle.mk baseP r) (v := Vec.with_capacity _ roots.len)
+    (Nat.zero_le _) rfl h
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {O P : Type} {param : P} {xs : Slice O} {n i : Usize} {b : Bool}
+    {a c f g : Vec (Oracle O P)}
+
+def prefixes (p : P) (xs : List O) (n : Nat) :=
+  (xs.take n).map (fun r => CanonicalVerifierOracle.mk p r)
+
+theorem digit_loop (le : i.val ≤ n.val)
+    (lens : a.val.length = i.val ∧ c.val.length = if b then i.val else 0)
+    (prev : a.val = prefixes param xs.val i.val)
+    (rest : c.val = if b then prefixes param (xs.val.drop n.val) i.val else [])
+    (pass : digit_oracles_loop param xs n b a c i = ok (f,g)) :
+    f.val.length = n.val ∧ g.val.length = (if b then n.val else 0) ∧
+    f.val = prefixes param xs.val n.val ∧
+    g.val = if b then prefixes param (xs.val.drop n.val) n.val else [] := by
+  induction dist : n.val - i.val using Nat.strong_induction_on generalizing a c i with
+  | ind d ih =>
+    rw [digit_oracles_loop,loop.eq_1] at pass
+    cases e : digit_oracles_loop.body param xs n b a c i with
+    | fail | div => simp only [e] at pass; contradiction
+    | ok result =>
+      simp only [e] at pass
+      dsimp only [digit_oracles_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < n.val at lt
+        obtain ⟨x,read,e⟩ := advance e
+        obtain ⟨a',push,e⟩ := advance e
+        have step1 : ∀ j : Usize, j.val = i.val + 1 → a'.val = prefixes param xs.val j.val := by
+          intro j step
+          rw [pushed push,prev,step]
+          simp only [prefixes,List.take_add_one,indexed read,List.map_append]
+          rfl
+        split at e
+        next pos =>
+          obtain ⟨k,num,e⟩ := advance e
+          obtain ⟨y,hit,e⟩ := advance e
+          obtain ⟨c',set,e⟩ := advance e
+          obtain ⟨j,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at pass
+          have step := increment inc
+          refine ih (n.val-j.val) (by omega) (by omega) (a := a') (c := c') ?_ (step1 j step) ?_ pass rfl
+          · simp only [pushed push,pushed set,List.length_append,List.length_cons,List.length_nil,
+              lens.1,lens.2,step,ite_eq_left pos,and_self]
+          rw [pushed set,rest,step]
+          simp only [ite_eq_left pos,prefixes,List.take_add_one,List.getElem?_drop,
+            ← added num,indexed hit,List.map_append]
+          rfl
+        next neg =>
+          obtain ⟨_,same,e⟩ := advance e
+          cases same
+          obtain ⟨j,inc,e⟩ := advance e
+          rw [← Result.ok.inj e] at pass
+          have step := increment inc
+          refine ih (n.val-j.val) (by omega) (by omega) (a := a') (c := c) ?_ (step1 j step) ?_ pass rfl
+          · simp only [pushed push,List.length_append,List.length_cons,List.length_nil,
+              lens.1,lens.2,step,ite_eq_right neg,and_self]
+          simpa only [ite_eq_right neg] using rest
+      next stop =>
+        change ¬ i.val < n.val at stop
+        cases e
+        cases pass
+        rw [show i.val = n.val by omega] at prev rest lens
+        exact ⟨lens.1,lens.2,prev,rest⟩
+
+theorem digit_order {copy : core.marker.Copy O} {clone : core.marker.Copy P}
+    (h : digit_oracles copy clone param xs n b = ok (a,c)) :
+    (a.val ++ c.val).length = (if b then n.val + n.val else n.val) ∧
+    a.val ++ c.val = prefixes param xs.val (if b then n.val + n.val else n.val) := by
+  obtain ⟨al,cl,ea,ec⟩ := digit_loop (i := 0#usize) (a := Vec.with_capacity _ n)
+    (c := Vec.new _) (Nat.zero_le _) (by cases b <;> exact ⟨rfl,rfl⟩) rfl (by cases b <;> rfl) h
+  constructor
+  · rw [List.length_append,al,cl]
+    cases b <;> rfl
+  rw [ea,ec]
+  split
+  · rw [prefixes,prefixes,prefixes,List.take_add,List.map_append]
+  · rw [List.append_nil]
+end
+end tuples
+namespace tuples
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open units (dot dot_one)
+open WhirAuxLinear (combine)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 19000
+
+open HayateScalarMatrix (vector)
+open HayateLookupRequests (Spec Affine)
+open HayateTerminalLeaf (value affine)
+variable {P O : Type} {src : Slice P}
+
+/-- A context dictionary that can only return the image of a parameter
+whose method call occurs under this invocation of parameter_contexts. -/
+def checkedContexts (ctx : P → O) (seen : P → Prop) : HasContext P O :=
+  ⟨fun t => if seen t then ok (.Ok (ctx t)) else fail .panic⟩
+
+variable {seen : P → Prop}
+
+theorem parameter_loop {v dest : Vec O} (ctx : P → O) (j : Nat)
+    (le : j ≤ src.val.length)
+    (prev : v.val = (src.val.take j).map ctx)
+    (prior : ∀ t ∈ src.val.take j, seen t)
+    (h : parameter_contexts_loop (checkedContexts ctx seen) ⟨src,j⟩ v = ok (.Ok dest)) :
+    dest.val = src.val.map ctx ∧ (∀ t ∈ src.val, seen t) := by
+  induction dist : src.val.length - j using Nat.strong_induction_on generalizing j v with
+  | ind d ih =>
+    rw [parameter_contexts_loop,loop.eq_1] at h
+    cases e : parameter_contexts_loop.body (checkedContexts ctx seen) ⟨src,j⟩ v with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [parameter_contexts_loop.body,core.slice.iter.IteratorSliceIter.next] at e
+      by_cases lt : j < src.val.length
+      · have l : j < src.len := lt
+        rw [dite_eq_left l,bind_tc_ok] at e
+        dsimp only at e
+        obtain ⟨val,read,e⟩ := advance e
+        dsimp only [checkedContexts] at read
+        split at read
+        case isFalse => contradiction
+        rename_i hit
+        cases read
+        obtain ⟨br,branch,e⟩ := advance e
+        cases branch
+        dsimp only at e
+        obtain ⟨vs,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        refine ih (src.val.length - (j+1)) (by omega) (j+1) (by omega) ?_ ?_ h rfl
+        · rw [pushed push,prev,List.take_add_one,List.getElem?_eq_getElem lt,List.map_append]
+          rfl
+        rw [List.take_add_one,List.getElem?_eq_getElem lt]
+        intro t h
+        rcases List.mem_append.mp h with h|h
+        · exact prior t h
+        cases List.mem_singleton.mp h
+        exact hit
+      · have l : ¬ j < src.len := lt
+        rw [dite_eq_right l,bind_tc_ok] at e
+        dsimp only at e
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show j = src.val.length by omega,List.take_length] at prev prior
+        exact ⟨prev,prior⟩
+
+theorem parameter_list {dest : Vec O} {ctx : P → O}
+    (h : parameter_contexts (shared O) (checkedContexts ctx seen) src = ok (.Ok dest)) :
+    dest.val = src.val.map ctx ∧ (∀ t ∈ src.val, seen t) :=
+  parameter_loop (src := src) (v := Vec.with_capacity _ src.len) ctx 0
+    (Nat.zero_le _) rfl (by simp) h
+end
+end tuples
+#print axioms tuples.add
+#print axioms tuples.mul
+#print axioms tuples.eq
+#print axioms tuples.power_loop
+#print axioms tuples.powered
+#print axioms tuples.row_loop
+#print axioms tuples.valued
+#print axioms tuples.table_loop
+#print axioms tuples.combined
+#print axioms tuples.compressed
+#print axioms tuples.rejected_loop
+#print axioms tuples.hit
+#print axioms tuples.retry
+#print axioms tuples.sampled
+#print axioms tuples.exp_loop
+#print axioms tuples.exponentiation
+#print axioms tuples.widen
+#print axioms tuples.count_loop
+#print axioms tuples.count
+#print axioms tuples.product_loop_eq
+#print axioms tuples.total_count
+#print axioms tuples.grand
+#print axioms tuples.picked
+#print axioms tuples.pair
+#print axioms tuples.width
+#print axioms tuples.repeated
+#print axioms tuples.top_loop
+#print axioms tuples.requested
+#print axioms tuples.totals_loop
+#print axioms tuples.totals
+#print axioms tuples.snoc
+#print axioms tuples.source_order
+#print axioms tuples.selected
+#print axioms tuples.submitted_loop
+#print axioms tuples.issued
+#print axioms tuples.contexts_loop
+#print axioms tuples.linked_contexts
+#print axioms tuples.retained
+#print axioms tuples.rows_retained
+#print axioms tuples.config_retained
+#print axioms tuples.requests_retained
+#print axioms tuples.unchanged
+#print axioms tuples.canonical_eq
+#print axioms tuples.copied
+#print axioms tuples.read_coefficients
+#print axioms tuples.source_element
+#print axioms tuples.element_rows
+#print axioms tuples.projected_rows
+#print axioms tuples.named_value
+#print axioms tuples.pow_at
+#print axioms tuples.direct_sum
+#print axioms tuples.direct_equation
+#print axioms tuples.affine_sum
+#print axioms tuples.affine_equation
+#print axioms tuples.scalar_form
+#print axioms tuples.leaf_equation
+#print axioms tuples.checked_at
+#print axioms tuples.checked_leaf
+#print axioms tuples.no_matrix
+#print axioms tuples.selection_loop
+#print axioms tuples.claimed
+#print axioms tuples.values_agree
+#print axioms tuples.consistent
+#print axioms tuples.matched_root
+#print axioms tuples.Aliases.more
+#print axioms tuples.Aliases.repeated
+#print axioms tuples.checked_aliases_loop
+#print axioms tuples.checked_aliases
+#print axioms tuples.marked
+#print axioms tuples.markers0
+#print axioms tuples.markers1
+#print axioms tuples.markers2
+#print axioms tuples.used_one
+#print axioms tuples.used_loop
+#print axioms tuples.referred
+#print axioms tuples.entries
+#print axioms tuples.push_row
+#print axioms tuples.completed
+#print axioms tuples.lower_rows
+#print axioms tuples.lower_table
+#print axioms tuples.singleton_rows
+#print axioms tuples.upper_table
+#print axioms tuples.guard_table
+#print axioms tuples.assignment
+#print axioms tuples.Listed.push
+#print axioms tuples.rotation_loop
+#print axioms tuples.rotation_catalog
+#print axioms tuples.signed_unit
+#print axioms tuples.carry_bit
+#print axioms tuples.first_row
+#print axioms tuples.further_rows
+#print axioms tuples.transition_rows
+#print axioms tuples.table_at
+#print axioms tuples.key_indices
+#print axioms tuples.boundary
+#print axioms tuples.carry_top
+#print axioms tuples.key_linear
+#print axioms tuples.switch_loop
+#print axioms tuples.switch_catalog
+#print axioms tuples.Partition.left
+#print axioms tuples.Partition.right
+#print axioms tuples.Partition.gate
+#print axioms tuples.splitter
+#print axioms tuples.separated
+#print axioms tuples.gate_factor
+#print axioms tuples.gate_loop
+#print axioms tuples.gate_basis
+#print axioms tuples.weight_series
+#print axioms tuples.weights_at
+#print axioms tuples.row_value
+#print axioms tuples.projection_read
+#print axioms tuples.reads_more
+#print axioms tuples.coeff_value
+#print axioms tuples.combine_loop
+#print axioms tuples.combined_value
+#print axioms tuples.slots_loop
+#print axioms tuples.check_slots
+#print axioms tuples.weighted_total
+#print axioms tuples.appended_values
+#print axioms tuples.append_sources
+#print axioms tuples.sources_in_order
+#print axioms tuples.shared_parameters
+#print axioms tuples.digit_loop
+#print axioms tuples.digit_order
+#print axioms tuples.parameter_loop
+#print axioms tuples.parameter_list

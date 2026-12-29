@@ -1,0 +1,57 @@
+namespace rowdraws
+open alloc.vec (Vec)
+open NativeTranscript (utf8)
+noncomputable section
+
+abbrev label := "LiftWHIR multi-root row fold r"
+
+variable {T E : Type} {n i : Usize} {feedback : Feedback T E} {input output : T}
+    {v out : Vec E}
+
+inductive Reads (feedback : Feedback T E) : T → List E → T → Prop where
+  | nil {s} : Reads feedback s [] s
+  | cons {a : Slice U8} {s t u x xs}
+      (tag : stream.data a = utf8 label)
+      (call : feedback.get_challenge s a = ok (x,t))
+      (tail : Reads feedback t xs u) : Reads feedback s (x::xs) u
+
+theorem produced (le : i.val ≤ n.val)
+    (h : draw_whir_rows_loop feedback input n v i = ok (out,output)) :
+    ∃ xs, out.val = v.val ++ xs ∧ xs.length = n.val - i.val ∧ Reads feedback input xs output := by
+  induction dist : n.val - i.val using Nat.strong_induction_on generalizing i v input with
+  | ind l ih =>
+    rw [draw_whir_rows_loop,loop.eq_1] at h
+    cases e : draw_whir_rows_loop.body feedback n input v i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok r =>
+      simp only [e] at h
+      simp only [draw_whir_rows_loop.body,lift,bind_tc_ok] at e
+      split at e
+      next lt =>
+        change i.val < n.val at lt
+        obtain ⟨⟨x,t⟩,call,e⟩ := advance e
+        obtain ⟨w,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have next := increment inc
+        obtain ⟨xs,eq,len,tail⟩ := ih (n.val - j.val) (by omega) (by omega) h rfl
+        exact ⟨x::xs,by rw [eq,pushed push]; simp,by rw [List.length_cons]; omega,
+          .cons (by rfl) call tail⟩
+      next stop =>
+        change ¬ i.val < n.val at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        exact ⟨[],by simp,by simp; omega,.nil⟩
+
+theorem source (h : draw_whir_rows feedback input n = ok (out,output)) :
+    out.val.length = n.val ∧ Reads feedback input out.val output := by
+  obtain ⟨xs,eq,len,reads⟩ := produced (v := Vec.with_capacity E n)
+    (i := 0#usize) (Nat.zero_le _) h
+  have same : out.val = xs := eq
+  rw [same]
+  exact ⟨len,reads⟩
+
+end
+end rowdraws
+#print axioms rowdraws.produced
+#print axioms rowdraws.source

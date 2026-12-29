@@ -1,0 +1,168 @@
+
+namespace quadratic
+
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8 appendBytes)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateRustWhir (Poly Reader payload post alpha offered prompted request reply Batch)
+open HayateReadWhir (coeff)
+open HayateTypedInput (typed marker)
+open HayateSumcheck (Claim Bytes endClaim)
+open stream (CT build data state ideal)
+open alloc.vec (Vec)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 1700000
+set_option maxRecDepth 24000
+
+/-- A borrowed byte buffer, with the length check required by the platform. -/
+def borrow (xs : Input) : Result (Slice U8) :=
+  if h : xs.length ≤ Usize.max then
+    ok ⟨xs.map (fun x => ⟨BitVec.ofFin x⟩),by rw [List.length_map]; exact h⟩
+  else fail panic
+
+theorem borrowed {xs : Input} {v : Slice U8} (h : borrow xs = ok v) : data v = xs := by
+  unfold borrow at h
+  split at h
+  · cases h
+    simp only [data,List.map_map]
+    exact List.map_id _
+  · contradiction
+
+def emit (w : World) (s : CT) (a v : Input) : Result CT := do
+  let label ← borrow a
+  let payload ← borrow v
+  stream.ClassicalTranscript.append_bytes (ideal w) s label payload
+
+theorem emitted {w : World} {s t : CT} {a v : Input} (h : emit w s a v = ok t) :
+    state t = appendBytes (state s) a v := by
+  unfold emit at h
+  obtain ⟨l,hl,h⟩ := advance h
+  obtain ⟨p,hp,h⟩ := advance h
+  obtain ⟨u,app,eq,_⟩ := stream.append w s l p
+  cases Result.ok.inj (app.symm.trans h)
+  rw [eq,borrowed hl,borrowed hp]
+
+def enter (w : World) (s : CT) : Result CT := do
+  let u ← emit w s (typed false).label (typed false).message
+  let v ← emit w u (marker true).label (marker true).message
+  emit w v HayateTypedInput.basis.label HayateTypedInput.basis.message
+
+theorem entered {w : World} {s t : CT} (h : enter w s = ok t) :
+    state t = HayateTypedInput.prepare (state s) .extension := by
+  unfold enter at h
+  obtain ⟨u,hu,h⟩ := advance h
+  obtain ⟨v,hv,h⟩ := advance h
+  rw [emitted h,emitted hv,emitted hu]
+  rfl
+
+def coeffs (p : SumcheckPoly Sextic) : Poly := ![p.c0,p.c1,p.c2]
+
+theorem message_eq (p : SumcheckPoly Sextic) : message decode p = coeff (coeffs p) := by
+  funext j
+  fin_cases j <;> rfl
+
+structure Trail where
+  here : CT
+  pairs : List Reader
+
+/-- A proof message is serialized with the WHIR tuple codec, retaining
+the original lazy field words. Record the two actual XOF inputs. -/
+def driver (w : World) : Feedback Trail Sextic where
+  append_message s a m := do
+    let u ← emit w s.here (data a) (payload m.1.val m.2.1.val (coeffs m.2.2))
+    ok ⟨u,s.pairs⟩
+  get_challenge s a := do
+    let v ← enter w s.here
+    let (vals,t,first,last) ← build w v a 6#usize
+    ok (reply (vals.map UScalar.val),⟨t,s.pairs ++ [(first.1.1,last.2.1)]⟩)
+
+variable {w : World} {r i : ℕ} {s t : Trail}
+
+theorem Posted.inputs {p : SumcheckPoly Sextic} {a : Sextic}
+    (h : Posted (driver w) r i p a s t) :
+    ∃ z, HayateStreamField.read w (prompted (state s.here) r i (coeffs p)) (utf8 alpha) 6 = some z ∧
+      a = reply z.values ∧ state t.here = (NativeTranscript.finishField w z.phase).run.1 ∧
+      t.pairs = s.pairs ++ [(request (state s.here) r i (coeffs p),HayateFlow.receipt z)] := by
+  obtain ⟨u,l,m,x,y,hl,hm,rfl,rfl,post,draw⟩ := h
+  simp only [driver] at post draw
+  obtain ⟨b,hb,endPost⟩ := advance post
+  cases Result.ok.inj endPost
+  obtain ⟨v,hv,draw⟩ := advance draw
+  obtain ⟨⟨vals,next,first,last⟩,built,fin⟩ := advance draw
+  cases Result.ok.inj fin
+  have ep := emitted hb
+  rw [hl] at ep
+  have ev := entered hv
+  change state v = HayateTypedInput.prepare (state b) .extension at ev
+  rw [ep] at ev
+  obtain ⟨z,read,values,firstEq,lastEq,tEq,_⟩ := stream.field _ _ _ _ built
+  rw [ev,hm] at read firstEq
+  refine ⟨z,read,by rw [values],tEq,?_⟩
+  rw [firstEq,lastEq]
+  rfl
+
+theorem Steps.batch {ps : List (SumcheckPoly Sextic)} {as : List Sextic} {x y : K}
+    (h : Steps decode (driver w) r i s x ps as t y) :
+    ∃ xs, t.pairs = s.pairs ++ xs ∧
+      Batch w r i (state s.here) (ps.map coeffs) as (state t.here) xs := by
+  induction h with
+  | nil => exact ⟨[],(List.append_nil _).symm,.nil ..⟩
+  | cons _ step _ ih =>
+    obtain ⟨z,read,rfl,fin,eq⟩ := step.inputs
+    obtain ⟨xs,eq',batch⟩ := ih
+    rw [fin] at batch
+    rw [eq,List.append_assoc] at eq'
+    exact ⟨_,eq',.cons _ _ read batch⟩
+
+structure Verified (w : World) (s t : Trail) (r n : ℕ) (ps : List (SumcheckPoly Sextic))
+    (x y : Sextic) (as : List Sextic) (v : Fin n → Poly) (xs : List Reader) : Prop where
+  submitted : ps.map coeffs = List.ofFn v
+  count : as.length = n
+  records : xs.length = n
+  log : t.pairs = s.pairs ++ xs
+  batch : Batch w r 0 (state s.here) (List.ofFn v) as (state t.here) xs
+  posted : ∀ ys, TranscriptFrame.decodeAll (state s.here).input = some ys →
+    ∀ (j : Fin n) q, xs[j.val]? = some q →
+      HayateTypedInput.matchesDraw HayateRustWhir.draw q.1 ∧
+      ∃ fs, TranscriptFrame.decodeAll q.1 = some fs ∧
+        HayateReadWhir.Posted fs r (HayatePayload.fields post ys).length (coeff ∘ v) j.val
+  checked : ∀ raw : Bytes n, (∀ (j : Fin n) q, xs[j.val]? = some q →
+      HayateReply.Available w q.1 (raw j)) →
+    as.map decode = List.ofFn (HayateSumcheck.challenges raw) ∧
+    ∀ c : Claim, c.sigma = decode x → HayateSumcheckScript.endpoints n c (coeff ∘ v) raw ∧
+      decode y = (endClaim n c (coeff ∘ v) raw).sigma
+
+theorem verified {f : Field Sextic} (arith : Arithmetic decode f)
+    {ps : Slice (SumcheckPoly Sextic)} {x y : Sextic} {n round : Usize} {as : Vec Sextic}
+    (pass : verify_sumcheck_rounds f (driver w) s ps x n round = ok (.Ok (as,y),t)) :
+    ∃ v xs, Verified w s t round.val n.val ps.val x y as.val v xs := by
+  obtain ⟨count,steps⟩ := source arith pass
+  obtain ⟨xs,log,batch⟩ := steps.batch
+  have size : (ps.val.map coeffs).length = n.val := (List.length_map ..).trans count
+  have asFn : ∃ v : Fin n.val → Poly, ps.val.map coeffs = List.ofFn v := by
+    generalize ps.val.map coeffs = xs at *
+    rw [← size]
+    exact ⟨xs.get,(List.ofFn_get xs).symm⟩
+  obtain ⟨v,hv⟩ := asFn
+  have len := batch.length
+  rw [hv] at batch
+  refine ⟨v,xs,hv,len.1.symm.trans size,len.2.symm.trans size,log,batch,
+    fun _ init => batch.published init,?_⟩
+  intro raw safe
+  have answers := batch.answers (raw := raw) (List.length_ofFn.symm) safe
+  refine ⟨answers,?_⟩
+  intro c hc
+  rw [← hc] at steps
+  refine steps.endpoints ?_ answers
+  simp only [funext message_eq,←Function.comp_def (f := coeff) (g := coeffs)]
+  rw [←List.map_map,hv,List.map_ofFn]
+
+#print axioms Posted.inputs
+#print axioms Steps.batch
+#print axioms verified
+
+end
+end quadratic

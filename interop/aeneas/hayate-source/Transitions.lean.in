@@ -1,0 +1,803 @@
+namespace transitions
+
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open WhirAuxLinear (combine)
+open HayateProductLayer (Claims Pairs mix products lastValue)
+open HayateGkrMessages (pairs coefficients)
+open HayateCubic (Point)
+open tuples (Pair)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 21000
+
+variable {i : Usize} {j k : Nat} {x y z a b : Sextic}
+    {ps : Slice Pair} {cs xs : Slice Sextic} {ys ws : Vec Sextic}
+def field : Field Sextic where
+  coremarkerCopyInst := wide.field.coremarkerCopyInst
+  corecmpPartialEqInst := wide.field.corecmpPartialEqInst
+  coreopsarithAddInst := ⟨wide.apply2 wide.plus⟩
+  coreopsarithMulInst := ⟨wide.apply2 wide.times⟩
+  coreopsarithSubInst := ⟨wide.apply2 wide.minus⟩
+  zero := ok (base 0)
+  one := ok (base 1)
+
+theorem add (h : field.coreopsarithAddInst.add x y = ok z) :
+    decode z = decode x + decode y := wide.arithmetic.add h
+
+theorem mul (h : field.coreopsarithMulInst.mul x y = ok z) :
+    decode z = decode x * decode y := wide.arithmetic.mul h
+
+theorem sub (h : field.coreopsarithSubInst.sub x y = ok z) :
+    decode z = decode x - decode y :=
+  wide.operation (f := (· - ·)) (op := wide.minus) (fun q => wide.subtracted q) h
+
+theorem matched (h : field.corecmpPartialEqInst.ne x y = ok false) :
+    decode x = decode y := wide.arithmetic.eq h
+
+abbrev Cubic := CubicPoly Sextic
+
+def coefs (p : Cubic) : Fin 4 → Sextic := ![p.c0,p.c1,p.c2,p.c3]
+
+theorem value (p : Cubic) (x : K) :
+    combine (coefficients (coefs p)) x = decode p.c0 + x *
+      (decode p.c1 + x * (decode p.c2 + x * decode p.c3)) := by
+  simp [combine,Fin.sum_univ_succ,coefficients,coefs]
+  ring
+
+theorem cubic_value {p : Cubic} (h : CubicPoly.eval field p x = ok z) :
+    decode z = combine (coefficients (coefs p)) (decode x) := by
+  rw [CubicPoly.eval] at h
+  obtain ⟨a,pa,h⟩ := advance h
+  obtain ⟨b,pb,h⟩ := advance h
+  obtain ⟨c,pc,h⟩ := advance h
+  obtain ⟨d,pd,h⟩ := advance h
+  obtain ⟨e,pe,h⟩ := advance h
+  rw [value,add h,mul pe,add pd,mul pc,add pb,mul pa]
+
+theorem endpoints {p : Cubic} (h : CubicPoly.boolean_sum field p = ok z) :
+    decode z = HayateCubic.sum01 (coefficients (coefs p)) := by
+  rw [CubicPoly.boolean_sum] at h
+  obtain ⟨a,pa,h⟩ := advance h
+  obtain ⟨b,pb,h⟩ := advance h
+  obtain ⟨c,pc,h⟩ := advance h
+  simp only [HayateCubic.sum01,value,add h,add pc,add pb,add pa]
+  ring
+
+theorem equality_step (h : eq_scalar field a b = ok x) :
+    decode x = decode a * decode b + (1-decode a)*(1-decode b) := by
+  rw [eq_scalar] at h
+  obtain ⟨m,prod,h⟩ := advance h
+  obtain ⟨u,one,h⟩ := advance h
+  obtain ⟨l,left,h⟩ := advance h
+  obtain ⟨r,right,h⟩ := advance h
+  obtain ⟨w,mix,h⟩ := advance h
+  change ok (base 1) = _ at one
+  rw [← Result.ok.inj one] at left right
+  rw [add h,mul prod,mul mix,sub left,sub right,base_one]
+
+def separate (q : Pair) : Sextic × Sextic :=
+  ((q.val[0]?).getD (base 0),(q.val[1]?).getD (base 0))
+
+theorem divided {q : Pair} (l : q.index_usize 0#usize = ok x) (r : q.index_usize 1#usize = ok y) :
+    separate q = (x,y) := by rw [separate,tuples.pair l r]; rfl
+
+abbrev Entries (j : Nat) := Fin j → Sextic × Sextic
+
+def line (a : K) (q : Sextic × Sextic) := (1-a)*decode q.1 + a*decode q.2
+
+theorem speak {p : Entries j} (h : ps.val.map separate = List.ofFn p) (i : Fin j) :
+    ∃ q, ps.val[i.val]? = some q ∧ separate q = p i := by
+  have e := congrArg (fun l => l[i.val]?) h
+  simp only [List.getElem?_map,List.getElem?_ofFn,i.isLt,↓reduceDIte,Fin.eta] at e
+  exact Option.map_eq_some_iff.mp e
+theorem interpolation_loop (le : i.val ≤ ps.val.length)
+    (comp : decode b = 1-decode a)
+    (start : ws.val.map decode = (ps.val.take i.val).map (line (decode a) ∘ separate))
+    (h : interpolate_loop field ps a b ws i = ok ys) :
+    ys.val.map decode = ps.val.map (line (decode a) ∘ separate) := by
+  induction dist : ps.val.length - i.val using Nat.strong_induction_on generalizing i ws with
+  | ind n ih =>
+    rw [interpolate_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : interpolate_loop.body field ps a b ws i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [interpolate_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < ps.val.length at lt
+        obtain ⟨q,loc,e⟩ := advance e
+        obtain ⟨l,left,e⟩ := advance e
+        obtain ⟨r,right,e⟩ := advance e
+        obtain ⟨u,s₁,e⟩ := advance e
+        obtain ⟨v,s₂,e⟩ := advance e
+        obtain ⟨w,sum,e⟩ := advance e
+        obtain ⟨xs,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        have step := increment inc
+        rw [← Result.ok.inj e] at h
+        refine ih (ps.val.length - j.val) (by omega) (by omega) ?_ h rfl
+        rw [pushed push,List.map_append,start,step,List.take_add_one,indexed loc]
+        simp only [Option.toList_some,List.map_append,List.map_cons,List.map_nil,
+          Function.comp_apply,divided left right,add sum,mul s₁,mul s₂,comp]
+        rfl
+      next done =>
+        change ¬ i.val < ps.val.length at done
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show i.val = ps.val.length by omega,List.take_length] at start
+
+theorem interpolation {p : Entries j} (seen : ps.val.map separate = List.ofFn p)
+    (h : interpolate field ps a = ok ys) :
+    ys.val.map decode = List.ofFn (mix (pairs p) (decode a)) := by
+  rw [interpolate] at h
+  obtain ⟨u,o,h⟩ := advance h
+  obtain ⟨v,d,h⟩ := advance h
+  change ok (base 1) = _ at o
+  rw [← Result.ok.inj o] at d
+  have e := interpolation_loop (i := 0#usize) (ps := ps) (a := a)
+    (ws := Vec.with_capacity Sextic ps.len) (Nat.zero_le _)
+    ((sub d).trans (by rw [base_one])) rfl h
+  rw [e,← List.map_map,seen,List.map_ofFn]
+  rfl
+
+theorem coordinate_steps (le : i.val ≤ xs.val.length)
+    (start : ws.val = x :: xs.val.take i.val)
+    (h : coordinate_loop xs ws i = ok ys) :
+    ys.val = x :: xs.val := by
+  induction dist : xs.val.length - i.val using Nat.strong_induction_on generalizing i ws with
+  | ind n ih =>
+    rw [coordinate_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : coordinate_loop.body xs ws i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [coordinate_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < xs.val.length at lt
+        obtain ⟨v,loc,e⟩ := advance e
+        obtain ⟨vec,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        have step := increment inc
+        rw [← Result.ok.inj e] at h
+        refine ih (xs.val.length-j.val) (by omega) (by omega) ?_ h rfl
+        rw [pushed push,start,step,List.take_add_one,indexed loc]
+        rfl
+      next done =>
+        change ¬ i.val < xs.val.length at done
+        rw [← Result.ok.inj e] at h
+        cases h
+        rwa [show i.val = xs.val.length by omega,List.take_length] at start
+
+theorem coordinate_value (h : coordinate field x xs = ok ys) :
+    ys.val = x :: xs.val := by
+  rw [coordinate] at h
+  obtain ⟨n,_,h⟩ := advance h
+  obtain ⟨ws,push,h⟩ := advance h
+  exact coordinate_steps (i := 0#usize) (Nat.zero_le _) (pushed push) h
+end
+end transitions
+namespace transitions
+
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open WhirAuxLinear (combine)
+open HayateProductLayer (Claims Pairs mix products lastValue)
+open HayateGkrMessages (pairs coefficients)
+open HayateCubic (Point)
+open tuples (Pair)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 21000
+
+variable {i : Usize} {j k : Nat} {x y z a b : Sextic}
+    {ps : Slice Pair} {cs xs : Slice Sextic} {ys ws : Vec Sextic}
+def partialSum (v : Claims j) (a : K) (k : Nat) :=
+  ∑ i ∈ Finset.range k, a^i * ((List.ofFn v)[i]?).getD 0
+
+theorem full_sum (v : Claims j) (a : K) :
+    partialSum v a j = combine v a := by
+  rw [partialSum,← Fin.sum_univ_eq_sum_range,combine]
+  exact Finset.sum_congr rfl fun i _ => by simp [i.isLt]
+
+theorem summed (v : Claims j) (a : K) {i : Nat} (lt : i < j) :
+    partialSum v a (i+1) = partialSum v a i + a^i * v ⟨i,lt⟩ := by
+  rw [partialSum,Finset.sum_range_succ,partialSum]
+  simp [List.getElem?_ofFn,lt]
+
+theorem get {A B : Type} {l : List A} {f : A → B} {v : Fin j → B} {q : A}
+    (e : l.map f = List.ofFn v) {i : Nat} (loc : l[i]? = some q) (lt : i < j) :
+    f q = v ⟨i,lt⟩ := by
+  have eq := congrArg (fun x => x[i]?) e
+  simpa only [List.getElem?_map,loc,Option.map_some,List.getElem?_ofFn,lt,↓reduceDIte,
+    Option.some.injEq] using eq
+
+theorem weighted_loop {v : Claims j} (size : cs.val.map decode = List.ofFn v)
+    (le : i.val ≤ j) (prev : ws.val.map decode = powers (decode a) i.val)
+    (pow : decode b = decode a ^ i.val) (val : decode x = partialSum v (decode a) i.val)
+    (h : combine_values_loop field cs a ws b x i = ok (ys,y)) :
+    ys.val.map decode = powers (decode a) j ∧ decode y = combine v (decode a) := by
+  have len : cs.val.length = j := by simpa using congrArg List.length size
+  induction dist : j-i.val using Nat.strong_induction_on generalizing i b x ws with
+  | ind n ih =>
+    rw [combine_values_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : combine_values_loop.body field cs a ws b x i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [combine_values_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < cs.val.length at lt
+        rw [len] at lt
+        obtain ⟨w',push,e⟩ := advance e
+        obtain ⟨q,loc,e⟩ := advance e
+        obtain ⟨r,prod,e⟩ := advance e
+        obtain ⟨z,sum,e⟩ := advance e
+        obtain ⟨b',next,e⟩ := advance e
+        obtain ⟨t,inc,e⟩ := advance e
+        have step := increment inc
+        rw [← Result.ok.inj e] at h
+        refine ih (j-t.val) (by omega) (by omega) ?_ ?_ ?_ h rfl
+        · rw [pushed push,List.map_append,prev,step,powers,powers,List.range_succ,List.map_append]
+          simp [pow]
+        · rw [mul next,pow,step,pow_succ]
+        · rw [add sum,val,mul prod,pow,get size (indexed loc) lt,step,summed _ _ lt]
+      next done =>
+        change ¬ i.val < cs.val.length at done
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show i.val = j by omega] at prev val
+        exact ⟨prev,val.trans (full_sum _ _)⟩
+
+theorem weighted {v : Claims j} (size : cs.val.map decode = List.ofFn v)
+    (h : combine_values field cs a = ok (ys,y)) :
+    ys.val.map decode = powers (decode a) j ∧ decode y = combine v (decode a) :=
+  weighted_loop (i := 0#usize) (x := base 0) (b := base 1) (ws := Vec.with_capacity _ cs.len)
+    size (Nat.zero_le _) rfl (by rw [base_one];exact (pow_zero _).symm)
+    (by simp [partialSum,base_zero]) h
+theorem products_loop {v : Entries j} (seen : ps.val.map separate = List.ofFn v)
+    (weights : cs.val.map decode = powers (decode a) j)
+    (le : i.val ≤ j) (val : decode x = partialSum (products (pairs v)) (decode a) i.val)
+    (h : combine_products_loop field cs ps x i = ok y) :
+    decode y = combine (products (pairs v)) (decode a) := by
+  have len : ps.val.length = j := by simpa using congrArg List.length seen
+  induction dist : j-i.val using Nat.strong_induction_on generalizing i x with
+  | ind n ih =>
+    rw [combine_products_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : combine_products_loop.body field cs ps x i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [combine_products_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < ps.val.length at lt
+        rw [len] at lt
+        obtain ⟨q,pair,e⟩ := advance e
+        obtain ⟨l,left,e⟩ := advance e
+        obtain ⟨r,right,e⟩ := advance e
+        obtain ⟨u,read,e⟩ := advance e
+        obtain ⟨m,join,e⟩ := advance e
+        obtain ⟨w,prod,e⟩ := advance e
+        obtain ⟨z,sum,e⟩ := advance e
+        obtain ⟨t,inc,e⟩ := advance e
+        have step := increment inc
+        rw [← Result.ok.inj e] at h
+        have eq := congrArg (fun l => l[i.val]?) weights
+        have pow : decode u = decode a ^ i.val := by
+          simpa [powers,indexed read,List.getElem?_range,lt] using eq
+        refine ih (j-t.val) (by omega) (by omega) ?_ h rfl
+        rw [add sum,val,mul prod,pow,mul join,step,summed _ _ lt,products,pairs,
+          ← get seen (indexed pair) lt,divided left right]
+      next done =>
+        change ¬ i.val < ps.val.length at done
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show i.val = j by omega] at val
+        exact val.trans (full_sum _ _)
+
+theorem inner {v : Entries j} (seen : ps.val.map separate = List.ofFn v)
+    (weights : cs.val.map decode = powers (decode a) j)
+    (h : combine_products field cs ps = ok y) :
+    decode y = combine (products (pairs v)) (decode a) :=
+  products_loop (x := base 0) (i := 0#usize) seen weights (Nat.zero_le _)
+    (by simp [partialSum,base_zero]) h
+open HayateOpening (prefixScale)
+
+theorem divided_tail {xs : Slice Sextic} (elem : xs.index_usize i = ok x) :
+    (xs.val.drop i.val).map decode = decode x :: (xs.val.drop (i.val+1)).map decode := by
+  obtain ⟨lt,e⟩ := List.getElem?_eq_some_iff.mp (indexed elem)
+  rw [List.drop_eq_getElem_cons lt,e,List.map_cons]
+
+theorem equal_loop (h : equality_loop field cs xs x i = ok y) :
+    decode y = decode x * prefixScale ((cs.val.drop i.val).map decode)
+      ((xs.val.drop i.val).map decode) := by
+  induction dist : xs.val.length-i.val using Nat.strong_induction_on generalizing i x with
+  | ind n ih =>
+    rw [equality_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : equality_loop.body field cs xs x i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [equality_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < xs.val.length at lt
+        obtain ⟨a,l,e⟩ := advance e
+        obtain ⟨b,r,e⟩ := advance e
+        obtain ⟨z,eq,e⟩ := advance e
+        obtain ⟨v,prod,e⟩ := advance e
+        obtain ⟨t,inc,e⟩ := advance e
+        have step := increment inc
+        rw [← Result.ok.inj e] at h
+        rw [ih (xs.val.length-t.val) (by omega) h rfl,step,mul prod,equality_step eq,
+          divided_tail l,divided_tail r,prefixScale,mul_assoc]
+      next stop =>
+        change ¬ i.val < xs.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [List.drop_eq_nil_of_le (Nat.le_of_not_gt stop),List.map_nil]
+        cases (cs.val.drop i.val).map decode <;> simp [prefixScale]
+
+theorem equal_value (h : equality field cs xs = ok y) :
+    decode y = prefixScale (cs.val.map decode) (xs.val.map decode) := by
+  have e := equal_loop (cs := cs) (xs := xs) (i := 0#usize) (x := base 1) (y := y) h
+  rw [base_one,one_mul] at e
+  exact e
+end
+end transitions
+namespace transitions
+
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open WhirAuxLinear (combine)
+open HayateProductLayer (Claims Pairs mix products lastValue)
+open HayateGkrMessages (pairs coefficients)
+open HayateCubic (Point)
+open tuples (Pair)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 21000
+
+variable {i : Usize} {j k : Nat} {x y z a b : Sextic}
+    {ps : Slice Pair} {cs xs : Slice Sextic} {ys ws : Vec Sextic}
+open InputIndexedOracle (Input)
+open NativeTranscript (utf8)
+variable {S : Type} {fb : Feedback S Sextic} {s t u : S} {layer : Usize}
+    {polys : Slice Cubic} {m : List Cubic} {rs : List Sextic} {l r : K} {offset : Nat}
+def Ask (fb : Feedback S Sextic) (s : S) (label : String) (x : Sextic) (t : S) :=
+  ∃ a, stream.data a = utf8 label ∧ fb.get_challenge s a = ok (x,t)
+
+def Tell (fb : Feedback S Sextic) (s : S) (k j : Nat) (p : Cubic) (t : S) :=
+  ∃ a x y, stream.data a = utf8 "Mult-GKR sumcheck poly v1" ∧ x.val = k ∧ y.val = j ∧
+    fb.cubic s a (x,y,p) = ok t
+
+def poly (p : Cubic) := coefficients (coefs p)
+
+inductive Recurrence (fb : Feedback S Sextic) (k : Nat) :
+    Nat → S → S → List Cubic → List Sextic → K → K → Prop
+  | halt (i : Nat) (s : S) (x : K) : Recurrence fb k i s s [] [] x x
+  | step {i : Nat} {s z u t : S} {p : Cubic} {m : List Cubic} {r : Sextic}
+      {rs : List Sextic} {l v : K} :
+      Tell fb s k i p z → Ask fb z "Mult-GKR sumcheck rho" r u →
+      HayateCubic.sum01 (poly p) = l →
+      Recurrence fb k (i+1) u t m rs (combine (poly p) (decode r)) v →
+      Recurrence fb k i s t (p::m) (r::rs) l v
+
+theorem Recurrence.length (h : Recurrence fb k offset s t m rs l r) :
+    rs.length = m.length := by
+  induction h with
+  | halt => rfl
+  | step _ _ _ _ ih => simp only [List.length_cons,ih]
+
+theorem Recurrence.checks {msgs : HayateCubic.Msgs j} {pt : Point j}
+    (h : Recurrence fb k offset s t m rs l r)
+    (hm : m.map poly = List.ofFn msgs) (hp : rs.map decode = List.ofFn pt) :
+    HayateCubic.checks j msgs pt l r := by
+  induction h generalizing j with
+  | halt i s a =>
+    have sz : j = 0 := by simpa using (congrArg List.length hm).symm
+    subst j
+    exact rfl
+  | step send draw eq tail ih =>
+    cases j with
+    | zero => simp at hm
+    | succ j =>
+      rw [List.map_cons,List.ofFn_succ] at hm hp
+      obtain ⟨head,rest⟩ := List.cons.inj hm
+      obtain ⟨coin,more⟩ := List.cons.inj hp
+      rw [HayateCubic.checks,← head,← coin]
+      exact ⟨eq,ih rest more⟩
+theorem recurrence_loop
+    (h : cubic_rounds_loop field fb s layer polys x ws i = ok (.Ok (ys,y),t)) :
+    ∃ rho, ys.val = ws.val ++ rho ∧
+      Recurrence fb layer.val i.val s t (polys.val.drop i.val) rho (decode x) (decode y) := by
+  induction dist : polys.val.length - i.val using Nat.strong_induction_on generalizing i s x ws with
+  | ind n ih =>
+    rw [cubic_rounds_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : cubic_rounds_loop.body field fb layer polys s x ws i with
+    | fail | div => rw [e] at h; contradiction
+    | ok result =>
+      rw [e] at h
+      dsimp only [cubic_rounds_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < polys.val.length at lt
+        obtain ⟨p,loc,e⟩ := advance e
+        obtain ⟨v,sum,e⟩ := advance e
+        obtain ⟨b,ne,e⟩ := advance e
+        cases b with
+        | true =>
+          simp only [↓reduceIte] at e
+          rw [← Result.ok.inj e] at h
+          cases h
+        | false =>
+          simp only [Bool.false_eq_true,↓reduceIte] at e
+          obtain ⟨lab,code,e⟩ := advance e
+          obtain ⟨k,lk,e⟩ := advance e
+          obtain ⟨j,ri,e⟩ := advance e
+          obtain ⟨z,send,e⟩ := advance e
+          obtain ⟨lab',code',e⟩ := advance e
+          obtain ⟨⟨r,u⟩,read,e⟩ := advance e
+          obtain ⟨f,eval,e⟩ := advance e
+          obtain ⟨ws',push,e⟩ := advance e
+          obtain ⟨i',inc,e⟩ := advance e
+          have step := increment inc
+          rw [← Result.ok.inj e] at h
+          obtain ⟨rho,append,rest⟩ := ih (polys.val.length-i'.val) (by omega) h rfl
+          rw [step,cubic_value eval] at rest
+          rw [List.drop_eq_getElem_cons lt,(List.getElem?_eq_some_iff.mp (indexed loc)).choose_spec]
+          refine ⟨r::rho,by rw [append,pushed push,List.append_assoc]; rfl,
+            .step ⟨lab,k,j,?_,?_,?_,send⟩ ⟨lab',?_,read⟩
+              ((endpoints sum).symm.trans (matched ne)) rest⟩
+          · cases code; rfl
+          · rw [← Result.ok.inj lk,stream.cast64]
+          · rw [← Result.ok.inj ri,stream.cast64]
+          · cases code'; rfl
+      next stop =>
+        change ¬ i.val < polys.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [List.drop_eq_nil_of_le (Nat.le_of_not_gt stop)]
+        exact ⟨[],(List.append_nil _).symm,.halt _ _ _⟩
+
+theorem recurrence
+    (h : cubic_rounds field fb s layer polys x = ok (.Ok (ys,y),t)) :
+    Recurrence fb layer.val 0 s t polys.val ys.val (decode x) (decode y) := by
+  obtain ⟨rs,e,run⟩ := recurrence_loop (i := 0#usize) (ws := Vec.with_capacity _ layer)
+    (polys := polys) (x := x) (fb := fb) (s := s) (layer := layer) h
+  rw [e]
+  exact run
+end
+end transitions
+namespace transitions
+
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open WhirAuxLinear (combine)
+open HayateProductLayer (Claims Pairs mix products lastValue)
+open HayateGkrMessages (pairs coefficients)
+open HayateCubic (Point)
+open tuples (Pair)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 21000
+
+variable {i : Usize} {j k : Nat} {x y z a b : Sextic}
+    {ps : Slice Pair} {cs xs : Slice Sextic} {ys ws : Vec Sextic}
+open InputIndexedOracle (Input)
+open NativeTranscript (utf8)
+variable {S : Type} {fb : Feedback S Sextic} {s t u : S} {layer : Usize}
+    {polys : Slice Cubic} {m : List Cubic} {rs : List Sextic} {l r : K} {offset : Nat}
+open HayateProductLayer (Proof Coins)
+
+def Present (fb : Feedback S Sextic) (s : S) (k : Nat) (p : Entries j) (t : S) :=
+  ∃ a l v, stream.data a = utf8 "Mult-GKR child evals v1" ∧ l.val = k ∧
+    v.val.map separate = List.ofFn p ∧ fb.pairs s a (l,v) = ok t
+
+def Submit (fb : Feedback S Sextic) (s : S) (p : Entries j) (t : S) :=
+  ∃ a v, stream.data a = utf8 "Mult-GKR top evals v1" ∧
+    v.val.map separate = List.ofFn p ∧ fb.top s a v = ok t
+
+def layerOf (msg : Fin k → Cubic) (ev : Entries j) : Proof j k :=
+  ⟨poly ∘ msg,pairs ev⟩
+
+def Posted (fb : Feedback S Sextic) (s t : S) (msg : Fin k → Cubic)
+    (ev : Entries j) (c : Coins k) :=
+  ∃ a z b u xs m l r, Ask fb s "Mult-GKR layer batch alpha" a z ∧
+    Recurrence fb k 0 z b (List.ofFn msg) xs l r ∧
+    Present fb b k ev u ∧ Ask fb u "Mult-GKR layer fold mu" m t ∧
+    decode a = c.alpha ∧ xs.map decode = List.ofFn c.rho ∧ decode m = c.mu
+
+def Began (fb : Feedback S Sextic) (s t : S) (ev : Entries j) (a : K) :=
+  ∃ z m, Submit fb s ev z ∧ Ask fb z "Mult-GKR layer fold mu" m t ∧ decode m = a
+
+def At (pt : Point k) (v : Claims j) (point claims : Vec Sextic) :=
+  point.val.map decode = List.ofFn pt ∧ claims.val.map decode = List.ofFn v
+
+theorem vector {A : Type} {l : List A} (size : l.length = k) :
+    ∃ v : Fin k → A, l = List.ofFn v := by
+  subst k
+  exact ⟨_,(List.ofFn_get l).symm⟩
+
+theorem cons {pt : Point k} (init : xs.val.map decode = List.ofFn pt)
+    (h : coordinate field a xs = ok ys) :
+    ys.val.map decode = List.ofFn (Fin.cons (decode a) pt : Point (k+1)) := by
+  rw [coordinate_value h,List.map_cons,init,List.ofFn_succ]
+  simp only [Fin.cons_zero,Fin.cons_succ]
+
+theorem begun {ev : Entries j} (seen : ps.val.map separate = List.ofFn ev)
+    (h : begin_tree field fb s ps = ok ((ys,ws),t)) :
+    ∃ m, Began fb s t ev m ∧ At (k := 1) (Fin.cons m Fin.elim0) (mix (pairs ev) m) ys ws := by
+  rw [begin_tree] at h
+  obtain ⟨lab,code,h⟩ := advance h
+  obtain ⟨z,send,h⟩ := advance h
+  obtain ⟨label,word,h⟩ := advance h
+  obtain ⟨⟨mu,end'⟩,ask,h⟩ := advance h
+  obtain ⟨empty,nil,h⟩ := advance h
+  obtain ⟨pt,next,h⟩ := advance h
+  obtain ⟨v,fold,h⟩ := advance h
+  cases h
+  refine ⟨decode mu,⟨z,mu,⟨lab,ps,?_,seen,send⟩,⟨label,?_,ask⟩,rfl⟩,
+    cons (k := 0) (pt := Fin.elim0) ?_ next,interpolation seen fold⟩
+  · cases code; rfl
+  · cases word; rfl
+  · cases nil; rfl
+variable {old : Point k} {cur : Claims (j+1)} {lp : LayerProof Sextic}
+    {outPoint outClaims outRhos : Vec Sextic}
+
+theorem moved (pos : i.val+1 = k)
+    (prev : At old cur ys ws)
+    (h : transition field fb s i lp ys.deref ws.deref none =
+      ok (.Ok (outPoint,outClaims,outRhos),t)) :
+    ∃ (msg : Fin k → Cubic) (ev : Entries (j+1)) (c : Coins k),
+      Posted fb s t msg ev c ∧ (layerOf msg ev).verify old cur c ∧
+      At c.point (mix (pairs ev) c.mu) outPoint outClaims ∧
+      outRhos.val.map decode = List.ofFn c.rho := by
+  obtain ⟨point,vals⟩ := prev
+  rw [transition] at h
+  obtain ⟨layer,inc,h⟩ := advance h
+  dsimp only at h
+  have lvl := (increment inc).trans pos
+  split at h
+  · cases h
+  next size =>
+    have rounds : lp.sumcheck.val.length = k := by
+      have e : lp.sumcheck.len.val = layer.val := by simpa using size
+      exact e.trans lvl
+    split at h
+    · cases h
+    split at h
+    · cases h
+    next count =>
+      have length : (lp.child_evals.val.map separate).length = j+1 := by
+        have e : lp.child_evals.len.val = ws.deref.len.val := by simpa using count
+        rw [List.length_map]
+        exact e.trans (by change ws.val.length = _; simpa using congrArg List.length vals)
+      obtain ⟨ev,seen⟩ := vector length
+      obtain ⟨msg,given⟩ := vector rounds
+      obtain ⟨label,code,h⟩ := advance h
+      obtain ⟨⟨alpha,z⟩,ask,h⟩ := advance h
+      obtain ⟨⟨weights,c⟩,combine,h⟩ := advance h
+      have data := weighted (cs := ws.deref) vals combine
+      simp only [bind_tc_ok] at h
+      obtain ⟨⟨status,b⟩,run,h⟩ := advance h
+      cases status with
+      | Err err =>
+        obtain ⟨br,branch,h⟩ := advance h
+        cases branch
+        dsimp only at h
+        obtain ⟨val,res,h⟩ := advance h
+        cases res
+        cases h
+      | Ok res =>
+        obtain ⟨rhos,last⟩ := res
+        obtain ⟨br,branch,h⟩ := advance h
+        cases branch
+        dsimp only at h
+        obtain ⟨q,eq,h⟩ := advance h
+        obtain ⟨m,children,h⟩ := advance h
+        obtain ⟨v,prod,h⟩ := advance h
+        obtain ⟨flag,ne,h⟩ := advance h
+        cases flag with
+        | true => simp only [↓reduceIte] at h; cases h
+        | false =>
+          simp only [Bool.false_eq_true,↓reduceIte] at h
+          obtain ⟨tag,child,h⟩ := advance h
+          obtain ⟨idx,cast,h⟩ := advance h
+          obtain ⟨u,post,h⟩ := advance h
+          obtain ⟨key,muTag,h⟩ := advance h
+          obtain ⟨⟨mu,t'⟩,draw,h⟩ := advance h
+          obtain ⟨pt,next,h⟩ := advance h
+          obtain ⟨claims,fold,h⟩ := advance h
+          cases h
+          have rec' := recurrence run
+          change Recurrence _ _ _ _ _ lp.sumcheck.val _ _ _ at rec'
+          rw [lvl,given] at rec'
+          obtain ⟨rho,proj⟩ := vector (l := outRhos.val.map decode)
+            (by rw [List.length_map,rec'.length,List.length_ofFn])
+          let coins : Coins k := ⟨decode alpha,rho,decode mu⟩
+          have scale := equal_value eq
+          change decode q = HayateOpening.prefixScale (ys.val.map decode) (outRhos.val.map decode) at scale
+          rw [point,proj] at scale
+          have pairs := inner (cs := weights.deref) (ps := lp.child_evals.deref)
+            seen data.1 children
+          refine ⟨msg,ev,coins,
+            ⟨alpha,z,b,u,outRhos.val,mu,decode c,decode last,⟨label,?_,ask⟩,rec',
+              ⟨tag,idx,lp.child_evals,?_,?_,seen,post⟩,⟨key,?_,draw⟩,rfl,proj,rfl⟩,
+            ?_,⟨cons (xs := outRhos.deref) proj next,interpolation
+              (ps := lp.child_evals.deref) seen fold⟩,proj⟩
+          · cases code; rfl
+          · cases child; rfl
+          · rw [← Result.ok.inj cast,stream.cast64,lvl]
+          · cases muTag; rfl
+          · have check := rec'.checks (msgs := poly ∘ msg) List.map_ofFn proj
+            rw [data.2,← matched ne,mul prod,scale,pairs] at check
+            exact check
+end
+end transitions
+namespace transitions
+
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open alloc.vec (Vec)
+open claims (base base_one base_zero powers)
+open WhirAuxLinear (combine)
+open HayateProductLayer (Claims Pairs mix products lastValue)
+open HayateGkrMessages (pairs coefficients)
+open HayateCubic (Point)
+open tuples (Pair)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 21000
+
+variable {i : Usize} {j k : Nat} {x y z a b : Sextic}
+    {ps : Slice Pair} {cs xs : Slice Sextic} {ys ws : Vec Sextic}
+open InputIndexedOracle (Input)
+open NativeTranscript (utf8)
+variable {S : Type} {fb : Feedback S Sextic} {s t u : S} {layer : Usize}
+    {polys : Slice Cubic} {m : List Cubic} {rs : List Sextic} {l r : K} {offset : Nat}
+inductive Tree (fb : Feedback S Sextic) (start : S) (ev : Entries (j+1)) :
+    ∀ {n : Nat}, S → HayateProductTree.Path (j+1) n → Point (n+1) → Claims (j+1) → List (List K) → Prop
+  | first {t : S} {a : K} : Began fb start t ev a →
+      Tree fb start ev t (.top (pairs ev)) (Fin.cons a Fin.elim0) (mix (pairs ev) a) []
+  | more {n : Nat} {s t : S} {path : HayateProductTree.Path (j+1) n} {pt : Point (n+1)} {v : Claims (j+1)}
+      {past : List (List K)} {msg : Fin (n+1) → Cubic} {child : Entries (j+1)}
+      {c : HayateProductLayer.Coins (n+1)} :
+      Tree fb start ev s path pt v past → Posted fb s t msg child c →
+      (layerOf msg child).verify pt v c →
+      Tree fb start ev t (.step path (layerOf msg child)) c.point
+        (mix (pairs child) c.mu) (past ++ [List.ofFn c.rho])
+
+variable {n : Nat} {ev : Entries (j+1)} {all result : Vec (Vec Sextic)}
+    {layers : Slice (LayerProof Sextic)} {pt : Point (n+1)}
+    {claims : Claims (j+1)} {path : HayateProductTree.Path (j+1) n} {start : S}
+    {outPoint outClaims : Vec Sextic}
+
+def coordinates (xs : Vec (Vec Sextic)) := xs.val.map (fun v => v.val.map decode)
+
+def Ended (fb : Feedback S Sextic) (start t : S) (ev : Entries (j+1))
+    (d : Nat) (result : Vec (Vec Sextic)) (point claims : Vec Sextic) :=
+  ∃ (path : HayateProductTree.Path (j+1) d) (r : Point (d+1)) (v : Claims (j+1)),
+    Tree fb start ev t path r v (coordinates result) ∧ At r v point claims
+theorem checked_loop (le : i.val ≤ layers.val.length) (stage : i.val = n)
+    (state : At pt claims ys ws)
+    (history : Tree fb start ev s path pt claims (coordinates all))
+    (h : verify_layers_loop field fb s layers none ys ws all i =
+      ok (.Ok (result,outPoint,outClaims),t)) :
+    Ended fb start t ev layers.val.length result outPoint outClaims := by
+  induction dist : layers.val.length - i.val using Nat.strong_induction_on
+      generalizing i n path pt claims s ys ws all with
+  | ind d ih =>
+    rw [verify_layers_loop,loop.eq_1] at h
+    dsimp only at h
+    cases e : verify_layers_loop.body field fb layers none s ys ws all i with
+    | fail | div => rw [e] at h; contradiction
+    | ok status =>
+      rw [e] at h
+      dsimp only [verify_layers_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < layers.val.length at lt
+        obtain ⟨lp,_,e⟩ := advance e
+        obtain ⟨⟨res,z⟩,run,e⟩ := advance e
+        cases res with
+        | Err err =>
+          obtain ⟨br,branch,e⟩ := advance e
+          cases branch
+          dsimp only at e
+          obtain ⟨v,res,e⟩ := advance e
+          cases res
+          rw [← Result.ok.inj e] at h
+          cases h
+        | Ok data =>
+          obtain ⟨point,v,rhos⟩ := data
+          obtain ⟨br,branch,e⟩ := advance e
+          cases branch
+          dsimp only at e
+          obtain ⟨next,push,e⟩ := advance e
+          obtain ⟨k,inc,e⟩ := advance e
+          have step := increment inc
+          rw [← Result.ok.inj e] at h
+          obtain ⟨msg,child,coins,sent,pass,st,r⟩ :=
+            moved (congrArg Nat.succ stage) state run
+          have more := history.more sent pass
+          have eq : coordinates next = coordinates all ++ [List.ofFn coins.rho] := by
+            rw [coordinates,pushed push,List.map_append,List.map_cons,List.map_nil,r]
+            rfl
+          rw [← eq] at more
+          exact ih (layers.val.length-k.val) (by omega) (by omega) (step.trans (congrArg Nat.succ stage))
+            st more h rfl
+      next stop =>
+        change ¬ i.val < layers.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show layers.val.length = n by omega]
+        exact ⟨path,pt,claims,history,state⟩
+
+theorem tree (seen : ps.val.map separate = List.ofFn ev)
+    (initial : begin_tree field fb start ps = ok ((ys,ws),s))
+    (h : verify_layers field fb s layers (ys,ws) none = ok (.Ok (result,outPoint,outClaims),t)) :
+    Ended fb start t ev layers.val.length result outPoint outClaims := by
+  obtain ⟨mu,begin',state⟩ := begun seen initial
+  exact checked_loop (n := 0) (i := 0#usize)
+    (all := Vec.with_capacity (Vec Sextic) layers.len) (layers := layers)
+    (Nat.zero_le _) rfl state (.first begin') h
+end
+end transitions
+#print axioms transitions.add
+#print axioms transitions.mul
+#print axioms transitions.sub
+#print axioms transitions.matched
+#print axioms transitions.value
+#print axioms transitions.cubic_value
+#print axioms transitions.endpoints
+#print axioms transitions.equality_step
+#print axioms transitions.divided
+#print axioms transitions.speak
+#print axioms transitions.interpolation_loop
+#print axioms transitions.interpolation
+#print axioms transitions.coordinate_steps
+#print axioms transitions.coordinate_value
+#print axioms transitions.full_sum
+#print axioms transitions.summed
+#print axioms transitions.get
+#print axioms transitions.weighted_loop
+#print axioms transitions.weighted
+#print axioms transitions.products_loop
+#print axioms transitions.inner
+#print axioms transitions.divided_tail
+#print axioms transitions.equal_loop
+#print axioms transitions.equal_value
+#print axioms transitions.Recurrence.length
+#print axioms transitions.Recurrence.checks
+#print axioms transitions.recurrence_loop
+#print axioms transitions.recurrence
+#print axioms transitions.vector
+#print axioms transitions.cons
+#print axioms transitions.begun
+#print axioms transitions.moved
+#print axioms transitions.checked_loop
+#print axioms transitions.tree

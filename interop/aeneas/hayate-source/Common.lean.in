@@ -1,0 +1,91 @@
+open Aeneas Aeneas.Std Result ControlFlow Error
+set_option linter.hashCommand false
+
+open FormalProof4FHE.HasteBoots
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 25000
+
+namespace HayateExtract
+
+theorem advance {α β : Type} {r : Result α} {f : α → Result β} {v : β}
+    (h : (r >>= f) = ok v) : ∃ x, r = ok x ∧ f x = ok v := by
+  cases r with
+  | ok x => exact ⟨x,rfl,h⟩
+  | fail | div => contradiction
+
+theorem merge {α β : Type} (p : Prop) [Decidable p] (a b : Result α) (f : α → Result β) :
+    (if p then (a >>= f) else (b >>= f)) = ((if p then a else b) >>= f) := by
+  split <;> rfl
+
+theorem added {x y z : Usize} (h : x + y = ok z) : z.val = x.val + y.val := by
+  have eq := UScalar.add_equiv x y
+  rw [h] at eq
+  exact eq.2.1
+
+theorem subbed {x y z : Usize} (h : x - y = ok z) : x.val = z.val + y.val := by
+  have eq := UScalar.sub_equiv x y
+  rw [h] at eq
+  exact eq.2.1
+
+theorem mult {x y z : Usize} (h : x * y = ok z) : z.val = x.val * y.val := by
+  have eq := UScalar.mul_equiv x y
+  change UScalar.mul x y = ok z at h
+  rw [h] at eq
+  exact eq.2.1
+
+theorem indexed {α : Type} {xs : Slice α} {i : Usize} {x : α}
+    (h : xs.index_usize i = ok x) : xs.val[i.val]? = some x := by
+  unfold Slice.index_usize at h
+  change (match xs.val[i.val]? with | none => fail arrayOutOfBounds | some y => ok y) = ok x at h
+  split at h
+  · contradiction
+  next y eq => exact eq.trans (congrArg some (Result.ok.inj h))
+
+end HayateExtract
+
+open HayateExtract
+
+namespace HayateExtract
+
+open alloc.vec (Vec)
+
+theorem atVec {α : Type} {xs : Vec α} {i : Usize} {x : α}
+    (h : alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice α) xs i = ok x) :
+    xs.val[i.val]? = some x :=
+  indexed (xs := alloc.vec.Vec.deref xs) (i := i) h
+
+theorem pushed {α : Type} {xs ys : Vec α} {x : α} (h : xs.push x = ok ys) :
+    ys.val = xs.val ++ [x] := by
+  simp only [alloc.vec.Vec.push] at h
+  split at h
+  · rw [← Result.ok.inj h]
+    simp
+  · contradiction
+
+theorem increment {x y : Usize} (h : x + 1#usize = ok y) :
+    y.val = x.val + 1 := by simpa using added h
+
+theorem checked {P : Nat → Prop} {step : Usize → Result (ControlFlow Usize Usize)}
+    {s n : Usize} (body : ∀ i r, step i = ok r →
+      r = done i ∨ ∃ t, r = cont t ∧ t.val = i.val + 1 ∧ P i.val)
+    (h : loop step s = ok n) (j : Nat) (lo : s.val ≤ j) (hi : j < n.val) : P j := by
+  induction hh : j - s.val generalizing s with
+  | zero | succ =>
+    rw [loop.eq_1] at h
+    cases hb : step s with
+    | fail | div => rw [hb] at h; contradiction
+    | ok r =>
+      rw [hb] at h
+      rcases body s r hb with rfl | ⟨t,rfl,next,good⟩
+      · change Result.ok s = Result.ok n at h
+        have := Result.ok.inj h
+        subst s
+        omega
+      · first
+        | have e : s.val = j := by omega
+          exact e ▸ good
+        | rename_i ih
+          apply ih (s := t) h (by omega) (by omega)
+
+end HayateExtract

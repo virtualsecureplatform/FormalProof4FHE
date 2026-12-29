@@ -1,0 +1,942 @@
+namespace dense
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateAtomic (F)
+open HayateScalarMatrix (Mat vector multiplication selector later initial mix)
+open HayateOpening (weights)
+open HayatePullback (project)
+open alloc.vec (Vec)
+open claims (base base_one base_zero)
+open core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 21000
+
+variable {i j k l a b c n : Usize} {x y z : Sextic} {v u w : Raw} {vs us : Vec Raw}
+    {xs : Slice Sextic} {left right res : Matrix Raw} {A B : Mat}
+def perform (op : U64 → U64 → Result U64) (a b : Raw) : Result Raw := do
+  let r ← op (wide.word a) (wide.word b)
+  ok (wide.raw r)
+
+def gold : Field Raw where
+  coremarkerCopyInst := tuples.raw.coremarkerCopyInst
+  coreopsarithAddAssignInst := ⟨perform wide.add⟩
+  coreopsarithMulInst := ⟨perform wide.mul⟩
+  zero := ok 0
+
+theorem sum (h : gold.coreopsarithAddAssignInst.add_assign v u = ok w) :
+    baseValue w = baseValue v + baseValue u := by
+  change perform wide.add v u = _ at h
+  obtain ⟨r,e,h⟩ := advance h
+  rw [← Result.ok.inj h]
+  exact wide.add_value e
+
+theorem prod (h : gold.coreopsarithMulInst.mul v u = ok w) :
+    baseValue w = baseValue v * baseValue u := by
+  change perform wide.mul v u = _ at h
+  obtain ⟨r,e,h⟩ := advance h
+  rw [← Result.ok.inj h]
+  exact wide.mul_value e
+
+def weight : Weight Sextic where
+  coremarkerCopyInst := tuples.field.coremarkerCopyInst
+  coreopsarithMulInst := ⟨wide.apply2 wide.times⟩
+  coreopsarithSubInst := ⟨wide.apply2 wide.minus⟩
+  one := ok (base 1)
+
+def unit (i : Usize) : Sextic := fun j => if j.val = i.val then 1 else 0
+
+def basis : Basis Sextic Raw where
+  D := ok 6#usize
+  WeightInst := weight
+  coremarkerCopyInst := weight.coremarkerCopyInst
+  coreopsarithMulInst := weight.coreopsarithMulInst
+  coreopsarithSubInst := weight.coreopsarithSubInst
+  monomial i := if i < 6#usize then ok (unit i) else fail .panic
+  as_base_slice x := ok ⟨List.ofFn x,by rw [List.length_ofFn];scalar_tac⟩
+
+theorem product (h : weight.coreopsarithMulInst.mul x y = ok z) :
+    decode z = decode x * decode y := wide.arithmetic.mul h
+
+theorem difference (h : weight.coreopsarithSubInst.sub x y = ok z) :
+    decode z = decode x - decode y :=
+  wide.operation (op := wide.minus) (f := (· - ·)) (fun p => wide.subtracted p) h
+
+theorem symbol (i : Usize) (lt : i.val < 6) :
+    decode (unit i) = HayateGoldSix.basis ⟨i.val,lt⟩ := by
+  apply HayateGoldSix.basis.equivFun.injective
+  rw [decode,LinearEquiv.apply_symm_apply]
+  funext j
+  by_cases h : j.val = i.val <;> simp [unit,baseValue,Fin.ext_iff,h]
+  exact Ne.symm h
+
+theorem formed (h : Matrix.new gold i vs = ok (Ok res)) : res = ⟨i,vs⟩ := by
+  unfold Matrix.new at h
+  obtain ⟨r,_,h⟩ := advance h
+  obtain ⟨u,q,h⟩ := advance h
+  cases r <;> cases q <;> cases h
+  rfl
+abbrev Step := core.iter.range.IteratorRange.next core.iter.range.StepUsize
+
+theorem step {o : Option Usize} {r : core.ops.range.Range Usize}
+    (le : i.val ≤ 8) (h : Step ⟨i,8#usize⟩ = ok (o,r)) :
+    (i.val = 8 ∧ o = none) ∨
+      (i.val < 8 ∧ o = some i ∧ ∃ j : Usize, j.val = i.val+1 ∧ r = ⟨j,8#usize⟩) := by
+  unfold Step core.iter.range.IteratorRange.next at h
+  obtain ⟨b,cmp,h⟩ := advance h
+  change ok (decide (i < 8#usize)) = ok b at cmp
+  by_cases lt : i.val < 8
+  · have t : i < 8#usize := lt
+    rw [decide_eq_true t] at cmp
+    cases cmp
+    dsimp only at h
+    obtain ⟨a,copy,h⟩ := advance h
+    cases copy
+    obtain ⟨n,inc,h⟩ := advance h
+    change core.iter.range.StepUsize.forward_checked i 1#usize = _ at inc
+    unfold core.iter.range.StepUsize.forward_checked core.iter.range.UScalarStep.forward_checked at inc
+    split at inc
+    · cases inc
+      cases h
+      exact .inr ⟨lt,rfl,_,by simp,rfl⟩
+    cases inc
+    cases h
+  · have t : ¬ i < 8#usize := lt
+    rw [decide_eq_false t] at cmp
+    cases cmp
+    cases h
+    exact .inl ⟨by omega,rfl⟩
+
+theorem byEight (h : i / 8#usize = ok j) : j.val = i.val / 8 := by
+  obtain ⟨a,e,eq⟩ := UScalar.div_spec i (y := 8#usize) (by decide)
+  rw [← Result.ok.inj (e.symm.trans h)]
+  exact eq
+
+theorem modEight (h : i % 8#usize = ok j) : j.val = i.val % 8 := by
+  obtain ⟨a,e,eq⟩ := WP.spec_imp_exists (UScalar.rem_spec i (y := 8#usize) (by decide))
+  rw [← Result.ok.inj (e.symm.trans h)]
+  exact eq
+end
+end dense
+namespace dense
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateAtomic (F)
+open HayateScalarMatrix (Mat vector multiplication selector later initial mix)
+open HayateOpening (weights)
+open HayatePullback (project)
+open alloc.vec (Vec)
+open claims (base base_one base_zero)
+open core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 21000
+
+variable {i j k l a b c n : Usize} {x y z : Sextic} {v u w : Raw} {vs us : Vec Raw}
+    {xs : Slice Sextic} {left right res : Matrix Raw} {A B : Mat}
+def element (v : Vec Raw) (n : Nat) := baseValue (v.val[n]?.getD 0)
+
+structure Grid (v : Matrix Raw) (m : Mat) : Prop where
+  width : v.width = 8#usize
+  count : v.values.val.length = 64
+  read : ∀ a b : Fin 8, element v.values (8*a.val+b.val) = m a b
+
+def rows (xs : Slice Sextic) : Mat :=
+  HayateScalarMatrix.columns fun j => claims.value xs.val j.val
+
+def Read (xs : Slice Sextic) (col row : Usize) : Result Raw := do
+  if col < xs.len then
+    let d ← basis.D
+    if row < d then
+      let a ← Slice.index_usize xs col
+      let s ← basis.as_base_slice a
+      Slice.index_usize s row
+    else gold.zero
+  else gold.zero
+
+theorem coefficient {s t : Fin 8}
+    (hc : i.val = t.val) (hr : j.val = s.val)
+    (h : Read xs i j = ok v) :
+    baseValue v = rows xs s t := by
+  unfold Read at h
+  dsimp only [rows,HayateScalarMatrix.columns,claims.value,vector]
+  split at h
+  next =>
+    obtain ⟨k,dim,h⟩ := advance h
+    cases dim
+    split at h
+    next lt =>
+      change j.val < 6 at lt
+      obtain ⟨a,pick,h⟩ := advance h
+      obtain ⟨bs,get,h⟩ := advance h
+      cases get
+      have read := indexed h
+      change (List.ofFn a)[j.val]? = some v at read
+      rw [List.getElem?_ofFn,dite_eq_left lt] at read
+      rw [dite_eq_left (show s.val < 6 by omega),← hc,indexed pick,Option.getD_some,
+        decode,LinearEquiv.apply_symm_apply,← Option.some.inj read]
+      congr 2
+      exact Fin.ext hr
+    next bad =>
+      change ¬ j.val < 6 at bad
+      cases h
+      rw [dite_eq_right (by omega)]
+      simp [baseValue]
+  next bad =>
+    change ¬ i.val < xs.val.length at bad
+    cases h
+    rw [← hc,List.getElem?_eq_none (by omega),Option.getD_none]
+    split
+    · rw [decode,LinearEquiv.apply_symm_apply]
+      simp [base]
+    simp [baseValue]
+def Filled (xs : Slice Sextic) (vs : Vec Raw) (i : Usize) :=
+  vs.val.length = i.val ∧ ∀ a b : Fin 8, 8*a.val+b.val < i.val →
+    element vs (8*a.val+b.val) = rows xs a b
+
+theorem submitted (le : i.val ≤ 64) (prev : Filled xs vs i)
+    (h : from_columns_loop gold basis 8#usize xs vs i = ok us) :
+    Grid ⟨8#usize,us⟩ (rows xs) := by
+  induction dist : 64 - i.val using Nat.strong_induction_on generalizing vs i with
+  | ind d ih =>
+    rw [from_columns_loop,loop.eq_1] at h
+    cases e : from_columns_loop.body gold basis 8#usize xs vs i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [from_columns_loop.body] at e
+      obtain ⟨n,mul,e⟩ := advance e
+      have size : n.val = 64 := mult mul
+      split at e
+      next lt =>
+        change i.val < n.val at lt
+        obtain ⟨col,colIdx,e⟩ := advance e
+        obtain ⟨row,rowIdx,e⟩ := advance e
+        let f : Raw → Result (ControlFlow (Vec Raw × Usize) (Vec Raw)) := fun word => do
+          let values ← vs.push word
+          let j ← i + 1#usize
+          ok (cont (values,j))
+        have core : Read xs col row >>= f = ok result := by
+          rw [← e]
+          unfold Read
+          split
+          · rw [bind_assoc]
+            congr 1
+            funext k
+            split <;> simp only [f,bind_assoc]
+          rfl
+        obtain ⟨val,read,e⟩ := advance core
+        dsimp only [f] at e
+        obtain ⟨ls,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        have eq := pushed push
+        obtain ⟨len,prior⟩ := prev
+        refine ih (64 - j.val) (by omega) (by omega) ⟨by simp [eq,len,step],?_⟩ h rfl
+        intro a b idx
+        by_cases here : 8*a.val+b.val = i.val
+        · have cl := modEight colIdx
+          have rw' := byEight rowIdx
+          rw [element,eq,List.getElem?_append_right (by omega),len,here,Nat.sub_self]
+          exact coefficient (i := col) (j := row) (by omega) (by omega) read
+        rw [element,eq,List.getElem?_append_left (by omega)]
+        exact prior a b (by omega)
+      next end' =>
+        change ¬ i.val < n.val at end'
+        rw [← Result.ok.inj e] at h
+        cases h
+        exact ⟨rfl,prev.1.trans (by omega),fun a b => prev.2 a b (by omega)⟩
+
+theorem matrix_of_columns (h : from_columns gold basis 8#usize xs = ok (Ok res)) :
+    Grid res (rows xs) := by
+  unfold from_columns at h
+  obtain ⟨n,_,h⟩ := advance h
+  obtain ⟨v,run,h⟩ := advance h
+  rw [formed h]
+  exact submitted (i := 0#usize) (vs := Vec.with_capacity _ n)
+    (by decide) ⟨rfl,by intro a b lt; exact (Nat.not_lt_zero _ lt).elim⟩ run
+end
+end dense
+namespace dense
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateAtomic (F)
+open HayateScalarMatrix (Mat vector multiplication selector later initial mix)
+open HayateOpening (weights)
+open HayatePullback (project)
+open alloc.vec (Vec)
+open claims (base base_one base_zero)
+open core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 21000
+
+variable {i j k l a b c n : Usize} {x y z : Sextic} {v u w : Raw} {vs us : Vec Raw}
+    {xs : Slice Sextic} {left right res : Matrix Raw} {A B : Mat}
+variable {start dst : Vec Sextic} {f : Fin 8 → K}
+
+def Built (f : Fin 8 → K) (start : Vec Sextic) (n : Nat) :=
+  start.val.length = n ∧ ∀ i : Fin 8, i.val < n → claims.value start.val i.val = f i
+
+theorem Built.push (prev : Built f start n.val)
+    (push : start.push x = ok dst)
+    (eq : ∀ j : Fin 8, j.val = n.val → decode x = f j) :
+    Built f dst (n.val+1) := by
+  obtain ⟨len,read⟩ := prev
+  refine ⟨by simp [pushed push,len],?_⟩
+  intro j le
+  rw [claims.value,pushed push]
+  by_cases lt : j.val < n.val
+  · rw [List.getElem?_append_left (by omega)]
+    exact read j lt
+  rw [List.getElem?_append_right (by omega),len,show j.val-n.val = 0 by omega]
+  exact eq _ (by omega)
+
+theorem Built.rows_eq {n : Nat} (h : Built f start n) (zero : ∀ i : Fin 8, n ≤ i.val → f i = 0) :
+    rows start.deref = HayateScalarMatrix.columns f := by
+  apply congrArg HayateScalarMatrix.columns
+  funext i
+  by_cases lt : i.val < n
+  · exact h.2 i lt
+  rw [claims.value,zero i (by omega)]
+  have size : start.deref.val.length = n := h.1
+  rw [List.getElem?_eq_none (by omega),Option.getD_none,base_zero]
+
+def symbols (x : Sextic) (c : Fin 8) := decode x * project c
+
+theorem columns_loop
+    (le : i.val ≤ 6) (prev : Built (symbols x) start i.val)
+    (run : multiplication_loop basis 6#usize x start i = ok dst) :
+    Built (symbols x) dst 6 := by
+  induction dist : 6 - i.val using Nat.strong_induction_on generalizing start i with
+  | ind d ih =>
+    rw [multiplication_loop,loop.eq_1] at run
+    cases e : multiplication_loop.body basis 6#usize x start i with
+    | fail | div => simp only [e] at run; contradiction
+    | ok result =>
+      simp only [e] at run
+      dsimp only [multiplication_loop.body] at e
+      split at e
+      next lt =>
+        obtain ⟨v,mono,e⟩ := advance e
+        obtain ⟨u,times,e⟩ := advance e
+        obtain ⟨ls,push,e⟩ := advance e
+        obtain ⟨k,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at run
+        have low : i.val < 6 := lt
+        have next := increment inc
+        refine ih (6-k.val) (by omega) (by omega) ?_ run rfl
+        rw [next]
+        apply prev.push push
+        intro col hc
+        change (if i < 6#usize then ok (unit i) else fail .panic) = ok v at mono
+        rw [ite_eq_left lt] at mono
+        cases mono
+        rw [product times,symbol i low,symbols,project,dite_eq_left (by omega)]
+        exact congrArg (fun j => decode x * HayateGoldSix.basis j) (Fin.ext hc.symm)
+      next stop =>
+        change ¬ i.val < 6 at stop
+        rw [← Result.ok.inj e] at run
+        cases run
+        rwa [show 6 = i.val by omega]
+theorem multiply
+    (h : multiplication gold basis 8#usize x = ok (Ok res)) :
+    Grid res (HayateScalarMatrix.multiplication (decode x)) := by
+  unfold multiplication at h
+  obtain ⟨r,_,h⟩ := advance h
+  obtain ⟨q,b,h⟩ := advance h
+  cases r <;> cases b
+  swap
+  · cases h
+  dsimp only at h
+  obtain ⟨i,dim,h⟩ := advance h
+  cases dim
+  obtain ⟨cols,loop,h⟩ := advance h
+  have bits := columns_loop (i := 0#usize) (start := Vec.with_capacity _ 6#usize)
+    (by decide) ⟨rfl,fun _ lt => (Nat.not_lt_zero _ lt).elim⟩ loop
+  have repr := matrix_of_columns (xs := cols.deref) h
+  rw [bits.rows_eq (fun j hj => by simp [symbols,project,not_lt.mpr hj])] at repr
+  exact repr
+
+def Both (r : MatrixPair Raw) (f : Bool → Mat) :=
+  Grid r.zero (f false) ∧ Grid r.one (f true)
+
+theorem pair {r : MatrixPair Raw} (h : coefficient_pair gold basis 8#usize x = ok (Ok r)) :
+    Both r (later (decode x)) := by
+  unfold coefficient_pair at h
+  obtain ⟨e,one,h⟩ := advance h
+  cases one
+  obtain ⟨b,diff,h⟩ := advance h
+  obtain ⟨u,left,h⟩ := advance h
+  obtain ⟨q,br,h⟩ := advance h
+  cases u <;> cases br
+  swap
+  · cases h
+  dsimp only at h
+  obtain ⟨v,right,h⟩ := advance h
+  obtain ⟨q,br,h⟩ := advance h
+  cases v <;> cases br <;> cases h
+  have first := multiply left
+  rw [difference diff,base_one] at first
+  exact ⟨first,multiply right⟩
+end
+end dense
+namespace dense
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateAtomic (F)
+open HayateScalarMatrix (Mat vector multiplication selector later initial mix)
+open HayateOpening (weights)
+open HayatePullback (project)
+open alloc.vec (Vec)
+open claims (base base_one base_zero)
+open core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 21000
+
+variable {i j k l a b c n : Usize} {x y z : Sextic} {v u w : Raw} {vs us : Vec Raw}
+    {xs : Slice Sextic} {left right res : Matrix Raw} {A B : Mat}
+theorem shifted (h : k >>> i = ok j) : j.val = k.val / 2^i.val := by
+  change UScalar.shiftRight k i.val = ok j at h
+  unfold UScalar.shiftRight at h
+  split at h
+  · rw [← Result.ok.inj h]
+    change (k.bv >>> i.val).toNat = _
+    rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+    rfl
+  contradiction
+
+theorem low (x : Usize) : (x &&& 1#usize) = 1#usize ↔ x.val % 2 = 1 := by
+  have h : (x &&& 1#usize).val = x.val % 2 := by
+    rw [UScalar.val_and]
+    exact Nat.and_two_pow_sub_one_eq_mod x.val 1
+  constructor
+  · intro e
+    rw [← h,e]; rfl
+  · intro e
+    exact UScalar.eq_of_val_eq (h.trans e)
+
+def select (j : Usize) (x : Sextic) :=
+  if j &&& 1#usize = 1#usize then ok x else weight.coreopsarithSubInst.sub (base 1) x
+
+theorem chosen (h : select j x = ok z) :
+    decode z = if j.val % 2 = 0 then 1 - decode x else decode x := by
+  simp only [select,low] at h
+  split at h
+  next e => cases h;rw [e,ite_eq_right (by decide)]
+  next e => rw [difference h,base_one,ite_eq_left (by omega)]
+
+def suffix (xs : Slice Sextic) (i : Usize) :=
+  ((xs.val.map decode).take 3).drop i.val
+
+theorem suffix_step (lt : i.val < 3) (h : xs.index_usize i = ok x)
+    (eq : j.val = i.val+1) : suffix xs i = decode x :: suffix xs j := by
+  rw [suffix,suffix,eq]
+  have pick : ((xs.val.map decode).take 3)[i.val]? = some (decode x) := by
+    rw [List.getElem?_take_of_lt lt,List.getElem?_map,indexed h];rfl
+  obtain ⟨l,hit⟩ := List.getElem?_eq_some_iff.mp pick
+  rw [List.drop_eq_getElem_cons l,hit]
+theorem lane_loop (small : k.val < 8) (le : i.val ≤ 3)
+    (h : lane_weight_loop weight (base 1) k 3#usize xs x i = ok z) :
+    decode z = decode x * weights (suffix xs i) (k.val / 2^i.val) := by
+  induction dist : 3 - i.val using Nat.strong_induction_on generalizing x i with
+  | ind d ih =>
+    rw [lane_weight_loop,loop.eq_1] at h
+    cases e : lane_weight_loop.body weight (base 1) k 3#usize xs x i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [lane_weight_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < 3 at lt
+        obtain ⟨a,pick,e⟩ := advance e
+        obtain ⟨l,shift,e⟩ := advance e
+        obtain ⟨w,bit,e⟩ := advance e
+        cases bit
+        rw [merge] at e
+        obtain ⟨b,read,e⟩ := advance e
+        obtain ⟨y,times,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        have factor := chosen (j := l) (x := a) read
+        rw [ih (3-j.val) (by omega) (by omega) h rfl,suffix_step lt pick step,
+          weights,product times,factor,shifted shift,step,pow_succ,Nat.div_div_eq_div_mul]
+        ring
+      next stop =>
+        change ¬ i.val < 3 at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        have eq : i.val = 3 := by omega
+        rw [suffix,eq,List.drop_eq_nil_of_le (by simp),weights,
+          ite_eq_left (Nat.div_eq_of_lt (show k.val < 2^3 from small)),mul_one]
+def lowPoint (xs : Slice Sextic) := (xs.val.map decode).take 3
+
+theorem lane (small : k.val < 8) (h : lane_weight weight k 3#usize xs = ok z) :
+    decode z = weights (lowPoint xs) k.val := by
+  have result := lane_loop (i := 0#usize) (x := base 1) (xs := xs) (z := z)
+    small (by decide) h
+  simpa only [suffix,base_one,show (0#usize).val = 0 by rfl,List.drop_zero,pow_zero,
+    Nat.div_one,one_mul,lowPoint] using result
+
+def factors (xs : Slice Sextic) (i : Fin 8) := weights (lowPoint xs) i.val
+
+variable {start dst : Vec Sextic}
+
+theorem selector_loop
+    (le : i.val ≤ 8) (prev : Built (factors xs) start i.val)
+    (run : lane_columns_loop weight 8#usize 3#usize xs start i = ok dst) :
+    Built (factors xs) dst 8 := by
+  induction dist : 8 - i.val using Nat.strong_induction_on generalizing start i with
+  | ind d ih =>
+    rw [lane_columns_loop,loop.eq_1] at run
+    cases e : lane_columns_loop.body weight 8#usize 3#usize xs start i with
+    | fail | div => simp only [e] at run; contradiction
+    | ok result =>
+      simp only [e] at run
+      dsimp only [lane_columns_loop.body] at e
+      split at e
+      next lt =>
+        obtain ⟨v,pick,e⟩ := advance e
+        obtain ⟨ls,push,e⟩ := advance e
+        obtain ⟨k,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at run
+        have low : i.val < 8 := lt
+        have next := increment inc
+        refine ih (8-k.val) (by omega) (by omega) ?_ run rfl
+        rw [next]
+        exact prev.push push (fun j eq => by rw [factors,eq,lane low pick])
+      next stop =>
+        change ¬ i.val < 8 at stop
+        rw [← Result.ok.inj e] at run
+        cases run
+        rwa [show 8 = i.val by omega]
+
+theorem selected
+    (h : lane_columns weight 8#usize 3#usize xs = ok dst)
+    (g : from_columns gold basis 8#usize dst.deref = ok (Ok res)) :
+    Grid res (selector (lowPoint xs)) := by
+  have cols := selector_loop (xs := xs) (i := 0#usize) (start := Vec.with_capacity _ 8#usize)
+    (dst := dst) (by decide) ⟨rfl,fun _ lt => (Nat.not_lt_zero _ lt).elim⟩ h
+  have repr := matrix_of_columns g
+  rw [cols.rows_eq (by intro i h;omega)] at repr
+  exact repr
+end
+end dense
+namespace dense
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateAtomic (F)
+open HayateScalarMatrix (Mat vector multiplication selector later initial mix)
+open HayateOpening (weights)
+open HayatePullback (project)
+open alloc.vec (Vec)
+open claims (base base_one base_zero)
+open core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 21000
+
+variable {i j k l a b c n : Usize} {x y z : Sextic} {v u w : Raw} {vs us : Vec Raw}
+    {xs : Slice Sextic} {left right res : Matrix Raw} {A B : Mat}
+def position (i : Nat) : Fin 8 := ⟨i % 8,Nat.mod_lt _ (by decide)⟩
+
+def dot (A B : Mat) (r s : Fin 8) (n : Nat) : F :=
+  ∑ k ∈ Finset.range n, A r (position k) * B (position k) s
+
+theorem factor {m : Matrix Raw} {M : Mat} {a b : Fin 8}
+    (h : Grid m M) (loc : i.val = 8*a.val+b.val)
+    (get : Vec.index (core.slice.index.SliceIndexUsizeSlice Raw) m.values i = ok v) :
+    baseValue v = M a b := by
+  have eq := h.read a b
+  rwa [element,← loc,atVec get,Option.getD_some] at eq
+
+theorem dot_full {r s : Fin 8} :
+    dot A B r s 8 = (A*B) r s := by
+  rw [dot,← Fin.sum_univ_eq_sum_range,Matrix.mul_apply]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [show position j.val = j from Fin.ext (Nat.mod_eq_of_lt j.isLt)]
+
+theorem column_loop {r s : Fin 8}
+    (lhs : Grid left A) (rhs : Grid right B)
+    (row : a.val = r.val) (col : b.val = s.val)
+    (le : i.val ≤ 8) (h : baseValue v = dot A B r s i.val)
+    (run : Matrix.column_loop gold left a right.values.deref 8#usize b v i = ok w) :
+    baseValue w = (A*B) r s := by
+  induction dist : 8 - i.val using Nat.strong_induction_on generalizing v i with
+  | ind d ih =>
+    rw [Matrix.column_loop,loop.eq_1] at run
+    cases e : Matrix.column_loop.body gold left a right.values.deref 8#usize b v i with
+    | fail | div => simp only [e] at run;contradiction
+    | ok u =>
+      simp only [e] at run
+      dsimp only [Matrix.column_loop.body] at e
+      rw [lhs.width] at e
+      split at e
+      next lt =>
+        change i.val < 8 at lt
+        obtain ⟨p,ep,e⟩ := advance e
+        obtain ⟨q,eq,e⟩ := advance e
+        obtain ⟨l,el,e⟩ := advance e
+        obtain ⟨o,eo,e⟩ := advance e
+        obtain ⟨t,et,e⟩ := advance e
+        obtain ⟨z,ez,e⟩ := advance e
+        obtain ⟨m,em,e⟩ := advance e
+        obtain ⟨vs,evs,e⟩ := advance e
+        obtain ⟨k,ek,e⟩ := advance e
+        have leftLoc : q.val = 8*r.val+i.val := by
+          have pos : p.val = a.val*8 := mult ep
+          rw [added eq];omega
+        have rightLoc : t.val = 8*i.val+s.val := by
+          have pos : o.val = i.val*8 := mult eo
+          rw [added et];omega
+        have leftVal := factor (a := r) (b := ⟨i.val,lt⟩) lhs leftLoc el
+        have rightVal := factor (a := ⟨i.val,lt⟩) (b := s) rhs rightLoc ez
+        have inc := increment ek
+        rw [← Result.ok.inj e] at run
+        refine ih _ (by omega) (i := k) (v := vs) (by omega) ?_ run rfl
+        rw [inc,dot,Finset.sum_range_succ,sum evs,prod em,h,leftVal,rightVal,
+          show position i.val = ⟨i.val,lt⟩ from Fin.ext (Nat.mod_eq_of_lt lt)]
+        rfl
+      next ge =>
+        change ¬i.val < 8 at ge
+        rw [← Result.ok.inj e] at run
+        have eq : v = w := Result.ok.inj run
+        rw [← eq,h,show i.val = 8 by omega,dot_full]
+def Cells (mat : Mat) (vs : Vec Raw) (i : Usize) :=
+  vs.val.length = i.val ∧ ∀ a b : Fin 8, 8*a.val+b.val < i.val →
+    element vs (8*a.val+b.val) = mat a b
+
+theorem product_rows (lhs : Grid left A) (rhs : Grid right B) (le : i.val ≤ 64) (prev : Cells (A*B) vs i)
+    (h : Matrix.mul_loop gold 8#usize left.values right vs i = ok us) :
+    Grid ⟨8#usize,us⟩ (A*B) := by
+  induction dist : 64 - i.val using Nat.strong_induction_on generalizing vs i with
+  | ind d ih =>
+    rw [Matrix.mul_loop,loop.eq_1] at h
+    cases e : Matrix.mul_loop.body gold 8#usize left.values right vs i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [Matrix.mul_loop.body] at e
+      obtain ⟨n,mul,e⟩ := advance e
+      have size : n.val = 64 := mult mul
+      split at e
+      next lt =>
+        change i.val < n.val at lt
+        obtain ⟨row,rowIdx,e⟩ := advance e
+        obtain ⟨col,colIdx,e⟩ := advance e
+        obtain ⟨z,init,e⟩ := advance e
+        have start : z = 0 := (Result.ok.inj init).symm
+        subst z
+        obtain ⟨val,read,e⟩ := advance e
+        obtain ⟨ls,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        have eq := pushed push
+        obtain ⟨len,prior⟩ := prev
+        refine ih (64 - j.val) (by omega) (by omega) ⟨by simp [eq,len,step],?_⟩ h rfl
+        intro a b idx
+        by_cases here : 8*a.val+b.val = i.val
+        · have cl := modEight colIdx
+          have rw' := byEight rowIdx
+          rw [element,eq,List.getElem?_append_right (by omega),len,here,Nat.sub_self]
+          have same : Grid ⟨8#usize,left.values⟩ A := ⟨rfl,lhs.count,lhs.read⟩
+          exact column_loop (i := 0#usize) (v := 0) same rhs
+            (a := row) (b := col) (by omega) (by omega) (by decide) (by simp [baseValue,dot]) read
+        rw [element,eq,List.getElem?_append_left (by omega)]
+        exact prior a b (by omega)
+      next end' =>
+        change ¬ i.val < n.val at end'
+        rw [← Result.ok.inj e] at h
+        cases h
+        exact ⟨rfl,prev.1.trans (by omega),fun a b => prev.2 a b (by omega)⟩
+theorem multiplied
+    (lhs : Grid left A) (rhs : Grid right B)
+    (run : Matrix.mul gold left right = ok (Ok res)) :
+    Grid res (A*B) := by
+  rw [Matrix.mul,lhs.width] at run
+  obtain ⟨p,_,run⟩ := advance run
+  obtain ⟨q,e,run⟩ := advance run
+  cases p <;> cases e
+  swap
+  · cases run
+  dsimp only at run
+  obtain ⟨p,_,run⟩ := advance run
+  obtain ⟨q,e,run⟩ := advance run
+  cases p <;> cases e
+  swap
+  · cases run
+  dsimp only at run
+  obtain ⟨size,_,run⟩ := advance run
+  obtain ⟨us,calc',run⟩ := advance run
+  rw [formed run]
+  exact product_rows (i := 0#usize) (vs := Vec.with_capacity _ size)
+    lhs rhs (by decide) ⟨rfl,by intro a b lt; exact (Nat.not_lt_zero _ lt).elim⟩ calc'
+end
+end dense
+namespace dense
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateAtomic (F)
+open HayateScalarMatrix (Mat vector multiplication selector later initial mix)
+open HayateOpening (weights)
+open HayatePullback (project)
+open alloc.vec (Vec)
+open claims (base base_one base_zero)
+open core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 21000
+
+variable {i j k l a b c n : Usize} {x y z : Sextic} {v u w : Raw} {vs us : Vec Raw}
+    {xs : Slice Sextic} {left right res : Matrix Raw} {A B : Mat}
+variable {out : BroadcastQuery Raw} {ps : Vec (MatrixPair Raw)}
+
+theorem remaining
+    (le : i.val ≤ xs.val.length)
+    (run : scalar_rows_loop gold basis 8#usize xs ps i = ok (Ok out)) :
+    out.post_matrix = none ∧ ∃ tail, out.query.val = ps.val ++ tail ∧
+      List.Forall₂ Both tail (((xs.val.map decode).drop i.val).map later) := by
+  induction dist : xs.val.length - i.val using Nat.strong_induction_on generalizing i ps with
+  | ind d ih =>
+    rw [scalar_rows_loop,loop.eq_1] at run
+    cases e : scalar_rows_loop.body gold basis 8#usize xs ps i with
+    | fail | div => simp only [e] at run; contradiction
+    | ok result =>
+      simp only [e] at run
+      dsimp only [scalar_rows_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < xs.val.length at lt
+        obtain ⟨x,pick,e⟩ := advance e
+        obtain ⟨r,checked,e⟩ := advance e
+        obtain ⟨q,br,e⟩ := advance e
+        cases r <;> cases br
+        swap
+        · cases e; cases run
+        rename_i mat _
+        dsimp only at e
+        obtain ⟨v,push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at run
+        have next := increment inc
+        obtain ⟨post,ys,end',tail⟩ := ih (xs.val.length - j.val)
+          (by omega) (by omega) run rfl
+        refine ⟨post,mat :: ys,?_,?_⟩
+        · rw [end',pushed push,List.append_assoc,List.singleton_append]
+        · have get : (xs.val.map decode)[i.val]? = some (decode x) := by
+            rw [List.getElem?_map,indexed pick];rfl
+          obtain ⟨l,hit⟩ := List.getElem?_eq_some_iff.mp get
+          rw [List.drop_eq_getElem_cons l,hit,← next,List.map_cons]
+          exact .cons (pair checked) tail
+      next stop =>
+        change ¬ i.val < xs.val.length at stop
+        cases e
+        cases run
+        refine ⟨rfl,[],(List.append_nil _).symm,?_⟩
+        rw [List.drop_eq_nil_of_le (by rw [List.length_map];omega)]
+        exact .nil
+def Correct (out : BroadcastQuery Raw) (point : List K) :=
+  out.post_matrix = none ∧ ∃ lanes x xs, (lanes : List K).length = 3 ∧
+    point = lanes ++ x :: xs ∧ List.Forall₂ Both out.query.val
+      (initial lanes x :: xs.map later)
+
+theorem built_rows
+    (bound : 4 ≤ xs.val.length)
+    (run : scalar_rows gold basis 8#usize 3#usize xs = ok (Ok out)) :
+    Correct out (xs.val.map decode) := by
+  unfold scalar_rows at run
+  obtain ⟨cols,columns,run⟩ := advance run
+  obtain ⟨r,grid,run⟩ := advance run
+  obtain ⟨q,e,run⟩ := advance run
+  cases r <;> cases e
+  swap
+  · cases run
+  dsimp only at run
+  obtain ⟨n,_,run⟩ := advance run
+  split at run
+  next eq =>
+    have same : xs.val.length = 3 := congrArg UScalar.val eq
+    omega
+  next =>
+    obtain ⟨t,pick,run⟩ := advance run
+    obtain ⟨r,first,run⟩ := advance run
+    obtain ⟨q,e,run⟩ := advance run
+    cases r <;> cases e
+    swap
+    · cases run
+    dsimp only at run
+    obtain ⟨r,left,run⟩ := advance run
+    obtain ⟨q,e,run⟩ := advance run
+    cases r <;> cases e
+    swap
+    · cases run
+    dsimp only at run
+    obtain ⟨r,right,run⟩ := advance run
+    obtain ⟨q,e,run⟩ := advance run
+    cases r <;> cases e
+    swap
+    · cases run
+    dsimp only at run
+    obtain ⟨s,push,run⟩ := advance run
+    obtain ⟨i,inc,run⟩ := advance run
+    have eq : i.val = 4 := increment inc
+    obtain ⟨post,ys,all,rest⟩ := remaining (by rw [eq];exact bound) run
+    have lanes := selected columns grid
+    have both := pair first
+    rw [pushed push] at all
+    rw [eq] at rest
+    refine ⟨post,lowPoint xs,decode t,(xs.val.map decode).drop 4,?_,?_,?_⟩
+    · simp [lowPoint,List.length_take,Nat.le_trans (by decide : 3 ≤ 4) bound]
+    · have hit : (xs.val.map decode)[3]? = some (decode t) := by
+        rw [List.getElem?_map,show 3 = (3#usize).val by rfl,indexed pick]
+        rfl
+      obtain ⟨l,hit⟩ := List.getElem?_eq_some_iff.mp hit
+      rw [← hit,← List.drop_eq_getElem_cons l,lowPoint,List.take_append_drop]
+    · rw [all]
+      exact .cons ⟨multiplied both.1 lanes left,multiplied both.2 lanes right⟩ rest
+theorem source
+    (bound : 4 ≤ xs.val.length)
+    (run : scalar_query gold basis n 8#usize xs = ok (Ok out)) :
+    Correct out (xs.val.map decode) := by
+  unfold scalar_query at run
+  obtain ⟨r,_,run⟩ := advance run
+  obtain ⟨q,e,run⟩ := advance run
+  cases r <;> cases e
+  swap
+  · cases run
+  dsimp only at run
+  obtain ⟨b,_,run⟩ := advance run
+  cases b
+  · cases run
+  simp only [↓reduceIte] at run
+  obtain ⟨log,lg,run⟩ := advance run
+  have result : log = 3#u32 :=
+    (Result.ok.inj (show ok 3#u32 = ok log from lg)).symm
+  subst log
+  obtain ⟨bits,bits',run⟩ := advance run
+  cases bits'
+  obtain ⟨o,_,run⟩ := advance run
+  obtain ⟨b,_,run⟩ := advance run
+  cases b
+  · have cast : UScalar.cast .Usize 3#u32 = 3#usize :=
+      UScalar.eq_of_val_eq (packing.widen32 3#u32)
+    rw [cast] at run
+    exact built_rows bound run
+  cases run
+
+open HayateDeferredBytes (Question)
+
+def coefficients (m : Matrix Raw) : HayateDeferredBytes.Matrix :=
+  fun i => m.values.val[i.val]?.getD 0
+
+def block (p : MatrixPair Raw) : HayateDeferredBytes.Pair :=
+  (coefficients p.zero,coefficients p.one)
+
+def question (q : BroadcastQuery Raw) : Question :=
+  ⟨q.query.val.map block,by
+    rw [List.length_map]
+    apply Nat.lt_of_le_of_lt q.query.property
+    simp only [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide⟩
+
+theorem at_query {f : Bool → Mat} {m : MatrixPair Raw} {j : Nat}
+    (loc : out.query.val[j]? = some m) (valid : Both m f) :
+    HayateDeferredWeights.pair (question out) j = f := by
+  funext bit
+  ext r c
+  unfold HayateDeferredWeights.pair
+  rw [question,List.getElem?_map,loc,Option.map_some,Option.getD_some]
+  cases bit
+  · exact valid.1.read r c
+  · exact valid.2.read r c
+
+theorem covered {us : List (MatrixPair Raw)} {vs : List (Bool → Mat)}
+    (h : List.Forall₂ Both us vs)
+    (i : Nat) (f : Bool → Mat) (hit : vs[i]? = some f) :
+    ∃ m, us[i]? = some m ∧ Both m f := by
+  induction h generalizing i with
+  | nil => simp at hit
+  | cons same _ ih =>
+    cases i
+    · cases hit;exact ⟨_,rfl,same⟩
+    exact ih _ hit
+
+theorem Correct.broadcast {point : List K} (h : Correct out point) :
+    HayateScalarQuery.Broadcast (question out) point := by
+  obtain ⟨_,lanes,x,xs,len,rfl,all⟩ := h
+  refine ⟨lanes,x,xs,len,rfl,?_,?_⟩
+  · obtain ⟨_,hit,eq⟩ := covered all 0 (initial lanes x) rfl
+    exact at_query hit eq
+  · intro i a idx
+    obtain ⟨_,hit,eq⟩ := covered all (i+1) (later a)
+      (by rw [List.getElem?_cons_succ,List.getElem?_map,idx];rfl)
+    rw [Nat.add_comm]
+    exact at_query hit eq
+end
+end dense
+#print axioms dense.sum
+#print axioms dense.prod
+#print axioms dense.product
+#print axioms dense.difference
+#print axioms dense.symbol
+#print axioms dense.formed
+#print axioms dense.step
+#print axioms dense.byEight
+#print axioms dense.modEight
+#print axioms dense.coefficient
+#print axioms dense.submitted
+#print axioms dense.matrix_of_columns
+#print axioms dense.Built.push
+#print axioms dense.Built.rows_eq
+#print axioms dense.columns_loop
+#print axioms dense.multiply
+#print axioms dense.pair
+#print axioms dense.shifted
+#print axioms dense.low
+#print axioms dense.chosen
+#print axioms dense.suffix_step
+#print axioms dense.lane_loop
+#print axioms dense.lane
+#print axioms dense.selector_loop
+#print axioms dense.selected
+#print axioms dense.factor
+#print axioms dense.dot_full
+#print axioms dense.column_loop
+#print axioms dense.product_rows
+#print axioms dense.multiplied
+#print axioms dense.remaining
+#print axioms dense.built_rows
+#print axioms dense.source
+#print axioms dense.at_query
+#print axioms dense.covered
+#print axioms dense.Correct.broadcast

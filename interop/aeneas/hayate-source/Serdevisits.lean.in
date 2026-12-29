@@ -1,0 +1,174 @@
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (Input)
+open NativeTranscript (utf8)
+open HayateRustCalls RustKernels
+open stream (data)
+open HayatePayload (ordinal)
+noncomputable section
+variable {α : Type}
+set_option maxRecDepth 25000
+set_option maxHeartbeats 2400000
+namespace Binary
+open HayateRustParameters (contents numbers vector standard raised nested packed)
+open HayateParameterBytes (integer)
+open HayateSetupBytes (params)
+open TranscriptFrame (littleEndian)
+open _root_.wireint (writers prepare chunks_correct)
+open NativeRootMessage (Digest)
+
+def optional : Option Usize → Parts
+  | none => [[0]]
+  | some x => [[1],number x.val]
+
+def flag (b : Bool) : Input := [⟨b.toNat,by cases b <;> decide⟩]
+
+def cells (fixed : Bool) (f : Nat → Input) : V α → Parts
+  | .fields xs => sequence fixed (fun x => f x.num) xs
+  | _ => []
+
+def marked (x : V α) : Parts := if x.tag = 0 then [] else [[1]]
+-- Insert checked Serde visits
+theorem collect {T : Type} (g : T → Parts) (l : List T) :
+    (l.flatMap g).flatten = l.flatMap fun x => (g x).flatten := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => rw [List.flatMap_cons,List.flatten_append,ih,List.flatMap_cons]
+
+theorem option_bytes (o : Option Usize) :
+    (optional o).flatten = params (optionNatural o) := by
+  cases o with
+  | none => rfl
+  | some x => simp only [optional,number_bytes]; rfl
+
+theorem backend_bytes (b : profile.Backend) :
+    (emitBackend b).flatten = ordinal (backendNumber b) := by
+  cases b <;> simp only [emitBackend,version_bytes] <;> rfl
+
+theorem role_bytes (r : profile.Role) :
+    (emitRole r).flatten = params (roleNumbers r) := by
+  simp only [emitRole,List.flatten_append,option_bytes,List.flatten_cons,List.flatten_nil,
+    List.append_nil,number_bytes,HayateSetupBytes.params,roleNumbers,List.flatMap_append,List.flatMap_cons,
+    List.flatMap_nil,List.append_assoc]
+
+theorem specification_bytes (q : profile.Specification) :
+    (emitSpecification q).flatten = specBytes q := by
+  simp only [emitSpecification,List.flatten_append,backend_bytes,collect,role_bytes,
+    List.flatten_cons,List.flatten_nil,List.append_nil,number_bytes,option_bytes,
+    specBytes,List.flatMap_map]
+
+theorem descriptor_bytes (q : profile.ClassicalProfile) :
+    (emitClassicalProfile q).flatten = descriptorBytes q := by
+  simp only [emitClassicalProfile,List.flatten_append,version_bytes,specification_bytes,
+    sequence_bytes,string_bytes,List.flatten_cons,List.flatten_nil,List.append_nil,number_bytes,
+    descriptorBytes,List.length_map,List.flatMap_map,flag,List.append_assoc]
+  rw [show long = (fun x => wideOrdinal x.val) from funext long_bytes]
+  rfl
+theorem typed_cells (fixed : Bool) (x : V α) :
+    (cells fixed (put fixed) x).flatten = HayateRustParameters.numbers fixed x := by
+  cases x <;> try rfl
+  simp only [cells,sequence_bytes,put_bytes,HayateRustParameters.numbers]
+
+theorem field_cells (x : V α) :
+    (cells false raw x).flatten = HayateRustParameters.vector x (littleEndian 8) := by
+  cases x <;> try rfl
+  simp only [cells,sequence_bytes,raw_bytes,HayateRustParameters.vector]
+  rfl
+
+theorem whir_bytes (fixed : Bool) (x : V α) :
+    (emitWhir fixed x).flatten = standard fixed x := by
+  simp only [emitWhir,List.flatten_append,typed_cells,List.flatten_cons,List.flatten_nil,
+    List.append_nil,put_bytes,raw_bytes,standard]
+
+theorem lift_bytes (fixed : Bool) (x : V α) :
+    (emitLift fixed x).flatten = raised fixed x := by
+  simp only [emitLift,List.flatten_append,whir_bytes,List.flatten_cons,List.flatten_nil,
+    List.append_nil,put_bytes,raised,List.flatMap_cons,List.flatMap_nil,List.append_assoc]
+
+theorem inner_bytes (x : V α) :
+    (emitInner x).flatten = nested x := by
+  unfold emitInner nested
+  split
+  · rw [List.flatten_append,whir_bytes,version_bytes]
+    rfl
+  · rw [List.flatten_append,lift_bytes,version_bytes]
+    rfl
+
+theorem flag_bytes (n : Nat) :
+    flag (decide (n ≠ 0)) = if n = 0 then [0] else [1] := by
+  cases n <;> rfl
+
+theorem marked_bytes (x : V α) :
+    (marked x).flatten = if x.tag = 0 then [] else [1] := by
+  unfold marked
+  split <;> rfl
+
+theorem matrix_bytes (x : V α) :
+    (emitMatrix x).flatten = HayateRustParameters.packed x := by
+  simp only [emitMatrix,List.flatten_append,string_bytes,field_cells,inner_bytes,
+    marked_bytes,List.flatten_cons,List.flatten_nil,List.append_nil,put_bytes,flag_bytes]
+  rfl
+def descriptor (q : profile.ClassicalProfile) :=
+  bytes (utf8 "HasteBoots classical profile v1") ++ emitClassicalProfile q
+
+def matrix (x : V α) := string (utf8 "HasteBoots matrix-weighted WHIR v1") ++ emitMatrix x
+
+def ordinary (x : V α) :=
+  string (contents (x.get 0)) ++ string (contents (x.get 1)) ++
+    [number (x.get 2).num] ++ emitWhir false (x.get 3)
+
+def lifted (x : V α) :=
+  let s := contents (x.get 1)
+  bytes (contents (x.get 0)) ++ [raw s.length,s] ++ [raw (x.get 2).num] ++ emitLift true (x.get 3)
+
+def serde {T : Type} (emit : T → Parts) := writers (fun t => prepare (emit t))
+
+theorem descriptor_codec :
+    fixed.Codec (fun q => HayateProfileBytes.tag ++ descriptorBytes q) (serde descriptor) := by
+  apply chunks_correct
+  intro q
+  rw [descriptor,List.flatten_append,descriptor_bytes]
+  rfl
+
+theorem matrix_codec :
+    fixed.Codec HayateRustParameters.matrixHash (serde (matrix (α := α))) := by
+  apply chunks_correct
+  intro x
+  rw [matrix,List.flatten_append,string_bytes,matrix_bytes]
+  rfl
+
+theorem ordinary_codec :
+    fixed.Codec HayateRustParameters.ordinaryHash (serde (ordinary (α := α))) := by
+  apply chunks_correct
+  intro x
+  simp only [ordinary,List.flatten_append,string_bytes,List.flatten_cons,List.flatten_nil,
+    List.append_nil,number_bytes,whir_bytes,HayateRustParameters.ordinaryHash,List.append_assoc]
+
+theorem lifted_codec :
+    fixed.Codec HayateRustParameters.liftedHash (serde (lifted (α := α))) := by
+  apply chunks_correct
+  intro x
+  simp only [lifted,bytes,List.flatten_append,List.flatten_cons,List.flatten_nil,
+    List.append_nil,raw_bytes,lift_bytes,HayateRustParameters.liftedHash,List.append_assoc]
+end Binary
+
+#print axioms Binary.collect
+#print axioms Binary.option_bytes
+#print axioms Binary.backend_bytes
+#print axioms Binary.role_bytes
+#print axioms Binary.specification_bytes
+#print axioms Binary.descriptor_bytes
+#print axioms Binary.typed_cells
+#print axioms Binary.field_cells
+#print axioms Binary.whir_bytes
+#print axioms Binary.lift_bytes
+#print axioms Binary.inner_bytes
+#print axioms Binary.flag_bytes
+#print axioms Binary.marked_bytes
+#print axioms Binary.matrix_bytes
+#print axioms Binary.descriptor_codec
+#print axioms Binary.matrix_codec
+#print axioms Binary.ordinary_codec
+#print axioms Binary.lifted_codec
+end
+end RustMachine

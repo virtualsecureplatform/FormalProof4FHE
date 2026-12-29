@@ -1,0 +1,283 @@
+
+namespace group
+
+theorem digits_loop (n : Nat) {radix top : U128} {i d : Usize}
+    (pos : radix.val ≠ 0) (hi : top.val / radix.val^n = 0)
+    (lo : ∀ j : Fin n, top.val / radix.val^j.val ≠ 0)
+    (pass : count_digits_loop top radix i = ok d) :
+    d.val = i.val + n := by
+  induction n generalizing top i with
+  | zero =>
+    simp at hi
+    unfold count_digits_loop at pass
+    rw [loop.eq_1] at pass
+    have eq : top = 0#u128 := by scalar_tac
+    rw [eq] at pass
+    change ok i = ok d at pass
+    rw [Result.ok.inj pass,Nat.add_zero]
+  | succ n ih =>
+    have nonzero : top.val ≠ 0 := by simpa using lo ⟨0,Nat.succ_pos _⟩
+    have nz : (top != 0#u128) = true := by simp [nonzero]
+    unfold count_digits_loop at pass
+    rw [loop.eq_1] at pass
+    obtain ⟨q,hq,qv⟩ := UScalar.div_spec top pos
+    simp only [count_digits_loop.body,nz,↓reduceIte,hq,bind_tc_ok] at pass
+    cases h : i + 1#usize with
+    | fail | div => rw [h] at pass; contradiction
+    | ok next =>
+      rw [h] at pass
+      have bound : q.val / radix.val ^ n = 0 := by
+        rw [qv,Nat.div_div_eq_div_mul,← pow_succ',hi]
+      have first : ∀ j : Fin n, q.val / radix.val ^ j.val ≠ 0 := by
+        intro j
+        rw [qv,Nat.div_div_eq_div_mul,← pow_succ']
+        exact lo j.succ
+      have rec_eq := ih (i := next) bound first pass
+      have inc := added h
+      simp at inc
+      omega
+
+def goldTop : U128 := 18446744069414584320#u128
+
+theorem byte_digits {d : Usize} (pass : count_digits goldTop 256#u128 = ok d) :
+    d.val = 8 := by
+  have e := digits_loop 8 (top := goldTop) (radix := 256#u128) (i := 0#usize) (d := d)
+    (by decide) (by decide) (by decide) pass
+  simpa using e
+
+theorem key_digits {d : Usize} (pass : count_digits goldTop 32#u128 = ok d) :
+    d.val = 13 := by
+  have e := digits_loop 13 (top := goldTop) (radix := 32#u128) (i := 0#usize) (d := d)
+    (by decide) (by decide) (by decide) pass
+  simpa using e
+
+#print axioms byte_digits
+#print axioms key_digits
+
+end group
+
+namespace group
+
+theorem count {digits actual : Usize} {small paired : Bool}
+    (h : virtual_borrow_count digits small paired actual = ok true) :
+    actual.val = (if paired then 2 else 1) * (if small then 1 else digits.val - 1) := by
+  unfold virtual_borrow_count at h
+  simp only [merge] at h
+  obtain ⟨w,hw,h⟩ := advance h
+  have ew : w.val = (if small then 1 else digits.val - 1) := by
+    split at hw
+    next hs => rw [← Result.ok.inj hw]; simp [hs]
+    next hs =>
+      split at hw
+      next hz => rw [← Result.ok.inj hw,hz]; simp [hs]
+      next hz =>
+        have hd := subbed hw
+        have ho : (1#usize : Usize).val = 1 := by simp
+        rw [ho] at hd
+        simp [hs,hd]
+  split at h
+  next hp =>
+    split at h
+    · obtain ⟨n,en,h⟩ := advance h
+      have hn := subbed en
+      have same : n = w := of_decide_eq_true (Result.ok.inj h)
+      subst n
+      rw [hn,ew]
+      cases small <;> simp [hp,two_mul]
+    · cases h
+  next hp =>
+    have same := of_decide_eq_true (Result.ok.inj h)
+    rw [same,ew]
+    simp [hp]
+
+variable {O : Type} (eq : core.cmp.PartialEq O O) (trees : Slice O) (slots counts : Slice U32)
+    (early keys size : Usize)
+
+def Confirmed (j : Nat) :=
+  let i := if j < early.val then j else j + keys.val
+  ∃ x y a b, trees.val[i]? = some x ∧ trees.val[0]? = some y ∧ eq.eq x y = ok true ∧
+    slots.val[i]? = some a ∧ a.val = j ∧ counts.val[i]? = some b ∧ b.val = size.val
+
+theorem body (s : Usize) {r : ControlFlow Usize Usize}
+    (h : witness_group_loop.body eq trees slots counts early keys size s = ok r) :
+    r = done s ∨ ∃ next, r = cont next ∧ next.val = s.val + 1 ∧
+      Confirmed eq trees slots counts early keys size s.val := by
+  unfold witness_group_loop.body at h
+  split at h
+  · simp only [merge] at h
+    obtain ⟨i,hi,h⟩ := advance h
+    have index : i.val = if s.val < early.val then s.val else s.val + keys.val := by
+      split at hi
+      next lt => rw [← Result.ok.inj hi,ite_eq_left (show s.val < early.val from lt)]
+      next ge => rw [added hi,ite_eq_right (show ¬ s.val < early.val from ge)]
+    obtain ⟨x,hx,h⟩ := advance h
+    obtain ⟨y,hy,h⟩ := advance h
+    obtain ⟨b,hb,h⟩ := advance h
+    split at h
+    · rename_i good
+      obtain ⟨a,ha,h⟩ := advance h
+      simp only [lift,bind_tc_ok] at h
+      split at h
+      · exact .inl (Result.ok.inj h).symm
+      next sa =>
+        obtain ⟨c,hc,h⟩ := advance h
+        split at h
+        · exact .inl (Result.ok.inj h).symm
+        next cs =>
+          obtain ⟨z,hz,h⟩ := advance h
+          have hn := added hz
+          have one : (1#usize : Usize).val = 1 := by simp
+          rw [one] at hn
+          refine .inr ⟨z,(Result.ok.inj h).symm,hn,?_⟩
+          unfold Confirmed
+          rw [← index]
+          refine ⟨x,y,a,c,indexed hx,?_,hb.trans (congrArg ok good),indexed ha,?_,indexed hc,?_⟩
+          · simpa using indexed hy
+          · simp at sa
+            exact sa
+          · simp at cs
+            exact cs
+    · exact .inl (Result.ok.inj h).symm
+  · exact .inl (Result.ok.inj h).symm
+
+theorem all_slots (s : Usize)
+    (h : witness_group_loop eq trees slots counts early keys size s = ok size) :
+    ∀ j, s.val ≤ j → j < size.val → Confirmed eq trees slots counts early keys size j := by
+  intro j lo hi
+  induction hh : j - s.val generalizing s with
+  | zero | succ =>
+    unfold witness_group_loop at h
+    rw [loop.eq_1] at h
+    cases hb : witness_group_loop.body eq trees slots counts early keys size s with
+    | fail | div => rw [hb] at h; contradiction
+    | ok r =>
+      rw [hb] at h
+      rcases body eq trees slots counts early keys size s hb with rfl | ⟨t,rfl,step,ok⟩
+      · change Result.ok s = Result.ok size at h
+        have := Result.ok.inj h
+        subst s
+        omega
+      · first
+        | have e : s.val = j := by omega
+          exact e ▸ ok
+        | rename_i ih
+          apply ih t h (by omega) (by omega)
+
+theorem groups (late : Usize)
+    (pass : witness_group eq trees slots counts early keys late = ok true) :
+    trees.val.length = early.val + keys.val + late.val ∧
+    slots.val.length = trees.val.length ∧ counts.val.length = trees.val.length ∧
+    0 < early.val ∧
+    ∃ n : Usize, n.val = early.val + late.val ∧
+      ∀ j, j < n.val → Confirmed eq trees slots counts early keys n j := by
+  simp only [witness_group] at pass
+  split at pass
+  · cases pass
+  next pos =>
+    split at pass
+    · cases pass
+    obtain ⟨r,hr,pass⟩ := advance pass
+    split at pass
+    · cases pass
+    obtain ⟨v,hv,pass⟩ := advance pass
+    split at pass
+    · cases pass
+    next last =>
+      split at pass
+      · cases pass
+      next hs =>
+        split at pass
+        · cases pass
+        next hc =>
+          obtain ⟨n,hn,pass⟩ := advance pass
+          obtain ⟨q,hq,pass⟩ := advance pass
+          have e : q = n := of_decide_eq_true (Result.ok.inj pass)
+          have er := subbed hr
+          have ev := subbed hv
+          simp at hs hc last
+          have ep : early.val ≠ 0 := by
+            intro hx
+            apply pos
+            apply UScalar.val_eq_imp
+            simpa using hx
+          simp at er
+          subst q
+          refine ⟨by omega,hs,hc,by omega,n,added hn,?_⟩
+          intro j lt
+          exact all_slots eq trees slots counts early keys n _ hq j (by simp) lt
+
+open NativeRootMessage (Digest)
+open WhirMultiProof (Descriptor)
+open HayateDelayed (Plan rotation switching)
+open HayateJointOrder (Witness)
+
+def digestEq : core.cmp.PartialEq Digest Digest where
+  eq x y := ok (decide (x = y))
+
+def u32 (x : U32) : Fin (2^32) :=
+  ⟨x.val,by simpa using x.hmax⟩
+
+def descriptor (roots : Slice Digest) (slots counts : Slice U32) (i : Nat) : Descriptor :=
+  ⟨roots.val[i]?.getD (fun _ => 0), u32 (slots.val[i]?.getD 0#u32),
+    u32 (counts.val[i]?.getD 0#u32)⟩
+
+theorem joined (roots : Slice Digest) (late : Usize) (p : Plan)
+    (a : p.early = early.val) (b : p.keys = keys.val)
+    (pass : witness_group digestEq roots slots counts early keys late = ok true) :
+    let d : Fin roots.val.length → Descriptor := fun i => descriptor roots slots counts i.val
+    Witness p late.val d ∧ p.joined d := by
+  obtain ⟨len,_,_,pos,n,ns,ok⟩ := groups digestEq roots slots counts early keys late pass
+  intro d
+  suffices hw : Witness p late.val d from
+    ⟨hw,HayateJointOrder.joined p _ d (a.symm ▸ pos) hw⟩
+  refine ⟨by omega,roots.val[0]?.getD (fun _ => 0),?_⟩
+  intro i selected
+  let j := if i.val < p.early then i.val else i.val - p.keys
+  have lo : j < n.val := by unfold j; split <;> omega
+  have hi : (if j < early.val then j else j + keys.val) = i.val := by
+    unfold j
+    split <;> split <;> omega
+  have h := ok j lo
+  unfold Confirmed at h
+  rw [hi] at h
+  obtain ⟨x,y,e,c,hx,hy,eq,he,se,hc,sc⟩ := h
+  have xy : x = y := of_decide_eq_true (Result.ok.inj eq)
+  change (descriptor roots slots counts i.val).tree = _ ∧
+    (descriptor roots slots counts i.val).slot.val = j ∧
+    (descriptor roots slots counts i.val).count.val = p.early + late.val
+  simp only [descriptor,hx,hy,he,hc,Option.getD_some,u32,xy,se,sc,a,ns,and_self]
+
+theorem rotation_group (roots : Slice Digest) (late : Usize)
+    (digits : Usize)
+    (number : virtual_borrow_count digits true true late = ok true)
+    (checked : witness_group digestEq roots slots counts 18#usize 16#usize late = ok true) :
+    roots.val.length = 36 ∧ late.val = 2 ∧
+      rotation.joined (fun i : Fin roots.val.length => descriptor roots slots counts i.val) := by
+  have h := count number
+  simp at h
+  have good := joined slots counts 18#usize 16#usize roots late rotation
+    (by simp [rotation]) (by simp [rotation]) checked
+  have len := good.1.1
+  simp [rotation,h] at len
+  exact ⟨len,h,good.2⟩
+
+theorem switching_group (roots : Slice Digest) (late : Usize)
+    (digits : Usize) (e : digits.val = 13)
+    (number : virtual_borrow_count digits false false late = ok true)
+    (checked : witness_group digestEq roots slots counts 14#usize 13#usize late = ok true) :
+    roots.val.length = 39 ∧ late.val = 12 ∧
+      switching.joined (fun i : Fin roots.val.length => descriptor roots slots counts i.val) := by
+  have h := count number
+  simp [e] at h
+  have good := joined slots counts 14#usize 13#usize roots late switching
+    (by simp [switching]) (by simp [switching]) checked
+  have len := good.1.1
+  simp [switching,h] at len
+  exact ⟨len,h,good.2⟩
+
+#print axioms count
+#print axioms groups
+#print axioms joined
+#print axioms rotation_group
+#print axioms switching_group
+end group

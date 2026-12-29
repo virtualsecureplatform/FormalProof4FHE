@@ -1,0 +1,202 @@
+
+namespace stream
+
+open InputIndexedOracle (Input World Byte bytes)
+open NativeTranscript (Transcript utf8 absorb appendBytes challengeBytes requestInput)
+open TranscriptFrame (littleEndian encode)
+open Aeneas.Std (Array)
+noncomputable section
+
+def data (s : Slice U8) : Input := s.val.map (fun x => x.bv.toFin)
+
+def fill (w : World) (addr : Input) (offset : Nat) (dst : Slice U8) : Slice U8 :=
+  ⟨(bytes w addr offset dst.val.length).map fun b => ⟨BitVec.ofFin b⟩, by
+    rw [List.length_map,InputIndexedOracle.bytes_length]
+    exact dst.property⟩
+
+theorem data_fill (w : World) (a : Input) (i : Nat) (s : Slice U8) :
+    data (fill w a i s) = bytes w a i s.val.length := by
+  simp only [fill,data,List.map_map]
+  exact List.map_id _
+
+def update : Update Input := ⟨fun state xs => ok (state ++ data xs)⟩
+
+def ideal (w : World) : Xof Input (Input × Nat) where
+  UpdateInst := update
+  coredefaultDefaultInst := ⟨ok []⟩
+  corecloneCloneInst := {clone := fun x => ok x}
+  XofReaderInst := ⟨fun (a,i) dst => ok ((a,i + dst.val.length),fill w a i dst)⟩
+  fresh _ := ok []
+  finalize_xof a := ok (a,0)
+
+theorem cast64 (i : Usize) : (UScalar.cast .U64 i).val = i.val := by
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+  have h := i.hmax
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;>
+    change i.val < 2^64 <;> omega
+
+theorem le64 (v : U64) :
+    data (Array.to_slice (core.num.U64.to_le_bytes v)) = littleEndian 8 v.val := by
+  unfold data Array.to_slice core.num.U64.to_le_bytes
+  rw [List.map_map]
+  exact HasteBootsSamplerDiagnostic.bitvec_le_bytes 8 v.bv
+
+theorem le128 (v : U128) :
+    data (Array.to_slice (core.num.U128.to_le_bytes v)) = littleEndian 16 v.val := by
+  unfold data Array.to_slice core.num.U128.to_le_bytes
+  rw [List.map_map]
+  exact HasteBootsSamplerDiagnostic.bitvec_le_bytes 16 v.bv
+
+def tag (i : Fin 9) : U8 :=
+  ⟨BitVec.ofFin (show Fin 256 from ⟨i.val,by omega⟩)⟩
+
+theorem framed (state : Input) (i : Fin 9) (label msg : Slice U8) :
+    frame update state (tag i) label msg =
+    ok (state ++ encode ⟨i,data label,data msg⟩) := by
+  simp only [frame,lift,bind_tc_ok,update,le64,cast64]
+  have eq : data (Array.to_slice (Array.make 1#usize [tag i])) =
+      [⟨i.val,by omega⟩] := rfl
+  rw [eq]
+  simp only [encode,TranscriptFrame.sized,List.append_assoc,List.cons_append,
+    List.nil_append,data,List.length_map]
+  rfl
+
+def profileBytes (p : Std.Array U8 64#usize) : Fin 64 → InputIndexedOracle.Byte :=
+  fun i => (p.val[i.val]'(by rw [p.property]; simp)).bv.toFin
+
+theorem profile_data (p : Std.Array U8 64#usize) :
+    data (Array.to_slice p) = List.ofFn (profileBytes p) := by
+  apply List.ext_getElem
+  · simp [data,Array.to_slice,p.property]
+  · intro j h h'
+    simp only [data,Array.to_slice,List.getElem_map,List.getElem_ofFn,profileBytes]
+
+abbrev CT := ClassicalTranscript Input
+
+def state (s : CT) : Transcript := ⟨s.state,profileBytes s.profile⟩
+
+theorem append (w : World) (s : CT) (label msg : Slice U8) :
+    ∃ t, ClassicalTranscript.append_bytes (ideal w) s label msg = ok t ∧
+    state t = appendBytes (state s) (data label) (data msg) ∧ t.profile = s.profile := by
+  simp only [ClassicalTranscript.append_bytes,ideal]
+  have f := framed s.state 1 label msg
+  change frame update s.state 1#u8 label msg = _ at f
+  rw [f]
+  exact ⟨_,rfl,rfl,rfl⟩
+
+theorem challenge (w : World) (s : CT) (label dst : Slice U8) :
+    ∃ t result, ClassicalTranscript.challenge_bytes (ideal w) s label dst = ok (t,result) ∧
+    (data result,state t) = (challengeBytes w (state s) (data label) dst.val.length).run.1 ∧
+    result.val.length = dst.val.length ∧ t.profile = s.profile := by
+  simp only [ClassicalTranscript.challenge_bytes,ideal,lift,bind_tc_ok]
+  have f := framed s.state 2 label
+    (Array.to_slice (core.num.U64.to_le_bytes (UScalar.cast .U64 dst.len)))
+  change frame update s.state 2#u8 label _ = _ at f
+  rw [f,le64,cast64]
+  simp only [bind_tc_ok]
+  have g : ∀ a x, frame update a 3#u8 label x =
+      ok (a ++ encode ⟨3,data label,data x⟩) := fun a x => framed a 3 label x
+  rw [g]
+  refine ⟨_,_,rfl,?_,?_,rfl⟩
+  · simp only [data_fill]
+    rfl
+  · simp [fill,InputIndexedOracle.bytes_length]
+
+abbrev Block := Std.Array U8 64#usize
+
+theorem initial (w : World) (protocol : Slice U8) (p : Block) :
+    ∃ t, ClassicalTranscript.new (ideal w) protocol p = ok t ∧
+      state t = NativeTranscript.new (data protocol) (profileBytes p) ∧ t.profile = p := by
+  have a : ∀ x l m, frame update x 0#u8 l m = ok (x ++ encode ⟨0,data l,data m⟩) :=
+    fun x l m => framed x 0 l m
+  simp only [ClassicalTranscript.new,ideal,lift,bind_tc_ok,a,profile_data]
+  exact ⟨_,rfl,rfl,rfl⟩
+
+abbrev blank := Array.repeat 64#usize 0#u8
+
+theorem blank_len : (Array.to_slice blank).val.length = 64 := by
+  simp [blank,Array.to_slice,Array.repeat_val]
+
+theorem restored (xs : Slice U8) (h : xs.val.length = 64) :
+    data (Array.to_slice (Array.from_slice blank xs)) = data xs := by
+  unfold data Array.to_slice
+  rw [Array.from_slice_val _ _ (by simpa using h)]
+
+theorem checkpoint (w : World) (s : CT) :
+    ∃ out, ClassicalTranscript.checkpoint (ideal w) s = ok out ∧
+    data (Array.to_slice out) = (NativeTranscript.checkpoint w (state s)).run.1 := by
+  have a : ∀ x l m, frame update x 8#u8 l m = ok (x ++ encode ⟨8,data l,data m⟩) :=
+    fun x l m => framed x 8 l m
+  simp only [ClassicalTranscript.checkpoint,ideal,lift,bind_tc_ok,a,Array.to_slice_mut]
+  refine ⟨_,rfl,?_⟩
+  rw [restored _ (by simp only [fill,List.length_map,blank_len]; exact InputIndexedOracle.bytes_length _ _ _ _),
+    data_fill,blank_len]
+  rfl
+
+def step (s : CT) (n : Fin 9) (a m : Input) : CT :=
+  { s with state := s.state ++ encode ⟨n,a,m⟩ }
+
+def request (s : CT) (a : Input) (n : Nat) := step s 2 a (littleEndian 8 n)
+
+def reply (w : World) (s : CT) (a : Input) (n : Nat) :=
+  let p := request s a n
+  step p 3 a (bytes w p.state 0 n)
+
+theorem challenge_eq (w : World) (s : CT) (label dst : Slice U8) :
+    ClassicalTranscript.challenge_bytes (ideal w) s label dst =
+    ok (reply w s (data label) dst.val.length,
+      fill w (requestInput (state s) (data label) dst.val.length) 0 dst) := by
+  simp only [ClassicalTranscript.challenge_bytes,ideal,lift,bind_tc_ok]
+  have a : ∀ x l m, frame update x 2#u8 l m = ok (x ++ encode ⟨2,data l,data m⟩) :=
+    fun x l m => framed x 2 l m
+  have b : ∀ x l m, frame update x 3#u8 l m = ok (x ++ encode ⟨3,data l,data m⟩) :=
+    fun x l m => framed x 3 l m
+  simp only [a,le64,cast64,bind_tc_ok,b,data_fill]
+  rfl
+
+theorem restored_fill (w : World) (addr : Input) :
+    data (Array.to_slice (Array.from_slice blank (fill w addr 0 (Array.to_slice blank)))) =
+    bytes w addr 0 64 := by
+  rw [restored _ (by simp only [fill,List.length_map,blank_len]; exact InputIndexedOracle.bytes_length _ _ _ _),data_fill,blank_len]
+
+theorem finish (w : World) (s child : CT) (label : Slice U8) :
+    ∃ t u, ClassicalTranscript.finish_linked_child (ideal w) s label child = ok (t,u) ∧
+      (state t,state u) = (NativeTranscript.finishLinkedChild w
+        (state s) (state child) (data label)).run.1 := by
+  have a : ∀ x l m, frame (ideal w).UpdateInst x 7#u8 l m = ok (x ++ encode ⟨7,data l,data m⟩) :=
+    fun x l m => framed x 7 l m
+  simp only [ClassicalTranscript.finish_linked_child,lift,bind_tc_ok,
+    Array.to_slice_mut,challenge_eq,a,restored_fill,blank_len]
+  exact ⟨_,_,rfl,rfl⟩
+
+/-- Aeneas returns the Rust result (child) first and the updated
+    mutable argument (parent) second. -/
+theorem fork (w : World) (s : CT) (label context : Slice U8) :
+    ∃ t u, ClassicalTranscript.fork_child (ideal w) s label context = ok (u,t) ∧
+      (state t,state u) = (NativeTranscript.forkChild w
+        (state s) (data label) (data context)).run.1 ∧ t.profile = s.profile ∧
+      u.profile = s.profile := by
+  have a : ∀ x l m, frame (ideal w).UpdateInst x 6#u8 l m = ok (x ++ encode ⟨6,data l,data m⟩) :=
+    fun x l m => framed x 6 l m
+  have b : ∀ x l m, frame update x 0#u8 l m = ok (x ++ encode ⟨0,data l,data m⟩) :=
+    fun x l m => framed x 0 l m
+  have c : ∀ x l m, frame update x 1#u8 l m = ok (x ++ encode ⟨1,data l,data m⟩) :=
+    fun x l m => framed x 1 l m
+  simp only [ClassicalTranscript.fork_child,lift,bind_tc_ok,Array.to_slice_mut,
+    a,challenge_eq,blank_len]
+  simp only [ClassicalTranscript.new,ClassicalTranscript.append_bytes,ideal,lift,bind_tc_ok,
+    b,c,restored_fill]
+  simp only [profile_data]
+  exact ⟨_,_,rfl,rfl,rfl,rfl⟩
+
+#print axioms framed
+#print axioms initial
+#print axioms checkpoint
+#print axioms challenge
+#print axioms fork
+#print axioms finish
+#print axioms append
+
+end
+end stream

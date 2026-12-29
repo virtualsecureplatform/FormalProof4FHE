@@ -1,0 +1,110 @@
+
+namespace visit
+
+open quadratic (cursor advanceSlice advance_some advance_none)
+open Aeneas.Std.core.result.Result (Ok Err)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1100000
+set_option maxRecDepth 18000
+
+abbrev Visitor (R F S P D A : Type) := core.ops.function.FnMut S (Usize × R × Usize × Usize × Slice R × P × D × A)
+  (core.result.Result A F)
+
+variable {R F S P D A : Type}
+    {f : Visitor R F S P D A} {ps : Slice R} {ks : Slice Usize} {beep : Usize} {p : P} {d : D}
+
+inductive Visits (f : Visitor R F S P D A) (ps : Slice R) (ks : Slice Usize) (beep : Usize) (p : P) (d : D) :
+    Nat → S → A → List R → S → A → Prop
+  | nil (i s a) : Visits f ps ks beep p d i s a [] s a
+  | cons {i s t x xs u a b c} (j k : Usize) (idx : j.val = i+1)
+      (factor : ks.val[j.val]? = some k)
+      (checked : f.call_mut s (j,x,k,beep,ps,p,d,a) = ok (Ok b,t))
+      (rest : Visits f ps ks beep p d (i+1) t b xs u c) :
+      Visits f ps ks beep p d i s a (x::xs) u c
+
+theorem step {i j : Usize} {x : R} {s : S} {a : A} {res}
+    (pick : advanceSlice (cursor ps i) = ok (some (i,x),cursor ps j))
+    (h : visit_whir_rounds_loop.body f ps ks beep p d (cursor ps i) s a = ok res) :
+    (∃ e t, res = done (Err e,t)) ∨
+    ∃ r k t b, res = cont (cursor ps j,t,b) ∧ r.val = i.val + 1 ∧ ks.val[r.val]? = some k ∧
+      f.call_mut s (r,x,k,beep,ps,p,d,a) = ok (Ok b,t) := by
+  unfold visit_whir_rounds_loop.body at h
+  unfold advanceSlice at pick
+  rw [pick,bind_tc_ok] at h
+  obtain ⟨r,hr,h⟩ := advance h
+  obtain ⟨k,hk,h⟩ := advance h
+  obtain ⟨⟨out,t⟩,hv,h⟩ := advance h
+  cases out with
+  | Ok u =>
+    cases h
+    exact .inr ⟨r,k,t,u,rfl,increment hr,indexed hk,hv⟩
+  | Err e =>
+    cases h
+    exact .inl ⟨e,_,rfl⟩
+
+theorem traverse {i : Usize} {s u : S} {a c : A}
+    (okLoop : visit_whir_rounds_loop f (cursor ps i) ps ks beep p d s a = ok (Ok c,u)) :
+    Visits f ps ks beep p d i.val s a (ps.val.drop i.val) u c := by
+  induction n : ps.val.length - i.val generalizing i s a with
+  | zero =>
+    rw [List.drop_eq_nil_of_le (by omega)]
+    have stop := advance_none ps i (by omega)
+    unfold advanceSlice at stop
+    rw [visit_whir_rounds_loop,loop.eq_1] at okLoop
+    dsimp only at okLoop
+    rw [visit_whir_rounds_loop.body,stop,bind_tc_ok] at okLoop
+    cases okLoop
+    exact .nil ..
+  | succ n ih =>
+    have hi : i.val < ps.val.length := by omega
+    obtain ⟨j,hj,h⟩ := advance_some ps i hi
+    rw [visit_whir_rounds_loop,loop.eq_1] at okLoop
+    dsimp only at okLoop
+    cases hp : visit_whir_rounds_loop.body f ps ks beep p d (cursor ps i) s a with
+    | fail | div => rw [hp] at okLoop; contradiction
+    | ok v =>
+      rw [hp] at okLoop
+      rcases step h hp with ⟨e,_,rfl⟩ | ⟨r,k,t,b,rfl,round,factor,call⟩
+      · cases okLoop
+      have tail := ih (i := j) (s := t) (a := b) okLoop (by omega)
+      rw [hj] at tail
+      rw [List.drop_eq_getElem_cons hi]
+      exact .cons r k round factor call tail
+
+theorem all_rounds {s u : S} {a c : A} {err : F}
+    (pass : visit_whir_rounds f ps ks beep p d s a err = ok (Ok c,u)) :
+    ks.val.length = ps.val.length+1 ∧ Visits f ps ks beep p d 0 s a ps.val u c := by
+  unfold visit_whir_rounds at pass
+  obtain ⟨b,_,pass⟩ := advance pass
+  cases b
+  · dsimp only [reduceCtorEq,↓reduceIte] at pass
+    obtain ⟨n,hn,pass⟩ := advance pass
+    split at pass
+    · cases pass
+    next h =>
+      have eq : ps.len = n := by simpa only [bne_iff_ne,not_not] using h
+      subst n
+      exact ⟨subbed hn,traverse (ps := ps) (f := f) (ks := ks) (beep := beep) (p := p) (d := d)
+        (i := 0#usize) (s := s) (a := a) pass⟩
+  · cases pass
+theorem Visits.atIndex {i : Nat} {s v : S} {a c : A} {xs : List R}
+    (h : Visits f ps ks beep p d i s a xs v c) (j : Nat) {x : R} (hx : xs[j]? = some x) :
+    ∃ r k u t a b, r.val = i + j + 1 ∧ ks.val[r.val]? = some k ∧
+      f.call_mut u (r,x,k,beep,ps,p,d,a) = ok (Ok b,t) := by
+  induction h generalizing j with
+  | nil => simp at hx
+  | cons r k hr hk call _ ih =>
+    cases j with
+    | zero =>
+      simp only [List.getElem?_cons_zero,Option.some.injEq] at hx
+      subst x
+      exact ⟨_,_,_,_,_,_,hr,hk,call⟩
+    | succ j =>
+      obtain ⟨r,k,u,t,d,e,hr,hk,hv⟩ := ih j hx
+      exact ⟨r,k,u,t,d,e,by omega,hk,hv⟩
+#print axioms all_rounds
+#print axioms Visits.atIndex
+
+end
+end visit

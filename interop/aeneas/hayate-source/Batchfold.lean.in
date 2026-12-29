@@ -1,0 +1,144 @@
+namespace RustFold
+
+open HayateRustCalls HayateRustEntry HayateRustRoles HayateRustAccepted
+open HayateRustOpening (Checked compare statement challenge)
+open HayateRustRounds (publicParams)
+open HayateRustFold (Driven driven coeffIndex rhoIndex point)
+open InputIndexedOracle (World)
+open HayateLeaves (Sextic decode)
+open HayateRustWhir (Reader)
+open RustKernels
+open RustRounds (scalar)
+open quadratic (Trail)
+open Aeneas.Std.alloc.vec (Vec)
+open scoped Classical
+
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 26000
+
+variable {α : Type} {m : M α} {w : World} {lifted : Bool}
+    {cfg : wiring.Config} {b : Bundle α}
+
+def pair (p : sparse.Pair) : V α :=
+  .fields [scalar (sparse.pair p).1,scalar (sparse.pair p).2]
+
+def proofPairs (ps : List sparse.Pair) : V α := .fields (ps.map pair)
+
+def result (as : List Sextic) (y : Sextic) : V α :=
+  .fields [.fields (as.map scalar),scalar y]
+
+def CallPoint (w : World) (c : C α) :=
+  ∃ (s t : Trail) (ps : Slice sparse.Pair) (x y : Sextic) (as : Vec Sextic),
+    c.arg 0 = .atom (.trail s) ∧ c.arg 1 = scalar x ∧ c.arg 2 = proofPairs ps.val ∧
+    sparse.verify_point sparse.field (sparse.driver w) s x ps = ok ((as,y),t) ∧
+    c.out = result as.val y ∧ c.info = .trail t
+
+def Equal (c : C α) :=
+  ∃ l r, c.arg 0 = scalar l ∧ c.arg 1 = scalar r ∧ wide.different l r = ok false
+
+def fields (w : World) (m : M α) : M α :=
+  { m with primitive := fun name c =>
+    (name = point → CallPoint w c) ∧ (name = compare → Equal c) ∧ m.primitive name c }
+
+abbrev verifier (p : wiring.Config) (b : Bundle α) (w : World) (m : M α) :=
+  RustRounds.verifier p b w (fields w m)
+
+def Successful (w : World) (c : C α) (n : Nat) (pairs start stop : V α) :=
+  ∃ (s t : Trail) (ps : List sparse.Pair) (x y z : Sextic) (as : List Sextic)
+      (v : Fin n → HayateRustBatch.Pair) (xs : List Reader),
+    pairs = proofPairs ps ∧ start = scalar x ∧ stop = scalar z ∧
+    c.arg 0 = .atom (.trail s) ∧ c.info = .trail t ∧ c.out = result as y ∧
+    sparse.Verified w s t x y ps as v xs ∧ decode z = decode y
+
+theorem reduced {c test : C α} {pairs start : V α} {n : Nat}
+    (pass : CallPoint w c) (eq : Equal test)
+    (initial : c.arg 1 = start) (messages : c.arg 2 = pairs)
+    (fin : test.arg 1 = c.out.get 1) (size : pairs.len = n) :
+    Successful w c n pairs start (test.arg 0) := by
+  obtain ⟨s,t,ps,x,y,as,pre,hx,hp,call,out,post⟩ := pass
+  obtain ⟨l,r,hl,hr,comp⟩ := eq
+  rw [out] at fin
+  have endEq : scalar r = (scalar y : V α) := hr.symm.trans fin
+  cases Item.scalar.inj (Value.atom.inj endEq)
+  have dim : ps.val.length = n := by
+    rw [← messages,hp,proofPairs,Value.len,List.length_map] at size
+    exact size
+  rw [← dim]
+  obtain ⟨v,xs,h⟩ := sparse.verified call
+  exact ⟨s,t,ps.val,x,y,l,as.val,v,xs,messages.symm.trans hp,initial.symm.trans hx,hl,
+    pre,post,out,h,wide.same comp⟩
+
+def dimension (b : Bool) : Nat := if b then 18 else 11
+
+def Geometry (b : Bool) (p : V α) :=
+  (publicParams b p).get 0 = .word (dimension b)
+
+structure Profile (b : Bundle α) : Prop extends RustRounds.Schedule b where
+  rotation : ∀ p, b.roles.val[0]? = some p → Geometry true p
+  switching : ∀ p, b.roles.val[2]? = some p → Geometry false p
+
+def All (w : World) (m : M α) (b : Bool) (stages proof : V α) :=
+  ∃ rho st c test,
+    m.primitive challenge rho ∧ m.primitive (statement b) st ∧ st.arg 0 = stages ∧
+    st.arg (rhoIndex b) = rho.out ∧ m.primitive point c ∧ m.primitive compare test ∧
+    Successful w c (dimension b) ((proof.get 0).get (coeffIndex b)) (st.out.get 1) (test.arg 0)
+
+theorem opening {params stages proof : V α}
+    (layout : Geometry lifted params)
+    (ok : Checked (verifier cfg b w m) lifted params stages proof) :
+    All w (verifier cfg b w m) lifted stages proof := by
+  obtain ⟨len,rho,st,c,test,hr,hs,stage,coin,hc,start,ps,ht,fin⟩ := driven ok
+  have p : (publicCalls b (RustRounds.series w (fields w m))).primitive point c := hc.2
+  have q : (publicCalls b (RustRounds.series w (fields w m))).primitive compare test := ht.2
+  have exec : (fields w m).primitive point c := p.2.2.2.2
+  have compared : (fields w m).primitive compare test := q.2.2.2.2
+  exact ⟨rho,st,c,test,hr,hs,stage,coin,hc,ht,reduced (exec.1 rfl) (compared.2.1 rfl)
+    start ps fin (Value.word.inj (len.trans layout))⟩
+variable {s : Surface} {setup : V α} {x : Public s} {proof : Proof α s}
+
+structure Verified (cfg : wiring.Config) (b : Bundle α) (w : World) (m : M α)
+    (s : Surface) (setup : V α) (x : Public s) (proof : Proof α s) (inner : C α) : Prop where
+  source : RustRounds.Verified cfg b w (fields w m) s setup x proof inner
+  rotation : ∃ stages, All w (verifier cfg b w m) true stages (((original s proof).get 1).get (mainSlot s.kind))
+  switching : ∃ stages, All w (verifier cfg b w m) false stages ((((original s proof).get 1).get (keySlot s.kind)).get 5)
+
+theorem both {inner : C α} (schedule : Profile b)
+    (h : RustRounds.Verified cfg b w (fields w m) s setup x proof inner) :
+    Verified cfg b w m s setup x proof inner := by
+  obtain ⟨p,hp,r⟩ := h.source.parameters
+  obtain ⟨_,_,left,right⟩ := h.source.openings
+  rw [r] at left right
+  exact ⟨h,⟨_,opening (schedule.rotation _ hp.main) left⟩,⟨_,opening (schedule.switching _ hp.key) right⟩⟩
+
+theorem any_proof {call : C α} (scope : PublicSetup cfg b setup) (schedule : Profile b)
+    (input : API s b setup x proof call)
+    (pass : Accepted (verifier cfg b w m) s.id call) :
+    ∃ inner, Verified cfg b w m s setup x proof inner := by
+  obtain ⟨c,h⟩ := RustRounds.any_proof scope schedule.toSchedule input pass
+  exact ⟨c,both schedule h⟩
+
+theorem any_instance {call : C α} (scope : PublicSetup cfg b setup) (schedule : Profile b)
+    (input : API s b setup x proof call)
+    (pass : Accepted (verifier cfg b w m) s.compiled call) :
+    ∃ inner, Verified cfg b w m s setup x proof inner := by
+  obtain ⟨c,h⟩ := RustRounds.any_instance scope schedule.toSchedule input pass
+  exact ⟨c,both schedule h⟩
+
+theorem decoded_instance {B : Type} {decode : B → Proof α s → Prop} {bytes : B}
+    (scope : PublicSetup cfg b setup) (schedule : Profile b)
+    (ok : ∃ call proof, decode bytes proof ∧ API s b setup x proof call ∧
+      Accepted (verifier cfg b w m) s.compiled call) :
+    ∃ proof inner, decode bytes proof ∧ Verified cfg b w m s setup x proof inner := by
+  obtain ⟨call,proof,read,input,pass⟩ := ok
+  obtain ⟨c,h⟩ := any_instance scope schedule input pass
+  exact ⟨proof,c,read,h⟩
+
+#print axioms reduced
+#print axioms opening
+#print axioms both
+#print axioms any_proof
+#print axioms any_instance
+#print axioms decoded_instance
+end
+end RustFold

@@ -1,0 +1,185 @@
+namespace binding
+
+open NativeRootMessage (Digest)
+open WhirMultiProof (Descriptor Cache)
+open HayateRoots (linked)
+open InputIndexedOracle (Input)
+open TranscriptFrame (littleEndian)
+open alloc.vec (Vec)
+open core.result.Result (Ok Err)
+open scoped Classical
+noncomputable section
+
+abbrev Single := Slice U8 × Digest × Digest
+abbrev Group := Slice U8 × Digest × Digest × U32 × U32
+
+def encodeSingle (t : Single) : Input :=
+  let tag := stream.data t.1
+  littleEndian 8 tag.length ++ tag ++ List.ofFn t.2.1 ++ List.ofFn t.2.2
+
+def encodeGroup (t : Group) : Input :=
+  encodeSingle (t.1,t.2.1,t.2.2.1) ++ littleEndian 4 t.2.2.2.1.val ++
+    littleEndian 4 t.2.2.2.2.val
+
+def desc (tree : Digest) (i n : U32) : Descriptor :=
+  ⟨tree,group.u32 i,group.u32 n⟩
+
+variable {H : Type} {f : Hash H Digest} {C : Cache} {b : Bool}
+  {ctx tree output : Digest} {i n : U32}
+
+structure Compatible (f : Hash H Digest) (C : Cache) : Prop where
+  eq : f.corecmpPartialEqInst = group.digestEq
+  single : ∀ t d, f.single t = ok d → C (encodeSingle t) = some d
+  group : ∀ t d, f.group t = ok d → C (encodeGroup t) = some d
+
+theorem plain (good : Compatible f C)
+    (h : compute_plain_bound_root_for f ctx tree i n = ok output) :
+    linked false ctx output C (desc tree i n) := by
+  change desc tree i n = WhirMultiProof.standalone output ∨
+    C (WhirMultiProof.bound ctx (desc tree i n)) = some output
+  simp only [compute_plain_bound_root_for,core.array.Array.as_slice] at h
+  split at h
+  · split at h
+    · subst n i
+      cases h
+      exact .inl rfl
+    exact .inr (good.group _ _ h)
+  exact .inr (good.group _ _ h)
+
+theorem lifted (good : Compatible f C)
+    (h : compute_lift_bound_root_for f ctx tree i n = ok output) :
+    linked true ctx output C (desc tree i n) := by
+  have one : (desc tree i n).count = 1 ↔ n = 1#u32 := by
+    constructor
+    · intro p; exact UScalar.eq_of_val_eq (congrArg Fin.val p)
+    · rintro rfl; rfl
+  have zero : (desc tree i n).slot = 0 ↔ i = 0#u32 := by
+    constructor
+    · intro p; exact UScalar.eq_of_val_eq (congrArg Fin.val p)
+    · rintro rfl; rfl
+  have same := and_congr one zero
+  change C (WhirLiftCache.bound ctx (desc tree i n)) = some output
+  unfold WhirLiftCache.bound
+  simp only [compute_lift_bound_root_for,bind_lift_root,core.array.Array.as_slice] at h
+  split at h
+  next hn =>
+    split at h
+    next hi =>
+      rw [ite_eq_left (same.mpr ⟨hn,hi⟩)]
+      exact good.single _ _ h
+    next hi =>
+      rw [ite_eq_right (mt same.mp (fun x => hi x.2))]
+      exact good.group _ _ h
+  next hn =>
+    rw [ite_eq_right (mt same.mp (fun x => hn x.1))]
+    exact good.group _ _ h
+abbrev Commitments := Slice (Commitment Digest)
+
+structure Verified (b : Bool) (ctx : Digest) (C : Cache) (cs : Commitments)
+    (rs : Slice Digest) (is ns : Slice U32) (v : Vec Digest) (k : Nat) : Prop where
+  roots : v.val = (cs.val.map Commitment.root).take k
+  links : ∀ j, j < k → ∀ c, cs.val[j]? = some c →
+    linked b ctx c.root C (group.descriptor rs is ns j)
+
+variable {cs : Commitments} {rs : Slice Digest} {is ns : Slice U32}
+    {v out : Vec Digest} {k : Usize}
+
+theorem next (good : Compatible f C) (h : Verified b ctx C cs rs is ns v k.val)
+    {c : Commitment Digest}
+    (read : rs.index_usize k = ok tree) (commit : cs.index_usize k = ok c)
+    (comp : (if b then do
+      let i ← is.index_usize k
+      let n ← ns.index_usize k
+      compute_lift_bound_root_for f ctx tree i n
+    else do
+      let i ← is.index_usize k
+      let n ← ns.index_usize k
+      compute_plain_bound_root_for f ctx tree i n) = ok c.root)
+    (add : v.push c.root = ok out) :
+    Verified b ctx C cs rs is ns out (k.val + 1) := by
+  have atK := indexed commit
+  refine ⟨?_,?_⟩
+  · simp [pushed add,h.roots,List.take_add_one,atK]
+  intro j hj x here
+  by_cases old : j < k.val
+  · exact h.links j old x here
+  have eq : j = k.val := by omega
+  subst j
+  have cx := Option.some.inj (here.symm.trans atK)
+  subst x
+  cases b <;> simp only [Bool.false_eq_true,↓reduceIte] at comp <;>
+    obtain ⟨i,hi,comp⟩ := advance comp <;>
+    obtain ⟨n,hn,comp⟩ := advance comp <;>
+    simp [group.descriptor,indexed read,indexed hi,indexed hn]
+  · exact plain good comp
+  · exact lifted good comp
+theorem scan (good : Compatible f C) (h : Verified b ctx C cs rs is ns v k.val)
+    (le : k.val ≤ cs.val.length)
+    (pass : verify_table_roots_loop f b ctx cs rs is ns () v k = ok (Ok out)) :
+    Verified b ctx C cs rs is ns out cs.val.length := by
+  induction dist : cs.val.length - k.val using Nat.strong_induction_on generalizing k v with
+  | ind l ih =>
+    unfold verify_table_roots_loop at pass
+    rw [loop.eq_1] at pass
+    cases step : verify_table_roots_loop.body f b ctx cs rs is ns () v k with
+    | fail | div => simp only [step] at pass; contradiction
+    | ok r =>
+      simp only [step] at pass
+      simp only [verify_table_roots_loop.body] at step
+      split at step
+      next lt =>
+        change k.val < cs.val.length at lt
+        obtain ⟨tree,read,step⟩ := advance step
+        let work := if b then do
+          let i ← is.index_usize k
+          let n ← ns.index_usize k
+          compute_lift_bound_root_for f ctx tree i n
+        else do
+          let i ← is.index_usize k
+          let n ← ns.index_usize k
+          compute_plain_bound_root_for f ctx tree i n
+        have folded : (do
+            let expected ← work
+            let c ← cs.index_usize k
+            let ne ← f.corecmpPartialEqInst.ne expected c.root
+            if ne then ok (done (Err ()))
+            else do
+              let w ← v.push c.root
+              let j ← k + 1#usize
+              ok (cont (w,j))) = ok r := by
+          cases b <;> simp only [work,Bool.false_eq_true,↓reduceIte,bind_assoc] at step ⊢ <;> exact step
+        obtain ⟨expected,compute,step⟩ := advance folded
+        obtain ⟨c,commit,step⟩ := advance step
+        obtain ⟨ne,check,step⟩ := advance step
+        cases ne
+        · obtain ⟨w,push,step⟩ := advance step
+          obtain ⟨j,hj,step⟩ := advance step
+          rw [← Result.ok.inj step] at pass
+          have eq : expected = c.root := by simpa [good.eq,group.digestEq] using check
+          subst expected
+          have result := next good h read commit compute push
+          have inc := increment hj
+          rw [← inc] at result
+          exact ih (cs.val.length - j.val) (by omega) result (by omega) pass rfl
+        · rw [← Result.ok.inj step] at pass
+          cases pass
+      next stop =>
+        rw [← Result.ok.inj step] at pass
+        cases pass
+        exact (le_antisymm le (Nat.le_of_not_gt stop)) ▸ h
+
+theorem source (good : Compatible f C)
+    (pass : verify_table_roots f b ctx cs rs is ns () = ok (Ok out)) :
+    out.val = cs.val.map Commitment.root ∧
+      ∀ j, j < cs.val.length → ∀ c, cs.val[j]? = some c →
+        linked b ctx c.root C (group.descriptor rs is ns j) := by
+  have ok := scan (k := 0#usize) (v := Vec.new Digest) good
+    ⟨rfl,fun _ h => by simp at h⟩ (Nat.zero_le _) pass
+  exact ⟨by simpa [List.take_of_length_le] using ok.roots,ok.links⟩
+end
+end binding
+#print axioms binding.plain
+#print axioms binding.lifted
+#print axioms binding.next
+#print axioms binding.scan
+#print axioms binding.source

@@ -1,0 +1,534 @@
+namespace coordinates
+
+open Aeneas.Std (Array)
+open WhirMultiProof (Raw baseValue)
+open HayateGoldSix (basis K)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1600000
+set_option maxRecDepth 20000
+
+def plainCopy (A : Type) : core.marker.Copy A := ⟨{ clone := ok }⟩
+def ops : Field Raw := ⟨plainCopy Raw,ok 0⟩
+
+variable {A B : Type}
+
+def At (s : Slice A) (x : Nat → A) := ∀ j, j < s.val.length → s.val[j]? = some (x j)
+def writer (f : A → B → B) (p : A × B) := ok (f p.1 p.2)
+
+theorem get (s : Slice A) (x : ℕ → A) (hx : At s x) (i : Usize)
+    (hi : i.val < s.val.length) : s.index_usize i = ok (x i.val) := by
+  obtain ⟨v,run,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec s i hi)
+  have eq := hx i.val hi
+  rw [List.getElem?_eq_getElem hi] at eq
+  rw [run,hv,Option.some.inj eq]
+
+theorem copy_loop (src : Slice A) (dst : Slice B) (x : ℕ → A) (y : ℕ → B)
+    (f : A → B → B) (hx : At src x) (len : src.val.length = dst.val.length)
+    (i : Usize) (inv : At dst (fun j => if j < i.val then f (x j) (y j) else y j))
+    (k : ℕ) (rem : dst.val.length - i.val = k) :
+    ∃ out, copy_coordinate_loop (BuiltinFn _ _) src dst (writer f) i = ok out ∧
+      out.val.length = src.val.length ∧ At out (fun j => f (x j) (y j)) := by
+  induction k generalizing i dst with
+  | zero =>
+    have stop : ¬ i < dst.len := by change ¬ i.val < dst.val.length; omega
+    refine ⟨dst,?_,len.symm,?_⟩
+    · unfold copy_coordinate_loop
+      rw [loop]
+      unfold copy_coordinate_loop.body
+      simp only [ite_eq_right stop]
+    · intro j hj
+      simpa only [ite_eq_left (by omega : j < i.val)] using inv j hj
+  | succ k ih =>
+    have lt : i.val < dst.val.length := by omega
+    have next : i < dst.len := lt
+    have a := get src x hx i (by omega)
+    have b := get dst _ inv i lt
+    simp only [lt_self_iff_false,ite_false] at b
+    obtain ⟨t,et,rfl⟩ := WP.spec_imp_exists (Slice.update_spec dst i (f (x i.val) (y i.val)) lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq dst
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    let t := dst.set i (f (x i.val) (y i.val))
+    have sz : t.val.length = dst.val.length := by simp only [t,Slice.set_val_eq,List.length_set]
+    have step : At t (fun z => if z < j.val then f (x z) (y z) else y z) := by
+      intro z hz
+      rw [sz] at hz
+      simp only [t,Slice.set_val_eq,List.getElem?_set]
+      split
+      · next e => subst z; simp only [ite_eq_left (by omega : i.val < j.val)]
+      · rw [inv z hz]
+        dsimp only
+        split <;> split <;> first | rfl | omega
+    obtain ⟨out,tail,eq⟩ := ih t (by omega) j step (by omega)
+    refine ⟨out,?_,eq⟩
+    unfold copy_coordinate_loop
+    rw [loop]
+    unfold copy_coordinate_loop.body
+    simp only [ite_eq_left next,a,b,BuiltinFn,writer,bind_tc_ok,et,ej]
+    unfold copy_coordinate_loop copy_coordinate_loop.body at tail
+    simp only [BuiltinFn,writer,bind_tc_ok] at tail
+    exact tail
+
+def copy (src : Slice A) (dst : Slice B) (f : A → B → B) :=
+  copy_coordinate (plainCopy A) (plainCopy B) (BuiltinFn _ _) src dst (writer f)
+
+theorem copied (src : Slice A) (dst : Slice B) (x : ℕ → A) (y : ℕ → B)
+    (f : A → B → B) (hx : At src x) (hy : At dst y) (len : src.val.length = dst.val.length) :
+    ∃ out, copy src dst f = ok out ∧ out.val.length = src.val.length ∧
+      At out (fun j => f (x j) (y j)) := by
+  apply copy_loop src dst x y f hx len 0#usize _ dst.val.length (by simp)
+  simpa only [show (0#usize).val = 0 by decide,Nat.not_lt_zero,ite_false] using hy
+
+abbrev Row := BinomialExtensionField Raw 6#usize
+
+def assemble (f : Fin 6 → Raw) : Row :=
+  ⟨⟨List.ofFn f,by rw [List.length_ofFn]; rfl⟩⟩
+
+instance : Inhabited Row := ⟨assemble (fun _ => (0 : Raw))⟩
+
+theorem row_length (r : Row) : r.value.val.length = 6 := r.value.property
+
+def components (r : Row) (d : Fin 6) := r.value.val[d.val]'(by rw [row_length]; exact d.isLt)
+
+instance : CoeFun Row (fun _ => Fin 6 → Raw) := ⟨components⟩
+
+theorem assemble_read (f : Fin 6 → Raw) (d : Fin 6) : components (assemble f) d = f d := by
+  simp only [components,assemble,List.getElem_ofFn]
+
+theorem row_ext {r s : Row} (h : ∀ d, components r d = components s d) : r = s := by
+  cases r with
+  | mk a =>
+    cases s with
+    | mk b =>
+      congr 1
+      apply Subtype.ext
+      apply List.ext_getElem (a.property.trans b.property.symm)
+      intro i hi _
+      exact h ⟨i,hi.trans_eq a.property⟩
+
+theorem assemble_components (r : Row) : assemble (components r) = r :=
+  row_ext (assemble_read _)
+
+def replaceAt (r : Row) (d : Fin 6) (v : Raw) := assemble (Function.update (components r) d v)
+
+abbrev ext6 := BinomialExtensionField.Insts.CoordinatesAbstractExtensionField 6#usize ops
+
+theorem degree : ext6.D = ok 6#usize := by
+  change ok (BinomialExtensionField.Insts.CoordinatesAbstractExtensionField.D 6#usize ops) = _
+  unfold BinomialExtensionField.Insts.CoordinatesAbstractExtensionField.D
+  rfl
+
+theorem read_component (r : Row) (i : Usize) (hi : i.val < 6) :
+    (do let s ← ext6.as_base_slice r; s.index_usize i) = ok (components r ⟨i.val,hi⟩) := by
+  change (do let s ← ok (Array.to_slice r.value); s.index_usize i) = _
+  rw [bind_tc_ok]
+  obtain ⟨v,run,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec (Array.to_slice r.value) i
+    (by change i.val < r.value.val.length; rw [row_length]; exact hi))
+  rw [run,hv]
+  rfl
+
+theorem write_component (r : Row) (i : Usize) (v : Raw) (hi : i.val < 6) :
+    ext6.with_base_component r i v = ok (replaceAt r ⟨i.val,hi⟩ v) := by
+  change (do let a ← Array.update r.value i v; ok (BinomialExtensionField.mk a)) = _
+  obtain ⟨a,run,rfl⟩ := WP.spec_imp_exists (Array.update_spec r.value i v
+    (by change i.val < r.value.val.length; rw [row_length]; exact hi))
+  rw [run,bind_tc_ok]
+  apply congrArg Result.ok
+  apply row_ext
+  intro d
+  rw [replaceAt,assemble_read]
+  by_cases eq : d = ⟨i.val,hi⟩
+  · subst d
+    rw [Function.update_self]
+    simp only [components,Array.set_val_eq,List.getElem_set_self]
+  · have ne : i.val ≠ d.val := fun h => eq (Fin.ext h.symm)
+    rw [Function.update_of_ne eq]
+    simp only [components,Array.set_val_eq,List.getElem_set_ne ne]
+
+
+def atIndex [Inhabited A] (s : Slice A) (i : ℕ) := s.val[i]?.getD default
+
+theorem atIndex_ok [Inhabited A] (s : Slice A) : At s (atIndex s) := by
+  intro i hi
+  simp only [atIndex,List.getElem?_eq_getElem hi,Option.getD_some]
+
+def column (s : Slice Row) (d : Fin 6) : Slice Raw :=
+  ⟨s.val.map (fun row => row d),by rw [List.length_map]; exact s.property⟩
+
+theorem column_len (s : Slice Row) (d : Fin 6) : (column s d).val.length = s.val.length :=
+  List.length_map _
+
+theorem column_words (s : Slice Row) (d : Fin 6) :
+    At (column s d) (fun i => atIndex s i d) := by
+  intro i hi
+  rw [column_len] at hi
+  simp only [column,atIndex,List.getElem?_map,List.getElem?_eq_getElem hi,Option.map_some,
+    Option.getD_some]
+
+def sweep (transform : Slice Raw → Result (Slice Raw)) (s : Slice Row) (scratch : Slice Raw) :
+    ℕ → Result (Slice Row × Slice Raw)
+  | 0 => ok (s,scratch)
+  | k+1 => do
+    let (rows,buf) ← sweep transform s scratch k
+    if h : k < 6 then
+      let d : Fin 6 := ⟨k,h⟩
+      let input ← copy rows buf (fun row _ => row d)
+      let out ← transform input
+      let result ← copy out rows (fun v row => replaceAt row d v)
+      ok (result,out)
+    else fail .panic
+
+theorem unique {a b : Slice A} {x : ℕ → A} (len : a.val.length = b.val.length)
+    (ha : At a x) (hb : At b x) : a = b := by
+  apply Subtype.ext
+  apply List.ext_getElem len
+  intro i hi hj
+  have eq := (ha i hi).trans (hb i hj).symm
+  rw [List.getElem?_eq_getElem hi,List.getElem?_eq_getElem hj] at eq
+  exact Option.some.inj eq
+
+/-- A gather overwrites the scratch lane before each transform. The
+completed prefix contains outputs, the other columns still hold inputs. -/
+theorem sweep_prefix (transform : Slice Raw → Result (Slice Raw)) (s : Slice Row)
+    (scratch : Slice Raw) (len : scratch.val.length = s.val.length)
+    (lanes : Fin 6 → Slice Raw)
+    (runs : ∀ d, transform (column s d) = ok (lanes d) ∧ (lanes d).val.length = s.val.length)
+    (k : ℕ) (hk : k ≤ 6) :
+    ∃ rows buf, sweep transform s scratch k = ok (rows,buf) ∧
+      rows.val.length = s.val.length ∧ buf.val.length = s.val.length ∧
+      At rows (fun i => assemble (fun d => if d.val < k then atIndex (lanes d) i else atIndex s i d)) := by
+  induction k with
+  | zero =>
+    refine ⟨s,scratch,rfl,rfl,len,?_⟩
+    simp only [Nat.not_lt_zero,ite_false,assemble_components]
+    exact atIndex_ok s
+  | succ k ih =>
+    obtain ⟨rows,buf,run,sz,bl,inv⟩ := ih (by omega)
+    let d : Fin 6 := ⟨k,by omega⟩
+    obtain ⟨input,gather,il,words⟩ := copied rows buf _ _ (fun row _ => row d)
+      inv (atIndex_ok buf) (sz.trans bl.symm)
+    have eq : input = column s d := by
+      apply unique (il.trans (sz.trans (column_len s d).symm)) _ (column_words s d)
+      simpa only [assemble_read,d,lt_self_iff_false,ite_false] using words
+    subst input
+    obtain ⟨applyRun,ol⟩ := runs d
+    obtain ⟨out,scatter,os,vals⟩ := copied (lanes d) rows _ _
+      (fun v row => replaceAt row d v) (atIndex_ok _) inv (ol.trans sz.symm)
+    refine ⟨out,lanes d,?_,os.trans ol,ol,?_⟩
+    · rw [sweep,run,bind_tc_ok]
+      simp only [dite_eq_left (by omega : k < 6)]
+      rw [gather,bind_tc_ok,applyRun,bind_tc_ok,scatter,bind_tc_ok]
+    · intro i hi
+      rw [vals i hi]
+      congr 1
+      apply row_ext
+      intro e
+      simp only [replaceAt,assemble_read]
+      by_cases h : e = d
+      · subst e
+        simp only [Function.update_self,d,Nat.lt_succ_self,ite_true]
+      · have ne : e.val ≠ k := fun eq => h (Fin.ext eq)
+        rw [Function.update_of_ne h,assemble_read]
+        split <;> split <;> first | rfl | omega
+theorem copy_binding {A B M : Type} (inst : core.ops.function.Fn M (A × B) B)
+    (src : Slice A) (dst : Slice B) (w : M) (f : A → B → B)
+    (call : ∀ a b, inst.call w (a,b) = ok (f a b)) :
+    copy_coordinate (plainCopy A) (plainCopy B) inst src dst w = copy src dst f := by
+  unfold copy copy_coordinate copy_coordinate_loop
+  apply congrArg (fun body => loop body (dst,0#usize))
+  funext ⟨buf,i⟩
+  simp only [copy_coordinate_loop.body,call,BuiltinFn,writer]
+
+abbrev Transform := Slice Raw → Result (Slice Raw)
+def adapter : LaneTransform Transform Raw := ⟨fun f lane => f lane⟩
+abbrev reader := ntt_coordinates.closure.Insts.CoreOpsFunctionFnPairEUsizeF ops ext6 adapter
+abbrev setter := ntt_coordinates.closure_1.Insts.CoreOpsFunctionFnTupleEUsizeFE ops ext6 adapter
+
+abbrev State := Slice Row × Slice Raw
+def step (transform : Transform) (d : Fin 6) (s : State) : Result State := do
+  let input ← copy s.1 s.2 (fun row _ => row d)
+  let out ← transform input
+  let result ← copy out s.1 (fun v row => replaceAt row d v)
+  ok (result,out)
+
+abbrev body (transform : Transform) (s : Slice Row) (lane : Slice Raw) (i : Usize) :=
+  sweep_coordinates_loop.body (plainCopy Raw) (plainCopy Row) reader setter
+    adapter 6#usize () () transform s lane i
+
+theorem iteration (transform : Transform) (s : Slice Row) (lane : Slice Raw) (i j : Usize)
+    (hi : i.val < 6) (add : i + 1#usize = ok j) :
+    body transform s lane i = (do
+      let next ← step transform ⟨i.val,hi⟩ (s,lane)
+      ok (cont (next.1,next.2,j))) := by
+  let d : Fin 6 := ⟨i.val,hi⟩
+  have go : i < 6#usize := by change i.val < (6#usize).val; rwa [show (6#usize).val = 6 by decide]
+  unfold body sweep_coordinates_loop.body
+  simp only [ite_eq_left go]
+  have gather :
+      copy_coordinate (plainCopy Row) (plainCopy Raw)
+        (sweep_coordinates.closure.Insts.CoreOpsFunctionFnPairF
+          (plainCopy Raw) (plainCopy Row) reader setter adapter)
+        s lane ((),i) = copy s lane (fun row _ => row d) := by
+    apply copy_binding
+    intro a b
+    exact read_component a i hi
+  have scatter (v : Slice Raw) :
+      copy_coordinate (plainCopy Raw) (plainCopy Row)
+        (sweep_coordinates.closure_1.Insts.CoreOpsFunctionFnPairE
+          (plainCopy Raw) (plainCopy Row) reader setter adapter)
+        v s ((),i) = copy v s (fun v row => replaceAt row d v) := by
+    apply copy_binding
+    intro a b
+    exact write_component b i a hi
+  rw [gather]
+  simp only [scatter,step,bind_assoc_eq,bind_tc_ok,add]
+  rfl
+
+def resume (transform : Transform) (i : Usize) (s : State) :=
+  loop (fun (rows,lane,d) => body transform rows lane d) (s.1,s.2,i)
+
+theorem advance (transform : Transform) (s : State) (i j : Usize)
+    (hi : i.val < 6) (add : i + 1#usize = ok j) :
+    resume transform i s = (step transform ⟨i.val,hi⟩ s >>= resume transform j) := by
+  rcases s with ⟨rows,lane⟩
+  unfold resume
+  rw [loop]
+  simp only [iteration transform rows lane i j hi add]
+  cases h : step transform ⟨i.val,hi⟩ (rows,lane) <;> rfl
+
+theorem complete (transform : Transform) (s : State) (i : Usize) (hi : i.val = 6) :
+    resume transform i s = ok s := by
+  have stop : ¬ i < 6#usize := by
+    change ¬ i.val < (6#usize).val
+    rw [hi,show (6#usize).val = 6 by decide]
+    omega
+  unfold resume
+  rw [loop]
+  simp only [body,sweep_coordinates_loop.body,ite_eq_right stop]
+
+theorem prefix_run (transform : Transform) (s : Slice Row) (scratch : Slice Raw)
+    (i : Usize) (k : ℕ) (remaining : i.val + k = 6) :
+    (sweep transform s scratch i.val >>= resume transform i) = sweep transform s scratch 6 := by
+  induction k generalizing i with
+  | zero =>
+    have hi : i.val = 6 := by omega
+    rw [hi]
+    cases h : sweep transform s scratch 6 with
+    | ok r => exact complete transform r i hi
+    | fail | div => rfl
+  | succ k ih =>
+    have hi : i.val < 6 := by omega
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,add,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
+    rw [← ih j (by omega),vj,one,sweep,bind_assoc_eq]
+    cases h : sweep transform s scratch i.val with
+    | fail | div => rfl
+    | ok r =>
+      rcases r with ⟨rows,lane⟩
+      simp only [bind_tc_ok,dite_eq_left hi]
+      exact advance transform (rows,lane) i j hi add
+
+def extracted (transform : Transform) (s : Slice Row) (scratch : Slice Raw) :=
+  sweep_coordinates (plainCopy Raw) (plainCopy Row) reader setter
+    adapter s scratch 6#usize () () transform
+
+theorem extracted_eq (transform : Transform) (s : Slice Row) (scratch : Slice Raw) :
+    extracted transform s scratch = sweep transform s scratch 6 := by
+  have h := prefix_run transform s scratch 0#usize 6 (by decide)
+  rw [show (0#usize).val = 0 by decide,sweep,bind_tc_ok] at h
+  exact h
+
+theorem allocated (transform : Transform) (s : Slice Row) :
+    ∃ scratch : Slice Raw, scratch.val = List.replicate s.val.length (0 : Raw) ∧
+      ntt_coordinates ops ext6 adapter s transform =
+        (do let (rows,_) ← sweep transform s scratch 6; ok rows) := by
+  obtain ⟨lane,run,vals,_⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec ops.coremarkerCopyInst.cloneInst (0 : Raw) s.len rfl)
+  refine ⟨lane.deref,vals,?_⟩
+  unfold ntt_coordinates
+  rw [show ops.zero = ok (0 : Raw) from rfl,bind_tc_ok]
+  dsimp only
+  rw [run,bind_tc_ok]
+  simp only [lift,bind_tc_ok]
+  unfold BinomialExtensionField.Insts.CoordinatesAbstractExtensionField.D
+  rw [← extracted_eq]
+  rfl
+open NativeGoldSimd (Backend)
+open NativeGoldSolinas (Word)
+open NativeNTTRoots (goldilocksMain)
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (rootWord)
+open HayateLeaves (decode Sextic)
+open HayateRustMatrix (address node transformed)
+open HayateBase (up)
+open NativeFields (Goldilocks)
+
+def fft (cpu : Option Backend) (ω : Word) (xs : List Raw) : List Raw :=
+  match cpu with
+  | none => NativeGoldNtt.forwardData 10 ω xs
+  | some c =>
+    (NativeGoldSimd.depthFirst c 10 0 0 (NativeGoldNtt.twiddles 10 ω)
+      (xs.map NativeGoldSolinas.canonical)).map NativeGoldSolinas.raw
+
+theorem fft_data (cpu : Option Backend) (ω : Word) (xs : List Raw) :
+    fft cpu ω xs = NativeGoldNtt.forwardData 10 ω xs := by
+  cases cpu with
+  | none => rfl
+  | some c => rw [fft,NativeGoldSimd.depth_exact];rfl
+
+def forward (cpu : Option Backend) (ω : Word) (s : Slice Raw) : Result (Slice Raw) :=
+  if h : s.val.length = 2^10 then
+    ok ⟨fft cpu ω s.val,by rw [fft_data,NativeGoldNtt.forwardData_length _ _ _ h,← h];exact s.property⟩
+  else fail .arrayOutOfBounds
+
+variable {t : Table} (built : newTable 10 = .created t) (cpu : Option Backend)
+    {s : Slice Row} {out : Slice Row}
+
+theorem first_root :
+    NativeGoldSolinas.value (rootWord t built) = goldilocksMain := by
+  change (t.root.val : Goldilocks) = _
+  rw [(ConcreteNTTGoldTable.calibrated_root_words t).2.2 built,Nat.cast_ofNat]
+  rfl
+
+theorem lane_forward (xs : Slice Raw) (len : xs.val.length = 2^10) :
+    ∃ ys, forward cpu (rootWord t built) xs = ok ys ∧ ys.val.length = 2^10 ∧
+      ∀ i : Fin (2^10), baseValue (atIndex ys i.val) =
+        ∑ j : Fin (2^10), baseValue (atIndex xs j.val) *
+          NTTButterfly.nodes 10 goldilocksMain i ^ j.val := by
+  rw [forward,dite_eq_left len]
+  refine ⟨_,rfl,by dsimp; rw [fft_data,NativeGoldNtt.forwardData_length _ _ _ len]; rfl,?_⟩
+  intro i
+  have eval := NativeGoldNttMeaning.forwardData_evaluation 10 (rootWord t built) xs.val len
+    (ConcreteNTTGoldTable.root_primitive 10 t built)
+  rw [first_root built] at eval
+  have read := congrArg (fun ys => ys[i.val]?) eval
+  have lt := i.isLt
+  simp only [List.getElem?_map,List.getElem?_ofFn,lt,dite_eq_left,Fin.eta] at read
+  have yl := NativeGoldNtt.forwardData_length 10 (rootWord t built) xs.val len
+  rw [List.getElem?_eq_getElem (lt.trans_eq yl.symm),Option.map_some] at read
+  dsimp only [atIndex]
+  rw [fft_data,List.getElem?_eq_getElem (lt.trans_eq yl.symm),Option.getD_some]
+  refine (Option.some.inj read).trans ?_
+  change (∑ j : Fin (2^10), baseValue (xs.val[j.val]?.getD 0) *
+    NTTButterfly.nodes 10 goldilocksMain i ^ j.val) = _
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [List.getElem?_eq_getElem (j.isLt.trans_eq len.symm),Option.getD_some]
+  rfl
+def pack (s : Slice Sextic) : Slice Row :=
+  ⟨s.val.map assemble,by rw [List.length_map];exact s.property⟩
+
+def unpack (s : Slice Row) : Slice Sextic :=
+  ⟨s.val.map components,by rw [List.length_map];exact s.property⟩
+
+theorem read_back (s : Slice Sextic) : unpack (pack s) = s := by
+  apply Subtype.ext
+  change (s.val.map assemble).map components = _
+  rw [List.map_map,show components ∘ assemble = id from funext fun x => funext (assemble_read x),
+    List.map_id]
+
+theorem row_value (s : Slice Row) (i : Nat) (lt : i < s.val.length) :
+    claims.value (unpack s).val i = decode (components (atIndex s i)) := by
+  simp only [claims.value,unpack,atIndex,List.getElem?_map,List.getElem?_eq_getElem lt,
+    Option.map_some,Option.getD_some]
+
+theorem input_column (s : Slice Row) (d : Fin 6) (i : Nat) (lt : i < s.val.length) :
+    baseValue (atIndex (column s d) i) = basis.equivFun (claims.value (unpack s).val i) d := by
+  rw [row_value s i lt,HayateLeaves.coordinates]
+  simp only [atIndex,column,List.getElem?_map,List.getElem?_eq_getElem lt,
+    Option.map_some,Option.getD_some]
+
+theorem coordinate_eval (a : Fin (2^10) → K) (d : Fin 6) (i : Fin (2^10)) :
+    basis.equivFun (∑ j, a j * up (NTTButterfly.nodes 10 goldilocksMain i) ^ j.val) d =
+      ∑ j, basis.equivFun (a j) d * NTTButterfly.nodes 10 goldilocksMain i ^ j.val := by
+  rw [map_sum,Finset.sum_apply]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [← map_pow,mul_comm,up,← Algebra.smul_def,map_smul,Pi.smul_apply,smul_eq_mul,mul_comm]
+
+def ntt (cpu : Option Backend) (ω : Word) (s : Slice Sextic) : Result (Slice Sextic) := do
+  let ys ← ntt_coordinates ops ext6 adapter (pack s) (forward cpu ω)
+  ok (unpack ys)
+
+theorem six (xs : Slice Sextic) (len : xs.val.length = 2^10) :
+    ∃ ys, ntt cpu (rootWord t built) xs = ok ys ∧ ys.val.length = 2^10 ∧
+      ∀ i : Fin (2^10), claims.value ys.val i.val =
+        ∑ j : Fin (2^10), claims.value xs.val j.val * node i.val ^ j.val := by
+  let s := pack xs
+  let transform := forward cpu (rootWord t built)
+  have sl : s.val.length = 2^10 := (List.length_map _).trans len
+  obtain ⟨scratch,full,run⟩ := allocated transform s
+  have size : scratch.val.length = s.val.length := by rw [full,List.length_replicate]
+  choose lanes results using fun d : Fin 6 =>
+    lane_forward built cpu (column s d) ((column_len s d).trans sl)
+  obtain ⟨rows,buf,done,sz,_,vals⟩ := sweep_prefix transform s scratch size lanes
+    (fun d => ⟨(results d).1,(results d).2.1.trans sl.symm⟩) 6 le_rfl
+  refine ⟨unpack rows,?_,(List.length_map _).trans (sz.trans sl),?_⟩
+  · change (do let ys ← ntt_coordinates ops ext6 adapter s transform
+               ok (unpack ys)) = _
+    rw [run,done]
+    rfl
+  intro i
+  have hi : i.val < rows.val.length := i.isLt.trans_eq (sz.trans sl).symm
+  have eq := (atIndex_ok rows _ hi).symm.trans (vals _ hi)
+  have addr : address i.val = i := Fin.ext (Nat.mod_eq_of_lt i.isLt)
+  simp only [node,addr]
+  apply basis.equivFun.injective
+  funext d
+  rw [row_value rows _ hi,HayateLeaves.coordinates,Option.some.inj eq,assemble_read,
+    ite_eq_left d.isLt,(results d).2.2 i,coordinate_eval]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [input_column s d j.val (j.isLt.trans_eq sl.symm)]
+  change basis.equivFun (claims.value (unpack (pack xs)).val j.val) d * _ = _
+  rw [read_back]
+theorem transformed_block (s : Slice Sextic) (lo : List K)
+    (len : s.val.length = 2^10)
+    (start : ∀ i, i < 2^10 → claims.value s.val i = HayateOpening.weights lo i)
+    (y : Slice Sextic) (h : ntt cpu (rootWord t built) s = ok y) :
+    y.val.length = 2^10 ∧ ∀ i, i < 2^10 → claims.value y.val i = transformed lo i := by
+  obtain ⟨z,done,len',vals⟩ := six built cpu s len
+  rw [h] at done
+  cases done
+  refine ⟨len',?_⟩
+  intro i lt
+  rw [vals ⟨i,lt⟩,transformed]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [start _ j.isLt]
+end
+end coordinates
+#print axioms coordinates.get
+#print axioms coordinates.copy_loop
+#print axioms coordinates.copied
+#print axioms coordinates.row_length
+#print axioms coordinates.assemble_read
+#print axioms coordinates.row_ext
+#print axioms coordinates.assemble_components
+#print axioms coordinates.degree
+#print axioms coordinates.read_component
+#print axioms coordinates.write_component
+#print axioms coordinates.atIndex_ok
+#print axioms coordinates.column_len
+#print axioms coordinates.column_words
+#print axioms coordinates.unique
+#print axioms coordinates.sweep_prefix
+#print axioms coordinates.copy_binding
+#print axioms coordinates.iteration
+#print axioms coordinates.advance
+#print axioms coordinates.complete
+#print axioms coordinates.prefix_run
+#print axioms coordinates.extracted_eq
+#print axioms coordinates.allocated
+#print axioms coordinates.fft_data
+#print axioms coordinates.first_root
+#print axioms coordinates.lane_forward
+#print axioms coordinates.read_back
+#print axioms coordinates.row_value
+#print axioms coordinates.input_column
+#print axioms coordinates.coordinate_eval
+#print axioms coordinates.six
+#print axioms coordinates.transformed_block
