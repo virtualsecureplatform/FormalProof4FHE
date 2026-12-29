@@ -1144,12 +1144,28 @@ derives the private poll and the child return condition. The shared
 value interpretation must identify the Merkle verifier's Boolean
 with the Rust value in its return slot.
 
+### How the block reply is recovered
+
+The recursive proof no longer asks the caller to supply a replay
+of every block. `StackRun.LocalRules.ordinary` derives it. For a block
+without a monitored call, the evaluator runs the same local helpers
+on the same request and heap. These helpers cannot inspect the
+protocol state or the world. For a monitored call, `StackRun.tracking`
+records whether the instruction is pending or its actual reply can
+already be recovered. `StackRun.completed` proves that only the latter
+is possible on exit.
+
+For a private call `StackRun.Exports` specifies the conversion from
+a typed result to the Rust value and writes at the mutable arguments.
+For other monitored calls `HayateRustUllbcReport.Reports` only requires
+agreement on the invocation and heap reached by the instruction.
+
 The remaining hypothesis is `StackRun.Laws`. It covers typed
 arguments and results, receiver state, local updates and agreement
-of projected tags with heap values. It also covers the handling of
-other library calls, callback order and reconstruction of replies
-from visible results. These contracts still require implementation
-proofs before the bound can be applied to every release run.
+of projected tags with heap values. It also covers the private
+conversion, external calls and callback order. These contracts still
+require implementation proofs before the bound can be applied to
+every release run.
 
 ### Local expressions and compiler assertions
 
