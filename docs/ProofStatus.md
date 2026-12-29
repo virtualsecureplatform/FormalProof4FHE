@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reusing one column at half the product coefficient](GSWOneCircular.md#reusing-one-column-at-half-the-product-coefficient)
+gives a finite estimate for both signs of a
+half-sized phase after a public translation.
+
 [Predicting a single erased public response digit](GSWOneCircular.md#predicting-a-single-erased-public-response-digit)
 turns weak testing into ordinary prediction of
 one missing public response bit.

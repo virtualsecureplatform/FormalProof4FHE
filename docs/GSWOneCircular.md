@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusing one column at half the product coefficient](#reusing-one-column-at-half-the-product-coefficient)
+proves finite comparisons when the chosen column
+has phase zero or half the product coefficient.
+
 [Predicting a single erased public response digit](#predicting-a-single-erased-public-response-digit)
 reduces the comparison to prediction with an
 inverse-polynomial lower bound on error.
@@ -21794,6 +21798,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusing one column at half the product coefficient
+
+[HalfMixer.keep](../FormalProof4FHE/LWE/GSWOneCircularHalfMixerInput.lean)
+first translates a short table by a public P. Add
+2mⱼ times column c to each column j, including c,
+add 2zⱼ to its response and undo P. The coefficients
+are independent interval samples of radius S. At fixed
+secret and errors bounded by B, if the translated
+tag at c is zero, every tag survives the operation
+and the new errors are bounded by B+2(SB+S).
+
+[HalfMixer.erase](../FormalProof4FHE/LWE/GSWOneCircularHalfMixerRemove.lean)
+covers translated tags at c whose doubles equal H
+or −H. Suppose all other original tags are zero
+or −H. The test after the operation has the same
+score, up to the two interval translation losses,
+as on a table with only the original tag at c.
+This is a finite inequality averaged over the
+uniform masks at each fixed secret and error tape.
+The coefficient changes have sizes at most one
+and B respectively. Uniformity follows from the
+unit 1+2m꜀. No security conclusion for arbitrary
+observers follows from the finite estimate alone.
 
 ### Predicting a single erased public response digit
 
