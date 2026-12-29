@@ -294,7 +294,13 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcDispatch",
             "HayateRustUllbcResume",
             "HayateRustUllbcReborrow",
-            "HayateRustUllbcForward")]
+            "HayateRustUllbcForward",
+            "HayateRustUllbcGate",
+            "HayateRustUllbcLength",
+            "HayateRustUllbcGateState",
+            "HayateRustUllbcLoaded",
+            "HayateRustUllbcDelegation",
+            "HayateRustUllbcMethod")]
 
 
 def run(command, log, cwd=ROOT):
