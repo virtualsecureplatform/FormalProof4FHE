@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One missing dimension in the full subset matrix](GSWOneCircular.md#one-missing-dimension-in-the-full-subset-matrix)
+handles exact rank deficiency and a single
+approximate relation for the full stored observer.
+
 [An exact Walsh identity on the full stored key](GSWOneCircular.md#an-exact-walsh-identity-on-the-full-stored-key)
 removes the approximation loss in the Walsh
 identity by permuting the full secret before adding noise.

@@ -3383,6 +3383,8 @@ import FormalProof4FHE.LWE.GSWOneCircularOverlapRankEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOverlapRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredShuffleChange
 import FormalProof4FHE.LWE.GSWOneCircularStoredShuffleIdentity
+import FormalProof4FHE.LWE.GSWOneCircularStoredRankFinite
+import FormalProof4FHE.LWE.GSWOneCircularStoredRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24864,6 +24866,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredShuffle.advantage
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredShuffle.wave
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredShuffle.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.deviation_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.scalar
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.own
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.perfect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.approximation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.norm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.relation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.direction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.exact_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One missing dimension in the full subset matrix](#one-missing-dimension-in-the-full-subset-matrix)
+shows perfect agreement when the full subset
+matrix has even one missing dimension.
+
 [An exact Walsh identity on the full stored key](#an-exact-walsh-identity-on-the-full-stored-key)
 proves an exact identity for arbitrary noise
 on the full real and zero distributions.
@@ -21738,6 +21742,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One missing dimension in the full subset matrix
+
+[StoredRank.perfect](../FormalProof4FHE/LWE/GSWOneCircularStoredRankFinite.lean)
+applies at every parameter, with arbitrary fresh
+noise and no computation bound. Write H = 2^N and
+M for StoredShuffle.matrix. If its real rank is
+strictly below H, the original stored advantage is
+zero. For an arbitrary approximation D, put ε equal
+to the mean over s,x of the squared error after first
+averaging the signed error over the mask A in the
+joint experiment of StoredShuffle. Then
+
+    (H − rank D) / H · advantage² ≤ ε.
+
+[StoredRank.relation](../FormalProof4FHE/LWE/GSWOneCircularStoredRankSecurity.lean)
+gives a second exact identity. Take any real weights c
+on subsets. Multiply the matrix by c, average over A
+at each s, square and average over s. The result is
+
+    advantage² · sum of squares of c.
+
+Thus one approximate linear relation with weight norm
+at least one and negligible mean square residual
+suffices. Theorem pair permits just two distinct
+columns that are uniformly close. Theorem family
+includes reusable correctness for the interval law.
+This condition has not been shown for arbitrary
+polynomial circuits.
 
 ### An exact Walsh identity on the full stored key
 
