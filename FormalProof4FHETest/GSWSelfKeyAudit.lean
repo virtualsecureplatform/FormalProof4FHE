@@ -3328,6 +3328,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDiscTangentUniform
 import FormalProof4FHE.LWE.GSWOneCircularTrimRecordGates
 import FormalProof4FHE.LWE.GSWOneCircularTrimRecordLimited
 import FormalProof4FHE.LWE.GSWOneCircularDiscTrialsCriterion
+import FormalProof4FHE.LWE.GSWOneCircularDiscVerticesParameters
+import FormalProof4FHE.LWE.GSWOneCircularDiscVerticesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24326,6 +24328,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.priced
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.circuit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTrials.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.phases
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.rates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.supports
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.cushion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.trials
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.feasible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.size_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

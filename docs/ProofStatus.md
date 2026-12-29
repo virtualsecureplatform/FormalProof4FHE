@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Stable records at every fixed vertex fraction below one](GSWOneCircular.md#stable-records-at-every-fixed-vertex-fraction-below-one)
+proves security for any fixed p < 1 with stable,
+efficiently reported vertex records and no rank condition.
+
 [Sample and trial inequalities for the stored game](GSWOneCircular.md#sample-and-trial-inequalities-for-the-stored-game)
 includes both the trial failure and the
 zero-key comparison for capped records.

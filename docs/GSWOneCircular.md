@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Stable records at every fixed vertex fraction below one](#stable-records-at-every-fixed-vertex-fraction-below-one)
+proves security for stable records of any fixed
+fraction below one, with no rank condition.
+
 [Sample and trial inequalities for the stored game](#sample-and-trial-inequalities-for-the-stored-game)
 reduces the stable-record security proof to
 two inequalities on a polynomial number of trials.
@@ -21622,6 +21626,51 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Stable records at every fixed vertex fraction below one
+
+[DiscVertices.family](../FormalProof4FHE/LWE/GSWOneCircularDiscVerticesSecurity.lean)
+proves reusable correctness and the real versus zero
+comparison for fresh GSW keys with IntervalCover noise.
+All same-key public rows are included. The computational
+hypothesis is OuterLWE.Secure FreeSet.index FreeSet.aux,
+ordinary binary LWE with security and polynomial circuit
+size measured in the outer parameter k.
+
+The reader and its membership tests may have arbitrary
+polynomial sizes. They must meet the [stable record
+condition](../FormalProof4FHE/LWE/GSWOneCircularStableVerticesSecurity.lean).
+The reported vertex set and decision probability are
+fixed by the masks, free response fields and all pair
+reference words incident to the reported vertices.
+On uniform inputs the set must have size at most pN,
+except with negligible probability. Any fixed p < 1
+works, including 0.99. There is no rank condition and
+no size bound on the reported set for the genuine key.
+
+[Parameter proof](../FormalProof4FHE/LWE/GSWOneCircularDiscVerticesParameters.lean).
+Choose w strictly between zero and min(1,1−p).
+Pick Q = 2^(r+1) so that 1/Q < w. The separated
+phase estimate supplies θ < 1. For sufficiently large a,
+
+    B = 2/a + (1−θ)/Q + θ w < w.
+
+Choose B < ρ < q < l < w. Enlarge the record to leave
+at most wN vertices everywhere and at least lN on the
+good uniform views. Choose c so that (q/ρ)^c and (ρ/B)^c
+are at least four. For each exponent z use
+
+    u = (z+3)(L+1),  n = cu + m,  t = ceil(ρ^(−cu)).
+
+The final m positions are hidden in the comparison of
+partial checks. The charge is B^(cu). Eventually
+q^(−m) and 2^r are each at most 2^u. The two inequalities
+in DiscTrials follow and t is polynomial in k. Its
+degree may depend on p and z.
+
+The result does not establish that arbitrary polynomial
+readers have such records. The unrestricted theorem
+ActiveSet.Full remains open.
 
 ### Sample and trial inequalities for the stored game
 
