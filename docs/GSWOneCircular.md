@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Short coefficient words with an error label](#short-coefficient-words-with-an-error-label)
+bounds the cost of extracting an independent vector while
+retaining a label computed from the short coefficients.
+
 [An extra exact sample beside the full triangular table](#an-extra-exact-sample-beside-the-full-triangular-table)
 reduces the stored game to one exact inner product
 beside all original columns of the auxiliary table.
@@ -21306,6 +21310,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Short coefficient words with an error label
+
+[LabelledHash.replace](../FormalProof4FHE/LWE/GSWOneCircularLabelledHashSecurity.lean)
+works with m independent uniform columns of dimension d
+modulo 2ʷ. Sample one p-bit integer for each coefficient
+and return the sum of the scaled columns. A test may
+see the seed that generated the columns and any label
+of the coefficients from a set of size C. For
+
+    p ≤ w,   d + u ≤ m,   wd + u ≤ pm,
+
+replacing the sum by a uniform independent vector changes
+acceptance by at most √(C(p+1)/2ᵘ). The test may be
+unbounded. The seed condition Independent requires
+permutations implementing arbitrary translations of
+one column while preserving all other selected columns.
+
+For distinct coefficient choices, take the first bit
+position j differing in any word. Translating that column
+allows every multiple of 2ʲ in the difference of outputs.
+The fraction of pairs agreeing in the first j bits of
+every word is at most 2^(−jm). The proof sums the excess
+collision terms and charges equal inputs separately.
+[The labelled bound](../FormalProof4FHE/LWE/GSWOneCircularLabelledHashBound.lean)
+controls the sum of squared deviations in all label cells.
+A bounded sum of errors on a fixed error tape can serve
+as the label. This result alone gives no security claim
+for the quadratic tags.
 
 ### An extra exact sample beside the full triangular table
 

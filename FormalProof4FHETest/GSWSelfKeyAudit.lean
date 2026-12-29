@@ -3166,6 +3166,8 @@ import FormalProof4FHE.LWE.GSWOneCircularErrorHintsAdaptive
 import FormalProof4FHE.LWE.GSWOneCircularErrorHintsDisclosure
 import FormalProof4FHE.LWE.GSWOneCircularErrorHintsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExtraSampleSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLabelledHashBound
+import FormalProof4FHE.LWE.GSWOneCircularLabelledHashSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22679,6 +22681,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraSample.build
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraSample.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExtraSample.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.energy_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.last
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.pivot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.chance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.fee_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.fee_avg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.divisor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.separate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.card_target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.spread
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.collision
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LabelledHash.replace
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
