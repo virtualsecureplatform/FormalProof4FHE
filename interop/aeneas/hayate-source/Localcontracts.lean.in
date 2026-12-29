@@ -1,0 +1,158 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {P : Target → C α → Prop} {Q : Return α → Prop}
+/-- An input contract propagates from a method to its immediate
+callees. A return condition can supply local arithmetic facts when
+needed. A trivial condition imposes no prerequisites at all. -/
+def childrenMeet (P : Target → C α → Prop) (i : Nat) (xs : List (Visit α)) :=
+  ∀ e ∈ xs, P (target i e.ref) e.arg
+
+def leavesMeet (P : Target → C α → Prop) (s : Store α) :=
+  ∀ r ∈ s.requests, P (.foreign r.name) r.arg
+
+def recordsMeet (Q : Return α → Prop) (s : Store α) :=
+  ∀ r ∈ s.returns, Q r
+
+structure Transfer (P : Target → C α → Prop) (Q : Return α → Prop)
+    (i : Nat) (s : Store α) (xs : List (Visit α)) (t : Store α) : Prop where
+  earlier : recordsMeet Q t → recordsMeet Q s
+  later : recordsMeet Q t → childrenMeet P i xs → leavesMeet P s → leavesMeet P t
+
+theorem Transfer.empty : Transfer P Q i p₀ [] p₀ := ⟨fun h => h,fun _ _ h => h⟩
+
+theorem Transfer.append (now : Transfer P Q i p₀ xs p₁)
+    (rest : Transfer P Q i p₁ ys p₂) : Transfer P Q i p₀ (xs ++ ys) p₂ := by
+  refine ⟨fun h => now.earlier (rest.earlier h),?_⟩
+  intro ok sites old
+  exact rest.later ok (fun e h => sites e (List.mem_append_right _ h))
+    (now.later (rest.earlier ok) (fun e h => sites e (List.mem_append_left _ h)) old)
+
+def Transfers (P : Target → C α → Prop) (Q : Return α → Prop) (nested : Nested α) :=
+  ∀ {i a s result t}, nested i a s result t → recordsMeet Q t →
+    recordsMeet Q s ∧ (P (.body i) a → leavesMeet P s → leavesMeet P t)
+
+variable (children : Transfers P Q nested)
+include children
+
+theorem Enter.transfer (h : Enter w id nested i a bank ref free p₀ mem val p₁ mem' c vs) :
+    Transfer P Q i p₀ [event i ref c val p₀ p₁] p₁ := by
+  cases h.invoked with
+  | definition fn run =>
+    refine ⟨fun ok => (children run ok).1,?_⟩
+    intro ok send start
+    have this : P (target i ref) c := send _ List.mem_cons_self
+    rw [fn] at this
+    exact (children run ok).2 this start
+  | primitive fn step =>
+    refine ⟨fun ok => ok,?_⟩
+    intro _ send start r hr
+    rcases List.mem_append.mp hr with early | late
+    · exact start r early
+    cases List.mem_singleton.mp late
+    have this : P (target i ref) c := send _ List.mem_cons_self
+    rw [fn] at this
+    exact this
+
+theorem Dispatch.transfer (h : Dispatch w id nested i a bank ref batch p₀ mem results p₁ mem' xs vs) :
+    Transfer P Q i p₀ xs p₁ := by
+  induction h with
+  | nil => exact .empty
+  | cons call _ ih => exact (call.transfer children).append ih
+
+theorem Jobs.transfer (h : Jobs w id nested i a bank worker batch p₀ mem results p₁ mem' xs vs) :
+    Transfer P Q i p₀ xs p₁ := by
+  cases worker with
+  | none =>
+    obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := h
+    exact .empty
+  | some _ => exact Dispatch.transfer children h
+end Native
+
+#print axioms Native.Transfer.empty
+#print axioms Native.Transfer.append
+#print axioms Native.Enter.transfer
+#print axioms Native.Dispatch.transfer
+#print axioms Native.Jobs.transfer
+end
+end RustMachine
