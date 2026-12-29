@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[One rounded equation per pair with a shorter response](GSWOneCircular.md#one-rounded-equation-per-pair-with-a-shorter-response)
+moves the compiler cutoff and reduces the remaining
+game to one rounded response per pair with no auxiliary samples.
+
 [Noiseless quadratic corrections from the ordinary samples](GSWOneCircular.md#noiseless-quadratic-corrections-from-the-ordinary-samples)
 proves a security bound for exact quadratic phases
 whose coefficients use the ordinary random masks.

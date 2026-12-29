@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One rounded equation per pair with a shorter response](#one-rounded-equation-per-pair-with-a-shorter-response)
+uses a deterministic rounding rule and reduces
+the response width to 2(k+1) plus a square-root term.
+
 [Noiseless quadratic corrections from the ordinary samples](#noiseless-quadratic-corrections-from-the-ordinary-samples)
 removes the error inside a quadratic correction built
 from the ordinary masks with sample-dependent coefficients.
@@ -21069,6 +21073,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One rounded equation per pair with a shorter response
+
+[RoundTriangle.circular_iff](../FormalProof4FHE/LWE/GSWOneCircularRoundTriangleReduction.lean)
+uses `Hard dimension`. Write κ = k+1, e = ⌊√k⌋+1,
+r = κ+2e and d = 2r+4 at all sufficiently large
+indices. Choose d independent uniform bits s. For
+each i < l choose an independent uniform d-vector A
+modulo 2^(2r+e). The observer receives A and
+
+    ⌊(sᵀA mod 2^(2r+e)) / 2ᵉ⌋ − 2ʳ sᵢsₗ  mod 2^(2r).
+
+Compare against independent uniform masks and responses.
+There is no auxiliary input or error sampler in this
+game. The same equivalence allows any `DimFamily`,
+including the minimum dimension above and larger ones.
+
+The theorem concerns the observers obtained by a
+polynomial conversion from stored-key observers. Theorem
+`sufficient` allows a bound for all polynomial tests of
+the rounded table instead. Neither supplies the missing
+security estimate for the product term.
+
+[The new cutoff](../FormalProof4FHE/LWE/GSWOneCircularRoundTrianglePrecision.lean)
+in the simulation is W−r for native width W. The
+existing samplers and all same-key public rows remain
+unchanged. The low r bits of a filled word carry the
+ordinary equation. The product is divisible by 2^(r+e)
+before removing the e discarded bits. [Filling those
+bits independently](../FormalProof4FHE/LWE/GSWOneCircularRoundTriangleRounded.lean)
+preserves uniformity exactly on uniform input. On real
+input the additional error is bounded by 2ᵉ in each
+entry, including when the discarded bits depend on
+the secret and masks. The compiler's statistical
+error is at most a polynomial times 2^(−e).
 
 ### Noiseless quadratic corrections from the ordinary samples
 

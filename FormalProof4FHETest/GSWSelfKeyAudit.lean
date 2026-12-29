@@ -3019,6 +3019,9 @@ import FormalProof4FHE.LWE.GSWOneCircularChosenCorrectionSelection
 import FormalProof4FHE.LWE.GSWOneCircularPhaseContinuityResponse
 import FormalProof4FHE.LWE.GSWOneCircularPhaseContinuitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularPhaseContinuityStability
+import FormalProof4FHE.LWE.GSWOneCircularRoundTrianglePrecision
+import FormalProof4FHE.LWE.GSWOneCircularRoundTriangleReduction
+import FormalProof4FHE.LWE.GSWOneCircularRoundTriangleRounded
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21207,6 +21210,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.change
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.stable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseContinuity.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.scales
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.tail_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.cap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.flood
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.cost_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.cost_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.output_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.bias_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.fill_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.extend_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.small_difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.fill_report
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.bijective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundTriangle.real
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
