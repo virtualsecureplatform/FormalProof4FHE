@@ -66,11 +66,10 @@ theorem activateWith (b r : ENNReal) (lo : unitRate ≤ r) (D : Tape → ℕ) (H
   let B := {x : Tape | let p := packet t c j x.1
                        x.2 ∈ WhirDynamicLocal.exceptional t c j p.1 (plan s p) ∨ x ∈ H}
   have mb : MeasurableSet B := by
-    refine MeasurableSet.union ?_ mh
-    exact branch (f := fun x : Tape => packet t c j x.1)
+    exact (branch (f := fun x : Tape => packet t c j x.1)
       (fun p => measurable_fst (WhirDynamicLocal.visible t c j p))
       (fun p x => x.2 ∈ WhirDynamicLocal.exceptional t c j p.1 (plan s p))
-      (fun _ => measurable_snd (measurableSet_toMeasurable _ _))
+      (fun _ => measurable_snd (measurableSet_toMeasurable _ _))).union mh
   have le := WhirPooledAverage.sections law law B D mb md (45 * unitCost + b) r
     (fun v => atSetupWith t c j s plan b r v _ _ (h v))
   refine (measure_mono ?_).trans ((measure_union_le (A ×ˢ Set.univ) B).trans ?_)

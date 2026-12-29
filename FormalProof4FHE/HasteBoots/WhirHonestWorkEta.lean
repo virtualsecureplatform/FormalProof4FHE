@@ -26,9 +26,9 @@ theorem sectionBound [Fintype F] (xs : Fin n → F) (y : Rows F n)
     (info : ∀ p ∈ s, p.2.natDegree ≤ D ∧ Regular (jet (Coeff q p.1)) i p.2)
     (extra : Witness F → Finset F) (distinct : Function.Injective xs)
     (four : ∀ r, (extra r).card ≤ 4) (lo : D < A) (high : A ≤ n)
-    (ratio : n-D ≤ 4*(A-D)) (wide : ∀ k, loss n ≤ bounds D J B Z 0 k)
+    (ratio : n-D ≤ 4*(A-D)) (wide : ∀ k, loss n ≤ bounds 4 D J B Z 0 k)
     (bad : ∀ p ∈ s, Bad xs y extra D A p) :
-    s.card ≤ 16 * cost D J B Z 0 := by
+    s.card ≤ 16 * cost 4 D J B Z 0 := by
   by_cases ne : s.Nonempty
   case neg => simp [Finset.not_nonempty_iff_eq_empty.mp ne]
   let E := FractionRing F[X]
@@ -54,7 +54,7 @@ theorem sectionBound [Fintype F] (xs : Fin n → F) (y : Rows F n)
     simp [val,sep,flat]
   have vanish (p) (hp : p ∈ s) : MvPolynomial.eval (coords φ p) Q = 0 :=
     (eq _ _ _).trans ((congrArg φ (reg p hp).1).trans (map_zero φ))
-  have tests : Tests xs y (coords φ) s (bounds D J B Z i) := by
+  have tests : Tests xs y (coords φ) s (bounds 4 D J B Z i) := by
     intro j
     obtain ⟨r,hr,er⟩ := test h (by omega) (by omega) fact (xs j) (WhirAuxLinear.poly (fun l => y l j)) (WhirAuxLinear.degree _)
     obtain ⟨v,hv,ev⟩ := hr.coordinates φ
@@ -62,16 +62,16 @@ theorem sectionBound [Fintype F] (xs : Fin n → F) (y : Rows F n)
     unfold WhirJointGeometry.coords
     rw [ev,← map_zero φ,inj.eq_iff]
     simpa only [hit,batch,WhirAuxLinear.evaluate,val] using er _ _ (info p hp).1 (reg p hp).1 (reg p hp).2
-  have le : bounds D J B Z i ≤ bounds D J B Z 0 := by
+  have le : bounds 4 D J B Z i ≤ bounds 4 D J B Z 0 := by
     intro j
     fin_cases j <;> simp [bounds] <;> gcongr <;> omega
-  have large : Tests xs y (coords φ) s (bounds D J B Z 0) := by
+  have large : Tests xs y (coords φ) s (bounds 4 D J B Z 0) := by
     intro j
     obtain ⟨r,hr,eq⟩ := tests j
     exact ⟨r,hr.trans le,eq⟩
   refine (WhirHonestWorkSections.surface distinct four lo high ratio wide one nz vanish
     large bad).trans (Nat.mul_le_mul_left _ ?_)
-  have h' := mix_mono hQ (le_refl (bounds D J B Z 0)) (le_refl (bounds D J B Z 0))
+  have h' := mix_mono hQ (le_refl (bounds 4 D J B Z 0)) (le_refl (bounds 4 D J B Z 0))
   exact h'.trans (mix_mono (a' := ![Z,J,B]) (by
     intro j
     fin_cases j <;> simp) le_rfl le_rfl)
@@ -80,12 +80,12 @@ end
 
 variable [Fintype F] {k : ℕ} {agr : ℚ}
 def budget (n D J B Z : ℕ) :=
-  Z + J * (loss n * ordinaryCost D (Z+J)) + B * (16 * cost D J B Z 0)
+  Z + J * (loss n * ordinaryCost 4 D (Z+J)) + B * (16 * cost 4 D J B Z 0)
 
 theorem quartic (c : Certificate n k agr) (xs : Fin n → F) (y : Rows F n)
     (extra : Witness F → Finset F) (four : ∀ r, (extra r).card ≤ 4)
     (distinct : Function.Injective xs) (ratio : n-(k-1) ≤ 4*(c.A-(k-1)))
-    (wide : ∀ j, loss n ≤ bounds (k-1) c.J c.B (4*c.Z+3) 0 j) (fact : ∀ l ≤ k-1, (l.factorial : F) ≠ 0)
+    (wide : ∀ j, loss n ≤ bounds 4 (k-1) c.J c.B (4*c.Z+3) 0 j) (fact : ∀ l ≤ k-1, (l.factorial : F) ≠ 0)
     (char : ∀ i : ℕ, 0 < i → i ≤ c.J → (i : F) ≠ 0) :
     ∃ exc : Finset F, exc.card ≤ budget n (k-1) c.J c.B (4*c.Z+3) ∧
       ∀ z ∉ exc, ∀ p : F[X], p.natDegree ≤ k-1 → c.A ≤ (matchesAt xs (batch y z) p).card →
@@ -103,18 +103,18 @@ theorem quartic (c : Certificate n k agr) (xs : Fin n → F) (y : Rows F n)
   let ordinary (i : ℕ) := project fun p => fail p ∧ WhirOrdinary.regular (headEq q d p.1) i p.2
   let joint (i : ℕ) := project fun p => fail p ∧ Regular (jet (Coeff q p.1)) i p.2
   let Z := 4*c.Z+3
-  have ord (i : ℕ) : (ordinary i).card ≤ loss n * ordinaryCost (k-1) (Z+c.J) := by
+  have ord (i : ℕ) : (ordinary i).card ≤ loss n * ordinaryCost 4 (k-1) (Z+c.J) := by
     apply project_bound
     intro s hs
     obtain ⟨r,hr,er⟩ := WhirOrdinary.stage q hq d i
-    apply curves xs y extra distinct four ha h.2.1 ratio (fun p hp => (hs p hp).1)
-    apply ordinary_cover xs y s (by omega) hj fact hr
+    apply curves xs y extra distinct four ha h.2.1 ratio (by unfold loss; omega) (fun p hp => (hs p hp).1)
+    apply ordinary_cover (by decide) xs y s (by omega) hj fact hr
     intro p hp
     refine ⟨(hs p hp).1.1,?_⟩
     simp only [WhirOrdinary.val,WhirTaylor.sep,er]
     exact (hs p hp).2
   have reg (i : ℕ) (hi : i < c.B) :
-      (joint i).card ≤ 16 * cost (k-1) c.J c.B Z 0 := by
+      (joint i).card ≤ 16 * cost 4 (k-1) c.J c.B Z 0 := by
     apply project_bound
     intro s hs
     exact sectionBound xs y q hq h.2.2.2.1 fact i hi s

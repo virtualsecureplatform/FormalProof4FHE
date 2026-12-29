@@ -43,7 +43,8 @@ def words (q : K[X]) (i : Fin 227) : Quartic := encode (q.coeff i.val) (fun _ =>
 theorem recover (h : p.natDegree ≤ 226) : poly (fun i => extValue (words p i)) = p := by
   ext i
   by_cases hi : i < 227
-  · exact (WhirAuxLinear.coeff _ ⟨i,hi⟩).trans (decoded _ _)
+  · have lookup := WhirAuxLinear.coeff (fun j => extValue (words p j)) ⟨i,hi⟩
+    simpa only [words,decoded] using lookup
   · have small : (poly (fun i => extValue (words p i))).natDegree ≤ 226 :=
       WhirAuxLinear.degree (n := 226) _
     exact (coeff_eq_zero_of_natDegree_lt (by omega : (poly (fun i => extValue (words p i))).natDegree < i)).trans

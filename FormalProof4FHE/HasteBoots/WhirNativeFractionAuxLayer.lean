@@ -43,7 +43,8 @@ theorem pairsEval (p : K) :
   rw [Finset.mul_sum,Finset.mul_sum,← Finset.sum_add_distrib,pairs,eval_joined]
   refine Finset.sum_congr rfl fun i _ => ?_
   rw [parentValue,childValue,row,eval_append]
-  simp only [weightP,weightQ,pow_succ,mul_neg,mul_assoc,mul_left_comm,mul_comm]
+  simp only [weightP,weightQ,pow_succ]
+  ring_nf
 
 theorem maskValue (w : Fin (1+3*(j.val+1)) → K) :
     coeff a (mask c j w) = ∑ u, c.zk * w u * pad a (maskBase s j + u.val*4) := by

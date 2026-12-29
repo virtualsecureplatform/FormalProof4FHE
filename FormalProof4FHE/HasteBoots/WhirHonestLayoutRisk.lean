@@ -21,19 +21,19 @@ noncomputable section
 
 section
 variable (bad : Layout → Set World)
-    (same : ∀ l m, code l = code m → bad l = bad m)
+    (same : ∀ l m, WhirHonestLayoutCodes.code l = WhirHonestLayoutCodes.code m → bad l = bad m)
     {ε : ENNReal} (first : ∀ l, Early l → law (bad l) ≤ ε)
     (both : ∀ l, law (bad l) ≤ ε + ε)
 
-def bucket (p : Code) := {w | ∃ l, code l = p ∧ w ∈ bad l}
+def bucket (p : Code) := {w | ∃ l, WhirHonestLayoutCodes.code l = p ∧ w ∈ bad l}
 
 include same first both
 
 private theorem one (p : Code) :
     law (bucket bad p) ≤ ε + if shared p then ε else 0 := by
-  by_cases h : ∃ l, code l = p
+  by_cases h : ∃ l, WhirHonestLayoutCodes.code l = p
   · obtain ⟨l,rfl⟩ := h
-    have sub : bucket bad (code l) ⊆ bad l := by
+    have sub : bucket bad (WhirHonestLayoutCodes.code l) ⊆ bad l := by
       rintro w ⟨m,eq,h⟩
       rwa [← same m l eq]
     refine (measure_mono sub).trans ?_

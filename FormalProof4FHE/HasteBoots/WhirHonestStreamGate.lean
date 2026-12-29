@@ -66,8 +66,9 @@ theorem window :
   by_cases h : s.ready = true
   · let i := inputs s h
     by_cases small : s.design.c.budget * s.design.c.n ≤ 2^135
-    · exact (measure_mono (fun w hit => pass s aux l fields h hit.1)).trans
+    · refine (measure_mono ?_).trans
         (WhirHonestStreamClaims.smaller (fixed i) (plans i) (space i) aux l fields small)
+      exact fun _ hit => pass s aux l fields h hit.1
     · refine (measure_mono ?_).trans (WhirHonestStreamMeasured.short
         (fixed i) (plans i) (space i) aux l fields)
       rintro w ⟨hit,sz⟩

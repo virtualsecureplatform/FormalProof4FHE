@@ -153,12 +153,16 @@ def RegularBound (cert : Certificate n k agr) (xs ys : Fin n → F) : Prop :=
       (∀ p ∈ t, Close k cert.A xs ys p ∧ Regular (jet c) i p) →
         t.card * (cert.A-(k-1)) ≤ (n-(k-1))*fiber (k-1) cert.J cert.B i
 
-theorem close_list (cert : Certificate (2^(a+β)) k agr)
-    (xs ys : Fin (2^(a+β)) → F) (distinct : Function.Injective xs)
+/-- Before rounding to a power of two, retain the actual numerator of the
+    certificate. This can be smaller than the common bound for a domain. -/
+theorem close_list_numerator (cert : Certificate n k agr)
+    (xs ys : Fin n → F) (distinct : Function.Injective xs)
     (char : ∀ i : ℕ, 0 < i → i ≤ cert.B → (i : F) ≠ 0)
     (geom : RegularBound cert xs ys)
     (s : Finset F[X]) (close : ∀ p ∈ s, Close k cert.A xs ys p) :
-    s.card ≤ bjListSize a β := by
+    s.card * (cert.A-(k-1)) ≤
+      (n-(k-1))*(degrees (k-1) cert.J cert.Z cert.B cert.B).1 +
+        (cert.J-cert.B)*(cert.A-(k-1)) := by
   classical
   obtain ⟨c,nz,vanish⟩ := fixed_interpolant cert.valid cert.degree cert.positive xs ys distinct
   obtain ⟨ne,degree,weight⟩ := bounds c nz
@@ -175,7 +179,6 @@ theorem close_list (cert : Certificate (2^(a+β)) k agr)
   have tailSize : tail.card ≤ cert.J-d := (tailCount _ ne s).trans (weight d)
   have size := (card_le_card cover).trans ((card_union_le _ _).trans
     (add_le_add card_biUnion_le tailSize))
-  apply list_cap cert
   refine (Nat.mul_le_mul_right _ size).trans ?_
   have h := (numeric cert).1
   have hk := cert.degree
@@ -184,6 +187,14 @@ theorem close_list (cert : Certificate (2^(a+β)) k agr)
   apply geom c nz i hi
   intro p hp
   exact ⟨close p (mem_filter.mp hp).1,(mem_filter.mp hp).2⟩
+
+theorem close_list (cert : Certificate (2^(a+β)) k agr)
+    (xs ys : Fin (2^(a+β)) → F) (distinct : Function.Injective xs)
+    (char : ∀ i : ℕ, 0 < i → i ≤ cert.B → (i : F) ≠ 0)
+    (geom : RegularBound cert xs ys)
+    (s : Finset F[X]) (close : ∀ p ∈ s, Close k cert.A xs ys p) :
+    s.card ≤ bjListSize a β := by
+  exact list_cap cert _ (close_list_numerator cert xs ys distinct char geom s close)
 
 theorem intersection (xs ys : Fin n → F) (distinct : Function.Injective xs)
     {p q : F[X]} (ne : p ≠ q) (dp : p.natDegree < k) (dq : q.natDegree < k)

@@ -98,8 +98,10 @@ def readCover (x : Input) (off n : ℕ) (next : Input → Program X)
     · rw [reads,ite_eq_right h,zero_add]
       exact size
 
-def hashCover [Fintype (Fin 64 → Byte)] (x : Input) (next : (Fin 64 → Byte) → Program X)
+def hashCover (x : Input) (next : (Fin 64 → Byte) → Program X)
     (sub : ∀ y, Cover (next y)) : Cover (.hash x next) := by
+  -- Keep the kernel from unfolding the enumeration of the whole digest space.
+  letI := Fintype.ofFinite (Fin 64 → Byte)
   let f := next
   let c : ∀ d, Cover (f d) := sub
   by_cases h : allowed x
