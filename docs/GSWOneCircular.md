@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One joint direction on each ordered product pair](#one-joint-direction-on-each-ordered-product-pair)
+reduces a signed shift to a common mask or
+response direction across the high levels of a pair.
+
 [Testing signed changes on disjoint short bit patterns](#testing-signed-changes-on-disjoint-short-bit-patterns)
 uses the signed shift estimate on disjoint
 conditions involving logarithmically many bits.
@@ -21746,6 +21750,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One joint direction on each ordered product pair
+
+[PairDirections.unit](../FormalProof4FHE/LWE/GSWOneCircularPairDirectionsLine.lean)
+uses an arbitrary mask vector a and response scalar b.
+For an ordered pair i,j let u be its vector with
+entry 2^t at levels t ≥ W−w and zero elsewhere.
+Suppose the acceptance probability of the original
+stored observer is invariant under the joint translation
+
+    (A,y) ↦ (A + a uᵀ, y + b u).
+
+At any fixed secret s for which b − ⟨s,a⟩ is a unit,
+the conditional mean is invariant under an extra shift
+of u in the responses. The proof absorbs the mask
+translation by uniformity and combines multiples of
+the resulting period. All high levels change together.
+
+[PairDirections.family](../FormalProof4FHE/LWE/GSWOneCircularPairDirectionsSecurity.lean)
+assigns a bit of a common permutation of secret words
+to each ordered pair. Its value one must imply the
+unit condition. For any previously used set of at most
+K² L bits, enough m-subsets must remain with none
+of those bits assigned to their pairs. Half of all
+m-subsets suffice. Each new subset needs at most
+m² ≤ L bits eventually. Theorems mask and body cover
+a single mask row and the response alone. The proof
+uses the same binary LWE assumption as DisjointHits
+and works for every polynomial degree.
 
 ### Testing signed changes on disjoint short bit patterns
 

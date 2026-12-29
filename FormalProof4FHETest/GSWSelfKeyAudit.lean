@@ -3387,6 +3387,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredRankFinite
 import FormalProof4FHE.LWE.GSWOneCircularStoredRankSecurity
 import FormalProof4FHE.LWE.GSWOneCircularDisjointHitsCover
 import FormalProof4FHE.LWE.GSWOneCircularDisjointHitsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairDirectionsLine
+import FormalProof4FHE.LWE.GSWOneCircularPairDirectionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24909,6 +24911,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.exact_fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.period
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.equal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.control
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.squares
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.half_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.directions
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairDirections.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

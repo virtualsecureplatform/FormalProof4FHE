@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One joint direction on each ordered product pair](GSWOneCircular.md#one-joint-direction-on-each-ordered-product-pair)
+allows one translation period for all high
+levels of a pair with only a one-bit condition.
+
 [Testing signed changes on disjoint short bit patterns](GSWOneCircular.md#testing-signed-changes-on-disjoint-short-bit-patterns)
 applies binary LWE to comparisons needed only
 when a short pattern of the secret holds.
