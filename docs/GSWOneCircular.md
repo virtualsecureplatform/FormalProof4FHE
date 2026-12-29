@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Many choices of positions for a single observer](#many-choices-of-positions-for-a-single-observer)
+counts independent sets for the mask bits read by a circuit
+and bounds how many overlap labels remain around a fixed key.
+
 [Modular and rounded products in one correction](#modular-and-rounded-products-in-one-correction)
 combines high and low product words with unrestricted
 weights on terms that touch an exact response.
@@ -21133,6 +21137,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Many choices of positions for a single observer
+
+[FreeSet.supply_of_gates](../FormalProof4FHE/LWE/GSWOneCircularFreeSetSupply.lean)
+starts with any stored Boolean circuit of size b.
+Write K = k + 1, L = floor(log₂ K), r = floor(log₂ L),
+m = 128 r³, j = floor(√(Lr)), w = (j + 1)² and d = 2rw.
+For all sufficiently large k the gate condition is
+
+    64 m (b + 1) ≤ L K¹⁵.
+
+Every fixed multiple of K¹⁵ eventually satisfies it.
+Flag pairs on which the circuit reads at least
+(L + 1) floor(K⁵/4) distinct mask bits. All stored
+inputs are available to the circuit, including all
+public rows.
+
+[The counting argument](../FormalProof4FHE/LWE/GSWOneCircularFreeSetCount.lean)
+keeps vertices of small closed neighborhood. At least
+half the vertices remain. At every step before size m,
+at least a quarter of all vertices extend an independent
+set of the retained vertices. Accounting for the order
+of insertion leaves at least Kᵐ distinct sets of size m
+with no flagged pair.
+
+Fix any binary center t and flip the bits on one
+uniformly chosen set in this family. The resulting
+keys are distinct. For any d binary rows, each overlap
+differs from its value at t by at most m. Thus
+[the projected energy estimate](../FormalProof4FHE/LWE/GSWOneCircularFreeSetProjection.lean)
+costs at most 2⁻ʷ since (2m + 1)ᵈ · 2²ʷ ≤ Kᵐ.
+This is negligible in k. The result concerns the
+choice of positions. It still needs a comparison
+between the projected observation and the actual key.
 
 ### Modular and rounded products in one correction
 

@@ -3062,6 +3062,9 @@ import FormalProof4FHE.LWE.GSWOneCircularExactColumnsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularModularProductCorrection
 import FormalProof4FHE.LWE.GSWOneCircularModularProductSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFreeSetCount
+import FormalProof4FHE.LWE.GSWOneCircularFreeSetProjection
+import FormalProof4FHE.LWE.GSWOneCircularFreeSetSupply
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21558,6 +21561,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ModularProduct.uncharged
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ModularProduct.conditional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ModularProduct.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.total_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.mem_sets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.count_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.nearby_overlap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.label
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.below
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.above
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.below_outer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.code_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.capacity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.sparsity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.sparse_edges
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.through
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.ready
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FreeSet.supply_of_gates
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
