@@ -1,0 +1,181 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+namespace Control
+variable {ctrl : Control α}
+open Weights (fixed)
+variable {next : Services α}
+theorem record_fixed (run :
+    (verifierSource (ctrl.adapter svc) svc).Accepts v₀ keys select w key ready finalState) :
+    (verifierSource (ctrl.adapter fixed) fixed).Accepts v₀ keys select w key ready finalState := by
+  have init (s : Services α) : (ctrl.adapter s).initial = ctrl.initial := rfl
+  have args (s : Services α) : (ctrl.adapter s).operands = ctrl.operands := rfl
+  exact Source.Accepts.replace_results (machine := ctrl.adapter svc)
+    (other := ctrl.adapter fixed) ((init svc).trans (init fixed).symm)
+    ((args svc).trans (args fixed).symm) (Weights.standard_execution run)
+
+theorem Accepted.standard (ok : Accepted ctrl svc v₀ keys select w key ready right) :
+    Accepted ctrl fixed v₀ keys select w key ready right := by
+  obtain ⟨s,eq,run⟩ := Ordinary.accepted_iff.mp ok.execution
+  exact accepted_iff.mpr (Ordinary.accepted_iff.mpr ⟨s,eq,record_fixed run⟩)
+
+theorem Accepted.measure (ok : Accepted ctrl svc v₀ keys select w key ready right) :
+    ok.execution.point = ok.standard.execution.point ∧ ok.usage = ok.standard.usage := by
+  obtain ⟨s,_,run⟩ := Ordinary.accepted_iff.mp ok.execution
+  have canonical := record_fixed run
+  have old := (Prod.mk.inj (Option.some.inj
+    (ok.execution.executed.symm.trans run.verify))).2
+  have new := (Prod.mk.inj (Option.some.inj
+    (ok.standard.execution.executed.symm.trans canonical.verify))).2
+  exact ⟨old.trans new.symm,
+    (ok.execution.metered run).trans (ok.standard.execution.metered canonical).symm⟩
+
+theorem Accepted.determined (ok : Accepted ctrl svc v₀ keys select w key ready right)
+    {r : Ready} (another : Accepted ctrl next v₀ keys select w key r left) :
+    ready = r ∧ ok.execution.point = another.execution.point ∧ ok.usage = another.usage := by
+  obtain ⟨eq,same,price⟩ := ok.standard.execution.unique another.standard.execution
+  exact ⟨eq,ok.measure.1.trans (same.trans another.measure.1.symm),
+    ok.measure.2.trans (price.trans another.measure.2.symm)⟩
+/-- The implementation provides control inputs only. All result functions
+    and sparse-weight services have been removed from the interface. -/
+def Returns (ctrl : Control α) := Accepted (T := T) ctrl fixed
+
+theorem returns_iff :
+    Returns ctrl v₀ keys select w key ready right ↔
+      ∃ service, Accepted ctrl service v₀ keys select w key ready right :=
+  ⟨fun h => ⟨fixed,h⟩,fun ⟨_,h⟩ => h.standard⟩
+
+theorem returns_projection (machine : Machine α) :
+    Returns machine.control v₀ keys select w key ready right ↔
+      ∃ service, Ordinary.Accepted (verifierSource machine service) v₀ keys select w key ready right := by
+  rw [returns_iff]
+  exact exists_congr fun _ => projection machine
+
+theorem Returns.records (ok : Returns ctrl v₀ keys select w key ready right) :
+    ∃ s : Store α, s.receiver = right ∧
+      (ctrl.source fixed).Accepts v₀ keys select w key ready s ∧
+      Accepted.usage ok = (Ordinary.Usage.ofRun ready (result w ready key s)) ∧
+      (Accepted.usage ok).verifier = requestInputs s.requests ∧
+      ∀ r ∈ s.returns, (r.method = beep.id → r.arg.arg 6 = .word 0) ∧
+        (r.method = stageWeights.id → Weights.ReadyAt r.arg) := by
+  obtain ⟨s,eq,run⟩ := Ordinary.accepted_iff.mp (Accepted.execution ok)
+  refine ⟨s,eq,⟨run.constructorOk,?_⟩,(Accepted.execution ok).metered run,
+    (Accepted.execution ok).input_count run,fun r hr =>
+    ⟨run.beep_disabled hr,Weights.accepted_inputs run hr⟩⟩
+  obtain ⟨fuel,depth,called⟩ := run.invoked
+  exact ⟨fuel,depth,backwards (origin w ready key) fuel depth
+    (prepared_samples _ run.constructorOk) called⟩
+theorem Returns.driver (ok : Returns ctrl v₀ keys select w key ready right) :
+    let s := select (fields ready.setup) key
+    let next := compile (Runtime.program (ctrl.source fixed).lower.host v₀ select)
+    ∃ last : Point T, right.matchesState w (identifier ready) last.live ∧
+      ProjectedRun.LiveReturn α s.wrapper next v₀ keys w (Runtime.begin key)
+        s.surface s.statement s.proof ready last ∧
+      ∃! n, Running.evaluateTo α next v₀ keys w (Runtime.begin key) n = some (ready,last) := by
+  rw [lower_eq]
+  exact (Accepted.execution ok).driver
+end Control
+end Native
+
+#print axioms Native.Control.record_fixed
+#print axioms Native.Control.Accepted.standard
+#print axioms Native.Control.Accepted.measure
+#print axioms Native.Control.Accepted.determined
+#print axioms Native.Control.returns_iff
+#print axioms Native.Control.returns_projection
+#print axioms Native.Control.Returns.records
+#print axioms Native.Control.Returns.driver
+end
+end RustMachine

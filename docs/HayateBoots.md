@@ -26,7 +26,7 @@ public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
 For the four projected Rust entry points, start with
-[`RustMachine.Native.Control.arbitrary_return`](#what-an-ordinary-verifier-return-establishes).
+[`RustMachine.Native.Control.any_return`](#what-an-ordinary-verifier-return-establishes).
 It derives the execution obligations for accepted typed proofs.
 The source checker, ideal oracle and explicit resource limits define
 the scope of this result.
@@ -350,8 +350,8 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Control.arbitrary_return`,
-in `Controlbounds.lean.in`. The input is a successful prepared key
+The main result is `RustMachine.Native.Control.any_return`, in
+`Servicebounds.lean.in`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 The execution carries the transcript receiver, hash memory, registers,
 local call results and return writes. The caller supplies the initial
@@ -394,6 +394,11 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Control.projection` | Dropping the machine's return function preserves and reflects prepared verifier acceptance. |
 | `Native.Control.Accepted.driver` and `.records` | The ordinary return determines a live replay with unique length. It also yields the completed calls and the exact verifier input count. |
 | `Native.Control.failure_eq` and `Native.Ordinary.failure_eq` | The measured false acceptance event is identical across the three interfaces. |
+| `Native.Weights.accepted_inputs` | Every completed sparse-weight computation gets packed parameters, supported transform sizes and the required number of coordinates. |
+| `Native.Weights.standard_execution` | Every successful execution also runs with a fixed reachable NTT table and a failing fallback, with the same final store. |
+| `Native.Control.returns_projection` | For the same control inputs, a fixed-service return is equivalent to a successful ordinary execution for some service. |
+| `Native.Control.Accepted.determined` | The setup, replay point and usage agree across successful service choices. |
+| `Native.Control.union_eq` | The measured failure event over all return functions and services equals the event for the fixed implementation. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -435,6 +440,26 @@ method. If no direct write occurred, it uses the method arguments and
 earlier local replies. Missing a required write prevents the frame
 from returning. `Native.Control.accepted_iff` proves both directions
 of the correspondence for arbitrary typed submissions.
+
+The sparse-weight procedure has a general fallback. On prepared
+returns the selected roles have width eight, three lane variables and
+disabled blinding. `HayateRustWeightSites` checks all incoming calls
+and excludes the incompatible plain branch in each rotation verifier.
+`Native.Weights.schedule` transfers the checked 1024-point transform
+sizes to both the input and returned registries. The V16 batch count
+guard supplies the two-gate minimum. The extracted point loop appends
+one coordinate per pair. The dimension checks and the consuming
+registers tie this length to the selected parameters.
+
+`Native.Weights.transfer` shows that on this path a replacement service
+only needs to reproduce successful transforms. The proof constructs
+a reachable cache from the empty state, uses the retained table's
+origin to identify its root and verifies exact scalar and SIMD output
+equality. Missing a required cache entry can prevent an execution
+from returning. The replacement preserves every success, including
+the receiver, request history and measured usage. This argument uses
+the cache's logical publication model and gives no memory reclamation
+or physical scheduling guarantee.
 
 The quantity `Native.Control.Accepted.usage` is determined by the
 replay. `Native.Control.Accepted.records` connects its verifier
@@ -503,26 +528,28 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Control.arbitrary_return` gives one exceptional event for all
-finite accepting executions of the installed source verifier. Outside
+`Native.Control.any_return` gives one exceptional event covering all
+finite accepting executions with fixed control inputs and submission
+selector. The same event works simultaneously for every return
+function, transform cache and fallback. Outside
 that event the statement is in range, the key has the required
 dimensions and the proof header is bound. The typed correctness
 conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Control.concrete` gives the bound as a function of both query
-budgets. `Native.Control.pq128` bounds the event of an incorrect,
+`Native.Control.any_concrete` gives the bound as a function of both query
+budgets. `Native.Control.any_pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The execution in these results is `Native.Control.Accepted`. It requires
+The fixed-service interface is `Native.Control.Returns`. It requires
 a successful extracted constructor and a finite call tree using the
 installed procedures. For an unwritten result, the selected local
 computation must produce a value. The theorem derives all the local
 frame obligations from that execution. The projection still uses
-`Native.Control` for initial tags and erased operands, `Services` for the
-transform cache and fallback, and `Native.Ordinary.Arithmetic` for the
-contracts of silent external calls. It models a linearization of Rayon callbacks. Applying
+`Native.Control` for initial tags and erased operands and
+`Native.Ordinary.Arithmetic` for the contracts of silent external
+calls. It models a linearization of Rayon callbacks. Applying
 the result to an arbitrary return of a compiled verifier requires
 faithfulness of these choices, the projection and the compiler.
 The theorem gives no concrete SHAKE reduction, decryption error

@@ -1,0 +1,196 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+namespace Weights
+open HayateRustWhirProfile (Role)
+open HayateRustWeightSites (tracks excluded needs)
+open HayateRustRounds (publicParams)
+open HayateRustParameters (matrixParams)
+open HayateRustWidths (Along)
+open HayateRustAtFrame (Facts)
+variable {l : Nat} {e : Visit α} {rs : Local (Item α)}
+    {prior later : List (V α)}
+variable {next : Services α} {ctrl : Control α}
+/-- Two service implementations agree on the successful calls with
+    the parameter and registry conditions established above. -/
+def Preserves (svc next : Services α) : Prop :=
+  ∀ {a vs val}, ReadyAt a → weightCode svc a vs = some val → weightCode next a vs = some val
+
+def SameCache (svc next : Services α) := ∀ a, (svc a).cache = (next a).cache
+
+theorem SameCache.preserve (cache : SameCache svc next) : Preserves svc next :=
+  fun h => h.swap (cache _)
+
+theorem other_procedure (different : i ≠ stageWeights.id) :
+    procedureTable svc i = procedureTable next i := by
+  unfold procedureTable
+  rw [ite_eq_right different,ite_eq_right different]
+
+theorem operands (machine : Machine α) (svc next : Services α) :
+    (verifierSource machine svc).lower.operands =
+      (verifierSource machine next).lower.operands := by
+  funext i a j k s
+  change Procedures.operand (procedureTable svc) machine.fixedResults.parallel i a j k s =
+    Procedures.operand (procedureTable next) machine.fixedResults.parallel i a j k s
+  unfold Procedures.operand
+  by_cases weight : i = stageWeights.id
+  · have atSite (s : Services α) : procedureTable s i = some {compute := weightCode s} := by
+      subst i; rfl
+    rw [atSite,atSite]
+  rw [other_procedure (svc := svc) (next := next) weight]
+
+theorem frame (agree : Preserves svc next) (input : Safe (.body i) a)
+    (done : (verifierSource machine svc).finish i a t vs = some val) :
+    (verifierSource machine next).finish i a t vs = some val := by
+  cases vs with
+  | cons => rw [Source.finish] at done ⊢; exact done
+  | nil =>
+    by_cases weight : i = stageWeights.id
+    · subst i
+      exact agree (vs := t.returns) input.fastPath done
+    have code : (verifierSource machine svc).code i = (verifierSource machine next).code i :=
+      congrArg (Option.map Procedure.compute) (other_procedure weight)
+    change (verifierSource machine svc).compute i a t = some val at done
+    change (verifierSource machine next).compute i a t = some val
+    rw [Source.compute] at done ⊢
+    rw [code] at done
+    change (match (verifierSource machine next).code i with
+      | none => some (machine.fixedResults.parallel.value i a t)
+      | some f => f a t.returns) = some val at done ⊢
+    exact done
+/-- A service change leaves the trace, result values, private receiver
+    and all request addresses exactly as in the original execution. -/
+theorem preserve (point : Point T) (agree : Preserves svc next) (fuel depth : Nat) :
+    PreservesCalls Safe ((verifierSource machine svc).tree w id fuel depth)
+      ((verifierSource machine next).tree w id fuel depth) := by
+  induction depth with
+  | zero =>
+    rw [Source.tree]
+    intro _ _ _ _ _ _ h
+    contradiction
+  | succ d ih =>
+    rw [Source.tree,Source.tree]
+    rintro i a p out _ input ⟨t,vs,xs,q,top,path,result,rfl⟩
+    have children := inherits point (source_points point fuel d) top path
+      (Source.finished result) input
+    have transfer := path.preserve ih (operands machine svc next) children
+    have same_start (s : Services α) :
+        (verifierSource machine s).lower.start i a = machine.start i a := rfl
+    rw [same_start svc,← same_start next] at transfer
+    exact ⟨t,vs,xs,q,top,transfer,frame (machine := machine) agree input result,rfl⟩
+theorem replace_service (agree : Preserves svc next)
+    (run : (verifierSource machine svc).Accepts v₀ keys select w key ready finalState) :
+    (verifierSource machine next).Accepts v₀ keys select w key ready finalState := by
+  obtain ⟨fuel,depth,invoked⟩ := run.invoked
+  exact ⟨run.constructorOk,fuel,depth,preserve (origin w ready key) agree fuel depth
+    (prepared _ run.constructorOk) invoked⟩
+
+theorem services_iff (cache : SameCache svc next) :
+    (verifierSource machine svc).Accepts v₀ keys select w key ready finalState ↔
+    (verifierSource machine next).Accepts v₀ keys select w key ready finalState :=
+  ⟨replace_service cache.preserve,replace_service
+    (SameCache.preserve (fun a => (cache a).symm))⟩
+end Weights
+end Native
+
+#print axioms Native.Weights.SameCache.preserve
+#print axioms Native.Weights.other_procedure
+#print axioms Native.Weights.operands
+#print axioms Native.Weights.frame
+#print axioms Native.Weights.preserve
+#print axioms Native.Weights.replace_service
+#print axioms Native.Weights.services_iff
+end
+end RustMachine

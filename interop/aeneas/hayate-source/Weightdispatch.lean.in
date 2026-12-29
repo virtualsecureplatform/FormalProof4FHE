@@ -1,0 +1,246 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+namespace Weights
+open HayateRustWhirProfile (Role)
+open HayateRustWeightSites (tracks excluded needs)
+open HayateRustRounds (publicParams)
+open HayateRustParameters (matrixParams)
+open HayateRustWidths (Along)
+open HayateRustAtFrame (Facts)
+variable {l : Nat} {e : Visit α} {rs : Local (Item α)}
+    {prior later : List (V α)}
+theorem entries (α : Type) : Along (Sends α) HayateRustWhirProfile.entries := by
+  repeat' first | apply Along.cons | apply Along.nil
+  all_goals intro a val rs c h p
+  · change RotationAt (a.arg 0) (a.arg 1) at p
+    obtain ⟨_,_,_,order,active,member,letter⟩ := h.site
+    exact False.elim (HayateRustWeightSites.direct_lifted
+      (m := env) (a := {a with out := val}) (r := rs)
+      p.1.1.role.configured order active member letter)
+  · exact direct_entry h p
+  · change RotationAt (a.arg 0) (a.arg 1) at p
+    have pp : c.arg 1 = (a.arg 0).get 8 := h.bound.2.2.1
+    have shape : c.arg 2 = (a.arg 1).get 2 := h.bound.2.2.2.1
+    change SwitchAt (c.arg 1) (c.arg 2)
+    rw [pp,shape]
+    exact ⟨p.1.2,p.2.2⟩
+  · change RotationAt (a.arg 0) (a.arg 1) ∧ 2 ≤ (a.arg 2).len ∧ (a.arg 2).len ≤ 1024 at p
+    obtain ⟨_,_,_,order,active,member,letter⟩ := h.site
+    exact False.elim (HayateRustWeightSites.fused_lifted
+      (m := env) (a := {a with out := val}) (r := rs)
+      p.1.1.1.role.configured order active member letter)
+  · change RotationAt (a.arg 0) (a.arg 1) ∧ 2 ≤ (a.arg 2).len ∧ (a.arg 2).len ≤ 1024 at p
+    exact fused_entry h p.1 p.2.1 p.2.2
+  · change RotationAt (a.arg 0) (a.arg 1) ∧ 2 ≤ (a.arg 2).len ∧ (a.arg 2).len ≤ 1024 at p
+    have pp : c.arg 1 = (a.arg 0).get 8 := h.bound.2.2.1
+    have shape : c.arg 2 = (a.arg 1).get 2 := h.bound.2.2.2.1
+    have accum : c.arg 3 = (a.arg 3).get 3 := h.bound.2.2.2.2.1
+    obtain ⟨_,_,path⟩ := h.branch
+    have size : ((a.arg 3).get 3).len = (a.arg 2).len :=
+      HayateRustWeightSites.fused_gates
+        (m := env) (a := {a with out := val}) (r := rs) path
+    change SwitchAt (c.arg 1) (c.arg 2) ∧ (c.arg 3).len ≤ 1024
+    rw [pp,shape,accum,size]
+    exact ⟨⟨p.1.1.2,p.1.2.2⟩,p.2.2⟩
+  · change RotationAt (a.arg 0) (a.arg 1) ∧ (a.arg 2).len ≤ 1024 at p
+    obtain ⟨_,_,_,order,active,member,letter⟩ := h.site
+    exact False.elim (HayateRustWeightSites.prefixed_lifted
+      (m := env) (a := {a with out := val}) (r := rs)
+      p.1.1.1.role.configured order active member letter)
+  · change RotationAt (a.arg 0) (a.arg 1) ∧ (a.arg 2).len ≤ 1024 at p
+    exact prefixed_entry h p.1 p.2
+  · change RotationAt (a.arg 0) (a.arg 1) ∧ (a.arg 2).len ≤ 1024 at p
+    have pp : c.arg 1 = (a.arg 0).get 8 := h.bound.2.2.1
+    have shape : c.arg 2 = (a.arg 1).get 2 := h.bound.2.2.2.1
+    have accum : c.arg 3 = (a.arg 3).get 3 := h.bound.2.2.2.2.1
+    obtain ⟨_,_,path⟩ := h.branch
+    have size : ((a.arg 3).get 3).len = (a.arg 2).len :=
+      HayateRustWeightSites.prefixed_gates
+        (m := env) (a := {a with out := val}) (r := rs) path
+    change SwitchAt (c.arg 1) (c.arg 2) ∧ (c.arg 3).len ≤ 1024
+    rw [pp,shape,accum,size]
+    exact ⟨⟨p.1.1.2,p.1.2.2⟩,p.2⟩
+  · have pp : c.arg 1 = a.arg 1 := h.bound.2.2.1
+    have shape : c.arg 2 = a.arg 2 := h.bound.2.2.2.1
+    change SwitchAt (c.arg 1) (c.arg 2)
+    rw [pp,shape]
+    exact p
+  · have pp : c.arg 1 = a.arg 1 := h.bound.2.2.1
+    have shape : c.arg 2 = a.arg 2 := h.bound.2.2.2.1
+    have accum : c.arg 3 = a.arg 3 := h.bound.2.2.2.2.1
+    change SwitchAt (c.arg 1) (c.arg 2) ∧ (c.arg 3).len ≤ 1024
+    rw [pp,shape,accum]
+    exact p
+  · exact key_entry h p
+  · change SwitchAt (a.arg 1) (a.arg 2) ∧ (a.arg 3).len ≤ 1024 at p
+    exact batch_entry h p.1 p.2
+  all_goals
+    have pp : c.arg 0 = a.arg 0 := h.bound.2.2.1
+    have stages : c.arg 3 = a.arg 3 := h.bound.2.2.2.2.1
+    change EntryAt (c.arg 0) (c.arg 3)
+    rw [pp,stages]
+    exact p
+theorem dispatched (h : Link dispatch.id l a val rs c)
+    (p : EntryAt (a.arg 0) (a.arg 3)) (lo : 11 ≤ l) (hi : l ≤ 12) :
+    Safe ((library dispatch.id).sites l).target c := by
+  obtain ⟨⟨b,matrix⟩,reg⟩ := p
+  obtain ⟨prof,fit⟩ := matrix.fit
+  obtain ⟨_,_,_,_,active,mem,rfl⟩ := h.site
+  have pick := HayateRustWhirProfile.dispatch_site (m := env) (a := {a with out := val})
+    (r := rs) matrix.role active mem lo (by omega)
+  cases b <;> rw [pick] at h ⊢
+  all_goals
+    have pp : c.arg 0 = a.arg 0 := h.bound.2.2.1
+    have inner : c.arg 1 = ((a.arg 0).get 7).get 0 := h.bound.2.2.2.1
+    have stages : c.arg 4 = a.arg 3 := h.bound.2.2.2.2.2.1
+    refine ⟨RustMachine.geometry (f := inputs c.arg) matrix.params fit pp inner,?_⟩
+    rw [stages]
+    exact reg
+open HayateRustBatchPath (pairs degree)
+open RustFold (dimension)
+theorem arguments (params : BatchGeometry b (inputs a.arg))
+    (reg : RegistryAt (a.arg 4))
+    (count : Value.word (pairs b a).len = HayateRustBatchPath.degree b a)
+    (len : ((rs 5).get 0).len = (pairs b a).len)
+    (pp : c.arg 0 = a.arg 0) (stages : c.arg 1 = a.arg 4)
+    (pt : c.arg 4 = (rs 5).get 0)
+    (low : c.arg 5 = HayateRustBatchPath.bits b a)
+    (vars : c.arg 6 = HayateRustBatchPath.degree b a) : ReadyAt (inputs c.arg) := by
+  have n : (pairs b a).len = dimension b := Value.word.inj (count.trans params.degree)
+  have d := vars.trans params.degree
+  have k := low.trans params.low
+  have width : (a.arg 0).get 1 = .word 8 := params.width
+  have lanes : (a.arg 0).get 2 = .word 3 := params.lanes
+  have clear : ((a.arg 0).get 6).tag = 0 := params.clear
+  refine ⟨?_,?_,?_,?_,?_,?_,?_⟩
+  all_goals simp only [inputs,pp,stages,pt,len,n,d,k,width,lanes,clear,Value.num]
+  · exact reg
+  all_goals cases b <;> decide
+
+theorem final_calls (α : Type) : Along (Sends α) HayateRustWeightSites.last := by
+  repeat' first | apply Along.cons | apply Along.nil
+  all_goals intro a val rs c h p
+  · exact dispatched h p (by decide) (by decide)
+  · exact dispatched h p (by decide) (by decide)
+  · change BatchGeometry true (inputs a.arg) ∧ RegistryAt (a.arg 4) at p
+    obtain ⟨d,⟨_,same,args⟩,_⟩ := h.primitives "mir::dimension"
+      HayateRustWeightSites.batchFold_1_6 rfl (by unfold silent;decide +kernel)
+    have count : Value.word (pairs true a).len = HayateRustBatchPath.degree true a :=
+      args.1.symm.trans (Eq.trans same args.2.1)
+    have s := h.bound.2.2
+    exact arguments p.1 p.2 count (h.point true rfl rfl) s.1 s.2.1 s.2.2.2.2.1
+      s.2.2.2.2.2.1 s.2.2.2.2.2.2.1
+  change BatchGeometry false (inputs a.arg) ∧ RegistryAt (a.arg 4) at p
+  obtain ⟨d,⟨_,same,args⟩,_⟩ := h.primitives "mir::dimension"
+    HayateRustWeightSites.batchFoldPlain_1_6 rfl (by unfold silent;decide +kernel)
+  have count : Value.word (pairs false a).len = HayateRustBatchPath.degree false a :=
+    args.1.symm.trans (Eq.trans same args.2.1)
+  have s := h.bound.2.2
+  exact arguments p.1 p.2 count (h.point false rfl rfl) s.1 s.2.1 s.2.2.2.2.1
+    s.2.2.2.2.2.1 s.2.2.2.2.2.2.1
+
+theorem routes (α : Type) : Along (Sends α) HayateRustWeightSites.routes :=
+  (((wrappers α).append (parameters α)).append (entries α)).append (final_calls α)
+end Weights
+end Native
+
+#print axioms Native.Weights.entries
+#print axioms Native.Weights.dispatched
+#print axioms Native.Weights.arguments
+#print axioms Native.Weights.final_calls
+#print axioms Native.Weights.routes
+end
+end RustMachine
