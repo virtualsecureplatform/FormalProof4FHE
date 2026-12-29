@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Decomposing a mask test over several variable blocks](#decomposing-a-mask-test-over-several-variable-blocks)
+allows approximate signed sums over free blocks
+with polynomial average total weight.
+
 [Leaving only one small block outside a stable response record](#leaving-only-one-small-block-outside-a-stable-response-record)
 allows all but FreeSet.aux k vertices in
 a stable response record, with failures measured on uniform displays.
@@ -21546,6 +21550,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Decomposing a mask test over several variable blocks
+
+[BlockExpansion.secure](../FormalProof4FHE/LWE/GSWOneCircularBlockExpansionSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Write C(y)
+for the reader at fixed responses centered over all masks.
+For base b and block T prepare a nonnegative allowance
+u(b,T) and a centered mask test f(b,T). When u is positive,
+T must have at least d vertices and f must have polynomial
+cost. The uniform mean over b of the sum of the allowances
+must be polynomial.
+
+For each displayed y and secret s, take the base for T
+to be b_T = y − H(T,s), with H the high internal signal
+of BlockDiagonal. Approximate C(y) as a sum of f(b_T,T)
+with signed coefficients bounded in absolute value by
+u(b_T,T). Coefficients may vary with y and s. Bound the
+supremum error over masks by a nonnegative function
+of y,s with negligible mean on independent uniform y,s.
+
+[The finite bound](../FormalProof4FHE/LWE/GSWOneCircularBlockExpansionBound.lean)
+uses each fixed test at its own base. Translation preserves
+uniformity for each T separately. This gives a bound
+proportional to the **average** total allowance, even
+if the number of different blocks overall is large.
+
+Theorem split handles exact sums where each component
+at T is unchanged by H(T,s) for all s. In this case
+the average number of nonzero components suffices.
+The hypotheses on the decomposition remain restrictions
+on the reader. The game includes every same-key public row.
 
 ### Leaving only one small block outside a stable response record
 

@@ -3289,6 +3289,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBlockDiagonalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockDiagonalTable
 import FormalProof4FHE.LWE.GSWOneCircularBlockRecordsChoice
 import FormalProof4FHE.LWE.GSWOneCircularBlockRecordsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBlockExpansionBound
+import FormalProof4FHE.LWE.GSWOneCircularBlockExpansionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23968,6 +23970,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.by_span
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.rate_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.count_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.fits_of_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockExpansion.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

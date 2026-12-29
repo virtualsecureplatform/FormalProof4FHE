@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Decomposing a mask test over several variable blocks](GSWOneCircular.md#decomposing-a-mask-test-over-several-variable-blocks)
+allows the centered reader to split across blocks
+at polynomial average cost.
+
 [Leaving only one small block outside a stable response record](GSWOneCircular.md#leaving-only-one-small-block-outside-a-stable-response-record)
 allows a stable response record covering
 all but FreeSet.aux k secret positions.
