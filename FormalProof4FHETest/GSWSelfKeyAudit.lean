@@ -3174,6 +3174,7 @@ import FormalProof4FHE.LWE.GSWOneCircularExtraCircuitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacyParameters
 import FormalProof4FHE.LWE.GSWOneCircularExtraPrivacySecurity
 import FormalProof4FHE.LWE.GSWOneCircularProjectedTagsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIncidentTagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22794,6 +22795,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.challenge
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedTags.table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.translation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.vanishes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.codes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.entries
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IncidentTags.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Complete incident columns and dense sums of quadratic responses](GSWOneCircular.md#complete-incident-columns-and-dense-sums-of-quadratic-responses)
+allows genuine products on all columns touching a
+logarithmic set together with growing joint measurements.
+
 [Quadratic projections with a list of affine translations](GSWOneCircular.md#quadratic-projections-with-a-list-of-affine-translations)
 handles projected quadratic tags represented by a short
 list of affine functions together with the exact pair.

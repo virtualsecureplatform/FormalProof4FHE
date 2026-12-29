@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Complete incident columns and dense sums of quadratic responses](#complete-incident-columns-and-dense-sums-of-quadratic-responses)
+simultaneously permits all low responses, complete columns
+incident to a logarithmic set, and a growing list of dense sums.
+
 [Quadratic projections with a list of affine translations](#quadratic-projections-with-a-list-of-affine-translations)
 proves privacy for projected tags admitting polynomially
 many affine representatives, retaining the exact extra sample.
@@ -21326,6 +21330,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Complete incident columns and dense sums of quadratic responses
+
+[IncidentTags.secure](../FormalProof4FHE/LWE/GSWOneCircularIncidentTagsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. For any
+fixed natural numbers a and b, choose a set U of at most
+a · floor(log₂(k+1)) secret positions. For a polynomial
+joint test permit all of the following at once.
+
+* Every mask in the triangular table and the exact fresh
+  sample under the same secret.
+* Every full response for a pair meeting U.
+* In all other responses, the low w − floor(w/3) bits.
+* Up to ExactFamily.limit b k complete subset sums of
+  responses. The subsets may be dense and overlap.
+
+The theorem compares the genuine product tags with
+ordinary responses and also hides replacement of the
+additional exact response by uniform beside the genuine
+projected table. It takes the absolute gap before
+averaging the first comparison over the secret.
+
+Once the bits in U are fixed, all incident products are
+linear. The rest vanish from the low observations and
+affect each sum through a count from zero to n, where
+n is the number of columns. A common set of r sums
+needs at most 2^|U| · (n+1)ʳ representatives. Theorem
+projected applies to the table alone and theorem stored
+to original stored observers whose compiled test has
+the stated dependence. The observer restriction leaves
+the general stored-key comparison open.
 
 ### Quadratic projections with a list of affine translations
 
