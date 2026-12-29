@@ -3392,6 +3392,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPairDirectionsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairSupplyEnough
 import FormalProof4FHE.LWE.GSWOneCircularPairSupplyLoad
 import FormalProof4FHE.LWE.GSWOneCircularPairSupplySecurity
+import FormalProof4FHE.LWE.GSWOneCircularCellBalancePair
+import FormalProof4FHE.LWE.GSWOneCircularCellBalanceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24950,6 +24952,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSupply.bounded
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSupply.endpoints
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairSupply.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.offset_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.step_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.cross
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.local_exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.choose_endpoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CellBalance.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

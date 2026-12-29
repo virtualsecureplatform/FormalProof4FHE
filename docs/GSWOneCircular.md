@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing the mask endpoint after seeing the other fields](#choosing-the-mask-endpoint-after-seeing-the-other-fields)
+compares two averages over opposite mask shifts
+at the endpoints of an ordered pair.
+
 [Choosing either mask endpoint in every ordered pair](#choosing-either-mask-endpoint-in-every-ordered-pair)
 counts usable supports when directions repeat
 and allows a specified number of unrestricted pairs.
@@ -21754,6 +21758,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing the mask endpoint after seeing the other fields
+
+[CellBalance.family](../FormalProof4FHE/LWE/GSWOneCircularCellBalanceSecurity.lean)
+permits a different endpoint decision on each orbit.
+For ordered pair i,j let u contain the 2^t entries
+of this pair at levels t ≥ W−w and zeros elsewhere.
+For every raw input X vary the two mask rows i,j by
+arbitrary multiples of u. On this grid the acceptance
+probability must depend on at most one of those two
+multiples. Which one may depend on X. The unrestricted
+pairs have the same allowance |B| m² ≤ K^10.
+
+[CellBalance.Balanced](../FormalProof4FHE/LWE/GSWOneCircularCellBalancePair.lean)
+compares the mean acceptance for multiples (−r,r)
+and (−r−1,r), with r uniform modulo 2^W. Theorem
+secure allows any negligible error ε between these
+means, uniformly over X on each required pair.
+The two means need only agree after averaging.
+A bound on one mixed difference also suffices.
+
+When both key bits are one, opposite shifts preserve
+the phase. The extra unit changes it by u. The proof
+adds at most m² errors before applying DisjointHits
+and uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Reusable correctness and the actual fresh key with
+same-key public rows are retained. The averaging
+condition has yet to be removed for general circuits.
 
 ### Choosing either mask endpoint in every ordered pair
 
