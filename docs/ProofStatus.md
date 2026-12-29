@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The average cost of the retained phases](GSWOneCircular.md#the-average-cost-of-the-retained-phases)
+keeps the indicators in the product estimate
+after all overlap labels are included.
+
 [Approximating phases with a radius for each vertex](GSWOneCircular.md#approximating-phases-with-a-radius-for-each-vertex)
 permits a separate radius for each sampled
 vertex in the phase estimate.

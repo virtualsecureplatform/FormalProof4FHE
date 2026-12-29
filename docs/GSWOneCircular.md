@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The average cost of the retained phases](#the-average-cost-of-the-retained-phases)
+controls the product by an average depending
+on which sampled phases the reader kept.
+
 [Approximating phases with a radius for each vertex](#approximating-phases-with-a-radius-for-each-vertex)
 bounds a complex approximation using the actual
 indicator at each vertex.
@@ -21594,6 +21598,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The average cost of the retained phases
+
+[DiscPacking.apply](../FormalProof4FHE/LWE/GSWOneCircularDiscPackingEstimate.lean)
+uses n groups of 2K⁴ positions and at most (2n+1)^d
+labels, where K = k+1 and d = FreeSet.aux k. Use any
+layout and label map. Each group has independent uniform
+phases from the Q choices of DiscClip. Choose one position
+in each group independently. The label is a function of
+those choices. Let the label and all phases determine the
+erasure pattern and a scalar of modulus at most one.
+
+Write gᵢ for the retention indicator at the selected
+position of group i. With θ, δ as above, under the
+conditions PhaseBudget.Ready and PhaseBudget.Fits, the
+modulus of the mean of the scalar times the product of
+the selected phases after erasure is at most
+
+    K E[∏ᵢ (2/a + δ + θ gᵢ)] + 3 · 2^(−w).
+
+[The selection proof](../FormalProof4FHE/LWE/GSWOneCircularDiscPackingChoice.lean)
+subtracts an expense that depends on the entire draw
+before choosing samples with small residual correlations.
+Terms with few residuals are bounded separately at
+each sample. Summing over labels retains exactly the
+expense at the selected label. This step leaves the
+mean product to be bounded for the GSW distribution.
 
 ### Approximating phases with a radius for each vertex
 
