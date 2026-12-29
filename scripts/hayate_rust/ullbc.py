@@ -527,26 +527,109 @@ def worker_signature(c, sig, worker):
     return True
 
 
+PARALLEL_INPUTS = {
+    "rayon::iter::impl::par_iter": "borrow",
+    "rayon::iter::IndexedParallelIterator::enumerate": "enumerate",
+    "rayon::range::impl::into_par_iter": "range",
+}
+
+
+def worker_type(c, ty, name):
+    require(c.ty_name(ty) == name, "parallel type", name)
+    decl = c.types[effects.adt(c, ty)]
+    args = decl["item_meta"]["name"][-1]["Instantiated"]["skip_binder"]["types"]
+    require(len(args) == (2 if name == "alloc::vec::Vec" else 1), "parallel type arguments")
+    return args[0]
+
+
+def producer(c, sig, kind):
+    """Check the element type on both sides of each iterator conversion."""
+    src, = sig["inputs"]
+    dst = sig["output"]
+    if kind == "borrow":
+        ref = c.resolve(src).get("Ref")
+        require(ref and ref[2] == "Shared", "parallel vector reference")
+        before = worker_type(c, ref[1], "alloc::vec::Vec")
+        after = worker_type(c, dst, "rayon::slice::Iter")
+    elif kind == "enumerate":
+        worker_type(c, src, "rayon::slice::Iter")
+        before = src
+        after = worker_type(c, dst, "rayon::iter::enumerate::Enumerate")
+    else:
+        require(kind == "range", "parallel input")
+        before = worker_type(c, src, "core::ops::range::Range")
+        after = worker_type(c, dst, "rayon::range::Iter")
+        fields = c.types[effects.adt(c, src)]["kind"]["Struct"]
+        word = {"Literal": {"UInt": "Usize"}}
+        require(c.resolve(before) == word and [p["name"] for p in fields] == ["start", "end"]
+                and all(c.resolve(p["ty"]) == word for p in fields), "parallel range layout")
+    require(type_key(c, before) == type_key(c, after), "parallel element type")
+
+
+def worker_item(c, sig, call, enumerated):
+    """Match the worker's item to the concrete iterator instantiation."""
+    result, unit, _ = dispatch.payload(c, (), sig["output"])
+    require(result and unit, "parallel unit result")
+    src = sig["inputs"][0]
+    if enumerated:
+        inner = worker_type(c, src, "rayon::iter::enumerate::Enumerate")
+        element = worker_type(c, inner, "rayon::slice::Iter")
+        pair, = c.resolve(call["inputs"][1])["Adt"]["generics"]["types"]
+        _, ref = c.resolve(pair)["Adt"]["generics"]["types"]
+        require(type_key(c, c.resolve(ref)["Ref"][1]) == type_key(c, element),
+                "parallel worker item")
+    else:
+        index = worker_type(c, src, "rayon::range::Iter")
+        require(c.resolve(index) == {"Literal": {"UInt": "Usize"}}, "parallel range item")
+
+
 def workers(c, modules, instances, calls):
     """Resolve each Rayon declaration to its monomorphized Fn::call body."""
-    rows = {}
+    rows, inputs, results, ranges = {}, {}, set(), set()
     private = {d["def_id"] for d in instances.values()}
     for group in modules.values():
         for f, *_ in group:
             for j, dest in calls[f.key].items():
-                if dest is None or path(c.functions[dest]) != effects.PARALLEL:
+                if dest is None:
+                    continue
+                name = path(c.functions[dest])
+                if not name.startswith("rayon::"):
                     continue
                 inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
                 sig = c.functions[dest]["signature"]
+                require(dest not in private and name == c.callee(inv), f.key, j, "parallel call")
+                if name != effects.PARALLEL:
+                    kind = PARALLEL_INPUTS.get(name)
+                    require(kind and len(inv["args"]) == 1 and "Move" in inv["args"][0],
+                            f.key, j, "parallel conversion")
+                    producer(c, sig, kind)
+                    inputs[dest] = kind
+                    if kind == "range":
+                        ranges.add(effects.adt(c, sig["inputs"][0]))
+                    continue
                 require(len(inv["args"]) == 2 and all("Move" in arg for arg in inv["args"]) and
                         [type_key(c, arg["Move"]["ty"]) for arg in inv["args"]] ==
                         [type_key(c, t) for t in sig["inputs"]], f.key, j, "worker moves")
                 fn = effects.parallel(c, instances[f.key], dest)
                 require(fn in private, f.key, j, "missing worker")
                 enumerated = worker_signature(c, sig, c.functions[fn]["signature"])
+                worker_item(c, sig, c.functions[fn]["signature"], enumerated)
+                results.add(effects.adt(c, sig["output"]))
                 row = fn, effects.adt(c, sig["inputs"][1]), enumerated
                 require(rows.setdefault(dest, row) == row, f.key, j, "worker mismatch")
+    require(len(results) == len(ranges) == 1, "parallel result and range declarations")
     return module([], [
+        f"def workerResult := {nat(next(iter(results)))}",
+        f"def workerRange := {nat(next(iter(ranges)))}",
+        "",
+        "inductive Producer",
+        "  | borrow | enumerate | range",
+        "  deriving DecidableEq",
+        "",
+        "def workerProducer : Nat → Option Producer",
+        *(f"  | {nat(d)} => some .{op}" for d, op in sorted(inputs.items())),
+        "  | _ => none",
+        "",
         "-- Fn::call declaration, closure type, and whether the item includes a shared reference.",
         "def workerImplementation : Nat → Option (Nat × Nat × Bool)",
         *(f"  | {nat(d)} => some ({nat(fn)},{nat(cl)},{flag(enum)})"

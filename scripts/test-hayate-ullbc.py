@@ -135,6 +135,49 @@ class WorkerSignature(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "worker argument tuple", self.verify)
 
 
+class ParallelInputs(unittest.TestCase):
+    def setUp(self):
+        self.word = {"Literal": {"UInt": "Usize"}}
+        self.c = SimpleNamespace(resolve=lambda t: t, ty_name=lambda t: t["name"], types=[])
+
+    def ty(self, name, *args):
+        k = len(self.c.types)
+        meta = {"Instantiated": {"skip_binder": {"types": list(args)}}}
+        self.c.types.append({"item_meta": {"name": [meta]}})
+        return {"name": name, "Adt": {"id": {"Adt": k}}}
+
+    def test_borrow(self):
+        vector = self.ty("alloc::vec::Vec", self.word, {})
+        ref = {"Ref": ["Erased", vector, "Shared"]}
+        sig = {"inputs": [ref], "output": self.ty("rayon::slice::Iter", self.word)}
+        ir.producer(self.c, sig, "borrow")
+        ref["Ref"][2] = "Mut"
+        self.assertRaisesRegex(ValueError, "vector reference", ir.producer, self.c, sig, "borrow")
+        ref["Ref"][2] = "Shared"
+        sig["output"] = self.ty("rayon::slice::Iter", {"Literal": "Bool"})
+        self.assertRaisesRegex(ValueError, "element type", ir.producer, self.c, sig, "borrow")
+
+    def test_enumerate(self):
+        src = self.ty("rayon::slice::Iter", self.word)
+        name = "rayon::iter::enumerate::Enumerate"
+        sig = {"inputs": [src], "output": self.ty(name, src)}
+        ir.producer(self.c, sig, "enumerate")
+        sig["output"] = self.ty(name, self.ty("rayon::slice::Iter", self.word))
+        self.assertRaisesRegex(ValueError, "element type", ir.producer, self.c, sig, "enumerate")
+
+    def test_range(self):
+        src = self.ty("core::ops::range::Range", self.word)
+        fields = [{"name": n, "ty": self.word} for n in ("start", "end")]
+        self.c.types[0]["kind"] = {"Struct": fields}
+        sig = {"inputs": [src], "output": self.ty("rayon::range::Iter", self.word)}
+        ir.producer(self.c, sig, "range")
+        fields.reverse()
+        self.assertRaisesRegex(ValueError, "range layout", ir.producer, self.c, sig, "range")
+        fields.reverse()
+        fields[0]["ty"] = {"Literal": {"UInt": "U32"}}
+        self.assertRaisesRegex(ValueError, "range layout", ir.producer, self.c, sig, "range")
+
+
 class MutablePaths(unittest.TestCase):
     def setUp(self):
         self.word = {"Literal": {"UInt": "Usize"}}
