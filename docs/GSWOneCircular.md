@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One exact response versus the full uniform table](#one-exact-response-versus-the-full-uniform-table)
+proves privacy with one exact ordinary response and
+an equivalence for triangular hints after fixing a logarithmic block.
+
 [An additional exact low residue with the full table](#an-additional-exact-low-residue-with-the-full-table)
 hides a polynomial range of low inner-product residues
 for arbitrary private tables, including ordinary binary LWE.
@@ -21286,6 +21290,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One exact response versus the full uniform table
+
+[ExactSample.safe](../FormalProof4FHE/LWE/GSWOneCircularExactSampleSecurity.lean)
+starts with TableParity.Private Z for an arbitrary correction.
+Fix a logarithmic block of bits to zero, including the
+possibility of an empty block. At any ordinary position,
+replace its noisy sample by a fresh uniform mask and its
+exact inner product with this same secret. The entire
+resulting table is indistinguishable from uniform for all
+polynomial circuits. Theorem binary applies this to the
+ordinary auxiliary table with no bits fixed, directly
+under OuterLWE.Secure FreeSet.index FreeSet.aux.
+
+[The finite comparison](../FormalProof4FHE/LWE/GSWOneCircularExactSampleComparison.lean)
+uses CleanSample above the short cutoff and LowInnerProduct
+below it. Uniformizing the whole selected response gives
+the same law whether or not the error is present. The other
+columns are covered by the fixed-block comparison.
+
+Theorem joint_iff gives an unconditional equivalence between
+IntervalTriangle.Private and Safe for the true quadratic
+correction with FixedBlock.logBlock. In the reverse direction
+restore the error, then the fixed bits. Theorem challenge_iff
+uses outer-index binary LWE to keep all other hints real
+in both branches. It asks to hide only the exact inner
+product of a fresh mask against a uniform response. This
+last statement is still open with the quadratic hints.
+Theorem sparse allows only the final 2w bits to vary in
+a sufficient version of this test for Full.
 
 ### An additional exact low residue with the full table
 

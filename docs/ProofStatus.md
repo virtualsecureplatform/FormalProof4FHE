@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One exact response versus the full uniform table](GSWOneCircular.md#one-exact-response-versus-the-full-uniform-table)
+compares an entire table with one exact ordinary position
+against uniform and identifies the remaining hint assumption.
+
 [An additional exact low residue with the full table](GSWOneCircular.md#an-additional-exact-low-residue-with-the-full-table)
 controls exact low digits in the presence of an
 entire private table, with a different reader for each residue and mask.

@@ -3155,6 +3155,8 @@ import FormalProof4FHE.LWE.GSWOneCircularCleanSampleReader
 import FormalProof4FHE.LWE.GSWOneCircularCleanSampleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLowInnerProductCharacter
 import FormalProof4FHE.LWE.GSWOneCircularLowInnerProductSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExactSampleComparison
+import FormalProof4FHE.LWE.GSWOneCircularExactSampleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22572,6 +22574,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LowInnerProduct.logarithmic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LowInnerProduct.below
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LowInnerProduct.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.low_bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.uniformized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.uniform_pad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.jitter_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.inject
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.pad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.binary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.back
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.joint_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.to_game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.challenge_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactSample.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
