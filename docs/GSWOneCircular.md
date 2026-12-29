@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Approximating phases with a radius for each vertex](#approximating-phases-with-a-radius-for-each-vertex)
+bounds a complex approximation using the actual
+indicator at each vertex.
+
 [Stable vertex records up to the four-phase cutoff](#stable-vertex-records-up-to-the-four-phase-cutoff)
 raises the stable vertex fraction to any constant
 below 1 − √2 / 4, including 64%.
@@ -21590,6 +21594,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Approximating phases with a radius for each vertex
+
+[DiscClip.erase](../FormalProof4FHE/LWE/GSWOneCircularDiscClipErasure.lean)
+uses a finite set of Q distinct phases of norm one.
+Choose θ in [0,1) with |z + z′| ≤ 2θ for every
+two distinct phases. Theorem available gives a
+common θ for any finite list of such sets.
+Put δ = (1−θ)/Q. Draw N phases independently
+and uniformly. After observing the draw, choose
+arbitrary indicators gᵢ ∈ {0,1} and put vᵢ = gᵢ zᵢ.
+
+Fix L test vectors with entries of modulus at most
+two before the draw, and a positive integer D.
+Except with probability at most
+
+    2 (4L)^(D²) exp(−N / (14400 D²)),
+
+for every choice of the indicators there exists a
+complex vector b with
+
+    |bᵢ| ≤ δ + θ gᵢ,
+    D |Eᵢ (vᵢ − bᵢ) conj(uᵢ)| ≤ 14
+
+for every test u. In particular erased entries cost
+only δ in the bound on the modulus of b.
+
+[The clipping argument](../FormalProof4FHE/LWE/GSWOneCircularDiscClipGeometry.lean)
+projects a scaled sum of tests onto a disc at each
+entry. For any direction p, at most one phase can have
+real projection greater than θ |p|. The expected excess
+is at most δ |p|, giving concentration even though the
+radii depend on the whole draw. This is a finite estimate
+before the product and security comparisons.
 
 ### Stable vertex records up to the four-phase cutoff
 

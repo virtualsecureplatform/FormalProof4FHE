@@ -3312,6 +3312,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPhaseTrialsFinite
 import FormalProof4FHE.LWE.GSWOneCircularPhaseTrialsPrice
 import FormalProof4FHE.LWE.GSWOneCircularPhaseVerticesParameters
 import FormalProof4FHE.LWE.GSWOneCircularPhaseVerticesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularDiscClipErasure
+import FormalProof4FHE.LWE.GSWOneCircularDiscClipGeometry
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24176,6 +24178,37 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.trials
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.target
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseVertices.size_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.available
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.unique
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.height
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.cap_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.cap_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.dominates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.failure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.slack_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.sub
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.smul
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.self
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.dist
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.normal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.floor_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.length_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.witness
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.accumulate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscClip.approximate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

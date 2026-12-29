@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Approximating phases with a radius for each vertex](GSWOneCircular.md#approximating-phases-with-a-radius-for-each-vertex)
+permits a separate radius for each sampled
+vertex in the phase estimate.
+
 [Stable vertex records up to the four-phase cutoff](GSWOneCircular.md#stable-vertex-records-up-to-the-four-phase-cutoff)
 proves the fresh real versus zero game for stable
 records of up to 64% of vertices, and more generally p < 1 − √2 / 4.
