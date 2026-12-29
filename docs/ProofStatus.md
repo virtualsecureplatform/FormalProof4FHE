@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Adaptive pair records and covers by vertices](GSWOneCircular.md#adaptive-pair-records-and-covers-by-vertices)
+allows either size bound to hold outside a
+negligible set of uniform inputs.
+
 [A constant threshold for stable tests on stored keys](GSWOneCircular.md#a-constant-threshold-for-stable-tests-on-stored-keys)
 uses the uniform law alone to bound the
 frequency of exceptional records.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive pair records and covers by vertices](#adaptive-pair-records-and-covers-by-vertices)
+counts either pairs or a vertex cover of the
+stable record on each uniform input.
+
 [A constant threshold for stable tests on stored keys](#a-constant-threshold-for-stable-tests-on-stored-keys)
 uses any fixed mean cost threshold strictly
 below one half.
@@ -21494,6 +21498,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive pair records and covers by vertices
+
+[StablePairs.secure](../FormalProof4FHE/LWE/GSWOneCircularStablePairsSecurity.lean)
+uses the free fields and reference words of PairMarkers.
+At every raw input x choose a set S(x) of ordered pairs.
+Require polynomial circuits for membership in the
+record. Agreement with x on the free fields and all
+the reference words in S(x) must preserve both the
+decision probability and S(x). The record may depend
+on the entire input.
+
+Take an independent uniform m-element set of secret
+positions, where m = FreeSet.amount k. The probability
+at x that it contains both ends of some off-diagonal
+pair in S(x) must be at most a fixed p < 1/2 outside
+a negligible set of uniform inputs. There is no size
+condition under the real key. Under the same ordinary
+binary LWE hypothesis the real versus zero comparison
+holds for this reader.
+
+With N = dimension k, theorem size_bound allows either
+of these conditions at each such uniform input.
+
+* m(m−1) |S(x)| ≤ p N(N−1).
+* A set B of positions meets every off-diagonal pair
+  in S(x) and m |B| ≤ p N.
+
+The cover need not be found by a circuit. The two
+[probability bounds](../FormalProof4FHE/LWE/GSWOneCircularStablePairsRate.lean)
+use the exact one-position and two-position inclusion
+probabilities. Theorem test constructs a circuit for
+each fixed block by combining the pair tests.
+The record stability condition is stronger than
+determining the decision alone. For stable records
+the first condition removes the earlier factor
+floor(log₂(k+1))² on the left. This still leaves
+general polynomial readers open.
 
 ### A constant threshold for stable tests on stored keys
 
