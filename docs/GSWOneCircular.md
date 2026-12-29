@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A growing set of exact responses in auxiliary LWE](#a-growing-set-of-exact-responses-in-auxiliary-lwe)
+gives a uniform negligible bound for a growing number
+of arbitrary exact positions under the auxiliary binary LWE assumption.
+
 [Keeping the true product at each exact position](#keeping-the-true-product-at-each-exact-position)
 bounds the conditional gap on a table with many
 exact tagged responses by induction on their number.
@@ -21294,6 +21298,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A growing set of exact responses in auxiliary LWE
+
+[ExactFamily.ordinary](../FormalProof4FHE/LWE/GSWOneCircularExactFamilySecurity.lean)
+uses only OuterLWE.Secure FreeSet.index FreeSet.aux. In
+the auxiliary table set the errors to zero on any set T
+of positions satisfying, for any fixed natural b,
+
+    |T| ≤ floor(b L / (2R + 2 floor(log₂ R) + 12))
+
+with L = floor(log₂(k+1)) and R = floor(log₂ L). Leave
+all other errors independent with law narrow J. For each
+polynomial circuit budget a common negligible bound
+controls the absolute gap from a uniform table, taken at
+each secret and then averaged over secrets. The bound is
+uniform over the sets and circuits. For b = 5 the count
+tends to infinity. Theorem cost_le bounds the loss of
+TaggedExact.many by (k+1)^(2b).
+
+Theorem triangle_iff gives an equivalence with
+IntervalTriangle.Private under **no** computational
+assumption. Start with the true triangular tags. The
+resulting estimate holds for all such T if and only if
+the original triangular table is private. At the exact
+positions the response includes the true product. The
+proof applies TableMoment to the original table at a
+larger polynomial budget. The reverse direction takes T
+empty. The estimate has been proved from binary LWE for
+ordinary tables. The quadratic case remains open.
 
 ### Keeping the true product at each exact position
 

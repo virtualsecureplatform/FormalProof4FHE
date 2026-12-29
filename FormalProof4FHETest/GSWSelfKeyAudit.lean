@@ -3161,6 +3161,7 @@ import FormalProof4FHE.LWE.GSWOneCircularTaggedExactComparison
 import FormalProof4FHE.LWE.GSWOneCircularTaggedExactInduction
 import FormalProof4FHE.LWE.GSWOneCircularTaggedExactSampling
 import FormalProof4FHE.LWE.GSWOneCircularTaggedExactTransfer
+import FormalProof4FHE.LWE.GSWOneCircularExactFamilySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22627,6 +22628,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.pooled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.high
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TaggedExact.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.cost_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.prepared
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.forget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.triangle_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExactFamily.full
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

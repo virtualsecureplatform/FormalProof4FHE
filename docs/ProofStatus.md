@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A growing set of exact responses in auxiliary LWE](GSWOneCircular.md#a-growing-set-of-exact-responses-in-auxiliary-lwe)
+proves ordinary auxiliary LWE privacy with exact responses
+on any set up to a growing threshold.
+
 [Keeping the true product at each exact position](GSWOneCircular.md#keeping-the-true-product-at-each-exact-position)
 keeps each genuine quadratic tag while setting the
 errors at chosen positions to zero.
