@@ -26,6 +26,17 @@ def variant(i, name, ty):
             "discriminant": {"Scalar": {"Signed": ["Isize", str(i)]}}}
 
 
+def pair(x, y):
+    return {"Adt": {"id": "Tuple", "generics": {"types": [x, y]}}}
+
+
+def vector(i, ty):
+    d = declaration(i, "alloc::vec::Vec", {})
+    d["item_meta"]["name"].append({"Instantiated": {
+        "skip_binder": {"types": [ty, "alloc::alloc::Global"]}}})
+    return d
+
+
 class EntryTest(unittest.TestCase):
     def setUp(self):
         unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
@@ -36,7 +47,18 @@ class EntryTest(unittest.TestCase):
         self.types[13]["kind"]["Struct"][0]["ty"] = borrow(record(0))
         self.types[13]["kind"]["Struct"][1]["ty"] = record(50)
         self.types[50]["kind"]["Struct"][0]["ty"] = record(4)
-        self.c = SimpleNamespace(resolve=lambda ty: ty, types=self.types)
+        for i, f in enumerate(self.types[6]["kind"]["Struct"]):
+            f["ty"] = record(2) if i % 2 else borrow({"Slice": record(2)})
+        usize = {"Literal": {"UInt": "Usize"}}
+        self.types[19] = vector(19, record(2))
+        self.types[58] = vector(58, pair(record(19), record(2)))
+        self.types[59] = vector(59, pair(record(60), record(60)))
+        self.types[61] = vector(61, usize)
+        self.wires = [variant(0, "ProgramInput", usize), variant(1, "GateOutput", usize)]
+        self.types[60] = declaration(60, entry_abi.PUBLIC + "WireRef", {"Enum": self.wires})
+        for f, i in zip(self.types[16]["kind"]["Struct"], (58, 59, 61, 58), strict=True):
+            f["ty"] = record(i)
+        self.c = SimpleNamespace(resolve=lambda ty: ty, types=self.types, ty_name=lambda x: x)
         self.functions = {}
         for suffix, (target, stmt, proof) in entry_abi.SURFACES.items():
             arg = {"Slice": record(6)} if isinstance(stmt, tuple) else record(stmt)
@@ -84,6 +106,26 @@ class EntryTest(unittest.TestCase):
     def test_program_order(self):
         self.types[16]["kind"]["Struct"].reverse()
         with self.assertRaisesRegex(ValueError, "field order"):
+            self.check()
+
+    def test_coefficient_slice(self):
+        self.types[6]["kind"]["Struct"][2]["ty"] = borrow(record(2))
+        with self.assertRaisesRegex(ValueError, "coefficient slice"):
+            self.check()
+
+    def test_wire_size(self):
+        self.wires[0]["fields"][0]["ty"] = {"Literal": {"UInt": "U32"}}
+        with self.assertRaisesRegex(ValueError, "reference index"):
+            self.check()
+
+    def test_gate_variant(self):
+        self.wires[1]["discriminant"]["Scalar"]["Signed"][1] = "0"
+        with self.assertRaisesRegex(ValueError, "reference tag"):
+            self.check()
+
+    def test_ciphertext_pair(self):
+        self.types[58] = vector(58, pair(record(19), record(3)))
+        with self.assertRaisesRegex(ValueError, "ciphertext coefficients"):
             self.check()
 
     def test_success_tag(self):

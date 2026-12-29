@@ -966,6 +966,24 @@ object under the linked execution assumptions above. This is an
 in-memory result for arbitrary typed proof contents. It does not
 establish a Rust byte parser or a native binary layout.
 
+### Reading the statement and proof together
+
+`Native.StatementMemory` also fixes the layout of the third
+argument. A direct NAND statement has three borrowed coefficient
+slices and three scalar coefficients. For a batch, row $j$ uses
+allocations $4+3j$, $5+3j$ and $6+3j$. The wired version carries
+four vectors. A wire reference retains its input or gate-output
+tag and the corresponding index.
+
+`StatementMemory.execution` follows the statement and proof
+references in the same verifier heap and proves that they determine
+a unique pair of typed objects. It recovers the execution on that
+heap through the exact unit result. `StatementMemory.failure_eq`
+identifies the event for any pair read from the frame with the
+typed event. `.pq128` and `.any_return` use the same ideal-byte
+bounds. The proof still uses layouts for the profile and key,
+private library frames and validated interactions in the verifier.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.

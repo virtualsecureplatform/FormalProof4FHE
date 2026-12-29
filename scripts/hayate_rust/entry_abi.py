@@ -3,6 +3,7 @@
 import re
 
 from .project import path, require
+from .proofs import args
 
 
 SURFACES = {
@@ -63,6 +64,49 @@ def check_result(c):
                 "result payload", name)
 
 
+def vector_item(c, ty):
+    vec = c.types[declaration(c, ty)]
+    require(path(vec) == "alloc::vec::Vec", "statement vector")
+    item, allocator = args(vec)["types"]
+    require(c.ty_name(allocator) == "alloc::alloc::Global", "statement allocator")
+    return item
+
+
+def pair(c, ty):
+    adt = c.resolve(ty).get("Adt")
+    require(adt is not None and adt["id"] == "Tuple" and
+            len(adt["generics"]["types"]) == 2, "statement pair")
+    return adt["generics"]["types"]
+
+
+def check_statements(c):
+    fields = c.types[6]["kind"]["Struct"]
+    for i, field in enumerate(fields):
+        ty = field["ty"]
+        if i % 2 == 0:
+            require(reference(c, ty) == ("slice", 2), "coefficient slice", i)
+        else:
+            require(declaration(c, ty) == 2, "scalar coefficient", i)
+    inputs, gates, indices, outputs = [
+        vector_item(c, f["ty"]) for f in c.types[16]["kind"]["Struct"]]
+    for ty in (inputs, outputs):
+        xs, scalar = pair(c, ty)
+        require(declaration(c, vector_item(c, xs)) == declaration(c, scalar) == 2,
+                "ciphertext coefficients")
+    require([declaration(c, x) for x in pair(c, gates)] == [60, 60], "wire pair")
+    usize = {"Literal": {"UInt": "Usize"}}
+    require(c.resolve(indices) == usize, "output gate index")
+    decl = c.types[60]
+    require(decl["def_id"] == 60 and path(decl) == PUBLIC + "WireRef", "reference type")
+    variants = decl["kind"]["Enum"]
+    require(len(variants) == 2, "reference variants")
+    for i, (v, name) in enumerate(zip(variants, ("ProgramInput", "GateOutput"), strict=True)):
+        tag = int(next(iter(v["discriminant"]["Scalar"].values()))[1])
+        require(v["id"] == i == tag and v["name"] == name, "reference tag")
+        require(len(v["fields"]) == 1 and c.resolve(v["fields"][0]["ty"]) == usize,
+                "reference index")
+
+
 def check(c, functions):
     for idx, (title, fields) in RECORDS.items():
         decl = c.types[idx]
@@ -75,6 +119,7 @@ def check(c, functions):
     require(declaration(c, c.types[50]["kind"]["Struct"][0]["ty"]) == 4,
             "public verifier key")
     check_result(c)
+    check_statements(c)
     for suffix, (body, stmt, proof) in SURFACES.items():
         for key in ("callReady" + suffix, "serve" + suffix):
             check_signature(c, functions[key], key, (13, stmt, proof))
