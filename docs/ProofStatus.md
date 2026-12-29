@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Adaptive XORs of local predicates across the whole key](GSWOneCircular.md#adaptive-xors-of-local-predicates-across-the-whole-key)
+allows adaptive XOR queries on the reference words
+of all pairs, with masks and residuals available throughout.
+
 [Free blocks for the stored interval game](GSWOneCircular.md#free-blocks-for-the-stored-interval-game)
 includes low degree adaptive queries on a free block
 in the real versus zero game for stored GSW keys.

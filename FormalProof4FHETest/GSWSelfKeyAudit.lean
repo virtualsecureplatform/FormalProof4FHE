@@ -3334,6 +3334,8 @@ import FormalProof4FHE.LWE.GSWOneCircularCubeProbeMoment
 import FormalProof4FHE.LWE.GSWOneCircularCubeProbeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCubeBlockDisplay
 import FormalProof4FHE.LWE.GSWOneCircularCubeBlockSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairQueriesReader
+import FormalProof4FHE.LWE.GSWOneCircularPairQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24383,6 +24385,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeBlock.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.local_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.question_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.pair_local
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.all_pairs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.tree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.bits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.space
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.extra_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.fraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.coordinates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.pairs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.increasing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairQueries.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

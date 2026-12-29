@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive XORs of local predicates across the whole key](#adaptive-xors-of-local-predicates-across-the-whole-key)
+allows up to floor(N/65) adaptive parity questions,
+each involving arbitrarily many pairs.
+
 [Free blocks for the stored interval game](#free-blocks-for-the-stored-interval-game)
 applies a cube estimate on one block of key positions,
 with all the remaining positions arbitrary.
@@ -21634,6 +21638,46 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive XORs of local predicates across the whole key
+
+[PairQueries.family](../FormalProof4FHE/LWE/GSWOneCircularPairQueriesSecurity.lean)
+proves reusable correctness and real versus zero security
+under OuterLWE.Secure FreeSet.index FreeSet.aux for
+polynomial readers admitting the following representation.
+
+The reader has the masks and residual fields for free.
+In particular it has all same-key public rows. At each
+step it may apply a Boolean predicate to each pair's
+reference word using all the free data, then ask for
+the XOR over any set of pairs. It can repeat this up
+to floor(N/65) times, adapting to the earlier answers,
+using private randomness and branching on free data.
+One query may use every pair of vertices.
+
+[Reader definition](../FormalProof4FHE/LWE/GSWOneCircularPairQueriesReader.lean).
+Theorem all_pairs supplies these questions. In general
+a local predicate can use the internal reference words
+of any r vertices. Distinct terms of a single XOR need
+not share their vertex sets. Each local predicate
+depends on at most r free bits under the internal
+product correction. Its binary degree is therefore at
+most r, and an XOR preserves this degree bound.
+
+Theorem fraction allows floor(N/c) questions for any
+fixed integer c > 4^(r+1). Theorem increasing permits
+r = 2 floor(log₂(k+1)) with floor((k+1)/4) questions.
+The finite bound on a block of n vertices is
+
+    4^(r+1) (b + r+4+l+w) ≤ n,
+
+with b questions and l as in CubeBlock. All reference
+words meeting the exterior of that block are free.
+Theorem space bounds the additive cost r+4+l+w by
+128 L² R² for fixed r and sufficiently large parameters.
+
+These results require the reader representation. The
+unrestricted polynomial case remains open.
 
 ### Free blocks for the stored interval game
 
