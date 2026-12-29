@@ -2987,6 +2987,9 @@ import FormalProof4FHE.LWE.GSWOneCircularTableSeedCompiler
 import FormalProof4FHE.LWE.GSWOneCircularTableSeedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskLiftBound
 import FormalProof4FHE.LWE.GSWOneCircularMaskLiftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSplitSeedComparison
+import FormalProof4FHE.LWE.GSWOneCircularSplitSeedGates
+import FormalProof4FHE.LWE.GSWOneCircularSplitSeedTables
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20884,6 +20887,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.linear_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.sparse_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLift.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.matched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.decoupled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.other_secret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.same_secret
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.independent_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.word_pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.batch_pull
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.prepared
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.linked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitSeed.marginal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

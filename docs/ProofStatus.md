@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Splitting the ordinary samples from the quadratic hints](GSWOneCircular.md#splitting-the-ordinary-samples-from-the-quadratic-hints)
+proves the decoupled comparison under binary LWE
+and bounds the cost of a second input table.
+
 [A common response for all choices of upper mask digits](GSWOneCircular.md#a-common-response-for-all-choices-of-upper-mask-digits)
 keeps all responses fixed during a change to the upper
 mask digits, including secret-dependent choices.

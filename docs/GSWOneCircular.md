@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Splitting the ordinary samples from the quadratic hints](#splitting-the-ordinary-samples-from-the-quadratic-hints)
+reduces the full claim to hiding the association
+between two tables of separately sampled columns.
+
 [A common response for all choices of upper mask digits](#a-common-response-for-all-choices-of-upper-mask-digits)
 fixes every ordinary response while adding one
 upper increment per selected pair.
@@ -21029,6 +21033,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Splitting the ordinary samples from the quadratic hints
+
+[SplitSeed.point](../FormalProof4FHE/LWE/GSWOneCircularSplitSeedTables.lean)
+allows two tables in place of a single reused one.
+For a hidden binary string x take ordinary samples Y
+and a quadratic table Z under x. The first table supplies
+random masks through subset sums of its low digits.
+The second supplies only the correction. It needs no
+statistical condition on its masks. Both error tapes may
+be any vectors within the narrow bound. The same-key
+score approximates the genuine stored-key acceptance
+for every fixed x with the same error charge as before.
+
+[SplitSeed.other_secret](../FormalProof4FHE/LWE/GSWOneCircularSplitSeedComparison.lean)
+uses ordinary binary LWE, `Hard twoWidths`. Replace Z
+by a table chosen using the shared coins and a bounded
+label of x. The label must fit the `TableShift.Valid`
+volume bound. The compiled acceptance is then close to
+the uniform stored-key score in mean absolute distance
+when the first table has negligible mean charge.
+A correction table made with an independent second key
+is a special case with a constant label.
+
+Theorem `circular_iff` equates the remaining signed
+comparison of these inputs with `Circular` for compiled
+observers. [The gate bound](../FormalProof4FHE/LWE/GSWOneCircularSplitSeedGates.lean)
+fits the original polynomial budget for the recycled
+table and public randomization. Hiding the association
+for all polynomial tests of a particular pair of table
+laws is a stronger sufficient condition.
 
 ### A common response for all choices of upper mask digits
 
