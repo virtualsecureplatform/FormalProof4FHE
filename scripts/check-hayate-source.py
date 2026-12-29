@@ -472,7 +472,12 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleCompare",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleIteration",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleOrdered",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleQueries"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleQueries",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafLayout",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafStart",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafCounts",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafBuffers",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafPosition"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
