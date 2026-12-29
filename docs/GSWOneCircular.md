@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A vanishing fraction of quadratic hints](#a-vanishing-fraction-of-quadratic-hints)
+leaves 2w free bits in the auxiliary table and
+makes the first challenge an ordinary sample.
+
 [Average rank on one mask and error draw](#average-rank-on-one-mask-and-error-draw)
 charges a normalized rank and squared approximation
 error on a shared draw of the entire key.
@@ -21262,6 +21266,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A vanishing fraction of quadratic hints
+
+[FixedBlock.prefix_iff](../FormalProof4FHE/LWE/GSWOneCircularFixedBlockSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Start
+with the small triangular table at width w, with
+d = 2Rw and R = FreeSet.rounds k. Fix the first d−2w
+bits to zero and sample the other 2w uniformly. The
+comparison adds 2^(w−floor(w/3)) at the first response.
+Its mask, like all masks, still has d independent words.
+
+Exactly (2w choose 2) columns have a quadratic term.
+Their fraction is at most 1/R², which tends to zero.
+[The delayed experiment](../FormalProof4FHE/LWE/GSWOneCircularFixedBlockDelayed.lean)
+can prepare just these columns first. Every other column,
+including the first challenge, can be drawn later as a
+fresh ordinary LWE sample with the same secret. The
+lemma ignore shows that the initial contents of all
+later positions are immaterial.
+
+[The two circuit transformations](../FormalProof4FHE/LWE/GSWOneCircularFixedBlockCircuit.lean)
+apply to any block U. Restoring the bits in the reader
+preserves the first-response gap exactly. Conversely
+averaging away the unused rows in the original table
+scales the gap by 2^(−|U|). Both circuit overheads are
+linear in |U| for a fixed shape. For |U| at most a
+constant times log(k+1) the two comparisons for all
+polynomial readers are equivalent. For the larger block
+above, the exact equivalence to Full uses the compiled
+readers. The test with all polynomial readers is sufficient.
+
+These fixed bits occur only in the reduction. The actual
+stored key, every public row and reusable correctness are
+unchanged. Hiding this fresh ordinary response in the
+presence of the remaining hints is still open.
 
 ### Average rank on one mask and error draw
 

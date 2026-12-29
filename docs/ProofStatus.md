@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A vanishing fraction of quadratic hints](GSWOneCircular.md#a-vanishing-fraction-of-quadratic-hints)
+reduces the comparison to a fresh ordinary sample
+with only a vanishing fraction of quadratic columns.
+
 [Average rank on one mask and error draw](GSWOneCircular.md#average-rank-on-one-mask-and-error-draw)
 gives a sufficient mean rank bound on the paired
 evaluations of a circuit.
