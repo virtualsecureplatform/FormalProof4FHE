@@ -1,0 +1,81 @@
+module
+public import FormalProof4FHE.HasteBoots.HayateRustPrivacy
+public import FormalProof4FHE.HasteBoots.HayateRustSource.Receivers
+
+@[expose] public section
+/-!
+# Separate the mutable SHAKE receiver from ordinary argument evaluation
+-/
+namespace FormalProof4FHE.HasteBoots.HayateRustHashReceivers
+
+open HayateRustMir HayateRustCalls HayateRustLocals HayateRustAssignments
+open HayateRustSource HayateRustCells HayateRustFrozen HayateRustInstructions
+open HayateRustSwitches HayateRustProjectTags HayateRustOutcomes
+open HayateRustJumps HayateRustRun HayateRustOperands
+open HayateRustAvailable (Log)
+open HayateRustMachinePath
+open HayateRustIsolation HayateRustReturnValues
+open HayateRustPrivacy (places)
+open HayateRustMarshal (Powers store)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 24500
+set_option exponentiation.threshold 1024
+
+variable {α : Type} {a c d : Call α} {i : Nat} {bb : Block}
+    {bank : Bank α} {model : Model α} {ref : SiteRef} {pow : Powers α} {vs : List (Value α)}
+abbrev create := "pcs::utils::hash::Hash::new"
+abbrev update := "pcs::utils::hash::impl::update_hash_value"
+abbrev reset := "pcs::utils::hash::impl::output_reset"
+
+def valid (t : Target) (slot : Option (Nat × Nat)) (args : List Term) : Bool :=
+  match t with
+  | .body _ => slot.isNone
+  | .foreign n =>
+    if n = create then slot.any (fun x => x.2 == 0)
+    else if n = update ∨ n = reset then
+      slot.any (fun x => x.2 != 0) &&
+        match args with
+        | .opaque :: _ => true
+        | _ => false
+    else slot.isNone
+
+def check (i : Nat) := (methods i).blocks.all fun b =>
+  (places b).all fun r => valid (target i r) (hashPlace i r.letter)
+    ((HayateRustSource.registers i).operands r.point)
+
+set_option maxHeartbeats 65000000 in
+set_option maxRecDepth 75000 in
+private theorem finite : (List.range 183).all check = true := by decide +kernel
+
+theorem certified (top : i < 183)
+    (present : bb ∈ (methods i).blocks) (used : ref ∈ places bb) :
+    valid (target i ref) (hashPlace i ref.letter)
+      ((HayateRustSource.registers i).operands ref.point) = true :=
+  List.all_eq_true.mp (List.all_eq_true.mp
+    (List.all_eq_true.mp finite i (List.mem_range.mpr top)) _ present) ref used
+
+theorem borrowed (top : i < 183)
+    (present : bb ∈ (methods i).blocks) (used : ref ∈ places bb)
+    (slot : target i ref = .foreign update ∨ target i ref = .foreign reset) :
+    (∃ j k, hashPlace i ref.letter = some (j,k) ∧ k ≠ 0) ∧
+    firstFree (source model i a bank ref) = true := by
+  have ok := certified top present used
+  have h : (hashPlace i ref.letter).any (fun x => x.2 != 0) = true ∧
+      (match (HayateRustSource.registers i).operands ref.point with
+       | .opaque :: _ => true | _ => false) = true := by
+    rcases slot with h|h <;> rw [h] at ok <;> exact Bool.and_eq_true_iff.mp ok
+  constructor
+  · cases eq : hashPlace i ref.letter with
+    | none => rw [eq] at h; cases h.1
+    | some p =>
+      obtain ⟨j,k⟩ := p
+      rw [eq] at h
+      exact ⟨j,k,rfl,bne_iff_ne.mp h.1⟩
+  · unfold source readArgs
+    cases e : (HayateRustSource.registers i).operands ref.point with
+    | nil => rfl
+    | cons x xs => rw [e] at h; cases x <;> first | rfl | cases h.2
+end
+end FormalProof4FHE.HasteBoots.HayateRustHashReceivers
