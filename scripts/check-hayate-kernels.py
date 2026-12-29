@@ -6193,7 +6193,10 @@ def main():
     run([ROOT / "scripts/in-container", "bash", "-euc",
          'export LEAN_NUM_THREADS=6; lib=$1; proof=$2; shift 2; lake build "$@"; '
          'project=$(lake env printenv LEAN_PATH); '
-         'LEAN_PATH="$lib:$project" lean -j6 -s65536 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$proof"',
+         # The generated release is one module. Both the main Lean process
+         # and its elaboration threads traverse the full dependency chain.
+         'ulimit -Ss 262144 || ulimit -Ss hard; '
+         'LEAN_PATH="$lib:$project" lean -j6 -s262144 -DwarningAsError=true -DautoImplicit=false -DrelaxedAutoImplicit=false "$proof"',
          "_", mounted(runtime), mounted(checked), *PROJECT], out / "lean.log")
     log = (out / "lean.log").read_text()
     check_axioms(log)
