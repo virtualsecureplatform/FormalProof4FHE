@@ -685,6 +685,37 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
+### From Charon statements to monitored instructions
+
+`scripts/hayate_rust/ullbc.py` reads the pinned monomorphized release
+bodies independently of the renderer for the monitored block table.
+The Lean syntax retains the type IDs, projection paths, constants,
+local numbers, operand modes, call and drop targets, assertion
+conditions and unwind destinations. The 183 methods have 9,930 normal
+blocks and 75,368 statements, including 36,607 storage deaths and 11
+place mentions. Spans and region arguments are omitted. The panic
+payloads are diagnostic data. In this extraction 128 references there
+carry type IDs different from the corresponding local declarations.
+A normal assertion only reads the moved Boolean.
+
+`HayateRustSource.sourceOK` checks the type ID of each normal reference
+to a local, the destinations of calls and assignments, and the shape
+and position of each monitoring hook. `HayateRustUllbcAlignment.local_type`
+reduces the compact type lookup to list lookup. `HayateRustSource.projected`
+proves equality with the monitored statements and terminators at every
+method index. This comparison leaves serial numbers and probe keys to
+the separate control analysis. `HayateRustUllbcConditions.find_source`
+and `.find_control` preserve the first matching block in both directions.
+
+`HayateRustUllbcWords.verified` checks the exact expressions selected
+for independent arithmetic and the condition, polarity, cause and
+normal successor of every assertion. `HayateRustUllbcOperations.same`
+reads the operators and operands from the source. The analysis supplies
+the set of selected positions. `HayateRustUllbcConditions.guard_iff`
+identifies success with the test on the original moved local.
+These checks still rely on Charon, its reader, the primitive type
+layout and the association of calls with protocol operations.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
@@ -817,12 +848,14 @@ python3 scripts/test-hayate-support.py
 python3 scripts/test-hayate-assertions.py
 python3 scripts/test-hayate-words.py
 python3 scripts/test-hayate-indexing.py
+python3 scripts/test-hayate-ullbc.py
 python3 scripts/check-hayate-source.py
 python3 scripts/check-hayate-kernels.py
 ```
 
-The first six commands test signatures, dispatch, result tags, helper
-discovery, compiler checks, word operations and indexing on small inputs.
+The first seven commands test signatures, dispatch, result tags, helper
+discovery, compiler checks, word operations, indexing and the ULLBC reader
+on small inputs.
 The two source checks compare generated data with the checked-in
 sources, build the required Lean targets and report the checked
 theorems and their axiom dependencies. The kernel script prepares
