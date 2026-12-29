@@ -360,7 +360,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateEvent",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateImage",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerTargets",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerLink"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerLink",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerPosition",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivateKinds",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPrivatePoll"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
