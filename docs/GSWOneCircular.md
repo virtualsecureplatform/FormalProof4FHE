@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A single vote without an endpoint bit](#a-single-vote-without-an-endpoint-bit)
+combines both endpoint tests and proves
+weak security transfers in both directions.
+
 [Two corrections for one missing linear hint](#two-corrections-for-one-missing-linear-hint)
 compares the two completions after a
 public column operation.
@@ -21802,6 +21806,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A single vote without an endpoint bit
+
+[HintVote.weak](../FormalProof4FHE/LWE/GSWOneCircularHintVoteWeak.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+For an arbitrary missing position c, let D accept if
+either of the two tests of HintHole accepts, after
+orienting them both in the direction of the genuine
+vote. Write p for the score of D on the correctly
+decoded table and u for its score after the reflection
+at c. Let x be the original TriangleWeak vote gap
+and y = (p+1−u)/2. Then
+
+    1−y ≤ 1−x + 2δ
+    1−x ≤ 4(1−y) + drift + 2δ
+
+for the common negligible error δ of HintHole.
+Thus the eventual inverse-polynomial lower bounds
+on 1−x and 1−y are equivalent. No endpoint bit
+is supplied to D. The position may vary with k.
+
+[HintVote.balance](../FormalProof4FHE/LWE/GSWOneCircularHintVoteBalance.lean)
+uses complementary amplification means for the
+original and uniform tables. The combined test
+uses a disjunction on a common input. Its score
+dominates either score and is bounded above by
+their sum. These bounds do not require independence
+of the two scores. The comparison of the genuine
+and uniform means is still open.
 
 ### Two corrections for one missing linear hint
 

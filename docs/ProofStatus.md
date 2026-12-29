@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A single vote without an endpoint bit](GSWOneCircular.md#a-single-vote-without-an-endpoint-bit)
+removes any need to know which correction
+works at a fixed secret.
+
 [Two corrections for one missing linear hint](GSWOneCircular.md#two-corrections-for-one-missing-linear-hint)
 bounds both public corrections on a changed
 hint and one of them on the genuine hint.

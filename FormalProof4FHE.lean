@@ -3473,6 +3473,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHalfMixerInput
 import FormalProof4FHE.LWE.GSWOneCircularHalfMixerRemove
 import FormalProof4FHE.LWE.GSWOneCircularHintHoleLaw
 import FormalProof4FHE.LWE.GSWOneCircularHintHoleUniform
+import FormalProof4FHE.LWE.GSWOneCircularHintVoteBalance
+import FormalProof4FHE.LWE.GSWOneCircularHintVoteWeak
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
