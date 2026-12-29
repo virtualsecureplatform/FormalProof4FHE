@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Parity and pseudorandomness of the entire table](GSWOneCircular.md#parity-and-pseudorandomness-of-the-entire-table)
+proves parity hiding for the ordinary table and identifies
+the exact remaining property of the quadratic table.
+
 [A random parity on the small table](GSWOneCircular.md#a-random-parity-on-the-small-table)
 isolates the bias in predicting a single random
 parity of the auxiliary key from the small table.

@@ -23,7 +23,7 @@ open NativeMeasure (countAt)
 open DigitSlice (avg layer)
 open NativeColumn (fair_coin)
 
-/-! ## An arbitrary visible binary direction in one column -/
+/-! ## An arbitrary binary direction across a batch -/
 
 section
 
@@ -32,9 +32,8 @@ local notation "R" => ZMod (modulus k)
 local notation "Tr" => BatchTranscript (ZMod (modulus k)) d n
 local notation "Ks" => Bits d
 local notation "Test" => BatchTranscript (ZMod (modulus k)) d n → ProbComp Bool
-local notation "V" => Fin d → ZMod (modulus k)
 local notation "Tag" => Bits d → Fin n → ZMod (modulus k)
-variable (c : Fin n)
+variable (c : Fin n → ZMod (modulus k))
 
 def given (χ : ProbComp R) (Z : Tag) (s : Ks) : ProbComp Tr :=
   shift (Z s) <$> fixed χ n s
@@ -45,9 +44,9 @@ theorem marginal (χ : ProbComp R) (Z : Tag) (F : Test) :
   simp only [given,score,map_eq_bind_pure_comp,bind_assoc,LawfulMonad.pure_bind,Function.comp_def]
 
 def bump (x : Ks) (j : ℕ) (z : R) : Tr :=
-  ((fun i ↦ Pi.single c ((2:R)^j * binaryEmbed x i)),Pi.single c z)
+  ((fun i ↦ ((2:R)^j * binaryEmbed x i) • c),z • c)
 
-def offset (z : R) : Tr := (0,Pi.single c z)
+def offset (z : R) : Tr := (0,z • c)
 
 theorem dot (s x : Ks) :
     (binaryEmbed s ⬝ᵥ binaryEmbed x : R) = (countAt x s : R) := by
@@ -58,14 +57,13 @@ theorem dot (s x : Ks) :
 
 theorem phase (s x : Ks) (j : ℕ) (z : R) :
     (bump c x j z).2 - binaryEmbed s ᵥ* (bump c x j z).1 =
-      Pi.single c (z - 2^j*(countAt x s:R)) := by
+      (z - 2^j*(countAt x s:R)) • c := by
   funext i
-  by_cases hi : i = c
-  · subst i
-    simp only [bump,Pi.sub_apply,vecMul,Pi.single_eq_same]
-    change z - binaryEmbed s ⬝ᵥ ((2:R)^j • (binaryEmbed x : V)) = _
-    rw [dotProduct_smul,dot,smul_eq_mul]
-  simp [bump,Pi.sub_apply,vecMul,Pi.single_eq_of_ne hi,dotProduct]
+  simp only [bump,Pi.sub_apply,vecMul,Pi.smul_apply,smul_eq_mul,sub_mul]
+  congr 1
+  rw [← dot s x,dotProduct,dotProduct,Finset.mul_sum,Finset.sum_mul]
+  refine Finset.sum_congr rfl fun a _ ↦ ?_
+  ring
 
 noncomputable def profile (χ : ProbComp R) (Z : Tag) (s : Ks) (F : Test) (z : R) :=
   score (given χ Z s) (fun X ↦ F (X + offset c z))
@@ -129,7 +127,7 @@ local notation "Ks" => Bits d
 local notation "Test" => BatchTranscript (ZMod (modulus k)) d n → ProbComp Bool
 local notation "W" => width k
 local notation "Tag" => Bits d → Fin n → ZMod (modulus k)
-variable (c : Fin n)
+variable (c : Fin n → ZMod (modulus k))
 
 def shifted (x : Ks) (j : ℕ) (F : Test) (z : R) :=
   Color.mix fun u : R ↦ fun X ↦ F (X + bump c x j (z + 2^(j+1)*u))

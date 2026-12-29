@@ -33,7 +33,7 @@ local notation "Ks" => Bits d
 local notation "Test" => BatchTranscript (ZMod (modulus k)) d n → ProbComp Bool
 local notation "W" => width k
 local notation "Tag" => Bits d → Fin n → ZMod (modulus k)
-variable (c : Fin n)
+variable (c : Fin n → ZMod (modulus k))
 
 local instance : NeZero (width k) := ⟨by unfold width scale; positivity⟩
 
@@ -119,10 +119,9 @@ section
 
 variable {k d n : ℕ}
 local notation "R" => ZMod (modulus k)
-local notation "Ys" => Fin n → ZMod (modulus k)
 local notation "S" => batch (modulus k) d n (width k)
 local notation "W" => width k
-variable (c : Fin n)
+variable (c : Fin n → ZMod (modulus k))
 local notation "In" => Bits d × BatchTranscript (ZMod (modulus k)) d n
 local notation "cost" => scaleCost (width k) + adder (width k)
 
@@ -149,14 +148,14 @@ theorem bump_cost (j : ℕ) (z : R) :
   · intro i t
     have hb : Builds A {fun y : In ↦ y.1 i} 0 := single (Or.inr ⟨i,rfl⟩)
     have ht := IntervalCover.Circuit.Gates.Validation.select hb
-      (constant (w := W) ((Pi.single c ((2:R)^j) : Ys) t))
+      (constant (w := W) ((2:R)^j * c t))
     have he (y : In) : (bump c y.1 j z).1 i t =
-        if y.1 i then (Pi.single c ((2:R)^j) : Ys) t else 0 := by
+        if y.1 i then (2:R)^j * c t else 0 := by
       cases hx : y.1 i <;> simp [bump,binaryEmbed,hx]
     simp only [Prod.fst_add,Matrix.add_apply,he]
     exact (plus hq (load.mask i t) ht).budget (by omega)
   intro t
-  exact (plus hq (load.body t) (constant ((Pi.single c z : Ys) t))).budget (by omega)
+  exact (plus hq (load.body t) (constant (z * c t))).budget (by omega)
 
 variable {a : ℕ} {F : BatchTranscript (ZMod (modulus k)) d n → ProbComp Bool}
 local notation "fee" => FirstMask.price d n (width k) + a

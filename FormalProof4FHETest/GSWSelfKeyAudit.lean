@@ -3118,6 +3118,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFirstMaskSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFirstParityColumn
 import FormalProof4FHE.LWE.GSWOneCircularFirstParityGuess
 import FormalProof4FHE.LWE.GSWOneCircularFirstParitySecurity
+import FormalProof4FHE.LWE.GSWOneCircularTableParityAverage
+import FormalProof4FHE.LWE.GSWOneCircularTableParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22092,6 +22094,39 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.to_first
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstParity.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.fixed_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.ideal_test
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.centred
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.correct_delta
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.insert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.pin
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.pinned
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.cost_nn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.to_table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.at_subset
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.blind
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.to_parity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.near_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.hidden_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.constant_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.simultaneous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.subsets
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.ordinary_safe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableParity.ordinary_subsets
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

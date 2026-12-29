@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Parity and pseudorandomness of the entire table](#parity-and-pseudorandomness-of-the-entire-table)
+proves the parity and table security equivalence for all
+polynomial circuits and verifies both in ordinary binary LWE.
+
 [A random parity on the small table](#a-random-parity-on-the-small-table)
 equates the full interval-key comparison with guessing
 a fresh random parity using the compiled observers.
@@ -21226,6 +21230,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Parity and pseudorandomness of the entire table
+
+[TableParity.private_iff](../FormalProof4FHE/LWE/GSWOneCircularTableParitySecurity.lean)
+applies to any family of additive corrections depending
+on the binary key. Pseudorandomness of the entire short
+table is equivalent to negligible bias in guessing the
+parity of a fresh public subset of the secret bits,
+using one polynomial circuit on the table and the subset.
+No computational assumption occurs in the equivalence.
+
+For zero correction, ordinary_safe and ordinary_subsets
+prove the estimate under OuterLWE.Secure FreeSet.index
+FreeSet.aux. The latter bound is uniform over every
+fixed nonempty subset, even if the circuit depends on it.
+With the actual product corrections, theorem triangle
+gives IntervalTriangle.Private ↔ FirstParity.All.
+Each side is sufficient for the original interval problem
+under the same binary LWE hypothesis. Neither side for
+the quadratic table follows here from its ordinary version.
+
+[The finite identities](../FormalProof4FHE/LWE/GSWOneCircularTableParityAverage.lean)
+use the digit computation along a uniformly
+chosen response vector. The whole vector changes in a
+single step. After averaging, the mask remains uniform
+and every response is fresh uniform. In each direction
+the factor in the comparison of absolute gaps is 2w,
+independent of the number of columns. In the direction
+from table security to random parity, the empty subset
+adds at most 2⁻ᵈ.
 
 ### A random parity on the small table
 

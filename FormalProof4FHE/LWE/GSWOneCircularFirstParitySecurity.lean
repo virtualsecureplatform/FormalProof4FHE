@@ -41,7 +41,7 @@ noncomputable def bias (D₀ : G) := |success (narrow J) Z D₀ - 1/2|
 
 def Fits (D₀ : G) (a : ℕ) := Mixture wire (Function.uncurry D₀) a
 
-def reader (c : ix) (F : Test) : G := guess c F v
+def reader (c : ix) (F : Test) : G := guess (Pi.single c v) F 1
 
 def Only (F : offer) (δ : ℝ) := ∀ (e : E₀) (c : ix), c.val = 0 →
   bias k (reader k c (FirstPair.compiled k e F)) ≤ δ
@@ -50,11 +50,12 @@ theorem exact_gap (c : ix) (F : Test) :
     2 * (w:ℝ) * bias k (reader k c F) = FirstPair.gap k c F := by
   have hw : 0 < 2 * (w:ℝ) := by unfold width scale; positivity
   rw [bias,reader,excess,abs_div,abs_of_pos hw,mul_div_cancel₀ _ hw.ne']
+  simp only [offset,one_smul]
   rfl
 
 theorem fit (P : Polynomial ℕ) (c : ix) (F : Test) (hf : Mixture (signals k) F (P.eval k)) :
     Fits k (reader k c F) ((FirstMask.budget P).eval k) := by
-  obtain ⟨I,hI,p,f,hp,ht,hs,he⟩ := guess_cost c hf v
+  obtain ⟨I,hI,p,f,hp,ht,hs,he⟩ := guess_cost (Pi.single c v) hf 1
   exact ⟨I,hI,p,f,hp,ht,fun t ↦ (hs t).budget (FirstMask.bound k P),he⟩
 
 theorem at_most (c : ix) (F : Test) :
