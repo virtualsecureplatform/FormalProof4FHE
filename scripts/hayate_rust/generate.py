@@ -3,7 +3,7 @@ import hashlib
 import json
 from collections import defaultdict
 
-from . import assignments, dataflow, forks, initialized, loans, mir, receivers, return_types, snapshots, switches, tag_reads, values, views
+from . import assignments, dataflow, forks, foreign, initialized, loans, mir, receivers, return_types, snapshots, switches, tag_reads, values, views
 from .routes import dispatch_masks, fast_masks, reachable
 from .certify import NEVER, back, backward, certificate, forced
 from .project import require
@@ -667,6 +667,7 @@ def assemble(modules):
     files["Literals"] = modules.literals
     files["Receivers"] = receivers.generate(parts)
     files["Returns"] = return_types.generate(modules.returns, parts)
+    files["External"] = foreign.generate(modules.external, parts)
     files["LiveTags"] = tag_reads.generate(modules.tag_reads, parts)
     files["Capacities"] = forks.generate(parts, index)
     files["Transcripts"] = loans.generate(modules.loans, parts, packed)

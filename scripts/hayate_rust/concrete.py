@@ -7,7 +7,7 @@ same printed path. Resolve regular calls by their ULLBC definition IDs.
 from collections import defaultdict
 from pathlib import Path
 
-from . import assignments, initialized, literals, loans, messages, mir, proofs, return_types, switches, tag_reads, values as registers
+from . import assignments, foreign, initialized, literals, loans, messages, mir, proofs, return_types, switches, tag_reads, values as registers
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
@@ -271,6 +271,7 @@ def concrete(c, rust):
             seen.add(key)
             todo.extend(targets[key])
     require(seen == set(bodies), "disconnected functions", sorted(set(bodies) - seen))
+    modules.external = foreign.inventory(c, rust, modules, source)
     modules.loans = loans.solve(c, modules)
     modules.messages = messages.generate(c, modules)
     modules.literals = literals.generate(c, rust, modules, instance(instances["v16"])["types"])
