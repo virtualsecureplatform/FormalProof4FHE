@@ -3013,6 +3013,9 @@ import FormalProof4FHE.LWE.GSWOneCircularVectorOnlySecurity
 import FormalProof4FHE.LWE.GSWOneCircularPhaseFormAlgebra
 import FormalProof4FHE.LWE.GSWOneCircularPhaseFormCoverage
 import FormalProof4FHE.LWE.GSWOneCircularPhaseFormSecurity
+import FormalProof4FHE.LWE.GSWOneCircularChosenCorrectionConcentration
+import FormalProof4FHE.LWE.GSWOneCircularChosenCorrectionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularChosenCorrectionSelection
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21165,6 +21168,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseForm.matrices
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseForm.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseForm.protected_family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.moments
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.deviation_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.concentration
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.distance_nn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.fraction_to_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.average_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.most
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.test_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.choice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ChosenCorrection.menu
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing a correction after reading the ordinary samples](#choosing-a-correction-after-reading-the-ordinary-samples)
+allows polynomial circuits to choose corrections from
+ordinary LWE inputs and compares individual acceptance scores.
+
 [Which hidden matrix responses admit an affine simulation](#which-hidden-matrix-responses-admit-an-affine-simulation)
 proves security for a class of dense coefficient matrices
 and counts the keys covered by short lists of affine approximations.
@@ -21061,6 +21065,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing a correction after reading the ordinary samples
+
+[ChosenCorrection.menu](../FormalProof4FHE/LWE/GSWOneCircularChosenCorrectionSelection.lean)
+uses the same binary LWE assumptions and dimensions as
+the one-vector game. For each key s draw a triangular
+batch Y of ordinary narrow LWE under s. A polynomial
+list of circuits may each transform **all** of Y
+into a second table Z. An index chosen with knowledge
+of s and every sample coin selects a result. Each
+index can also specify its own polynomial-size observer.
+
+Let K(s,v) denote `PhaseLink.center`, the conditional
+acceptance of this observer with correction phase v.
+For the selected Z the expected absolute difference
+
+    |K(s, Z.body − sᵀ Z.mask) − uniform stored score|
+
+is negligible. The absolute value is taken before
+averaging the samples and the key. [The moment bound](../FormalProof4FHE/LWE/GSWOneCircularChosenCorrectionConcentration.lean)
+uses two independent calls on the same input and
+the fact that the compiler's uniform error bound is
+independent of the second table. The subsequent
+comparison removes Y after choosing the correction.
+
+[The criterion](../FormalProof4FHE/LWE/GSWOneCircularChosenCorrectionSecurity.lean)
+uses the original observer on both sides. Compare the
+selected score above with K(s,v*) where the entry of
+v* at i < l is −H sᵢsₗ. For every polynomial observer
+and integer a ≥ 0, seek circuits of the stated type
+for which these two scores differ by at most 1/k^(a+1)
+on at least an inverse polynomial fraction of draws.
+The circuits, list size and frequency may depend on
+a and the observer. The phases need never agree.
+
+Theorem `circular_iff` equates this score criterion with
+the original fresh `Circular` under binary LWE. The
+existence of such score matches remains open.
 
 ### Which hidden matrix responses admit an affine simulation
 

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing a correction after reading the ordinary samples](GSWOneCircular.md#choosing-a-correction-after-reading-the-ordinary-samples)
+handles corrections chosen after seeing the whole ordinary batch.
+Only the score must match in the remaining comparison.
+
 [Which hidden matrix responses admit an affine simulation](GSWOneCircular.md#which-hidden-matrix-responses-admit-an-affine-simulation)
 characterizes the affine restriction of a matrix response.
 Polynomial lists of these approximations miss almost all full pair phases.
