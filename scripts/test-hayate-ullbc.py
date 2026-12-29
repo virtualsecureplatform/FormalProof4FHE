@@ -94,6 +94,71 @@ class ResultOperation(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "Result arguments", self.verify)
 
 
+class HashOperation(unittest.TestCase):
+    @staticmethod
+    def declaration(name, kind):
+        path = [{"Ident": [s, 0]} for s in name.split("::")]
+        return {"item_meta": {"name": path}, "kind": kind}
+
+    @staticmethod
+    def adt(i):
+        return {"Adt": {"id": {"Adt": i}}}
+
+    def setUp(self):
+        self.byte = {"Literal": {"UInt": "U8"}}
+        self.word = {"Literal": {"UInt": "Usize"}}
+        self.unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
+        self.array = [self.byte, dict(literal("64"), ty=self.word)]
+        h = "pcs::utils::hash::"
+        types = {
+            5: self.declaration(h + "Digest512", {"Struct": [
+                {"name": None, "ty": {"Array": self.array}}]}),
+            12: self.declaration(h + "Shake256Hash", {"Struct": [
+                {"name": "inner", "ty": self.adt(38)}]}),
+            38: self.declaration("digest::core_api::wrapper::CoreWrapper", "Opaque"),
+            128: self.declaration(h + "Blake3Hash", {"Struct": [
+                {"name": "inner", "ty": self.adt(285)}]}),
+            285: self.declaration("blake3::Hasher", "Opaque"),
+        }
+        self.core = {"name": "sha3::Shake256Core"}
+        types[38]["item_meta"]["name"].append(
+            {"Instantiated": {"skip_binder": {"types": [self.core]}}})
+        self.c = SimpleNamespace(resolve=lambda t: t, types=types, ty_name=lambda t: t["name"])
+        self.sig = {"is_unsafe": False, "abi": "Rust", "is_variadic": False}
+        self.receiver = {"Ref": [0, self.adt(12), "Mut"]}
+
+    def verify(self, name, args, out):
+        return ir.hash_signature(self.c, dict(self.sig, inputs=args, output=out),
+                                 "pcs::utils::hash::" + name)
+
+    def test_owner(self):
+        self.assertEqual(self.verify("Hash::new", [], self.adt(12)), ("shake", "new", 12, 38))
+        self.assertEqual(self.verify("Hash::new", [], self.adt(128)), ("blake", "new", 128, 285))
+        self.core["name"] = "sha3::Shake128Core"
+        self.assertRaisesRegex(ValueError, "SHAKE256 core", self.verify, "Hash::new", [], self.adt(12))
+        self.c.types[12]["kind"]["Struct"][0]["ty"] = self.adt(285)
+        self.assertRaisesRegex(ValueError, "hasher engine", self.verify, "Hash::new", [], self.adt(12))
+
+    def test_update(self):
+        name = "impl::update_hash_value"
+        data = {"Ref": [1, {"Slice": self.byte}, "Shared"]}
+        args = [self.receiver, data]
+        self.assertEqual(self.verify(name, args, self.unit), ("shake", "update", 12, 38))
+        self.assertRaisesRegex(ValueError, "hasher update output", self.verify, name, args, self.byte)
+        data["Ref"][1] = {"Slice": self.word}
+        self.assertRaisesRegex(ValueError, "hasher input bytes", self.verify, name, args, self.unit)
+        self.receiver["Ref"][2] = "Shared"
+        self.assertRaisesRegex(ValueError, "hasher receiver", self.verify, name, args, self.unit)
+
+    def test_reset(self):
+        args = ("impl::output_reset", [self.receiver], self.adt(5))
+        self.assertEqual(self.verify(*args), ("shake", "reset", 12, 38))
+        self.array[1] = dict(literal("32"), ty=self.word)
+        self.assertRaisesRegex(ValueError, "digest byte layout", self.verify, *args)
+        self.c.types[5]["kind"]["Struct"].append({})
+        self.assertRaisesRegex(ValueError, "digest fields", self.verify, *args)
+
+
 class VectorOperation(unittest.TestCase):
     def setUp(self):
         self.word = {"Literal": {"UInt": "Usize"}}

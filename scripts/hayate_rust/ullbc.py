@@ -797,3 +797,112 @@ def vectors(c, modules, instances, calls):
         *(f"  | {nat(d)} => some .{op}" for d, op in sorted(rows.items()) if op is not None),
         "  | _ => none",
     ])
+
+
+HASH_FAMILIES = {
+    effects.HASH + "Shake256Hash": ("shake", "digest::core_api::wrapper::CoreWrapper"),
+    effects.HASH + "Blake3Hash": ("blake", "blake3::Hasher"),
+}
+HASH_OPERATIONS = {
+    effects.HASH + "Hash::new": ("new", 0),
+    effects.HASH + "impl::update_hash_value": ("update", 2),
+    effects.HASH + "impl::output_reset": ("reset", 1),
+}
+
+
+def hash_signature(c, sig, name):
+    """Resolve identically printed SHAKE and BLAKE3 methods by their concrete state type."""
+    require(sig["abi"] == "Rust" and sig["is_unsafe"] is False and sig["is_variadic"] is False,
+            "hasher ABI")
+    op, arity = HASH_OPERATIONS[name]
+    ins, out = sig["inputs"], sig["output"]
+    require(len(ins) == arity, "hasher arity")
+    if not ins:
+        state = out
+    else:
+        ref = c.resolve(ins[0]).get("Ref")
+        require(ref and ref[2] == "Mut", "hasher receiver")
+        state = ref[1]
+    outer = effects.adt(c, state)
+    declaration = c.types[outer]
+    info = HASH_FAMILIES.get(path(declaration))
+    require(info, "hasher family")
+    family, wrapper = info
+    fields = declaration["kind"]["Struct"]
+    require([f["name"] for f in fields] == ["inner"], "hasher layout")
+    inner = effects.adt(c, fields[0]["ty"])
+    require(path(c.types[inner]) == wrapper and c.types[inner]["kind"] == "Opaque",
+            "hasher engine")
+    if family == "shake":
+        core, = c.types[inner]["item_meta"]["name"][-1]["Instantiated"]["skip_binder"]["types"]
+        require(c.ty_name(core) == "sha3::Shake256Core", "SHAKE256 core")
+    byte = {"Literal": {"UInt": "U8"}}
+    if op == "update":
+        ref = c.resolve(ins[1]).get("Ref")
+        require(ref and ref[2] == "Shared" and "Slice" in c.resolve(ref[1]) and
+                c.resolve(c.resolve(ref[1])["Slice"]) == byte, "hasher input bytes")
+        unit = c.resolve(out).get("Adt")
+        require(unit and unit["id"] == "Tuple" and unit["generics"]["types"] == [],
+                "hasher update output")
+    if op == "reset":
+        digest = effects.adt(c, out)
+        require(digest == 5 and path(c.types[digest]) == effects.HASH + "Digest512",
+                "hasher output type")
+        fields = c.types[digest]["kind"]["Struct"]
+        require(len(fields) == 1 and fields[0]["name"] is None, "digest fields")
+        item, size = c.resolve(fields[0]["ty"])["Array"]
+        require(c.resolve(item) == byte and natural(size) == "64" and
+                c.resolve(size["ty"]) == {"Literal": {"UInt": "Usize"}}, "digest byte layout")
+    return family, op, outer, inner
+
+
+def hash_operation(c, decl, inv, tag):
+    name = path(decl)
+    require(name in effects.HASH_OPS and name == c.callee(inv), *tag, "hash target")
+    sig = decl["signature"]
+    result = hash_signature(c, sig, name)
+    require(len(inv["args"]) == len(sig["inputs"]) and
+            all("Move" in a and type_key(c, a["Move"]["ty"]) == type_key(c, t)
+                for a, t in zip(inv["args"], sig["inputs"])), *tag, "hasher operands")
+    require(type_key(c, inv["dest"]["ty"]) == type_key(c, sig["output"]),
+            *tag, "hasher destination")
+    return result
+
+
+def hashes(c, modules, instances, calls):
+    """Keep the concrete owner and private engine separate in the heap model."""
+    rows, layouts = {}, {}
+    private = {d["def_id"] for d in instances.values()}
+    for group in modules.values():
+        for f, _, _, selected, *_ in group:
+            for j, dest in calls[f.key].items():
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                name = c.callee(inv)
+                if name not in effects.HASH_OPS:
+                    continue
+                tag = f.key, j, name
+                require(dest is not None and dest not in private and j in selected and
+                        inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": dest}},
+                        *tag, "hash declaration")
+                family, op, outer, inner = hash_operation(c, c.functions[dest], inv, tag)
+                require(layouts.setdefault(family, (outer, inner)) == (outer, inner) and
+                        rows.setdefault(dest, (family, op)) == (family, op), *tag, "hasher identity")
+    require(set(rows.values()) == {(f, op) for f, _ in HASH_FAMILIES.values()
+                                  for op, _ in HASH_OPERATIONS.values()}, "missing hash method")
+    return module([], [
+        "inductive HashFamily",
+        "  | shake | blake",
+        "  deriving DecidableEq",
+        "",
+        "inductive HashOp",
+        "  | new | update | reset",
+        "  deriving DecidableEq",
+        "",
+        "def hashLayout : HashFamily → Nat × Nat",
+        *(f"  | .{f} => ({nat(outer)},{nat(inner)})"
+          for f, (outer, inner) in sorted(layouts.items())),
+        "",
+        "def hashImplementation : Nat → Option (HashFamily × HashOp)",
+        *(f"  | {nat(d)} => some (.{f},.{op})" for d, (f, op) in sorted(rows.items())),
+        "  | _ => none",
+    ])

@@ -685,6 +685,7 @@ def assemble(modules):
     files["UllbcWorkers"] = modules.ullbc_workers
     files["UllbcResults"] = modules.ullbc_results
     files["UllbcVectors"] = modules.ullbc_vectors
+    files["UllbcHashes"] = modules.ullbc_hashes
     files["UllbcNeeds"] = modules.ullbc_needs
     files["UllbcTraits"] = modules.ullbc_traits
     files["BlockDepth"] = block_depth.generate(parts)
