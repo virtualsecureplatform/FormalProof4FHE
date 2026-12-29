@@ -3180,6 +3180,7 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveTranslateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSumsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShiftCoverList
 import FormalProof4FHE.LWE.GSWOneCircularShiftCoverSecurity
+import FormalProof4FHE.LWE.GSWOneCircularTapePrivacySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22875,6 +22876,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.code
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.projected
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.stored_sums
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.clean_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.step_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.addition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.controls
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.forget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.triangle_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.list
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.choices
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

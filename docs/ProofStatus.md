@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Conditioning on the entire LWE error tape](GSWOneCircular.md#conditioning-on-the-entire-lwe-error-tape)
+conditions on the full error tape as well as the secret in
+ordinary auxiliary LWE and proves the corresponding equivalence for tags.
+
 [Overlapping subset sums chosen from all low bits](GSWOneCircular.md#overlapping-subset-sums-chosen-from-all-low-bits)
 covers arbitrary overlaps among sums chosen using all
 low words via one common list of high response translations.

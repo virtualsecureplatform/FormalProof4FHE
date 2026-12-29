@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Conditioning on the entire LWE error tape](#conditioning-on-the-entire-lwe-error-tape)
+bounds average absolute gaps with the whole error tape and
+secret fixed before sampling the masks.
+
 [Overlapping subset sums chosen from all low bits](#overlapping-subset-sums-chosen-from-all-low-bits)
 removes the unique-position requirement for sums selected
 using the low mask and response bits.
@@ -21346,6 +21350,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Conditioning on the entire LWE error tape
+
+[TapePrivacy.ordinary](../FormalProof4FHE/LWE/GSWOneCircularTapePrivacySecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. For any
+polynomial test F fix the entire binary secret s and every
+error f. Take the acceptance probability over the independent
+uniform masks A and test coins on (A,sᵀA+f). The absolute
+difference from acceptance on an independent uniform table,
+averaged over s and f, is negligible. Theorem choices permits
+a test selected from a polynomial list by arbitrary joint
+information about s and f. The comparison uses the same choice
+on the uniform side. The test does not receive the complete
+secret or error vector.
+
+At each fixed s,f the masks remain uniform under addition
+of an exact fresh column. Theorem fixed replaces this change
+by adding an independent mask and response, with cost
+measured by the conditional deviation. Theorem many pays
+twice that cost per column to absorb a fixed vector of
+response translations. Averaging over all vectors gives
+the uniform reference in theorem finite.
+
+Theorem private_iff shows the corresponding tape estimate
+with a tag is equivalent to TableParity.Private when the tag
+has a polynomial range in each binary projection as required
+by ExtraPrivacy.Few. In particular triangle_iff gives the
+equivalence for the true product table. This implication
+uses privacy of that table as its starting point.
 
 ### Overlapping subset sums chosen from all low bits
 
