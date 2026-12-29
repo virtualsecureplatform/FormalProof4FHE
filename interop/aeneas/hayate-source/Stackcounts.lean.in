@@ -232,11 +232,12 @@ def Carried (meaning : Interpretation α G) (i : Nat) (a : C α) (pc : Option Na
 
 def sized (meaning : Interpretation α G) (i : Nat) (a : C α) (R : SourceRun.Rel α G) :
     SourceRun.Rel α G :=
-  fun pc heap state s left acc => R pc heap state s left acc ∧ Carried meaning i a pc heap state left
+  fun pc heap state s left acc => R pc heap state s left acc ∧
+    Carried meaning i a pc heap state left ∧ EnterBank i a pc s.bank
 
 def counted (meaning : Interpretation α G) (i : Nat) (a : C α) (mark : Mark α G) : Mark α G :=
   fun x k heap s left acc => mark x k heap s left acc ∧
-    Carried meaning i a (some x.raw.number) x.before x.state left
+    Carried meaning i a (some x.raw.number) x.before x.state left ∧ CurrentBank i a x.raw k s.bank
 
 theorem origin (entering : (convention enc meaning).entering i a left heap state) :
     Carried meaning i a (some 0) heap state left := by
@@ -254,7 +255,7 @@ theorem next_size
       (tracking (platform system enc api) i (counted meaning i a mark)) x₀ s left acc) :
     Carried meaning i a x₀.step.pc x₀.step.heap x₀.step.state left := by
   have hit := source_mem point.valid.ran.source
-  obtain ⟨size,rep⟩ := point.reached.1.2
+  obtain ⟨size,rep⟩ := point.reached.1.2.1
   constructor
   · intro eq
     subst i
@@ -276,7 +277,7 @@ theorem outside_batch
       s left acc)
     (other : HayateRustUllbcTableState.localOp op = false) :
     Carried meaning i a (some x₀.raw.number) x₀.before x₀.state right := by
-  refine ⟨pos.reached.1.2.1,?_⟩
+  refine ⟨pos.reached.1.2.1.1,?_⟩
   rintro eq n pc small
   subst i
   cases pc
@@ -296,6 +297,31 @@ theorem outside_trailer
   intro eq
   subst i
   exact (HayateRustUllbcTableState.no_trailer (source_mem point.valid.ran.source) tr.label).elim
+theorem begin_bank (entry : EnterBank i a (some raw.number) s.bank) :
+    CurrentBank i a raw 0 s.fresh.bank :=
+  fun eq => HayateRustUllbcTableReady.start (entry eq)
+
+theorem advance_bank
+    (pos : Spot handler dis i (tracking api i (counted meaning i a mark)) x₀ k heap ph op post
+      s left acc)
+    (prev : V α) :
+    CurrentBank i a x₀.raw (k+1)
+      (HayateRustFrozen.assign env a op (assignment i x₀.raw.number k) s.bank prev) := by
+  intro eq
+  subst i
+  have instruction := pos.pos
+  rw [HeapRun.commands_eq] at instruction
+  exact HayateRustUllbcTableReady.advance (source_mem pos.valid.ran.source) instruction
+    (pos.reached.1.2.2 rfl)
+
+theorem next_bank
+    (point : ExitPoint (system.engine.handler w id fuel depth) system.cleanup i
+      (tracking (platform system enc api) i (counted meaning i a mark)) x₀ s left acc) :
+    EnterBank i a x₀.step.pc s.bank := by
+  intro eq
+  subst i
+  exact HayateRustUllbcTableReady.transfer (source_mem point.valid.ran.source)
+    (point.reached.1.2.2 rfl) point.valid.ran.run
 theorem exact_range
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph
       (.invoke ref d how (some job)) post s left acc)
@@ -329,5 +355,9 @@ end Native
 
 #print axioms Native.StackRun.outside_batch
 #print axioms Native.StackRun.outside_trailer
+
+#print axioms Native.StackRun.begin_bank
+#print axioms Native.StackRun.advance_bank
+#print axioms Native.StackRun.next_bank
 end
 end RustMachine

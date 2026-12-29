@@ -3371,6 +3371,12 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.begin_bank", "RustMachine.Native.StackRun.advance_bank",
+    "RustMachine.Native.StackRun.next_bank",
+    "RustMachine.Native.StackRun.layouts", "RustMachine.Native.StackRun.worker_site",
+    "RustMachine.Native.StackRun.callback_values", "RustMachine.Native.StackRun.free_values",
+    "RustMachine.Native.StackRun.parallel_values", "RustMachine.Native.StackRun.origin_bank",
+    "RustMachine.Native.StackRun.current_bank",
     "RustMachine.Native.StackRun.outside_batch", "RustMachine.Native.StackRun.outside_trailer",
     "RustMachine.Native.StackRun.Independent.enumerate",
     "RustMachine.Native.StackRun.order_indices",

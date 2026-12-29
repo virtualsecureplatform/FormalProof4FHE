@@ -219,6 +219,89 @@ open HayateRustSchedules (number)
 open HayateRustMarshal (store)
 open Ordinary (Callbacks)
 variable {schedule : List Nat} {q : G}
+open HayateRustUllbcTableBank (closure)
+open HayateRustUllbcTableArguments (outer)
+open HayateRustCells (Cell)
+
+def batchSites : List (Nat × Nat × Nat × Nat) :=
+  [(35,29,0,532),(39,29,0,532),(125,25,0,532),(132,1,0,8)]
+
+abbrev workerSite (i : Nat) (ref : SiteRef) :=
+  (i,ref.letter,ref.form,ref.point) ∈ batchSites
+
+def layout (i : Nat) (b : BasicBlock) : Bool :=
+  match siteHooks i b.number with
+  | .worker r _ => decide (workerSite i r)
+  | _ => true
+
+set_option maxHeartbeats 200000000 in
+set_option maxRecDepth 150000 in
+theorem layouts : (List.range count).all (fun i =>
+    (sourceBody i).blocks.all (layout i)) = true := by
+  decide +kernel
+
+theorem worker_site (top : i < count) (hit : raw ∈ (sourceBody i).blocks)
+    (here : siteHooks i raw.number = .worker ref job) : workerSite i ref := by
+  have h := List.all_eq_true.mp (List.all_eq_true.mp layouts i (List.mem_range.mpr top)) raw hit
+  simp only [layout,here,decide_eq_true_eq] at h
+  exact h
+theorem callback_values (slot : bank 9 = some (closure a)) :
+    Runtime.operands tablePaths.id a bank callback free mem =
+      some (HayateRustUllbcTableArguments.child a free,[]) := by
+  have pass : Runtime.Packets.write tablePaths.id a callback free = some free := by
+    rw [Runtime.Packets.write,ite_eq_right (by decide +kernel),ite_eq_right (by decide +kernel)]
+    rfl
+  rw [Runtime.operands,pass]
+  exact HayateRustUllbcTableArguments.callback_ready slot
+
+def outerArgs (i : Nat) (a free : C α) : C α :=
+  if i = tablePaths.id then outer a free
+  else store (store free 0 (free.arg 0)) 1 (free.arg 1)
+
+theorem free_values
+    (empty : HayateRustReturnValues.source env i a bank ref = [.hole,.hole]) :
+    HayateRustReturnValues.prepare powers env i a bank ref free =
+      some (store (store free 0 (free.arg 0)) 1 (free.arg 1),[]) := by
+  simp only [HayateRustReturnValues.prepare,empty,HayateRustReturnValues.firstFree,implies_true,
+    ite_true]
+  rfl
+
+theorem parallel_values (here : workerSite i ref)
+    (banked : i = tablePaths.id → bank 9 = some (closure a) ∧
+      bank 5 = some (HayateRustUllbcTableBank.groups a)) :
+    Runtime.operands i a bank ref free mem = some (outerArgs i a free,[]) ∧
+      Runtime.writes i ref val ([] : List (V α)) = [] := by
+  obtain ⟨l,f,p⟩ := ref
+  simp only [workerSite,batchSites,List.mem_cons,List.not_mem_nil,or_false,Prod.mk.injEq] at here
+  rcases here with ⟨rfl,rfl,rfl,rfl⟩|⟨rfl,rfl,rfl,rfl⟩|⟨rfl,rfl,rfl,rfl⟩|⟨rfl,rfl,rfl,rfl⟩
+  all_goals
+    refine ⟨?_,by rfl⟩
+    rw [Runtime.operands,Runtime.Packets.write,ite_eq_right (by decide +kernel),
+      ite_eq_right (by decide +kernel)]
+  · exact free_values (i := 35) (ref := ⟨29,0,532⟩) (a := a) (bank := bank) (free := free) rfl
+  · exact free_values (i := 39) (ref := ⟨29,0,532⟩) (a := a) (bank := bank) (free := free) rfl
+  · exact free_values (i := 125) (ref := ⟨25,0,532⟩) (a := a) (bank := bank) (free := free) rfl
+  · exact HayateRustUllbcTableArguments.batch_ready (banked rfl).1 (banked rfl).2
+def EnterBank (i : Nat) (a : C α) (pc : Option Nat) (bank : Bank (Item α)) :=
+  i = tablePaths.id → HayateRustUllbcTableReady.Entry env a pc bank
+
+def CurrentBank (i : Nat) (a : C α) (bb : BasicBlock) (k : Nat) (bank : Bank (Item α)) :=
+  i = tablePaths.id → HayateRustUllbcTableReady.Current env a bb k bank
+
+theorem origin_bank (i : Nat) (a : C α) :
+    EnterBank i a (some 0) (PublicRun.initial i a).bank := by
+  intro eq
+  subst i
+  exact HayateRustUllbcTableReady.first env a
+
+theorem current_bank
+    (ran : Parallel system w id fuel depth i x₀ k heap ph ref d how job
+      oper after req inv j plan)
+    (hit : x₀.raw ∈ (sourceBody i).blocks)
+    (known : CurrentBank i a x₀.raw k s.bank) (table : i = tablePaths.id) :
+    s.bank 9 = some (closure a) ∧ s.bank 5 = some (HayateRustUllbcTableBank.groups a) := by
+  subst i
+  exact HayateRustUllbcTableReady.prepared hit ran.site ran.position (known rfl)
 def ticket (enc : Encoding α) (after : Heap) (plan : Plan)
     (gs : Workers (Item α)) (n : Nat) : C α :=
   HayateRustMarshal.store ((workerArgs enc after plan gs).worker n) 1 (number n)
@@ -230,12 +313,10 @@ theorem ticket_entry (ok :
 
 /-- The table callback has no word arguments or mutable references
     and returns unit. Only the data of the call are related here. -/
-structure ReadJobs (enc : Encoding α) (meaning : Interpretation α G)
-    (i j : Nat) (a : C α) (s : Locals α) (job : SiteRef)
-    (after : Heap) (plan : Plan) (gs : Workers (Item α)) : Prop where
-  input : ∀ n, n < plan.items.length → ∃ c vs,
-    Runtime.operands i a s.bank job (ticket enc after plan gs n) s.memory = some (c,vs) ∧
-    Runtime.writes i job (.fields []) vs = [] ∧
+def ReadJobs (enc : Encoding α) (meaning : Interpretation α G) (j : Nat) (a : C α)
+    (after : Heap) (plan : Plan) (gs : Workers (Item α)) : Prop :=
+  ∀ n, n < plan.items.length →
+    let c := HayateRustUllbcTableArguments.child a (ticket enc after plan gs n)
     meaning.inputs j c (plan.heap after) (plan.values n) ∧
     ∀ post : Heap, post (.localSlot 0) = HayateRustUllbcParallel.accepted.value →
       meaning.output j c post (.fields [])
@@ -247,12 +328,12 @@ def Independent (w : World) (id : Block) (children : BodyCall α) (i : Nat)
 
 /-- Every index has its own concrete child frame. In the protocol
     projection it returns unit with the same receiver and memory. -/
-theorem ReadJobs.run (reads : ReadJobs enc meaning i j a s job after plan gs)
+theorem ReadJobs.run (reads : ReadJobs enc meaning j a after plan gs)
     (table : i = tablePaths.id) (label : job = callback) (fn : target i job = .body j)
     (h : Each (system.library w id) system.cleanup fuel depth j after plan
       ns state state')
     (bound : ∀ n ∈ ns, n < plan.items.length)
-    (start : meaning.state state left) :
+    (slot : s.bank 9 = some (closure a)) (start : meaning.state state left) :
     Independent w id (stackCalls system enc meaning w id fuel depth) i a s job
       left (ticket enc after plan gs) ns ∧ meaning.state state' left := by
   induction h with
@@ -266,7 +347,12 @@ theorem ReadJobs.run (reads : ReadJobs enc meaning i j a s job after plan gs)
     have same : y = x := HayateRustUllbcDigestReceiver.receiver family frame
     have endState : meaning.state y left := same.symm ▸ start
     obtain ⟨later,final⟩ := ih (fun k h => bound k (List.mem_cons_of_mem _ h)) endState
-    obtain ⟨c,vs,prepared,empty,data,unit⟩ := reads.input n inRange
+    let c := HayateRustUllbcTableArguments.child a (ticket enc after plan gs n)
+    have prepared : Runtime.operands i a s.bank job (ticket enc after plan gs n) s.memory =
+        some (c,[]) := by
+      rw [table,label]
+      exact callback_values slot
+    obtain ⟨data,unit⟩ := reads n inRange
     have out := unit post (HayateRustUllbcStackReturn.result frame)
     have typed : Inputs meaning j c (plan.heap after) (plan.values n) :=
       ⟨(worker_input table label fn).2,data,fun eq => by
@@ -279,7 +365,9 @@ theorem ReadJobs.run (reads : ReadJobs enc meaning i j a s job after plan gs)
     refine ⟨?_,final⟩
     intro m used
     rcases List.mem_cons.mp used with rfl|tail
-    · exact ⟨c,⟨vs,prepared,empty.symm⟩,.definition fn sub⟩
+    · refine ⟨c,⟨[],prepared,?_⟩,.definition fn sub⟩
+      rw [table,label]
+      rfl
     exact later _ tail
 /-- Any enumeration of the same indices reuses the recovered frames
     in the protocol projection. This makes no claim that the raw
@@ -302,18 +390,18 @@ theorem order_indices (gs : Workers (Item α)) (n : Nat) :
   split
   · assumption
   · exact .refl _
-theorem ReadJobs.complete (reads : ReadJobs enc meaning i j a s job after plan gs)
+theorem ReadJobs.complete (reads : ReadJobs enc meaning j a after plan gs)
     (table : i = tablePaths.id) (label : job = callback) (fn : target i job = .body j)
     (h : Each (system.library w id) system.cleanup fuel depth j after plan
       (HayateRustUllbcParallel.select plan schedule) state state')
     (size : plan.items.length = parallelSize a)
-    (start : meaning.state state left) :
+    (slot : s.bank 9 = some (closure a)) (start : meaning.state state left) :
     Callbacks w id (stackCalls system enc meaning w id fuel depth) i a s.bank job
       (HayateRustJobIndex.jobs (workerArgs enc after plan gs) (parallelSize a))
       left s.memory (Direct.replies a) left s.memory [] ∧ meaning.state state' left := by
   have perm := HayateRustUllbcParallel.complete plan schedule
   obtain ⟨each,final⟩ :=
-    reads.run table label fn h (fun _ h => List.mem_range.mp (perm.subset h)) start
+    reads.run table label fn h (fun _ h => List.mem_range.mp (perm.subset h)) slot start
   rw [size] at perm
   have order := order_indices gs (parallelSize a)
   have jobs := each.enumerate (bs := HayateRustJobIndex.selected gs (parallelSize a))
@@ -329,5 +417,13 @@ end Native
 
 #print axioms Native.StackRun.Independent.enumerate
 #print axioms Native.StackRun.order_indices
+
+#print axioms Native.StackRun.layouts
+#print axioms Native.StackRun.worker_site
+#print axioms Native.StackRun.callback_values
+#print axioms Native.StackRun.free_values
+#print axioms Native.StackRun.parallel_values
+#print axioms Native.StackRun.origin_bank
+#print axioms Native.StackRun.current_bank
 end
 end RustMachine
