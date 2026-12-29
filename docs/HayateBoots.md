@@ -1207,9 +1207,19 @@ bodies. The result of a successful batch is the fixed Rust
 `Ok(())` and no callback can write through a mutable argument.
 The environment cannot return a result in place of the batch.
 
+The projected register bank supplies the range and four captured
+arguments. `HayateRustUllbcTableReady.prepared` proves that slots
+five and nine contain these data at operation ten in block four.
+`StackRun.callback_values` and `parallel_values` derive the operands
+and the empty write lists. `parallel_marshal` constructs the packet.
+The platform may propose an order. The evaluator ignores worker
+payloads and uses producer order if the order is missing or invalid.
+`ticket_arguments` identifies the four captures, index, unit output
+and the exact raw image used for each invocation.
+
 This models a linearization. It does not prove that Rayon or an
 arbitrary native thread interleaving refines the model.
-`StackRun.Compatible` still requires the typed worker data.
+`StackRun.ReadJobs` still requires the typed worker data.
 The remaining local rules also cover the invariant at the call.
 
 ### Receiver state during digest computation
@@ -1233,7 +1243,7 @@ successful result tag.
 For the table batch, `StackRun.Carried` tracks the interpretation
 of the incoming receiver until the invocation at block four. The
 result hook in block six is outside this argument. No receiver
-premise is needed in either `ReadJobs` or `Compatible`.
+premise is needed in `ReadJobs`.
 
 ### Local expressions and compiler assertions
 
