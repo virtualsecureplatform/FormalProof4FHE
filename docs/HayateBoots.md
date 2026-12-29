@@ -942,6 +942,30 @@ frame model. They do not prove an address-level alias invariant
 for arbitrary encoders or convert an unvalidated reply trace
 into an accepting run.
 
+### Which proof is in the verifier frame
+
+`HayateRustSource.ProofMemory` derives writers for all 41 proof
+records and enums from the monomorphized declarations. The generated
+functions use the declaration number, variant and ordered fields.
+`HayateRustUllbcWriter` handles vectors, arrays, optional payloads
+and marker fields. The reader also checks the public signatures,
+shared references, result variants and two transparent algebra
+records whose fields Charon hides.
+
+`Native.ProofMemory.writer` instantiates these functions for each
+of the four proof types. A Goldilocks element retains its original
+64-bit word. A sextic retains all six such words and a digest retains
+all 64 bytes. `ProofMemory.faithful` proves injectivity without
+a canonicality requirement. `ProofMemory.initialized` shows that
+the reference in slot four points to exactly one typed proof object.
+
+`ProofMemory.failure_eq` shows that choosing an incorrect proof
+from the initial verifier memory gives exactly the typed failure
+event. `ProofMemory.pq128` and `.any_return` apply to every such
+object under the linked execution assumptions above. This is an
+in-memory result for arbitrary typed proof contents. It does not
+establish a Rust byte parser or a native binary layout.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
