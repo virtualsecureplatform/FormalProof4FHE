@@ -31,11 +31,11 @@ def frame (fmt : Layout α) (s : Surface) (c : Call α) : Image :=
     | .direct16 => Datum.data 6 none (fmt.statement stmt)
     | .batch16 | .nand17 => Datum.array (sequence (fun v => .data 6 none (fmt.statement v)) stmt)
     | .wired17 => Datum.data 16 none
-        [.vector (sequence fmt.encode (stmt.get 0)),.vector (sequence fmt.encode (stmt.get 1)),
-         .vector (sequence fmt.encode (stmt.get 2)),.vector (sequence fmt.encode (stmt.get 3))]
-  image fmt.global fmt.extra (.data 0 none (sequence fmt.encode (c.arg 0)))
-    (.data 4 none (sequence fmt.encode (c.arg 1))) program
-    (.data (proofType s) none (sequence fmt.encode (c.arg 3)))
+        [.vector (sequence fmt.ciphertext (stmt.get 0)),.vector (sequence fmt.gate (stmt.get 1)),
+         .vector (sequence fmt.output (stmt.get 2)),.vector (sequence fmt.ciphertext (stmt.get 3))]
+  image fmt.global fmt.extra (.data 0 none (fmt.bundle (c.arg 0)))
+    (.data 4 none (fmt.verifier (c.arg 1))) program
+    (.data (proofType s) none (fmt.proof (c.arg 3)))
 
 def version : Nat → Option Surface
   | 0 => some .direct16
@@ -81,5 +81,24 @@ theorem read :
 theorem metadata :
     (beginFrame fmt s a (.localSlot 3)).metadata = (pack fmt a).metadata s :=
   (storage startup).2.2
+/-- Dispatch by the extracted method index. The four versions can
+    have different encodings for data below each argument. -/
+def route (formats : Surface → Layout α) (rest : Nat → Call α → Option Image)
+    (i : Nat) (c : Call α) :=
+  match version i with
+  | some s => select (formats s) rest i c
+  | none => rest i c
+
+theorem route_at (formats : Surface → Layout α) (rest : Nat → Call α → Option Image) :
+    route formats rest s.id (child a) =
+      bind (formats s).global (formats s).extra ((pack (formats s) a).verifierArgs s) := by
+  rw [route,tag]
+  exact given rest
+
+theorem route_entry (formats : Surface → Layout α) (rest : Nat → Call α → Option Image) :
+    (route formats rest s.id (child a)).bind (enter s.id (child a)) =
+      some (beginFrame (formats s) s a) := by
+  rw [route,tag]
+  exact entered rest
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcLink

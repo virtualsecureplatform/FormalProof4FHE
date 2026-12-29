@@ -18,17 +18,6 @@ set_option maxRecDepth 24500
 set_option exponentiation.threshold 1024
 
 variable {α : Type} {s : Surface} {a : Call α} {v : Value α}
-/-- Conversion of fields below the public calling convention. Public
-    pointers, discriminants, field order and vector lengths are handled
-    by the adapter. The rest of the object is passed to the child. -/
-structure Layout (α : Type) where
-  encode : Value α → Datum
-  statement : Value α → List Datum
-  global : Nat → Datum
-  extra : Nat → Datum
-
-variable {fmt : Layout α}
-
 def sequence (f : Value α → Datum) : Value α → List Datum
   | .fields xs => xs.map f
   | .bytes bs => bs.map Datum.bits
@@ -38,20 +27,37 @@ theorem length (f : Value α → Datum) (v : Value α) :
     (sequence f v).length = v.len := by
   cases v <;> simp [sequence,Value.len]
 
+/-- Conversion of fields below the public calling convention. Public
+    pointers, discriminants, field order and vector lengths are handled
+    by the adapter. The rest of the object is passed to the child. -/
+structure Layout (α : Type) where
+  encode : Value α → Datum
+  statement : Value α → List Datum
+  global : Nat → Datum
+  extra : Nat → Datum
+  bundle : Value α → List Datum := sequence encode
+  verifier : Value α → List Datum := sequence encode
+  proof : Value α → List Datum := sequence encode
+  ciphertext : Value α → Datum := encode
+  gate : Value α → Datum := encode
+  output : Value α → Datum := encode
+
+variable {fmt : Layout α}
+
 def pack (fmt : Layout α) (a : Call α) : Input :=
   let profile := (a.arg 0).get 0
   let setup := (a.arg 0).get 1
   let stmt := a.arg 1
-  { bundle := sequence fmt.encode profile
-    verifier := sequence fmt.encode (setup.get 0)
+  { bundle := fmt.bundle profile
+    verifier := fmt.verifier (setup.get 0)
     parameters := fmt.encode (setup.get 1)
     direct := fmt.statement stmt
     rows := sequence (fun v => .data 6 none (fmt.statement v)) stmt
-    inputs := sequence fmt.encode (stmt.get 0)
-    gates := sequence fmt.encode (stmt.get 1)
-    outputGates := sequence fmt.encode (stmt.get 2)
-    outputs := sequence fmt.encode (stmt.get 3)
-    proof := sequence fmt.encode (a.arg 2)
+    inputs := sequence fmt.ciphertext (stmt.get 0)
+    gates := sequence fmt.gate (stmt.get 1)
+    outputGates := sequence fmt.output (stmt.get 2)
+    outputs := sequence fmt.ciphertext (stmt.get 3)
+    proof := fmt.proof (a.arg 2)
     global := fmt.global
     extra := fmt.extra }
 theorem count (fmt : Layout α) (s : Surface) (a : Call α) :
