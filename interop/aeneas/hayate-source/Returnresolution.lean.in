@@ -96,18 +96,18 @@ open HayateRustReturnCheck (localResult)
 variable {other : Machine α}
 /-- The installed result computation without an arbitrary machine
     return value. A frame that needs a direct write has no default. -/
-def resolve (svc : Services α) (i : Nat) (a : C α) (t : Locals α) : Option (V α) :=
+def resolve (svc : Services α) (i : Nat) (a : C α) (replies : List (V α)) : Option (V α) :=
   match procedureTable svc i with
-  | some f => f.compute a t.returns
+  | some f => f.compute a replies
   | none =>
-    if roundDriver i then some (currentRound a t.returns.dropLast)
-    else if visiting i then some (visitValue i t.returns)
+    if roundDriver i then some (currentRound a replies.dropLast)
+    else if visiting i then some (visitValue i replies)
     else if returnsUnit i || returnsTranscript i then some (.fields [])
     else none
 
 theorem resolved (machine : Machine α)
     (ok : localResult i = true ∨ visiting i ∨ (procedureTable svc i).isSome = true) :
-    (verifierSource machine svc).compute i a t = resolve svc i a t := by
+    (verifierSource machine svc).compute i a t = resolve svc i a t.returns := by
   simp only [Source.compute,verifierSource,Procedures.build,resolve]
   cases code : procedureTable svc i with
   | some f => rfl
@@ -130,7 +130,7 @@ theorem resolved (machine : Machine α)
 /-- This read has no machine or success filter as an argument. -/
 def value (svc : Services α) (i : Nat) (a : C α) (t : Locals α) :
     List (V α) → Option (V α)
-  | [] => resolve svc i a t
+  | [] => resolve svc i a t.returns
   | x :: _ => some x
 
 theorem Blocks.resolved (machine' : Machine α) (svc : Services α)
