@@ -264,13 +264,24 @@ theorem leaf_rules {u : LeafRun.Witness} (sel : LeafRun.Selected a u) :
       (LeafRun.Boundary meaning h system.cleanup a u)
       (LeafRun.During meaning h system.cleanup a u) :=
   ⟨sel.calls,LeafRun.parallel,LeafRun.external,sel.edges⟩
+/-- Uniform rules for the six digest wrappers. The Rust statement
+    prefix supplies the typed packet for each of their eight sites. -/
+theorem forward_rules {vs₀ : List Datum} {host : Heap}
+    (sel : HayateRustUllbcForwardSites.Selected i)
+    (input : Tables.ForwardInput i a host vs₀) :
+    LocalRules system enc api meaning w id fuel depth i a
+      (ForwardRun.Boundary meaning i a host vs₀) (ForwardRun.During meaning i a host vs₀) :=
+  ⟨ForwardRun.calls sel input,ForwardRun.parallel sel,ForwardRun.external sel,
+    ForwardRun.edges sel input⟩
 /-- Local invariants for the remaining private methods and the public
-    submissions. The dispatchers, group worker and leaf loop are proved above. -/
+    submissions. The dispatchers, group worker, leaf loop and six
+    digest wrappers are covered by the local execution proofs above. -/
 structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) : Prop where
   exports : Exports api meaning
   methods : ∀ {i a left heap state}, ¬ HayateRustUllbcUnitSites.Selected i →
     i ≠ tableWorker.id → i ≠ tableLeaves.id →
+    ¬ HayateRustUllbcForwardSites.Selected i →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
       LocalRules system enc api meaning w id fuel depth i a R mark ∧
@@ -316,7 +327,10 @@ theorem Laws.for_call (law : Laws system enc api meaning)
       LeafRun.recover (system := system) entering exec output
     exact ⟨_,_,leaf_rules chosen,LeafRun.start session fin live,
       fun out stop done => chosen.done out stop done⟩
-  exact law.methods (i := i) sel group₀ leaf₀ entering w id fuel depth
+  by_cases fw : HayateRustUllbcForwardSites.Selected i
+  · obtain ⟨host,vals,input,start⟩ := ForwardRun.recover fw entering
+    exact ⟨_,_,forward_rules fw input,start,fun out stop done => ForwardRun.done fw out stop done⟩
+  exact law.methods (i := i) sel group₀ leaf₀ fw entering w id fuel depth
 theorem Laws.descend (law : Laws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -343,5 +357,7 @@ end Native
 #print axioms Native.StackRun.worker_rules
 
 #print axioms Native.StackRun.leaf_rules
+
+#print axioms Native.StackRun.forward_rules
 end
 end RustMachine
