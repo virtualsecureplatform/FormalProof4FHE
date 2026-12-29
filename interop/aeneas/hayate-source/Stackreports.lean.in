@@ -258,9 +258,9 @@ theorem completed (top : i < count)
       (tracking (platform system enc api) i mark) x₀ s left acc) :
     HayateRustUllbcDriver.Matches ((platform system enc api).library i x₀.raw.number s.returns) x₀.step.receipt := by
   have hit := source_mem point.valid.ran.source
-  apply (HayateRustUllbcLocalLibrary.matches_iff (p := system.helpers)
-    (lib := system.support w id) (fuel := fuel) (depth := depth)
-    (visible := api.library) (seen := s.returns) top hit point.valid.ran.run).mpr
+  apply (HayateRustUllbcLocalLibrary.matches_iff (p := system.localCalls)
+    (lib := system.imports w id) (fuel := fuel) (depth := depth)
+    (visible := HayateRustUllbcWorkerLibrary.report api.library) (seen := s.returns) top hit point.valid.ran.run).mpr
   intro ref label
   rcases point.reached.2 ref label with todo|known
   · exact (HayateRustUllbcPending.done todo).elim
@@ -288,6 +288,7 @@ theorem Inside.report (exports : Exports api meaning)
   rintro r eq
   cases eq
   simp only [platform,HayateRustUllbcLocalLibrary.observer,label,same]
+  rw [HayateRustUllbcWorkerLibrary.private_reply step.selected]
   exact exports step.selected decoded.typed decoded.result step.returned.frame.returned _
 end StackRun
 end Native

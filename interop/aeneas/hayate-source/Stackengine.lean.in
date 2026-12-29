@@ -197,18 +197,26 @@ open HayateRustUllbcSchedule (clear)
 open HayateRustUllbcEvent (Event)
 variable {inv : HayateRustUllbc.Invocation} {req : HayateRustUllbcCall.Request}
     {answer : Reply} {lastHeap changed initHeap : Heap}
-/-- The release executes its own methods. Only imports and drop glue
-    are supplied by the environment. -/
+/-- The release executes its own methods and all four Rayon callbacks.
+    The scheduler proposes an order. Remaining imports cannot invoke
+    the evaluator or supply the answer of a recognized batch. -/
 structure System (G : Type) where
   callback : Nat
   start : G
   cleanup : Dispose
   safe : HayateRustUllbcGuardTail.SafeDrop cleanup
   helpers : HayateRustUllbcLocalLibrary.Local
-  support : World → Block → Imports G
+  orders : HayateRustUllbcParallel.Order G
+  support : World → Block → Handler G
+
+def System.localCalls (system : System G) :=
+  HayateRustUllbcWorkerInputs.producing system.helpers
+
+def System.imports (system : System G) (w : World) (id : Block) : Imports G :=
+  HayateRustUllbcWorkerLibrary.scheduled system.orders (system.support w id)
 
 def System.library (system : System G) (w : World) (id : Block) : Imports G :=
-  HayateRustUllbcLocalLibrary.library system.helpers (system.support w id)
+  HayateRustUllbcWorkerLibrary.libraryFor system.helpers system.orders (system.support w id)
 
 def System.engine (system : System G) : Engine G where
   callback := system.callback

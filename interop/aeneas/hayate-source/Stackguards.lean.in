@@ -215,7 +215,7 @@ theorem future (top : i < count)
   obtain ⟨gas,final,t,ok,good⟩ := valid.later
   exact HayateRustUllbcGuardRun.continuation
     (f := system.helpers.payload) (fuel := fuel) (depth := depth)
-    (lib := HayateRustUllbcLocalLibrary.restrict system.helpers (system.support w id))
+    (lib := HayateRustUllbcLocalLibrary.restrict system.localCalls (system.imports w id))
     system.safe top ok good
 
 theorem raw_poll (top : i < count)
@@ -238,7 +238,7 @@ theorem raw_unwrap (top : i < count)
   rw [HeapRun.commands_eq] at h
   exact HayateRustUllbcGuardEvent.unwrap_slot
     (f := system.helpers.payload) (fuel := fuel) (depth := depth)
-    (lib := HayateRustUllbcLocalLibrary.restrict system.helpers (system.support w id))
+    (lib := HayateRustUllbcLocalLibrary.restrict system.localCalls (system.imports w id))
     top (source_mem spot.valid.ran.source) spot.phase h spot.prior spot.valid.ran.run ev
 theorem Inside.accepted
     (step : Inside system w id fuel depth i j x₀ heap ph oper after req inv

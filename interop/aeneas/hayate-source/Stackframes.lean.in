@@ -233,10 +233,25 @@ def stamp (enc : Encoding α) (ctx : Context α) (heap : Heap)
     | none => a
   | _ => a
 
+def workerArgs (enc : Encoding α) (after : Heap) (plan : HayateRustUllbcWorkerInputs.Plan)
+    (ws : Workers (Item α)) : Workers (Item α) where
+  order := ws.order
+  worker n :=
+    let image := HayateRustUllbcMirror.image (plan.heap after) (plan.values n)
+    { ws.worker n with info := .user (enc.pack image) }
+
+def groups (enc : Encoding α) (api : Platform α) (ctx : Context α)
+    (after : Heap) (req : HayateRustUllbcCall.Request) : Option (Workers (Item α)) := do
+  let (_,c,mode) ← HayateRustUllbcWorkerTargets.resolve req.func
+  let plan ← HayateRustUllbcWorkerInputs.plan after req c mode
+  return workerArgs enc after plan (← api.workers ctx after req)
+
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=
   {api with
     cleanup := system.cleanup
-    library := HayateRustUllbcLocalLibrary.observer system.helpers api.library
+    library := HayateRustUllbcLocalLibrary.observer system.localCalls
+      (HayateRustUllbcWorkerLibrary.report api.library)
+    workers := groups enc api
     layout := load enc (globalImage system.callback)
     marshal := fun ctx heap op => (api.marshal ctx heap op).map (stamp enc ctx heap op)}
 theorem public_start :

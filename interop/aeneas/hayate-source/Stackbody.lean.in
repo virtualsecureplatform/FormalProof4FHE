@@ -207,7 +207,7 @@ open HayateRustUllbcCall (Request)
 open HayateRustUllbc (Invocation)
 open HayateRustUllbcExit (success)
 /-- The non-body hooks, built-in assignments and extraction of a Rust
-    result. Parallel imports also account for the ordered callbacks. -/
+    result. Parallel calls have a separate rule. -/
 structure ExternalRules (api : Platform α) (w : World) (id : Block) (children : BodyCall α)
     (i : Nat) (a : C α) (h : Handler G) (mark : Mark α G) : Prop where
   put : ∀ {x k heap ph d rhs post s left acc},
@@ -233,22 +233,20 @@ structure ExternalRules (api : Platform α) (w : World) (id : Block) (children :
       HayateRustUllbcReport.Reports (x.service h i)
         (api.library i x.raw.number (s.returns ++ [v])) oper after ∧
       mark x (k+1) post (Release.receive i x.raw.number k a s ref v m vs) q (acc ++ vs)
-  poll : ∀ {x k heap ph ref d how worker post s left acc oper after fn},
+  poll : ∀ {x k heap ph ref d how post s left acc oper after fn},
     target i ref = .foreign fn →
-    Spot h api.cleanup i mark x k heap ph (.invoke ref d how worker) post s left acc →
-    HayateRustUllbcEvent.Event (x.service h i) heap post ph (.invoke ref d how worker) oper after →
-    ∃ ans os q m ws v z dest c vs,
-      marshal api (site i a x.raw.number k s) oper after
-        (instructionNeed i x.raw.number k (.invoke ref d how worker)) = some ans ∧
+    Spot h api.cleanup i mark x k heap ph (.invoke ref d how none) post s left acc →
+    HayateRustUllbcEvent.Event (x.service h i) heap post ph (.invoke ref d how none) oper after →
+    ∃ ans v z dest c vs,
+      marshal api (site i a x.raw.number k s) oper after .args = some ans ∧
       let data := (Ullbc.constant ans).source.lower.operands i a x.raw.number k s
-      let next := Release.writeCall i x.raw.number k a s ref d how worker v dest (ws ++ vs) os
-      Batch w id children i a s.bank worker data.callbacks left s.memory os q m ws ∧
-      Apply w id children i a s.bank ref (data.free os) q m v z dest c vs ∧
+      let next := Release.writeCall i x.raw.number k a s ref d how none v dest vs []
+      Apply w id children i a s.bank ref (data.free []) left s.memory v z dest c vs ∧
       Mirrors how (post (.localSlot d)) (voted i x.raw.number k a s.bank v how) ∧
       Compare i ref c (verdict i next d) ∧
       HayateRustUllbcReport.Reports (x.service h i)
-        (api.library i x.raw.number (s.returns ++ (os ++ [v]))) oper after ∧
-      mark x (k+1) post next z (acc ++ (ws ++ vs))
+        (api.library i x.raw.number (s.returns ++ [v])) oper after ∧
+      mark x (k+1) post next z (acc ++ vs)
 
 /-- Local data rules on entry to a private method. These rules see
     the executed frame, including the state on return from that frame.
@@ -277,6 +275,7 @@ structure PrivateRules (system : System G) (enc : Encoding α) (api : Platform �
         (acc ++ writes)
 theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
     (privateRules : PrivateRules system enc api meaning w id fuel depth i a mark)
+    (parallel : ParallelRules system enc api meaning w id fuel depth i a mark)
     (external : ExternalRules (platform system enc api) w id
       (stackCalls system enc meaning w id fuel depth) i a
       (system.engine.handler w id fuel depth) mark) :
@@ -312,10 +311,20 @@ theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
     have spot := forget pos
     cases fn : target i ref with
     | foreign =>
-      obtain ⟨ans,os,q,m,ws,v,z,dest,c,vs,get,batch,call,same,cmp,showed,carry⟩ :=
-        external.poll fn spot ev
-      exact ⟨ans,os,q,m,ws,v,z,dest,c,vs,get,batch,call,
-        poll_accept (raw_poll top spot ev) same,cmp,carry,reported spot (ref := ref) rfl ev showed⟩
+      cases worker with
+      | none =>
+        obtain ⟨ans,v,z,dest,c,vs,get,call,same,cmp,showed,carry⟩ := external.poll fn spot ev
+        exact ⟨ans,[],left,s.memory,[],v,z,dest,c,vs,get,⟨rfl,rfl,rfl,rfl⟩,call,
+          poll_accept (raw_poll top spot ev) same,cmp,carry,reported spot (ref := ref) rfl ev showed⟩
+      | some job =>
+        obtain ⟨req,inv,j,plan,ran⟩ := started top spot ev
+        obtain ⟨ans,c,vs,get,typed,read,carry⟩ := parallel.call spot ran
+        have batch := realized top spot ran get typed
+        obtain ⟨op,place,_⟩ := worker_target top (source_mem spot.valid.ran.source) ran.site
+        refine ⟨ans,resultsFor i a,left,s.memory,[],c.out,left,s.memory,c,_,get,batch,
+          worker_apply op place read,?_,worker_comparison op _,carry,batch_status ran⟩
+        rw [ran.poll]
+        rfl
     | body j =>
       obtain rfl := (polling top spot fn).1
       obtain ⟨req,inv,n,lastHeap,changed,answer,step⟩ := inside top spot rfl fn ev

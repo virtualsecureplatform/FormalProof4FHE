@@ -231,6 +231,7 @@ structure LocalRules (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) (w : World) (id : Block) (fuel depth i : Nat)
     (a : C α) (R : SourceRun.Rel α G) (mark : Mark α G) : Prop where
   methods : PrivateRules system enc api meaning w id fuel depth i a mark
+  parallel : ParallelRules system enc api meaning w id fuel depth i a mark
   other : ExternalRules (platform system enc api) w id
     (stackCalls system enc meaning w id fuel depth) i a
     (system.engine.handler w id fuel depth) mark
@@ -243,7 +244,7 @@ theorem LocalRules.ordinary (top : i < count) (exports : Exports api meaning)
     SourceRun.Rules (platform system enc api) w id (stackCalls system enc meaning w id fuel depth)
       i a (system.engine.handler w id fuel depth) R
       (tracking (platform system enc api) i mark) := by
-  refine ⟨rules.methods.combine top exports rules.other,?_⟩
+  refine ⟨rules.methods.combine top exports rules.parallel rules.other,?_⟩
   constructor
   · intro x s left acc valid reached
     exact ⟨rules.edges.start valid reached,begin_record valid⟩
