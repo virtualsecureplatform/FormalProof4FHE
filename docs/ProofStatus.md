@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Disclosing positions outside one hidden block](GSWOneCircular.md#disclosing-positions-outside-one-hidden-block)
+bounds the mean absolute gap when the test
+is restricted to samples disjoint from a stable record.
+
 [Adaptive pair records and covers by vertices](GSWOneCircular.md#adaptive-pair-records-and-covers-by-vertices)
 allows either size bound to hold outside a
 negligible set of uniform inputs.

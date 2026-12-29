@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Disclosing positions outside one hidden block](#disclosing-positions-outside-one-hidden-block)
+compares stable tests on the event that
+a larger sample of positions avoids the record.
+
 [Adaptive pair records and covers by vertices](#adaptive-pair-records-and-covers-by-vertices)
 counts either pairs or a vertex cover of the
 stable record on each uniform input.
@@ -21498,6 +21502,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Disclosing positions outside one hidden block
+
+[ExposedGroups.reveal](../FormalProof4FHE/LWE/GSWOneCircularExposedGroupsCoordinates.lean)
+allows a larger sample of n positions, m ≤ n ≤ k+1.
+Draw one position in each of n disjoint groups of size
+2(k+1)^4 and shift the responses on all internal pairs
+of the sample, as in GroupOffsets. The test circuit can
+be chosen after revealing any fixed n−m of the sampled
+positions. The contribution of the revealed positions
+on edges to the hidden ones is a sum of individual
+offsets, so the same GroupOffsets bound δ applies.
+
+[Theorem stable](../FormalProof4FHE/LWE/GSWOneCircularExposedGroupsSecurity.lean)
+also treats unmodified views. A test marks vertices B(x)
+by efficient membership circuits. Whenever the full
+sample avoids B at either endpoint of a shift,
+the test and the record must agree at the endpoints.
+For A a uniform n-subset of all N positions, take the
+absolute gap between real and uniform acceptance, with
+both tests also requiring A disjoint from B(x).
+The mean over A of this gap, multiplied by 2^n, is
+at most 4^n δ + 2(2n)^m. The circuit budget includes
+n membership tests, negations and conjunctions.
+
+[The expansion](../FormalProof4FHE/LWE/GSWOneCircularExposedGroupsProducts.lean)
+writes twice each avoidance indicator as one plus a sign.
+A term indexed by at most n−m signs uses only disclosed
+positions. The other terms have complements of size
+below m and can each cost at most two. Permuting the
+layout gives a uniform subset. The bound here concerns
+the restricted event. Removing that restriction requires
+control of how often a sample avoids the record.
 
 ### Adaptive pair records and covers by vertices
 

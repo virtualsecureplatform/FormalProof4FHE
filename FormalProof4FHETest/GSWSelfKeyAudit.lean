@@ -3261,6 +3261,9 @@ import FormalProof4FHE.LWE.GSWOneCircularStableChargeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStableRecordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStablePairsRate
 import FormalProof4FHE.LWE.GSWOneCircularStablePairsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExposedGroupsCoordinates
+import FormalProof4FHE.LWE.GSWOneCircularExposedGroupsProducts
+import FormalProof4FHE.LWE.GSWOneCircularExposedGroupsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23749,6 +23752,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StablePairs.certified
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StablePairs.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StablePairs.size_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.reveal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.raw_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.minus
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.splitCost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.distribute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.signs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.expand_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.sum_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.all_clear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.stable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
