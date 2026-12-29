@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Absolute gaps at fixed secrets and second moments](GSWOneCircular.md#absolute-gaps-at-fixed-secrets-and-second-moments)
+equates table privacy with bounding a second moment
+on the same sampled table.
+
 [One public addition on an independent uniform set](GSWOneCircular.md#one-public-addition-on-an-independent-uniform-set)
 leaves a simultaneous public addition on an
 independent set of secret positions.

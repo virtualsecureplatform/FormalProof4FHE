@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Absolute gaps at fixed secrets and second moments](#absolute-gaps-at-fixed-secrets-and-second-moments)
+proves that ordinary privacy of a tagged table is
+equivalent to a mean absolute gap at fixed secrets.
+
 [One public addition on an independent uniform set](#one-public-addition-on-an-independent-uniform-set)
 uses one fixed positive increment per affected column
 on a set drawn independently of the secret.
@@ -21250,6 +21254,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Absolute gaps at fixed secrets and second moments
+
+[TableMoment.private_iff](../FormalProof4FHE/LWE/GSWOneCircularTableMomentSecurity.lean)
+deals with arbitrary response corrections Z on the small
+table. For each circuit F the two quantities are
+
+* the absolute difference between its acceptance in the
+  marginal table game and its acceptance under uniform input,
+* the average over s of the absolute difference between
+  acceptance given s and acceptance under uniform input.
+
+Their negligibility for all polynomial circuits is equivalent.
+F is still independent of s. The second comparison may
+absorb an arbitrary sign depending on s.
+
+[TableMoment.small](../FormalProof4FHE/LWE/GSWOneCircularTableMomentSecond.lean)
+is the finite estimate at any width W, dimension d and
+number of columns. For each public subset x choose a circuit
+Fₓ of the same size bound. On a single sampled table Y
+take the Walsh coefficient at s of x ↦ Pr[Fₓ(Y)]−1/2.
+Its mean square over s and Y given s is at most
+1/(4·2ᵈ) + 4Wδ. Here δ is the marginal table distance
+for circuits large enough to combine two tests and use the
+parity reduction. Expanding the square uses two evaluations
+on the same Y, then the parity of the symmetric difference
+of the subsets. This allows unrelated circuits for distinct
+x. The ideal term follows from Parseval.
+
+Theorem shifted also bounds the square of the mean absolute
+gap for any public response shift, with a factor (2W)².
+Theorem robust_iff gives an equivalent uniform second moment
+criterion for the small table. The ordinary table satisfies
+it under OuterLWE.Secure FreeSet.index FreeSet.aux.
+The quadratic correction still needs a proof.
 
 ### One public addition on an independent uniform set
 

@@ -3133,6 +3133,8 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderCost
 import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPositiveSetCount
 import FormalProof4FHE.LWE.GSWOneCircularPositiveSetSecurity
+import FormalProof4FHE.LWE.GSWOneCircularTableMomentSecond
+import FormalProof4FHE.LWE.GSWOneCircularTableMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22300,6 +22302,44 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.small_error
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PositiveSet.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.parity_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.grow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.pair_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.term_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.expansion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.perfect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.probed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.expectation_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.abs_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.mean_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.shift_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.mean_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.factor_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.scale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.tiny
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.small_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.root
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.robust
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.forget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.robust_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TableMoment.triangle
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
