@@ -294,7 +294,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustBlockDepth",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcInventory",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcEval",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTypes"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTypes",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcExamples"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

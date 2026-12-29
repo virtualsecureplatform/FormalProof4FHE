@@ -72,8 +72,10 @@ def borrow (mem : Heap) (src : Place) (metadata : Operand) : Option (Datum × He
   match v with
   | .tuple [] => some (.pointer addr none,after)
   | .bits n =>
-    let target := match addr with | .slice base _ => base | _ => addr
-    some (.pointer target (some n),after)
+    match addr with
+    | .slice base old =>
+      if n ≤ old then some (.pointer base (some n),after) else none
+    | _ => some (.pointer addr (some n),after)
   | _ => none
 
 def evaluate (mem : Heap) : Value → Option (Datum × Heap)
