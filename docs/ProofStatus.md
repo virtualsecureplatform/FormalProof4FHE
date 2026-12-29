@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A joint circuit for the entire exact scalar](GSWOneCircular.md#a-joint-circuit-for-the-entire-exact-scalar)
+bounds the extra-sample gap and the full joint gap in
+terms of the earlier table moment at a larger budget.
+
 [One short combination of the full tagged table](GSWOneCircular.md#one-short-combination-of-the-full-tagged-table)
 bounds the high-digit comparison for the extra response
 using one projected tag sum at a time.

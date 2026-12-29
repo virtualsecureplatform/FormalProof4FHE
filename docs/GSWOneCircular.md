@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A joint circuit for the entire exact scalar](#a-joint-circuit-for-the-entire-exact-scalar)
+combines the high and low digit estimates for the exact
+response and accounts for each gate in the reduction.
+
 [One short combination of the full tagged table](#one-short-combination-of-the-full-tagged-table)
 extracts a new mask from the complete table and pays
 for just one projected tag in the high-digit comparison.
@@ -21314,6 +21318,30 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A joint circuit for the entire exact scalar
+
+[ExtraCircuit.bound](../FormalProof4FHE/LWE/GSWOneCircularExtraCircuitSecurity.lean)
+compares the exact additional response with an independent
+scalar beside the same table. The mean absolute conditional
+gap is bounded using TableMoment.second for the original
+tagged table at the explicitly increased gate budget cost.
+With a joint circuit of size a, the simulated tests before
+the moment reduction use at most
+
+    (n+1) · FirstMask.price d n w + a
+
+gates. Pinning an additional challenge to constants uses
+no extra gates. The low-digit comparison applies to these
+pinned tests. The high-digit comparison uses the full
+weighted sum circuit.
+
+Theorem entire compares with a fully uniform table and
+independent uniform mask and scalar. The second input to
+the joint test is the single sample embedded at c with
+all other entries zero in both games. The observer has
+arbitrary joint access to both inputs. The required moment
+bound on quadratic tables remains open.
 
 ### One short combination of the full tagged table
 
