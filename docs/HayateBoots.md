@@ -775,6 +775,32 @@ every fixed deterministic computer. Identifying its layouts,
 arguments and external effects with a Rust process is a separate
 obligation.
 
+### Frame memory and scalar sources
+
+`HayateRustUllbcInventory.covers` locates the typed computation at
+each of the 966 live scalar inputs. Kernel evaluation finds 309
+assignments, 263 calls to built-in operations and 394 further calls.
+The built-ins are vector and slice length, vector emptiness, option
+discriminant tests, saturating subtraction and powers of two. The
+other calls require a result from their implementation.
+
+`HayateRustUllbcHeap` represents slots, globals, allocations, variants,
+references, metadata and indexed elements. `HayateRustUllbcStore.load_store`
+proves the effect of a write at its resolved address, including an
+alias of that address. `HayateRustUllbcMove.moved` proves that reading
+a moved place at that address fails until it is initialized again.
+An invalid projection or a missing value can stop execution.
+
+`HayateRustUllbcTypes.verified` checks the operand widths and metadata
+forms for the evaluator over all 17,577 assignments. The reader
+also checks array lengths and mutability at slice coercions, box
+pointer casts and a duplicate declaration used in a constant.
+`HayateRustUllbcSchedule.complete` groups storage deaths at the next
+instruction or the end of a block and proves equality to evaluating
+the original list in order. These are properties of the frame model.
+They do not establish Rust alias safety or the behavior of external
+calls.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
