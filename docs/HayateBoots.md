@@ -1163,9 +1163,9 @@ agreement on the invocation and heap reached by the instruction.
 The remaining hypothesis is `StackRun.Laws`. It covers typed
 arguments and results, receiver state, local updates and agreement
 of projected tags with heap values. It also covers the private
-conversion, external calls and typed callback data. These contracts
-still require implementation proofs before the bound can be applied
-to every release run.
+conversion and external calls. These contracts still require
+implementation proofs before the bound can be applied to every
+release run.
 
 ### What a successful parallel call establishes
 
@@ -1217,10 +1217,23 @@ payloads and uses producer order if the order is missing or invalid.
 `ticket_arguments` identifies the four captures, index, unit output
 and the exact raw image used for each invocation.
 
+The raw execution theorem `HayateRustUllbcTableFrames.callbacks`
+identifies a single environment for every group. At each call the
+closure in slot nine reborrows the table reference and the slice
+with its original length. It also holds references to parameter
+slots three and four. The four parameters and the caller's outer
+heap are unchanged through the moves.
+
+`StackRun.WorkerInput` is the calling convention for this closure.
+`worker_data` proves `ReadJobs` from the original typed inputs,
+the Rust closure and the ticket. The Rust result must be `Ok(())`
+and the projected return is unit. The rule for `try_for_each`
+only asks for preservation of the caller's invariant after the
+computed local update. The general private method rules must
+still be proved for methods entered with this convention.
+
 This models a linearization. It does not prove that Rayon or an
 arbitrary native thread interleaving refines the model.
-`StackRun.ReadJobs` still requires the typed worker data.
-The remaining local rules also cover the invariant at the call.
 
 ### Receiver state during digest computation
 
