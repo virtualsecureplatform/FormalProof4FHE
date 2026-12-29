@@ -230,6 +230,8 @@ structure ExternalRules (api : Platform α) (w : World) (id : Block) (children :
       Apply w id children i a s.bank ref
         (((Ullbc.constant ans).source.lower.operands i a x.raw.number k s).free [])
         left s.memory v q m c vs ∧
+      HayateRustUllbcReport.Reports (x.service h i)
+        (api.library i x.raw.number (s.returns ++ [v])) oper after ∧
       mark x (k+1) post (Release.receive i x.raw.number k a s ref v m vs) q (acc ++ vs)
   poll : ∀ {x k heap ph ref d how worker post s left acc oper after fn},
     target i ref = .foreign fn →
@@ -244,6 +246,8 @@ structure ExternalRules (api : Platform α) (w : World) (id : Block) (children :
       Apply w id children i a s.bank ref (data.free os) q m v z dest c vs ∧
       Mirrors how (post (.localSlot d)) (voted i x.raw.number k a s.bank v how) ∧
       Compare i ref c (verdict i next d) ∧
+      HayateRustUllbcReport.Reports (x.service h i)
+        (api.library i x.raw.number (s.returns ++ (os ++ [v]))) oper after ∧
       mark x (k+1) post next z (acc ++ (ws ++ vs))
 
 /-- Local data rules on entry to a private method. These rules see
@@ -271,38 +275,47 @@ structure PrivateRules (system : System G) (enc : Encoding α) (api : Platform �
       mark x (k+1) post
         (Release.writeCall i x.raw.number k a s ref d how none v s.memory writes []) q
         (acc ++ writes)
-theorem PrivateRules.combine (top : i < count)
+theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
     (privateRules : PrivateRules system enc api meaning w id fuel depth i a mark)
     (external : ExternalRules (platform system enc api) w id
       (stackCalls system enc meaning w id fuel depth) i a
       (system.engine.handler w id fuel depth) mark) :
     BodyRules (platform system enc api) w id
       (stackCalls system enc meaning w id fuel depth) i a
-      (system.engine.handler w id fuel depth) mark where
-  put := external.put
+      (system.engine.handler w id fuel depth) (tracking (platform system enc api) i mark) where
+  put := by
+    intro x k heap ph d rhs post s left acc pos
+    obtain ⟨n,got,carry⟩ := external.put (forget pos)
+    refine ⟨n,got,carry,advance_record pos rfl ?_⟩
+    exact List.append_nil _
   unwrap := by
-    intro x k heap ph d post s left acc oper after spot ev
+    intro x k heap ph d post s left acc oper after pos ev
+    have spot := forget pos
     obtain ⟨read,carry⟩ := external.unwrap spot ev
-    exact ⟨unwrap_verdict (raw_unwrap top spot ev).1 read,carry⟩
+    exact ⟨unwrap_verdict (raw_unwrap top spot ev).1 read,carry,advance_record pos rfl (List.append_nil _)⟩
   visit := by
-    intro x k heap ph ref post s left acc oper after spot ev
+    intro x k heap ph ref post s left acc oper after pos ev
+    have spot := forget pos
     cases fn : target i ref with
-    | foreign => exact external.visit fn spot ev
+    | foreign =>
+      obtain ⟨ans,v,q,m,c,vs,get,call,showed,carry⟩ := external.visit fn spot ev
+      exact ⟨ans,v,q,m,c,vs,get,call,carry,reported spot (ref := ref) rfl ev showed⟩
     | body j =>
       obtain ⟨req,inv,n,lastHeap,changed,answer,step⟩ := inside top spot rfl fn ev
       obtain ⟨ans,c,vs,v,q,dec,carry⟩ := privateRules.visit spot fn step
       have off := visit_unchecked top spot fn
       have apply₀ := step.apply fn (input_slot top spot rfl) dec.marshal dec.operands dec.typed
         dec.before (fun h => by rw [off] at h; contradiction) dec.result dec.afterState
-      exact ⟨ans,v,q,s.memory,c,_,dec.marshal,apply₀,carry⟩
+      exact ⟨ans,v,q,s.memory,c,_,dec.marshal,apply₀,carry,step.report exports dec rfl⟩
   poll := by
-    intro x k heap ph ref d how worker post s left acc oper after spot ev
+    intro x k heap ph ref d how worker post s left acc oper after pos ev
+    have spot := forget pos
     cases fn : target i ref with
     | foreign =>
-      obtain ⟨ans,os,q,m,ws,v,z,dest,c,vs,get,batch,call,same,cmp,carry⟩ :=
+      obtain ⟨ans,os,q,m,ws,v,z,dest,c,vs,get,batch,call,same,cmp,showed,carry⟩ :=
         external.poll fn spot ev
       exact ⟨ans,os,q,m,ws,v,z,dest,c,vs,get,batch,call,
-        poll_accept (raw_poll top spot ev) same,cmp,carry⟩
+        poll_accept (raw_poll top spot ev) same,cmp,carry,reported spot (ref := ref) rfl ev showed⟩
     | body j =>
       obtain rfl := (polling top spot fn).1
       obtain ⟨req,inv,n,lastHeap,changed,answer,step⟩ := inside top spot rfl fn ev
@@ -311,7 +324,7 @@ theorem PrivateRules.combine (top : i < count)
       have apply₀ := step.apply fn (input_slot top spot rfl) dec.marshal dec.operands dec.typed
         dec.before ok dec.result dec.afterState
       exact ⟨ans,[],left,s.memory,[],v,q,s.memory,c,_,dec.marshal,
-        ⟨rfl,rfl,rfl,rfl⟩,apply₀,auth,comparison fn _ _,carry⟩
+        ⟨rfl,rfl,rfl,rfl⟩,apply₀,auth,comparison fn _ _,carry,step.report exports dec rfl⟩
 end StackRun
 end Native
 

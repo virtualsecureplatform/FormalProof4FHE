@@ -236,6 +236,7 @@ def stamp (enc : Encoding α) (ctx : Context α) (heap : Heap)
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=
   {api with
     cleanup := system.cleanup
+    library := HayateRustUllbcLocalLibrary.observer system.helpers api.library
     layout := load enc (globalImage system.callback)
     marshal := fun ctx heap op => (api.marshal ctx heap op).map (stamp enc ctx heap op)}
 theorem public_start :

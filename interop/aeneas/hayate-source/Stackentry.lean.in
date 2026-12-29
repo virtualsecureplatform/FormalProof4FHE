@@ -231,7 +231,7 @@ theorem Laws.recover (law : Laws system enc api meaning)
       ∀ q ∈ records, Holds (globalImage system.callback) q.segment := by
   obtain ⟨R,mark,localRules,start⟩ := law.root init object range fuel depth
   have top : object.surface.id < count := by cases object.surface <;> decide +kernel
-  have rules := (localRules.ordinary top).lift law.descend
+  have rules := (localRules.ordinary top law.exports).lift law.descend
   have good : Good object.surface.id none post := by intro _ _; rw [returned]; rfl
   obtain ⟨last,ws,right,xs,records,len,got,verified,_⟩ := SourceRun.recovered top (rules.block top)
     ⟨start,fuel,post,state',ran,good⟩ ran good

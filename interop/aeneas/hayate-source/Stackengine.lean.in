@@ -204,11 +204,11 @@ structure System (G : Type) where
   start : G
   cleanup : Dispose
   safe : HayateRustUllbcGuardTail.SafeDrop cleanup
-  payload : World → Block → HayateRustUllbcResult.Payload
+  helpers : HayateRustUllbcLocalLibrary.Local
   support : World → Block → Imports G
 
 def System.library (system : System G) (w : World) (id : Block) : Imports G :=
-  HayateRustUllbcResult.imports (system.payload w id) (system.support w id)
+  HayateRustUllbcLocalLibrary.library system.helpers (system.support w id)
 
 def System.engine (system : System G) : Engine G where
   callback := system.callback
