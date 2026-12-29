@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Matching conditional averages by affine shifts](GSWOneCircular.md#matching-conditional-averages-by-affine-shifts)
+charges the ratio of two sets of shifts when matching
+conditional averages over all masks.
+
 [Conditioning on the entire LWE error tape](GSWOneCircular.md#conditioning-on-the-entire-lwe-error-tape)
 conditions on the full error tape as well as the secret in
 ordinary auxiliary LWE and proves the corresponding equivalence for tags.

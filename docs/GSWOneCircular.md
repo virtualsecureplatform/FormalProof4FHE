@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Matching conditional averages by affine shifts](#matching-conditional-averages-by-affine-shifts)
+allows a separate matching with affine shifts at each
+secret and error tape, with cost given by a cardinality ratio.
+
 [Conditioning on the entire LWE error tape](#conditioning-on-the-entire-lwe-error-tape)
 bounds average absolute gaps with the whole error tape and
 secret fixed before sampling the masks.
@@ -21350,6 +21354,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Matching conditional averages by affine shifts
+
+[TapeAffine.secure](../FormalProof4FHE/LWE/GSWOneCircularTapeAffineSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Let the
+desired phase depend on the secret s, error tape f and a
+uniform index i in a finite nonempty set I. Choose a list
+of fixed affine phases v − sᵀB indexed by a set L. For each
+s,f require an injection of I into L such that replacing the
+desired phase by f plus the matched phase gives the same
+acceptance averaged over the fresh masks. This matching may
+use the observer. It need not preserve acceptance on each
+individual mask.
+
+Theorem count bounds the mean absolute gap from uniform by
+the tape estimate times an upper bound on |L|/|I|. A
+polynomial ratio suffices even if both sets are very large.
+Each fixed affine phase uses one ordinary table translation.
+Theorem stored specializes to a single desired index with
+the true products. Constructing a matching for every compiled
+observer at that index remains open.
 
 ### Conditioning on the entire LWE error tape
 

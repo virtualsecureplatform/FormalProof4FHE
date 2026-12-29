@@ -3181,6 +3181,7 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSumsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShiftCoverList
 import FormalProof4FHE.LWE.GSWOneCircularShiftCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTapePrivacySecurity
+import FormalProof4FHE.LWE.GSWOneCircularTapeAffineSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22894,6 +22895,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.triangle_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.list
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TapePrivacy.choices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapeAffine.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapeAffine.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapeAffine.sum_exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapeAffine.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapeAffine.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapeAffine.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TapeAffine.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
