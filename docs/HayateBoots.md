@@ -395,10 +395,18 @@ commitments and the plain singleton that returns the original root.
 flattened blocks to their digests and follows the resulting vector
 into the Merkle check with the selected root and path.
 
+The two WHIR sumchecks use an ordinary queue of writes and scalar
+replies. `Native.quadratic_bytes` and `Native.sparse_bytes` match their
+polynomial messages to the serializers. `Native.TrailSpan.draw` recovers
+both XOF requests of a challenge. `Native.Source.whir_rounds` and
+`Native.Source.evaluation_point` prove the final transcript, returned
+point and terminal sum. The latter threads the mutable sum through
+the extracted BatchFold loop.
+
 The definition `Native.outstanding` in `Sourcecoverage.lean.in`
-lists the remaining equations. They cover sumcheck rounds
-(`quadratic`), the evaluation point (`evaluation`), product-tree checks
-(`top`, `levels`) and packed zero checks (`checks`, `zero`). The proof of `source_coverage`
+lists the remaining equations for product-tree checks
+(`top`, `levels`) and packed zero checks (`checks`, `zero`).
+The proof of `source_coverage`
 checks the case split against the full list of requirements. The
 source model still abstracts erased operands and local arithmetic
 through `Machine` and `Services`, and uses a linearization of Rayon
