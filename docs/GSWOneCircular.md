@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Testing signed changes on disjoint short bit patterns](#testing-signed-changes-on-disjoint-short-bit-patterns)
+uses the signed shift estimate on disjoint
+conditions involving logarithmically many bits.
+
 [One missing dimension in the full subset matrix](#one-missing-dimension-in-the-full-subset-matrix)
 shows perfect agreement when the full subset
 matrix has even one missing dimension.
@@ -21742,6 +21746,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Testing signed changes on disjoint short bit patterns
+
+[DisjointHits.secure](../FormalProof4FHE/LWE/GSWOneCircularDisjointHitsSecurity.lean)
+uses the same ordinary binary LWE premise as
+SparseSigns. Put K = k+1 and L = floor(log₂ K).
+An arbitrary permutation of the binary words may
+be used to label the secret. For each previously used
+set U of at most K² L coordinates find a family T
+meeting SparseSigns.Room with one label.
+At every support in T choose at most L positions
+outside U. Only when those new bits are all one
+require the original absolute conditional gap from
+uniform to be at most the gap after the signed
+change plus ε. The signs may depend on the entire
+secret and the support.
+
+[DisjointHits.recode](../FormalProof4FHE/LWE/GSWOneCircularDisjointHitsCover.lean)
+proves the coverage estimate. A new condition
+holds on at least 1/K of the remaining words,
+independently of earlier conditions. After K²
+choices the uncovered probability is at most
+2^(−K). The sum of the contributions on the
+chosen conditions costs at most K²(δ+ε) where
+δ is the common sparse comparison bound. These
+choices are in the proof and are hidden from the
+observer. A supply of admissible conditions is
+still required.
 
 ### One missing dimension in the full subset matrix
 

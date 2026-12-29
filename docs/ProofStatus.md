@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Testing signed changes on disjoint short bit patterns](GSWOneCircular.md#testing-signed-changes-on-disjoint-short-bit-patterns)
+applies binary LWE to comparisons needed only
+when a short pattern of the secret holds.
+
 [One missing dimension in the full subset matrix](GSWOneCircular.md#one-missing-dimension-in-the-full-subset-matrix)
 handles exact rank deficiency and a single
 approximate relation for the full stored observer.

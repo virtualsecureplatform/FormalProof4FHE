@@ -3385,6 +3385,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredShuffleChange
 import FormalProof4FHE.LWE.GSWOneCircularStoredShuffleIdentity
 import FormalProof4FHE.LWE.GSWOneCircularStoredRankFinite
 import FormalProof4FHE.LWE.GSWOneCircularStoredRankSecurity
+import FormalProof4FHE.LWE.GSWOneCircularDisjointHitsCover
+import FormalProof4FHE.LWE.GSWOneCircularDisjointHitsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24887,6 +24889,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.direction
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.exact_rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredRank.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.split_hit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.probability
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.remains
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.between
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.accounting
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.amplify
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.recode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.advantage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.locate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DisjointHits.exact_fit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
