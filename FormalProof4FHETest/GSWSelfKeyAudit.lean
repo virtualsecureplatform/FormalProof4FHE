@@ -3190,6 +3190,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStoredBoxSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredBoxTransport
 import FormalProof4FHE.LWE.GSWOneCircularSparseSignsProjection
 import FormalProof4FHE.LWE.GSWOneCircularSparseSignsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBodyLabelsEnergy
+import FormalProof4FHE.LWE.GSWOneCircularBodyLabelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22989,6 +22991,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSigns.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSigns.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseSigns.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.packed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.local_fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.per_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.blank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.reserve_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.loose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.summary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.identified
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.finite_few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.subpoly
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.fits_eventually
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.few
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.disclosed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.almost_all
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

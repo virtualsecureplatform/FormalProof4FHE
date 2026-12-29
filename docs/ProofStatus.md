@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Selecting mask tests with nearly n bits of response information](GSWOneCircular.md#selecting-mask-tests-with-nearly-n-bits-of-response-information)
+allows labels of up to the block size minus a polylogarithmic
+reserve in the response-conditioned comparison.
+
 [Independent signed shifts with the flipped key revealed](GSWOneCircular.md#independent-signed-shifts-with-the-flipped-key-revealed)
 reduces the ordinary game to the signed mean change for
 a public positive shift on an independently sampled set.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Selecting mask tests with nearly n bits of response information](#selecting-mask-tests-with-nearly-n-bits-of-response-information)
+proves security of the genuine game for arbitrary response
+summaries leaving a polylogarithmic reserve, with all masks visible.
+
 [Independent signed shifts with the flipped key revealed](#independent-signed-shifts-with-the-flipped-key-revealed)
 allows arbitrary signs on a uniformly selected small set,
 even with the flipped key and an extra label available to the test.
@@ -21374,6 +21378,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Selecting mask tests with nearly n bits of response information
+
+[BodyLabels.almost_all](../FormalProof4FHE/LWE/GSWOneCircularBodyLabelsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Let n be
+the full dimension, L = floor(log₂(k+1)), R = floor(log₂ L),
+d = FreeSet.aux k and w the auxiliary width. Set
+
+    u = (5L+7)d + 2w ≤ 104 L² R²
+
+eventually. At each base response vector b, consider the
+mask tests at b + Q(s), where Q is the actual stored
+signal. Subtract the mean of each test on uniform masks.
+It suffices that a label of n − u bits identify these
+centered functions. The label may change with b.
+An arbitrary summary of all responses of that length
+also suffices. Proposition OnMasks requires only that
+each centered mask test admit a representation by a
+polynomial circuit with fixed responses. A polynomial
+observer of the entire stored key satisfies OnMasks.
+
+Theorem few uses a block T with h positions. The response
+varying in the preceding condition now changes only at
+off-diagonal internal pairs in the top w levels, by the
+actual product signal there. Each label can be interpreted
+with the exterior secret fixed. For h ≥ u the bound allows
+2^(h−u) labels. All masks, public rows and unaffected
+responses can still be used in full. Theorem disclosed
+also allows a summary of up to floor(h/2) − u bits
+alongside the existing NativeTag projection of a block
+of size h, whenever this allowance is nonnegative.
+
+[BodyLabels.energy](../FormalProof4FHE/LWE/GSWOneCircularBodyLabelsEnergy.lean)
+counts the projected overlaps on the positions left by
+each label. Theorem per_body uses the fixed-response
+test that adjusts one mask row, keeping the label in
+the ordinary LWE comparison. The overlap cost is paid
+in the number of available labels. The LWE advantage
+does not acquire an exponential multiplier. There is
+no proof that arbitrary polynomial observers have the
+required reduction in their number of mask tests.
 
 ### Independent signed shifts with the flipped key revealed
 
