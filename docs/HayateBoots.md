@@ -792,6 +792,13 @@ alias of that address. `HayateRustUllbcMove.moved` proves that reading
 a moved place at that address fails until it is initialized again.
 An invalid projection or a missing value can stop execution.
 
+Slice writes replace exactly the selected prefix and keep the backing
+array or vector's remaining elements. `HayateRustUllbcSliceSync.synchronized`
+handles overlapping addresses. Suppose a reference heap agrees with a
+write at its target and has the same successful read at a second address
+as the original heap. After the write the second read still agrees.
+This also covers nested field and element paths through a slice.
+
 `HayateRustUllbcTypes.verified` checks the operand widths and metadata
 forms for the evaluator over all 17,577 assignments. The reader
 also checks array lengths and mutability at slice coercions, box
@@ -1115,6 +1122,17 @@ step given the typed values, receiver relation and checked result.
 `StackRun.pq128` and `StackRun.any_return` use the same input identities
 and request limits as the ordinary evaluator above.
 
+### Vector operations on the stack
+
+`HayateRustUllbcVectorSites.verified` checks 1,114 calls on owned vectors,
+including 714 shared dereferences and 200 shared or mutable element
+index operations. `StackRun.vector_reply` uses the actual argument values
+after moves. A slice borrow carries the length of the current vector.
+An element reference designates a present element at the given index.
+`push` and `clear` update the owner through the first argument. The
+model records contents and 64-bit lengths. It abstracts over capacity
+and allocation failure on normal returns. Range indexing is separate.
+
 ### How a successful return constrains a call
 
 `StackRun.System` handles 987 calls to the Rust `Result` operations.
@@ -1140,9 +1158,12 @@ glue makes no further writes.
 `StackRun.raw_poll` proves the required value in the Rust heap for
 401 Result calls, 50 Boolean calls and seven local comparisons.
 `raw_unwrap` identifies the successful payload. `Inside.verified`
-derives the private poll and the child return condition. The shared
-value interpretation must identify the Merkle verifier's Boolean
-with the Rust value in its return slot.
+derives the private poll and the child return condition.
+At the 14 private calls to `check_multi`, `Inside.merkle` derives
+the true Boolean reply from the returning continuation and slot zero.
+It also proves that the child leaves caller memory and receiver state
+unchanged. This determines the reply. The computation of the Merkle
+path still needs a proof of the local rules for its body.
 
 ### How the block reply is recovered
 
@@ -1157,9 +1178,10 @@ is possible on exit.
 
 For a private call `StackRun.Exports` specifies the conversion from
 a typed result to the Rust value and writes at the mutable arguments.
-Three table routines are exempt. `HayateRustUllbcUnitFrames.exported`
-proves the exact reply of those methods and `StackRun.observeReply`
-reconstructs it.
+Four methods have fixed conversions. `HayateRustUllbcUnitFrames.exported`
+proves the exact reply of the three table routines returning unit.
+`HayateRustUllbcPathResult.replay` covers `check_multi`.
+`StackRun.observeReply` reconstructs those replies.
 For other monitored calls `HayateRustUllbcReport.Reports` only requires
 agreement on the invocation and heap reached by the instruction.
 
@@ -1256,12 +1278,20 @@ arbitrary native thread interleaving refines the model.
 
 ### Receiver state during digest computation
 
-`StackRun.System` separates the SHAKE service from other imports.
-Creation, update and reset see the world, block, request and heap.
-An update can write to the hasher through the request. The service
-has no access to the transcript receiver. Proving that these calls
-operate on the correct buffers and return the correct bytes remains
-part of the external call rules.
+Across the entire verifier, `HayateRustUllbcHashSites.verified` checks
+62 calls on SHAKE256 and three on BLAKE3. The three BLAKE3 calls occur
+in the alternate profile branch. The extractor checks the instantiated
+receiver types, input slice and 64-byte result.
+
+`StackRun.hash_reply` fixes the stack implementation. The private
+hasher state models the bytes absorbed since creation or reset.
+`HayateRustUllbcHashCall.absorbed` identifies the loaded byte slice
+and the append through the mutable reference. `.output` identifies
+the digest written to the destination and the cleared owner.
+`StackRun.shake_reset` uses the same indexed oracle as the Aeneas
+SHAKE wrapper. BLAKE3 uses a separate function. The proof assumes
+these byte functions. It does not verify the primitive implementations
+or establish that every caller assembles the intended protocol input.
 
 `HayateRustUllbcDigestSites.verified` checks the 47 digest routines,
 including all four workers. It checks that private calls and worker
