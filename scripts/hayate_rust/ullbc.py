@@ -7,7 +7,7 @@ the site labels separately. Region arguments and spans are omitted.
 
 import json
 
-from . import mir
+from . import effects, mir
 from .foreign import type_key
 from .project import local, path, reachable, require
 
@@ -497,4 +497,59 @@ def implementations(c, modules, instances, calls):
         *(f"  | {','.join(map(nat, key))} => some {nat(dest)}"
           for key, dest in sorted(rows.items())),
         "  | _,_,_,_ => none",
+    ])
+
+
+def worker_signature(c, sig, worker):
+    """Classify the two callback payloads. A moved closure becomes &self."""
+    require(len(sig["inputs"]) == 2 and len(worker["inputs"]) == 2, "worker arguments")
+    iterator, closure = sig["inputs"]
+    this, arg = worker["inputs"]
+    ref = c.resolve(this).get("Ref")
+    require(ref and ref[2] == "Shared" and type_key(c, ref[1]) == type_key(c, closure),
+            "worker receiver")
+    require(type_key(c, sig["output"]) == type_key(c, worker["output"]), "worker result")
+    pair = c.resolve(arg).get("Adt", {})
+    require(pair.get("id") == "Tuple" and len(pair["generics"]["types"]) == 1,
+            "worker argument tuple")
+    x = c.resolve(pair["generics"]["types"][0])
+    word = {"Literal": {"UInt": "Usize"}}
+    if c.ty_name(iterator) == "rayon::range::Iter":
+        require(x == word, "range worker index")
+        return False
+    require(c.ty_name(iterator) == "rayon::iter::enumerate::Enumerate", "worker iterator")
+    item = x.get("Adt", {})
+    require(item.get("id") == "Tuple" and len(item["generics"]["types"]) == 2,
+            "worker enumerated item")
+    index, element = item["generics"]["types"]
+    ref = c.resolve(element).get("Ref")
+    require(c.resolve(index) == word and ref and ref[2] == "Shared", "worker element")
+    return True
+
+
+def workers(c, modules, instances, calls):
+    """Resolve each Rayon declaration to its monomorphized Fn::call body."""
+    rows = {}
+    private = {d["def_id"] for d in instances.values()}
+    for group in modules.values():
+        for f, *_ in group:
+            for j, dest in calls[f.key].items():
+                if dest is None or path(c.functions[dest]) != effects.PARALLEL:
+                    continue
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                sig = c.functions[dest]["signature"]
+                require(len(inv["args"]) == 2 and all("Move" in arg for arg in inv["args"]) and
+                        [type_key(c, arg["Move"]["ty"]) for arg in inv["args"]] ==
+                        [type_key(c, t) for t in sig["inputs"]], f.key, j, "worker moves")
+                fn = effects.parallel(c, instances[f.key], dest)
+                require(fn in private, f.key, j, "missing worker")
+                enumerated = worker_signature(c, sig, c.functions[fn]["signature"])
+                row = fn, effects.adt(c, sig["inputs"][1]), enumerated
+                require(rows.setdefault(dest, row) == row, f.key, j, "worker mismatch")
+    return module([], [
+        "-- Fn::call declaration, closure type, and whether the item includes a shared reference.",
+        "def workerImplementation : Nat → Option (Nat × Nat × Bool)",
+        *(f"  | {nat(d)} => some ({nat(fn)},{nat(cl)},{flag(enum)})"
+          for d, (fn, cl, enum) in sorted(rows.items())),
+        "  | _ => none",
     ])

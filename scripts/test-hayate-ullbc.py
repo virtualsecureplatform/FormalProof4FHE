@@ -20,6 +20,47 @@ def projection(p):
     return {"kind": {"Projection": [slot(1), p]}, "ty": {"Deduplicated": 25}}
 
 
+class WorkerSignature(unittest.TestCase):
+    def setUp(self):
+        self.word = {"Literal": {"UInt": "Usize"}}
+        self.closure = {"Adt": {"id": {"Adt": 17}}}
+        self.c = SimpleNamespace(resolve=lambda t: t, ty_name=lambda t: t["name"])
+        self.iterator = {"name": "rayon::range::Iter"}
+        self.sig = {"inputs": [self.iterator, self.closure], "output": self.word}
+        self.worker = {"inputs": [{"Ref": ["Erased", self.closure, "Shared"]},
+                                  self.tuple(self.word)], "output": self.word}
+
+    @staticmethod
+    def tuple(*fields):
+        return {"Adt": {"id": "Tuple", "generics": {"types": list(fields)}}}
+
+    def verify(self):
+        return ir.worker_signature(self.c, self.sig, self.worker)
+
+    def test_range_worker(self):
+        self.assertIs(self.verify(), False)
+        self.worker["inputs"][1] = self.tuple(self.closure)
+        self.assertRaisesRegex(ValueError, "range worker index", self.verify)
+
+    def test_enumerated_worker(self):
+        self.iterator["name"] = "rayon::iter::enumerate::Enumerate"
+        ref = {"Ref": ["Erased", self.word, "Shared"]}
+        self.worker["inputs"][1] = self.tuple(self.tuple(self.word, ref))
+        self.assertIs(self.verify(), True)
+        ref["Ref"][2] = "Mut"
+        self.assertRaisesRegex(ValueError, "worker element", self.verify)
+
+    def test_worker_abi(self):
+        self.worker["inputs"][0]["Ref"][1] = self.word
+        self.assertRaisesRegex(ValueError, "worker receiver", self.verify)
+        self.worker["inputs"][0]["Ref"][1] = self.closure
+        self.worker["output"] = self.closure
+        self.assertRaisesRegex(ValueError, "worker result", self.verify)
+        self.worker["output"] = self.word
+        self.worker["inputs"][1] = self.tuple(self.word, self.word)
+        self.assertRaisesRegex(ValueError, "worker argument tuple", self.verify)
+
+
 class MutablePaths(unittest.TestCase):
     def setUp(self):
         self.word = {"Literal": {"UInt": "Usize"}}
