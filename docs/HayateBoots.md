@@ -1229,8 +1229,8 @@ They give a successful Rust callback frame for every group, including
 the correct index and the borrowed closure. The proof follows the
 slice length through the Rust library operations and the move into
 the parallel call. `StackRun.exact_range` carries this fact into the
-protocol proof. The entry condition `Inputs.table` relates the slice
-metadata to the length of the typed argument.
+protocol proof. `StackRun.Tables.Batch.length` derives the group count
+from the table fields and the slice metadata in the caller's heap.
 
 `StackRun.realized` constructs the protocol batch. For the table
 site `ReadJobs.run` recovers a call for each index. Each call has
@@ -1281,13 +1281,44 @@ therefore derives the 64-bit bound from a successful batch.
 `verify_table_paths` and its `Fn::call` callback. Neither routine
 uses external argument packets. `StackRun.group_decoded` derives
 the typed arguments in `GroupInput`, the unit result and the receiver
-at the group call. `StackRun.Laws.for_call` uses the actual returning
-Rust execution to initialize the invariant. `Laws.methods` excludes
-both dispatchers. It still covers the body of `verify_table_group`
-and the routines that compute its hashes and check its Merkle path.
+at the group call.
 
 This models a linearization. It does not prove that Rayon or an
 arbitrary native thread interleaving refines the model.
+
+### Execution of a table group
+
+`HayateRustUllbcTableVerified.batch` recovers both child frames for
+each group in a successful batch. The worker checks the group and
+path indices separately. Its successful path includes the call to
+`table_hashes`, the unwrap of the returned vector and the call to
+`check_multi` with that vector. The Merkle vote must be true.
+
+`StackRun.GroupRun.recover` fixes one execution witness from the
+worker's actual entry, execution and return. `Tables.Stored` tracks
+the table header, both digest references, the four borrowed table
+slices and the query slice across the two relocations. The two slice
+lookups select the group and proof at the same index. Their length
+bounds follow from the separate Rust checks.
+
+`GroupRun.positions_iff` identifies the two live word reads. Both
+64-bit comparisons use the fifth argument and the corresponding
+length. `SelectedGroup.edges` checks these comparisons, the two
+result tags, the Merkle vote and the return tag against the raw
+execution. The receiver stays unchanged across every block.
+
+`SelectedGroup.calls` derives the child inputs from the projected
+registers, the selected table entries and the recorded operands in
+memory. The digest vector in the second call is the exact output of
+the first. The proof reads each child result from its own return
+slot. The worker has no platform-supplied argument packet.
+
+`StackRun.worker_rules` and `StackRun.Laws.for_call` discharge the
+execution rules for `verify_table_group`. Together with the two
+dispatchers, this removes three methods from `Laws.methods`. The
+proof still requires the caller to supply a well-represented table.
+It also requires the body rules for `table_hashes` and `check_multi`
+and the other outstanding methods.
 
 ### Table checks and the length of the returned digest vector
 
