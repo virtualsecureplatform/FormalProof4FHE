@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Probing response digits with any dyadic number of phases](GSWOneCircular.md#probing-response-digits-with-any-dyadic-number-of-phases)
+allows any fixed power of two as the number of
+phases in the stored digit identity.
+
 [The average cost of the retained phases](GSWOneCircular.md#the-average-cost-of-the-retained-phases)
 keeps the indicators in the product estimate
 after all overlap labels are included.

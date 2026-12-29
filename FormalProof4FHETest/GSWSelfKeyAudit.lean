@@ -3316,6 +3316,9 @@ import FormalProof4FHE.LWE.GSWOneCircularDiscClipErasure
 import FormalProof4FHE.LWE.GSWOneCircularDiscClipGeometry
 import FormalProof4FHE.LWE.GSWOneCircularDiscPackingChoice
 import FormalProof4FHE.LWE.GSWOneCircularDiscPackingEstimate
+import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeComparison
+import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeDescent
+import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeMasks
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24230,6 +24233,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscPacking.weighted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscPacking.labeled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscPacking.apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.steps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.component
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.Root.period
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.Root.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.Root.order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.Root.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.Root.norm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.Root.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.separation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.Root.halves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.powers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.descend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.norm_wave
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.picked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.continuity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.sampled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DyadicProbe.digit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

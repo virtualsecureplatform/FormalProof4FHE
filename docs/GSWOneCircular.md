@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Probing response digits with any dyadic number of phases](#probing-response-digits-with-any-dyadic-number-of-phases)
+passes from a dyadic phase test to the full
+translated comparison for the interval sampler.
+
 [The average cost of the retained phases](#the-average-cost-of-the-retained-phases)
 controls the product by an average depending
 on which sampled phases the reader kept.
@@ -21598,6 +21602,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Probing response digits with any dyadic number of phases
+
+[DyadicProbe.compare](../FormalProof4FHE/LWE/GSWOneCircularDyadicProbeComparison.lean)
+uses Q = 2^(r+1) phases for any r ≥ 0.
+For each mask column, level j and vector x of residues
+modulo Q, add 2^j x to that column and translate the
+response by an arbitrary fixed word. Multiply the
+score by ω raised to the integer dot product of x
+and the secret, with ω^(2^r) = −1. If the complex
+mean has modulus at most ε for all these probes and
+all common translations, the absolute mean gap from
+uniform is at most 2^r FourProbe.cost(k,ε).
+
+[The descent](../FormalProof4FHE/LWE/GSWOneCircularDyadicProbeDescent.lean)
+starts from a function F changing sign at step 2^(j+r).
+For a function satisfying F(y) = ω F(y−2b) and a
+square root ζ of ω, the functions F(y) ± ζ F(y−b)
+have multipliers ±ζ at step b. Averaging recovers F.
+Iterating gives a bound with 2^r terms. Theorem
+separation gives one choice of θ for all these roots.
+
+[The digit identity](../FormalProof4FHE/LWE/GSWOneCircularDyadicProbeMasks.lean)
+uses the actual masks. Their uniformity turns the
+perturbation into a response shift for the phase
+calculation. For lower digits, repeated unit changes
+are covered by interval noise. This proof changes
+neither the stored inputs nor the noise sampler.
 
 ### The average cost of the retained phases
 
