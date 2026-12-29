@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The cost of repeating the vertex comparison](#the-cost-of-repeating-the-vertex-comparison)
+removes the avoidance condition using a bound
+on the uniform probability of a large vertex record.
+
 [The genuine key on the event that a sample avoids the record](#the-genuine-key-on-the-event-that-a-sample-avoids-the-record)
 returns to the genuine fresh key on
 samples avoiding the reported vertices.
@@ -21582,6 +21586,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The cost of repeating the vertex comparison
+
+[PhaseTrials.finite](../FormalProof4FHE/LWE/GSWOneCircularPhaseTrialsFinite.lean)
+uses a stable reader and membership tests with budget b.
+Let n be the number of sampled vertices and t the number
+of trials. In each trial choose a uniform n-subset of
+the vertices independently. All trials use the same
+raw observation. The circuit budget needed for the
+PhaseGroups comparison is b + t(n(b+2)+2).
+
+Let ρ be the probability on uniform inputs that more
+than pN vertices are reported. Choose q ≥ 0 satisfying
+n ≤ (1 − q − p)N and a positive d ≤ t q^n.
+The absolute gap between the scores on the genuine key
+and on a uniform transcript is at most
+
+    2 t PhaseTangent.price + 1/d + ρ.
+
+The proof checks both the score and the probability of
+reaching a successful trial. No size estimate on the
+actual key is assumed.
+
+[Theorem priced](../FormalProof4FHE/LWE/GSWOneCircularPhaseTrialsPrice.lean)
+includes the zero key and separates the negligible
+computational and noise terms. Put R = 2/a + √2 / 4.
+If t R^n ≤ 2/d, the remaining contribution is at
+most 5/d after division by a fixed polynomial.
+Theorem recover restores the original normalization.
 
 ### The genuine key on the event that a sample avoids the record
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The cost of repeating the vertex comparison](GSWOneCircular.md#the-cost-of-repeating-the-vertex-comparison)
+removes the avoidance condition in the finite
+bound on the stored score.
+
 [The genuine key on the event that a sample avoids the record](GSWOneCircular.md#the-genuine-key-on-the-event-that-a-sample-avoids-the-record)
 transfers the signed comparison to the fresh
 key on the event that a sample avoids the record.
