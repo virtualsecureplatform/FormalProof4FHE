@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Independent signed shifts with the flipped key revealed](GSWOneCircular.md#independent-signed-shifts-with-the-flipped-key-revealed)
+reduces the ordinary game to the signed mean change for
+a public positive shift on an independently sampled set.
+
 [Moving the auxiliary product into the stored key](GSWOneCircular.md#moving-the-auxiliary-product-into-the-stored-key)
 states the remaining comparison on the actual stored
 responses for any choice of the auxiliary block.

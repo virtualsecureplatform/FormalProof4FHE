@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Independent signed shifts with the flipped key revealed](#independent-signed-shifts-with-the-flipped-key-revealed)
+allows arbitrary signs on a uniformly selected small set,
+even with the flipped key and an extra label available to the test.
+
 [Moving the auxiliary product into the stored key](#moving-the-auxiliary-product-into-the-stored-key)
 bounds the reaction of each polynomial observer to changes
 on all high pairs inside any chosen block of the original key.
@@ -21370,6 +21374,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Independent signed shifts with the flipped key revealed
+
+[SparseSigns.uniform](../FormalProof4FHE/LWE/GSWOneCircularSparseSignsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Choose a
+uniform set A of m = FreeSet.amount k positions independently
+of the uniform secret s. Assign arbitrary signs aᵢ in {−1,+1}
+after seeing s and A. Add 2ᵗ aᵢ aⱼ to the response for each
+ordered pair of distinct positions i,j in A at every level
+t ≥ W − w, where w is the width at FreeSet.index k. The
+public rows, masks and other responses remain unchanged.
+
+The test may depend on s with the bits in A flipped, and
+on any further label of (s,A) with at most (k+1)ᵐ possible
+values. Both can also choose an extra fixed response offset.
+The mean over A and s of the absolute gap from the matching
+uniform score is negligible, for any polynomial gate budget.
+The test does not receive the selection A itself.
+
+[SparseSigns.budget](../FormalProof4FHE/LWE/GSWOneCircularSparseSignsProjection.lean)
+counts the choices left after specifying such a label and
+the minority set from SparseClique.encode. Holding the
+flipped key fixed leaves the original key at exactly m
+flips, so each projected overlap needs at most 2m+1 values.
+Theorem point applies the ordinary comparison at that
+fixed key with the minority set included in the label.
+
+Theorem full_iff specializes to all positive signs with
+no extra information. It equates Full to a negligible
+absolute difference of two scores for every polynomial
+observer. The first score is for the unmodified key and
+the second averages over an independent A before taking
+the difference. The latter score is proved close to
+uniform. Comparing it with the first score remains open.
 
 ### Moving the auxiliary product into the stored key
 
