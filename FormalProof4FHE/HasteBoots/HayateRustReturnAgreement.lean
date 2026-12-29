@@ -224,9 +224,13 @@ theorem at_entry (hi : i < 183) (h : Holds bank last vs (entry i 1)) : Same vs :
     intro x hx;cases hx
   exact h
 
-theorem unit_empty (unit : returnsUnit i = true)
+theorem local_empty (flag : localResult i = true)
     (h : Holds bank last vs (entry i 1)) : vs = [] := by
-  rw [entry,ite_eq_left (Or.inr unit)] at h
+  rw [entry,ite_eq_left (Or.inr flag)] at h
   exact h
+
+theorem unit_empty (unit : returnsUnit i = true)
+    (h : Holds bank last vs (entry i 1)) : vs = [] :=
+  local_empty (i := i) (by simp [localResult,unit]) h
 end
 end FormalProof4FHE.HasteBoots.HayateRustReturnAgreement

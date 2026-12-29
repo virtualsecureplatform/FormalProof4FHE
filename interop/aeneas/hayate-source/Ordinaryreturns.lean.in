@@ -171,9 +171,11 @@ theorem unit_local (on : returnsUnit i = true) :
   have eg : ¬ visiting i := by
     rintro ((rfl|rfl|rfl)|rfl|rfl) <;> cases on
   have wh : ¬ roundDriver i := by
-    rintro (rfl|rfl) <;> cases on
+    intro vr
+    rcases HayateRustReturnedObjects.rounds vr with
+      rfl|rfl|rfl|rfl|rfl|rfl <;> cases on
   simp only [verifierSource,Procedures.build,Machine.parallel,Machine.whir,
-    Machine.visitors,Machine.unitResults,ite_eq_right eg,ite_eq_right wh,on,ite_true]
+    Machine.visitors,Machine.fixedResults,ite_eq_right eg,ite_eq_right wh,on,Bool.true_or,ite_true]
 
 theorem unit_payload (on : returnsUnit i = true)
     (run : (verifierSource machine svc).compute i a t = some val) :
@@ -200,19 +202,47 @@ theorem unit_payload (on : returnsUnit i = true)
     simp only [verifierSource,Procedures.build,unit_procedures on b g,Option.map_none]
   simp only [Source.compute,off,unit_local on,Option.some.injEq] at run
   exact run.symm
-theorem call_unit (on : returnsUnit i = true)
-    (h : call (verifierSource machine svc) w id i a left val right) :
-    val = .fields [] := by
+/-- These signatures carry their result in the session or compute it
+    locally. No path through the MIR can supply a competing direct write. -/
+theorem call_local (flag : HayateRustReturnCheck.localResult i = true)
+    (h : call src w id i a left val right) :
+    ∃ fuel d t, Blocks w id src.lower (tree src w id fuel d) i a fuel 1
+      (src.lower.start i a) left t [] right ∧ src.compute i a t = some val := by
   obtain ⟨fuel,depth,h⟩ := h
   cases depth with
   | zero => exact False.elim h
   | succ d =>
     rw [tree] at h
     obtain ⟨t,vs,bound,blocks,result⟩ := h
-    have empty := HayateRustReturnAgreement.unit_empty on
+    have empty := HayateRustReturnAgreement.local_empty flag
       (blocks.agree bound (HayateRustUnmarked.initial _ _))
-    rw [empty,readResult] at result
-    exact unit_payload on result
+    subst vs
+    exact ⟨fuel,d,t,blocks,result⟩
+
+theorem call_unit (on : returnsUnit i = true)
+    (h : call (verifierSource machine svc) w id i a left val right) :
+    val = .fields [] := by
+  obtain ⟨_,_,_,_,result⟩ :=
+    call_local (by simp [HayateRustReturnCheck.localResult,on]) h
+  exact unit_payload on result
+
+theorem call_receiver (on : returnsTranscript i = true)
+    (h : call (verifierSource machine svc) w id i a left val right) :
+    (0,(i != trustedParent.id)) ∈ (Transcripts.book i).summary.ports ∧ val = .fields [] := by
+  obtain ⟨_,_,t,_,result⟩ :=
+    call_local (by simp [HayateRustReturnCheck.localResult,on]) h
+  obtain ⟨port,value⟩ := receiver_payload (machine := machine) (svc := svc) (a := a) (t := t) on
+  exact ⟨port,Option.some.inj (result.symm.trans value)⟩
+
+theorem call_round (on : visitsWhirRounds i = true)
+    (h : call (verifierSource machine svc) w id i a left val right) :
+    let src := verifierSource machine svc
+    ∃ fuel d t, Blocks w id src.lower (tree src w id fuel d) i a fuel 1
+      (src.lower.start i a) left t [] right ∧ val = currentRound a t.returns.dropLast := by
+  obtain ⟨fuel,d,t,blocks,result⟩ :=
+    call_local (by simp [HayateRustReturnCheck.localResult,on]) h
+  rw [(verifier_round on).2.2] at result
+  exact ⟨_,_,_,blocks,(Option.some.inj result).symm⟩
 /-- A typed return of the verifier. The selector may use the public result
     of setup. The Rust return type determines the payload. -/
 structure Accepted (src : Source α) (bundle : InputBundle) (keys : Keys)
@@ -279,5 +309,9 @@ end Native
 #print axioms Native.Ordinary.unit_local
 #print axioms Native.Ordinary.unit_payload
 #print axioms Native.Ordinary.call_unit
+
+#print axioms Native.Ordinary.call_local
+#print axioms Native.Ordinary.call_receiver
+#print axioms Native.Ordinary.call_round
 end
 end RustMachine

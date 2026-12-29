@@ -194,6 +194,22 @@ def returnShape : Nat → Bool × Bool
 
 def returnsUnit (i : Nat) : Bool := (returnShape i).2
 
+def returnsTranscript : Nat → Bool
+  | 56 => true -- trustedParent
+  | 87 => true -- multChild
+  | 96 => true -- beginDeferred
+  | 106 => true -- lookupChild
+  | _ => false
+
+def visitsWhirRounds : Nat → Bool
+  | 128 => true -- helper73
+  | 136 => true -- helper81
+  | 140 => true -- helper85
+  | 141 => true -- helper86
+  | 144 => true -- helper89
+  | 156 => true -- helper101
+  | _ => false
+
 set_option maxHeartbeats 12000000 in
 theorem return_tags :
     (List.range count).all (fun i => (returnShape i).1 == (methods i).checked) = true := by

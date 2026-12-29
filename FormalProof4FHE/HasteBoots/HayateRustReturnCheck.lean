@@ -60,8 +60,12 @@ def afterDigest : Nat → Need × List Nat
   | 174 => (.silent,[5,9,11,12]) -- tableBlock
   | _ => (.silent,[])
 
+/-- These return types use the receiver or a local calculation. A
+    competing direct write anywhere on a normal path is excluded. -/
+def localResult (i : Nat) := returnsUnit i || returnsTranscript i || visitsWhirRounds i
+
 def entry (i pc : Nat) : Need :=
-  if pc = 0 ∨ returnsUnit i then .silent else
+  if pc = 0 ∨ localResult i then .silent else
     let h := afterDigest i
     if h.2.contains pc then h.1 else .any
 
@@ -135,7 +139,7 @@ def valid (i : Nat) (b : Block) : Bool :=
     edge i b (j+1) && table.all (fun z => edge i b (z.2+1))
 
 def verified (i : Nat) : Bool :=
-  entry i 1 == (if returnsUnit i then .silent else .any) && (methods i).blocks.all (valid i)
+  entry i 1 == (if localResult i then .silent else .any) && (methods i).blocks.all (valid i)
 
 set_option maxHeartbeats 250000000 in
 set_option maxRecDepth 65000 in

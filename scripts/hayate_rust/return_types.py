@@ -1,5 +1,5 @@
 """Classify the payload of every monomorphized normal return."""
-from .project import require
+from .project import path, require
 
 
 def shape(c, key, decl):
@@ -24,7 +24,14 @@ def shape(c, key, decl):
         output = args[0]
     is_unit = c.resolve(output) == {"Adt": {"id": "Tuple", "generics": {
         "regions": [], "types": [], "const_generics": [], "trait_refs": []}}}
-    return is_result, is_unit
+    receiver = c.ty_name(output) == "helper::transcript::Transcript"
+    rounds = path(decl) == "pcs::whir::visit_whir_rounds"
+    if rounds:
+        inputs = decl["signature"]["inputs"]
+        require(is_result and len(inputs) == 8 and c.ty_name(output) == "pcs::whir::WhirState"
+                and c.resolve(inputs[6]) == c.resolve(output),
+                key, "WHIR visitor must return its state type")
+    return is_result, is_unit, receiver, rounds
 
 
 def generate(shapes, parts):
@@ -38,11 +45,19 @@ def generate(shapes, parts):
         "def returnShape : Nat → Bool × Bool",
     ]
     for i, (f, *_) in enumerate(parts):
-        checked, unit = (str(b).lower() for b in shapes[f.key])
+        checked, unit = (str(b).lower() for b in shapes[f.key][:2])
         lines.append(f"  | {i} => ({checked},{unit}) -- {f.key}")
     lines.extend([
         "  | _ => (false,false)", "",
         "def returnsUnit (i : Nat) : Bool := (returnShape i).2", "",
+    ])
+    for name, field in (("returnsTranscript", 2), ("visitsWhirRounds", 3)):
+        lines.append(f"def {name} : Nat → Bool")
+        for i, (f, *_) in enumerate(parts):
+            if shapes[f.key][field]:
+                lines.append(f"  | {i} => true -- {f.key}")
+        lines.extend(["  | _ => false", ""])
+    lines.extend([
         "set_option maxHeartbeats 12000000 in",
         "theorem return_tags :",
         "    (List.range count).all (fun i => (returnShape i).1 == (methods i).checked) = true := by",

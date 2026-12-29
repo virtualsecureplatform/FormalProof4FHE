@@ -392,10 +392,18 @@ are in the generated Lean file, under `RustMachine`.
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
 methods, 62 return `Result<(), E>` and one returns `()` directly.
-`Machine.unitResults` fixes their successful payloads. The two methods
+`Machine.fixedResults` fixes their successful payloads. The two methods
 in this group with installed procedures, the packed claim binder and
 the table worker, still run their respective checks. The Lean proof
 derives the unit payload from success in each case.
+
+Four other methods return transcripts. `Native.Ordinary.call_receiver`
+identifies the parent or child port at Rust local zero. The session
+carries the updated receiver. The six WHIR round visitors pass the
+running state to their callbacks. `Native.Ordinary.call_round` reads
+the final state from those replies or from the input for an empty loop.
+The checker compares the projected loop bodies and return types of
+all six instantiations.
 
 An ordinary frame reads the first direct write to its return place.
 Only a frame with no such write calls the local result computation.

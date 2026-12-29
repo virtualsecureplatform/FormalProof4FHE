@@ -244,7 +244,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustExpenses",
             "HayateRustNormalPaths",
             "HayateRustReturnCheck",
-            "HayateRustReturnAgreement")]
+            "HayateRustReturnAgreement",
+            "HayateRustReturnedObjects")]
 
 
 def run(command, log, cwd=ROOT):
@@ -3221,6 +3222,10 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.Ordinary.call_local", "RustMachine.Native.Ordinary.call_receiver",
+    "RustMachine.Native.Ordinary.call_round",
+    "RustMachine.Native.verifier_round", "RustMachine.Native.receiver_payload",
+    "RustMachine.Native.Machine.visit",
     "RustMachine.Native.Ordinary.submission_unit", "RustMachine.Native.Ordinary.unit_off",
     "RustMachine.Native.Ordinary.unit_procedures", "RustMachine.Native.Ordinary.unit_local",
     "RustMachine.Native.Ordinary.unit_payload", "RustMachine.Native.Ordinary.call_unit",
