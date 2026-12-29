@@ -242,20 +242,23 @@ structure LocalRules (system : System G) (enc : Encoding α) (api : Platform α)
 theorem LocalRules.ordinary (top : i < count) (exports : Exports api meaning)
     (rules : LocalRules system enc api meaning w id fuel depth i a R mark) :
     SourceRun.Rules (platform system enc api) w id (stackCalls system enc meaning w id fuel depth)
-      i a (system.engine.handler w id fuel depth) R
-      (tracking (platform system enc api) i mark) := by
+      i a (system.engine.handler w id fuel depth) (sized i a R)
+      (tracking (platform system enc api) i (counted i a mark)) := by
   refine ⟨rules.methods.combine top exports rules.parallel rules.other,?_⟩
   constructor
   · intro x s left acc valid reached
-    exact ⟨rules.edges.start valid reached,begin_record valid⟩
+    exact ⟨⟨rules.edges.start valid reached.1,reached.2⟩,begin_record valid⟩
   · intro x s left acc point
     exact completed (system := system) (enc := enc) (api := api) top point
   · intro x s left acc point
-    exact rules.edges.registers ⟨point.valid,point.reached.1⟩
+    exact rules.edges.registers ⟨point.valid,point.reached.1.1⟩
   · intro x s left acc point no
-    exact rules.edges.quiet ⟨point.valid,point.reached.1⟩ no
+    exact ⟨rules.edges.quiet ⟨point.valid,point.reached.1.1⟩ no,next_size point⟩
   · intro x s left acc ref n point tr
-    exact rules.edges.trailer ⟨point.valid,point.reached.1⟩ tr
+    obtain ⟨ans,got,go⟩ := rules.edges.trailer ⟨point.valid,point.reached.1.1⟩ tr
+    refine ⟨ans,got,fun h => ?_⟩
+    obtain ⟨v,q,m,c,vs,call,cmp,last⟩ := go h
+    exact ⟨v,q,m,c,vs,call,cmp,last,next_size point⟩
 /-- One invariant for each private entry and each public submission.
     The Rust frame images, their initializations, the nesting budget
     and the correspondence of calls are supplied by the stack. -/
@@ -290,9 +293,10 @@ theorem Laws.descend (law : Laws system enc api meaning) :
     obtain ⟨heap,state,post,t,entering,exec,good,output,receiver⟩ := ran
     obtain ⟨top,init⟩ := initial entering system api
     obtain ⟨R,mark,rules,start,endRule⟩ := law.methods entering w id fuel depth
-    obtain ⟨last,q,ws,tree,final⟩ := ((rules.ordinary top law.exports).lift ih).child top init start exec good
-      (fun _ _ _ done => (endRule output receiver done).2)
-    exact (endRule output receiver final).1 ▸ tree
+    obtain ⟨last,q,ws,tree,final⟩ := ((rules.ordinary top law.exports).lift ih).child top init
+      ⟨start,origin entering⟩ exec good
+      (fun _ _ _ done => (endRule output receiver done.1).2)
+    exact (endRule output receiver final.1).1 ▸ tree
 end StackRun
 end Native
 

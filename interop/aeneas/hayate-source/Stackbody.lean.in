@@ -281,48 +281,48 @@ theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
       (system.engine.handler w id fuel depth) mark) :
     BodyRules (platform system enc api) w id
       (stackCalls system enc meaning w id fuel depth) i a
-      (system.engine.handler w id fuel depth) (tracking (platform system enc api) i mark) where
+      (system.engine.handler w id fuel depth) (tracking (platform system enc api) i (counted i a mark)) where
   put := by
     intro x k heap ph d rhs post s left acc pos
-    obtain ⟨n,got,carry⟩ := external.put (forget pos)
-    refine ⟨n,got,carry,advance_record pos rfl ?_⟩
+    obtain ⟨n,got,carry⟩ := external.put (plain_spot pos)
+    refine ⟨n,got,⟨carry,pos.reached.1.2⟩,advance_record pos rfl ?_⟩
     exact List.append_nil _
   unwrap := by
     intro x k heap ph d post s left acc oper after pos ev
-    have spot := forget pos
+    have spot := plain_spot pos
     obtain ⟨read,carry⟩ := external.unwrap spot ev
-    exact ⟨unwrap_verdict (raw_unwrap top spot ev).1 read,carry,advance_record pos rfl (List.append_nil _)⟩
+    exact ⟨unwrap_verdict (raw_unwrap top spot ev).1 read,⟨carry,pos.reached.1.2⟩,advance_record pos rfl (List.append_nil _)⟩
   visit := by
     intro x k heap ph ref post s left acc oper after pos ev
-    have spot := forget pos
+    have spot := plain_spot pos
     cases fn : target i ref with
     | foreign =>
       obtain ⟨ans,v,q,m,c,vs,get,call,showed,carry⟩ := external.visit fn spot ev
-      exact ⟨ans,v,q,m,c,vs,get,call,carry,reported spot (ref := ref) rfl ev showed⟩
+      exact ⟨ans,v,q,m,c,vs,get,call,⟨carry,pos.reached.1.2⟩,reported spot (ref := ref) rfl ev showed⟩
     | body j =>
       obtain ⟨req,inv,n,lastHeap,changed,answer,step⟩ := inside top spot rfl fn ev
       obtain ⟨ans,c,vs,v,q,dec,carry⟩ := privateRules.visit spot fn step
       have off := visit_unchecked top spot fn
       have apply₀ := step.apply fn (input_slot top spot rfl) dec.marshal dec.operands dec.typed
         dec.before (fun h => by rw [off] at h; contradiction) dec.result dec.afterState
-      exact ⟨ans,v,q,s.memory,c,_,dec.marshal,apply₀,carry,step.report exports dec rfl⟩
+      exact ⟨ans,v,q,s.memory,c,_,dec.marshal,apply₀,⟨carry,pos.reached.1.2⟩,step.report exports dec rfl⟩
   poll := by
     intro x k heap ph ref d how worker post s left acc oper after pos ev
-    have spot := forget pos
+    have spot := plain_spot pos
     cases fn : target i ref with
     | foreign =>
       cases worker with
       | none =>
         obtain ⟨ans,v,z,dest,c,vs,get,call,same,cmp,showed,carry⟩ := external.poll fn spot ev
         exact ⟨ans,[],left,s.memory,[],v,z,dest,c,vs,get,⟨rfl,rfl,rfl,rfl⟩,call,
-          poll_accept (raw_poll top spot ev) same,cmp,carry,reported spot (ref := ref) rfl ev showed⟩
+          poll_accept (raw_poll top spot ev) same,cmp,⟨carry,pos.reached.1.2⟩,reported spot (ref := ref) rfl ev showed⟩
       | some job =>
         obtain ⟨req,inv,j,plan,ran⟩ := started top spot ev
         obtain ⟨ans,c,vs,get,typed,read,carry⟩ := parallel.call spot ran
-        have batch := realized top spot ran get typed
+        have batch := realized top spot ran pos.reached.1.2 get typed
         obtain ⟨op,place,_⟩ := worker_target top (source_mem spot.valid.ran.source) ran.site
         refine ⟨ans,resultsFor i a,left,s.memory,[],c.out,left,s.memory,c,_,get,batch,
-          worker_apply op place read,?_,worker_comparison op _,carry,batch_status ran⟩
+          worker_apply op place read,?_,worker_comparison op _,⟨carry,pos.reached.1.2⟩,batch_status ran⟩
         rw [ran.poll]
         rfl
     | body j =>
@@ -333,7 +333,7 @@ theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
       have apply₀ := step.apply fn (input_slot top spot rfl) dec.marshal dec.operands dec.typed
         dec.before ok dec.result dec.afterState
       exact ⟨ans,[],left,s.memory,[],v,q,s.memory,c,_,dec.marshal,
-        ⟨rfl,rfl,rfl,rfl⟩,apply₀,auth,comparison fn _ _,carry,step.report exports dec rfl⟩
+        ⟨rfl,rfl,rfl,rfl⟩,apply₀,auth,comparison fn _ _,⟨carry,pos.reached.1.2⟩,step.report exports dec rfl⟩
 end StackRun
 end Native
 

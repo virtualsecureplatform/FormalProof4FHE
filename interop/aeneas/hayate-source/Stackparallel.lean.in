@@ -222,14 +222,13 @@ variable {schedule : List Nat} {q : G}
 def resultsFor (i : Nat) (a : C α) := if i = tablePaths.id then Direct.replies a else []
 
 /-- The three lifted parallel calls have no callback entries in the
-    protocol projection. Only tablePaths must match its group count
-    and order with the marshalled jobs. -/
+    protocol projection. Only tablePaths requires agreement on the
+    order and representation of the marshalled jobs. -/
 def Compatible (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) (w : World) (id : Block) (fuel depth i j : Nat)
     (a : C α) (x : StepData G) (k : Nat) (s : Locals α) (job : SiteRef)
     (after : Heap) (req : HayateRustUllbcCall.Request) (plan : Plan) (left : Session) : Prop :=
   i = tablePaths.id → ∀ gs, api.workers (site i a x.raw.number k s) after req = some gs →
-    plan.items.length = parallelSize a ∧
     HayateRustJobIndex.selected gs (parallelSize a) =
       HayateRustUllbcParallel.select plan (system.orders i x.raw.number x.state after req) ∧
     meaning.state x.state left ∧
@@ -239,6 +238,7 @@ theorem realized (top : i < count)
       (.invoke ref d how (some job)) post s left acc)
     (ran : Parallel system w id fuel depth i x₀ k heap ph ref d how job
       oper after req inv j plan)
+    (bound : Range i a (some x₀.raw.number) x₀.before)
     (marshalled : marshal (platform system enc api) (site i a x₀.raw.number k s) oper after
       (instructionNeed i x₀.raw.number k (.invoke ref d how (some job))) = some ans)
     (typed : Compatible system enc api meaning w id fuel depth i j a x₀ k s job
@@ -260,7 +260,8 @@ theorem realized (top : i < count)
     obtain ⟨gs,raw,assigned⟩ := Option.map_eq_some_iff.mp got
     cases eq
     subst ws
-    obtain ⟨size,order,start,reads⟩ := typed table gs raw
+    have size := exact_size spot ran bound table
+    obtain ⟨order,start,reads⟩ := typed table gs raw
     have label := (worker_target top (source_mem spot.valid.ran.source) ran.site).2.2 table
     exact (reads.complete table label ran.target ran.completed.frames size order start).1
   · rw [ite_eq_right table] at need

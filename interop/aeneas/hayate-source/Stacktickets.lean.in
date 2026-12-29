@@ -263,7 +263,10 @@ theorem ReadJobs.run (reads : ReadJobs system enc meaning w id fuel depth i j a 
     obtain ⟨c,vs,prepared,empty,data,unit⟩ := reads.input n inRange
     have out := unit post (HayateRustUllbcStackReturn.result frame)
     have typed : Inputs meaning j c (plan.heap after) (plan.values n) :=
-      ⟨(worker_input table label fn).2,data⟩
+      ⟨(worker_input table label fn).2,data,fun eq => by
+        have callbackId := (worker_input (c := c) (plan := plan) (k := n) table label fn).1
+        rw [eq] at callbackId
+        contradiction⟩
     have sub := child_run (system := system) (w := w) (id := id)
       frame (ticket_entry prepared) typed start out endState
     rw [← eq] at sub

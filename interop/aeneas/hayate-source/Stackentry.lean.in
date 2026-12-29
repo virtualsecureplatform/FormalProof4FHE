@@ -234,7 +234,7 @@ theorem Laws.recover (law : Laws system enc api meaning)
   have rules := (localRules.ordinary top law.exports).lift law.descend
   have good : Good object.surface.id none post := by intro _ _; rw [returned]; rfl
   obtain ⟨last,ws,right,xs,records,len,got,verified,_⟩ := SourceRun.recovered top (rules.block top)
-    ⟨start,fuel,post,state',ran,good⟩ ran good
+    ⟨⟨start,public_size object.surface _ _⟩,fuel,post,state',ran,good⟩ ran good
   exact ⟨xs,records,last,ws,right,len,got,verified,StaticRun.trace got StaticRun.verifier⟩
 
 abbrev Accepted (α : Type) (system : System G) := SourceRun.Accepted (T := T) α system.engine

@@ -215,6 +215,7 @@ structure Inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop where
   words : Words j c values
   data : model.inputs j c mem values
+  table : j = tablePaths.id → HayateRustUllbcTableInput.Input mem values (parallelSize c)
 
 def convention (enc : Encoding α) (model : Interpretation α G) : ABI α G where
   entering j c left heap s :=
