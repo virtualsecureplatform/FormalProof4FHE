@@ -1,5 +1,8 @@
 # Modified HasteBoots proof implementation
 
+The [HayateBoots proof guide](HayateBoots.md) covers the later Protocol
+16 and 17 layouts, the PQ128 analysis and its scope.
+
 See [registered Protocol 13](RegisteredV13Service.md) for the measured
 batch and programmable service, trusted local installation, conditional
 probability bounds and work receipts from the extracted Rust code.
