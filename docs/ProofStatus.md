@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A uniform upper bound on the number of unreported vertices](GSWOneCircular.md#a-uniform-upper-bound-on-the-number-of-unreported-vertices)
+uses the actual cap on the unreported vertices
+in the comparison of guarded scores.
+
 [The dyadic comparison using a uniform record](GSWOneCircular.md#the-dyadic-comparison-using-a-uniform-record)
 moves the remaining product of membership
 weights to uniform inputs.

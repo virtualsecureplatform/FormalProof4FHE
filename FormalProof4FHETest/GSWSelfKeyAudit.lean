@@ -3323,6 +3323,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDiscChecksCharge
 import FormalProof4FHE.LWE.GSWOneCircularDiscChecksPositions
 import FormalProof4FHE.LWE.GSWOneCircularDiscGroupsComparison
 import FormalProof4FHE.LWE.GSWOneCircularDiscGroupsSelection
+import FormalProof4FHE.LWE.GSWOneCircularDiscTangentStable
+import FormalProof4FHE.LWE.GSWOneCircularDiscTangentUniform
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24288,6 +24290,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.exact_row
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.size_entry
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.selected_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.ratio
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.price_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscTangent.projectionError_small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

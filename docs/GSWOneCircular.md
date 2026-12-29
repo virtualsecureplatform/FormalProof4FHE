@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A uniform upper bound on the number of unreported vertices](#a-uniform-upper-bound-on-the-number-of-unreported-vertices)
+turns an upper bound on the unreported count
+into a geometric bound for the genuine key.
+
 [The dyadic comparison using a uniform record](#the-dyadic-comparison-using-a-uniform-record)
 bounds the guarded translated comparison by
 an average on uniform observations.
@@ -21610,6 +21614,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A uniform upper bound on the number of unreported vertices
+
+[DiscTangent.stable](../FormalProof4FHE/LWE/GSWOneCircularDiscTangentStable.lean)
+works with the original key and a stable record B.
+Assume there are at most qN vertices outside B on
+every input. Choose a uniform set of n vertices and
+keep the score exactly when all lie outside B.
+The absolute difference between the mean kept scores
+on genuine and uniform views is bounded by
+
+    2^r (PhaseTrials.error(k,E) + PhaseTrials.factor(k) v),
+
+where E = ε + K(ε + IntervalFifteen.price(k,ε))
+and v may be (β + θ q)^|T| for any |T| ≤ n−m.
+The hypotheses on β and θ are those of DiscGroups.
+The proof applies the signed tangent comparison with
+the same-key public rows in place.
+
+[Uniform bound](../FormalProof4FHE/LWE/GSWOneCircularDiscTangentUniform.lean).
+Permute the layout uniformly. For any subset U
+of the charged groups, all its selected vertices
+avoid the record with probability at most q^|U|
+on a fixed uniform observation. This uses sampling
+without replacement. Applying DiscChecks.combination
+gives the stated value of v. The cap here is an
+upper bound. Repeated sampling will also require a
+lower bound on the unreported count on most inputs
+of the uniform distribution.
 
 ### The dyadic comparison using a uniform record
 
