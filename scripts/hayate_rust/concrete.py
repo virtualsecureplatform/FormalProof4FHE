@@ -296,6 +296,7 @@ def concrete(c, rust):
     calls = dispatch.projected(c, modules, instances)
     modules.ullbc_borrow = borrow_paths.generate(c, modules, instances)
     modules.ullbc_workers = ullbc.workers(c, modules, instances, calls)
+    modules.ullbc_results = ullbc.results(c, modules, instances, calls)
     modules.ullbc_traits = ullbc.implementations(c, modules, instances, calls)
     modules.support = support.inventory(c, modules, instances, calls)
     modules.loans = loans.solve(c, modules)

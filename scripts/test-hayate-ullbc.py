@@ -20,6 +20,48 @@ def projection(p):
     return {"kind": {"Projection": [slot(1), p]}, "ty": {"Deduplicated": 25}}
 
 
+class ResultOperation(unittest.TestCase):
+    @staticmethod
+    def adt(decl):
+        return {"Adt": {"id": {"Adt": decl}}}
+
+    def setUp(self):
+        self.name = "map_err"
+        self.c = SimpleNamespace(resolve=lambda t: t, types={3: {"kind": {"Struct": []}}},
+                                 callee=lambda inv: "core::result::impl::" + self.name)
+        self.sig = {"inputs": [self.adt(1), self.adt(3)], "output": self.adt(2)}
+        self.inv = {"args": [{"Move": {"ty": self.adt(1)}}, {}], "dest": {"ty": self.adt(2)}}
+
+    def verify(self):
+        parts = [{"Ident": [s, 0]} for s in self.c.callee(self.inv).split("::")]
+        decl = {"signature": self.sig, "item_meta": {"name": parts}}
+        return ir.result_op(self.c, decl, self.inv, ())
+
+    def test_mapper(self):
+        self.assertEqual(self.verify(), ".mapErr 1 2")
+        self.name = "map"
+        self.assertEqual(self.verify(), ".map 1 2")
+        self.c.types[3]["kind"]["Struct"].append({})
+        self.assertRaisesRegex(ValueError, "captured Result mapper", self.verify)
+
+    def test_branch(self):
+        self.name = "branch"
+        self.inv["args"].pop()
+        self.sig["inputs"].pop()
+        self.c.types[2] = {"kind": {"Enum": [{}, {"fields": [{"ty": self.adt(4)}]}]}}
+        self.assertEqual(self.verify(), ".branch 1 2 4")
+        self.inv["dest"]["ty"] = self.adt(1)
+        self.assertRaisesRegex(ValueError, "Result destination", self.verify)
+
+    def test_expect(self):
+        self.name = "expect"
+        self.assertEqual(self.verify(), ".expect 1")
+        self.sig["inputs"][0] = self.adt(5)
+        self.assertRaisesRegex(ValueError, "Result receiver", self.verify)
+        self.inv["args"][0] = {"Copy": {"ty": self.adt(5)}}
+        self.assertRaisesRegex(ValueError, "Result arguments", self.verify)
+
+
 class WorkerSignature(unittest.TestCase):
     def setUp(self):
         self.word = {"Literal": {"UInt": "Usize"}}

@@ -683,6 +683,7 @@ def assemble(modules):
     files["UllbcGlobals"] = modules.ullbc_globals
     files["UllbcBorrow"] = modules.ullbc_borrow
     files["UllbcWorkers"] = modules.ullbc_workers
+    files["UllbcResults"] = modules.ullbc_results
     files["UllbcTraits"] = modules.ullbc_traits
     files["BlockDepth"] = block_depth.generate(parts)
     files.update(dataflow.generate(modules, parts, packed))

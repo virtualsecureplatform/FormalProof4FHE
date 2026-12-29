@@ -7,7 +7,7 @@ the site labels separately. Region arguments and spans are omitted.
 
 import json
 
-from . import effects, mir
+from . import dispatch, effects, mir
 from .foreign import type_key
 from .project import local, path, reachable, require
 
@@ -551,5 +551,68 @@ def workers(c, modules, instances, calls):
         "def workerImplementation : Nat → Option (Nat × Nat × Bool)",
         *(f"  | {nat(d)} => some ({nat(fn)},{nat(cl)},{flag(enum)})"
           for d, (fn, cl, enum) in sorted(rows.items())),
+        "  | _ => none",
+    ])
+
+
+def result_op(c, declaration, inv, tag):
+    """Read the Result declaration and both payload types, after ABI checks."""
+    sig = declaration["signature"]
+    name = path(declaration)
+    require(name.startswith(dispatch.RESULT) and name == c.callee(inv), *tag, "Result target")
+    op = name[len(dispatch.RESULT):]
+    argc = 1 if op in ("branch", "from_residual") else 2
+    require(len(inv["args"]) == len(sig["inputs"]) == argc and "Move" in inv["args"][0],
+            *tag, "Result arguments")
+    src = effects.adt(c, inv["args"][0]["Move"]["ty"])
+    require(src == effects.adt(c, sig["inputs"][0]), *tag, "Result receiver")
+    if op == "expect":
+        return f".expect {nat(src)}"
+    dst = effects.adt(c, sig["output"])
+    require(dst == effects.adt(c, inv["dest"]["ty"]), *tag, "Result destination")
+    if op == "branch":
+        residual = c.types[dst]["kind"]["Enum"][1]["fields"][0]["ty"]
+        return f".branch {nat(src)} {nat(dst)} {nat(effects.adt(c, residual))}"
+    if op == "from_residual":
+        _, err = dispatch.result_types(c, sig["inputs"][0], tag)
+        _, new = dispatch.result_types(c, sig["output"], tag)
+        convert = type_key(c, err) != type_key(c, new)
+        return f".residual {nat(src)} {nat(dst)} {flag(convert)}"
+    require(op in ("map", "map_err"), *tag, "Result operation")
+    fn = sig["inputs"][1]
+    if "FnDef" not in c.resolve(fn):
+        require(c.types[effects.adt(c, fn)]["kind"] == {"Struct": []},
+                *tag, "captured Result mapper")
+    return f".{'mapErr' if op == 'map_err' else 'map'} {nat(src)} {nat(dst)}"
+
+
+def results(c, modules, instances, calls):
+    """Extract the Result plumbing by declaration number, including error conversions."""
+    rows = {}
+    private = {d["def_id"] for d in instances.values()}
+    for group in modules.values():
+        for f, *_ in group:
+            for j, dest in calls[f.key].items():
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                name = c.callee(inv)
+                if not name.startswith(dispatch.RESULT):
+                    continue
+                tag = f.key, j, name
+                require(dest is not None and dest not in private and
+                        inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": dest}},
+                        *tag, "Result declaration")
+                dispatch.plumbing(c, instances[f.key], j, name)
+                op = result_op(c, c.functions[dest], inv, tag)
+                require(rows.setdefault(dest, op) == op, *tag, "Result type mismatch")
+    return module([], [
+        "inductive ResultOp",
+        "  | branch (src flow residual : Nat)",
+        "  | residual (src dst : Nat) (convert : Bool)",
+        "  | mapErr (src dst : Nat)",
+        "  | map (src dst : Nat)",
+        "  | expect (src : Nat)",
+        "",
+        "def resultImplementation : Nat → Option ResultOp",
+        *(f"  | {nat(d)} => some ({op})" for d, op in sorted(rows.items())),
         "  | _ => none",
     ])
