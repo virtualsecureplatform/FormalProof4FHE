@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Quadratic corrections from high product words](#quadratic-corrections-from-high-product-words)
+computes quadratic forms in the secret from pairs
+of ordinary LWE columns using scaling and rounding.
+
 [Comparing the outer product with ordinary binary LWE](#comparing-the-outer-product-with-ordinary-binary-lwe)
 compares the shifted and ordinary batches with the
 same masks and error law.
@@ -21117,6 +21121,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Quadratic corrections from high product words
+
+[ScaledProduct.menu](../FormalProof4FHE/LWE/GSWOneCircularScaledProductSecurity.lean)
+uses only binary LWE at the selected dimension and
+the same conditional score as the earlier correction
+argument. Put j = atRoot k, p = modulus j, d equal to
+the inner dimension, and r = binom(d,2). For residues
+x,y let H(x,y) = ⌊val(x) val(y) / p⌋ modulo p.
+
+Take any two columns (a,y),(b,z) from an ordinary
+batch under s. Write E for a bound on their errors.
+Form a new column with response H(y,z) and mask
+entries H(aᵢ,z) + H(y,bᵢ). The [product bound](../FormalProof4FHE/LWE/GSWOneCircularScaledProductArithmetic.lean)
+shows that its phase differs from
+
+    −∑ᵢ,ₗ sᵢ sₗ H(aᵢ,bₗ)
+
+by at most (d+2E+2)² in centered magnitude. The
+proof lifts the two equations to modulus p², multiplies
+and bounds the carries when taking the upper word.
+It applies to every draw, even twice the same column.
+
+[The circuit](../FormalProof4FHE/LWE/GSWOneCircularScaledProductCorrection.lean)
+may use all r² ordered input pairs in each output
+column. With centered coefficient bound L the total
+error per column is at most r² L (d+2E+2)². For
+polynomial L this eventually fits 2ʲ. The coefficients
+and an additional table of affine corrections may be
+computed from the full ordinary input. A polynomial
+list allows selection using the secret and all the
+sample coins. The expected absolute difference from
+the uniform stored score for the exact quadratic
+forms is negligible.
+
+These coefficients use the high words of products of
+ordinary masks. Security of the fixed GSW product
+coefficients under the same assumption remains open.
 
 ### Comparing the outer product with ordinary binary LWE
 

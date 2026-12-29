@@ -3054,6 +3054,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOuterPackingProduct
 import FormalProof4FHE.LWE.GSWOneCircularOuterPackingSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPackedOrdinaryPrefix
 import FormalProof4FHE.LWE.GSWOneCircularPackedOrdinarySecurity
+import FormalProof4FHE.LWE.GSWOneCircularScaledProductArithmetic
+import FormalProof4FHE.LWE.GSWOneCircularScaledProductCorrection
+import FormalProof4FHE.LWE.GSWOneCircularScaledProductSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21485,6 +21488,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedOrdinary.outer_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedOrdinary.outer_sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedOrdinary.outer_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.high_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.split_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.upper_zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.high_multiple
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.lift_column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.lift_product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.carry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.double_carry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.work
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ScaledProduct.menu
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
