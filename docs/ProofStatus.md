@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Completing response panels of low rank](GSWOneCircular.md#completing-response-panels-of-low-rank)
+allows a different mask test for every
+shift if its one-column matrices have sufficiently small rank.
+
 [Choosing centered mask tests at shifted responses](GSWOneCircular.md#choosing-centered-mask-tests-at-shifted-responses)
 permits signed averages of mask tests
 selected separately at each shifted response.

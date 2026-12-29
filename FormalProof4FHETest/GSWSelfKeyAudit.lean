@@ -3278,6 +3278,9 @@ import FormalProof4FHE.LWE.GSWOneCircularPanelVerticesCount
 import FormalProof4FHE.LWE.GSWOneCircularPanelVerticesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularShiftedMenusBias
 import FormalProof4FHE.LWE.GSWOneCircularShiftedMenusSecurity
+import FormalProof4FHE.LWE.GSWOneCircularNeighborPanelsBound
+import FormalProof4FHE.LWE.GSWOneCircularNeighborPanelsComparison
+import FormalProof4FHE.LWE.GSWOneCircularNeighborPanelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23883,6 +23886,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.small
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftedMenus.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.at_response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.turn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.centered_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NeighborPanels.partial_rows
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

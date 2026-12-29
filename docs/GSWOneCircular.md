@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Completing response panels of low rank](#completing-response-panels-of-low-rank)
+uses an inverse-polynomial fraction of the
+shifted responses and a rank bound in one mask column at a time.
+
 [Choosing centered mask tests at shifted responses](#choosing-centered-mask-tests-at-shifted-responses)
 bounds the best conditional bias among a
 menu of mask tests at each shifted response.
@@ -21526,6 +21530,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Completing response panels of low rank
+
+[NeighborPanels.partial_rows](../FormalProof4FHE/LWE/GSWOneCircularNeighborPanelsSecurity.lean)
+uses the same b, s, shifted response x, flipped key t
+and set A as ShiftedMenus. At each fixed x,t put one
+centered mask function in every row A. Each row needs
+a polynomial circuit at a fixed response of its own.
+The circuit may be chosen separately for each x,t,A.
+The number of different circuits can exceed (k+1)^m.
+
+Fix a mask matrix, a column and a digit j. Add 2^j
+times a binary vector to just this column. Form the
+real matrix of mask function values with rows A and
+columns indexed by the binary vector. Its rank must
+be strictly below (k+1)^m for every such choice.
+[Theorem rank](../FormalProof4FHE/LWE/GSWOneCircularNeighborPanelsBound.lean)
+uses the same pivot adjustment on all masks. Restoring
+the mean of each centered function costs at most one
+additional dimension. Theorem point then bounds the
+mean absolute conditional bias at each x,t.
+
+For each b,s, require that an inverse-polynomial fraction
+of the A give rows at the corresponding x,t approximating
+the centered mask test at b + Q(s). Each row may first
+be multiplied by a scalar of absolute value at most one.
+The subset and scalars can use b,s. Require negligible
+mean over b,s of the worst error on masks, counting one
+for a failed choice. No computation of the subset is
+needed. The other rows can be chosen to keep the rank
+small.
+
+[Theorem secure](../FormalProof4FHE/LWE/GSWOneCircularNeighborPanelsComparison.lean)
+also allows a signed average over A with individually
+polynomial weights. Both results use OuterLWE.Secure
+FreeSet.index FreeSet.aux for the original stored game
+under IntervalCover.noise. An arbitrary polynomial
+reader has no proved guarantee of such a completion.
 
 ### Choosing centered mask tests at shifted responses
 
