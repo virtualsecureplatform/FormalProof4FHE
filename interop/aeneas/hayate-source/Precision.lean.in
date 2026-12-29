@@ -1,0 +1,245 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+
+abbrev Rules (α S : Type) := Effects (Item α) (State S)
+
+def bothFx (l r : Rules α S) : Rules α S where
+  region fn c x y es := l.region fn c x y es ∧ r.region fn c x y es
+  leaf name c x y := l.leaf name c x y ∧ r.leaf name c x y
+
+abbrev enhanced (extra : Rules α S) (ctx : Contexts α) (codec : Codec α)
+    (id : Block) (p : S → Op S) (w : World) :=
+  bothFx (roleFx ctx codec id p w) extra
+
+theorem project_left (h : Run library model (bothFx extra more) target c x y) :
+    Run library model extra target c x y :=
+  HayateRustGkr.project (fx := bothFx extra more) (fun _ _ _ _ _ h => h.1)
+    (fun _ _ _ _ h => h.1) h
+
+theorem project_right (h : Run library model (bothFx extra more) target c x y) :
+    Run library model more target c x y :=
+  HayateRustGkr.project (fx := bothFx extra more) (fun _ _ _ _ _ h => h.2)
+    (fun _ _ _ _ h => h.2) h
+
+theorem child_left
+    (h : Child library model (bothFx extra more) i a r t l x y) :
+    Child library model extra i a r t l x y := by
+  obtain ⟨c,m,b,run⟩ := h
+  exact ⟨c,m,b,project_left run⟩
+
+theorem chain_left
+    (h : Chain (Child library model (bothFx extra more) i a r t) ps x y) :
+    Chain (Child library model extra i a r t) ps x y := by
+  induction h with
+  | nil => exact .nil
+  | cons loop mem call _ ih =>
+    refine .cons ?_ mem (child_left call) ih
+    clear call ih
+    induction loop with
+    | nil => exact .nil
+    | cons m call _ prev => exact .cons m (child_left call) prev
+
+theorem adapt_left (h : Adapts model (bothFx extra more) x y) :
+    Adapts model extra x y := by
+  obtain ⟨z,h,k⟩ := h
+  refine ⟨z,?_,?_⟩
+  · rcases h with eq|⟨c,run⟩
+    · exact .inl eq
+    exact .inr ⟨c,project_left run⟩
+  rcases k with eq|⟨c,run⟩
+  · exact .inl eq
+  exact .inr ⟨c,project_left run⟩
+
+theorem front_left (h : Front model (bothFx extra more) k x y) :
+    Front model extra k x y := by
+  obtain ⟨a,r,t,path⟩ := h
+  exact ⟨a,r,t,chain_left path⟩
+
+structure Detailed (extra : Rules α S)
+    (v : RoleRun model ctx codec id p w b k a x y) : Prop where
+  pre : Chain (At model (enhanced extra ctx codec id p w) b k a v.r v.events)
+    (head b k) x v.beginLookup
+  compare : At model (enhanced extra ctx codec id p w) b k a v.r v.events
+    (compareId b k) v.beginLookup v.endLookup
+  post : Chain (At model (enhanced extra ctx codec id p w) b k a v.r v.events)
+    (beforeOpening b k) v.endLookup v.beginPcs
+  openCall : At model (enhanced extra ctx codec id p w) b k a v.r v.events
+    (openId b k) v.beginPcs v.endPcs
+  tail : Chain (At model (enhanced extra ctx codec id p w) b k a v.r v.events)
+    (HayateRustVerifiers.finish b k) v.endPcs y
+
+theorem detailed (geometry : RoleProfile b k a) (conf : Configured b ((params b a).get 0))
+    (run : Run library model (enhanced extra ctx codec id p w) (.body (role b k)) a x y) :
+    ∃ v : RoleRun model ctx codec id p w b k a x y, Detailed extra v := by
+  obtain ⟨r,t,tr,u,v,s,z,pre,call,post,op,tail⟩ :=
+    HayateRustVerifiers.route (b := b) (k := k) (fun h => by subst b;exact conf) run
+  exact ⟨⟨conf,geometry,r,t,u,v,s,z,tr,chain_left pre,child_left call,
+    chain_left post,child_left op,chain_left tail⟩,pre,call,post,op,tail⟩
+structure CompleteRun (extra : Rules α S)
+    (h : Invoked ctx codec id p w first last cfg bundle globals s setup stmt obj) : Prop where
+  converted : Adapts (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+    first h.adapted
+  initialized : HayateRustLaunch.BoundFront (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+    s.kind (bundleValue bundle) setup h.adapted h.start
+  rotation : Detailed extra h.rotation
+  switching : Detailed extra h.switching
+
+theorem invoke_detailed {compiled : Bool}
+    (profile : VirtualProfile prof cfg bundle setup) (range : InRange s stmt)
+    (input : API s bundle setup stmt obj a)
+    (run : Run library (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+      (.body (rootId s compiled)) a first last) :
+    ∃ h : Invoked ctx codec id p w first last cfg bundle globals s setup stmt obj,
+      CompleteRun extra h := by
+  obtain ⟨u,x,c,adapt,front,ev,main⟩ := HayateRustLaunch.launch
+    (s := s) (compiled := compiled) run
+  rw [input.1,input.2.1,input.2.2.1,input.2.2.2] at ev
+  have checked := RustKernels.verified profile.trusted ev
+  obtain ⟨conf,shape,n⟩ := main_parameters checked profile range
+  obtain ⟨rot,main'⟩ := detailed shape conf main
+  obtain ⟨y,d,ret,pass,key,exit⟩ := HayateRustLaunch.handed main'.tail
+  obtain ⟨conf',shape',n'⟩ := key_parameters checked profile range pass
+  obtain ⟨sw,key'⟩ := detailed shape' conf' key
+  exact ⟨⟨c,d,u,x,y,checked,adapt_left adapt,front_left front.forget,rot,pass,sw,n,n',
+    quiet (stack_leaf exit.1.1) (fun _ h => h)⟩,adapt,by rw [input.1,input.2.1] at front; exact front,main',key'⟩
+
+theorem Invoked.parameters (h : Invoked ctx codec id p w first last cfg bundle globals
+    s setup stmt obj) :
+    (params true h.mainCall).get 1 = (params true h.mainCall).get 0 ∧
+    (params false h.keyCall).get 1 = (params false h.keyCall).get 0 := by
+  obtain ⟨ps,picked,actual⟩ := h.externalInput.parameters
+  have main : params true h.mainCall = parameterValue ps := actual
+  have key : params false h.keyCall = stageValue ps.final_stage := by
+    change h.keyCall.arg 1 = _
+    rw [h.handoff.parameter,actual]
+    rfl
+  rw [main,key]
+  exact ⟨picked.rotation.1,picked.switching.1⟩
+
+open HayateRetries (Break)
+variable {compiled : Bool} {m : ℕ}
+
+theorem source_detailed
+    (start : Start w app id init first)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (input : API s bundle setup stmt obj c)
+    (run : Run library (source cfg bundle w globals) (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      (.body (rootId s compiled)) c first last)
+    (fit : Within m last.inputs) :
+    ∃ (inner : C α) (h : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+        bundle globals s setup stmt obj),
+      Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧ CompleteRun extra h ∧ JointResult h prof app init m := by
+  obtain ⟨h,details⟩ := invoke_detailed (compiled := compiled) profile range input run
+  have plain := base_run (project_left run)
+  have count := root_claim_count (s := s) (compiled := compiled) start plain
+  have executed : ∃ inner, Verified (lookupWire (endWire codec)) p w app id init first last
+      cfg bundle globals s setup stmt obj inner := by
+    cases compiled
+    · exact any_proof start profile.trusted profile.schedule.profile input plain
+    exact any_instance start profile.trusted profile.schedule.profile input plain
+  obtain ⟨inner,verified⟩ := executed
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  let cache := RustCommands.cache m p w app id init last.clock
+  have names := verified.history fit
+  refine ⟨inner,h,verified,details,names,?_⟩
+  by_cases bad : HayateRustSegments.Marked w (List.replicate ds.length false) [] ds
+  · exact .inl bad
+  by_cases collision : WhirMultiProof.Collision cache
+  · exact .inr (.inl collision)
+  have safe : Covered w last.inputs := ⟨m,ds,_,_,names,by simp,bad⟩
+  have log := verified.logged fit
+  exact .inr (.inr ((h.both start profile.toOpeningProfile range log safe).joint
+    start range log collision count))
+
+#print axioms project_left
+#print axioms project_right
+#print axioms child_left
+#print axioms chain_left
+#print axioms adapt_left
+#print axioms front_left
+#print axioms detailed
+#print axioms invoke_detailed
+#print axioms Invoked.parameters
+#print axioms source_detailed
+end
+end RustMachine

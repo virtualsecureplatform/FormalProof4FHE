@@ -1,0 +1,130 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Running
+open Assembly (Ready fields)
+open KeyData (Keys)
+open Rates (InputBundle)
+open Release (Driver resume)
+variable {wrapper : Bool} {next : Driver S} {v₀ : InputBundle}
+    {keys : Keys} {init : S} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+    {r₀ : Ready}
+
+open HayateRustAtFrame (Returns)
+open transforms (stored)
+open HayateRustSchedule (branch)
+
+/-- A normal return at the projected Rust entry. The first state and
+the profile argument are computed from the constructor's own result.
+Each frame executes its external calls using the transition function. -/
+structure Accepted (A : Type) (wrapper : Bool) (next : Driver S)
+    (v : InputBundle) (keys : Keys) (w : World) (init : S)
+    (s : Surface) (stmt : Public s) (obj : Typed.Object s) (r : Ready)
+    (last : State S) : Prop where
+  constructed : prepare A v keys w = some r
+  invoked : ∃ (first : State S) (c : C A), initState w r init = some first ∧
+    c.arg 0 = Assembly.value r ∧ c.arg 1 = RustKernels.argument s stmt ∧
+    c.arg 2 = (Typed.encoder s).emit obj ∧
+    Returns Operators.apply Release.env (rule next (fields r.setup) w (identifier r))
+      (HayateRustPrepared.entry s wrapper) c first last
+  done : next (fields r.setup) last.loc = none
+theorem Accepted.replay
+    (h : Accepted α wrapper next v₀ keys w init s stmt obj r₀ last) :
+    Release.ReturnsOk wrapper α next v₀ keys w init s stmt obj r₀ protocol (identifier r₀) last ∧
+    ∃ n, evaluateTo α next v₀ keys w init n = some (r₀,last) := by
+  obtain ⟨first,c,start,params,msg,proof,ok⟩ := h.invoked
+  obtain ⟨accepted,n,exec⟩ := calculated Operators.same ok
+  exact ⟨⟨prepared.mp h.constructed,⟨_,c,initialized start,params,msg,proof,accepted⟩,h.done⟩,
+    n,evaluatedTo.mpr ⟨h.constructed,⟨first,start,exec⟩,h.done⟩⟩
+
+/-- All returns with the same deterministic continuation and initial
+state have the same setup and issued requests. The argument records
+on the two sides may be different. -/
+theorem Accepted.agree {wrapper' : Bool} {s' : Surface} {r₁ : Ready}
+    {stmt' : Public s'} {obj' : Typed.Object s'}
+    (a : Accepted α wrapper next v₀ keys w init s stmt obj r₀ x)
+    (b : Accepted α wrapper' next v₀ keys w init s' stmt' obj' r₁ y) :
+    r₀ = r₁ ∧ x = y := by
+  obtain ⟨_,ea⟩ := a.replay.2
+  obtain ⟨_,eb⟩ := b.replay.2
+  exact (result_unique ea eb).2
+open Release (coveringWidth coveredWidth)
+open HayateHashProgram (trace)
+
+/-- A deterministic theorem about each individual return, with its
+own finite width and arbitrary duration. -/
+theorem Accepted.checked
+    (h : Accepted α wrapper next v₀ keys w init s stmt obj r₀ last) :
+    InRange s stmt ∧ KeyData.Sized keys ∧ Typed.Header s stmt obj (identifier r₀) ∧
+    fields r₀.setup = reifySetup
+      (HayatePreprocess.prepare (chosenRate v₀) (stored (KeyData.tables keys)) w) ∧
+    r₀.setup.history = trace w
+      (HayatePreprocess.program (chosenRate v₀) (stored (KeyData.tables keys))) ∧
+    r₀.setup.history.length = HayatePreprocess.cost (chosenRate v₀) ∧
+    (RustResult α (coveringWidth last) (coveredWidth last) (resume next (fields r₀.setup))
+      w protocol (identifier r₀) init last.clock (chosenRate v₀) (KeyData.tables keys) (fields r₀.setup)
+      r₀.setup.history s stmt obj ∨
+    HayateRustBreach.Evidence (coveredWidth last) (chosenRate v₀) (stored (KeyData.tables keys))
+      (branch s.kind) (gateCount s stmt) (stackPower (gateCount s stmt))
+      (gateCount s stmt * 54) (gateCount s stmt * 25)
+      (chargedBook (coveringWidth last) (resume next (fields r₀.setup))
+        w protocol (identifier r₀) init last.clock)
+      (HayatePreprocess.prepare (chosenRate v₀) (stored (KeyData.tables keys)) w)) := by
+  have run := h.replay.1
+  obtain ⟨range,sized,hdr,prep,history,count,_⟩ := Release.every_return run
+  exact ⟨range,sized,hdr,prep,history,count,Release.result_or_evidence run⟩
+end Running
+
+#print axioms Running.Accepted.replay
+#print axioms Running.Accepted.agree
+#print axioms Running.Accepted.checked
+end
+end RustMachine

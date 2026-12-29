@@ -1,0 +1,102 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Frames
+open HayateRustSource.Proofs
+open HayateRustDispatch (tag)
+
+def blocks (xs : Vec Block) : Vec Digest :=
+  ⟨xs.val.map stream.profileBytes,by rw [List.length_map];exact xs.property⟩
+
+def liftFields (x : LiftMultiRootProof Typed.types) : group.LiftGroup Digest :=
+  ⟨⟨blocks x.tree_roots,x.group_indices,x.group_sizes⟩⟩
+
+def plainFields (x : SharedMultiRootProof Typed.types) : group.PlainGroup Digest :=
+  ⟨⟨blocks x.tree_roots,x.group_indices,x.group_sizes⟩⟩
+
+def project : MultiRootProof Typed.types → group.MultiRootProof Digest
+  | .Plain _ => .Plain ()
+  | .Lifted _ => .Lifted ()
+  | .DeferredPlain q => .DeferredPlain (plainFields q.shared_proof)
+  | .DeferredLifted q => .DeferredLifted (liftFields q.lift_proof)
+  | .DeferredPlainBlinded _ => .DeferredPlainBlinded ()
+  | .DeferredLiftedBlinded _ => .DeferredLiftedBlinded ()
+  | .BatchFold q => .BatchFold (liftFields q.lift_proof)
+  | .ZkBatchFold _ => .ZkBatchFold ()
+  | .PlainBatchFold q => .PlainBatchFold (plainFields q.shared_proof)
+
+def verifyGroup (c : C α) (result : Bool) :=
+  ∃ q : MultiRootProof Typed.types, ∃ early keys late : Usize,
+    c.arg 1 = (MultiRootProof.encode Typed.fields).emit q ∧
+    c.arg 2 = .word early.val ∧ c.arg 3 = .word keys.val ∧ c.arg 4 = .word late.val ∧
+    group.deferred_witness_group group.digestEq (project q) early keys late = ok result
+theorem group_fields (h : verifyGroup c true) : GroupReturns c := by
+  obtain ⟨q,e,k,l,arg,he,hk,hl,ret⟩ := h
+  intro b hb
+  rw [arg] at hb ⊢
+  cases q <;> cases b <;> simp [MultiRootProof.encode,Value.tag,tag] at hb
+  · rename_i t
+    let y := (liftFields t.lift_proof).lift_proof
+    refine ⟨y.tree_roots.deref,y.group_indices.deref,y.group_sizes.deref,e,k,l,?_,he,hk,hl,ret⟩
+    refine ⟨?_,rfl,rfl⟩
+    simp only [RustKernels.rows,Aeneas.Std.alloc.vec.Vec.deref,y,liftFields,blocks,List.map_map]
+    rfl
+  · rename_i t
+    let y := (plainFields t.shared_proof).shared_proof
+    refine ⟨y.tree_roots.deref,y.group_indices.deref,y.group_sizes.deref,e,k,l,?_,he,hk,hl,ret⟩
+    refine ⟨?_,rfl,rfl⟩
+    simp only [RustKernels.rows,Aeneas.Std.alloc.vec.Vec.deref,y,plainFields,blocks,List.map_map]
+    rfl
+end Frames
+
+#print axioms Frames.group_fields
+end
+end RustMachine

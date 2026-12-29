@@ -1,0 +1,173 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustVerifiers (gates At)
+open HayateRustRoles (singleGate)
+variable {extra : Rules α S} {par arg : V α} {j : ℕ}
+
+def perGate (k : Entry) (a : C α) (i : ℕ) : Letters α :=
+  [(.cmux,cmuxMessage (componentProof k a i 6)),
+   (.monomial,monoMessage (componentProof k a i 7))]
+
+def lateLetters (a : C α) : Bool → Entry → Letters α
+  | false, _ => []
+  | true, .direct16 => perGate .direct16 a 0
+  | true, .batch => (List.range' 0 (gates true .batch a)).flatMap (perGate .batch a)
+  | true, .general17 => [(.prefixEvals,monoMessage ((a.arg 3).get 6))]
+theorem Quiet.unwritten (h : Quiet p w x y) : Unwritten p w x y :=
+  ⟨h.progress,fun _ _ _ => by rw [h.cursor]⟩
+
+theorem gate_writes
+    (h : GateCall model (enhanced extra ctx (parentWire emit codec) id p w)
+      .rotation par (packet true a) arg i x y) :
+    Writes emit p w x y (perGate .batch a i) := by
+  obtain ⟨c,eq,_,run⟩ := h
+  change Run _ _ _ (.body rotationStep.id) _ _ _ at run
+  obtain ⟨localR,t,tr,seq⟩ := decompose (project_left run)
+  obtain ⟨_,lead,next⟩ := Chain.before (ls := [3,4]) (seq _ (rotationStep.order (active tr)))
+  obtain ⟨_,⟨d,_,⟨_,_,ds⟩,acc⟩,next⟩ := next.next
+  obtain ⟨_,⟨e,_,⟨_,_,es⟩,mono⟩,tail⟩ := next.next
+  have a₀ : d.arg 5 = componentProof .batch a i 6 := by
+    have hf : d.arg 5 = (((c.arg 1).get 2).get 6).get ((c.arg 1).get 0).num := ds.2.2.2.2.1
+    rw [hf,eq];rfl
+  have a₁ : e.arg 7 = componentProof .batch a i 7 := by
+    have hf : e.arg 7 = (((c.arg 1).get 2).get 7).get ((c.arg 1).get 0).num := es.2.2.2.1
+    rw [hf,eq];rfl
+  have left := cmux_writes acc
+  have right := fused_writes mono
+  rw [a₀] at left
+  rw [a₁] at right
+  exact ((left.left (unwritten_chain lead (by decide +kernel))).trans right).right
+    (unwritten_chain tail (by decide +kernel))
+
+theorem gate_series
+    (h : Gates (GateCall model (enhanced extra ctx (parentWire emit codec) id p w)
+      .rotation par (packet true a) arg) i n x y) :
+    Writes emit p w x y ((List.range' i (n-i)).flatMap (perGate .batch a)) := by
+  induction h with
+  | nil => rw [Nat.sub_self];exact (Unwritten.rfl _).writes
+  | @cons i n _ _ _ lt call _ ih =>
+    rw [show n-i = n-(i+1)+1 by omega,List.range'_succ,List.flatMap_cons]
+    exact (gate_writes call).trans ih
+theorem rotation_writes (incl : Includes extra protocolFx)
+    (run : Chain (At model (enhanced extra ctx (parentWire emit codec) id p w)
+      true .batch a r es) (beforeOpening true .batch) x y) :
+    Writes emit p w x y (lateLetters a true .batch) := by
+  obtain ⟨_,make,run⟩ := run.next
+  obtain ⟨_,⟨d,_,⟨_,_,ds⟩,call⟩,tail⟩ := run.next
+  have count : d.arg 0 = .word (gates true .batch a) := ds.1
+  have par : d.arg 1 = rotationParams a r := ds.2.1
+  have arg : d.arg 2 = packet true a := ds.2.2.1
+  obtain ⟨z,calls,silent⟩ := gate_loop .rotation incl.worker call count par arg
+  have h := gate_series calls
+  rw [Nat.sub_zero] at h
+  exact (h.left (unwritten_child (child_left make) (by decide +kernel))).right
+    (silent.unwritten.trans (unwritten_chain (chain_left tail) (by decide +kernel)))
+
+theorem one_gate_writes (run : Chain
+    (ParentAt model ctx emit codec id p w direct.id a r es) (beforeOpening true .direct16) x y) :
+    Writes emit p w x y (lateLetters a true .direct16) := by
+  obtain ⟨_,make,run⟩ := run.next
+  obtain ⟨_,⟨d,_,⟨_,_,ds⟩,acc⟩,run⟩ := run.next
+  obtain ⟨_,⟨e,_,⟨_,_,es⟩,mono⟩,tail⟩ := run.next
+  have a₀ : d.arg 5 = componentProof .direct16 a 0 6 := ds.2.2.2.2.1
+  have a₁ : e.arg 7 = componentProof .direct16 a 0 7 := es.2.2.2.2.2.1
+  have left := cmux_writes acc
+  have right := fused_writes mono
+  rw [a₀] at left
+  rw [a₁] at right
+  exact ((left.left (unwritten_child make (by decide +kernel))).trans right).right
+    (unwritten_chain tail (by decide +kernel))
+theorem prefix_end_writes (run : Chain
+    (ParentAt model ctx emit codec id p w prefixed.id a r es)
+      (beforeOpening true .general17) x y) :
+    Writes emit p w x y (lateLetters a true .general17) := by
+  obtain ⟨_,⟨c,_,⟨_,_,cs⟩,proof⟩,tail⟩ := run.next
+  have val : c.arg 6 = (a.arg 3).get 6 := cs.2.2.2.2.2.1
+  have post := prefix_writes proof
+  rw [val] at post
+  exact post.right (unwritten_chain tail (by decide +kernel))
+
+theorem RoleRun.late (h : RoleRun model ctx (parentWire emit codec) id p w b k a x y)
+    (incl : Includes extra protocolFx) (body : Detailed extra h) :
+    Writes emit p w h.endLookup h.beginPcs (lateLetters a b k) := by
+  cases b
+  · exact (unwritten_chain h.post (by cases k <;> decide +kernel)).writes
+  cases k
+  · exact one_gate_writes h.post
+  · exact rotation_writes incl body.post
+  exact prefix_end_writes h.post
+
+theorem RoleRun.pcs_keeps (h : RoleRun model ctx codec id p w b k a x y) :
+    Unwritten p w h.beginPcs h.endPcs :=
+  unwritten_child h.openCall (by cases b <;> cases k <;> decide +kernel)
+
+#print axioms Quiet.unwritten
+#print axioms gate_writes
+#print axioms gate_series
+#print axioms rotation_writes
+#print axioms one_gate_writes
+#print axioms prefix_end_writes
+#print axioms RoleRun.late
+#print axioms RoleRun.pcs_keeps
+end
+end RustMachine

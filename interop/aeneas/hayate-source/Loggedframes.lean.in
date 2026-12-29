@@ -1,0 +1,208 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+open Borrowed (Memory Edit EffectsUsing Buffers)
+open Release (Driver resume)
+open Running (Advances)
+open HayateRustAtFrame (Facts Rule ReturnsWith)
+open HayateRustFrameResults (ensures Post refineWith)
+open HayateRustSource.Transcripts (book)
+open HayateRustInstructions (OperandRule)
+open HayateRustComparators (Operations Reflects)
+variable {next : Driver S} {setup : SetupFields} {es : Lines α (State S)}
+    {cmp : Operations (Item α)} {g : OperandRule (Item α)}
+    {e : Line (Item α) (State S)} {r₀ r₁ : Memory}
+/-- Transcript methods call the instrumented wrapper. Only methods
+which cannot access a transcript use the ordinary local buffer rule. -/
+def change (w : World) (id : Block) (i : Nat) (e : Line (Item α) (State S))
+    (r t : Memory) : Prop :=
+  match ((library i).sites e.letter).target with
+  | .body _ => hashPlace i e.letter = none ∧ t = r
+  | .foreign n =>
+    ∃ ts, e.data.stop.events = e.data.start.events ++ ts ∧
+      ((Separate n ∧ Edit w id e.data.call (hashPlace i e.letter) n r ts t) ∨
+       (hashPlace i e.letter = none ∧ t = r ∧
+        Invocation w id e.data.call e.data.start.live e.data.stop.live n ts))
+
+inductive Walk (w : World) (id : Block) (i : Nat) : Memory → Lines α (State S) → Memory → Prop
+  | nil (r : Memory) : Walk w id i r [] r
+  | cons {e es r t u : _} (step : change w id i e r t)
+      (tail : Walk w id i t es u) : Walk w id i r (e :: es) u
+
+theorem forgotten (h : change w id i e r₀ r₁) :
+    Borrowed.Change w id i e r₀ r₁ := by
+  unfold change at h
+  unfold Borrowed.Change Borrowed.changes
+  cases hit : ((library i).sites e.letter).target with
+  | body j => rw [hit] at h; exact h
+  | foreign n =>
+    rw [hit] at h
+    obtain ⟨ts,records,used⟩ := h
+    refine ⟨ts,records,?_⟩
+    rcases used with old|⟨empty,rfl,run⟩
+    · exact old.2
+    rw [empty]
+    exact .other run.misses run.emitted
+
+theorem Walk.forgotten (h : Walk w id i r₀ es r₁) : Borrowed.Walk w id i r₀ es r₁ := by
+  induction h with
+  | nil => exact .nil _
+  | cons step _ ih => exact .cons (Instrument.forgotten step) ih
+
+theorem unaffected {slot : Option (Nat × Nat)}
+    (h : Edit w id c slot name r₀ ts r₁)
+    (run : Invocation w id c before after name ts) : slot = none ∧ r₁ = r₀ := by
+  have separate := run.misses
+  cases h with
+  | create => exact False.elim (separate.1 rfl)
+  | update => exact False.elim (separate.2.1 rfl)
+  | reset => exact False.elim (separate.2.2 rfl)
+  | other => exact ⟨rfl,rfl⟩
+
+def issued (w : World) (id : Block) (p : S → Op S) (i : Nat) (es : Lines α (State S)) :=
+  ∀ e ∈ es, ∀ n, ((library i).sites e.letter).target = .foreign n →
+    Transcript.Visit w id p n e.data.call e.data.start e.data.stop ∧
+    (transcript n ((book i).child e.letter)).effect.step (Loans.active e.data.start) =
+      some (Loans.active e.data.stop)
+
+theorem recorded (run : Borrowed.Walk w id i r₀ es r₁) (facts : issued w id p i es) :
+    Walk w id i r₀ es r₁ := by
+  induction run with
+  | nil => exact .nil _
+  | @cons e es r t u step _ ih =>
+    refine .cons ?_ (ih (fun line mem => facts line (List.mem_cons_of_mem _ mem)))
+    unfold change
+    unfold Borrowed.Change Borrowed.changes at step
+    cases hit : ((library i).sites e.letter).target with
+    | body j => rw [hit] at step; exact step
+    | foreign n =>
+      rw [hit] at step
+      obtain ⟨ts,events,edit⟩ := step
+      obtain ⟨visit,active⟩ := facts e List.mem_cons_self n hit
+      refine ⟨ts,events,?_⟩
+      rcases observed visit active edit.emission events with old|real
+      · exact .inl ⟨old,edit⟩
+      obtain ⟨none,same⟩ := unaffected edit real
+      exact .inr ⟨none,same,real⟩
+abbrev Progress (S : Type) := State S → State S → Prop
+
+/-- Method dispatch for the non-transcript operands. The transcript and
+SHAKE calls themselves are evaluated by the walk above. -/
+def foreign (w : World) (n : String) (c : C α) (x y : State S) :=
+  Frames.Functions nativeConfig n c ∧
+    (n = HayateRustGkr.totals → CounterCheck c) ∧
+    (n = HayateRustGkr.canonical → CopiedRequests c) ∧
+    ClosingMethod n c ∧ GateMethods n c ∧
+    (n = digitMethod → DigitMethod c) ∧
+    (checkedFx (SourceHashes.contexts w)).leaf n c x y ∧
+    (n = HayateRustPrepared.method → x = y ∧
+      ∃ size batch accepted, c.arg 0 = .word size ∧ c.arg 1 = .flag batch ∧
+        c.out = .flag accepted ∧ window size batch accepted)
+
+structure Frame (R : Progress S) (w : World) (id : Block)
+    (i : Nat) (c : C α) (x y : State S) (es : Lines α (State S)) : Prop where
+  run : ∃ final, Walk w id i (fun _ => none) es final
+  checks : ∀ e ∈ es, ∀ n, ((library i).sites e.letter).target = .foreign n →
+    R e.data.start e.data.stop ∧ foreign w n e.data.call e.data.start e.data.stop
+  buffers : Buffers i c es
+  body : SourceHashes.Body w i c x y es
+
+theorem Frame.forget
+    (h : Frame (Advances next setup w) w id i c x y es) :
+    Running.rule next setup w id i c x y es := by
+  obtain ⟨final,walk⟩ := h.run
+  exact ⟨⟨⟨final,walk.forgotten⟩,h.checks⟩,h.buffers,h.body⟩
+
+theorem frame
+    (h : Transcript.Calls next setup w id i c x y es) :
+    Frame (Advances next setup w) w id i c x y es := by
+  obtain ⟨⟨⟨effects,buffers,body⟩,loans⟩,_,used⟩ := h
+  obtain ⟨final,path⟩ := effects.localState
+  refine ⟨⟨final,recorded (p := resume next setup) path ?_⟩,effects.external,buffers,body⟩
+  intro e he n hit
+  have visit := used e he
+  have mode := (loans.1 e he).2
+  unfold HayateRustLoans.useAt at mode
+  rw [hit] at visit mode
+  exact ⟨visit,mode⟩
+
+/-- Change the method semantics while preserving the entire execution,
+including its raw register operands and the erased data. -/
+theorem map {src dst : Rule (Item α) (State S)}
+    (typed : Reflects cmp) (f : ∀ {j a s t es}, src j a s t es → dst j a s t es)
+    (run : ReturnsWith g cmp model src i c x y) :
+    ReturnsWith g cmp model dst i c x y :=
+  (refineWith (post := fun _ _ _ _ => True) (target := dst) typed
+    (fun _ h => ⟨f h,trivial⟩) run).1
+end Instrument
+
+#print axioms Instrument.forgotten
+#print axioms Instrument.Walk.forgotten
+#print axioms Instrument.unaffected
+#print axioms Instrument.recorded
+#print axioms Instrument.Frame.forget
+#print axioms Instrument.frame
+#print axioms Instrument.map
+end
+end RustMachine

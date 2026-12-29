@@ -1,0 +1,188 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+/-- Use the actual monomorphized site. A body is evaluated before its
+return value enters the caller. All external effects belong to the
+current frame. -/
+def invoke (sub : Child α T) (id : Block) (i : Nat) (ref : SiteRef) (c : C α) (mem : Memory) :
+    Task T (V α × Memory) (C α) :=
+  match target i ref with
+  | .body j =>
+    if hashPlace i ref.letter = none then
+      (sub j c).transform (fun out => (out,mem)) (fun _ _ d _ => d)
+    else stop
+  | .foreign name =>
+    (Sequential.external id (hashPlace i ref.letter) name c mem).transform
+      (fun (d,m) => (d.out,m)) (fun _ r _ _ => r.1)
+
+theorem invoked (nested : Realizes w id depth sub)
+    (h : (invoke sub id i ref c mem).run w u = some ((val,mem'),dst,v)) :
+    Agrees (target i ref) c dst ∧ dst.out = val ∧
+    run w id depth (target i ref) dst u v ∧
+    Effects w id i mem mem' (HayateRustMir.events (logEntry ref dst u v)) := by
+  unfold invoke at h
+  cases hit : target i ref with
+  | body j =>
+    rw [hit] at h
+    dsimp only at h
+    split at h
+    · rename_i none
+      obtain ⟨res,d,h,eq,same⟩ := Sequential.Computation.transformed.mp h
+      cases eq; cases same
+      obtain ⟨matchArgs,result,child⟩ := nested h
+      exact ⟨matchArgs,result,child,Effects.method hit none⟩
+    exact False.elim (stopped h)
+  | foreign name =>
+    rw [hit] at h
+    obtain ⟨⟨d,m⟩,_,actual,eq,same⟩ := Sequential.Computation.transformed.mp h
+    cases eq; cases same
+    obtain ⟨args,_,called⟩ := Sequential.called actual
+    exact ⟨fun j _ => congrFun args.symm j,rfl,trivial,Effects.foreign hit called⟩
+/-- The receiver for a SHAKE update or reset comes from the actual
+owner local identified by the ULLBC borrow chain. -/
+def receiver (slot : Option (Nat × Nat)) (fn : Target) (free : C α) (mem : Memory) : C α :=
+  match slot,fn with
+  | some (j,_),.foreign n =>
+    if n = updateHash ∨ n = resetHash then
+      match mem j with
+      | some x => HayateRustMarshal.store free 0 (octets x.inner)
+      | none => free
+    else free
+  | _,_ => free
+
+def supplied (i : Nat) (ref : SiteRef) (free : C α) (mem : Memory) : C α :=
+  receiver (hashPlace i ref.letter) (target i ref) free mem
+
+/-- SHAKE output and nested digest calls whose destination is the
+return place are return writes. The receiver analysis checks every normal continuation
+for intervening uses or writes of that place. -/
+def digestWrites (i l : Nat) := returnsReset i l || forwardsDigest i l
+
+def writes (i : Nat) (ref : SiteRef) (out : V α) (vs : List (V α)) :=
+  if digestWrites i ref.letter then Borrowed.returned i out :: vs else vs
+
+theorem prior (h : Fits c (writes i ref val vs)) : Fits c vs := by
+  intro v hv
+  apply h
+  unfold writes
+  split
+  · exact List.mem_cons_of_mem _ hv
+  exact hv
+
+def operands (i : Nat) (a : C α) (bank : Bank (Item α)) (ref : SiteRef)
+    (free : C α) (mem : Memory) := do
+  let raw ← Packets.write i a ref free
+  HayateRustReturnValues.prepare powers env i a bank ref (supplied i ref raw mem)
+
+/-- Pure operands from the caller are overlaid with register reads.
+A request for a value at a return marker is collected in the parent. -/
+def enter (sub : Child α T) (id : Block) (i : Nat) (a : C α) (bank : Bank (Item α))
+    (ref : SiteRef) (free : C α) (mem : Memory) :
+    Task T (V α × Memory × List (V α)) (C α) :=
+  match operands i a bank ref free mem with
+  | none => stop
+  | some (c,vs) =>
+    (invoke sub id i ref c mem).transform
+      (fun (out,m) => (out,m,writes i ref out vs)) (fun _ _ d _ => d)
+
+abbrev Called (w : World) (id : Block) (depth i : Nat) (a : C α) (bank : Bank (Item α)) :=
+  Calls ProjectedRun.raw (HayateRustSource.registers i) (methods i) env a (run (α := α) (T := T) w id depth) bank
+
+structure Executed (w : World) (id : Block) (depth i : Nat) (a : C α) (bank : Bank (Item α))
+    (mem mem' : Memory) (vs : List (V α)) (u : Point T) (xs : FrameLog α T) (v : Point T) : Prop where
+  effects : Effects w id i mem mem' (HayateRustMir.events xs)
+  calls : ∀ c, HayateRustIsolation.Matches i a c → Fits c vs →
+    Called w id depth i c bank u xs v
+
+theorem entered {free : C α} (nested : Realizes w id depth sub)
+    (h : (enter sub id i a bank ref free mem).run w u = some ((val,mem',vs),dst,v)) :
+    dst.out = val ∧ Executed w id depth i a bank mem mem' vs u (logEntry ref dst u v) v := by
+  unfold enter at h
+  split at h
+  · exact False.elim (stopped h)
+  rename_i child vals args
+  obtain ⟨_,_,made⟩ := Option.bind_eq_some_iff.mp args
+  obtain ⟨⟨_,_⟩,_,run,eq,same⟩ := Sequential.Computation.transformed.mp h
+  cases eq; cases same
+  obtain ⟨agrees,ret,invoked,effects⟩ := invoked nested run
+  refine ⟨ret,effects,?_⟩
+  intro c matchArgs fits
+  exact .passed (HayateRustReturnValues.prepared ProjectedRun.raw_return matchArgs made agrees (prior fits))
+    invoked (.done _)
+end Runtime
+
+#print axioms Runtime.invoked
+#print axioms Runtime.entered
+
+#print axioms Runtime.prior
+end
+end RustMachine

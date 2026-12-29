@@ -92,9 +92,9 @@ theorem selected_work_bound (coins : Measure Tape) (Memory : Type) (code : List 
     (select : Tape × World → Digest) (bounded : registered.registry.val.length ≤ 256) :
     (2 : ENNReal)^128 * (coins.prod law) {execution | ConstructedGoldRegisteredSecurity.Failure Memory code publicData privateData dummy registered (select execution) execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData := by
-  apply (mul_le_mul' le_rfl (measure_mono (fun execution failed =>
-    (show Failure Memory code publicData privateData dummy registered execution from ⟨select execution, failed⟩)))).trans
-  exact work_bound coins Memory code publicData privateData dummy registered bounded
+  refine le_trans (mul_le_mul' le_rfl (measure_mono ?_))
+    (work_bound coins Memory code publicData privateData dummy registered bounded)
+  exact fun execution failed => ⟨select execution, failed⟩
 
 end
 end FormalProof4FHE.HasteBoots.ConstructedGoldAnyProfileSecurity

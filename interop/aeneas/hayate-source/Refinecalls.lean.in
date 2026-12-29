@@ -1,0 +1,192 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+open HayateRustRegisterView (Views)
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustValueReads (result)
+open HayateRustInstructions (tags)
+variable {worker : Option SiteRef} {how : Poll} {j k d : Nat} {op : Instruction}
+open Interaction (Answer)
+open HayateRustFrozen (assign initial)
+open HayateRustValueReads (direct)
+open HayateRustJumps (Jump)
+variable {bb : BasicBlock} {ops : List Instruction} {pc : Nat}
+variable {host : Host α} {s t : Locals α} {step : Update α}
+    {A B : Type} {value : B} {us : List (V α)}
+variable {G H : Type} {fuel fuel' depth' : Nat} {other : Child α T}
+    {advice : LocalData α} {free : C α} {batch : List (C α)}
+/-- Extending one finite unfolding may permit more returns, while
+preserving both the returned data and the private proof record of
+every earlier successful call. -/
+structure Extends (f g : Task T A G) : Prop where
+  apply : ∀ {w u y}, f.run w u = some y → g.run w u = some y
+
+def ExtendsCalls (sub other : Child α T) :=
+  ∀ i a, Extends (sub i a) (other i a)
+
+variable {f f' : Task T A G} {k₁ k₂ : A → Task T B H}
+
+theorem Extends.refl : Extends f f := ⟨fun h => h⟩
+theorem Extends.stop : Extends stop f := by constructor;intro _ _ _ h;cases h
+
+theorem Extends.trans {f'' : Task T A G} (h : Extends f f') (r : Extends f' f'') :
+    Extends f f'' := ⟨fun e => r.apply (h.apply e)⟩
+
+theorem Extends.seq (h : Extends f f') (steps : ∀ a, Extends (k₁ a) (k₂ a)) :
+    Extends (f.seq k₁) (f'.seq k₂) := by
+  constructor
+  intro w u y run
+  obtain ⟨⟨a,g,t⟩,first,run⟩ := Option.bind_eq_some_iff.mp run
+  obtain ⟨⟨b,h',z⟩,next,eq⟩ := Option.bind_eq_some_iff.mp run
+  exact Option.bind_eq_some_iff.mpr ⟨_,h.apply first,Option.bind_eq_some_iff.mpr
+    ⟨_,(steps a).apply next,eq⟩⟩
+
+theorem Extends.transform (h : Extends f f')
+    {send : A → B} {note : Point T → A → G → Point T → H} :
+    Extends (f.transform send note) (f'.transform send note) := by
+  constructor
+  intro w u y run
+  obtain ⟨x,old,eq⟩ := Option.map_eq_some_iff.mp run
+  exact Option.map_eq_some_iff.mpr ⟨x,h.apply old,eq⟩
+
+theorem Extends.restrict (h : Extends f f') {test : World → Point T → A → G → Point T → Prop} :
+    Extends (f.restrict test) (f'.restrict test) := by
+  constructor
+  intro w u y run
+  obtain ⟨old,ok⟩ := Option.filter_eq_some_iff.mp run
+  exact Option.filter_eq_some_iff.mpr ⟨h.apply old,ok⟩
+
+theorem Extends.past {f g : List Answer → Task T A G} (h : ∀ seen, Extends (f seen) (g seen)) :
+    Extends (usingPast f) (usingPast g) := by
+  constructor
+  intro w u y run
+  exact (h (Runtime.past u)).apply run
+
+theorem Extends.thenRun {f g : Process α T A} {k l : A → Process α T B}
+    (h : Extends f g) (later : ∀ a, Extends (k a) (l a)) :
+    Extends (Runtime.thenRun f k) (Runtime.thenRun g l) := by
+  apply Extends.transform
+  apply Extends.seq h
+  rintro ⟨a,vs⟩
+  exact (later a).transform
+theorem ExtendsCalls.invoke (h : ExtendsCalls sub other) :
+    Extends (Runtime.invoke sub id i ref c mem) (Runtime.invoke other id i ref c mem) := by
+  unfold Runtime.invoke
+  split
+  · split
+    · exact (h _ _).transform
+    exact .refl
+  exact .refl
+
+theorem ExtendsCalls.enter (h : ExtendsCalls sub other) :
+    Extends (Runtime.enter sub id i a bank ref free mem)
+      (Runtime.enter other id i a bank ref free mem) := by
+  unfold Runtime.enter
+  split
+  · exact .refl
+  exact h.invoke.transform
+
+theorem ExtendsCalls.workers (h : ExtendsCalls sub other) :
+    Extends (Runtime.workers sub id i a bank ref batch mem)
+      (Runtime.workers other id i a bank ref batch mem) := by
+  induction batch generalizing mem with
+  | nil => exact .refl
+  | cons free rest ih =>
+    rw [Runtime.workers,Runtime.workers]
+    apply Extends.transform
+    apply Extends.seq h.enter
+    rintro ⟨out,m,ws⟩
+    exact (ih (mem := m)).transform
+
+theorem ExtendsCalls.jobs (h : ExtendsCalls sub other) :
+    Extends (Runtime.jobs sub id i a bank worker batch mem)
+      (Runtime.jobs other id i a bank worker batch mem) := by
+  cases worker with
+  | none => exact .refl
+  | some ref => exact h.workers
+end Runtime
+
+#print axioms Runtime.Extends.refl
+#print axioms Runtime.Extends.stop
+#print axioms Runtime.Extends.trans
+#print axioms Runtime.Extends.seq
+#print axioms Runtime.Extends.transform
+#print axioms Runtime.Extends.restrict
+#print axioms Runtime.Extends.past
+#print axioms Runtime.Extends.thenRun
+#print axioms Runtime.ExtendsCalls.invoke
+#print axioms Runtime.ExtendsCalls.enter
+#print axioms Runtime.ExtendsCalls.workers
+#print axioms Runtime.ExtendsCalls.jobs
+end
+end RustMachine

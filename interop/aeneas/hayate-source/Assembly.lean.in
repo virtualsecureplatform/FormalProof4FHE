@@ -1,0 +1,227 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open stream (profileBytes)
+namespace Assembly
+open Aeneas.Std.core.result.Result (Ok Err)
+
+abbrev History := List NativeTranscript.Observation
+abbrev Ready := preparation.Prepared InputBundle History
+abbrev Output := preparation.PublicSetup History
+
+variable {keys : Keys} {v₀ : InputBundle} {e : PublicCodecs α} {u : Output} {ready : Ready}
+    {idx : Usize} {xs ys : Vec Block} {extra : Usize}
+
+def configure (keys : Keys) (w : World) (e : PublicCodecs α) :
+    preparation.Operations InputBundle History where
+  is_pq128_whir := inventory.ProfileParametersAParametersGoldilocksTuple.is_pq128_whir
+  blowup v := ok v.profile.specification.blowup
+  expansion := transforms.expansion
+  valid_key _ := keydata.valid_key keys.rotation keys.switching
+  has_lift v := do
+    let role ← v.roles.index_usize 0#usize
+    match role.inner with
+    | .Plain _ => ok false
+    | .Lifted _ => ok true
+  provision v k constants := do
+    let ((params,main,key),left,right) ←
+      transforms.provision transforms.field (BuiltinFn _ _) (BuiltinFn _ _) (BuiltinFn _ _)
+        (transforms.visitor w (publicRequests (asBundle v) e w)) (transforms.caller w)
+        k constants (KeyData.rotation keys) (KeyData.switching keys) wide.to_canonical_u64 [] []
+    ok (params,main,key,left ++ right)
+
+def fields (u : Output) : SetupFields :=
+  ⟨u.«parameters»,u.verifier.inner.br.roots.val,u.verifier.inner.ks.roots.val⟩
+
+def verifier (u : preparation.VerifierSetup) : V α :=
+  let cfg := u.inner.config
+  let br := u.inner.br
+  let ks := u.inner.ks
+  .fields [.fields [dig (profileBytes u.profile_id)],
+    match u.hash_suite with | .Shake256 => shakeSuite,
+    .fields [.fields [.word cfg.n.val,.word cfg.lwe.val,.word cfg.br_bits.val,
+        .word cfg.ks_bits.val,.word cfg.lut_step.val,.word cfg.repetitions.val],
+      .fields [rootArray br.roots.val,dig (profileBytes br.context),.word br.polynomial_size.val,
+        .word br.rounds.val,.word br.basis_bits.val],
+      .fields [.fields [.word ks.config.n.val,.word ks.config.lwe.val,.word ks.config.bits.val,
+        .word ks.config.repetitions.val],dig (profileBytes ks.context),rootArray ks.roots.val],
+      match u.inner.ks_embedded_in_br with
+      | none => .variant 0 []
+      | some d => .variant 1 [RustPack.commitment (profileBytes d)]]]
+
+def value (r : Ready) : V α :=
+  .fields [bundleValue (asBundle r.bundle),
+    .fields [verifier r.setup.verifier,roots (r.setup.«parameters».val.map profileBytes)]]
+theorem shape (run : preparation.shape (configure keys w e) v₀ = ok (Ok extra)) :
+    Rates.Validated v₀ ∧ ∃ queries,
+      transforms.expansion v₀.profile.specification.blowup = ok (some (extra,queries)) := by
+  unfold preparation.shape at run
+  obtain ⟨b,pass,run⟩ := advance run
+  cases b
+  · cases Result.ok.inj run
+  obtain ⟨i,size,run⟩ := advance run
+  have eq : i = v₀.profile.specification.blowup := (Result.ok.inj size).symm
+  subst i
+  obtain ⟨o,rate,run⟩ := advance run
+  rcases o with _ | ⟨k,queries⟩
+  · cases Result.ok.inj run
+  cases Result.ok.inj run
+  exact ⟨pass,queries,rate⟩
+
+theorem digests (h : preparation.digests idx xs = ok (Ok ys)) :
+    xs.val.length = idx.val ∧ ys = xs := by
+  dsimp only [preparation.digests] at h
+  split at h
+  · cases Result.ok.inj h
+  next size =>
+    cases Result.ok.inj h
+    exact ⟨by simpa using size,rfl⟩
+theorem at_slot {a : transforms.Parameters} {d : Block} (s : SetupFields) (i : Fin 8)
+    (params : s.hashes = a) (same : idx.val = i.val)
+    (run : a.index_usize idx = ok d) :
+    profileBytes d = s.atSlot i := by
+  have lt : idx.val < a.val.length := by rw [a.property,same];exact i.isLt
+  obtain ⟨b,eq,value⟩ := WP.spec_imp_exists (Array.index_usize_spec a idx lt)
+  rw [← Result.ok.inj (eq.symm.trans run),value,SetupFields.atSlot]
+  subst a
+  simp only [same]
+
+theorem supplied {params : transforms.Parameters} {main key : Vec Block} {history : History}
+    (checked : Rates.Validated v₀)
+    (rate : ∃ queries, transforms.expansion v₀.profile.specification.blowup =
+      ok (some (extra,queries)))
+    (keysize : keydata.valid_key keys.rotation keys.switching = ok true)
+    (response : (configure keys w e).provision v₀ extra transforms.constants =
+      ok (params,main,key,history))
+    (m : main.val.length = 16) (k : key.val.length = 13) :
+    preprocess v₀ keys w e = ok (⟨params,main.val,key.val⟩,history) := by
+  change (do
+    let ((a,x,y),l,r) ← keyProvision v₀ keys w e extra
+    ok (a,x,y,l ++ r)) = _ at response
+  obtain ⟨⟨⟨a,x,y⟩,l,r⟩,run,response⟩ := advance response
+  simp only [Result.ok.injEq,Prod.mk.injEq] at response
+  obtain ⟨rfl,rfl,rfl,rfl⟩ := response
+  obtain ⟨q,hq⟩ := rate
+  unfold Rates.Validated at checked
+  simp only [preprocess,checked,bind_tc_ok,ite_true,hq,keysize,run,m,k,true_and]
+theorem assembled (run : preparation.preprocess_pq128_verifier (configure keys w e) v₀ =
+    ok (Ok u)) :
+    preprocess v₀ keys w e = ok (fields u,u.history) ∧
+    verifier (α := α) u.verifier = (fields u).verifier := by
+  unfold preparation.preprocess_pq128_verifier at run
+  obtain ⟨out,shapeRun,run⟩ := advance run
+  cases out with
+  | Err => cases Result.ok.inj run
+  | Ok extra =>
+    obtain ⟨selected,rate⟩ := shape shapeRun
+    simp only [Aeneas.Std.core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at run
+    obtain ⟨b,dims,run⟩ := advance run
+    cases b
+    · cases Result.ok.inj run
+    simp only [ite_true,preparation.Config.new,preparation.Switching.new,
+      bind_tc_ok] at run
+    obtain ⟨b,_,run⟩ := advance run
+    cases b
+    · cases Result.ok.inj run
+    simp only [ite_true,preparation.word,bind_tc_ok] at run
+    obtain ⟨⟨params,main,key,history⟩,provision,run⟩ := advance run
+    obtain ⟨m,mainContext,run⟩ := advance run
+    obtain ⟨mainRoots,convertMain,run⟩ := advance run
+    cases mainRoots
+    case Err => cases Result.ok.inj run
+    rename_i resultmain
+    obtain ⟨mainLen,eqmain⟩ := digests convertMain
+    subst resultmain
+    simp only [bind_tc_ok,preparation.PublicKey.pq128] at run
+    obtain ⟨k,keyContext,run⟩ := advance run
+    obtain ⟨keyRoots,convertKey,run⟩ := advance run
+    cases keyRoots
+    case Err => cases Result.ok.inj run
+    rename_i resultkey
+    obtain ⟨keyLen,eqkey⟩ := digests convertKey
+    subst resultkey
+    simp only [bind_tc_ok,preparation.ExpectedKey.pq128] at run
+    obtain ⟨pid,profile,run⟩ := advance run
+    cases Result.ok.inj run
+    refine ⟨supplied selected rate dims provision mainLen keyLen,?_⟩
+    let f : SetupFields := ⟨params,main.val,key.val⟩
+    change _ = f.verifier
+    rw [SetupFields.verifier,← at_slot f 0 rfl rfl profile,← at_slot f 1 rfl rfl mainContext,
+      ← at_slot f 3 rfl rfl keyContext]
+    rfl
+/-- The successful constructor fixes every field subsequently borrowed at the
+    verifier entry, including both arrays of roots and every profile digest. -/
+theorem prepared (run : preparation.Prepared.new (configure keys w e) v₀ = ok (Ok ready)) :
+    ready.bundle = v₀ ∧ preprocess v₀ keys w e = ok (fields ready.setup,ready.setup.history) ∧
+    value (α := α) ready = preparedValue v₀ (fields ready.setup) := by
+  unfold preparation.Prepared.new at run
+  obtain ⟨output,setup,run⟩ := advance run
+  cases output with
+  | Err => cases Result.ok.inj run
+  | Ok result =>
+    cases Result.ok.inj run
+    obtain ⟨built,fieldsEq⟩ := assembled setup
+    refine ⟨rfl,built,?_⟩
+    dsimp only [value,preparedValue]
+    rw [fieldsEq]
+    rfl
+end Assembly
+
+#print axioms Assembly.shape
+#print axioms Assembly.digests
+#print axioms Assembly.at_slot
+#print axioms Assembly.supplied
+#print axioms Assembly.assembled
+#print axioms Assembly.prepared
+end
+end RustMachine

@@ -1,0 +1,87 @@
+namespace nodes
+open WhirMultiProof
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input Byte)
+open TranscriptFrame (littleEndian)
+open Aeneas.Std (Array)
+open stream (data)
+noncomputable section
+abbrev Read := Input → Result Digest
+def asSlice (d : Digest) : Slice U8 :=
+  ⟨(List.ofFn d).map (fun b => ⟨BitVec.ofFin b⟩), by
+    rw [List.length_map,List.length_ofFn,Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide⟩
+
+theorem bytes (d : Digest) : data (asSlice d) = List.ofFn d := by
+  simp only [asSlice,data,List.map_map]
+  exact List.map_id _
+
+def crypto (read : Read) : Hash Input Digest where
+  coreconvertAsRefSelf_OutputSliceU8Inst := ⟨fun d => ok (asSlice d)⟩
+  new := ok []
+  update_hash_value s bytes := ok (s ++ data bytes)
+  output_reset s := do return (← read s,[])
+  hash_internal_node _ _ _ _ := .div
+
+theorem le32 (v : U32) :
+    data (Array.to_slice (core.num.U32.to_le_bytes v)) = littleEndian 4 v.val := by
+  unfold data Array.to_slice core.num.U32.to_le_bytes
+  rw [List.map_map]
+  exact HasteBootsSamplerDiagnostic.bitvec_le_bytes 4 v.bv
+def reader (read : Read) : branches.Hash Input Digest where
+  coremarkerCopyInst := ⟨{ clone := fun x => ok x }⟩
+  corecmpPartialEqInst := _root_.group.digestEq
+  hash_internal_node := Hash.hash_internal_node.default (crypto read)
+
+theorem header (i : Array U8 4#usize) (l a b c d : U8)
+    (h0 : i.index_usize 0#usize = ok a) (h1 : i.index_usize 1#usize = ok b)
+    (h2 : i.index_usize 2#usize = ok c) (h3 : i.index_usize 3#usize = ok d) :
+    data (Array.to_slice (Array.make 6#usize [1#u8,l,a,b,c,d])) =
+      [1,⟨l.val%256,by omega⟩] ++ data (Array.to_slice i) := by
+  have eq (j : Usize) (x : U8) (h : i.index_usize j = ok x) : i.val[j.val]? = some x :=
+    indexed (xs := Array.to_slice i) (i := j) h
+  have a0 : i.val[0]? = some a := eq _ _ h0
+  have a1 : i.val[1]? = some b := eq _ _ h1
+  have a2 : i.val[2]? = some c := eq _ _ h2
+  have a3 : i.val[3]? = some d := eq _ _ h3
+  have all : i.val = [a,b,c,d] := by
+    have len : i.val.length = 4 := i.property
+    have ht := branches.drop_at a0
+    rw [List.drop_zero] at ht
+    rw [ht,branches.drop_at a1,branches.drop_at a2,branches.drop_at a3,
+      List.drop_eq_nil_of_le (by omega)]
+  rw [show (⟨l.val%256,by omega⟩ : InputIndexedOracle.Byte) = l.bv.toFin from Fin.ext
+    (Nat.mod_eq_of_lt (show l.val < 256 from l.hmax))]
+  simp only [data,Array.to_slice,all]
+  rfl
+
+theorem internal {read : Read} {l : U8} {i : U32} {x y z : Digest}
+    (h : (reader read).hash_internal_node l i x y = ok z) :
+    read (node l.val i.val (x,y)) = ok z := by
+  simp only [reader,Hash.hash_internal_node.default,crypto,lift,bind_tc_ok] at h
+  obtain ⟨a,h0,h⟩ := advance h
+  obtain ⟨b,h1,h⟩ := advance h
+  obtain ⟨c,h2,h⟩ := advance h
+  obtain ⟨d,h3,h⟩ := advance h
+  simp only [bytes,header _ _ _ _ _ _ h0 h1 h2 h3,le32,List.nil_append] at h
+  obtain ⟨⟨v,s⟩,hv,h⟩ := advance h
+  obtain ⟨w,hw,hv⟩ := advance hv
+  cases hv
+  cases h
+  simpa [node,NativeRootMessage.payload,List.append_assoc] using hw
+theorem sound {read : Read} {cache : Cache}
+    (recorded : ∀ a d, read a = ok d → cache a = some d)
+    {root : Digest} {depth : Usize} {indices : Slice Usize} {leaves : Slice Digest}
+    {proof : branches.MerkleMultiProof Digest}
+    (h : branches.check_multi (reader read) root depth indices leaves proof = ok true) :
+    check cache root depth.val (branches.keys indices) leaves.val proof.aux_hashes.val = true := by
+  refine branches.accepted ?_ rfl h
+  intro l i x y d hp
+  exact recorded _ _ (internal hp)
+
+#print axioms le32
+#print axioms header
+#print axioms internal
+#print axioms sound
+end
+end nodes

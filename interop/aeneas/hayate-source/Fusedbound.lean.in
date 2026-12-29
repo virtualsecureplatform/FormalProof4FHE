@@ -1,0 +1,281 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateDeferredStages (Valid stages)
+open HayateStageOrder (grouped block shared Request)
+open HayateRustFactorTables (Provided spacing coefficient publicRow termIndex termIndex_le)
+open HayateRustLanes (Served)
+open HayateMatrix (Point)
+open curves (MVec)
+variable {index rowIndex number sample : Nat} {req : Request}
+    {columnRows : Answers} {packed : PolyQuery} {n : Nat} {pt : Point n}
+open HayateRustAssembly (rotation_tail)
+open support (RotationGroup RotationPair IssuedStage)
+open HayateStageOrder (fusedGate)
+variable {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+    {mainRegion : MatchedRegion mainRun first last cache prof nG}
+    {v₀ v₁ : V α}
+open curves (CmxClaim CmxClaims Endpoints MVec Matches CmxVerified)
+open HayateMatrix (Point)
+open HayateRustCyclic (Half Replies)
+open AccumulatorPackedQueries (whole)
+variable {q : Point 10} {coef : Point 7} {half : Half}
+    {acc : HayateTransform.Pair} {qv : MVec} {e : Endpoints}
+    {ms : V α}
+open HayateRustCyclic (divided full_query)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateRustAssembly (shapeId baseId)
+open HayateStage (Stage)
+open HayateViewRows (entry)
+open HayateCubic (Pool)
+open HayateBundles (Tuple)
+open HayateEquality (Track)
+open HayateNative (accTrack)
+open HayatePackedContinuity (residual)
+open HayatePackedMessages (Offset)
+open HayateGeometry (Rotation)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {key : HayateStatementWords.Key} {g : Fin nG} {gateSt : GoldPbsInstance}
+    {o : Offset} {ds : List Input} {bs : List Bool}
+    {fusedPlan : HayateReadRows.Plan (HayateLocations.count .fused nG)}
+    {st : Stage 18 (HayateLocations.count .fused nG) bs}
+open HayateComponent (Component)
+open HayateProfiles (Tape)
+open HayateRustAccess (page)
+open HayateRustSeries (flatten)
+open HayateRustFactorTables (Funded)
+open HayatePackedRotation (product)
+open HayateNative (FusedGate)
+open HayateSingle (part)
+open HayateReadProducts (Maps)
+set_option maxHeartbeats 105000
+variable {v : Version} {m : Nat}
+structure MainBound (mr : MatchedRegion mainRun first last cache prof nG)
+    (extra : Rules α S) (v : Version) (stage : Stage 18 (HayateLocations.count v nG) bs) : Prop where
+  incl : Includes extra stageFx
+  detail : Detailed extra mainRun
+  len : gates true k a = nG
+  version : branch k = v
+  tables : ∃ plan, Settlement mr plan (entry stage) ∧ Rotation v nG plan
+
+theorem MainBound.funded {mr : MatchedRegion mainRun first last cache prof (m+1)}
+    {stage : Stage 18 (HayateLocations.count v (m+1)) bs}
+    (h : MainBound mr extra v stage) (size : m+1 ≤ 1024) :
+    ∃ plan, ∃ paid : Settlement mr plan (entry stage),
+      Funded paid.ok (branch k) (entry stage) (product v size) := by
+  obtain ⟨_,_,_,rfl,out,sent,shape⟩ := h
+  exact ⟨out,sent,sent.funded_main shape rfl size⟩
+
+variable {solo : MatchedRegion mainRun first last cache prof 1}
+    {multi : MatchedRegion mainRun first last cache prof (m+1)}
+    {singleStage : Stage 18 (HayateLocations.count v 1) bs} {multiStage : Stage 18 (HayateLocations.count v (m+1)) bs}
+
+theorem MainBound.simple (h : MainBound solo extra v singleStage)
+    (pool : Pool (Tuple (HayateLocations.count v 1)))
+    (phase : SoloPhase w cache o true k a mainRun.r x mainRun.beginLookup) :
+    Completed w singleStage phase.words
+      (part pool (phase.body.proofData (product v (k := 0) (by decide)))) := by
+  obtain ⟨plan,sent,supplied⟩ := h.funded (by decide)
+  exact sent.simple_test h.incl h.detail h.len rfl phase supplied pool
+
+theorem Completed.products {r d n t g : Nat}
+    {stage : Stage d r bs} {pool : Pool (Tuple r)} (test : HayateProducts.Proof r d n t g)
+    (pass : ∀ rest : List Tape, let res := (test.play pool).run (ds.map (page w) ++ rest)
+      test.check res ∧ test.linked res stage) :
+    Completed w stage ds (Component.products pool test) := pass
+
+theorem MainBound.trials (h : MainBound multi extra v multiStage)
+    (size : m+1 ≤ 1024) (pool : Pool (Tuple (HayateLocations.count v (m+1))))
+    (phase : BatchPhase w cache o true k a mainRun.r x mainRun.beginLookup m) :
+    Completed w multiStage phase.words
+      (Component.products pool (phase.body.proofData (product v size))) := by
+  obtain ⟨plan,sent,supplied⟩ := h.funded size
+  apply Completed.products
+  exact sent.trials_test h.incl h.detail h.len rfl phase supplied pool
+structure FusedBound (mr : MatchedRegion mainRun first last cache prof nG)
+    (extra : Rules α S) (st : Stage 18 (HayateLocations.count .fused nG) bs)
+    (claim : HayateCircuit.Claim nG) : Prop where
+  incl : Includes extra monomialFx
+  detail : Detailed extra mainRun
+  len : gates true k a = nG
+  mode : hasPrefix k = false
+  tables : ∃ plan, Settlement mr plan (entry st) ∧ Rotation .fused nG plan
+  prepared : ∀ i : Fin nG,
+    Nonempty (PreparedRotation (source cfg bundle w globals)
+      (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      k a mainRun.r i.val (claim.statement.gate i) (claim.handoff i))
+
+theorem FusedBound.common {claim : HayateCircuit.Claim nG}
+    (h : FusedBound mainRegion extra st claim) : MainBound mainRegion extra .fused st :=
+  ⟨h.incl.accumulate.gates.transfers.endpoints.grouped.auth.builder,h.detail,h.len,
+    (fused_shape h.mode).2.2,h.tables⟩
+
+def fusedTables (claim : HayateCircuit.Claim nG) (j : Fin nG) :
+    Maps (HayateLocations.count .fused nG) :=
+  ⟨residual j (claim.statement.gate j) (claim.handoff j),
+    HayatePackedFused.tables j (claim.statement.gate j)⟩
+
+def gateComponent {rCount : Nat} (pool : Pool (Tuple rCount)) (bs : List Bool)
+    (f : FusedGate rCount) :=
+  (HayateEquality.component (bs := bs) pool accTrack f.residual).thenDo fun _ =>
+    f.mono.part pool
+variable {one : HayateCircuit.Claim 1} {claim' : HayateCircuit.Claim nG}
+    {stage₁ : Stage 18 (HayateLocations.count .fused 1) bs}
+
+theorem FusedBound.one_checked (h : FusedBound solo extra stage₁ one)
+    (pool : Pool (Tuple (HayateLocations.count .fused 1)))
+    (tests : FusedRows (source cfg bundle w globals)
+      (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      p w cache o k a mainRun.r z u 1) :
+    Completed w stage₁ (flatten tests.blocks)
+      (gateComponent pool bs (tests.data (fusedTables one) 0)) := by
+  obtain ⟨plan,sent,shape⟩ := h.tables
+  obtain ⟨prepared⟩ := h.prepared 0
+  rw [flatten_one]
+  unfold gateComponent
+  apply completed_both (fun rest => (tests.rows 0).checked (fusedTables one 0) pool rest bs)
+  · exact fun res => sent.cyclic_link (pool := pool) (res := res) shape
+      h.incl.accumulate h.detail h.len h.mode prepared (tests.rows 0)
+  exact fun res => sent.mono_link (pool := pool) (res := res) shape
+    h.incl h.detail h.len h.mode prepared (tests.rows 0)
+
+theorem FusedBound.gates_checked (h : FusedBound mainRegion extra st claim')
+    (pool : Pool (Tuple (HayateLocations.count .fused nG)))
+    (tests : FusedRows (source cfg bundle w globals)
+      (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      p w cache o k a mainRun.r z u nG) :
+    Completed w st (flatten tests.blocks)
+      (Component.array fun j => gateComponent pool bs (tests.data (fusedTables claim') j)) := by
+  obtain ⟨plan,sent,shape⟩ := h.tables
+  intro rest
+  have valid := tests.checked (fusedTables claim') pool rest bs
+  refine ⟨valid.1,?_⟩
+  intro j
+  obtain ⟨prepared⟩ := h.prepared j
+  exact ⟨sent.cyclic_link (pool := pool) shape h.incl.accumulate h.detail h.len h.mode
+    prepared (tests.rows j) (valid.2 j).1,
+    sent.mono_link (pool := pool) shape h.incl h.detail h.len h.mode prepared
+      (tests.rows j) (valid.2 j).2⟩
+
+#print axioms MainBound.funded
+#print axioms MainBound.simple
+#print axioms Completed.products
+#print axioms MainBound.trials
+#print axioms FusedBound.common
+#print axioms FusedBound.one_checked
+#print axioms FusedBound.gates_checked
+end
+end RustMachine

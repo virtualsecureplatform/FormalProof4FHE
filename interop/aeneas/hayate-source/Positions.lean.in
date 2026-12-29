@@ -1,0 +1,167 @@
+namespace positions
+open NativeIndexRequest (ordered word)
+open InputIndexedOracle (Input World)
+open TranscriptFrame (fromLittleEndian)
+open Aeneas.Std (Array)
+open Aeneas.Std.alloc.vec (Vec)
+open stream (data)
+noncomputable section
+set_option maxHeartbeats 2200000
+set_option maxRecDepth 23000
+def buffer (v : Vec U8) : Input := v.val.map (fun x => x.bv.toFin)
+def values (v : Vec Usize) := v.val.map UScalar.val
+
+theorem truncated_mask (x : U64) (m : Usize) :
+    ((UScalar.cast .Usize x) &&& m).val = x.val &&& m.val := by
+  rw [UScalar.val_and,UScalar.cast_val_eq,← Nat.and_two_pow_sub_one_eq_mod,
+    Nat.and_assoc,Nat.and_comm _ m.val,Nat.and_two_pow_sub_one_eq_mod,
+    Nat.mod_eq_of_lt m.hmax]
+
+theorem loaded (v : Array U8 8#usize) :
+    (core.num.U64.from_le_bytes v).val = fromLittleEndian (data (Array.to_slice v)) := by
+  have h := HasteBootsSamplerDiagnostic.decode_bitvec_bytes (v.val.map U8.bv)
+  rw [List.map_map] at h
+  unfold core.num.U64.from_le_bytes
+  change (BitVec.cast (show 8 * (v.val.map U8.bv).length = 64 by
+    rw [List.length_map,v.property]; rfl) (BitVec.fromLEBytes (v.val.map U8.bv))).toNat = _
+  rw [BitVec.toNat_cast]
+  exact h.symm
+
+theorem octet (bytes : Vec U8) (j : Nat) (a b c d e f g h : U8)
+    (h0 : bytes.val[j]? = some a) (h1 : bytes.val[j+1]? = some b)
+    (h2 : bytes.val[j+2]? = some c) (h3 : bytes.val[j+3]? = some d)
+    (h4 : bytes.val[j+4]? = some e) (h5 : bytes.val[j+5]? = some f)
+    (h6 : bytes.val[j+6]? = some g) (h7 : bytes.val[j+7]? = some h) :
+    ((buffer bytes).drop j).take 8 =
+      data (Array.to_slice (Array.make 8#usize [a,b,c,d,e,f,g,h])) := by
+  rw [buffer,← List.map_drop,branches.drop_at h0,branches.drop_at h1,branches.drop_at h2,
+    branches.drop_at h3,branches.drop_at h4,branches.drop_at h5,branches.drop_at h6,
+    branches.drop_at h7]
+  rfl
+
+theorem chunks {i n : Usize} (h : i / 8#usize = ok n) : n.val = i.val / 8 := by
+  obtain ⟨v,hv,e⟩ := UScalar.div_spec i (y := 8#usize) (by simp)
+  rw [h] at hv
+  cases hv
+  simpa using e
+
+variable {mask i n : Usize} {bs : Vec U8} {xs ys : Vec Usize}
+theorem step {r : ControlFlow (Vec Usize × Usize) (Vec Usize)}
+    (pass : sample_indices_loop.body mask bs xs i = ok r) :
+    (r = done xs ∧ bs.val.length/8 ≤ i.val) ∨
+    ∃ ys j, r = cont (ys,j) ∧ i.val < bs.val.length/8 ∧ j.val = i.val+1 ∧
+      values ys = values xs ++
+        [word (mask.val+1) (((buffer bs).drop (8*i.val)).take 8)] := by
+  simp only [sample_indices_loop.body] at pass
+  obtain ⟨n,hn,pass⟩ := advance pass
+  have count : n.val = bs.val.length/8 := chunks hn
+  split at pass
+  case isFalse =>
+    rename_i ge
+    exact .inl ⟨(Result.ok.inj pass).symm,by rw [← count]; exact le_of_not_gt ge⟩
+  next lt =>
+    obtain ⟨j,hj,pass⟩ := advance pass
+    have base : j.val = 8*i.val := by simpa using mult hj
+    obtain ⟨b0,h0,pass⟩ := advance pass
+    have a0 := atVec h0
+    obtain ⟨j1,hj1,pass⟩ := advance pass
+    obtain ⟨b1,h1,pass⟩ := advance pass
+    have a1 := atVec h1
+    rw [added hj1] at a1
+    change bs.val[j.val+1]? = _ at a1
+    obtain ⟨j2,hj2,pass⟩ := advance pass
+    obtain ⟨b2,h2,pass⟩ := advance pass
+    have a2 := atVec h2
+    rw [added hj2] at a2
+    change bs.val[j.val+2]? = _ at a2
+    obtain ⟨j3,hj3,pass⟩ := advance pass
+    obtain ⟨b3,h3,pass⟩ := advance pass
+    have a3 := atVec h3
+    rw [added hj3] at a3
+    change bs.val[j.val+3]? = _ at a3
+    obtain ⟨j4,hj4,pass⟩ := advance pass
+    obtain ⟨b4,h4,pass⟩ := advance pass
+    have a4 := atVec h4
+    rw [added hj4] at a4
+    change bs.val[j.val+4]? = _ at a4
+    obtain ⟨j5,hj5,pass⟩ := advance pass
+    obtain ⟨b5,h5,pass⟩ := advance pass
+    have a5 := atVec h5
+    rw [added hj5] at a5
+    change bs.val[j.val+5]? = _ at a5
+    obtain ⟨j6,hj6,pass⟩ := advance pass
+    obtain ⟨b6,h6,pass⟩ := advance pass
+    have a6 := atVec h6
+    rw [added hj6] at a6
+    change bs.val[j.val+6]? = _ at a6
+    obtain ⟨j7,hj7,pass⟩ := advance pass
+    obtain ⟨b7,h7,pass⟩ := advance pass
+    have a7 := atVec h7
+    rw [added hj7] at a7
+    change bs.val[j.val+7]? = _ at a7
+    simp only [lift,bind_tc_ok] at pass
+    obtain ⟨ys,hy,pass⟩ := advance pass
+    obtain ⟨z,hz,pass⟩ := advance pass
+    refine .inr ⟨ys,z,(Result.ok.inj pass).symm,by rw [← count]; exact lt,increment hz,?_⟩
+    rw [← base,octet bs _ _ _ _ _ _ _ _ _ a0 a1 a2 a3 a4 a5 a6 a7]
+    simp only [values,pushed hy,List.map_append,List.map_cons,List.map_nil,
+      truncated_mask,loaded,word,Nat.add_sub_cancel]
+theorem sampled
+    (pass : sample_indices_loop mask bs xs i = ok ys) :
+    values ys = values xs ++
+      (ordered (mask.val+1) (bs.val.length / 8) (buffer bs)).drop i.val := by
+  induction rem : bs.val.length / 8 - i.val using Nat.strong_induction_on generalizing i xs with
+  | ind k ih =>
+    rw [sample_indices_loop,loop.eq_1] at pass
+    dsimp only at pass
+    cases hb : sample_indices_loop.body mask bs xs i with
+    | fail | div => rw [hb] at pass; contradiction
+    | ok r =>
+      rw [hb] at pass
+      rcases step hb with ⟨rfl,ge⟩|⟨v,j,rfl,hi,adv,push⟩
+      · change Result.ok xs = Result.ok ys at pass
+        cases pass
+        rw [List.drop_eq_nil_of_le (by simpa [ordered] using ge),List.append_nil]
+      · have more := ih (bs.val.length / 8 - j.val) (by omega) (xs := v) (i := j) pass rfl
+        rw [more,push,adv]
+        rw [List.drop_eq_getElem_cons (i := i.val) (by simpa [ordered] using hi)]
+        simp only [ordered,List.getElem_map,List.getElem_range,List.append_assoc,
+          List.cons_append,List.nil_append]
+abbrev label := NativeTranscript.utf8 "WHIR coset queries v1"
+
+theorem source {T : Type} {f : Feedback T} {s t : T}
+    {domain count : Usize} {indices : Vec Usize}
+    (pass : sample_indices f s domain count = ok (indices,t)) :
+    ∃ a dst out, f.get_challenge_bytes s a dst = ok (t,out) ∧ data a = label ∧
+      dst.val.length = count.val * 8 ∧
+      (out.val.length = count.val * 8 →
+        values indices = ordered domain.val count.val (data out)) := by
+  simp only [sample_indices,lift,bind_tc_ok] at pass
+  obtain ⟨mask,hm,pass⟩ := advance pass
+  obtain ⟨size,hs,pass⟩ := advance pass
+  obtain ⟨bytes,hb,pass⟩ := advance pass
+  obtain ⟨v,hv,_,hlen⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneU8 0#u8 size rfl)
+  rw [hb] at hv
+  cases hv
+  obtain ⟨⟨t',out⟩,call,pass⟩ := advance pass
+  obtain ⟨n,_,pass⟩ := advance pass
+  obtain ⟨xs,hx,pass⟩ := advance pass
+  cases pass
+  have len : bytes.val.length = count.val * 8 := by simpa [hlen] using mult hs
+  refine ⟨_,_,out,call,rfl,len,?_⟩
+  intro sz
+  have h := sampled hx
+  have eq : domain.val = mask.val+1 := by simpa using (subbed hm)
+  change values indices = [] ++ (ordered (mask.val + 1) (out.val.length / 8)
+    (data out)).drop 0 at h
+  simpa [eq,sz] using h
+
+#print axioms truncated_mask
+#print axioms loaded
+#print axioms octet
+#print axioms step
+#print axioms sampled
+#print axioms source
+end
+end positions

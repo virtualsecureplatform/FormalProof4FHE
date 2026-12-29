@@ -1,0 +1,280 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustFrames (outer values)
+open HayateRustFilter (labels)
+open HayateRustGkr (requests backend multiplicities linearName)
+open HayateRustVirtual (digitName)
+open HayateLookupRequests (Sources)
+open HayateLookupRead (Manifest)
+open HayateLookupPoint (jobs depth)
+open HayateCallList (Logged)
+open HayateRustRoles (singleGate)
+open HayateRustVerifiers (gates comparisons compareId params)
+open NativeTranscript (Transcript)
+open WhirMultiProof (Collision)
+
+variable {ctx : Contexts α} {slot offset nG e : Nat} {k : Entry}
+    {tag : String} {s t : Transcript} {app : Slice U8} {init : S}
+    {cache : Cache} {I : Type} {src : Sources (slotCount b) I} {ps : SentMessages}
+    {u v' : State S} {linear : Bool} {ds : List Digest} {f : V α → Digest} {matrix : Digest}
+
+def Agreed (s t : Transcript) := ∀ tag ∈ labels, values tag t = values tag s
+
+theorem Agreed.trans {v : Transcript} (h : Agreed s t) (g : Agreed t v) :
+    Agreed s v := fun tag mem => (g tag mem).trans (h tag mem)
+
+theorem Incoming.transport (h : Incoming s linear slot offset) (same : Agreed s t) :
+    Incoming t linear slot offset :=
+  ⟨(congrArg List.length (same _ (by decide +kernel))).trans h.request,
+    (same _ (by decide +kernel)).trans h.linearPost,
+    (congrArg List.length (same _ (by decide +kernel))).trans h.bindings,
+    (congrArg List.length (same _ (by decide +kernel))).trans h.counters⟩
+
+theorem SentList.agreed (h : SentList p w x y ps)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (clean : ∀ tag ∈ labels, messages tag ps = []) :
+    Agreed x.live.view.current y.live.view.current := by
+  intro tag mem
+  rw [h.read start before,clean _ mem,List.append_nil]
+
+theorem digit_agreed (ms : List Input) (msg : Input) (b : Bool) :
+    ∀ tag ∈ labels,
+      messages tag (digitMessages ms ++ [(utf8 (HayateRustVirtual.singles b),msg)]) = [] := by
+  intro tag mem
+  have ne : utf8 digitName ≠ utf8 tag := by
+    simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at mem
+    rcases mem with rfl|rfl|rfl|rfl <;> decide +kernel
+  have rule : messages tag (digitMessages ms) = [] :=
+    (messages_repeated tag digitName (fun x => x) ms).trans (ite_eq_right ne)
+  unfold messages at *
+  rw [List.filterMap_append,rule,List.nil_append]
+  simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at mem
+  rcases mem with rfl|rfl|rfl|rfl <;> cases b <;> rfl
+
+structure InContext (p : S → Op S) (w : World) (x y u v : State S) : Prop where
+  pre : Billed p w x u []
+  post : Billed p w v y []
+  prior : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x →
+      Agreed x.live.view.current u.live.view.current
+  later : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first v →
+      Agreed v.live.view.current y.live.view.current
+  parent : y.live.view.parent = v.live.view.parent
+
+theorem VerifiedDirect.context (h : VerifiedDirect codec id p w x y a b ds f src) :
+    InContext p w x y h.start h.stop := by
+  refine ⟨h.lead.notice.bill,h.tail.bill,
+    fun start before => h.lead.notice.agreed start before (digit_agreed _ _ _),?_,?_⟩
+  · intro _ _ _ _ _ _ tag _
+    rw [h.tail.cursor]
+  rw [h.tail.cursor]
+
+theorem CheckedGates.clean {d : Nat} {pt : Vec Sextic} {data : RawColumns}
+    (h : CheckedGates p w x y b nG d e a pt data)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    Agreed x.live.view.current y.live.view.current := by
+  intro tag mem
+  rw [h.endStep.cursor,posted_fields h.publication start (before.trans h.work.progress),
+    h.work.cursor,ite_eq_right,List.append_nil]
+  simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at mem
+  rcases mem with rfl|rfl|rfl|rfl <;> cases b <;> decide +kernel
+
+theorem VerifiedBatch.context (h : VerifiedBatch codec id p w x y a b nG e matrix cache src) :
+    InContext p w x y h.stack.start h.stack.stop := by
+  refine ⟨h.lead.notice.bill.join h.stack.pre.bill,
+    h.stack.tail.bill.join h.gates.billed,?_,?_,?_⟩
+  · intro _ _ _ _ start before
+    rw [h.stack.pre.unchanged]
+    apply h.lead.notice.agreed start before
+    intro tag mem
+    simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at mem
+    rcases mem with rfl|rfl|rfl|rfl <;> cases b <;> rfl
+  · intro _ _ _ _ start before
+    have same := h.gates.clean start (before.trans h.stack.tail.progress)
+    rw [h.stack.tail.cursor] at same
+    exact same
+  rw [h.gates.endStep.cursor,h.gates.publication.cursor]
+  change h.gates.stop.live.view.parent = _
+  rw [h.gates.work.cursor,h.stack.tail.cursor]
+open HayateRustVerifiers (firstRoots)
+open RustPack (arrayVec)
+
+structure Window (ctx : Contexts α) (codec : Codec α) (id : Block)
+    (p : S → Op S) (w : World) (cache : Cache) (x y : State S) (b : Bool) (k : Entry)
+    (a : C α) (r : Local (Item α)) (nG e : Nat) (src : Sources (slotCount b) I) where
+  start : State S
+  stop : State S
+  verifier : C α
+  catalog : Manifest (slotCount b)
+  ev : LookedUp codec id p w start stop verifier b nG e catalog src
+  context : InContext p w x y start stop
+  data : ((comparisons b a).get 1).get 3 = sourceValues ev.finish.data
+  answers :
+    if singleGate k then
+      r (compareId b k) = returnedClaims ev.finish.claims ∧
+      ∃ (ds bs : Vec Digest) (rs : Fin (slotCount b) → Digest),
+        firstRoots b a = arrayVec RustPack.commitment ds ∧
+        (comparisons b a).get 0 = arrayVec RustPack.commitment bs ∧
+        (ds.val.take (rootCount b)).length = rootCount b ∧
+        List.ofFn rs = ds.val.take (rootCount b) ++ bs.val ∧
+        catalog = manifest (ctx false) ((params b a).get 0) ((params b a).get 5) rs
+    else
+      HayateDigestLog.Stack (HayateDigestLog.logged cache)
+        (ctx false ((params b a).get 0)) (depth b e+1) catalog ∧
+      ∃ (q : Pull) (data : tuples.GateData),
+        dense.Correct q ((batchLayout b e).point (ev.algorithm.pt.val.map HayateLeaves.decode)) ∧
+        (comparisons b a).get 2 = gateValues data ∧
+        r (compareId b k) = arrayVec matrixWire q.query ∧
+        Combined nG (slotCount b) data ev.finish.data
+          ((batchLayout b e).index (ev.algorithm.pt.val.map HayateLeaves.decode))
+
+theorem ComparisonResult.window
+    (h : ComparisonResult ctx codec id p w cache x y b k a r src)
+    (size : gates b k a = nG) :
+    Nonempty (Window ctx codec id p w cache x y b k a r nG (Nat.clog 2 nG) src) := by
+  obtain ⟨c,paramsEq,result,passed⟩ := h
+  split at passed
+  next one =>
+    obtain ⟨helper,proof,ds,first,⟨pass⟩⟩ := passed
+    have n : nG = 1 := by rw [← size,gates,ite_eq_left one]
+    rw [n,Nat.clog_one_right]
+    refine ⟨⟨_,_,_,_,pass.evaluated,pass.context,?_,?_⟩⟩
+    · rw [← proof];exact pass.input
+    rw [ite_eq_left one]
+    refine ⟨result.trans pass.output,ds,pass.lead.bs,pass.lead.roots,first,?_,?_,pass.lead.order,?_⟩
+    · rw [← proof];exact pass.lead.borrows
+    · obtain ⟨_,_,_,_,_,sized⟩ := pass.setup.digits
+      exact sized
+    rw [pass.helper,paramsEq,helper]
+  next many =>
+    obtain ⟨proof,⟨pass⟩⟩ := passed
+    rw [← size]
+    refine ⟨⟨_,_,_,_,pass.stack.evaluated,pass.context,?_,?_⟩⟩
+    · rw [← proof];exact pass.stack.input
+    rw [ite_eq_right many]
+    refine ⟨pass.stack.logged,pass.gates.q,pass.gates.data,pass.gates.query,
+      ?_,result.trans pass.gates.returned,pass.gates.projection⟩
+    rw [← proof];exact pass.gates.supplied
+theorem Window.registry
+    (h : Window ctx codec id p w cache x y b k a r nG e src)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (le : children y ≤ children x + 1) (free : ¬ Collision cache)
+    (log : Logged w cache y.inputs) (head : Incoming (outer x.live.view) b slot offset) :
+    Incoming h.start.live.view.current b slot offset ∧
+    Incoming (outer y.live.view) false (slot+1) (offset+(jobs b+1)) := by
+  have pre := h.context.pre.progress
+  have lead := before.trans pre
+  have through := lead.trans h.ev.bill.progress
+  have left := (pre.children start before).2
+  have right := (h.context.post.progress.children start through).2
+  have copied := h.context.post.progress.prefix_log log
+  obtain ⟨root,done,added⟩ := h.ev.parent start lead
+    (by unfold children at *;omega) free copied
+  have positive := h.ev.increments start lead .refl .refl free copied
+  have top := pre.parent start before root (by unfold children at *;omega)
+  rw [outer,top] at head
+  have input := head.transport (h.context.prior start before)
+  refine ⟨input,?_⟩
+  rw [outer,h.context.parent,done]
+  exact (added slot offset input).transport (h.context.later start through)
+
+theorem Unaffected.incoming (h : Unaffected .registry p w x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (head : Incoming (outer x.live.view) linear slot offset) :
+    Incoming (outer y.live.view) linear slot offset :=
+  head.transport (h.keep start before)
+theorem Start.incoming (h : Start w app id init first) :
+    Incoming (outer first.live.view) true 0 0 := by
+  constructor <;> rw [h.empty_header] <;> rfl
+
+variable {sfc : Surface} {stmt : Public sfc} {obj : Proof α sfc} {setup : V α}
+    {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+      sfc setup stmt obj}
+
+def ReadyAt (rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y) :=
+  Incoming (outer rr.beginLookup.live.view) b (if b then 0 else 1) (if b then 0 else 18)
+
+theorem Invoked.ready (h : Invoked ctx (lookupWire (endWire codec)) id p w first last
+    cfg bundle globals sfc setup stmt obj) (start : Start w app id init first) :
+    ReadyAt h.rotation :=
+  (h.introductions.trans h.rotation.registry_pre).incoming start .refl start.incoming
+
+theorem Joint.ready (joint : Joint inv prof cache) (start : Start w app id init first)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs) :
+    ReadyAt inv.rotation ∧ ReadyAt inv.switching := by
+  have place := (joint.placement start free log).1
+  have pre := inv.before.trans (role_chain inv.rotation.pre)
+  obtain ⟨win⟩ :=
+    (joint.mainLookup Empty (fun _ e => nomatch e)).window inv.mainCount
+  obtain ⟨_,next⟩ := win.registry start pre (by rw [place.exit,place.enter];exact le_rfl)
+    free (inv.rotation.remaining.prefix_log log) (inv.ready start)
+  exact ⟨inv.ready start,
+    (inv.rotation.registry_post.trans inv.switching.registry_pre).incoming start
+      (pre.trans joint.mainLookup.bill.progress) next⟩
+
+#print axioms Agreed.trans
+#print axioms Incoming.transport
+#print axioms SentList.agreed
+#print axioms digit_agreed
+#print axioms VerifiedDirect.context
+#print axioms CheckedGates.clean
+#print axioms VerifiedBatch.context
+#print axioms ComparisonResult.window
+#print axioms Window.registry
+#print axioms Unaffected.incoming
+#print axioms Start.incoming
+#print axioms Invoked.ready
+#print axioms Joint.ready
+end
+end RustMachine

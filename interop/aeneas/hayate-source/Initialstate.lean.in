@@ -1,0 +1,148 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Running
+open Assembly (Ready fields)
+open KeyData (Keys)
+open Rates (InputBundle)
+open Release (Driver resume)
+variable {wrapper : Bool} {next : Driver S} {v₀ : InputBundle}
+    {keys : Keys} {init : S} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+    {r₀ : Ready}
+
+/-- The protocol argument of the Rust constructor. -/
+def protocol : Slice U8 :=
+  ⟨HayateProfileBytes.app.map (fun b => ⟨BitVec.ofFin b⟩),by
+    rw [List.length_map]
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide +kernel⟩
+
+theorem protocol_bytes : data protocol = HayateProfileBytes.app := by
+  simp only [data,protocol,List.map_map]
+  rfl
+
+def identifier (r : Ready) := r.setup.verifier.profile_id
+
+def initState (w : World) (r : Ready) (init : S) : Option (State S) :=
+  (normal (stream.ClassicalTranscript.new (ideal w) protocol (identifier r))).map
+    fun u => ⟨init,⟨u,none,0,0⟩,0,[],[],[]⟩
+
+theorem initialized (h : initState w r₀ init = some first) :
+    Start w protocol (identifier r₀) init first := by
+  obtain ⟨u,returned,eq⟩ := mapped h
+  exact ⟨protocol_bytes,u,returned,eq.symm⟩
+
+theorem starts (w : World) (r : Ready) (init : S) :
+    ∃ first, initState w r init = some first := by
+  obtain ⟨u,returned,_⟩ := stream.initial w protocol (identifier r)
+  rw [initState,returned]
+  exact ⟨_,rfl⟩
+/-- Retain precisely the Ok case of the extracted Rust constructor. -/
+def prepare (A : Type) (v : InputBundle) (keys : Keys) (w : World) : Option Ready :=
+  match preparation.Prepared.new
+      (Assembly.configure keys w (PublicCodecs.bincode (α := A))) v with
+  | ok (.Ok r) => some r
+  | _ => none
+
+theorem prepared :
+    prepare α v₀ keys w = some r₀ ↔ preparation.Prepared.new
+      (Assembly.configure keys w (PublicCodecs.bincode (α := α))) v₀ = ok (.Ok r₀) := by
+  unfold prepare
+  split <;> simp_all
+
+/-- Evaluate the transcript and public setup. The fuel is local to one
+execution. A prefix ending before the return is not a completed run. -/
+def evaluateTo (A : Type) (next : Driver S) (v : InputBundle) (keys : Keys) (w : World)
+    (init : S) (fuel : Nat) : Option (Ready × State S) := do
+  let r ← prepare A v keys w
+  let first ← initState w r init
+  let last ← run next (fields r.setup) w first fuel
+  match next (fields r.setup) last.loc with
+  | none => some (r,last)
+  | some _ => none
+theorem evaluatedTo {n : Nat} :
+    evaluateTo α next v₀ keys w init n = some (r₀,last) ↔
+      prepare α v₀ keys w = some r₀ ∧
+      (∃ first, initState w r₀ init = some first ∧
+        run next (fields r₀.setup) w first n = some last) ∧
+      next (fields r₀.setup) last.loc = none := by
+  constructor
+  · intro h
+    obtain ⟨r,pr,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨initial,start,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨final,exec,h⟩ := Option.bind_eq_some_iff.mp h
+    split at h
+    · rename_i stopped
+      cases h
+      exact ⟨pr,⟨initial,start,exec⟩,stopped⟩
+    · cases h
+  · rintro ⟨pr,⟨first,start,exec⟩,done⟩
+    simp [evaluateTo,pr,start,exec,done]
+theorem result_unique {n k : Nat} {r₁ : Ready}
+    (a : evaluateTo α next v₀ keys w init n = some (r₀,x))
+    (b : evaluateTo α next v₀ keys w init k = some (r₁,y)) :
+    n = k ∧ r₀ = r₁ ∧ x = y := by
+  obtain ⟨pa,⟨first,sa,ea⟩,da⟩ := evaluatedTo.mp a
+  obtain ⟨pb,⟨other,sb,eb⟩,db⟩ := evaluatedTo.mp b
+  cases Option.some.inj (pa.symm.trans pb)
+  cases Option.some.inj (sa.symm.trans sb)
+  obtain ⟨eq,hit⟩ := unique ea da eb db
+  exact ⟨eq,rfl,hit⟩
+end Running
+
+#print axioms Running.protocol_bytes
+#print axioms Running.initialized
+#print axioms Running.starts
+#print axioms Running.prepared
+#print axioms Running.evaluatedTo
+#print axioms Running.result_unique
+end
+end RustMachine

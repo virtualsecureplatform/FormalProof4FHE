@@ -1,0 +1,176 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace SourceHashes
+open Borrowed
+open HayateRustAtFrame (Facts)
+open HayateRustFrameResults (ensures)
+open HayateRustFlow (Follows Event)
+open HayateHashInputs (slotInput stackInput)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open HayateRustOperands (Invoke)
+open RustPack (sizes)
+open Aeneas.Std.core.result.Result (Ok)
+
+variable {ctx : Contexts α} {es : Lines α (State S)}
+    {invoke : Invoke (Item α) (State S)}
+open Frames (quadraticStep evaluationPoint)
+
+theorem launch (h : Children model p w i c x y es)
+    (eff : EffectsAt ctx p w id i es) (ops : Buffers i c es)
+    (call : i = stackDigest.id → Stacked c es) : ResultAt p w i c x y := by
+  refine ⟨h.thread.fold (fun _ => .refl) Steps.trans (steps h eff),?_,?_,?_⟩
+  · rintro rfl
+    exact matrix h eff ops
+  · rintro rfl
+    exact plain h
+  · rintro rfl
+    exact (stack eff h (call rfl)).2
+
+theorem local_context (h : ResultAt p w i c x y) (b : Bool)
+    (eq : (library i).name = Target.method library (HayateRustGkr.context b)) :
+    c.out = dig (contexts w b (c.arg 0)) := by
+  cases b
+  · exact h.plain (location (by decide) (by decide) eq)
+  · exact h.stacked (location (by decide) (by decide) eq)
+
+structure Routines (w : World) (i : Nat) (c : C α) (x y : State S)
+    (es : Lines α (State S)) : Prop where
+  quadratic : (library i).name = rounds → quadraticStep w c x y
+  pointAt : (library i).name = point → evaluationPoint w c x y
+  tree : (library i).name = multi → ∃ result,
+    Callbacks.tree result (library i) es c ∧ c.out = .flag result
+  samples : (library i).name = request → Callbacks.samples (library i) es c
+  ext : (library i).name = extMethod → Callbacks.opened (library i) es c
+  iterate : ∀ b, (library i).name = HayateRustRounds.visit b → Iterate (library i) c es b
+  rows : (library i).name = drawMethod → RowDraws c es
+  parallel : (library i).name = parallelMethod → HayateRustRayon.Indexed (methods tablePaths.id) es
+  roots : (library i).name = bindMethod → Callbacks.bindRoots c x y
+  worker : (library i).name = workerMethod → Callbacks.worker (library i) es c x y
+  weights : (library i).name = HayateRustBatchPath.weightMethod → RustPack.Factors c
+  product : ProductMethods (library i).name c x y
+  probed : ∀ b, (library i).name = (library (HayateRustGkr.issue b)).name → RegistryIssued c es
+  selected : ∀ b, (library i).name = Target.method library (HayateRustGkr.families b) →
+    ArrayContexts (contexts w b) c
+  closed : ∀ b, (library i).name = (library (HayateRustGkr.checked b)).name → Unified (contexts w b) c
+  context : i = stackDigest.id → Stacked c es
+  slots : i = slotDigests.id → SlotsWritten c es
+  extra : (materialFx (contexts w)).region (library i) c x y es
+
+structure Body (w : World) (i : Nat) (c : C α) (x y : State S)
+    (es : Lines α (State S)) : Prop extends Routines w i c x y es where
+  block : (library i).name = blockMethod → Callbacks.block (library i) es c
+theorem Body.bindings (b : Body w i c x y es) :
+    ∃ result, Remaining result (library i).name c (child (library i) es) ∧
+      ((library i).name = multi → c.out = .flag result) := by
+  have ret : ∃ result, (library i).name = multi →
+      Callbacks.tree result (library i) es c ∧ c.out = .flag result := by
+    by_cases eq : (library i).name = multi
+    · obtain ⟨result,checked⟩ := b.tree eq
+      exact ⟨result,fun _ => checked⟩
+    · exact ⟨false,fun h => (eq h).elim⟩
+  obtain ⟨result,used⟩ := ret
+  exact ⟨result,⟨fun h => Callbacks.verified (used h).1,
+    fun h => Callbacks.sampled (b.samples h),
+    fun h => Callbacks.hashed (b.block h),
+    fun h => Callbacks.authenticated (b.ext h)⟩,fun h => (used h).2⟩
+
+theorem Body.projection (b : Body w i c x y es) :
+    Projected (library i).name c x y (child (library i) es) :=
+  ⟨fun h => Callbacks.bound (b.roots h),fun h => Callbacks.worked (b.worker h),b.weights⟩
+/-- Every context read by a registration, a consistency comparison or a
+    manifest is computed by a fixed function of the same oracle and its
+    typed argument. All mutable locals start empty in each Rust frame. -/
+def frame (p : S → Op S) (w : World) (id : Block) :
+    HayateRustAtFrame.Rule (Item α) (State S) := fun i c x y es =>
+  EffectsAt (contexts w) p w id i es ∧ Buffers i c es ∧ Body w i c x y es
+
+theorem interpreted (facts : Children model p w i c x y es)
+    (step : frame p w id i c x y es) :
+    (Frames.rules p w id (contexts w)).region (library i) c x y es ∧
+    HayateRustAtFrame.External (Frames.rules p w id (contexts w)) i es ∧
+    ResultAt p w i c x y := by
+  obtain ⟨h,ops,ev⟩ := step
+  have result := launch facts h ops ev.context
+  have raw : BodyEval (contexts w) w (library i) c x y es := by
+    refine ⟨ev.quadratic,ev.pointAt,ev.bindings,ev.iterate,ev.rows,ev.parallel,
+      ev.projection,ev.product,⟨ev.probed,ev.selected,local_context result⟩,
+      ev.closed,?_,?_,ev.extra⟩
+    · intro eq
+      have same : i = stackDigest.id := location (by decide) (by decide) eq
+      subst i
+      exact (stack h facts (ev.context rfl)).1
+    · intro eq
+      have same : i = slotDigests.id := location (by decide) (by decide) eq
+      subst i
+      exact slots facts h (ev.slots rfl)
+  obtain ⟨a,b⟩ := Borrowed.interpreted facts (show Borrowed.frame p w id (contexts w) i c x y es
+    from ⟨h,ops,raw⟩)
+  exact ⟨a,b,result⟩
+
+theorem execution {cmp : HayateRustComparators.Operations (Item α)}
+    (reflect : HayateRustComparators.Reflects cmp)
+    (run : HayateRustAtFrame.Returns cmp model (frame p w id) i c x y) :
+    HayateRustExecution.Accepts cmp model (Frames.rules p w id (contexts w)) (.body i) c x y :=
+  (HayateRustFrameResults.transfer (post := ResultAt p w) reflect
+    (fun facts => interpreted facts) run).1
+end SourceHashes
+
+#print axioms SourceHashes.launch
+#print axioms SourceHashes.local_context
+#print axioms SourceHashes.interpreted
+#print axioms SourceHashes.execution
+
+#print axioms SourceHashes.Body.bindings
+#print axioms SourceHashes.Body.projection
+end
+end RustMachine

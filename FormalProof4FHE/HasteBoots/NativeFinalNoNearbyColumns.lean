@@ -1212,11 +1212,12 @@ theorem joint_quote_conditional_limit {A : Type} (program : Program A) (ancestor
                 exact apart (firstRead.trans (congrArg some equal.symm))
               simp only [JointQuoteEvent, quote, parsed, count, true_and, event, selected, recoveredAt,
                 Option.elim_some]
-              apply (measure_mono (fun _ member => member.2)).trans
-              exact (quoted_opening_product replay OracleProgramMachine.step world earlier later left right parsed rightParsed
+              refine le_trans (measure_mono ?_)
+                ((quoted_opening_product replay OracleProgramMachine.step world earlier later left right parsed rightParsed
                 distinct firstRead ctx.transcript.profile _ count target power size ((congrArg Fin.val countRight).trans quota)
                 limit (nativeHits dummy ctx primitive right source)).trans
-                (calibrated _ (NativeFinalBackwardQuote.selectPartialQuote_unseen ancestor packet earlier target minimum quote))
+                (calibrated _ (NativeFinalBackwardQuote.selectPartialQuote_unseen ancestor packet earlier target minimum quote)))
+              exact fun _ member => member.2
         · simp [JointQuoteEvent, quote, parsed, apart]
       · simp [JointQuoteEvent, quote, parsed, count]
 

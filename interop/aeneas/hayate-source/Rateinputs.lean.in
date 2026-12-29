@@ -1,0 +1,185 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Rates
+open _root_.inventory
+open transforms (quotient remainder next_step)
+open HayateProfileBytes (products)
+open HayateParameterBytes (geometry)
+open HayateRustParameters (matrixParams scheduleValue liftValue)
+open HayateRustCalls (Value)
+open HayateRustLayout (Profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirParameters (WhirSchedule)
+set_option maxRecDepth 30000
+set_option maxHeartbeats 2800000
+
+
+variable {i j k n : Usize} {a b : U64} {r : Rate} {p₀ : Spec}
+    {words₀ : Slice U128} {xs : Slice U64}
+open NativeFields (goldilocksModulus)
+open HayateProfiles (generator)
+variable {x y z : U128}
+
+theorem reduced (sq : x * x = ok y) (red : y % 18446744069414584321#u128 = ok z) :
+    z.val = x.val * x.val % goldilocksModulus := by
+  have h := UScalar.mul_equiv x x
+  change UScalar.mul x x = ok y at sq
+  rw [sq] at h
+  obtain ⟨_,e,t⟩ := WP.spec_imp_exists
+    (UScalar.rem_spec y (y := 18446744069414584321#u128) (by decide))
+  rw [Result.ok.inj (e.symm.trans red),h.2.1] at t
+  exact t
+
+theorem roots (small : x.val < goldilocksModulus) (lim : i.val ≤ 32)
+    (run : schedule.root_loop x i = ok y) :
+    y.val = ((x.val : NativeFields.Goldilocks) ^ (2^(32-i.val) : ℕ)).val := by
+  induction rem : 32 - i.val generalizing i x with
+  | zero =>
+    have stop : ¬i < 32#usize := by change ¬i.val < 32; omega
+    obtain ⟨res,step,tail⟩ := next_step run
+    simp only [schedule.root_loop.body,ite_eq_right stop] at step
+    cases step
+    cases tail
+    rw [pow_zero,pow_one,ZMod.val_natCast_of_lt small]
+  | succ k ih =>
+    have next : i < 32#usize := by change i.val < 32; omega
+    obtain ⟨res,run,cont⟩ := next_step run
+    simp only [schedule.root_loop.body,ite_eq_left next] at run
+    obtain ⟨u,eu,run⟩ := advance run
+    obtain ⟨v,ev,run⟩ := advance run
+    obtain ⟨j,ej,run⟩ := advance run
+    cases run
+    have inc := increment ej
+    have eq := reduced eu ev
+    have lt : v.val < goldilocksModulus := eq ▸ Nat.mod_lt _ (by decide)
+    rw [ih (x := v) (i := j) lt (by omega) cont (by omega),eq,ZMod.natCast_mod,Nat.cast_mul,
+      ← sq,pow_succ' (2:ℕ),pow_mul]
+
+theorem domain {bits : Usize} (lim : bits.val ≤ 32)
+    (run : schedule.root bits = ok a) : a.val = (generator bits.val).val := by
+  obtain ⟨u,eu,run⟩ := advance run
+  cases run
+  have eq : u.val = (generator bits.val).val := by
+    rw [roots (by decide) lim eu, generator]
+    rfl
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt,eq]
+  rw [eq]
+  exact (ZMod.val_lt _).trans (by decide)
+structure Chosen (prof : Profile) (r : Rate) : Prop where
+  blowup : r.blowup.val = HayateProfileBytes.blowup prof
+  beta : r.beta.val = HayateProfileBytes.beta prof
+  queries : r.queries.val = HayateProfileBytes.t prof
+
+theorem scale (hr : Chosen prof r) (h : schedule.scaled r i = ok j) :
+    j.val = HayateParameterBytes.scaled prof i.val := by
+  have pos : 0 < r.beta.val := by rw [hr.beta]; cases prof <;> decide
+  unfold schedule.scaled at h
+  split at h
+  next zero =>
+    subst i
+    cases h
+    exact hr.queries
+  next nz =>
+    have hi : i.val ≠ 0 := fun e => nz (UScalar.eq_of_val_eq e)
+    obtain ⟨m,em,h⟩ := advance h
+    obtain ⟨d,ed,h⟩ := advance h
+    obtain ⟨t,et,h⟩ := advance h
+    obtain ⟨u,eu,h⟩ := advance h
+    obtain ⟨v,ev,h⟩ := advance h
+    obtain ⟨z,ez,h⟩ := advance h
+    have den : d.val = (r.beta.val + i.val) * 10 := by rw [mult ed,added em]; rfl
+    have num : z.val = r.queries.val*r.beta.val*11+d.val-1 := by
+      have add := added ev
+      rw [mult eu,mult et] at add
+      have sub := subbed ez
+      change v.val = r.queries.val*r.beta.val*11+d.val at add
+      change v.val = z.val + 1 at sub
+      omega
+    rw [quotient (by omega) h,num,den,hr.beta,hr.queries,HayateParameterBytes.scaled,ite_eq_right hi]
+    apply (max_eq_right _).symm
+    rw [Nat.le_div_iff_mul_le (by rw [← hr.beta];omega)]
+    rw [← hr.queries,← hr.beta,one_mul]
+    have positive : 0 < r.queries.val := by rw [hr.queries]; cases prof <;> decide
+    have := Nat.mul_pos positive pos
+    omega
+theorem choice_of_rate (h : inventory.rate i = ok (some r)) :
+    ∃ prof : Profile, i.val = HayateProfileBytes.blowup prof ∧ Chosen prof r := by
+  unfold inventory.rate at h
+  split at h
+  · cases h
+    exact ⟨.b2_unitCol,by assumption,⟨rfl,rfl,rfl⟩⟩
+  · cases h
+    exact ⟨.b4_unitCol,by assumption,⟨rfl,rfl,rfl⟩⟩
+  · cases h
+    exact ⟨.b8_unitCol,by assumption,⟨rfl,rfl,rfl⟩⟩
+  · cases h
+
+theorem rate_known (h : inventory.rate i = ok (some r))
+    (b : i.val = HayateProfileBytes.blowup prof) : Chosen prof r := by
+  obtain ⟨p,e,ok⟩ := choice_of_rate h
+  have same : p = prof := by
+    have unique : ∀ x y : Profile, HayateProfileBytes.blowup x =
+        HayateProfileBytes.blowup y → x = y := by
+      intro x y
+      cases x <;> cases y <;> decide
+    exact unique _ _ (e.symm.trans b)
+  exact same ▸ ok
+end Rates
+
+#print axioms Rates.reduced
+#print axioms Rates.roots
+#print axioms Rates.domain
+#print axioms Rates.scale
+#print axioms Rates.choice_of_rate
+#print axioms Rates.rate_known
+end
+end RustMachine

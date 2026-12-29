@@ -1,0 +1,133 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+    {r₁ : A} {g₁ : G} {r₂ : B} {g₂ : H}
+variable {setup : SetupFields} {key : T} {qs : Log}
+
+abbrev Program (T A G : Type) := SetupFields → T → Computation T A G
+variable {code : Program T A G}
+/-- Only the verifier's public setup and its initial input index the
+program. Every world uses the same computation at those arguments. -/
+def language (f : Computation T A G) (key : T) : Language Action Answer :=
+  fun qs => ∃ w u a g v, u.loc = (key,[]) ∧ f.run w u = some (a,g,v) ∧ v.loc.2 = qs
+
+theorem fixed (f : Computation T A G) (key : T) : Causal (language f key) := by
+  apply causal
+  rintro _ _ ⟨_,_,_,_,_,start,h,rfl⟩ ⟨_,_,_,_,_,start',h',rfl⟩
+  rcases f.consistent (start.trans start'.symm) h h' with he|split
+  · exact .inl (congrArg Prod.snd he.1)
+  exact .inr split
+
+def compile (code : Program T A G) : Driver (LocalState T) := fun setup x =>
+  (HayateRustCausal.program (language (code setup x.1) x.1) x.2).map
+    (fun q => change (record x q) q)
+
+/-- A single completed execution suffices. No scheduling, termination
+or prefix hypotheses on the other worlds are needed. -/
+structure Completion (code : Program T A G) (setup : SetupFields) (s : LocalState T) : Prop where
+  finished : language (code setup s.1) s.1 s.2
+
+theorem completed (start : u.loc = (key,[]))
+    (run : (code setup key).run w u = some (r₁,g₁,v)) :
+    Completion code setup v.loc := by
+  have first := ((code setup key).reads run).extendsLog.1.trans (congrArg Prod.fst start)
+  exact ⟨by rw [first]; exact ⟨w,u,_,_,v,start,run,rfl⟩⟩
+
+theorem Completion.done {s : LocalState T} (h : Completion code setup s) :
+    compile code setup s = none := by
+  have stop := (fixed _ _).admits h.finished s.2 [] (List.append_nil _).symm
+  rw [compile,stop]; rfl
+
+def Before (x y : Point T) := y.loc.1 = x.loc.1 ∧ x.loc.2 <+: y.loc.2
+
+theorem Before.refl (x : Point T) : Before x x := ⟨rfl,List.prefix_refl _⟩
+theorem Before.trans (a : Before u v) (b : Before v z) : Before u z :=
+  ⟨b.1.trans a.1,a.2.trans b.2⟩
+theorem Reads.advances (h : Reads w u v) (tail : Before v z)
+    (done : Completion code setup z.loc) : Advances (compile code) setup w u v := by
+  induction h with
+  | nil => exact ⟨0,rfl⟩
+  | @snoc s q ys d reply prev move ih =>
+    let last := after w s q ys d reply
+    have earlier : Before s last := ⟨rfl,⟨[(q,reply)],rfl⟩⟩
+    have part := ih (earlier.trans tail)
+    have eq : z.loc.1 = s.loc.1 := tail.1
+    have member := done.finished
+    rw [eq] at member
+    obtain ⟨rest,cat⟩ := tail.2
+    have cat' : z.loc.2 = s.loc.2 ++ (q,reply) :: rest :=
+      cat.symm.trans (List.append_assoc _ [(q,reply)] rest)
+    have step : compile code setup s.loc = some (change (record s.loc q) q) := by
+      rw [compile,(fixed _ _).admits member _ _ cat']
+      rfl
+    have sent := Running.complete (Interaction.changed (record s.loc q) (Running.evaluated move))
+    refine part.trans ⟨1,?_⟩
+    rw [Running.run,Running.run,Option.bind_some,Running.step,step,Option.bind_some,
+      Running.one,sent]
+    rfl
+end Sequential
+
+#print axioms Sequential.fixed
+#print axioms Sequential.completed
+#print axioms Sequential.Completion.done
+#print axioms Sequential.Before.refl
+#print axioms Sequential.Before.trans
+#print axioms Sequential.Reads.advances
+end
+end RustMachine

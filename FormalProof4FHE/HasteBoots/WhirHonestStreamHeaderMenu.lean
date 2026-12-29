@@ -141,7 +141,7 @@ theorem adaptive :
     law (loss (program p (select s a l install menu pick))) ≤
       (115 * Fintype.card I : ℕ) * (1 / 2^62) := by
   let poly : K[X] := Polynomial.X ^ (2^16 : ℕ) - C (-1)
-  have deg : poly.natDegree = 2^16 := natDegree_X_pow_sub_C
+  have deg : poly.natDegree = 2^16 := natDegree_X_pow_sub_C (-1 : K)
   have nz : poly ≠ 0 := fun h => by rw [h,natDegree_zero] at deg; exact (by decide : 0 ≠ (2:ℕ)^16) deg
   have mem (x : X) : (a x).generator ∈ poly.roots.toFinset := by
     rw [Multiset.mem_toFinset,mem_roots nz,IsRoot.def]

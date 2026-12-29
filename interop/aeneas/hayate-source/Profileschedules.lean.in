@@ -1,0 +1,161 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Rates
+open _root_.inventory
+open transforms (quotient remainder next_step)
+open HayateProfileBytes (products)
+open HayateParameterBytes (geometry)
+open HayateRustParameters (matrixParams scheduleValue liftValue)
+open HayateRustCalls (Value)
+open HayateRustLayout (Profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirParameters (WhirSchedule)
+set_option maxRecDepth 30000
+set_option maxHeartbeats 2800000
+
+
+variable {i j k n : Usize} {a b : U64} {r : Rate} {p₀ : Spec}
+    {words₀ : Slice U128} {xs : Slice U64}
+open HayateRustLayout (words)
+open HayateParameterBytes (scaled)
+variable {opened : Bool}
+
+/-- The parameter fields in the order used by the WHIR methods. -/
+def plain (v : Spec) : V α :=
+  .fields [.word v.num_vars.val,.word v.blowup.val,HayateRustLayout.words (v.folding_factors.val.map UScalar.val),
+    HayateRustLayout.words (v.domain_shifts.val.map UScalar.val),HayateRustLayout.words (v.queries.val.map UScalar.val),
+    .word v.final_vars.val,.word v.domain_root.val,.word v.pow_bits.val,
+    .word v.beep_samples.val,.fields []]
+
+def inputs (p : Profile) (n : Nat) : List Nat × List Nat × List Nat :=
+  let q := fun xs : List Nat => xs.map (scaled p)
+  match n with
+  | 18 => ([0,4,4,4],[0,2,2,2],q [0,0,2,4])
+  | 21 => ([1,4,4,4,2],[1,2,2,2,1],q [0,0,2,4,6])
+  | 11 => ([0,3,2],[0,1,1],q [0,0,2])
+  | 14 => ([2,3,3],[1,1,1],q [0,1,3])
+  | _ => ([],[],[])
+
+theorem dimensions (p : Profile) (b opened : Bool) :
+    let s := HayateParameterBytes.geometry p b opened
+    inputs p s.numVars = (s.foldingFactors,s.domainShifts,s.queries) := by
+  cases p <;> cases b <;> cases opened <;> decide +kernel
+
+def fromSpec (v : Spec) : List Nat × List Nat × List Nat :=
+  (v.folding_factors.val.map UScalar.val,v.domain_shifts.val.map UScalar.val,
+    v.queries.val.map UScalar.val)
+theorem layout (given : Chosen prof r)
+    (run : schedule.schedule p₀ r n = ok true) :
+    p₀.num_vars.val = n.val ∧ p₀.blowup.val = r.blowup.val ∧ p₀.final_vars.val = 6 ∧
+    p₀.pow_bits.val = 0 ∧ p₀.beep_samples.val = 0 ∧
+    (n.val + r.beta.val ≤ 32 →
+      p₀.domain_root.val = (HayateProfiles.generator (n.val+r.beta.val)).val) ∧
+    fromSpec p₀ = inputs prof n.val := by
+  unfold schedule.schedule at run
+  split at run <;> [cases run;skip]
+  next size =>
+    split at run <;> [cases run;skip]
+    next rateEq =>
+      split at run <;> [cases run;skip]
+      next finalEq =>
+        split at run <;> [cases run;skip]
+        next powEq =>
+          split at run <;> [cases run;skip]
+          next beepEq =>
+            refine ⟨by simpa using size,by simpa using rateEq,by simpa using finalEq,
+              by simpa using powEq,by simpa using beepEq,?_⟩
+            obtain ⟨v,hv,run⟩ := advance run
+            cases v
+            · cases run
+            obtain ⟨a,ha,run⟩ := advance run
+            obtain ⟨i,hi,run⟩ := advance run
+            obtain ⟨w,hw,run⟩ := advance run
+            split at run <;> [cases run;skip]
+            next same =>
+              constructor
+              · intro lim
+                have e := added hi
+                rw [canonical hv ha,show a.val = w.val by simpa using same,domain (by omega) hw,e]
+              split at run
+              all_goals try cases run
+              all_goals
+                rename_i sizeEq
+                rw [sizeEq]
+                obtain ⟨u,hu,run⟩ := advance run
+                obtain ⟨v,hv,run⟩ := advance run
+                obtain ⟨z,hz,run⟩ := advance run
+                cases hu; cases hv; cases hz
+                obtain ⟨fold,shift,query⟩ := rounds given (by rfl) (by rfl) run
+                rw [fromSpec,fold,shift,query]
+                rfl
+theorem verified_schedule {lifted : Bool} (given : Chosen prof r)
+    (vars : n.val = (HayateParameterBytes.geometry prof lifted opened).numVars)
+    (run : schedule.schedule p₀ r n = ok true) :
+    plain (α := α) p₀ = scheduleValue (HayateParameterBytes.geometry prof lifted opened) := by
+  obtain ⟨size,blow,last,pow,beep,domainEq,inner⟩ := layout given run
+  obtain ⟨_,beta,finalSize,_,_,_,_,bound⟩ := HayateParameterBytes.sizes prof lifted opened
+  rw [vars,given.beta,← beta] at domainEq
+  rw [vars,dimensions,fromSpec] at inner
+  obtain ⟨fs,ds,qs⟩ := show _ ∧ _ ∧ _ from by
+    simp only [Prod.mk.injEq] at inner
+    exact inner
+  rw [plain,scheduleValue,size,vars,blow,given.blowup,fs,ds,qs,last,finalSize,
+    pow,beep,domainEq (bound.trans (by decide))]
+  unfold HayateParameterBytes.domain HayateProfileBytes.blowup
+  rw [beta]
+end Rates
+
+#print axioms Rates.dimensions
+#print axioms Rates.layout
+#print axioms Rates.verified_schedule
+end
+end RustMachine

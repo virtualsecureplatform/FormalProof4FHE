@@ -1,0 +1,1456 @@
+namespace progress
+open alloc.vec (Vec)
+open HayateLeaves (Sextic)
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 22000
+
+def copy : core.marker.Copy Sextic := {cloneInst := {clone := fun s => ok s}}
+
+theorem extend {x y z : Vec Sextic}
+    (h : Vec.extend_from_slice copy.cloneInst x (Vec.deref y) = ok z) :
+    z.val = x.val ++ y.val := by
+  have cp := List.mapM_clone_eq (l := (Vec.deref y).val) (clone := copy.cloneInst.clone)
+    (fun _ _ => rfl)
+  unfold Vec.extend_from_slice at h
+  split at h
+  · split at h
+    next s e =>
+      cases h
+      unfold Slice.clone at e
+      obtain ⟨l,eq,e⟩ := advance e
+      cases e
+      unfold List.clone at eq
+      split at eq
+      next w hw =>
+        cases eq
+        exact congrArg (x.val ++ ·) (Result.ok.inj (hw.symm.trans cp))
+      all_goals contradiction
+    all_goals contradiction
+  · contradiction
+
+theorem start {sigma : Sextic} {previous : Vec Sextic} {vars rounds : Usize}
+    {out : WhirState Sextic} (h : whir_start copy (previous,sigma) vars rounds = ok out) :
+    out.sigma = sigma ∧ out.previous.val = previous.val ∧ out.alphas.val = previous.val ∧
+      out.constraints.val = [] ∧ out.post.val = [] := by
+  dsimp only [whir_start] at h
+  obtain ⟨a,added,h⟩ := advance h
+  cases h
+  exact ⟨rfl,rfl,extend added,rfl,rfl⟩
+
+theorem next {old out : WhirState Sextic} {q : ShiftConstraint Sextic}
+    {previous zs bs : Vec Sextic} {sigma : Sextic}
+    (empty : zs.val = [])
+    (h : whir_next copy old q ((previous,sigma),zs,bs) = ok out) :
+    out.sigma = sigma ∧ out.previous.val = previous.val ∧
+      out.alphas.val = old.alphas.val ++ previous.val ∧
+      out.constraints.val = old.constraints.val ++ [q] ∧ out.post.val = [] := by
+  dsimp only [whir_next] at h
+  obtain ⟨a,added,h⟩ := advance h
+  obtain ⟨cs,insert,h⟩ := advance h
+  obtain ⟨post,looped,h⟩ := advance h
+  cases h
+  have len : Vec.len zs = 0#usize := by
+    apply UScalar.eq_of_val_eq
+    change zs.val.length = 0
+    simp [empty]
+  rw [whir_next_loop,loop.eq_1] at looped
+  simp only [whir_next_loop.body,len,lt_self_iff_false,↓reduceIte] at looped
+  cases looped
+  exact ⟨rfl,rfl,extend added,pushed insert,rfl⟩
+
+end
+end progress
+namespace progress
+open alloc.vec (Vec)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open WhirMultiProof (Raw baseValue)
+open ConcreteNTTBitReverse (word)
+open HayateBase (up)
+open wide (val)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1800000
+set_option maxRecDepth 20000
+
+abbrev multiply := wide.Goldilocks.Insts.CoreOpsArithMulAssignGoldilocks.mul_assign
+
+def gold : Field U64 where
+  coremarkerCopyInst := {cloneInst := {clone := fun s => ok s}}
+  coreopsarithMulAssignInst := ⟨multiply⟩
+  coreopsarithAddInst := ⟨wide.add⟩
+  coreopsarithDivInst := ⟨wide.inverse.divide⟩
+  one := ok 1#u64
+
+def liftField : AbstractExtensionField Sextic U64 where
+  coremarkerCopyInst := copy
+  coreopsarithMulInst := ⟨wide.apply2 wide.times⟩
+  coreopsarithAddInst := ⟨wide.apply2 wide.plus⟩
+  coreopsarithSubInst := ⟨wide.apply2 wide.minus⟩
+  from_base := fun x => ok (claims.base x.bv.toFin)
+
+theorem product {x y z : U64} (h : gold.coreopsarithMulAssignInst.mul_assign x y = ok z) :
+    val z = val x * val y := wide.mul_value (x := x) (y := y) h
+
+theorem embedded {x : U64} {y : Sextic} (h : liftField.from_base x = ok y) :
+    decode y = up (val x) := by
+  change ok (claims.base x.bv.toFin) = ok y at h
+  rw [← Result.ok.inj h,claims.base_correct]
+  rfl
+theorem diff {x y z : Usize} (h : x - y = ok z) :
+    z.val = x.val - y.val ∧ y.val ≤ x.val := by
+  change UScalar.sub x y = ok z at h
+  unfold UScalar.sub at h
+  split at h
+  · contradiction
+  next le =>
+    rw [← Result.ok.inj h]
+    exact ⟨(BitVec.toNat_ofNat ..).trans (Nat.mod_eq_of_lt
+      ((Nat.sub_le x.val _).trans_lt x.hmax)),Nat.le_of_not_gt le⟩
+
+theorem reversed_toNat {n : Nat} (x : BitVec n) (b : Nat) (width : b ≤ n) (cap : n ≤ 64) :
+    (x.reverse >>> (n-b)).toNat = word b x.toNat := by
+  rw [ConcreteNTTBitReverse.word_eq_narrow _ _ (width.trans cap),ConcreteNTTBitReverse.narrow]
+  apply Nat.eq_of_testBit_eq
+  intro j
+  change ((x.reverse >>> (n-b)).getLsbD j) =
+    ((BitVec.ofNat b x.toNat).reverse.getLsbD j)
+  rw [BitVec.getLsbD_ushiftRight,BitVec.getLsbD_reverse,BitVec.getLsbD_reverse,
+    BitVec.getMsbD_eq_getLsbD,BitVec.getMsbD_eq_getLsbD,
+    BitVec.getLsbD_ofNat,BitVec.getLsbD]
+  by_cases inside : j < b
+  · simp [inside,show n-b+j < n by omega,show b-1-j < b by omega,
+      show n-1-(n-b+j) = b-1-j by omega]
+  · simp [inside,show ¬n-b+j < n by omega]
+
+theorem width_eq : (UScalar.cast .Usize core.num.Usize.BITS).val =
+    UScalarTy.Usize.numBits := by
+  simp only [UScalar.cast_val_eq,core.num.Usize.BITS,UScalar.ofNat,UScalar.ofNatCore_val_eq]
+  rw [UScalarTy.Usize_numBits_eq]
+  rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+
+theorem reversed {x b z : Usize} (h : bit_reverse_index x b = ok z) :
+    z.val = word b.val x.val := by
+  unfold bit_reverse_index at h
+  split at h
+  next zero =>
+    rw [← Result.ok.inj h,zero]
+    have small := ConcreteNTTBitReverse.word_lt 0 x.val (by decide)
+    exact (show (0#usize).val = 0 from rfl).trans (Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ small)).symm
+  next pos =>
+    simp only [core.num.Usize.reverse_bits,lift,bind_tc_ok] at h
+    obtain ⟨i,sub,h⟩ := advance h
+    obtain ⟨step,cap⟩ := diff sub
+    rw [width_eq] at step cap
+    change UScalar.shiftRight (⟨x.bv.reverse⟩ : Usize) i.val = ok z at h
+    rw [step] at h
+    unfold UScalar.shiftRight at h
+    split at h
+    · rw [← Result.ok.inj h]
+      apply reversed_toNat x.bv b.val cap
+      rcases System.Platform.numBits_eq with e|e <;> omega
+    · contradiction
+
+theorem raised {x : U64} {i : Usize} (h : 1#u64 <<< i = ok x) :
+    x.val = 2 ^ i.val := by
+  change UScalar.shiftLeft 1#u64 i.val = ok x at h
+  unfold UScalar.shiftLeft at h
+  split at h
+  next lt =>
+    rw [← Result.ok.inj h]
+    change ((1 : BitVec 64) <<< i.val).toNat = _
+    rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq,show (1 : BitVec 64).toNat = 1 from rfl,one_mul,Nat.mod_eq_of_lt]
+    exact Nat.pow_lt_pow_right (by decide) lt
+  · contradiction
+theorem halved {x z : U64} (h : x >>> 1#i32 = ok z) : z.val = x.val / 2 := by
+  change ok (⟨x.bv.ushiftRight 1⟩ : U64) = ok z at h
+  rw [← Result.ok.inj h]
+  change (x.bv >>> 1).toNat = _
+  rw [BitVec.toNat_ushiftRight,Nat.shiftRight_eq_div_pow]
+  rfl
+
+theorem low (x : U64) : (x &&& 1#u64) = 1#u64 ↔ x.val % 2 = 1 := by
+  have h : (x &&& 1#u64).val = x.val % 2 := by
+    rw [UScalar.val_and]
+    exact Nat.and_two_pow_sub_one_eq_mod x.val 1
+  constructor
+  · intro e
+    rw [← h,e]; rfl
+  · intro e
+    exact UScalar.eq_of_val_eq (h.trans e)
+
+theorem pow_loop {x e a z : U64} (h : pow_u64_loop gold x e a = ok z) :
+    val z = val a * val x ^ e.val := by
+  induction dist : e.val using Nat.strong_induction_on generalizing x e a with
+  | ind n ih =>
+    rw [pow_u64_loop,loop.eq_1] at h
+    cases eq : pow_u64_loop.body gold x e a with
+    | fail | div => simp only [eq] at h; contradiction
+    | ok output =>
+      simp only [eq] at h
+      unfold pow_u64_loop.body at eq
+      split at eq
+      next lt =>
+        change 0 < e.val at lt
+        obtain ⟨_,lo,eq⟩ := advance eq
+        rw [← Result.ok.inj lo] at eq
+        have branch : ∃ b, val b = val a * val x ^ (e.val % 2) ∧
+            (do
+              let y ← gold.coreopsarithMulAssignInst.mul_assign x x
+              let m ← e >>> 1#i32
+              ok (cont (y, m, b))) = ok output := by
+          dsimp only at eq
+          split at eq
+          next yes =>
+            obtain ⟨b,hb,eq⟩ := advance eq
+            exact ⟨b,by rw [product hb,(low e).mp yes,pow_one],eq⟩
+          next no =>
+            refine ⟨a,?_,eq⟩
+            have ne := mt (low e).mpr no
+            rw [show e.val % 2 = 0 from by omega,pow_zero,mul_one]
+        obtain ⟨b,valB,run⟩ := branch
+        obtain ⟨y,square,run⟩ := advance run
+        obtain ⟨m,shift,run⟩ := advance run
+        rw [← Result.ok.inj run] at h
+        have half := halved shift
+        rw [← dist,ih m.val (by omega) h rfl,valB,product square,← pow_two,← pow_mul,mul_assoc,
+          ← pow_add,half,Nat.mod_add_div]
+      next le =>
+        rw [← Result.ok.inj eq] at h
+        cases h
+        change ¬ 0 < e.val at le
+        rw [← dist,Nat.eq_zero_of_not_pos le,pow_zero,mul_one]
+
+theorem powered {x e z : U64} (h : pow_u64 gold x e = ok z) :
+    up (val z) = up (val x) ^ e.val := by
+  change pow_u64_loop gold x e 1#u64 = ok z at h
+  rw [pow_loop h,show val 1#u64 = 1 by exact Nat.cast_one,one_mul]
+  exact map_pow _ _ _
+def positions (omega : K) (bits : Nat) (j : Nat) := omega ^ word bits j
+
+def fetched (ranks : List Nat) (vals : List Sextic) (i : Nat) :=
+  claims.value vals (ranks[i]?.getD 0)
+
+def shifted (base g : K) (rs : List Nat) (vs : List Sextic) (n : Nat) :=
+  base + ∑ i ∈ Finset.range n, g^(i+2) * fetched rs vs i
+
+variable {z y g s x sigma : Sextic} {vs : Slice Sextic} {qs rs : Slice Usize}
+  {w : U64} {ps out : Vec Sextic} {bits i k : Usize}
+
+theorem point_value {j exp : Usize} {a : U64}
+    (rev : bit_reverse_index j bits = ok exp)
+    (pow : pow_u64 gold w (UScalar.cast .U64 exp) = ok a)
+    (base : liftField.from_base a = ok x) :
+    decode x = positions (up (val w)) bits.val j.val := by
+  have width : exp.val < 2^64 := by
+    have cap := exp.hmax
+    rw [UScalarTy.Usize_numBits_eq] at cap
+    rcases System.Platform.numBits_eq with e|e <;> rw [e] at cap <;> omega
+  rw [embedded base,powered pow,UScalar.cast_val_eq,show UScalarTy.U64.numBits = 64 from rfl,
+    Nat.mod_eq_of_lt width,reversed rev]
+  rfl
+
+theorem shift_loop {acc : K} {power : Sextic}
+    (le : i.val ≤ qs.val.length)
+    (history : ps.val.map decode = decode z ::
+      ((qs.val.take i.val).map UScalar.val).map (positions (up (val w)) bits.val))
+    (pow : decode power = decode g ^ (i.val + 1))
+    (sum : decode s = shifted acc (decode g) (rs.val.map UScalar.val) vs.val i.val)
+    (h : whir_shift_loop gold liftField g qs rs vs bits ps power s w i = ok (out,sigma)) :
+    out.val.map decode = decode z ::
+      (qs.val.map UScalar.val).map (positions (up (val w)) bits.val) ∧
+    decode sigma = shifted acc (decode g) (rs.val.map UScalar.val) vs.val qs.val.length := by
+  induction dist : qs.val.length - i.val using Nat.strong_induction_on
+      generalizing ps power s i with
+  | ind n ih =>
+    rw [whir_shift_loop,loop.eq_1] at h
+    cases e : whir_shift_loop.body gold liftField g qs rs vs bits w ps power s i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [whir_shift_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < qs.val.length at lt
+        obtain ⟨p,mul,e⟩ := advance e
+        obtain ⟨r,rank,e⟩ := advance e
+        obtain ⟨v,value,e⟩ := advance e
+        obtain ⟨term,m,e⟩ := advance e
+        obtain ⟨s',add,e⟩ := advance e
+        obtain ⟨q,query,e⟩ := advance e
+        obtain ⟨exp,rev,e⟩ := advance e
+        obtain ⟨_,cast,e⟩ := advance e
+        rw [← Result.ok.inj cast] at e
+        obtain ⟨a,powered,e⟩ := advance e
+        obtain ⟨t,base,e⟩ := advance e
+        obtain ⟨ps',push,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        have next : decode p = decode g ^ (i.val + 2) := by
+          rw [claims.mul mul,pow,pow_succ _ (i.val+1)]
+        refine ih (qs.val.length - j.val) (by omega) (by omega) ?_ ?_ ?_ h rfl
+        · rw [pushed push,List.map_append,history,step,List.take_add_one,indexed query]
+          simp only [Option.toList_some,List.map_append,List.map_singleton,
+            point_value rev powered base,List.cons_append]
+        · rw [step,next]
+        · rw [claims.add add,claims.mul m,sum,next,step,shifted,shifted,Finset.sum_range_succ,
+            ← add_assoc]
+          simp only [fetched,List.getElem?_map,indexed rank,Option.map_some,Option.getD_some,
+            claims.value,indexed value]
+      next stop =>
+        change ¬ i.val < qs.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show i.val = qs.val.length by omega,List.take_length] at history
+        rw [show i.val = qs.val.length by omega] at sum
+        exact ⟨history,sum⟩
+structure Shifted (sigma z y g omega : K) (k bits vars rem : Nat)
+    (queries ranks : List Nat) (vals : List Sextic)
+    (answer : Sextic) (constraint : ShiftConstraint Sextic) : Prop where
+  offset : constraint.var_offset.val = vars - rem
+  fits : rem ≤ vars
+  size : constraint.m_i.val = rem
+  gamma : decode constraint.gamma = g
+  points : constraint.points.val.map decode =
+    z :: queries.map (positions (omega^(2^k)) bits)
+  claim : decode answer = shifted (sigma + g*y) g ranks vals queries.length
+
+theorem source {state : WhirState Sextic} {vars rem : Usize} {a b : Slice Sextic}
+    {constraint : ShiftConstraint Sextic}
+    (h : whir_shift gold liftField state z y g qs rs vs w k bits vars rem 0#usize a b =
+      ok (sigma,constraint)) :
+    Shifted (decode state.sigma) (decode z) (decode y) (decode g) (up (val w))
+      k.val bits.val vars.val rem.val (qs.val.map UScalar.val) (rs.val.map UScalar.val)
+      vs.val sigma constraint := by
+  dsimp only [whir_shift] at h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨ps,init,h⟩ := advance h
+  obtain ⟨v,prod,h⟩ := advance h
+  obtain ⟨s,total,h⟩ := advance h
+  simp only [gt_iff_lt,lt_self_iff_false,↓reduceIte,bind_tc_ok] at h
+  obtain ⟨j,raised',h⟩ := advance h
+  obtain ⟨omega,pow,h⟩ := advance h
+  obtain ⟨⟨out,res⟩,looped,h⟩ := advance h
+  obtain ⟨off,dec,h⟩ := advance h
+  cases h
+  have f := powered pow
+  rw [raised raised'] at f
+  have sum : decode s = shifted (decode state.sigma + decode g * decode y)
+      (decode g) (rs.val.map UScalar.val) vs.val 0 := by
+    rw [claims.add total,claims.mul prod]
+    simp [shifted]
+  obtain ⟨points,claim⟩ := shift_loop (z := z) (Nat.zero_le _)
+    (by rw [pushed init]; rfl) (by exact (pow_one _).symm) sum looped
+  rw [f] at points
+  exact ⟨(diff dec).1,(diff dec).2,rfl,rfl,points,by rw [List.length_map]; exact claim⟩
+
+variable {t b width vars rem : Nat} {answer : Sextic} {constraint : ShiftConstraint Sextic}
+  {omega alpha beta gamma : K} {queries ranks ids : List Nat} {vals : List Sextic}
+
+theorem fetch_eq (rank : ranking.Ranked queries ids ranks)
+    {response : Nat → K} (matchValues : vals.map decode = ids.map response)
+    (i : Fin queries.length) :
+    fetched ranks vals i.val = response queries[i.val] := by
+  obtain ⟨j,atRank,hit⟩ := rank.drawn i
+  have f := congrArg (fun xs : List K => xs[j]?) matchValues
+  simp only [List.getElem?_map,hit,Option.map_some] at f
+  unfold fetched
+  rw [atRank,Option.getD_some,claims.value]
+  cases e : vals[j]? with
+  | none => rw [e] at f; contradiction
+  | some x => rw [e] at f; exact Option.some.inj f
+
+open HayateShift (Points)
+open HayateSumcheck (Claim)
+
+def pending (omega : K) (k b : Nat) (z y : K) (index : Fin t → Nat)
+    (response : Nat → K) : Points t where
+  point := Fin.cons z (fun j => positions (omega^(2^k)) b (index j))
+  answer := Fin.cons y (fun j => response (index j))
+
+theorem Shifted.conforms {c : Claim}
+    (h : Shifted c.sigma alpha beta gamma omega width b vars rem queries ranks vals
+      answer constraint)
+    (rank : ranking.Ranked queries ids ranks)
+    {response : Nat → K} (matchValues : vals.map decode = ids.map response)
+    {index : Fin t → Nat} (ordered : queries = List.ofFn index) :
+    let message := pending omega width b alpha beta index response
+    constraint.points.val.map decode = List.ofFn message.point ∧
+    decode answer = (message.shifted c rem gamma).sigma := by
+  constructor
+  · rw [h.points,ordered,List.map_ofFn]
+    simp only [pending,List.ofFn_succ,Fin.cons_zero,Fin.cons_succ]
+    rfl
+  · have len : queries.length = t := by rw [ordered,List.length_ofFn]
+    change _ = c.sigma + ∑ i : Fin (t+1),
+      gamma^(i.val+1) * (pending omega width b alpha beta index response).answer i
+    rw [h.claim,shifted,len,← Fin.sum_univ_eq_sum_range,Fin.sum_univ_succ]
+    simp only [pending,Fin.cons_zero,Fin.cons_succ,Fin.val_zero,Nat.zero_add,pow_one,
+      Fin.val_succ,← add_assoc]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro i _
+    have f := fetch_eq rank matchValues (i.cast len.symm)
+    subst queries
+    simp only [Fin.val_cast,List.getElem_ofFn,Fin.eta] at f
+    rw [f]
+end
+end progress
+namespace progress
+
+open alloc.vec (Vec)
+open HayateLeaves (decode Sextic)
+open HayateGoldSix (K)
+open WhirCosetFold (Block pair layer even odd)
+open WhirCosetEvaluation (gen inverses index)
+open HayateBase (up)
+open ConcreteNTTBitReverse (word)
+open wide (val)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2300000
+set_option maxRecDepth 26000
+
+theorem usize_size : 2^31 < 2^UScalarTy.Usize.numBits ∧ UScalarTy.Usize.numBits ≤ 64 := by
+  rw [UScalarTy.Usize_numBits_eq]
+  rcases System.Platform.numBits_eq with h|h <;> rw [h] <;> decide
+
+theorem usize_cast (n : Usize) : (UScalar.cast .U64 n).val = n.val := by
+  have width : n.val < 2^64 := n.hmax.trans_le (Nat.pow_le_pow_right (by decide) usize_size.2)
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt width
+
+theorem usize_shift {x n z : Usize} (h : x <<< n = ok z)
+    (bound : x.val * 2^n.val ≤ 2^31) : z.val = x.val * 2^n.val := by
+  change UScalar.shiftLeft x n.val = ok z at h
+  unfold UScalar.shiftLeft at h
+  split at h
+  · rw [← Result.ok.inj h]
+    change (x.bv <<< n.val).toNat = _
+    rw [BitVec.toNat_shiftLeft,Nat.shiftLeft_eq]
+    exact Nat.mod_eq_of_lt (bound.trans_lt usize_size.1)
+  · contradiction
+
+theorem two_width {n z : Usize} (h : 1#usize <<< n = ok z) (bound : n.val ≤ 31) :
+    z.val = 2^n.val := by
+  rw [usize_shift h,show (1#usize).val = 1 from rfl,one_mul]
+  rw [show (1#usize).val = 1 from rfl,one_mul]
+  exact Nat.pow_le_pow_right (by decide) bound
+
+theorem inverse_mask {a n x y : Usize} {m : Nat}
+    (first : n - a = ok x) (second : n - 1#usize = ok y) (size : n.val = 2^m) :
+    ((x &&& y) : Usize).val = (2^m - a.val) % 2^m := by
+  rw [UScalar.val_and,(diff first).1,(diff second).1,size]
+  exact Nat.and_two_pow_sub_one_eq_mod _ _
+
+variable {b k r : Nat} {omega : K} {i : Fin (2^b)}
+  {idx rem j len bits : Usize} {w : U64}
+  {u a d z x alpha : Sextic} {cur out : Vec Sextic}
+theorem merge_index (small : b + (r+1) ≤ 31)
+    (loc : idx.val = i.val) (remain : rem.val = r+1)
+    {q : Fin (2^r)} (localIndex : j.val = q.val)
+    {l h : Usize} (start : idx <<< rem = ok l) (twice : 2#usize * j = ok h) :
+    (l ||| h).val = index i (even q) := by
+  have bound : idx.val * 2^rem.val ≤ 2^31 := by
+    rw [loc,remain]
+    have full := WhirCosetEvaluation.index_lt i (even q)
+    unfold index at full
+    exact (Nat.le_add_right _ _).trans
+      (full.le.trans (Nat.pow_le_pow_right (by decide) small))
+  have evenIndex : h.val = (even q).val := by rw [mult twice,localIndex]; rfl
+  rw [UScalar.val_or,evenIndex,usize_shift start bound,loc,remain,← Nat.shiftLeft_eq,
+    ← Nat.shiftLeft_add_eq_or_of_lt (even q).isLt,Nat.shiftLeft_eq]
+  rfl
+
+theorem inverse_factor (width : bits.val = b + (r+1))
+    (size : len.val = 2^bits.val) (generator : up (val w) = gen omega k (r+1))
+    {global exp m n : Usize} {q : Fin (2^r)} {base : U64}
+    (address : global.val = index i (even q))
+    (rev : bit_reverse_index global bits = ok exp)
+    (first : len - exp = ok m) (second : len - 1#usize = ok n)
+    (pow : pow_u64 gold w (UScalar.cast .U64 (m &&& n)) = ok base)
+    (lift : liftField.from_base base = ok x) :
+    decode x = inverses omega k i r q := by
+  rw [embedded lift,powered pow,usize_cast,inverse_mask first second size,reversed rev,
+    address,width,generator]
+  rfl
+
+def Stored {n : Nat} (xs : Vec Sextic) (v : Block K n) :=
+  ∀ q, claims.value xs.val q.val = v q
+
+/-- The unread pairs lie at indices at least twice the next write. -/
+structure Sweep (xs : Vec Sextic) (v : Block K (r+1)) (dst : Block K r) (n : Nat) : Prop where
+  made : ∀ q, q.val < n → claims.value xs.val q.val = dst q
+  unread : ∀ q, 2*n ≤ q.val → claims.value xs.val q.val = v q
+
+variable {v : Block K (r+1)} {dst : Block K r}
+
+theorem write {back : Sextic → Vec Sextic}
+    (h : Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Sextic) cur j = ok (x,back)) :
+    j.val < cur.val.length ∧ ∀ y, (back y).val = cur.val.set j.val y := by
+  change (Vec.deref cur).index_mut_usize j = ok (x,back) at h
+  unfold Slice.index_mut_usize at h
+  obtain ⟨y,e,h⟩ := advance h
+  cases h
+  exact ⟨List.getElem?_eq_some_iff.mp (indexed e) |>.choose,fun _ => rfl⟩
+
+theorem Sweep.next {back : Sextic → Vec Sextic} {n : Nat}
+    (h : Sweep cur v dst j.val)
+    (step : n = j.val + 1)
+    (index : j.val < 2^r)
+    (update : Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Sextic) cur j = ok (x,back))
+    (entry : decode a = dst ⟨j.val,index⟩) :
+    Sweep (back a) v dst n := by
+  obtain ⟨lt,eq⟩ := write update
+  constructor
+  · intro q hq
+    by_cases same : j.val = q.val
+    · rw [show q = ⟨j.val,index⟩ from Fin.ext same.symm,claims.value,eq,List.getElem?_set]
+      simpa [lt] using entry
+    rw [claims.value,eq,List.getElem?_set,ite_eq_right same]
+    exact h.made q (by omega)
+  · intro q hq
+    rw [claims.value,eq,List.getElem?_set,ite_eq_right (show j.val ≠ q.val by omega)]
+    exact h.unread q (by omega)
+
+theorem found_value {l : Usize} {q : Fin (2^(r+1))}
+    (h : Sweep cur v dst j.val) (unread : 2*j.val ≤ q.val) (eq : l.val = q.val)
+    (pick : Vec.index (core.slice.index.SliceIndexUsizeSlice Sextic) cur l = ok a) :
+    decode a = v q := by
+  have got := h.unread q unread
+  rw [claims.value,← eq,atVec pick] at got
+  exact got
+
+theorem butterfly {x m n p q t y : Sextic}
+    (inv : decode u = (2 : K)⁻¹)
+    (sum : liftField.coreopsarithAddInst.add a d = ok m)
+    (sub : liftField.coreopsarithSubInst.sub a d = ok n)
+    (one : liftField.coreopsarithMulInst.mul alpha n = ok p)
+    (two : liftField.coreopsarithMulInst.mul p x = ok q)
+    (add : liftField.coreopsarithAddInst.add m q = ok t)
+    (mul : liftField.coreopsarithMulInst.mul t u = ok y) :
+    decode y = pair (decode x) (decode a) (decode d) (decode alpha) := by
+  have nd : decode n = decode a - decode d :=
+    wide.operation (f := (· - ·)) (op := wide.minus) (fun h => wide.subtracted h) sub
+  rw [claims.mul mul,claims.add add,claims.add sum,claims.mul two,claims.mul one,nd,inv]
+  rfl
+
+theorem layer_loop {half : Usize}
+    (small : b + (r+1) ≤ 31)
+    (loc : idx.val = i.val) (remain : rem.val = r+1)
+    (width : bits.val = b + (r+1))
+    (size : len.val = 2^bits.val)
+    (count : half.val = 2^r)
+    (generator : up (val w) = gen omega k (r+1))
+    (inv : decode u = (2 : K)⁻¹)
+    (sweep : Sweep cur v (layer (inverses omega k i r) v (decode alpha)) j.val)
+    (h : fold_whir_block_loop0_loop0 gold liftField idx u cur w bits alpha rem half len j =
+      ok out) :
+    Stored out (layer (inverses omega k i r) v (decode alpha)) := by
+  induction dist : half.val - j.val using Nat.strong_induction_on generalizing cur j with
+  | ind n ih =>
+    rw [fold_whir_block_loop0_loop0,loop.eq_1] at h
+    cases e : fold_whir_block_loop0_loop0.body gold liftField idx u w bits alpha rem half len
+        cur j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      unfold fold_whir_block_loop0_loop0.body at e
+      split at e
+      next lt =>
+        change j.val < half.val at lt
+        obtain ⟨l,start,e⟩ := advance e
+        obtain ⟨d,twice,e⟩ := advance e
+        obtain ⟨_,join,e⟩ := advance e
+        rw [← Result.ok.inj join] at e
+        obtain ⟨exp,rev,e⟩ := advance e
+        obtain ⟨m,diff₁,e⟩ := advance e
+        obtain ⟨m',diff₂,e⟩ := advance e
+        obtain ⟨_,mask,e⟩ := advance e
+        obtain ⟨_,cast,e⟩ := advance e
+        rw [← Result.ok.inj cast,← Result.ok.inj mask] at e
+        obtain ⟨base,pow,e⟩ := advance e
+        obtain ⟨x,embed,e⟩ := advance e
+        obtain ⟨left,read₁,e⟩ := advance e
+        obtain ⟨d',succ,e⟩ := advance e
+        obtain ⟨right,read₂,e⟩ := advance e
+        obtain ⟨_,sum,e⟩ := advance e
+        obtain ⟨_,sub,e⟩ := advance e
+        obtain ⟨_,one,e⟩ := advance e
+        obtain ⟨_,two,e⟩ := advance e
+        obtain ⟨_,add,e⟩ := advance e
+        obtain ⟨dst,mul,e⟩ := advance e
+        obtain ⟨⟨_,_⟩,update,e⟩ := advance e
+        obtain ⟨j',inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        let q : Fin (2^r) := ⟨j.val,lt.trans_eq count⟩
+        have pos := merge_index (q := q) small loc remain rfl start twice
+        have invX := inverse_factor width size generator pos rev diff₁ diff₂ pow embed
+        have leftAt : d.val = (even q).val := mult twice
+        have rightAt : d'.val = (odd q).val := (increment succ).trans
+          (congrArg (· + 1) leftAt)
+        have a := found_value sweep (le_refl _) leftAt read₁
+        have c := found_value sweep (Nat.le_succ _) rightAt read₂
+        have step := increment inc
+        apply ih (half.val - j'.val) (by omega) _ h rfl
+        apply sweep.next step q.isLt update
+        rw [butterfly inv sum sub one two add mul,invX,a,c]
+        rfl
+      next ge =>
+        change ¬ j.val < half.val at ge
+        rw [← Result.ok.inj e] at h
+        cases h
+        exact fun q => sweep.made q (by omega)
+
+theorem layers {vs : Slice Sextic} {size step : Usize} {vs' : Block K r}
+    {alphas : Fin r → K}
+    (small : b + k ≤ 31)
+    (loc : idx.val = i.val) (steps : step.val + r = k) (sizeK : size.val = k)
+    (width : bits.val = b+r)
+    (generator : up (val w) = gen omega k r)
+    (inv : decode u = (2 : K)⁻¹)
+    (start : Stored cur vs')
+    (seq : ∀ q : Fin r, claims.value vs.val (step.val + q.val) = alphas q)
+    (h : fold_whir_block_loop0 gold liftField idx vs u size cur w bits step = ok out) :
+    claims.value out.val 0 = WhirCosetFold.fold (inverses omega k i) r vs' alphas := by
+  induction r generalizing bits cur w step with
+  | zero =>
+    rw [fold_whir_block_loop0,loop.eq_1] at h
+    have ge : ¬ step < size := by change ¬ step.val < size.val; omega
+    simp only [fold_whir_block_loop0.body,ge,↓reduceIte] at h
+    cases h
+    exact start 0
+  | succ r ih =>
+    rw [fold_whir_block_loop0,loop.eq_1] at h
+    cases e : fold_whir_block_loop0.body gold liftField idx vs u size cur w bits step with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      have lt : step < size := by change step.val < size.val; omega
+      rw [fold_whir_block_loop0.body,ite_eq_left lt] at e
+      obtain ⟨a,read,e⟩ := advance e
+      obtain ⟨rem,d₁,e⟩ := advance e
+      obtain ⟨p,d₂,e⟩ := advance e
+      obtain ⟨half,fold,e⟩ := advance e
+      obtain ⟨len,full,e⟩ := advance e
+      obtain ⟨result,applied,e⟩ := advance e
+      obtain ⟨root,squared,e⟩ := advance e
+      obtain ⟨nextBits,dec,e⟩ := advance e
+      obtain ⟨nextStep,inc,e⟩ := advance e
+      rw [← Result.ok.inj e] at h
+      have offset := increment inc
+      have dim : nextBits.val = bits.val - 1 := (diff dec).1
+      have remain : rem.val = r+1 := by have := (diff d₁).1; omega
+      have pr : p.val = r := by rw [(diff d₂).1,remain]; rfl
+      have limit := two_width full (by omega)
+      have count : half.val = 2^r := (two_width fold (by omega)).trans (by rw [pr])
+      have right : decode a = alphas 0 := by
+        have e := seq 0
+        rw [Fin.val_zero,Nat.add_zero,claims.value,indexed read] at e
+        exact e
+      have sweep : Sweep cur vs' (layer (inverses omega k i r) vs' (decode a)) 0 :=
+        ⟨fun q h => False.elim (Nat.not_lt_zero _ h),fun q _ => start q⟩
+      have correct := layer_loop (by omega) loc remain width limit count generator inv sweep applied
+      rw [right] at correct
+      rw [WhirCosetFold.fold]
+      apply ih (by omega) (by omega) _ correct _ h
+      · rw [product squared,HayateBase.up,map_mul,← pow_two]
+        change up (val w) ^ 2 = _
+        rw [generator,gen,gen,← pow_mul,← pow_succ,show k-(r+1)+1 = k-r by omega]
+      intro q
+      rw [offset,show step.val + 1 + q.val = step.val + q.succ.val by rw [Fin.val_succ]; omega,seq]
+      rfl
+
+theorem folded {block alphas : Slice Sextic} {V : Block K k} {C : Fin k → K}
+    (small : b + k ≤ 31)
+    (loc : idx.val = i.val) (width : bits.val = b+k)
+    (root : up (val w) = omega)
+    (inv : decode u = (2 : K)⁻¹)
+    (block_eq : block.val.map decode = List.ofFn V)
+    (alpha_eq : alphas.val.map decode = List.ofFn C)
+    (h : fold_whir_block gold liftField block idx bits w alphas u = ok x) :
+    decode x = WhirCosetFold.fold (inverses omega k i) k V C := by
+  dsimp only [fold_whir_block] at h
+  obtain ⟨cur,copy',h⟩ := advance h
+  obtain ⟨out,looped,readOut⟩ := advance h
+  obtain ⟨_,same,eq⟩ := WP.spec_imp_exists
+    (alloc.slice.Slice.to_vec_spec liftField.coremarkerCopyInst.cloneInst block (by intros; rfl))
+  rw [copy'] at same
+  cases same
+  subst cur
+  have each {m : Nat} {xs : List Sextic} {f : Fin m → K}
+      (h : xs.map decode = List.ofFn f) (i : Fin m) :
+      claims.value xs i.val = f i := by
+    have found := congrArg (fun l : List K => l[i.val]?) h
+    simp only [List.getElem?_map,List.getElem?_ofFn,i.isLt,↓reduceDIte,Fin.eta] at found
+    unfold claims.value
+    cases he : xs[i.val]? with
+    | none => rw [he] at found; contradiction
+    | some e => rw [he] at found; exact Option.some.inj found
+  have sz : (Slice.len alphas).val = k := by
+    change alphas.val.length = k
+    rw [← List.length_map (f := decode),alpha_eq,List.length_ofFn]
+  have res := layers (step := 0#usize) (r := k) (vs' := V) (alphas := C) small loc (Nat.zero_add k) sz
+    width (by rw [root,gen,Nat.sub_self,pow_zero,pow_one]) inv (each block_eq)
+    (fun q => by rw [show (0#usize).val = 0 from rfl,zero_add]; exact each alpha_eq q) looped
+  have last : out.val[0]? = some x := atVec readOut
+  rw [claims.value,last] at res
+  exact res
+
+theorem half_value {t h : U64}
+    (add : gold.coreopsarithAddInst.add 1#u64 1#u64 = ok t)
+    (div : gold.coreopsarithDivInst.div 1#u64 t = ok h)
+    (embed : liftField.from_base h = ok u) :
+    decode u = (2 : K)⁻¹ := by
+  have one : val 1#u64 = 1 := Nat.cast_one
+  have two : val t = 2 := by
+    rw [wide.add_value (x := 1#u64) (y := 1#u64) add,one,one_add_one_eq_two]
+  have nz : val t ≠ 0 := by rw [two]; decide +kernel
+  rw [embedded embed,wide.inverse.division (x := 1#u64) nz div,one,two,one_mul]
+  rw [HayateBase.up,map_inv₀,← one_add_one_eq_two,map_add,map_one,one_add_one_eq_two]
+
+theorem block_result {block alphas : Slice Sextic} {V : Block K k} {C : Fin k → K}
+    (small : b + k ≤ 31)
+    (loc : idx.val = i.val) (width : bits.val = b+k)
+    (root : up (val w) = omega)
+    (block_eq : block.val.map decode = List.ofFn V)
+    (alpha_eq : alphas.val.map decode = List.ofFn C)
+    (h : fold_block_ext gold liftField block idx bits w alphas = ok x) :
+    decode x = WhirCosetFold.fold (inverses omega k i) k V C := by
+  unfold fold_block_ext at h
+  obtain ⟨one,unit,h⟩ := advance h
+  rw [← Result.ok.inj unit] at h
+  obtain ⟨t,add,h⟩ := advance h
+  obtain ⟨v,div,h⟩ := advance h
+  obtain ⟨u,embed,h⟩ := advance h
+  exact folded small loc width root (half_value add div embed) block_eq alpha_eq h
+end
+end progress
+namespace progress
+open alloc.vec (Vec)
+open HayateLeaves (decode Sextic)
+open HayateGoldSix (K)
+open WhirCosetFold (Block even odd)
+open WhirCosetEvaluation (inverses value split_value)
+open WhirSharedSumcheck (fold dot eqTerm)
+open WhirBooleanRows (table)
+open HayateBase (up)
+open wide (val)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 24000
+
+def scalar : Scalar Sextic where
+  coremarkerCopyInst := copy
+  coreopsarithAddInst := ⟨wide.apply2 wide.plus⟩
+  coreopsarithMulInst := ⟨wide.apply2 wide.times⟩
+  coreopsarithSubInst := ⟨wide.apply2 wide.minus⟩
+  corecmpPartialEqInst := {eq := fun x y => wide.equ.eq (wide.into x) (wide.into y)}
+  one := ok (claims.base 1)
+  zero := ok (claims.base 0)
+
+variable {x y z : Sextic} {cur out : Vec Sextic} {j r' : Usize}
+    {r : Nat} {a : Nat → K}
+
+theorem equal (h : scalar.corecmpPartialEqInst.eq x y = ok true) :
+    decode x = decode y := by
+  rw [← wide.read_into x,← wide.read_into y]
+  exact wide.compared h
+
+theorem subtract (h : scalar.coreopsarithSubInst.sub x y = ok z) :
+    decode z = decode x - decode y :=
+  wide.operation (f := (· - ·)) (op := wide.minus) (fun eq => wide.subtracted eq) h
+
+def cube (a : Nat → K) (r : Nat) : Block K r := fun i => a i.val
+
+theorem cube_sweep
+    (count : r'.val = 2^r)
+    (sweep : Sweep cur (cube a (r+1)) (cube (fold a (decode z)) r) j.val)
+    (h : whir_tail_cube_loop0_loop0 scalar z cur r' j = ok out) :
+    Stored out (cube (fold a (decode z)) r) := by
+  induction dist : r'.val - j.val using Nat.strong_induction_on generalizing cur j with
+  | ind n ih =>
+    rw [whir_tail_cube_loop0_loop0,loop.eq_1] at h
+    cases e : whir_tail_cube_loop0_loop0.body scalar z r' cur j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      unfold whir_tail_cube_loop0_loop0.body at e
+      split at e
+      next lt =>
+        change j.val < r'.val at lt
+        obtain ⟨a',twice,e⟩ := advance e
+        obtain ⟨left,read₁,e⟩ := advance e
+        obtain ⟨b',succ,e⟩ := advance e
+        obtain ⟨right,read₂,e⟩ := advance e
+        obtain ⟨_,sub,e⟩ := advance e
+        obtain ⟨_,mul,e⟩ := advance e
+        obtain ⟨_,add,e⟩ := advance e
+        obtain ⟨⟨_,_⟩,update,e⟩ := advance e
+        obtain ⟨j',inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        let q : Fin (2^r) := ⟨j.val,lt.trans_eq count⟩
+        have leftAt : a'.val = (even q).val := mult twice
+        have rightAt : b'.val = (odd q).val := (increment succ).trans
+          (congrArg (· + 1) leftAt)
+        have l := found_value sweep (le_refl _) leftAt read₁
+        have u := found_value sweep (Nat.le_succ _) rightAt read₂
+        have step := increment inc
+        apply ih (r'.val - j'.val) (by omega) _ h rfl
+        apply sweep.next step q.isLt update
+        rw [claims.add add,claims.mul mul,subtract sub,l,u]
+        rfl
+      next ge =>
+        change ¬ j.val < r'.val at ge
+        rw [← Result.ok.inj e] at h
+        cases h
+        exact fun q => sweep.made q (by omega)
+theorem shrink {size len : Usize}
+    (count : size.val = 2^(r+1)) (h : size / 2#usize = ok len) : len.val = 2^r := by
+  obtain ⟨u,hu,eq⟩ := UScalar.div_spec size (y := 2#usize) (by decide)
+  cases Result.ok.inj (hu.symm.trans h)
+  change len.val = size.val / 2 at eq
+  rw [eq,count,pow_succ,Nat.mul_div_cancel _ (by decide : 0 < 2)]
+
+theorem cube_layers {vars layer size : Usize}
+    (left : layer.val + r = vars.val) (count : size.val = 2^r)
+    (start : Stored cur (cube a r))
+    (h : whir_tail_cube_loop0 scalar z vars cur size layer = ok out) :
+    claims.value out.val 0 = value r a (decode z) := by
+  induction r generalizing layer size a cur z with
+  | zero =>
+    rw [whir_tail_cube_loop0,loop.eq_1] at h
+    have ge : ¬ layer < vars := by change ¬ layer.val < vars.val; omega
+    simp only [whir_tail_cube_loop0.body,ge,↓reduceIte] at h
+    cases h
+    simpa [value,dot,table,cube] using start 0
+  | succ r ih =>
+    rw [whir_tail_cube_loop0,loop.eq_1] at h
+    cases e : whir_tail_cube_loop0.body scalar vars z cur size layer with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      have lt : layer < vars := by change layer.val < vars.val; omega
+      rw [whir_tail_cube_loop0.body,ite_eq_left lt] at e
+      obtain ⟨len,half,e⟩ := advance e
+      obtain ⟨next,step,e⟩ := advance e
+      obtain ⟨z',sq,e⟩ := advance e
+      obtain ⟨l',inc,e⟩ := advance e
+      rw [← Result.ok.inj e] at h
+      have once := increment inc
+      have valid := shrink count half
+      rw [split_value,← claims.mul sq]
+      exact ih (by omega) valid
+        (cube_sweep valid ⟨fun q hq => False.elim ((Nat.not_lt_zero _) hq),fun q _ => start q⟩ step) h
+
+theorem evaluation {poly : Slice Sextic} {vars : Usize}
+    (count : poly.val.length = 2^vars.val)
+    (h : whir_tail_cube scalar poly z vars = ok x) :
+    decode x = value vars.val (claims.value poly.val) (decode z) := by
+  dsimp only [whir_tail_cube] at h
+  obtain ⟨cur,copy',h⟩ := advance h
+  obtain ⟨out,run,read⟩ := advance h
+  obtain ⟨_,same,eq⟩ := WP.spec_imp_exists
+    (alloc.slice.Slice.to_vec_spec scalar.coremarkerCopyInst.cloneInst poly (by intros; rfl))
+  rw [copy'] at same
+  cases same
+  have sz : (Vec.len cur).val = 2^vars.val := by
+    change cur.val.length = _
+    rw [← eq,count]
+  have res := cube_layers (a := claims.value poly.val) (layer := 0#usize)
+    (Nat.zero_add vars.val) sz (by intro j; rw [← eq]; rfl) run
+  have entry : out.val[0]? = some x := atVec read
+  rw [claims.value,entry] at res
+  exact res
+variable {blocks : Slice (Vec Sextic)} {ids : Slice Usize}
+  {poly alphas : Slice Sextic} {bits vars depth k pos : Usize}
+  {w omega : U64}
+
+def Consistent (blocks : Slice (Vec Sextic)) (bits depth : Usize)
+    (w omega : U64) (alphas poly : Slice Sextic) (vars : Usize) (n : Nat) (idx : Usize) :=
+  ∃ block actual, blocks.val[n]? = some block ∧
+    fold_block_ext gold liftField (Vec.deref block) idx bits w alphas = ok actual ∧
+    decode actual = value vars.val (claims.value poly.val)
+      (positions (up (val omega)) depth.val idx.val)
+
+theorem coset_loop {valid : Bool}
+    (size : poly.val.length = 2^vars.val)
+    (h : whir_final_cosets_loop gold liftField scalar blocks ids bits w alphas poly vars
+      depth omega pos valid = ok true) :
+    valid = true ∧ ∀ n, pos.val ≤ n → ∀ idx, ids.val[n]? = some idx →
+      Consistent blocks bits depth w omega alphas poly vars n idx := by
+  induction dist : ids.val.length - pos.val using Nat.strong_induction_on
+      generalizing valid pos with
+  | ind n ih =>
+    rw [whir_final_cosets_loop,loop.eq_1] at h
+    cases e : whir_final_cosets_loop.body gold liftField scalar blocks ids bits w alphas
+        poly vars depth omega pos valid with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      unfold whir_final_cosets_loop.body at e
+      by_cases lt : pos < ids.len
+      · rw [ite_eq_left lt] at e
+        change pos.val < ids.val.length at lt
+        cases valid
+        · simp at e; subst output; cases h
+        simp only [↓reduceIte] at e
+        obtain ⟨idx,getIndex,e⟩ := advance e
+        obtain ⟨v,read,e⟩ := advance e
+        obtain ⟨actual,folded,e⟩ := advance e
+        obtain ⟨exp,rev,e⟩ := advance e
+        obtain ⟨_,cast,e⟩ := advance e
+        rw [← Result.ok.inj cast] at e
+        obtain ⟨t,pow,e⟩ := advance e
+        obtain ⟨z,base,e⟩ := advance e
+        obtain ⟨expected,eval,e⟩ := advance e
+        obtain ⟨ok',test,e⟩ := advance e
+        obtain ⟨p,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        obtain ⟨yes,tail⟩ := ih (ids.val.length - p.val) (by omega) h rfl
+        subst ok'
+        refine ⟨rfl,?_⟩
+        intro j ge t' at_j
+        by_cases eq : j = pos.val
+        · subst j
+          cases Option.some.inj ((indexed getIndex).symm.trans at_j)
+          exact ⟨v,actual,indexed read,folded,(equal test).trans
+            ((evaluation size eval).trans (congrArg (value vars.val (claims.value poly.val))
+              (point_value rev pow base)))⟩
+        exact tail j (by omega) _ at_j
+      · rw [ite_eq_right lt] at e
+        change ¬ pos.val < ids.val.length at lt
+        rw [← Result.ok.inj e] at h
+        refine ⟨Result.ok.inj h,?_⟩
+        intro j ge idx at_j
+        have lt := (List.getElem?_eq_some_iff.mp at_j).choose
+        omega
+theorem cosets {b t : Nat} {g : K} {C : Fin t → K}
+    {op : Nat → Fin (2^t) → Sextic}
+    (size : poly.val.length = 2^vars.val)
+    (small : b+t ≤ 31)
+    (width : bits.val = b+t) (layers : k.val = t) (root : up (val w) = g)
+    (previous : alphas.val.map decode = List.ofFn C)
+    (sent : blocks.val.map (fun v => v.val) =
+      (ids.val.map UScalar.val).map fun i => List.ofFn (op i))
+    (h : whir_final_cosets gold liftField scalar blocks ids bits k w alphas poly vars = ok true) :
+    ∀ (i : Fin (2^b)), i.val ∈ ids.val.map UScalar.val →
+      value vars.val (claims.value poly.val) (positions (g^(2^t)) b i.val) =
+        WhirCosetFold.fold (inverses g t i) t (decode ∘ op i.val) C := by
+  dsimp only [whir_final_cosets] at h
+  obtain ⟨depth,sub,h⟩ := advance h
+  obtain ⟨power,shift,h⟩ := advance h
+  obtain ⟨omega,pow,h⟩ := advance h
+  have rem := (diff sub).1
+  rw [width,layers,Nat.add_sub_cancel] at rem
+  have gen := powered pow
+  rw [root,raised shift,layers] at gen
+  intro i hi
+  obtain ⟨j,at_j⟩ := List.mem_iff_getElem?.mp hi
+  obtain ⟨idx,hidx,loc⟩ := Option.map_eq_some_iff.mp (by rw [←List.getElem?_map]; exact at_j :
+    (ids.val[j]?.map UScalar.val) = some i.val)
+  obtain ⟨v,x,elem,folded,point⟩ := (coset_loop size h).2 j (Nat.zero_le _) _ hidx
+  rw [gen,rem,loc] at point
+  rw [← point]
+  have row := congrArg (fun xs : List (List Sextic) => xs[j]?) sent
+  simp only [List.getElem?_map,hidx,loc,elem,Option.map_some,Option.some.injEq] at row
+  apply block_result small loc width root _ previous folded
+  change v.val.map decode = _
+  rw [row,List.map_ofFn]
+open WhirSharedSumcheck (update)
+variable {scale scale' final lhs : Sextic} {offset : Usize}
+
+theorem term (h : eq_term scalar x y = ok z) :
+    decode z = eqTerm (decode x) (decode y) := by
+  dsimp only [eq_term] at h
+  obtain ⟨a,one,h⟩ := advance h
+  have eq : decode a = 1 := by rw [← Result.ok.inj one]; exact claims.base_one
+  obtain ⟨_,sub₁,h⟩ := advance h
+  obtain ⟨_,sub₂,h⟩ := advance h
+  obtain ⟨_,mul₁,h⟩ := advance h
+  obtain ⟨_,mul₂,h⟩ := advance h
+  rw [claims.add h,claims.mul mul₁,claims.mul mul₂,subtract sub₁,subtract sub₂,eq]
+  rfl
+
+theorem power_loop (h : whir_power_term_loop scalar alphas offset z scale = ok (final,scale')) :
+    ∀ d, update ((alphas.val.map decode).drop offset.val) (decode z) (decode scale) d =
+      fun i => decode scale' * table (decode final) d i := by
+  induction dist : alphas.val.length - offset.val using Nat.strong_induction_on
+      generalizing offset z scale with
+  | ind n ih =>
+    rw [whir_power_term_loop,loop.eq_1] at h
+    cases e : whir_power_term_loop.body scalar alphas offset z scale with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      dsimp only [whir_power_term_loop.body] at e
+      split at e
+      next lt =>
+        change offset.val < alphas.val.length at lt
+        obtain ⟨a,read,e⟩ := advance e
+        obtain ⟨_,eq,e⟩ := advance e
+        obtain ⟨s',mul,e⟩ := advance e
+        obtain ⟨z',square,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        intro d
+        have tail := ih (alphas.val.length - j.val) (by omega) h rfl d
+        have item := indexed read
+        rw [step,claims.mul mul,claims.mul square,term eq] at tail
+        rw [← List.map_drop,List.drop_eq_getElem_cons lt,List.map_cons,List.map_drop,
+          Option.some.inj ((List.getElem?_eq_getElem lt).symm.trans item)]
+        funext i
+        exact congrFun tail i
+      next stop =>
+        change ¬ offset.val < alphas.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [List.drop_eq_nil_of_le (by simp only [List.length_map]; omega)]
+        exact fun _ => rfl
+
+def powerTerm (d : Nat) (poly : Nat → K) (challenges : List K) (z scale : K) :=
+  dot (2^d) poly (update challenges z scale d)
+
+theorem power_term
+    (size : poly.val.length = 2^vars.val)
+    (h : whir_power_term scalar alphas offset poly vars z scale = ok x) :
+    decode x = powerTerm vars.val (claims.value poly.val)
+      ((alphas.val.map decode).drop offset.val) (decode z) (decode scale) := by
+  dsimp only [whir_power_term] at h
+  obtain ⟨⟨final,scale'⟩,looped,h⟩ := advance h
+  obtain ⟨_,eval,h⟩ := advance h
+  rw [claims.mul h,evaluation size eval,powerTerm,power_loop looped,value,dot,dot,Finset.mul_sum]
+  exact Finset.sum_congr rfl (fun _ _ => by ring)
+variable {weights : Slice Sextic} {alpha points : Vec Sextic}
+    {gamma power : Sextic} {acc : K} {st : WhirState Sextic}
+
+def pointSum (d : Nat) (poly : Nat → K) (challenges : List K)
+    (points : List Sextic) (gamma : K) (n : Nat) :=
+  ∑ i ∈ Finset.range n, powerTerm d poly challenges (claims.value points i) (gamma^(i+1))
+
+theorem contributions
+    (size : poly.val.length = 2^vars.val)
+    (le : j.val ≤ points.val.length)
+    (start : decode lhs = acc + pointSum vars.val (claims.value poly.val)
+      ((alpha.val.map decode).drop offset.val) points.val (decode gamma) j.val)
+    (weight : decode power = decode gamma ^ (j.val+1))
+    (h : whir_contraction_loop1_loop0 scalar alpha poly vars lhs offset points gamma
+      power j = ok final) :
+    decode final = acc + pointSum vars.val (claims.value poly.val)
+      ((alpha.val.map decode).drop offset.val) points.val (decode gamma) points.val.length := by
+  induction dist : points.val.length - j.val using Nat.strong_induction_on
+      generalizing j power lhs with
+  | ind n ih =>
+    rw [whir_contraction_loop1_loop0,loop.eq_1] at h
+    cases e : whir_contraction_loop1_loop0.body scalar alpha poly vars offset points
+        gamma lhs power j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      dsimp only [whir_contraction_loop1_loop0.body] at e
+      split at e
+      next lt =>
+        change j.val < points.val.length at lt
+        obtain ⟨z,read,e⟩ := advance e
+        obtain ⟨_,term,e⟩ := advance e
+        obtain ⟨next,add,e⟩ := advance e
+        obtain ⟨pow,mul,e⟩ := advance e
+        obtain ⟨t,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        apply ih (points.val.length - t.val) (by omega) (by omega) _ _ h rfl
+        · rw [claims.add add,power_term size term,weight,start,step,pointSum,pointSum,
+            Finset.sum_range_succ,← add_assoc]
+          have found : claims.value points.val j.val = decode z := by
+            rw [claims.value,atVec read]; rfl
+          rw [found]
+          rfl
+        · rw [claims.mul mul,weight,step,pow_succ _ (j.val+1)]
+      next stop =>
+        change ¬ j.val < points.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show j.val = points.val.length by omega] at start
+        exact start
+
+def termAt (d : Nat) (poly : Nat → K) (alphas : List K) (q : ShiftConstraint Sextic) :=
+  pointSum d poly (alphas.drop q.var_offset.val) q.points.val (decode q.gamma) q.points.val.length
+
+def corrections (d : Nat) (poly : Nat → K) (alphas : List K)
+    (cs : List (ShiftConstraint Sextic)) := (cs.map (termAt d poly alphas)).sum
+
+theorem shifted_total
+    (size : poly.val.length = 2^vars.val)
+    (le : j.val ≤ st.constraints.val.length)
+    (start : decode lhs = acc + corrections vars.val (claims.value poly.val)
+      (st.alphas.val.map decode) (st.constraints.val.take j.val))
+    (h : whir_contraction_loop1 scalar st poly vars lhs j = ok final) :
+    decode final = acc + corrections vars.val (claims.value poly.val)
+      (st.alphas.val.map decode) st.constraints.val := by
+  induction dist : st.constraints.val.length - j.val using Nat.strong_induction_on
+      generalizing j lhs with
+  | ind n ih =>
+    rw [whir_contraction_loop1,loop.eq_1] at h
+    cases e : whir_contraction_loop1.body scalar st poly vars lhs j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      dsimp only [whir_contraction_loop1.body] at e
+      split at e
+      next lt =>
+        change j.val < st.constraints.val.length at lt
+        obtain ⟨c,read,e⟩ := advance e
+        obtain ⟨next,step,e⟩ := advance e
+        obtain ⟨t,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have tj := increment inc
+        have sum := contributions (acc := decode lhs) size (Nat.zero_le _)
+          (by simp [pointSum]) (by simp) step
+        apply ih (st.constraints.val.length - t.val) (by omega) (by omega) _ h rfl
+        rw [sum,start,tj,List.take_add_one,atVec read,corrections,corrections,
+          List.map_append,List.sum_append,← add_assoc]
+        simp [termAt]
+      next stop =>
+        change ¬ j.val < st.constraints.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show j.val = st.constraints.val.length by omega,List.take_length] at start
+        exact start
+theorem weight_dot
+    (le : j.val ≤ poly.val.length)
+    (start : decode lhs = dot j.val (claims.value poly.val) (claims.value weights.val))
+    (h : whir_contraction_loop0 scalar poly weights lhs j = ok final) :
+    decode final = dot poly.val.length (claims.value poly.val) (claims.value weights.val) := by
+  induction dist : poly.val.length - j.val using Nat.strong_induction_on
+      generalizing j lhs with
+  | ind n ih =>
+    rw [whir_contraction_loop0,loop.eq_1] at h
+    cases e : whir_contraction_loop0.body scalar poly weights lhs j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      dsimp only [whir_contraction_loop0.body] at e
+      split at e
+      next lt =>
+        change j.val < poly.val.length at lt
+        obtain ⟨u,read,e⟩ := advance e
+        obtain ⟨v,coeff,e⟩ := advance e
+        obtain ⟨_,mul,e⟩ := advance e
+        obtain ⟨_,add,e⟩ := advance e
+        obtain ⟨t,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have tj := increment inc
+        apply ih (poly.val.length - t.val) (by omega) (by omega) _ h rfl
+        rw [claims.add add,claims.mul mul,start,tj,dot,dot,Finset.sum_range_succ]
+        simp only [claims.value,indexed read,indexed coeff,Option.getD_some]
+      next stop =>
+        change ¬ j.val < poly.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show j.val = poly.val.length by omega] at start
+        exact start
+
+def total (d : Nat) (poly weights : List Sextic) (st : WhirState Sextic) :=
+  dot (2^d) (claims.value poly) (claims.value weights) +
+  corrections d (claims.value poly) (st.alphas.val.map decode) st.constraints.val
+
+theorem contraction
+    (size : poly.val.length = 2^vars.val)
+    (h : whir_contraction scalar st poly vars weights = ok final) :
+    decode final = total vars.val poly.val weights.val st := by
+  dsimp only [whir_contraction] at h
+  obtain ⟨x,zero,h⟩ := advance h
+  obtain ⟨y,first,h⟩ := advance h
+  rw [← Result.ok.inj zero] at first
+  have eq := weight_dot (Nat.zero_le _) (by simp [dot,claims.base_zero]) first
+  rw [size] at eq
+  exact shifted_total size (Nat.zero_le _) (by simp [eq,corrections]) h
+
+theorem plain_total
+    (size : poly.val.length = 2^vars.val)
+    (h : whir_plain_total scalar st poly vars weights = ok true) :
+    weights.val.length = poly.val.length ∧
+      total vars.val poly.val weights.val st = decode st.sigma := by
+  dsimp only [whir_plain_total] at h
+  split at h
+  · cases h
+  next eq =>
+    obtain ⟨_,dot,h⟩ := advance h
+    exact ⟨congrArg UScalar.val (by simpa only [bne_iff_ne,not_not] using eq :
+      weights.len = poly.len),(contraction size dot).symm.trans (equal h)⟩
+
+def liftTotal (d : Nat) (poly weights : List Sextic) (st : WhirState Sextic)
+    (alpha gamma beta delta : K) :=
+  total d poly weights st +
+  powerTerm d (claims.value poly) (st.alphas.val.map decode) alpha gamma +
+  powerTerm d (claims.value poly) (st.alphas.val.map decode) beta delta
+
+theorem lift_total {a g b d : Sextic} {us vs : Slice Sextic}
+    (size : poly.val.length = 2^vars.val)
+    (h : whir_lift_total scalar st poly vars weights a g b d 0#usize us vs = ok true) :
+    weights.val.length = poly.val.length ∧
+      liftTotal vars.val poly.val weights.val st (decode a) (decode g) (decode b) (decode d) =
+        decode st.sigma := by
+  dsimp only [whir_lift_total] at h
+  split at h
+  · cases h
+  next eq =>
+    obtain ⟨_,dot,h⟩ := advance h
+    obtain ⟨_,first,h⟩ := advance h
+    obtain ⟨_,add₁,h⟩ := advance h
+    obtain ⟨_,second,h⟩ := advance h
+    obtain ⟨_,add₂,h⟩ := advance h
+    obtain ⟨_,extra,h⟩ := advance h
+    rw [whir_lift_total_loop,loop.eq_1] at extra
+    simp only [whir_lift_total_loop.body,lt_self_iff_false,↓reduceIte] at extra
+    cases extra
+    refine ⟨congrArg UScalar.val (by simpa only [bne_iff_ne,not_not] using eq :
+      weights.len = poly.len),?_⟩
+    rw [← equal h,claims.add add₂,claims.add add₁,power_term size first,
+      power_term size second,contraction size dot]
+    rfl
+open HayateOpening (weights_even weights_odd prefixScale restrict)
+variable {point xs : Slice Sextic} {one : Sextic}
+
+theorem drop_decode {vs : List Sextic} {i : Nat}
+    (read : vs[i]? = some x) :
+    (vs.map decode).drop i = decode x :: (vs.map decode).drop (i+1) := by
+  obtain ⟨lt,rfl⟩ := List.getElem?_eq_some_iff.mp read
+  rw [← List.map_drop,List.drop_eq_getElem_cons lt,List.map_cons,List.map_drop]
+
+theorem scale_loop
+    (unit : decode one = 1)
+    (h : final_cube_loop0 scalar one point xs scale j = ok final) :
+    decode final = decode scale * prefixScale ((point.val.map decode).drop j.val)
+      ((xs.val.map decode).drop j.val) := by
+  induction dist : xs.val.length - j.val using Nat.strong_induction_on
+      generalizing j scale with
+  | ind n ih =>
+    rw [final_cube_loop0,loop.eq_1] at h
+    cases e : final_cube_loop0.body scalar one point xs scale j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      dsimp only [final_cube_loop0.body] at e
+      split at e
+      next lt =>
+        change j.val < xs.val.length at lt
+        obtain ⟨r,read,e⟩ := advance e
+        obtain ⟨x,get,e⟩ := advance e
+        obtain ⟨_,mul,e⟩ := advance e
+        obtain ⟨_,sub₁,e⟩ := advance e
+        obtain ⟨_,sub₂,e⟩ := advance e
+        obtain ⟨_,prod,e⟩ := advance e
+        obtain ⟨_,add,e⟩ := advance e
+        obtain ⟨_,s,e⟩ := advance e
+        obtain ⟨t,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        rw [ih (xs.val.length - t.val) (by omega) h rfl,claims.mul s,claims.add add,
+          claims.mul mul,claims.mul prod,subtract sub₁,subtract sub₂,unit,step,
+          drop_decode (indexed read),drop_decode (indexed get),prefixScale,mul_assoc]
+      next stop =>
+        change ¬ j.val < xs.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [List.drop_eq_nil_of_le (as := xs.val.map decode) (i := j.val) (by simp; omega)]
+        cases (point.val.map decode).drop j.val <;> simp [prefixScale]
+
+def Filled (v : Vec Sextic) (n : Nat) (f : Nat → K) :=
+  v.val.length = n ∧ ∀ j, j < n → claims.value v.val j = f j
+
+theorem Filled.push {v t : Vec Sextic} {n : Nat} {f : Nat → K}
+    (filled : Filled v n f) (xval : decode x = f n)
+    (h : Vec.push v x = ok t) : Filled t (n+1) f := by
+  obtain ⟨len,each⟩ := filled
+  refine ⟨by rw [pushed h,List.length_append,len]; rfl,?_⟩
+  intro i lt
+  by_cases hi : i < n
+  · rw [claims.value,pushed h,List.getElem?_append_left (hi.trans_eq len.symm)]
+    exact each _ hi
+  rw [show i = n by omega,claims.value,pushed h,List.getElem?_append_right len.le,len,
+    Nat.sub_self]
+  exact xval
+def Built (vs : Vec Sextic) (acc : K) (rs : List K) :=
+  Filled vs (2^rs.length) (fun i => acc * HayateOpening.weights rs i)
+
+theorem double_cube {vs : Vec Sextic} {rs : List K} {t l : Sextic}
+    (left : decode l = 1 - decode t)
+    (input : Built vs acc rs)
+    (le : j.val ≤ vs.val.length)
+    (made : Filled cur (2*j.val) (fun i => acc * HayateOpening.weights (decode t :: rs) i))
+    (h : final_cube_loop1_loop0 scalar vs t l cur j = ok out) :
+    Built out acc (decode t :: rs) := by
+  induction dist : vs.val.length - j.val using Nat.strong_induction_on
+      generalizing j cur with
+  | ind n ih =>
+    rw [final_cube_loop1_loop0,loop.eq_1] at h
+    cases e : final_cube_loop1_loop0.body scalar vs t l cur j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      dsimp only [final_cube_loop1_loop0.body] at e
+      split at e
+      next lt =>
+        change j.val < vs.val.length at lt
+        obtain ⟨v,read,e⟩ := advance e
+        obtain ⟨p,prod,e⟩ := advance e
+        obtain ⟨_,a,e⟩ := advance e
+        obtain ⟨q,mul,e⟩ := advance e
+        obtain ⟨_,b,e⟩ := advance e
+        obtain ⟨j',inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        have eq := input.2 j.val (lt.trans_eq input.1)
+        rw [claims.value,atVec read,Option.getD_some] at eq
+        apply ih (vs.val.length - j'.val) (by omega) (by omega) _ h rfl
+        rw [show 2*j'.val = 2*j.val+1+1 by omega]
+        refine (made.push ?_ a).push ?_ b
+        · rw [claims.mul prod,eq,left,weights_even,mul_assoc]
+        · rw [claims.mul mul,eq,weights_odd,mul_assoc]
+      next stop =>
+        change ¬ j.val < vs.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        unfold Built
+        rw [List.length_cons,pow_succ',← input.1,show vs.val.length = j.val by omega]
+        exact made
+theorem build_cube {vs : Vec Sextic}
+    (unit : decode one = 1)
+    (ge : xs.val.length ≤ j.val)
+    (initial : Built vs acc ((point.val.map decode).drop j.val))
+    (h : final_cube_loop1 scalar one point xs vs j = ok out) :
+    Built out acc ((point.val.map decode).drop xs.val.length) := by
+  induction n : j.val using Nat.strong_induction_on generalizing j vs with
+  | ind n ih =>
+    rw [final_cube_loop1,loop.eq_1] at h
+    cases e : final_cube_loop1.body scalar one point xs vs j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok output =>
+      simp only [e] at h
+      dsimp only [final_cube_loop1.body] at e
+      split at e
+      next lt =>
+        change xs.val.length < j.val at lt
+        obtain ⟨k,sub,e⟩ := advance e
+        obtain ⟨t,read,e⟩ := advance e
+        obtain ⟨l,minus,e⟩ := advance e
+        obtain ⟨_,_,e⟩ := advance e
+        obtain ⟨_,step,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have down := (diff sub).1
+        change k.val = j.val - 1 at down
+        apply ih k.val (by omega) (by omega) _ h rfl
+        rw [drop_decode (indexed read),show k.val+1 = j.val by omega]
+        apply double_cube (by rw [subtract minus,unit]) initial (Nat.zero_le _) _ step
+        exact ⟨rfl,fun _ h => False.elim (Nat.not_lt_zero _ h)⟩
+      next stop =>
+        change ¬ xs.val.length < j.val at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show xs.val.length = j.val by omega]
+        exact initial
+
+theorem final_weights
+    (h : final_cube scalar point xs vars = ok (.Ok out)) :
+    xs.val.length + vars.val = point.val.length ∧
+      Filled out (2^vars.val)
+        (restrict (xs.val.map decode) (HayateOpening.weights (point.val.map decode))) := by
+  dsimp only [final_cube] at h
+  obtain ⟨m,add,h⟩ := advance h
+  split at h
+  · cases h
+  next eq =>
+    have length : xs.val.length + vars.val = point.val.length := by
+      have hm : m = point.len := by simpa only [bne_iff_ne,not_not] using eq
+      exact (added add).symm.trans (congrArg UScalar.val hm)
+    obtain ⟨one,unit,h⟩ := advance h
+    obtain ⟨y,scale,h⟩ := advance h
+    obtain ⟨v,first,h⟩ := advance h
+    obtain ⟨_,body,h⟩ := advance h
+    cases h
+    have u : decode one = 1 := by rw [← Result.ok.inj unit]; exact claims.base_one
+    have c := scale_loop u scale
+    simp only [UScalar.ofNatCore_val_eq,List.drop_zero,u,one_mul] at c
+    have le : xs.val.length ≤ point.val.length := by omega
+    have start : Built v (decode y) ((point.val.map decode).drop point.len.val) := by
+      rw [List.drop_eq_nil_of_le (by rw [List.length_map]; exact le_rfl)]
+      refine ⟨by rw [pushed first]; rfl,?_⟩
+      intro i hi
+      have : i = 0 := by simpa using hi
+      subst i
+      rw [claims.value,pushed first]
+      simp [HayateOpening.weights]
+    have full := build_cube u le start body
+    unfold Built at full
+    rw [List.length_drop,List.length_map,show point.val.length - xs.val.length = vars.val by omega,c] at full
+    rw [HayateOpening.final_cube _ _ (by simpa),List.length_map]
+    exact ⟨length,full⟩
+end
+end progress
+#print axioms progress.coset_loop
+#print axioms progress.cosets
+#print axioms progress.term
+#print axioms progress.power_loop
+#print axioms progress.power_term
+#print axioms progress.contributions
+#print axioms progress.shifted_total
+#print axioms progress.weight_dot
+#print axioms progress.contraction
+#print axioms progress.plain_total
+#print axioms progress.lift_total
+#print axioms progress.drop_decode
+#print axioms progress.scale_loop
+#print axioms progress.Filled.push
+#print axioms progress.double_cube
+#print axioms progress.build_cube
+#print axioms progress.final_weights
+#print axioms progress.equal
+#print axioms progress.subtract
+#print axioms progress.cube_sweep
+#print axioms progress.shrink
+#print axioms progress.cube_layers
+#print axioms progress.evaluation
+#print axioms progress.half_value
+#print axioms progress.block_result
+#print axioms progress.usize_size
+#print axioms progress.usize_cast
+#print axioms progress.usize_shift
+#print axioms progress.two_width
+#print axioms progress.inverse_mask
+#print axioms progress.merge_index
+#print axioms progress.inverse_factor
+#print axioms progress.write
+#print axioms progress.Sweep.next
+#print axioms progress.found_value
+#print axioms progress.butterfly
+#print axioms progress.layer_loop
+#print axioms progress.layers
+#print axioms progress.folded
+#print axioms progress.product
+#print axioms progress.embedded
+#print axioms progress.diff
+#print axioms progress.reversed_toNat
+#print axioms progress.width_eq
+#print axioms progress.reversed
+#print axioms progress.raised
+#print axioms progress.halved
+#print axioms progress.low
+#print axioms progress.pow_loop
+#print axioms progress.powered
+#print axioms progress.point_value
+#print axioms progress.shift_loop
+#print axioms progress.source
+#print axioms progress.fetch_eq
+#print axioms progress.Shifted.conforms
+#print axioms progress.extend
+#print axioms progress.start
+#print axioms progress.next

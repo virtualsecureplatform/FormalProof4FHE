@@ -1,0 +1,154 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open Runtime.Packets (writers packet success node row leafInput)
+open HayateRustParameters (ordinaryHash liftedHash matrixHash contents)
+open HayateRustHeaderSites (check Writer)
+variable {e : Visit α} {l : Nat} {parent : C α} {results₀ : Local (Item α)}
+open HayateRustCells (Cell)
+open HayateRustReturnValues (fill)
+open HayateRustHashReceivers (tuplePosition)
+open Runtime.Packets (tuple fixedBytes columnValue baseValue singleValue groupValue
+  liftGroup plainGroup liftSingle)
+variable {cs : List (Cell (Item α))} {raw : C α}
+open HayateRustHeaderSites (helper97From helper106From helper112From helper113From
+  helper114From helper116From helper117From)
+open Runtime.Packets (fixed_result)
+theorem tagged_column (given :
+    (v.get 0 = octets (utf8 "LWH1") ∨ v.get 0 = octets (utf8 "WHG1")))
+    (encoded : fixedBytes columnValue Binary.column v = some addr) :
+    Tagged (octets (α := α) addr) := by
+  obtain ⟨z,rfl,rfl⟩ := fixed_result Binary.column_codec encoded
+  change octets (α := α) (data (Array.to_slice z.1)) = _ ∨
+    octets (α := α) (data (Array.to_slice z.1)) = _ at given
+  unfold tablescan.encodeColumn
+  rcases given with first|second
+  · have tag := octets_injective first
+    unfold data at tag
+    rw [tag]
+    exact tagged_byte (byte := 76) rfl (by decide)
+  have tag := octets_injective second
+  unfold data at tag
+  rw [tag]
+  exact tagged_byte (byte := 87) rfl (by decide)
+
+theorem tagged_base (given : v.get 0 = octets (utf8 "WHB1"))
+    (encoded : fixedBytes baseValue Binary.base v = some addr) :
+    Tagged (octets (α := α) addr) := by
+  obtain ⟨z,rfl,rfl⟩ := fixed_result Binary.base_codec encoded
+  change octets (α := α) (data (Array.to_slice z.1)) = _ at given
+  have tag := octets_injective given
+  unfold data at tag
+  rw [tablescan.encodeBase,tag]
+  exact tagged_byte (byte := 87) rfl (by decide)
+
+theorem tagged_bulk (encoded : packet helper104.id a l = some addr) :
+    Tagged (octets (α := α) addr) := by
+  obtain ⟨ctx,idx,bs,_,_,_,rfl⟩ := Runtime.Packets.bulk_result (a := a) encoded
+  exact tagged_byte (byte := 87) rfl (by decide)
+theorem tagged_one (given : v.get 0 = octets liftSingle)
+    (encoded : fixedBytes singleValue Binary.single v = some addr) :
+    Tagged (octets (α := α) addr) := by
+  obtain ⟨z,rfl,rfl⟩ := fixed_result Binary.single_codec encoded
+  change octets (α := α) (data z.1) = _ at given
+  rw [binding.encodeSingle,octets_injective given]
+  exact tagged_byte (byte := 33) rfl (by decide)
+
+theorem tagged_group (given : v.get 0 = octets plainGroup ∨ v.get 0 = octets liftGroup)
+    (encoded : fixedBytes Runtime.Packets.groupValue Binary.group v = some addr) :
+    Tagged (octets (α := α) addr) := by
+  obtain ⟨z,rfl,rfl⟩ := fixed_result Binary.group_codec encoded
+  change octets (α := α) (data z.1) = _ ∨ octets (α := α) (data z.1) = _ at given
+  simp only [binding.encodeGroup,binding.encodeSingle]
+  rcases given with tag|tag <;> rw [octets_injective tag]
+  · exact tagged_byte (byte := 35) rfl (by decide)
+  exact tagged_byte (byte := 39) rfl (by decide)
+end Native
+
+#print axioms Native.tagged_column
+#print axioms Native.tagged_base
+#print axioms Native.tagged_bulk
+#print axioms Native.tagged_one
+#print axioms Native.tagged_group
+end
+end RustMachine

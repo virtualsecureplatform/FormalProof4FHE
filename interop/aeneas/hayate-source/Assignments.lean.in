@@ -1,0 +1,144 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw)
+open HayateLookupRequests (Spec Affine)
+open HayateLookupWire (route index describe pack transform)
+open RustPack (arrayOf arrayVec)
+open tuples (Request VirtualLinear Forms Listed Aligned)
+variable {d j : Nat} {len : Usize} {t : Spec d} {req : Request Raw}
+  {form : Option (VirtualLinear Raw)} {spec : Fin j → Spec d}
+  {rs : tuples.Requests} {fs : tuples.LinearTerms}
+
+theorem local_index (x : Usize) : localIndex x = index x.val :=
+  Fin.ext (HayateLookupWire.index_of_lt (localIndex x).isLt).symm
+
+theorem request_eq (h : Aligned len req form t) :
+    requestWire req = route len.val t := by
+  refine Prod.ext (Prod.ext ?_ (Prod.ext ?_ ?_)) ?_
+  · change localIndex req.config.logical_len = _
+    rw [h.config.1,local_index]; rfl
+  · apply Subtype.ext
+    apply (List.map_injective_iff.mpr (show Function.Injective
+      (Subtype.val (p := fun v : List Raw => v.length < 2^64)) from Subtype.val_injective))
+    simpa only [requestWire,route,describe,pack,packedList,List.map_map,Function.comp_def,
+      List.map_id,List.map_ofFn,tuples.contents] using! h.config.2.2
+  · change localIndex req.config.repetitions = _
+    rw [h.config.2.1,local_index];rfl
+  · apply Subtype.ext
+    change req.source_slots.val.map localIndex = List.ofFn fun i => index (t.slots i).val
+    rw [show localIndex = index ∘ UScalar.val by funext i;exact local_index i,
+      ← List.map_map,h.slots,List.map_ofFn]
+    rfl
+
+theorem list_uniform (h : Listed len spec j rs fs) : Uniform rs spec len.val := by
+  apply List.ext_getElem
+  · rw [List.length_map,List.length_ofFn];exact h.count
+  intro k left right
+  have lt : k < j := by simpa using right
+  obtain ⟨q,f,atQ,_,aligned⟩ := h.aligned ⟨k,lt⟩ lt
+  apply Option.some.inj
+  rw [← List.getElem?_eq_getElem left,← List.getElem?_eq_getElem right,
+    List.getElem?_map,atQ,Option.map_some,List.getElem?_ofFn,dite_eq_left lt]
+  exact congrArg some (request_eq aligned)
+theorem expression_eq {f : VirtualLinear Raw} {a : Affine d}
+    (eq : tuples.expression f = tuples.formula a) : rawLinear f = transform a := by
+  have ⟨c,terms⟩ := Prod.mk.inj eq
+  refine Prod.ext c (Subtype.ext ?_)
+  have same := congrArg (List.map (fun p : Raw × Nat => (p.1,index p.2))) terms
+  simp only [List.map_map,Function.comp_def] at same
+  simpa only [rawLinear,packedList,local_index,transform] using! same
+
+theorem affine_eq (h : Aligned len req form t) : form.map rawLinear = t.linear.map transform := by
+  have eq := h.linear
+  cases form <;> cases e : t.linear <;> rw [e] at eq
+  · rfl
+  · contradiction
+  · contradiction
+  exact congrArg some (expression_eq (Option.some.inj eq))
+
+theorem list_linear {spec : Fin (j+1) → Spec d} {forms : tuples.FormsVec}
+    (h : Listed len spec (j+1) rs forms.val) :
+    submittedForms (α := α) forms = linearList spec := by
+  unfold submittedForms linearList arrayOf
+  apply congrArg Value.fields
+  apply List.ext_getElem
+  · rw [List.length_map,List.length_map,List.length_ofFn]
+    exact h.forms
+  intro k left right
+  have lt : k < j+1 := by simpa using right
+  obtain ⟨q,f,_,atF,aligned⟩ := h.aligned ⟨k,lt⟩ lt
+  apply Option.some.inj
+  rw [← List.getElem?_eq_getElem left,← List.getElem?_eq_getElem right,
+    List.getElem?_map,List.getElem?_map,atF,List.getElem?_ofFn,dite_eq_left lt]
+  simp only [Option.map_some,affine_eq aligned]
+
+theorem rotation_registration {forms : tuples.FormsVec}
+    (h : tuples.rotation_requests tuples.preset len 1#usize = ok (.Ok (rs,forms))) :
+    Uniform rs HayateLookupRequests.main len.val ∧
+    submittedForms (α := α) forms = virtualClaims true :=
+  ⟨list_uniform (tuples.rotation_catalog h),
+    list_linear (spec := HayateLookupRequests.main) (tuples.rotation_catalog h)⟩
+
+theorem switch_registration
+    (h : tuples.interior tuples.preset 13#usize 32#usize group.goldTop len 1#usize = ok (.Ok rs)) :
+    Uniform rs HayateLookupRequests.key len.val := list_uniform (tuples.switch_catalog h)
+
+#print axioms local_index
+#print axioms request_eq
+#print axioms list_uniform
+#print axioms expression_eq
+#print axioms affine_eq
+#print axioms list_linear
+#print axioms rotation_registration
+#print axioms switch_registration
+end
+end RustMachine

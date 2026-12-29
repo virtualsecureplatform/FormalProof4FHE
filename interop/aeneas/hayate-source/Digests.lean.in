@@ -1,0 +1,268 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+variable {cache : Cache} {ctx d : Digest} {c : C α}
+
+theorem token_hash {u v : Cursor} {ts : List Token} {xs : List Input}
+    (trace : Trace w u ts v xs) (mem : Token.hash addr out ∈ ts) :
+    addr ∈ xs ∧ ¬ HayateDomains.challenge addr ∧ out = InputIndexedOracle.bytes w addr 0 64 := by
+  induction trace with
+  | nil => contradiction
+  | cons call _ ih =>
+    rcases List.mem_cons.mp mem with rfl|later
+    · obtain ⟨_,rfl,no,eq⟩ := call.one.hash
+      exact ⟨List.mem_append.mpr (.inl (List.mem_singleton_self _)),no,eq⟩
+    obtain ⟨used,rest⟩ := ih later
+    exact ⟨List.mem_append.mpr (.inr used),rest⟩
+
+theorem Issued.cached (h : Issued x y addr d) (run : Steps p w x y)
+    (after : Steps p w y last) (log : HayateCallList.Logged w cache last.inputs) :
+    cache addr = some d := by
+  obtain ⟨ts,eq,hit⟩ := h
+  obtain ⟨xs,trace,inputs⟩ := run.traced eq
+  obtain ⟨used,no,bytes⟩ := token_hash trace hit
+  obtain ⟨_,_,_,stop,_⟩ := after.segment
+  have mem : addr ∈ last.inputs := by
+    rw [stop,inputs]
+    exact List.mem_append.mpr (.inl (List.mem_append.mpr (.inr used)))
+  rw [log _ mem no]
+  exact congrArg some (List.ofFn_injective bytes).symm
+
+theorem Encoded.cached {T : Type} {enc : T → Input} {hash : T → Result Digest}
+    {s : fixed.Serialize T} (h : Encoded x y s hash) (codec : fixed.Codec enc s)
+    (run : Steps p w x y)
+    (after : Steps p w y last) (log : HayateCallList.Logged w cache last.inputs)
+    (t : T) (res : Digest) (pass : hash t = ok res) :
+    cache (enc t) = some res := by
+  obtain ⟨_,check,written⟩ := h _ _ pass
+  exact (written _ _ (fixed.source codec check)).cached run after log
+
+theorem projected_call (run : Run library model (fx codec id p w) (.body i) c x y) :
+    ∃ f, Projected (library i).name c x y f := by
+  cases run with | frame _ _ _ region => exact ⟨_,region.2.2.2.2.2.2⟩
+open HayateRustOrdinary (initialPlan)
+
+def contextId (b : Bool) := if b then 10 else 9
+def bindingId (b : Bool) := if b then 11 else 10
+def instanceTag (b : Bool) :=
+  if b then "HasteBoots LiftWHIR multi-root v3" else "WHIR shared multi-root instance v2"
+def payload (b : Bool) (a : C α) (r : Local (Item α)) : V α :=
+  .fields [r (contextId b), r (bindingId b), (a.arg 4).get 0,
+    (a.arg 4).get 1,(a.arg 4).get 2,a.arg 3]
+
+def BindArgs (b : Bool) (a : C α) (r : Local (Item α)) (c : C α) :=
+  c.arg 0 = .flag b ∧ c.arg 1 = r (contextId b) ∧ c.arg 2 = a.arg 2 ∧
+  c.arg 3 = (a.arg 4).get 0 ∧ c.arg 4 = (a.arg 4).get 1 ∧ c.arg 5 = (a.arg 4).get 2 ∧
+  r (bindingId b) = c.out
+
+variable {t : Entries α} {u l : State S}
+
+def rest (b : Bool) := (initialPlan b).drop (if b then 5 else 4)
+
+structure Began (model : M α) (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (b : Bool) (a : C α) (r : Local (Item α)) (t : Entries α)
+    (x u : State S) (c : C α) (y z l : State S) : Prop where
+  ready : Same p w x y
+  arguments : BindArgs b a r c
+  check : Run library model (fx codec id p w) (.body commitRoots.id) c y z
+  instancePost : Post (fx codec id p w) (instanceTag b) (payload b a r) z l
+  remaining : Chain (Child library model (fx codec id p w) (whir b) a r t) (rest b) l u
+
+theorem quiet_layout (h : Leaf codec id p w rowMethod c x y) : Same p w x y := by
+  have q := quiet h (fun _ h => (show LayoutImpl c ∧ _ from h).2)
+  exact ⟨q.progress,q.cursor⟩
+
+theorem quiet_group (h : Leaf codec id p w grouping c x y) : Same p w x y := by
+  have q := quiet h (fun _ h => (show PackImpl c ∧ _ from h).2)
+  exact ⟨q.progress,q.cursor⟩
+
+theorem began (h : Chain (Child library model (fx codec id p w) (whir b) a r t)
+    (initialPlan b) x u) :
+    ∃ c y z l, Began model codec id p w b a r t x u c y z l := by
+  cases b
+  · obtain ⟨_,⟨_,_,_,ctx⟩,h⟩ := h.next
+    obtain ⟨_,⟨_,_,_,group⟩,h⟩ := h.next
+    obtain ⟨_,⟨c,_,⟨o,_,d⟩,bind⟩,h⟩ := h.next
+    obtain ⟨_,⟨m,_,⟨_,_,pub⟩,post⟩,h⟩ := h.next
+    have lead := (hash_only (by rfl) ctx).trans (quiet_group (HayateRustOrdinary.leaf group).1)
+    exact ⟨_,_,_,_,lead,⟨d.1,d.2.1,d.2.2.1,d.2.2.2.1,d.2.2.2.2.1,d.2.2.2.2.2.1,o⟩,
+      bind,⟨m,pub.1,pub.2.1,HayateRustOrdinary.leaf post⟩,h⟩
+  · obtain ⟨_,⟨_,_,_,rows⟩,h⟩ := h.next
+    obtain ⟨_,⟨_,_,_,group⟩,h⟩ := h.next
+    obtain ⟨_,⟨_,_,_,ctx⟩,h⟩ := h.next
+    obtain ⟨_,⟨c,_,⟨o,_,d⟩,bind⟩,h⟩ := h.next
+    obtain ⟨_,⟨m,_,⟨_,_,pub⟩,post⟩,h⟩ := h.next
+    have lead := ((quiet_layout (HayateRustOrdinary.leaf rows).1).trans
+      (quiet_group (HayateRustOrdinary.leaf group).1)).trans (hash_only (by rfl) ctx)
+    exact ⟨_,_,_,_,lead,⟨d.1,d.2.1,d.2.2.1,d.2.2.2.1,d.2.2.2.2.1,d.2.2.2.2.2.1,o⟩,
+      bind,⟨m,pub.1,pub.2.1,HayateRustOrdinary.leaf post⟩,h⟩
+variable {rs : Slice Digest} {is ns : Slice U32} {gs : HayateRustGroups.Packed}
+  {cs : binding.Commitments} {par proof : V α} {ps : List (V α)}
+
+theorem roots_same {q : Slice Digest} (h : roots (α := α) rs.val = roots q.val) : rs = q :=
+  Subtype.ext (roots_injective h)
+
+theorem numbers_same {q : Slice U32}
+    (h : words (α := α) (is.val.map UScalar.val) = words (q.val.map UScalar.val)) :
+    is = q :=
+  Subtype.ext (List.map_injective_iff.mpr (fun _ _ => UScalar.eq_of_val_eq) (words_injective h))
+
+structure BoundRoots (b : Bool) (a : C α) (r : Local (Item α)) (cache : Cache)
+    (rs : Slice Digest) (is ns : Slice U32) (ctx : Digest) (cs : binding.Commitments) : Prop where
+  context : r (contextId b) = dig ctx
+  input : a.arg 2 = commitments cs
+  vector : r (bindingId b) = roots (cs.val.map binding.Commitment.root)
+  length : cs.val.length = rs.val.length
+  links : ∀ j, j < cs.val.length → ∀ c, cs.val[j]? = some c →
+    HayateRoots.linked b ctx c.root cache (group.descriptor rs is ns j)
+
+theorem bound_roots
+    (g : Grouping b a r rs is ns gs)
+    (h : Began model codec id p w b a r t x u c y z l)
+    (after : Steps p w u last) (log : HayateCallList.Logged w cache last.inputs) :
+    Same p w y z ∧ ∃ ctx cs, BoundRoots b a r cache rs is ns ctx cs := by
+  have during := hash_only (by rfl) h.check
+  refine ⟨during,?_⟩
+  obtain ⟨_,effects⟩ := projected_call h.check
+  obtain ⟨_,f,lift,ctx,cs,q,ii,nn,v,b0,b1,b2,b3,b4,b5,output,pass,eq,single,many⟩ :=
+    effects.bindRoots rfl
+  obtain ⟨e0,e1,e2,e3,e4,e5,ret⟩ := h.arguments
+  cases Value.flag.inj (e0.symm.trans b0)
+  cases roots_same (g.roots_eq.symm.trans (e3.symm.trans b3))
+  cases numbers_same (g.slot_eq.symm.trans (e4.symm.trans b4))
+  cases numbers_same (g.count_eq.symm.trans (e5.symm.trans b5))
+  obtain ⟨_,_,post⟩ := posted h.instancePost
+  have suffix := post.progress.trans ((chain_progress h.remaining).trans after)
+  have checked : binding.Compatible f cache :=
+    ⟨eq,single.cached Binary.single_codec during.progress suffix log,
+      many.cached Binary.group_codec during.progress suffix log⟩
+  obtain ⟨roots,links⟩ := binding.source checked pass
+  have eqInput := e2.symm.trans b2
+  rw [roots] at output
+  refine ⟨ctx,cs,e1.symm.trans b1,eqInput,ret.trans output,?_,links⟩
+  rw [g.count,eqInput]
+  simp [commitments,Value.len]
+
+def commitment (cs : binding.Commitments) {k : Nat} (same : cs.val.length = k) (i : Fin k) :=
+  cs.val[i.val]'(i.isLt.trans_eq same.symm) |>.root
+
+theorem BoundRoots.links_at (h : BoundRoots b a r cache rs is ns ctx cs) (i : Fin rs.val.length) :
+    HayateRoots.linked b ctx (commitment cs h.length i) cache
+      (group.descriptor rs is ns i.val) :=
+  h.links i.val (i.isLt.trans_eq h.length.symm) _
+    (List.getElem?_eq_getElem (i.isLt.trans_eq h.length.symm))
+
+theorem Sequence.progress {all more : List (V α)} {context acc final : V α}
+    (h : Sequence model (fx codec id p w) p w last cache prof b all par context i more x y acc final) :
+    Steps p w x y := by
+  induction h with
+  | done h => exact h.progress
+  | step _ step _ ih =>
+    obtain ⟨_,_,_,_,_,_,_,_,q⟩ := step
+    obtain ⟨_,_,_,reply,shift,⟨_,_,_,_,_,_,_,_,sc⟩,next⟩ := q.reduction
+    exact q.posting.history.1.trans (q.merkle.1.trans (((behind reply).trans (behind shift)).trans
+      (sc.enter.trans (sc.exit.progress.trans ((behind next).trans (q.leave.progress.trans ih))))))
+
+theorem WhirAt.continues
+    (h : WhirAt model (fx codec id p w) p w first last cache prof b par proof a r t ps x u l y) :
+    Steps p w u last := by
+  obtain ⟨_,_,_,_,_,_,_,_,k⟩ := h.terminal
+  exact h.rounds.progress.trans (k.post.progress.trans (k.silent.progress.trans
+    (k.indices.progress.trans (k.ranking.1.progress.trans
+      (k.progress.trans (k.exit.progress.trans h.after))))))
+def layout (b : Bool) (a : C α) (ctx : Digest) (cs : binding.Commitments)
+    {n : Nat} (same : cs.val.length = n) : HayateTables.Layout n where
+  lift := b
+  ctx := ctx
+  rows i := tableHeight b a i.val
+  commit := commitment cs same
+  cap := upper b a
+  single h i := by subst b; rfl
+
+def descriptors (rs : Slice Digest) (is ns : Slice U32) (i : Fin rs.val.length) :=
+  group.descriptor rs is ns i.val
+
+theorem WhirAt.linked
+    (h : WhirAt model (fx codec id p w) p w first last cache prof b par proof a r t ps x u l y)
+    (g : Grouping b a r rs is ns gs)
+    (log : HayateCallList.Logged w cache last.inputs) :
+    ∃ ctx cs, ∃ k : BoundRoots b a r cache rs is ns ctx cs,
+      let q := layout b a ctx cs k.length
+      let d := descriptors rs is ns
+      packing.Resolved (q.bind d) q.cap gs ∧
+      (∀ i, HayateRoots.linked q.lift q.ctx (q.commit i) cache (d i)) ∧
+      ∃ v w', Same p w x v ∧ Post (fx codec id p w) (instanceTag b) (payload b a r) v w' ∧
+        Chain (Child library model (fx codec id p w) (whir b) a r t) (rest b) w' u := by
+  obtain ⟨_,_,_,_,start⟩ := began h.initial
+  obtain ⟨quiet,ctx,cs,k⟩ := bound_roots g start h.continues log
+  exact ⟨ctx,cs,k,h.resolved g ctx (commitment cs k.length),k.links_at,
+    _,_,start.ready.trans quiet,start.instancePost,start.remaining⟩
+
+#print axioms RustMachine.Same.refl
+#print axioms RustMachine.Same.trans
+#print axioms RustMachine.hash_leaf
+#print axioms RustMachine.hash_only
+#print axioms RustMachine.token_hash
+#print axioms RustMachine.Issued.cached
+#print axioms RustMachine.Encoded.cached
+#print axioms RustMachine.projected_call
+#print axioms RustMachine.quiet_layout
+#print axioms RustMachine.quiet_group
+#print axioms RustMachine.began
+#print axioms RustMachine.roots_same
+#print axioms RustMachine.numbers_same
+#print axioms RustMachine.bound_roots
+#print axioms RustMachine.BoundRoots.links_at
+#print axioms RustMachine.Sequence.progress
+#print axioms RustMachine.WhirAt.continues
+#print axioms RustMachine.WhirAt.linked
+end
+end RustMachine

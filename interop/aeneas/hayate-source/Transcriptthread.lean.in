@@ -1,0 +1,130 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Loans
+open HayateRustLoans HayateRustClassical
+open HayateRustAtFrame (Facts)
+open Borrowed (EffectsUsing)
+open Running (Advances)
+open Release (Driver resume)
+open HayateRustFrameResults (ensures)
+open HayateRustOperands (Invoke)
+
+variable {name : String} {ts : List Token} {i : Nat} {next : Driver S}
+    {setup : SetupFields} {es : Lines α (State S)}
+
+open HayateRustSuccessors (Aligned Applicable)
+open HayateRustAtFrame (Rule ReturnsWith)
+open HayateRustInstructions (OperandRule)
+variable {book : Book} {model : Model (Item α)} {operands : OperandRule (Item α)}
+    {cmp : HayateRustComparators.Operations (Item α)}
+/-- Summaries are conditional on the active handle at entry. The
+conditions are discharged at the root and propagated to each callee. -/
+def Summary (book : Book) : HayateRustFrameResults.Post (Item α) (State S) :=
+  fun i _ s t => ∀ b, (book i).summary.effect.step (active s) = some b → active t = b
+
+def Threaded (book : Book) (i : Nat) (x y : State S) (es : Lines α (State S)) :=
+  Aligned book active i es ∧ (book i).summary.effect.step (active x) = some (active y)
+
+def WellFormed (book : Book) (model : Model (Item α)) (S : Type) :=
+  ∀ ⦃i c x y es b⦄, Facts model (ensures (Summary book (S := S))) i c x y es →
+    ClassicalReads (library i) es →
+    (book i).summary.effect.step (active x) = some b →
+    Session book i (active x) es b
+
+theorem propagated (facts : Facts model (ensures (Summary book)) i c x y es)
+    (eff : EffectsUsing (SourceHashes.contexts w) (Advances next setup w) w id i es) :
+    HayateRustSuccessors.Returned book active i es := by
+  intro e he value atStart
+  have child := facts.calls e he
+  unfold useAt at atStart
+  cases hit : ((library i).sites e.letter).target with
+  | body k =>
+    rw [hit] at atStart child
+    exact child value atStart
+  | foreign n =>
+    rw [hit] at atStart
+    obtain ⟨steps,ts,eq,op⟩ := access eff he hit
+    exact emitted op steps eq atStart
+
+def Checked (book : Book) (rules : Rule (Item α) (State S)) :
+    Rule (Item α) (State S) := fun i c x y es =>
+  rules i c x y es ∧ Threaded book i x y es
+
+theorem threaded (valid : WellFormed book model S)
+    (reflect : HayateRustComparators.Reflects cmp)
+    (entry : ReturnsWith operands cmp model (Running.rule next setup w id) i c x y)
+    (top : Applicable book active i c x y) :
+    ReturnsWith operands cmp model (Checked book (Running.rule next setup w id)) i c x y := by
+  let strengthened : Rule (Item α) (State S) := fun i c x y es =>
+    Running.rule next setup w id i c x y es ∧
+      (Applicable book active i c x y → Threaded book i x y es)
+  have out : ReturnsWith operands cmp model strengthened i c x y ∧ Summary book i c x y := by
+    refine HayateRustFrameResults.refineWith reflect ?_ entry
+    intro j a s t logs facts rule
+    have returned := propagated facts rule.1
+    refine ⟨⟨rule,?_⟩,?_⟩
+    · rintro ⟨b,activeStart⟩
+      obtain ⟨visits,finish⟩ :=
+        HayateRustSuccessors.aligned facts.thread (valid facts (classical rule.1) activeStart) returned
+      exact ⟨visits,by rw [finish,activeStart]⟩
+    · intro b start
+      exact (HayateRustSuccessors.aligned facts.thread (valid facts (classical rule.1) start) returned).2
+  refine HayateRustSuccessors.descend ?_ out.1 top
+  intro j a s t logs checked applied
+  have actual := checked.2 applied
+  exact ⟨⟨checked.1,actual⟩,HayateRustSuccessors.children actual.1⟩
+end Loans
+
+#print axioms Loans.propagated
+#print axioms Loans.threaded
+end
+end RustMachine

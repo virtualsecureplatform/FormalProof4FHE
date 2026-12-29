@@ -668,7 +668,7 @@ theorem evalBooleanOperand_world (frame changed : Frame) (operand : Operand) (va
   | some result =>
     rcases result with ⟨output,caller⟩
     have same := evalOperand_world frame caller operand output selected
-    cases output <;> simp only [evalBooleanOperand,selected] at evaluated <;> try cases evaluated
+    cases output <;> simp only [evalBooleanOperand,selected] at evaluated <;> cases evaluated
     exact same
 
 theorem evalArgs_world (frame changed : Frame) (args : List Operand) (values : List Value)

@@ -1,0 +1,336 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustFilter (Policy labels packedLabels Allows changes)
+open HayateRustFrames (outer values held misses)
+open HayateRustGkr (requests backend multiplicities linearName)
+open NativeTranscript (Transcript)
+open HayateRustFlow (Plan)
+
+variable {mode : Policy} {ts : List Token} {ctx : Contexts α}
+    {tag : String} {s t : Transcript} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan}
+
+def Respects (mode : Policy) (t : Token) : Prop :=
+  match mode with
+  | .registry => ∀ tag ∈ labels, misses tag t
+  | .packed => ∀ tag ∈ packedLabels, misses tag t
+  | .draws => passive t
+
+def Respected (mode : Policy) (ts : List Token) := ∀ t ∈ ts, Respects mode t
+
+theorem fixed_messages (k : Nat) : Respected mode (mainFrames.take k) := by
+  intro t ht
+  have mem := List.mem_of_mem_take ht
+  simp only [mainFrames,List.mem_cons,List.not_mem_nil,or_false] at mem
+  cases mode with
+  | draws =>
+    rcases mem with rfl|rfl|rfl|rfl|rfl <;> trivial
+  | registry =>
+    intro tag ok
+    simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at ok
+    rcases mem with rfl|rfl|rfl|rfl|rfl <;> rcases ok with rfl|rfl|rfl|rfl <;>
+      simp only [message,misses] <;> decide +kernel
+  | packed =>
+    intro tag ok
+    simp only [packedLabels,List.mem_cons,List.not_mem_nil,or_false] at ok
+    rcases mem with rfl|rfl|rfl|rfl|rfl <;> rcases ok with rfl|rfl <;>
+      simp only [message,misses] <;> decide +kernel
+
+theorem digest_messages (h : DigestCall name c ts) : Respected mode ts := by
+  unfold DigestCall at h
+  split_ifs at h
+  · rw [h.2];exact fun _ m => nomatch m
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    exact fun _ m => nomatch m
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    intro t m
+    cases List.mem_singleton.mp m
+    cases mode
+    · exact fun _ _ => trivial
+    · exact fun _ _ => trivial
+    trivial
+  rw [h.2.2]
+  exact fun _ m => nomatch m
+
+private theorem parts {r yes no : Prop} [Decidable r] (h : if r then yes else no) :
+    (r ∧ yes) ∨ no := by
+  split at h
+  next w => exact Or.inl ⟨w,h⟩
+  exact Or.inr h
+
+private theorem skipped {r yes no : Prop} [Decidable r]
+    (h : if r then yes ∧ ts = [] else no)
+    (pass : no → Respected mode ts) : Respected mode ts := by
+  rcases parts h with ⟨_,_,rfl⟩|proof
+  · exact fun _ m => nomatch m
+  exact pass proof
+
+theorem allowed_events (h : TranscriptCall codec id name c ts)
+    (sep : Allows mode name c) : Respected mode ts := by
+  unfold TranscriptCall at h
+  rcases parts h with ⟨e,h⟩|h
+  · obtain ⟨a,_,eq,_,rfl⟩ := h
+    intro t mem
+    cases List.mem_singleton.mp mem
+    cases mode with
+    | draws => trivial
+    | registry | packed =>
+      intro tag tagMem he
+      exact sep e tag tagMem (eq.trans ((congrArg octets he).trans (label_octets tag).symm))
+  rcases parts h with ⟨e,h⟩|h
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    cases mode with
+    | draws => subst name; exact False.elim (sep (by decide +kernel))
+    | registry =>
+      intro t mem tag ok
+      simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+        or_false] at mem
+      simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at ok
+      rcases mem with rfl|rfl|rfl|rfl <;> rcases ok with rfl|rfl|rfl|rfl <;>
+        first | trivial | simp only [message,misses]; decide +kernel
+    | packed =>
+      intro t mem tag ok
+      simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+        or_false] at mem
+      simp only [packedLabels,List.mem_cons,List.not_mem_nil,or_false] at ok
+      rcases mem with rfl|rfl|rfl|rfl <;> rcases ok with rfl|rfl <;>
+        first | trivial | simp only [message,misses]; decide +kernel
+  rcases parts h with ⟨_,h⟩|h
+  · subst ts;exact fun _ m => nomatch m
+  rcases parts h with ⟨e,h⟩|h
+  · obtain ⟨_,_,_,_,_,_,rfl⟩ := h
+    cases mode with
+    | draws => subst name;exact False.elim (sep (by decide +kernel))
+    | registry =>
+      intro t mem tag ok
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+      simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at ok
+      rcases mem with rfl|rfl|rfl <;> rcases ok with rfl|rfl|rfl|rfl <;>
+        first | trivial | simp only [message,misses]; decide +kernel
+    | packed =>
+      intro t mem tag ok
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+      simp only [packedLabels,List.mem_cons,List.not_mem_nil,or_false] at ok
+      rcases mem with rfl|rfl|rfl <;> rcases ok with rfl|rfl <;>
+        first | trivial | simp only [message,misses]; decide +kernel
+  rcases parts h with ⟨e,h⟩|h
+  · obtain ⟨_,_,_,_,_,_,rfl⟩ := h
+    cases mode with
+    | draws => subst name;exact False.elim (sep (by decide +kernel))
+    | registry | packed =>
+      intro t mem tag _
+      cases List.mem_singleton.mp mem
+      trivial
+  rcases parts h with ⟨e,h⟩|h
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    cases mode with
+    | draws => subst name;exact False.elim (sep (by decide +kernel))
+    | registry =>
+      intro t mem tag ok
+      simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+        or_false] at mem
+      simp only [labels,List.mem_cons,List.not_mem_nil,or_false] at ok
+      rcases mem with rfl|rfl|rfl|rfl|rfl <;> rcases ok with rfl|rfl|rfl|rfl <;>
+        first | trivial | simp only [message,misses]; decide +kernel
+    | packed =>
+      intro t mem tag ok
+      simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+        or_false] at mem
+      simp only [packedLabels,List.mem_cons,List.not_mem_nil,or_false] at ok
+      rcases mem with rfl|rfl|rfl|rfl|rfl <;> rcases ok with rfl|rfl <;>
+        first | trivial | simp only [message,misses]; decide +kernel
+  rcases parts h with ⟨e,h⟩|h
+  · subst ts
+    cases mode with
+    | draws => subst name;exact False.elim (sep (by decide +kernel))
+    | registry | packed =>
+      intro t mem tag _
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at mem
+      rcases mem with rfl|rfl <;> trivial
+  iterate 27
+    refine skipped h ?_
+    clear h
+    intro h
+  rcases parts h with ⟨_,absurd⟩|h
+  · contradiction
+  cases e : constructor name with
+  | none =>
+    rw [e] at h
+    exact digest_messages h
+  | some k =>
+    rw [e] at h
+    rw [h.2]
+    exact fixed_messages k
+structure Unaffected (mode : Policy) (p : S → Op S) (w : World) (x y : State S) : Prop where
+  progress : Steps p w x y
+  keep : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x →
+    match mode with
+    | .registry => ∀ tag ∈ labels, values tag (outer y.live.view) = values tag (outer x.live.view)
+    | .packed => ∀ tag ∈ packedLabels, values tag (outer y.live.view) = values tag (outer x.live.view)
+    | .draws => HayateCallList.effective y.inputs = HayateCallList.effective x.inputs
+
+theorem Unaffected.rfl (x : State S) : Unaffected mode p w x x := by
+  refine ⟨.refl,fun _ _ => ?_⟩
+  cases mode
+  · exact fun _ _ => Eq.refl _
+  · exact fun _ _ => Eq.refl _
+  exact Eq.refl _
+
+theorem Unaffected.trans (h : Unaffected mode p w x y) (g : Unaffected mode p w y z) :
+    Unaffected mode p w x z := by
+  refine ⟨h.progress.trans g.progress,fun start before => ?_⟩
+  have a := h.keep start before
+  have b := g.keep start (before.trans h.progress)
+  cases mode
+  · exact fun tag mem => (b tag mem).trans (a tag mem)
+  · exact fun tag mem => (b tag mem).trans (a tag mem)
+  exact Eq.trans b a
+
+theorem Unaffected.bill (h : Unaffected .draws p w x y) : Billed p w x y [] :=
+  ⟨h.progress,fun start before => HayateRustRequests.empty (h.keep start before)⟩
+
+theorem unaffected_leaf (sep : Allows mode name c)
+    (h : (roleFx ctx codec id p w).leaf name c x y) :
+    Unaffected mode p w x y := by
+  obtain ⟨step,ts,log,pass⟩ := stack_leaf h.1
+  obtain ⟨_,trace,_⟩ := step.traced log
+  have ok := allowed_events pass sep
+  refine ⟨step,fun start before => ?_⟩
+  cases mode
+  · intro tag mem
+    exact HayateRustFrames.unchanged trace (start.held before) fun t ht => ok t ht tag mem
+  · intro tag mem
+    exact HayateRustFrames.unchanged trace (start.held before) fun t ht => ok t ht tag mem
+  exact step.still start before (passive_trace trace ok)
+
+theorem unaffected_chain
+    (run : Chain (Child library model (roleFx ctx codec id p w) i a r es) ps x y)
+    (ok : HayateRustFilter.safe mode i ps = true) : Unaffected mode p w x y :=
+  HayateRustFilter.segment Unaffected.rfl Unaffected.trans unaffected_leaf run ok
+
+theorem unaffected_child {l : Nat}
+    (run : Child library model (roleFx ctx codec id p w) i a r es l x y)
+    (ok : HayateRustFilter.approve mode i l = true) : Unaffected mode p w x y :=
+  HayateRustFilter.site Unaffected.rfl Unaffected.trans unaffected_leaf run ok
+
+theorem unaffected_call {target : Target}
+    (run : Run library model (roleFx ctx codec id p w) target c x y)
+    (ok : HayateRustFilter.Allowed mode target c) : Unaffected mode p w x y :=
+  HayateRustFilter.whole Unaffected.rfl Unaffected.trans unaffected_leaf run ok
+open HayateRustLaunch (Adapts Front)
+
+theorem adapt_keeps (h : Adapts model (roleFx ctx codec id p w) x y) :
+    Unaffected mode p w x y := by
+  obtain ⟨u,f,g⟩ := h
+  have one : Unaffected mode p w x u := by
+    rcases f with rfl|⟨c,run⟩
+    · exact .rfl _
+    apply unaffected_call run
+    cases mode
+    · intro e;contradiction
+    · intro e;contradiction
+    · change resolver ∉ changes
+      decide +kernel
+  refine one.trans ?_
+  rcases g with rfl|⟨c,run⟩
+  · exact .rfl _
+  apply unaffected_call run
+  cases mode
+  · intro e;contradiction
+  · intro e;contradiction
+  · change nandStatements ∉ changes
+    decide +kernel
+
+theorem initialized_keeps (h : HayateRustLaunch.Front model (roleFx ctx codec id p w) k x y) :
+    Unaffected mode p w x y := by
+  obtain ⟨_,_,_,chain⟩ := h
+  exact unaffected_chain chain (by cases mode <;> cases k <;> decide +kernel)
+
+variable {sfc : Surface} {stmt : Public sfc} {obj : Proof α sfc} {setup : V α}
+
+theorem Invoked.introductions
+    (h : Invoked ctx codec id p w first last cfg bundle globals sfc setup stmt obj) :
+    Unaffected mode p w first h.start :=
+  (adapt_keeps h.converted).trans (initialized_keeps h.initialized)
+
+theorem RoleRun.registry_pre (r : RoleRun model ctx codec id p w b k a x y) :
+    Unaffected .registry p w x r.beginLookup :=
+  unaffected_chain r.pre (by cases b <;> cases k <;> decide +kernel)
+
+theorem RoleRun.registry_post (r : RoleRun model ctx codec id p w b k a x y) :
+    Unaffected .registry p w r.endLookup r.endPcs :=
+  (unaffected_chain r.post (by cases b <;> cases k <;> decide +kernel)).trans
+    (unaffected_child r.openCall (by cases b <;> cases k <;> decide +kernel))
+
+theorem RoleRun.key_return (r : RoleRun model ctx codec id p w false k a x y) :
+    Unaffected mode p w r.endPcs y :=
+  unaffected_chain r.tail (by cases k <;> cases mode <;> decide +kernel)
+
+#print axioms fixed_messages
+#print axioms digest_messages
+#print axioms allowed_events
+#print axioms Unaffected.rfl
+#print axioms Unaffected.trans
+#print axioms Unaffected.bill
+#print axioms unaffected_leaf
+#print axioms unaffected_chain
+#print axioms unaffected_child
+#print axioms unaffected_call
+#print axioms adapt_keeps
+#print axioms initialized_keeps
+#print axioms Invoked.introductions
+#print axioms RoleRun.registry_pre
+#print axioms RoleRun.registry_post
+#print axioms RoleRun.key_return
+end
+end RustMachine

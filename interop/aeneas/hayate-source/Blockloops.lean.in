@@ -1,0 +1,157 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T} {sub : Child α T}
+open HayateRustRegisterView (Views)
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustValueReads (result)
+open HayateRustInstructions (tags)
+variable {worker : Option SiteRef} {how : Poll} {j k d : Nat} {op : Instruction}
+open Interaction (Answer)
+open HayateRustFrozen (assign initial)
+open HayateRustValueReads (direct)
+open HayateRustJumps (Jump)
+variable {bb : BasicBlock} {ops : List Instruction} {pc : Nat}
+variable {host : Host α} {s t : Locals α} {step : Update α}
+    {A B : Type} {value : B} {us : List (V α)}
+variable {fuel : Nat}
+/-- Run the projected control flow. The program counter is computed
+from the current block's terminator. Offset zero denotes a return. -/
+def blocks (sub : Child α T) (host : Host α) (id : Block) (i : Nat) (a : C α) :
+    Nat → Nat → Locals α → Process α T (Locals α)
+  | 0,pc,s => if pc = 0 then unit (s,[]) [] else stop
+  | fuel+1,pc,s =>
+    if pc = 0 then unit (s,[]) [] else
+    match (methods i).blocks.find? (fun bb => bb.number + 1 == pc) with
+    | none => stop
+    | some bb =>
+      thenRun (block sub host id i a bb 0 bb.instructions s.fresh) fun m =>
+        thenRun (leave sub host id i a bb m) fun (next,t) =>
+          blocks sub host id i a fuel next t
+
+structure Route (w : World) (id : Block) (depth i : Nat) (a : C α) (pc : Nat)
+    (s t : Locals α) (vs : List (V α)) (u : Point T)
+    (xs : FrameLog α T) (v : Point T) : Prop where
+  effects : Effects w id i s.memory t.memory (HayateRustMir.events xs)
+  control : ∀ c, HayateRustIsolation.Matches i a c → Fits c vs →
+    Path ProjectedRun.raw Operators.apply (views i) (producers i)
+      (HayateRustSource.registers i) (methods i) env c (run w id depth) pc s.reg s.bank u xs v
+
+theorem Route.done : Route w id depth i a 0 s s [] u [] u :=
+  ⟨.nil _,fun _ _ _ => .done _ _ _⟩
+
+theorem Route.combine {m n : Locals α} {ws : List (V α)} {endAt : Point T}
+    (hit : bb ∈ (methods i).blocks)
+    (ops : InBlock w id depth i a bb 0 bb.instructions s.fresh m vs u xs v)
+    (exit : Jumped w id depth i a m bb.endOp pc n us v ys z)
+    (compared : HayateRustComparators.exit Operators.apply (methods i) ys (verdict i m) bb.endOp)
+    (rest : Route w id depth i a pc n t ws z ts endAt) :
+    Route w id depth i a (bb.number+1) s t (vs ++ (us ++ ws)) u (xs ++ (ys ++ ts)) endAt := by
+  obtain ⟨term,issued,regEq,bankEq⟩ := exit
+  refine ⟨ops.effects.merge (issued.effects.merge rest.effects),?_⟩
+  intro c matching fits
+  have tail := rest.control c matching fits.append.2.append.2
+  rw [regEq,bankEq] at tail
+  rw [← List.append_assoc]
+  exact .enter hit (ops.body c matching fits.append.1) term compared
+    (issued.calls c matching fits.append.2.append.1) tail
+theorem routed (nested : Realizes w id depth sub)
+    (h : (blocks sub host id i a fuel pc s).run w u = some ((t,vs),xs,v)) :
+    Route w id depth i a pc s t vs u xs v := by
+  induction fuel generalizing s u pc vs xs with
+  | zero =>
+    rw [blocks] at h
+    split at h
+    · subst pc;cases h;exact .done
+    exact False.elim (stopped h)
+  | succ fuel ih =>
+    rw [blocks] at h
+    split at h
+    · subst pc;cases h;exact .done
+    split at h
+    · exact False.elim (stopped h)
+    rename_i bb found
+    have here := List.find?_some found
+    have eq : bb.number+1 = pc := beq_iff_eq.mp here
+    subst pc
+    obtain ⟨m,ls,rs,x,y,z,first,tail,rfl,rfl⟩ := combined h
+    obtain ⟨⟨j,n⟩,us,ws,now,later,endAt,e,r,rfl,rfl⟩ := combined tail
+    obtain ⟨term,checked⟩ := left nested e
+    exact Route.combine (List.mem_of_find?_eq_some found) (in_block nested first)
+      term checked (ih r)
+end Runtime
+
+#print axioms Runtime.Route.done
+#print axioms Runtime.Route.combine
+#print axioms Runtime.routed
+end
+end RustMachine

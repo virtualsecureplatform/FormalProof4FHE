@@ -1,0 +1,246 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustSchedule (Digits Scheduled Check checker gates branch)
+open HayateRustRoles (singleGate)
+open HayateRustDispatch (Configured)
+open HayateRustRounds (publicParams)
+open HayateLocations (Version)
+open RustPack (sizes stageList inputRoots layouts)
+open support (Census Commitment Registry Layouts)
+open Aeneas.Std.core.result.Result (Ok)
+
+variable {ps setup proof : V α} {ver : Version} {k : Nat} {d : C α}
+
+structure ShapeAt (b : Bool) (setup : V α) : Prop where
+  ring : (setup.get 0).get 0 = .word 1024
+  lwe : (setup.get 0).get 1 = .word 728
+  layout : Layout b setup
+
+theorem schedule_digits (valid : ShapeAt b setup)
+    (call : Digits (targetModel codec id p w first last cfg bundle globals) b
+      (setup.get 0) v) : v = .word (digitsFor b) := by
+  cases b
+  · exact key_number (cfg := cfg) valid.layout.basis call
+  · obtain ⟨d,⟨dc,passed,arg,ret⟩,digits⟩ := call
+    have col : ColumnCall (HayateRustDirect.decomp true) dc := passed.1
+    have basis : d.get 0 = .word (bits true) := by
+      rw [← ret,col.decompose true rfl,arg,valid.layout.basis]
+    exact digit_result (cfg := cfg) basis digits
+
+theorem schedule_call
+    (call : (targetModel codec id p w first last cfg bundle globals).primitive checker c) :
+    RustPack.Schedule c := by
+  have loc := visible _ _ call (by decide +kernel) (by decide +kernel)
+  obtain ⟨_,_,ts,_,_,_,h,_⟩ := loc.external_call (by decide +kernel)
+  exact (show RustPack.Schedule c ∧ ts = [] from h).1
+
+def CapturedSchedule (c : C α) (b : Bool) (ver : Version) (k : Nat) :=
+  ∃ (cs : Slice (Commitment Digest)) (reg : Registry) (ls : Layouts),
+    Census group.digestEq cs reg ls b ver k ∧ c.arg 10 = stageList reg ∧
+    c.out = .fields [inputRoots cs,stageList reg,layouts ls]
+structure GivenSchedule (c : C α) (b : Bool) (ver : Version) (k : Nat) : Prop where
+  source : RustPack.Schedule c
+  dimension : c.arg 0 = .word 1024
+  lwe : c.arg 1 = .word 728
+  digits : c.arg 2 = .word (digitsFor b)
+  degree : c.arg 3 = .word 6
+  count : c.arg 4 = .word k
+  mode : c.arg 5 = .flag b
+  direct : c.arg 6 = .flag (HayateStageOrder.direct ver k)
+  version : c.arg 7 = .flag (b && support.prefixed ver)
+  rows : b = true → c.arg 8 = .word 8
+
+theorem GivenSchedule.receipt (bounded : k ≤ 1024) (check : GivenSchedule c b ver k) :
+    ∃ (cs : Slice (Commitment Digest)) (reg : Registry) (ls : Layouts),
+      Census group.digestEq cs reg ls b ver k ∧
+      c.arg 9 = inputRoots cs ∧ c.arg 10 = stageList reg ∧ c.arg 11 = layouts ls ∧
+      c.out = .fields [inputRoots cs,stageList reg,layouts ls] := by
+  obtain ⟨n,lwe,count,degree,num,mode,solo,pre,rows,cs,reg,ls,cs',reg',ls',
+    ring,lweEq,ct,deg,gates,mb,db,pb,rb,input,src,layout,ret,run⟩ := check.source
+  have nr : n = 1024#usize := RustPack.sizes_inj
+    (ring.symm.trans (check.dimension))
+  have nl : lwe = 728#usize := RustPack.sizes_inj (lweEq.symm.trans (check.lwe))
+  have nc : count = (if b then 8#usize else 13#usize) := by
+    have num := ct.symm.trans check.digits
+    apply RustPack.sizes_inj (α := α)
+    rw [num]
+    cases b <;> rfl
+  have deg6 : c.arg 3 = .word 6 := check.degree
+  have nd : degree = 6#usize := RustPack.sizes_inj (deg.symm.trans deg6)
+  have nk : num.val = k := Value.word.inj (gates.symm.trans check.count)
+  have nm := Value.flag.inj (mb.symm.trans check.mode)
+  have ns := Value.flag.inj (db.symm.trans check.direct)
+  have np := Value.flag.inj (pb.symm.trans check.version)
+  have slot : b = true → rows.val = 8 := fun lift =>
+    Value.word.inj (rb.symm.trans (check.rows lift))
+  rw [nr,nl,nc,nd,nm,ns,np,← nk] at run
+  obtain ⟨rfl,rfl,rfl,census⟩ := support.accepted_schedule (ver := ver) (b := b) (n := num)
+    (nk.trans_le bounded) slot run
+  rw [nk] at census
+  exact ⟨_,_,_,census,input,src,layout,ret⟩
+
+
+theorem recorded_schedule (valid : ShapeAt b setup)
+    (params : PackedParameters b ps) (bounded : k ≤ 1024)
+    (check : Check (targetModel codec id p w first last cfg bundle globals)
+      b k (HayateStageOrder.direct ver k) (b && support.prefixed ver) ps setup c) :
+    CapturedSchedule c b ver k := by
+  have h : GivenSchedule c b ver k :=
+    ⟨schedule_call check.source,check.dimension.trans valid.ring,check.lwe.trans valid.lwe,
+      schedule_digits valid check.digits,check.degree,check.count,check.mode,check.direct,
+      check.version,fun lift => (check.rows lift).trans (params.rows lift)⟩
+  obtain ⟨_,_,_,census,_,src,_,ret⟩ := h.receipt bounded
+  exact ⟨_,_,_,census,src,ret⟩
+structure Confirmed (b : Bool) (ver : Version) (k : Nat) (d : C α)
+    (cs : Slice (Commitment Digest)) (reg : Registry) (ls : Layouts) : Prop where
+  checked : Census group.digestEq cs reg ls b ver k
+  roots : d.arg 2 = inputRoots cs
+  stages : d.arg 3 = stageList reg
+  layout : d.arg 4 = if b then .variant 1 [layouts ls] else .variant 0 []
+
+theorem registered_dispatch (valid : ShapeAt b setup)
+    (params : PackedParameters b ps) (bounded : k ≤ 1024)
+    (pass : Scheduled (targetModel codec id p w first last cfg bundle globals)
+      b k (HayateStageOrder.direct ver k) (b && support.prefixed ver) ps setup proof) :
+    ∃ d x y cfg' bundle' globals' cs reg ls,
+      Steps p w first x ∧ Steps p w y last ∧
+      d.arg 0 = ps ∧ d.arg 5 = proof ∧ Confirmed b ver k d cs reg ls ∧
+      Run library (source cfg' bundle' w globals') (fx codec id p w) (.body dispatch.id) d x y := by
+  obtain ⟨c,check,launch⟩ := pass
+  obtain ⟨d,ok,pr,proofEq,roots,stages,layouts⟩ := launch.sent
+  obtain ⟨cs,reg,ls,census,src,ret⟩ := recorded_schedule valid params bounded check
+  have loc : Located codec id p w first last (library dispatch.id).name d :=
+    visible _ _ ok.primitive_call (by decide +kernel) (by decide +kernel)
+  obtain ⟨x,y,f,g,q,left,_,right,run⟩ := loc.body
+  rw [src,ret] at stages
+  rw [ret] at roots layouts
+  refine ⟨d,x,y,f,g,q,cs,reg,ls,left,right,pr,proofEq,⟨census,roots,?_,?_⟩,run⟩
+  · split at stages <;> exact stages
+  · cases b <;> exact layouts
+open RustPack (arrayOf)
+open HayateStageView (equal view)
+open HayateDeferredStages (stages)
+open support (Agrees Slots TableCounts)
+
+variable {src : Slice (Commitment Digest)} {reg : Registry} {ls : Layouts}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+    {cache : Cache} {l : Local (Item α)} {data : support.Data} {tops : support.Receipts}
+    {q : BoundRoots b a l cache rs is ns ctx cs}
+
+theorem Confirmed.sent (check : Confirmed b ver k d src reg ls)
+    (admission : Admission b d r q data tops) :
+    src.val.map Commitment.root = List.ofFn (tablePlan q).layout.commit := by
+  obtain ⟨ds,entry,ret⟩ := admission.record.roots
+  have selected : src.val.map Commitment.root = ds := by
+    apply RustPack.array_injective (α := α) commit_inj
+    rw [arrayOf,List.map_map]
+    exact check.roots.symm.trans entry
+  rw [selected]
+  have tags := admission.roots
+  rw [ret] at tags
+  exact roots_injective (α := α) (tags.trans (q.vector.symm.trans q.committed))
+
+theorem Confirmed.plan (check : Confirmed b ver k d src reg ls)
+    (admission : Admission b d r q data tops) :
+    src.val.length = (tablePlan q).count ∧ Agrees group.digestEq src (equal (tablePlan q)) := by
+  have sent := check.sent admission
+  have len : src.val.length = (tablePlan q).count := by
+    simpa only [List.length_map,List.length_ofFn] using congrArg List.length sent
+  refine ⟨len,?_⟩
+  have read (i : Nat) (c : Commitment Digest) (pick : src.val[i]? = some c) :
+      ∃ hi : i < (tablePlan q).count, (tablePlan q).layout.commit ⟨i,hi⟩ = c.root := by
+    have hi := (List.getElem?_eq_some_iff.mp pick).choose
+    have bound : i < (tablePlan q).count := hi.trans_eq len
+    refine ⟨bound,?_⟩
+    have eq := congrArg (fun ds => ds[i]?) sent
+    simpa only [List.getElem?_map,pick,Option.map_some,List.getElem?_eq_getElem
+      (show i < (List.ofFn (tablePlan q).layout.commit).length by simpa using bound),
+      List.getElem_ofFn,Option.some.injEq] using eq.symm
+  intro j i x y left right
+  obtain ⟨hj,xr⟩ := read j x left
+  obtain ⟨hi,yr⟩ := read i y right
+  simp [group.digestEq,equal,hj,hi,xr,yr]
+
+structure SequenceBound (ver : Version) (k : Nat)
+    (admission : Admission b d r q data tops) : Prop where
+  geometry : TableCounts b ver k (tablePlan q)
+  slots : b = true → Slots ver k (tablePlan q) data.layouts
+  schedule : view (stages _ admission.checked) =
+    support.requested b ver k (equal (tablePlan q))
+  total : (stages _ admission.checked).total ≤ 320*k+96
+
+theorem Confirmed.ordered (check : Confirmed b ver k d src reg ls)
+    (admission : Admission b d r q data tops) : SequenceBound ver k admission := by
+  have e := RustPack.stageList_inj (check.stages.symm.trans admission.args.input)
+  subst reg
+  have maps : b = true → ls = data.layouts := by
+    intro lift
+    have eq := check.layout.symm.trans (admission.layout lift)
+    rw [ite_eq_left lift] at eq
+    exact RustPack.layouts_inj (List.cons.inj (Value.variant.inj eq).2).1
+  obtain ⟨count,compare⟩ := check.plan admission
+  obtain ⟨geometry,slots⟩ := check.checked.sizes admission.conditions count maps
+  have steps := support.Data.ordered admission.conditions (check.checked.labels _ compare)
+    admission.checked
+  exact ⟨geometry,slots,steps,support.stage_bound geometry steps⟩
+
+#print axioms schedule_digits
+#print axioms schedule_call
+#print axioms recorded_schedule
+#print axioms registered_dispatch
+#print axioms Confirmed.sent
+#print axioms Confirmed.plan
+#print axioms Confirmed.ordered
+
+#print axioms GivenSchedule.receipt
+end
+end RustMachine

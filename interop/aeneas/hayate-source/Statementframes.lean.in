@@ -1,0 +1,272 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+variable {pub : PreparedKey} {pk : Key}
+variable {inv : Invoked ctx (parentWire allHeaders codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+open HayateStatementWords (accumulator mask)
+open HayateRustAssembly (normalizedId)
+variable {q : MainRootsAt s stmt} {u : KeyRootsAt s stmt}
+set_option maxHeartbeats 3500000
+def headerTopic : Bool → Entry → Topic
+  | true,.direct16 => .directMain
+  | true,.batch => .fusedMain
+  | true,.general17 => .prefixMain
+  | false,.direct16 => .directKey
+  | false,_ => .batchKey
+
+theorem header_topic (mode : singleGate k = true ↔ HayateParentBytes.direct (branch k) n) :
+    (headerTopic true k).name = HayateParentBytes.name (branch k) n ∧
+    (headerTopic false k).name = HayateParentBytes.secondary (branch k) n := by
+  unfold HayateParentBytes.name HayateParentBytes.secondary
+  cases k
+  · rw [ite_eq_left (mode.mp rfl),ite_eq_left (mode.mp rfl)]
+    exact ⟨rfl,rfl⟩
+  all_goals
+    have no := mt mode.mpr Bool.false_ne_true
+    rw [ite_eq_right no,ite_eq_right no]
+    exact ⟨rfl,rfl⟩
+
+theorem first_header (model : M α) (k : Entry) (a : C α) (r : Local (Item α))
+    (stored : V α) (b : Bool) :
+    letters allHeaders (headerTopic b k) [headerLetter model a r stored b k] =
+      [headerOutput model a r stored b k] := by
+  cases b <;> cases k <;> rfl
+
+theorem initial_slot {msg : Input} {tag : Topic} {ds : List Input}
+    (seen : ds <+: fields tag.name (parent pg)) (eq : ds[0]? = some msg) :
+    atSlot (parent pg) tag.name 0 = some msg := by
+  obtain ⟨tail,h⟩ := seen
+  rw [atSlot,← h,List.getElem?_append_left (List.getElem?_eq_some_iff.mp eq).choose]
+  exact eq
+theorem main_previous {roleRun : ScriptRole cfg bundle globals ctx allHeaders codec id p w
+      true k a x y} (stored : V α) :
+    letters allHeaders (headerTopic true k) (allLetters roleRun stored []) =
+      [headerOutput (source cfg bundle w globals) a roleRun.r stored true k] ∧
+    letters allHeaders (headerTopic false k) (allLetters roleRun stored []) = [] ∧
+    letters allHeaders .keyRoots (allLetters roleRun stored []) = [] := by
+  cases k
+  all_goals first | exact ⟨rfl,rfl,rfl⟩ |
+    simp only [allLetters,letters_append,lateLetters,gate_letters]
+    exact ⟨rfl,rfl,rfl⟩
+variable (t : Transcribed h pair f₁ f₂ l₁ l₂) (start : Start w app id init first)
+    (range : InRange s stmt)
+
+include t start range in
+theorem Transcribed.main_slot
+    (atPage : At cache (phases f₁ h.jobs.left l₁ pair.first) i pg ∨
+      At cache (phases f₂ h.jobs.right l₂ pair.second) i pg) :
+    atSlot (parent pg) (HayateParentBytes.name (branch s.kind) (gateCount s stmt)) 0 =
+      some (headerOutput (source cfg bundle w globals) inv.mainCall inv.rotation.r t.storedMain
+        true s.kind) := by
+  rw [← (header_topic range.mode_eq).1]
+  rcases atPage with main | key
+  · apply initial_slot (t.main.header start t.rotation main _)
+    rw [introduction,List.nil_append,first_header]
+    rfl
+  apply initial_slot (t.key.header start t.switching key _)
+  rw [introduction,letters_append,(main_previous (roleRun := inv.rotation) t.storedMain).1]
+  rfl
+
+include t start range in
+theorem Transcribed.key_slot (fixed : t.storedKey = switchList ctx inv.keyCall)
+    (atPage : At cache (phases f₂ h.jobs.right l₂ pair.second) i pg) :
+    atSlot (parent pg) (HayateParentBytes.secondary (branch s.kind) (gateCount s stmt)) 0 =
+      some (headerOutput (source cfg bundle w globals) inv.keyCall inv.switching.r
+        (switchList ctx inv.keyCall) false s.kind) := by
+  rw [← (header_topic range.mode_eq).2]
+  apply initial_slot (t.key.header start t.switching atPage _)
+  rw [introduction,letters_append,(main_previous (roleRun := inv.rotation) t.storedMain).2.1,
+    List.nil_append,first_header,fixed]
+  rfl
+variable {h₀ : List Input}
+
+theorem borrow_slot {run : ScriptRole cfg bundle globals ctx allHeaders codec id p w b k a x y}
+    (path : RoleSpan run first last cache f h₀ l m) (beginning : Start w app id init first)
+    (words : WrittenRole run stored ms) (one : singleGate k = true)
+    (atPage : At cache (phases f h₀ l m) i pg) (reached : f.length ≤ i)
+    (prior : letters allHeaders (if b then .pairRoots else .keyRoots) ms = []) :
+    atSlot (parent pg) (if b then HayateParentBytes.firstBorrow else HayateParentBytes.lastBorrow) 0 =
+      some (commitsBytes ((comparisons b a).get 0)) := by
+  have k_eq : k = .direct16 := by cases k <;> first | rfl | cases one
+  subst k
+  have seen := path.roots beginning words one atPage reached (if b then .pairRoots else .keyRoots)
+  rw [comparedLetters,letters_append,letters_append,prior] at seen
+  cases b <;> exact initial_slot seen rfl
+structure Framed (h : FullSchedule inv prof cache extra) (pair : SourcesPair h.joint)
+    (f₁ f₂ l₁ l₂ : List Input) (pub : PreparedKey) (ground : Grounded inv pk)
+    (q : MainRootsAt s stmt) (u : KeyRootsAt s stmt) : Prop where
+  main : ∀ {i pg}, (At cache (phases f₁ h.jobs.left l₁ pair.first) i pg ∨
+      At cache (phases f₂ h.jobs.right l₂ pair.second) i pg) →
+    HayateParentBytes.readMain (branch s.kind) (gateCount s stmt) h.joint.small (parent pg) =
+      some (ground.primary pub q)
+  key : ∀ {i pg}, At cache (phases f₂ h.jobs.right l₂ pair.second) i pg →
+    HayateParentBytes.readKey (branch s.kind) (gateCount s stmt) h.joint.small (parent pg) =
+      some (ground.secondary pub u)
+  primary : ∀ {i pg}, At cache (phases f₁ h.jobs.left l₁ pair.first) i pg →
+    HayateParentBytes.direct (branch s.kind) (gateCount s stmt) → f₁.length ≤ i →
+    atSlot (parent pg) HayateParentBytes.firstBorrow 0 =
+      some ((HayateSetupBytes.roots 2 (by decide)).encode q.delayed)
+  last : ∀ {i pg}, At cache (phases f₂ h.jobs.right l₂ pair.second) i pg →
+    HayateParentBytes.direct (branch s.kind) (gateCount s stmt) → f₂.length ≤ i →
+    atSlot (parent pg) HayateParentBytes.lastBorrow 0 =
+      some ((HayateSetupBytes.roots 12 (by decide)).encode u.delayed)
+  repeated : HayatePublicClaim.repeated (ground.primary pub q) (ground.secondary pub u)
+include t start range in
+theorem Transcribed.framed (ground : Grounded inv pk)
+    (spoken : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra (materialFx ctx)) (run : CompleteRun extra inv)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (visible : HeadersAt inv pub)
+    (main : Filed h.joint.rotation pub.2.1 q) (key : Filed h.joint.switching pub.2.2 u) :
+    Framed h pair f₁ f₂ l₁ l₂ pub ground q u := by
+  obtain ⟨tr,fixed⟩ := t.fixed incl run start
+  refine ⟨?_,?_,?_,?_,ground.repeated pub q u incl.publicInputs.transfers run⟩
+  · intro i pg atPage
+    rw [HayateParentBytes.main_exact,tr.main_slot start range atPage,
+      ground.main_bytes range spoken incl run profile visible main]
+  · intro i pg atPage
+    rw [HayateParentBytes.key_exact,tr.key_slot start range fixed atPage,
+      ground.switch_bytes range incl run visible key]
+  · intro i pg atPage delayed reached
+    have one := range.mode_eq.mpr delayed
+    have sent := borrow_slot tr.main start tr.rotation one atPage reached rfl
+    rw [main.borrowed,q.delay_bytes one delayed.2 (by decide)] at sent
+    exact sent
+  intro i pg atPage delayed reached
+  have one := range.mode_eq.mpr delayed
+  have sent := borrow_slot tr.key start tr.switching one atPage reached
+    (main_previous (roleRun := inv.rotation) tr.storedMain).2.2
+  rw [key.borrowed,u.delay_bytes one delayed.2 (by decide)] at sent
+  exact sent
+
+#print axioms header_topic
+#print axioms first_header
+#print axioms initial_slot
+#print axioms main_previous
+#print axioms Transcribed.main_slot
+#print axioms Transcribed.key_slot
+#print axioms borrow_slot
+#print axioms Transcribed.framed
+end
+end RustMachine

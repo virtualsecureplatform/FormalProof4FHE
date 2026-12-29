@@ -1,0 +1,222 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+def headerLetter (model : M α) (a : C α) (r : Local (Item α)) (stored : V α) :
+    Bool → Entry → Topic × V α
+  | true, .direct16 => (.directMain,.fields [pbsVersion model false,extensionDegree model,
+      a.arg 1,r 10,r 7,(a.arg 3).get 1,(a.arg 3).get 2,(a.arg 3).get 3])
+  | true, .batch => (.fusedMain,.fields [pbsVersion model false,.word (a.arg 2).len,
+      extensionDegree model,a.arg 1,r 16,r 23,(a.arg 3).get 1,(a.arg 3).get 2,
+      ((a.arg 3).get 5).get 0,(a.arg 3).get 3])
+  | true, .general17 => (.prefixMain,.fields [pbsVersion model true,.word ((a.arg 2).len % 2^32),
+      extensionDegree model,a.arg 1,r 21,r 29,(a.arg 3).get 2,((a.arg 3).get 5).get 0,
+      (a.arg 3).get 3])
+  | false, .direct16 => (.directKey,keyMessage model a r stored)
+  | false, _ => (.batchKey,.fields [.word (a.arg 3).len,a.arg 2,extensionDegree model,r 16,
+      (r 24).get 0,(r 24).get 1,(r 24).get 2,(a.arg 6).get 0,((a.arg 6).get 3).get 0])
+
+def earlyLetters (model : M α) (a : C α) (r : Local (Item α)) (stored : V α)
+    (b : Bool) (k : Entry) : Letters α :=
+  headerLetter model a r stored b k ::
+    match b,k with
+    | true,.direct16 => [(.oneProduct,(productProof true a).get 1)]
+    | true,.batch => [(.mainProduct,sharedMessage (productProof true a))]
+    | true,.general17 => [(.prefixProduct,sharedMessage (productProof true a))]
+    | false,.direct16 => [(.oneInput,(a.arg 6).get 1),(.oneProduct,(productProof false a).get 1)]
+    | false,_ => [(.batchInput,(a.arg 6).get 1),(.keyProduct,sharedMessage (productProof false a))]
+
+abbrev EarlyCalls (model : M α) (ctx : Contexts α) (emit : Emit α) (codec : Codec α)
+    (id : Block) (p : S → Op S) (w : World) (b : Bool) (k : Entry)
+    (a : C α) (r : Local (Item α)) (es : List (HayateRustFlow.Event (C α))) :=
+  Chain (ParentAt model ctx emit codec id p w (role b k) a r es) (head b k)
+
+structure HeadWrites (emit : Emit α) (p : S → Op S) (w : World) (x y : State S)
+    (model : M α) (a : C α) (r : Local (Item α)) (stored : V α)
+    (b : Bool) (k : Entry) : Prop where
+  all : Writes emit p w x y (earlyLetters model a r stored b k)
+  lead : ∃ u, Billed p w x u [] ∧
+    Writes emit p w x u [headerLetter model a r stored b k] ∧ Steps p w u y
+theorem direct_writes (run : EarlyCalls model ctx emit codec id p w true .direct16 a r es x y) :
+    HeadWrites emit p w x y model a r (.fields []) true .direct16 := by
+  change Chain _ (path [1,2,3,4,5,6,28,29,7,8,9,10] ++ path [11,12,25,13,24]) _ _ at run
+  obtain ⟨_,lead,run⟩ := run.split
+  obtain ⟨u,post,run⟩ := run.next
+  obtain ⟨v,middle,run⟩ := Chain.before (ls := [12,25]) run
+  obtain ⟨_,⟨c,_,arg,child⟩,tail⟩ := run.next
+  have header : Writes emit p w x u [headerLetter model a r (.fields []) true .direct16] := by
+    refine Writes.left ?_ (unwritten_chain lead (by decide +kernel))
+    exact write_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)
+  have val : c.arg 4 = productProof true a := arg.2.2.2.2.1
+  have wrote := hadamard_writes child
+  rw [val] at wrote
+  have rest := (wrote.left (unwritten_chain middle (by decide +kernel))).right
+    (unwritten_chain tail (by decide +kernel))
+  exact ⟨header.trans rest,u,((unaffected_chain lead (by decide +kernel)).bill.finish
+      (unaffected_child post (by decide +kernel)).bill),header,rest.progress⟩
+
+theorem individual_writes
+    (run : EarlyCalls model ctx emit codec id p w false .direct16 a r es x y) :
+    ∃ stored, HeadWrites emit p w x y model a r stored false .direct16 := by
+  change Chain _ (path [24,1] ++ path [2,3] ++ [⟨[4],[5]⟩] ++ path [6,7,25,8,19,9,18]) _ _ at run
+  obtain ⟨_,lead,run⟩ := Chain.before (ls := [24,1]) run
+  obtain ⟨_,post,run⟩ := run.next
+  obtain ⟨stored,headPost⟩ := bind_writes post
+  change Chain _ ((path [3] ++ [⟨[4],[5]⟩] ++ path [6]) ++ path [7,25,8,19,9,18]) _ _ at run
+  obtain ⟨_,middle,run⟩ := run.split
+  obtain ⟨_,one,run⟩ := run.next
+  obtain ⟨_,later,run⟩ := Chain.before (ls := [25,8,19]) run
+  obtain ⟨_,⟨c,_,arg,child⟩,tail⟩ := run.next
+  have val : c.arg 3 = productProof false a := arg.2.2.2.1
+  have wrote := factor_writes child
+  rw [val] at wrote
+  have onePost := write_child (topic := .oneInput) (v := (a.arg 6).get 1) one rfl
+    (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)
+  have header := headPost.left (unwritten_chain lead (by decide +kernel))
+  have rest := (onePost.left (unwritten_chain middle (by decide +kernel))).trans
+    ((wrote.left (unwritten_chain later (by decide +kernel))).right
+      (unwritten_chain tail (by decide +kernel)))
+  exact ⟨stored,header.trans rest,_,((unaffected_chain lead (by decide +kernel)).bill.finish
+      (unaffected_child post (by decide +kernel)).bill),header,rest.progress⟩
+theorem batch_head_writes
+    (run : EarlyCalls model ctx emit codec id p w true .batch a r es x y) :
+    HeadWrites emit p w x y model a r (.fields []) true .batch := by
+  change Chain _ ((path [1,2,3,18,19,26,27] ++ [⟨[4],[23]⟩] ++ path [16]) ++
+    (path [5,6,7] ++ [⟨[4],[8]⟩] ++ path [9,10])) _ _ at run
+  obtain ⟨_,lead,run⟩ := run.split
+  obtain ⟨u,post,run⟩ := run.next
+  have header : Writes emit p w x u [headerLetter model a r (.fields []) true .batch] := by
+    refine Writes.left ?_ (unwritten_chain lead (by decide +kernel))
+    exact write_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)
+  change Chain _ ((path [6,7] ++ [⟨[4],[8]⟩] ++ path [9]) ++ path [10]) _ _ at run
+  obtain ⟨_,middle,run⟩ := run.split
+  obtain ⟨_,shared,tail⟩ := run.next
+  cases tail
+  have rest := (write_child (topic := .mainProduct)
+    (v := sharedMessage (productProof true a)) shared rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)).left
+    (unwritten_chain middle (by decide +kernel))
+  exact ⟨header.trans rest,u,((unaffected_chain lead (by decide +kernel)).bill.finish
+      (unaffected_child post (by decide +kernel)).bill),header,rest.progress⟩
+
+theorem prefix_head_writes
+    (run : EarlyCalls model ctx emit codec id p w true .general17 a r es x y) :
+    HeadWrites emit p w x y model a r (.fields []) true .general17 := by
+  change Chain _ ((path [1,2,3,25,26,32,33,31] ++ [⟨[4],[29]⟩] ++ path [5,21]) ++
+    (path [6,7,8] ++ [⟨[4],[9]⟩] ++ path [10,11])) _ _ at run
+  obtain ⟨_,lead,run⟩ := run.split
+  obtain ⟨u,post,run⟩ := run.next
+  have header : Writes emit p w x u [headerLetter model a r (.fields []) true .general17] := by
+    refine Writes.left ?_ (unwritten_chain lead (by decide +kernel))
+    exact write_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)
+  change Chain _ ((path [7,8] ++ [⟨[4],[9]⟩] ++ path [10]) ++ path [11]) _ _ at run
+  obtain ⟨_,middle,run⟩ := run.split
+  obtain ⟨_,shared,tail⟩ := run.next
+  cases tail
+  have rest := (write_child (topic := .prefixProduct)
+    (v := sharedMessage (productProof true a)) shared rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)).left
+    (unwritten_chain middle (by decide +kernel))
+  exact ⟨header.trans rest,u,((unaffected_chain lead (by decide +kernel)).bill.finish
+      (unaffected_child post (by decide +kernel)).bill),header,rest.progress⟩
+theorem many_key_writes
+    (run : EarlyCalls model ctx emit codec id p w false .batch a r es x y) :
+    HeadWrites emit p w x y model a r (.fields []) false .batch := by
+  change Chain _ ((path [1,18,19,2,24] ++ [⟨[3,4],[16]⟩]) ++
+    (path [5,6,7,25,8] ++ [⟨[4],[9]⟩] ++ path [10,11])) _ _ at run
+  obtain ⟨_,lead,run⟩ := run.split
+  obtain ⟨u,post,run⟩ := run.next
+  obtain ⟨_,mid,run⟩ := run.next
+  obtain ⟨_,one,run⟩ := run.next
+  have header : Writes emit p w x u [headerLetter model a r (.fields []) false .batch] := by
+    refine Writes.left ?_ (unwritten_chain lead (by decide +kernel))
+    exact write_child post rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)
+  have onePost := write_child (topic := .batchInput) (v := (a.arg 6).get 1) one rfl
+    (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩)
+  change Chain _ ((path [25,8] ++ [⟨[4],[9]⟩] ++ path [10]) ++ path [11]) _ _ at run
+  obtain ⟨_,middle,run⟩ := run.split
+  obtain ⟨_,shared,tail⟩ := run.next
+  cases tail
+  have headEnd := (onePost.left (unwritten_child mid
+    (by decide +kernel))).right (unwritten_chain middle (by decide +kernel))
+  have rest := headEnd.trans (write_child (topic := .keyProduct)
+    (v := sharedMessage (productProof false a)) shared rfl (fun _ h => ⟨h.2.2.1,h.2.2.2.1⟩))
+  exact ⟨header.trans rest,u,((unaffected_chain lead (by decide +kernel)).bill.finish
+      (unaffected_child post (by decide +kernel)).bill),header,rest.progress⟩
+
+theorem RoleRun.early (h : RoleRun model ctx (parentWire emit codec) id p w b k a x y) :
+    ∃ stored, HeadWrites emit p w x h.beginLookup model a h.r stored b k := by
+  have pre := h.pre
+  cases b <;> cases k
+  · exact individual_writes pre
+  · exact ⟨.fields [],many_key_writes pre⟩
+  · have u := many_key_writes pre
+    exact ⟨.fields [],u.all,u.lead⟩
+  · exact ⟨_,direct_writes pre⟩
+  · exact ⟨_,batch_head_writes pre⟩
+  exact ⟨_,prefix_head_writes pre⟩
+
+#print axioms direct_writes
+#print axioms individual_writes
+#print axioms batch_head_writes
+#print axioms prefix_head_writes
+#print axioms many_key_writes
+#print axioms RoleRun.early
+end
+end RustMachine

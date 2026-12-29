@@ -1,0 +1,185 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Transcript
+open stream (ClassicalTranscript)
+open HayateFlow (identity)
+open Hooks (binding)
+open Coefficients (Valid)
+open hooks (ParentBinding)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {before middle after : Live} {ts us : List Token} {t : Token}
+    {a block out : Slice U8} {n : Usize} {vs : List U128} {name : String}
+/-- The wrapper engine on the same extracted byte state as the reader.
+Conversions use the field callbacks on the actual 128-bit sample list. -/
+def engine (w : World) : hooks.Engine CT where
+  new := ClassicalTranscript.new (ideal w)
+  extension_basis := ok Hooks.table
+  append_bytes := ClassicalTranscript.append_bytes (ideal w)
+  challenge_bytes := ClassicalTranscript.challenge_bytes (ideal w)
+  field_values x label _ size := do
+    let (xs,y,_,_) ← stream.build w x label size
+    let v ← callbacks.prime Coefficients.source size xs
+    ok (v,y)
+  field_build x label _ size := do
+    let (xs,y,_,_) ← stream.build w x label size
+    let v ← callbacks.extension Coefficients.source (Coefficients.count size) xs
+    ok (v,y)
+  fork_child := ClassicalTranscript.fork_child (ideal w)
+  finish_linked_child := ClassicalTranscript.finish_linked_child (ideal w)
+  checkpoint x := do
+    let d ← ClassicalTranscript.checkpoint (ideal w) x
+    ok (d,x)
+  profile_id x := ok x.profile
+
+def stamp (w : World) (x : CT) := (stream.checkpoint w x).choose
+
+theorem checkpoint (x : CT) : (engine w).checkpoint x = ok (stamp w x,x) := by
+  change (do
+    let d ← ClassicalTranscript.checkpoint (ideal w) x
+    ok (d,x)) = _
+  rw [(stream.checkpoint w x).choose_spec.1,bind_tc_ok]
+  rfl
+
+abbrev Wrapper := hooks.Transcript CT
+
+def parent (x : CT) : Wrapper := ⟨none,true,true,true,true,some (x,false)⟩
+
+def wrapped (w : World) (u : Live) : Wrapper :=
+  ⟨u.parked.map (fun (p,label) => binding p.profile (stamp w p) label),
+    true,true,true,true,some (u.here,u.parked.isSome)⟩
+
+def waiting (u : Live) : Option Wrapper := u.parked.map (fun (p,_) => parent p)
+variable {label msg : Input} {k : Nat} {vals : List Nat}
+
+def Push (w : World) (u : Live) (p q : Input) (v : Live) :=
+  ∀ l r : Slice U8, data l = p → data r = q →
+    (engine w).append_bytes u.here l r = ok v.here
+
+theorem Effect.push (e : Effect w before (.append label msg) after) :
+    Push w before label msg after ∧ after.parked = before.parked := by
+  generalize h : Token.append label msg = t at e
+  cases e <;> cases h
+  case write l r v performed =>
+    refine ⟨?_,rfl⟩
+    intro a b ea eb
+    rw [bytes_inj ea,bytes_inj eb]
+    exact performed
+
+theorem Span.write (e : Span w before (.append label msg :: ts) after) :
+    ∃ u, Push w before label msg u ∧ u.parked = before.parked ∧ Span w u ts after := by
+  obtain ⟨u,step,tail⟩ := e.head
+  exact ⟨u,step.push.1,step.push.2,tail⟩
+
+theorem Effect.sample (e : Effect w before (.field label k vals) after) :
+    ∃ (l : Slice U8) (r : Usize) (xs : List U128) (first last : stream.Reader), data l = label ∧ r.val = k ∧ xs.map UScalar.val = vals ∧
+      stream.build w before.here l r = ok (xs,after.here,first,last) ∧
+      after.parked = before.parked := by
+  generalize h : Token.field label k vals = t at e
+  cases e <;> cases h
+  case field a n xs v r z performed =>
+    exact ⟨a,n,xs,r,z,rfl,rfl,rfl,performed,rfl⟩
+open HayateRustSource.Messages (Tag format)
+
+/-- The same handle and serializer as the statement frame. -/
+def Write (w : World) (before after : Live) (c : C α) :=
+  ∃ (tag : Tag) (l : Slice U8),
+    c.arg 1 = octets (data l) ∧ data l = utf8 tag.label ∧
+    (format Messages.lang tag).accepts (c.arg 2) ∧
+    hooks.Transcript.append_message (engine w) (Hooks.writer tag)
+      (wrapped w before) l (c.arg 2) = ok (wrapped w after) ∧
+    after.parked = before.parked
+
+theorem written (run : TranscriptCall Messages.append id RustMachine.append c ts)
+    (passed : Span w before ts after) : Write w before after c := by
+  obtain ⟨label,msg,ha,⟨tag,eq,valid,buf,encoded,e⟩,rfl⟩ := run
+  have done := passed.single
+  generalize h : Token.append label msg = t at done
+  cases done <;> cases h
+  case write l b v performed =>
+    refine ⟨tag,l,ha,eq,valid,?_,rfl⟩
+    have same : b = Vec.deref buf := bytes_inj e
+    subst b
+    simp only [hooks.Transcript.append_message,wrapped,hooks.encode_message,Hooks.writer,
+      bind_tc_ok,encoded,engine,core.result.Result.Insts.CoreOpsTry.branch,performed]
+    rfl
+
+def Draw (w : World) (before after : Live) (c : C α) :=
+  ∃ (l buf result : Slice U8),
+    c.arg 1 = octets (data l) ∧ (c.arg 2).len = buf.val.length ∧
+    c.out = octets (data result) ∧
+    hooks.Transcript.get_challenge_bytes (engine w) (wrapped w before) l buf =
+      ok (wrapped w after,result) ∧ after.parked = before.parked
+
+theorem drawn (run : TranscriptCall Messages.append id RustMachine.bytes c ts)
+    (passed : Span w before ts after) : Draw w before after c := by
+  obtain ⟨label,n,result,ha,len,hv,rfl⟩ :=
+    (show ∃ a n out, c.arg 1 = octets a ∧ (c.arg 2).len = n ∧ c.out = octets out ∧
+      ts = [.bytes a n out] from run)
+  have done := passed.single
+  generalize h : Token.bytes label n result = t at done
+  cases done <;> cases h
+  case draw l buf out v performed =>
+    refine ⟨l,buf,out,ha,len,hv,?_,rfl⟩
+    simp only [hooks.Transcript.get_challenge_bytes,wrapped,engine,performed,bind_tc_ok]
+    rfl
+end Transcript
+
+#print axioms Transcript.checkpoint
+#print axioms Transcript.Effect.push
+#print axioms Transcript.Span.write
+#print axioms Transcript.Effect.sample
+#print axioms Transcript.written
+#print axioms Transcript.drawn
+end
+end RustMachine

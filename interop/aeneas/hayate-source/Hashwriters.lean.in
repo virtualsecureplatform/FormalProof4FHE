@@ -1,0 +1,98 @@
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (Input)
+open NativeTranscript (utf8)
+open HayateRustCalls RustKernels
+open stream (data)
+open HayatePayload (ordinal)
+noncomputable section
+variable {α : Type}
+set_option maxRecDepth 25000
+set_option maxHeartbeats 2400000
+namespace Binary
+
+open NativeRootMessage (Digest)
+open HayateLeaves (Sextic)
+open WhirMultiProof (Raw)
+open TranscriptFrame (littleEndian)
+open HasteBootsExtractedBytes (bitvec_to_le_bytes)
+open digestbytes (digest digest_bytes)
+open _root_.wireint (chunks_correct)
+open Aeneas.Std (Array)
+def four (i : U32) : Input :=
+  ((core.num.U32.to_le_bytes i).val).map (fun x => x.bv.toFin)
+
+theorem four_bytes (i : U32) : four i = littleEndian 4 i.val := by
+  rw [four,core.num.U32.to_le_bytes]
+  dsimp only
+  rw [List.map_map]
+  exact bitvec_to_le_bytes 4 i.bv
+
+def single (x : binding.Single) : Parts :=
+  [raw (data x.1).length,data x.1,digest x.2.1,digest x.2.2]
+
+def group (x : binding.Group) : Parts :=
+  single (x.1,x.2.1,x.2.2.1) ++ [four x.2.2.2.1,four x.2.2.2.2]
+
+def block (tag : Array U8 4#usize) (ctx : Digest) (round : U32) (idx : U64) : Parts :=
+  [data (Array.to_slice tag),digest ctx,four round,raw idx.val]
+
+def base (x : tablescan.BaseInput) : Parts :=
+  block x.1 x.2.1 x.2.2.1 x.2.2.2.1 ++
+    sequence true (fun v : Raw => raw v.val) x.2.2.2.2.val
+
+def column (x : tablescan.ColumnInput) : Parts :=
+  [data (Array.to_slice x.1),digest x.2.1,raw x.2.2.1.val] ++
+    sequence true (fun v : Raw => raw v.val) x.2.2.2.val
+
+def sextics (xs : List Sextic) : Parts := raw xs.length :: xs.flatMap (sexticbytes.field true)
+
+def extension (x : leaf.Piece) : Parts :=
+  block x.1 x.2.1 x.2.2.1 x.2.2.2.1 ++ sextics x.2.2.2.2.val
+
+theorem single_bytes (x : binding.Single) : (single x).flatten = binding.encodeSingle x := by
+  simp only [single,List.flatten_cons,List.flatten_nil,List.append_nil,raw_bytes,digest_bytes,
+    binding.encodeSingle,List.append_assoc]
+
+theorem single_codec : fixed.Codec binding.encodeSingle (serde single) := chunks_correct single_bytes
+
+theorem group_codec : fixed.Codec binding.encodeGroup (serde group) := by
+  apply chunks_correct
+  intro x
+  simp only [group,List.flatten_append,single_bytes,List.flatten_cons,List.flatten_nil,
+    List.append_nil,four_bytes,binding.encodeGroup,List.append_assoc]
+
+theorem base_codec : fixed.Codec tablescan.encodeBase (serde base) := by
+  apply chunks_correct
+  intro x
+  simp only [base,block,List.flatten_append,List.flatten_cons,List.flatten_nil,List.append_nil,
+    digest_bytes,four_bytes,raw_bytes,sequence_bytes,HayateParameterBytes.integer,ite_true,
+    tablescan.encodeBase,WhirMultiProof.header,List.append_assoc]
+  rfl
+
+theorem column_codec : fixed.Codec tablescan.encodeColumn (serde column) := by
+  apply chunks_correct
+  intro x
+  simp only [column,List.flatten_append,List.flatten_cons,List.flatten_nil,List.append_nil,
+    digest_bytes,raw_bytes,sequence_bytes,HayateParameterBytes.integer,ite_true,
+    tablescan.encodeColumn,List.append_assoc]
+  rfl
+
+theorem extension_codec : fixed.Codec leaf.encode (serde extension) := by
+  apply chunks_correct
+  intro x
+  simp only [extension,block,List.flatten_append,List.flatten_cons,List.flatten_nil,
+    List.append_nil,digest_bytes,four_bytes,raw_bytes,sextics,collect,sexticbytes.extension,
+    leaf.encode,WhirMultiProof.header,List.append_assoc]
+  rfl
+end Binary
+
+#print axioms Binary.four_bytes
+#print axioms Binary.single_bytes
+#print axioms Binary.single_codec
+#print axioms Binary.group_codec
+#print axioms Binary.base_codec
+#print axioms Binary.column_codec
+#print axioms Binary.extension_codec
+end
+end RustMachine

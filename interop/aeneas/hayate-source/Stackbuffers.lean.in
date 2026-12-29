@@ -1,0 +1,199 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace SourceHashes
+open Borrowed
+open HayateRustAtFrame (Facts)
+open HayateRustFrameResults (ensures)
+open HayateRustFlow (Follows Event)
+open HayateHashInputs (slotInput stackInput)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open HayateRustOperands (Invoke)
+open RustPack (sizes)
+open Aeneas.Std.core.result.Result (Ok)
+
+variable {ctx : Contexts α} {es : Lines α (State S)}
+    {invoke : Invoke (Item α) (State S)}
+variable {pc : stacklog.StackedVirtualPcs (V α)} {base : V α → Digest}
+    {d : Digest} {bs : List Input} {read : nodes.Read}
+
+abbrev Chunks := Digest × List Input
+
+def recorder (d : Digest) : stacklog.Hash (List Input) Chunks where
+  coreconvertAsRefSelf_OutputSliceU8Inst := ⟨fun x => ok (nodes.asSlice x.1)⟩
+  new := ok []
+  update_hash_value xs buf := ok (xs ++ [data buf])
+  output_reset xs := ok ((d,xs),[])
+
+def writing (d : Digest) (q : stacklog.StackedVirtualPcs (V α)) :=
+  stacklog.context (recorder d) ⟨fun _ => ok (.Ok (d,[]))⟩ q
+
+theorem write_through (h : writing (base pc.base) pc = ok (.Ok (base pc.base,bs)))
+    (gets : read bs.flatten = ok d) :
+    stacklog.context (stacklog.crypto read) (stacklog.backend base) pc = ok (.Ok d) := by
+  simp only [writing,stacklog.context,recorder,lift,bind_tc_ok] at h
+  obtain ⟨r,eq,h⟩ := advance h
+  cases eq
+  cases h
+  simp only [stacklog.context,stacklog.backend,stacklog.crypto,lift,bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,List.nil_append,
+    List.append_assoc]
+  simp only [List.nil_append,List.cons_append,List.flatten_cons,List.flatten_nil,List.append_nil] at gets
+  rw [gets]
+  rfl
+
+def Stacked (c : C α) (es : Lines α (State S)) :=
+  ∃ pc : stacklog.StackedVirtualPcs (V α),
+    c.arg 0 = .fields [pc.base,sizes pc.num_vars,sizes pc.width] ∧
+    ∀ e ∈ es, e.letter = 1 → ∀ d, e.data.call.out = dig d →
+      ∃ bs, writing d pc = ok (.Ok (d,bs)) ∧ updates stackDigest.id es = bs.map octets
+theorem writes_stack {a b g f h j k l : Line (Item α) (State S)}
+    (p₁ : a.letter = 1) (p₂ : b.letter = 2) (p₃ : g.letter = 3)
+    (p₄ : f.letter = 4) (p₅ : h.letter = 5) (p₆ : j.letter = 6)
+    (p₇ : k.letter = 7) (p₈ : l.letter = 8) :
+    updates stackDigest.id [a,b,g,f,h,j,k,l] =
+      [g.data.call.arg 1,f.data.call.arg 1,h.data.call.arg 1,j.data.call.arg 1] := by
+  simp only [updates,List.filterMap_cons,List.filterMap_nil,p₁,p₂,p₃,p₄,p₅,p₆,p₇,p₈]
+  rfl
+
+theorem stack_input (facts : Children model p w stackDigest.id c x y es)
+    (encoded : Stacked c es) :
+    ∃ pc : stacklog.StackedVirtualPcs (V α), ∃ bs : List Input,
+      c.arg 0 = .fields [pc.base,sizes pc.num_vars,sizes pc.width] ∧
+      writing (contexts w false pc.base) pc = ok (.Ok (contexts w false pc.base,bs)) ∧
+      updates stackDigest.id es = bs.map octets := by
+  have order := exact_order (ls := [1,2,3,4,5,6,7,8]) (stackDigest.order facts.trace)
+  obtain ⟨e,es,rfl,p1,_⟩ := List.map_eq_cons_iff.mp order
+  have call := facts.calls e List.mem_cons_self
+  obtain ⟨_,bound⟩ := facts.bound
+  have arg := bound e List.mem_cons_self
+  rw [p1] at call arg
+  have base := (show ResultAt p w matrixContext.id e.data.call _ _ from call).plain rfl
+  obtain ⟨q,param,effect⟩ := encoded
+  have input : e.data.call.arg 0 = (c.arg 0).get 0 := arg.2.2.1
+  rw [input,param] at base
+  obtain ⟨bs,result⟩ := effect e List.mem_cons_self p1 _ base
+  exact ⟨q,bs,param,result⟩
+theorem stack_reset (h : EffectsAt ctx p w id stackDigest.id es)
+    (facts : Children model p w stackDigest.id c x y es)
+    (args : updates stackDigest.id es = bs.map octets) :
+    resetValue (child (library stackDigest.id) es) bs.flatten (hash w bs.flatten) ∧
+    c.out = dig (hash w bs.flatten) := by
+  have order := exact_order (ls := [1,2,3,4,5,6,7,8]) (stackDigest.order facts.trace)
+  obtain ⟨e1,es,rfl,p1,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e2,es,rfl,p2,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e3,es,rfl,p3,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e4,es,rfl,p4,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e5,es,rfl,p5,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e6,es,rfl,p6,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e7,es,rfl,p7,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e8,es,rfl,p8,order⟩ := List.map_eq_cons_iff.mp order
+  cases List.map_eq_nil_iff.mp order
+  obtain ⟨r,bound⟩ := facts.bound
+  have b7 := bound e7 (by simp)
+  have b8 := bound e8 (by simp)
+  rw [p7] at b7
+  rw [p8] at b8
+  have ret : c.out = r 7 := b8.2.2.1
+  have value : r 7 = e7.data.call.out := b7.1
+  obtain ⟨_,walk⟩ := h.localState
+  cases walk with
+  | cons _ walk =>
+    have s2 : Loan stackDigest.id 2 11 newHash := ⟨rfl,_,rfl⟩
+    have s3 : Loan stackDigest.id 3 11 updateHash := ⟨rfl,_,rfl⟩
+    have s4 : Loan stackDigest.id 4 11 updateHash := ⟨rfl,_,rfl⟩
+    have s5 : Loan stackDigest.id 5 11 updateHash := ⟨rfl,_,rfl⟩
+    have s6 : Loan stackDigest.id 6 11 updateHash := ⟨rfl,_,rfl⟩
+    have s7 : Loan stackDigest.id 7 11 resetHash := ⟨rfl,_,rfl⟩
+    obtain ⟨_,_,_,start,walk⟩ := walk.head p2 s2
+    obtain ⟨_,_,_,label,walk⟩ := walk.head p3 s3
+    obtain ⟨_,_,_,base,walk⟩ := walk.head p4 s4
+    obtain ⟨_,_,_,vars,walk⟩ := walk.head p5 s5
+    obtain ⟨_,_,_,width,walk⟩ := walk.head p6 s6
+    obtain ⟨_,_,_,reset,_⟩ := walk.head p7 s7
+    obtain ⟨a,ha,one⟩ := label.updated rfl (start.created rfl)
+    obtain ⟨b,hb,two⟩ := base.updated rfl one
+    obtain ⟨d,hd,three⟩ := vars.updated rfl two
+    obtain ⟨f,hf,four⟩ := width.updated rfl three
+    rw [writes_stack p1 p2 p3 p4 p5 p6 p7 p8,ha,hb,hd,hf] at args
+    have eq : [a,b,d,f] = bs := List.map_injective_iff.mpr octets_injective args
+    have concat : [] ++ a ++ b ++ d ++ f = bs.flatten := by rw [← eq];simp
+    rw [concat] at four
+    obtain ⟨addr,out,_⟩ := reset.returned rfl four
+    exact ⟨⟨_,Borrowed.invoked (by simp) p7 s7,addr,out⟩,ret.trans (value.trans out)⟩
+theorem stack (h : EffectsAt ctx p w id stackDigest.id es)
+    (facts : Children model p w stackDigest.id c x y es) (encoded : Stacked c es) :
+    StackContext (contexts w) c x y ∧ c.out = dig (contexts w true (c.arg 0)) := by
+  obtain ⟨q,bs,arg,sent,updates⟩ := stack_input facts encoded
+  obtain ⟨reset,ret⟩ := stack_reset h facts updates
+  have run := write_through sent (h.read reset)
+  refine ⟨⟨_,q,_,arg,ret,run,fun _ _ => issued facts h⟩,?_⟩
+  have eq := h.value (show resetValue (child (library stackDigest.id) es)
+      (stackInput (contexts w false q.base) q.num_vars.val q.width.val) (hash w bs.flatten) from by
+    have read := stacklog.context_hash run
+    unfold readParameter at read
+    split at read
+    next yes =>
+      rw [← Result.ok.inj read]
+      exact Classical.choose_spec yes
+    cases read)
+  rw [arg,ret,eq]
+  rfl
+end SourceHashes
+
+#print axioms SourceHashes.write_through
+#print axioms SourceHashes.writes_stack
+#print axioms SourceHashes.stack_input
+#print axioms SourceHashes.stack_reset
+#print axioms SourceHashes.stack
+end
+end RustMachine

@@ -40,7 +40,7 @@ theorem byte_records {Cfg : Type} (cache : Cache) (key : Key) (result : Byte × 
       simp [known]
     · simp [Function.update_of_ne same]
   | none =>
-    rw [NativeShakeCache.byte_fresh cache key known,support_map,Set.mem_image] at possible
+    rw [NativeShakeCache.byte_fresh cache key known,NativeShakeCache.mem_map] at possible
     obtain ⟨value,_,rfl⟩ := possible
     rfl
 
@@ -77,13 +77,13 @@ theorem compile_records {Cfg A : Type} (program : OracleProgram.Program A) (cach
     subst result
     rfl
   | start input tail ih =>
-    rw [NativeLazyProgram.compile,StateT.run_map,support_map,Set.mem_image] at possible
+    rw [NativeLazyProgram.compile,StateT.run_map,NativeShakeCache.mem_map] at possible
     obtain ⟨rest,read,rfl⟩ := possible
     simpa only [NativeCheckpointProgram.prepend,List.foldl_cons,record] using ih cache rest read
   | read input offset count tail ih =>
     rw [NativeLazyProgram.compile,StateT.run_bind,mem_support_bind_iff] at possible
     obtain ⟨block,queried,rest⟩ := possible
-    rw [StateT.run_map,support_map,Set.mem_image] at rest
+    rw [StateT.run_map,NativeShakeCache.mem_map] at rest
     obtain ⟨output,read,rfl⟩ := rest
     have written := read_records input offset count cache block queried
     simpa only [NativeCheckpointProgram.prepend,List.foldl_cons,record,← written] using
@@ -92,9 +92,9 @@ theorem compile_records {Cfg A : Type} (program : OracleProgram.Program A) (cach
     rw [NativeLazyProgram.compile,StateT.run_bind,StateT.run_liftM,support_bind] at possible
     simp only [Set.mem_iUnion] at possible
     obtain ⟨answer,queried,rest⟩ := possible
-    rw [bind_pure_comp,support_map,Set.mem_image] at queried
+    rw [bind_pure_comp,NativeShakeCache.mem_map] at queried
     obtain ⟨digest,_,rfl⟩ := queried
-    rw [StateT.run_map,support_map,Set.mem_image] at rest
+    rw [StateT.run_map,NativeShakeCache.mem_map] at rest
     obtain ⟨output,read,rfl⟩ := rest
     simpa only [NativeCheckpointProgram.prepend,List.foldl_cons,record] using
       ih digest cache output read

@@ -32,7 +32,6 @@ variable {K Input Digest Cfg Response Memory CommitMemory : Type}
 section Goldilocks
 
 variable [Algebra Goldilocks K]
-  [SampleableType Goldilocks] [SampleableType (Fin 4 → Goldilocks)]
   [SampleableType (Fin r → Goldilocks)] [SampleableType (Fin 4 → Fin r → Goldilocks)]
   [SampleableType (TestMatrix Goldilocks (2 ^ front) 4)] [SampleableType (Fin queries → Fin (2 ^ height))]
   [SampleableType ((Fin (2 ^ front) × Fin 4) → K)]
@@ -67,7 +66,6 @@ end Goldilocks
 section BabyBear
 
 variable [Algebra BabyBear K]
-  [SampleableType BabyBear] [SampleableType (Fin 8 → BabyBear)]
   [SampleableType (Fin r → BabyBear)] [SampleableType (Fin 8 → Fin r → BabyBear)]
   [SampleableType (TestMatrix BabyBear (2 ^ front) 8)] [SampleableType (Fin queries → Fin (2 ^ height))]
   [SampleableType ((Fin (2 ^ front) × Fin 8) → K)]

@@ -1,0 +1,162 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Borrowed
+open Frames (quadraticStep evaluationPoint)
+open HayateRustAtFrame (Facts)
+open HayateRustIdentity (indexed canon unique)
+open HayateRustPaths (fixedIds)
+variable {ctx : Contexts α} {es : Lines α (State S)}
+    {invoke : HayateRustOperands.Invoke (Item α) (State S)} {j : Nat}
+
+theorem location (ne : j ≠ 0) (small : j < HayateRustSource.count)
+    (eq : (library i).name = (library j).name) : i = j := by
+  have same := unique (canon i) ⟨j,small⟩ (by rw [← HayateRustIdentity.indexed];exact eq)
+  unfold canon at same
+  split at same
+  · exact congrArg Fin.val same
+  · exact (ne (congrArg Fin.val same.symm)).elim
+
+/-- The borrowed buffers are captured at updates. Their final contents
+    and digest results are derived by following MIR through reset. -/
+structure EncodedWrites (i : Nat) (c : C α) (es : Lines α (State S)) : Prop where
+  node : i = internalNode.id → NodeWritten c es
+  piece : i = extensionFixed.id → PieceWritten c (child (library i) es)
+  profile : i = profileHash.id → DescriptorWritten c (child (library i) es)
+  matrix : i = matrixDigest.id → Written (child (library i) es)
+    (fixed.matrix_digest buffer (Binary.serde Binary.matrix) (c.arg 0))
+  ordinary : i = plainDigest.id → Written (child (library i) es)
+    (fixed.hash_value_fixed buffer (Binary.serde Binary.ordinary) (c.arg 0))
+  raised : i = liftDigest.id → Written (child (library i) es)
+    (fixed.hash_value_fixed buffer (Binary.serde Binary.lifted) (c.arg 0))
+
+structure Buffers (i : Nat) (c : C α) (es : Lines α (State S)) : Prop
+    extends EncodedWrites i c es where
+  assigned : Direct i c es
+
+structure Remaining (result : Bool) (name : String) (c : C α) (calls : Args α) : Prop where
+  tree : name = multi → MultiResult result calls c
+  samples : name = request → SampleImpl calls c
+  block : name = blockMethod → BlockImpl calls c
+  ext : name = extMethod → ExtImpl calls c
+theorem Buffers.bindings {result : Bool}
+    (ops : Buffers i c es) (trace : traceOf i es) (h : EffectsAt ctx p w id i es)
+    (more : Remaining result (library i).name c (child (library i) es)) :
+    BindingsFor result (library i).name c (child (library i) es) := by
+  refine ⟨?_,more.tree,more.samples,?_,more.block,more.ext,?_,?_,?_⟩
+  · intro eq
+    have same : i = internalNode.id := location (by decide) (by decide) eq
+    subst i
+    exact h.node trace ops.assigned (ops.node rfl)
+  · intro eq
+    have same : i = extensionFixed.id := location (by decide) (by decide) eq
+    subst i
+    exact h.extension trace ops.assigned (ops.piece rfl)
+  · intro eq
+    have same : i = matrixDigest.id := location (by decide) (by decide) eq
+    subst i
+    exact h.parameters (h.matrix trace) _ _ (ops.matrix rfl)
+  · intro eq
+    have same : i = plainDigest.id := location (by decide) (by decide) eq
+    subst i
+    exact h.parameters (h.fixed (by decide) trace) _ _ (ops.ordinary rfl)
+  · intro eq
+    have same : i = liftDigest.id := location (by decide) (by decide) eq
+    subst i
+    exact h.parameters (h.fixed (by decide) trace) _ _ (ops.raised rfl)
+structure BodyEval (ctx : Contexts α) (w : World) (fn : Body) (c : C α) (x y : State S)
+    (es : Lines α (State S)) : Prop where
+  quadratic : fn.name = rounds → quadraticStep w c x y
+  pointAt : fn.name = point → evaluationPoint w c x y
+  bindings : ∃ result, Remaining result fn.name c (child fn es) ∧
+    (fn.name = multi → c.out = .flag result)
+  iterate : ∀ b, fn.name = HayateRustRounds.visit b → Iterate fn c es b
+  rows : fn.name = drawMethod → RowDraws c es
+  parallel : fn.name = parallelMethod → HayateRustRayon.Indexed (methods tablePaths.id) es
+  projection : Projected fn.name c x y (child fn es)
+  product : ProductMethods fn.name c x y
+  registry : RegistryMethods ctx fn.name c es
+  closed : ∀ b, fn.name = (library (HayateRustGkr.checked b)).name → Unified (ctx b) c
+  context : fn.name = Target.method library HayateRustVirtual.sourceContext → StackContext ctx c x y
+  slots : fn.name = Target.method library HayateRustVirtual.slotCommitments → SlotCalls c x y
+  extra : (materialFx ctx).region fn c x y es
+
+def frame (p : S → Op S) (w : World) (id : Block) (ctx : Contexts α) :
+    HayateRustAtFrame.Rule (Item α) (State S) := fun i c x y es =>
+  EffectsAt ctx p w id i es ∧ Buffers i c es ∧ BodyEval ctx w (library i) c x y es
+
+theorem interpreted (facts : Facts model invoke i c x y es)
+    (step : frame p w id ctx i c x y es) :
+    (Frames.rules p w id ctx).region (library i) c x y es ∧
+      HayateRustAtFrame.External (Frames.rules p w id ctx) i es := by
+  obtain ⟨h,ops,ev⟩ := step
+  obtain ⟨result,more,bit⟩ := ev.bindings
+  refine ⟨⟨ev.quadratic,ev.pointAt,⟨result,ops.bindings facts.trace h more,bit⟩,ev.iterate,
+    ev.rows,ev.parallel,ev.projection,ev.product,ev.registry,ev.closed,ev.context,ev.slots,
+    ev.extra,?_⟩,h.recovers⟩
+  intro eq
+  have same : i = profileHash.id := location (by decide) (by decide) eq
+  subst i
+  exact h.profile_id facts.trace ops.assigned (ops.profile rfl)
+
+theorem execution {cmp : HayateRustComparators.Operations (Item α)}
+    (reflect : HayateRustComparators.Reflects cmp)
+    (run : HayateRustAtFrame.Returns cmp model (frame p w id ctx) i c x y) :
+    HayateRustExecution.Accepts cmp model (Frames.rules p w id ctx) (.body i) c x y :=
+  HayateRustAtFrame.lower reflect (fun facts => interpreted facts) run
+end Borrowed
+
+#print axioms Borrowed.location
+#print axioms Borrowed.Buffers.bindings
+#print axioms Borrowed.interpreted
+#print axioms Borrowed.execution
+end
+end RustMachine

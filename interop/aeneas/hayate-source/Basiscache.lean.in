@@ -1,0 +1,108 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Monomial
+open monomials
+open Aeneas.Std.core.result.Result (Ok)
+
+/-- State of the one (base field, extension field) entry. The read and
+    the entry insertion are linearized under their respective locks.
+    Misses can race arbitrarily many other completed insertions. -/
+def insert (prior : Option (Vec U8)) (computed : Vec U8) : Vec U8 :=
+  prior.getD computed
+
+inductive Reached : Option (Vec U8) → Prop
+  | empty : Reached none
+  | write {prior computed} : Reached prior → extension_basis engine = ok (Ok computed) →
+      Reached (some (insert prior computed))
+
+theorem Reached.empty_or_table {prior : Option (Vec U8)} (h : Reached prior) :
+    prior = none ∨ prior = some Hooks.table := by
+  induction h with
+  | empty => exact .inl rfl
+  | write _ run ih =>
+    rw [table_eq run]
+    right
+    rcases ih with rfl | rfl <;> rfl
+
+inductive Lookup : Vec U8 → Prop
+  | hit {v : Vec U8} : Reached (some v) → Lookup v
+  | miss {prior computed} : Reached prior → extension_basis engine = ok (Ok computed) →
+      Lookup (insert prior computed)
+
+theorem Lookup.exact {v : Vec U8} (h : Lookup v) : v = Hooks.table := by
+  have filled : Reached (some v) := by
+    cases h with
+    | hit h => exact h
+    | miss before run => exact .write before run
+  exact Option.some.inj (filled.empty_or_table.resolve_left (by simp))
+
+structure Response where
+  bytes : Vec U8
+  obtained : Lookup bytes
+
+def cold : Response := ⟨Hooks.table,.miss .empty generated⟩
+def warm : Response := ⟨Hooks.table,.hit (.write .empty generated)⟩
+
+def cached (reply : Response) (xs : Vec U64) (buf : Slice U8) : hooks.Engine Hooks.Log :=
+  {Hooks.recorder xs buf with extension_basis := ok reply.bytes}
+
+theorem agrees (reply : Response) (xs : Vec U64) (buf : Slice U8) :
+    cached reply xs buf = Hooks.recorder xs buf := by
+  rw [cached,reply.obtained.exact]
+  rfl
+end Monomial
+
+#print axioms Monomial.Reached.empty_or_table
+#print axioms Monomial.Lookup.exact
+#print axioms Monomial.agrees
+end
+end RustMachine

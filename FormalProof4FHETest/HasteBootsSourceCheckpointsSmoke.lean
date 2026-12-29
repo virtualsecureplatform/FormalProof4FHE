@@ -21,12 +21,13 @@ inductive Event where
 
 noncomputable def handler {Cfg : Type} (index : Cfg → ℕ) (world : InputIndexedOracle.World) :
     QueryImpl (CheckpointExecution.Spec unifSpec Cfg InputIndexedOracle.Input NativeRootMessage.Digest)
-      (WriterT (List Event) Id) := fun request => match request with
-  | .inl size => pure ⟨0,by omega⟩
-  | .inr (.inl input) =>
-    let answer := InputIndexedOracle.sha512 world input
-    WriterT.mk (answer,[.hash input (List.ofFn answer)])
-  | .inr (.inr (tag,root)) => WriterT.mk ((),[.record (index tag) (List.ofFn root)])
+      (WriterT (List Event) Id) where
+  toFun
+    | .inl size => pure ⟨0,by omega⟩
+    | .inr (.inl input) =>
+      let answer := InputIndexedOracle.sha512 world input
+      WriterT.mk (answer,[.hash input (List.ofFn answer)])
+    | .inr (.inr (tag,root)) => WriterT.mk ((),[.record (index tag) (List.ofFn root)])
 
 end SourceCheckpointTest
 

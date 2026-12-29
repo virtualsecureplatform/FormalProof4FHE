@@ -35,8 +35,8 @@ def queries (enc : MerkleOracle.Encoding Input Digest Payload) :
 
 /-- A deterministic oracle interpreter that retains every query, including repeats. -/
 def handler (hash : Input → Digest) :
-    QueryImpl (Input →ₒ Digest) (StateT (MerkleTreeExtractor.QueryLog Input Digest) Id) :=
-  fun input => StateT.mk fun log => (hash input,log ++ [⟨input,hash input⟩])
+    QueryImpl (Input →ₒ Digest) (StateT (MerkleTreeExtractor.QueryLog Input Digest) Id) where
+  toFun input := StateT.mk fun log => (hash input,log ++ [⟨input,hash input⟩])
 
 /-- Executing the existing builder generates precisely the computed tree and
 transcript. No role separation or collision-freedom premise is needed here. -/
@@ -56,7 +56,8 @@ theorem run (enc : MerkleOracle.Encoding Input Digest Payload) (hash : Input →
         let r ← simulateQ (handler hash) (program enc right)
         let root ← handler hash (enc.node () (l.getRootValue,r.getRootValue))
         pure (FullData.internal root l r)).run before = _
-      simp [StateT.run_bind,ihLeft,ihRight,handler,tree,queries,List.append_assoc]
+      simp only [StateT.run_bind,ihLeft,ihRight]
+      simp [handler,tree,queries]
       dsimp only [Bind.bind,Functor.map]
       simp only [List.append_assoc]
 

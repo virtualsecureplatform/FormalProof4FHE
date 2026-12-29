@@ -1,0 +1,133 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace ProjectedRun
+open HayateRustMarshal (Powers Faithful)
+open HayateRustEntrypoint (Inputs)
+open Running (identifier initState)
+open Release (Driver resume)
+open Assembly (Ready fields)
+open Rates (InputBundle)
+open KeyData (Keys)
+
+/-- Use the WHIR parameter fields and the extracted Rust squaring
+loop for a domain generator at its scheduled round. -/
+def powers : Powers (Item α) := fun params index _ =>
+  let x := (params.get 6).num
+  let n := prefixSum (params.get 3) index
+  if hx : x < 2^UScalarTy.U64.numBits then
+    if hn : n < 2^UScalarTy.Usize.numBits then
+      (Running.normal (squaring.whir_square_n squaring.fn
+        (U64.ofNatCore x hx) (Usize.ofNatCore n hn) squaring.square)).map
+        fun y => Value.word y.val
+    else none
+  else none
+
+theorem generator : Faithful (powers (α := α)) := by
+  intro params index v free returned
+  dsimp only [powers] at returned
+  split at returned
+  · split at returned
+    · obtain ⟨y,eq,rfl⟩ := Running.mapped returned
+      exact squaring.generator (U64.ofNatCore_val_eq _).symm
+        (Usize.ofNatCore_val_eq _).symm eq
+    · cases returned
+  · cases returned
+/-- The unit return and the complete three-argument prepared ABI.
+The last component of a call is bookkeeping for internal routines. -/
+def entry (r : Ready) (s : Surface) (stmt : Public s) (obj : Typed.Object s) : C α :=
+  ⟨fun
+    | 0 => Assembly.value r
+    | 1 => RustKernels.argument s stmt
+    | 2 => (Typed.encoder s).emit obj
+    | _ => .fields [],
+    .fields [],.mapper⟩
+
+/-- A finite evaluation of the projected Rust code. Erased data, nested
+call outcomes and the amount of unfolding may vary between executions.
+The scalar, transcript and hash operations are checked in their frames. -/
+structure Data (A S : Type) where
+  input : Inputs (Item A) (State S)
+  depth : Nat
+
+def execute (d : Data α S) (wrapper : Bool) (next : Driver S) (v : InputBundle)
+    (keys : Keys) (w : World) (init : S) (s : Surface) (stmt : Public s) (obj : Typed.Object s) :
+    Option (Ready × State S) := do
+  let r ← Running.prepare α v keys w
+  let start ← initState w r init
+  let last ← HayateRustEntrypoint.run powers Operators.apply (Literals.load .mapper)
+    (Running.rule next (fields r.setup) w (identifier r)) d.input d.depth
+    (HayateRustPrepared.entry s wrapper) (entry r s stmt obj) start
+  match next (fields r.setup) last.loc with
+  | some _ => none
+  | none => return (r,last)
+variable {d : Data α S} {wrapper : Bool} {next : Driver S} {v₀ : InputBundle}
+    {keys : Keys} {init : S} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+    {r₀ : Ready}
+
+theorem evaluated
+    (okRun : execute d wrapper next v₀ keys w init s stmt obj = some (r₀,last)) :
+    Running.Accepted α wrapper next v₀ keys w init s stmt obj r₀ last := by
+  obtain ⟨r,prep,okRun⟩ := Option.bind_eq_some_iff.mp okRun
+  obtain ⟨first,initialized,okRun⟩ := Option.bind_eq_some_iff.mp okRun
+  obtain ⟨y,invoked,okRun⟩ := Option.bind_eq_some_iff.mp okRun
+  split at okRun
+  · cases okRun
+  · rename_i done
+    cases okRun
+    exact ⟨prep,⟨_,entry r₀ s stmt obj,initialized,rfl,rfl,rfl,
+      HayateRustEntrypoint.returned generator invoked⟩,done⟩
+end ProjectedRun
+
+#print axioms ProjectedRun.generator
+#print axioms ProjectedRun.evaluated
+end
+end RustMachine

@@ -1,0 +1,279 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+variable {pub : PreparedKey} {pk : Key}
+variable {inv : Invoked ctx (parentWire allHeaders codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+open HayateStatementWords (accumulator mask)
+open HayateRustAssembly (normalizedId)
+variable {q : MainRootsAt s stmt} {u : KeyRootsAt s stmt}
+set_option maxHeartbeats 3500000
+open HayateRustStation (mainNow keyNow rotation_plan key_plan)
+open HayateRustOuter (reading)
+open HayateRustInstanceRead (ContextAt)
+open HayateStatementReader (trailer trailing)
+open HayateParentBytes (firstBorrow lastBorrow)
+open HayatePublicClaim (normal)
+variable {ground : Grounded inv pk} {ds' : List Input} {tapes : List HayateProfiles.Tape}
+    {label : String} {m' : Nat}
+open HayateDigestLog (logged matrixInput)
+open HayateParameterBytes (parameters)
+open HayateParameterLog (innerInput liftedInput)
+open HayateLoggedReader (rotationLog switchingLog mainOrder keyOrder)
+open HayateRustContext (MainPages KeyPages)
+open HayateRustOrderRead (ChecksAt)
+open HayateRustOuter (instanceAt)
+open HayateStatementReader (rotation switching)
+open HayateNativeReader (header)
+set_option maxHeartbeats 2400000
+theorem Transcribed.main_pages (t : Transcribed h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (range : InRange s stmt)
+    (place : Placement inv.rotation) (ready : ReadyAt inv.rotation)
+    (images : HeadersAt inv pub) (inputs : ProfileLog cache prof pub)
+    (same : PairHashes h pair pub)
+    (incl : Includes extra authFx) (detail : Detailed extra inv.rotation)
+    (record : Framed h pair f₁ f₂ l₁ l₂ pub ground q u)
+    (len : f₁.length = early true (gateCount s stmt))
+    (plan : MainLayout pair.rotation (ground.primary pub q) q.delayed pair.left)
+    (link : LeftLink h pair)
+    (checks : PageChecks w cache (branch s.kind) (gateCount s stmt) pair.leftContext true
+      pair.rotation f₁ h.jobs.left l₁ pair.first) :
+    MainPages cache w (stackPower (gateCount s stmt))
+      (table_limit (branch s.kind) h.joint.small) h.joint.small
+      (HayateStatementReader.rotation (branch s.kind) (gateCount s stmt) h.joint.small pk)
+      pair.rotation pair.leftContext (normal (branch s.kind) ground.claim) pair.left pair.right
+      f₁ h.jobs.left l₁ pair.first := by
+  intro i pg atPage
+  obtain ⟨ds,answer,available⟩ := record.rotation range len atPage (checks.context _ _ atPage)
+  let msg := mainNow pair.rotation (ground.primary pub q) ds pg
+  have matrix : msg.matrix = pub.1.rotation := rfl
+  have late : f₁.length ≤ i → ds = q.delayed := fun le => available (fun a => le.not_gt a.1)
+  have recognized : f₁.length + h.jobs.left.length + l₁.length ≤ i →
+      HayateGeometryPlans.rotation (branch s.kind) (gateCount s stmt) h.joint.small msg.header =
+        reading pair.rotation true pg ∧ msg.matrix = pair.leftContext := by
+    intro reached
+    refine ⟨?_,matrix.trans same.main.symm⟩
+    dsimp only [msg]
+    rw [late (by omega)]
+    exact rotation_plan plan.geometry plan.cap plan.listed _
+  have checked := checks.read _ _ atPage _ _ recognized
+  refine ⟨msg,answer,t.main_log start range place ready atPage images inputs same ds ground,
+    ⟨checked.1,checked.2.1,checked.2.2.1⟩,checked.2.2.2 rfl,?_,?_,recognized⟩
+  · refine t.main.main_matches h.jobs.rotation h.joint.rotation start place ready incl detail
+      atPage range.direct h.joint.small msg (matrix.trans images.roles.rotation.symm) ?_
+    intro le
+    dsimp only [msg]
+    rw [late le]
+    exact plan.listed.trans link.listed
+  exact plan.stamped (z := pg) _ _ available
+theorem Transcribed.key_pages (t : Transcribed h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (range : InRange s stmt)
+    (place : Placement inv.switching) (ready : ReadyAt inv.switching)
+    (images : HeadersAt inv pub) (inputs : ProfileLog cache prof pub)
+    (same : PairHashes h pair pub)
+    (incl : Includes extra authFx) (detail : Detailed extra inv.switching)
+    (record : Framed h pair f₁ f₂ l₁ l₂ pub ground q u)
+    (len : f₂.length = early false (gateCount s stmt))
+    (plan : KeyLayout (branch s.kind) pair.switching (ground.secondary pub u) u.delayed pair.right)
+    (link : RightLink h pair)
+    (checks : PageChecks w cache (branch s.kind) (gateCount s stmt) pair.rightContext false
+      pair.switching f₂ h.jobs.right l₂ pair.second) :
+    KeyPages cache w (branch s.kind) (stackPower (gateCount s stmt))
+      (table_limit (branch s.kind) h.joint.small) h.joint.small
+      (HayateStatementReader.switching (branch s.kind) (gateCount s stmt) h.joint.small pk)
+      pair.switching pair.rightContext (normal (branch s.kind) ground.claim) pair.left pair.right
+      f₂ h.jobs.right l₂ pair.second := by
+  intro i pg atPage
+  obtain ⟨ds,answer,available⟩ := record.switching range len atPage (checks.context _ _ atPage)
+  let msg := keyNow pair.switching (ground.secondary pub u) ds pg
+  have matrix : msg.matrix = pub.1.switching := rfl
+  have late : f₂.length ≤ i → ds = u.delayed := fun le => available (fun a => le.not_gt a.1)
+  have recognized : f₂.length + h.jobs.right.length + l₂.length ≤ i →
+      HayateGeometryPlans.switching (gateCount s stmt) h.joint.small msg.header =
+        reading pair.switching false pg ∧ msg.matrix = pair.rightContext := by
+    intro reached
+    refine ⟨?_,matrix.trans same.key.symm⟩
+    dsimp only [msg]
+    rw [late (by omega)]
+    exact key_plan plan.geometry plan.cap plan.listed _
+  have checked := checks.read _ _ atPage _ _ recognized
+  refine ⟨msg,answer,t.key_log start range place ready atPage images inputs same ds ground,
+    ⟨checked.1,checked.2.1,checked.2.2.1⟩,?_,?_,recognized⟩
+  · refine t.key.key_matches h.jobs.switching h.joint.switching start place ready incl detail
+      atPage range.direct h.joint.small msg (matrix.trans images.roles.switching.symm) ?_
+    intro le
+    dsimp only [msg]
+    rw [late le]
+    exact plan.listed.trans link.listed
+  exact plan.stamped (z := pg) _ _ available
+theorem rotation_rows {v : Version} {k : Nat}
+    {plan : HayateReadRows.Plan (HayateLocations.count v k)} (g : HayateGeometry.Rotation v k plan) :
+    List.ofFn plan.layout.rows =
+      List.ofFn (fun i : Fin (HayateGeometry.tables v k) => HayateGeometry.height v k i.val) := by
+  rcases plan with ⟨n,l,_,_⟩
+  obtain ⟨_,rfl,rows⟩ := g
+  exact congrArg List.ofFn (funext rows)
+
+def ProfilePages (h : FullSchedule inv prof cache extra) (pair : SourcesPair h.joint)
+    (f₁ l₁ : List Input) (pub : PreparedKey) :=
+  ∀ i z, At cache (firstPages h pair f₁ l₁) i z →
+    HayateProfileHeader.header prof pub.1.profile <+: parent z
+
+theorem Transcribed.public_pages (t : Transcribed h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (range : InRange s stmt)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs)
+    (images : HeadersAt inv pub) (inputs : ProfileLog cache prof pub)
+    (same : PairHashes h pair pub) (header : ProfilePages h pair f₁ l₁ pub)
+    (incl : Includes extra (materialFx ctx)) (run : CompleteRun extra inv)
+    (ground : Grounded inv pk) (spell : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    {mainPast keyPast mainSaved keySaved}
+    (matchesPair : pair.Matches h.joint.rotation.region h.joint.switching.region
+      mainPast keyPast mainSaved keySaved) :
+    PublicPages h pair f₁ f₂ l₁ l₂ pk pub ground.claim := by
+  obtain ⟨l,r⟩ := h.resolved pair range matchesPair
+  obtain ⟨⟨q,main⟩,⟨u,key⟩⟩ := images.filed h incl run range
+  have record := t.framed start range ground spell incl run profile images main key
+  have a : MainData q (ground.primary pub q) := ⟨rfl,rfl,rfl⟩
+  have b : KeyData u (ground.secondary pub u) := ⟨rfl,rfl⟩
+  obtain ⟨left,rot⟩ := a.layout range main l
+  obtain ⟨right,sw⟩ := b.layout range key r
+  have checks := t.ordered spell incl.prefix run start range free log matchesPair
+  obtain ⟨ma,ke⟩ := t.checked checks start free log
+  obtain ⟨pl,pr,_⟩ := h.joint.placement start free log
+  obtain ⟨rl,rr⟩ := h.joint.ready start free log
+  obtain ⟨e₁,e₂⟩ := spell.early_lengths
+  have auth := incl.assembly
+  refine ⟨t.main_pages start range pl rl images inputs same auth run.rotation record e₁ left l ma,
+    t.key_pages start range pr rr images inputs same auth run.switching record e₂ right r ke,
+    ⟨⟨l.entries.trans (rotation_rows pair.rotationGeometry),l.context.trans same.lifted,
+      r.context.trans same.plain,rot,sw⟩,same.inner,?_⟩⟩
+  intro i z atPage
+  exact ⟨_,record.main (.inl atPage),header _ _ atPage,rfl,rfl,rfl⟩
+
+#print axioms Transcribed.main_pages
+#print axioms Transcribed.key_pages
+#print axioms rotation_rows
+#print axioms Transcribed.public_pages
+end
+end RustMachine

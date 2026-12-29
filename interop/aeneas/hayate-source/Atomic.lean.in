@@ -1,0 +1,208 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw baseValue Collision)
+open HayateRustPrime (firstTag roundTag watched line matrix)
+open HayateRustAccess (page)
+open HayateCallList (effective Logged)
+open HayateCoins (vector)
+open HayateHadamard (shape)
+open HayateProfiles (Tape)
+open HayateRustMessages (Note)
+open curves (Row MatrixPair Geometry)
+open HayatePackedMessages (lanes)
+open HayateAtomic (F)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {d : ℕ} {k : Usize} {h j : Slice U8} {ds e o : Vec Raw}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw}
+    {q : MatrixPair Raw} {rep : curves.Report} {eq : Vec Raw}
+
+def CalledPrime (ts us : List Token) (name : String) (n : ℕ) (ds : Vec Raw) :=
+  ∃ xs, ts = primeTokens (utf8 name) n xs ++ us ∧ ds.val = xs.map HayateRustPrime.gold
+
+theorem got (label : data h = utf8 name) (size : k.val = n)
+    (draw : packedFeedback.get_vec_challenge ts h k = ok (ds,us)) :
+    CalledPrime ts us name n ds := by
+  obtain ⟨xs,eq,data⟩ := got_primes draw
+  exact ⟨xs,by rwa [← size,← label],data⟩
+
+theorem CalledPrime.spent (h : CalledPrime ts us name n ds) : Consumes ts us :=
+  ⟨_,h.choose_spec.1⟩
+
+theorem CalledPrime.account (h : CalledPrime ts us name n ds)
+    (run : During p w x y ts us)
+    (ne : utf8 name ≠ HayateFlow.identity) (fit : n ≤ 548) :
+    ∃ a, Reported p w x y [HayateDrawPlan.base name n] [none] [a] ∧
+      ∀ {app : Slice U8} {id : Block} {init : S} {first last : State S},
+        Start w app id init first → Steps p w first x → Steps p w y last →
+        Covered w last.inputs →
+        ds.val.map baseValue = List.ofFn (HayateCoins.vector n (page w a)) := by
+  obtain ⟨xs,spent,eq⟩ := h
+  obtain ⟨t,read⟩ := run.prime spent ne
+  refine ⟨_,read.reported false,?_⟩
+  intro app id init first last start before after safe
+  rw [eq]
+  exact read.actual start before after safe fit
+
+theorem During.beforePost (h : During p w x y ts vs) (head : ts = .append addr out :: us)
+    (tail : Consumes us vs) :
+    ∃ z, Posted p w x z addr out ∧ During p w z y us vs := by
+  obtain ⟨z,s,t⟩ := h.partition ⟨[_],head⟩ tail
+  exact ⟨z,s.post head,t⟩
+
+theorem Consumes.prepend (h : Consumes us vs) (head : ts = .append addr out :: us) :
+    Consumes ts vs := Consumes.join ⟨[_],head⟩ h
+
+abbrev zeroShape := "packed zerocheck v1"
+abbrev roundShape := "packed sumcheck v1"
+abbrev claimShape := "packed claimed sum"
+abbrev eqCoins := "packed zero atomic equality v4"
+abbrev mixCoins := "packed zero atomic first coins v4"
+
+theorem other_zero (l : String) (watch : watched l) :
+    utf8 zeroShape ≠ utf8 l ∧ utf8 roundShape ≠ utf8 l ∧ utf8 claimShape ≠ utf8 l := by
+  rcases watch with rfl | rfl <;> decide +kernel
+
+theorem columns_first {a : curves.Words2 8 31} {rs : curves.Messages}
+    (data : curves.Lines rs a) :
+    curves.Columns rs (lanes a) := by
+  unfold curves.Columns
+  rw [show rs.val.map curves.col =
+      (rs.val.map (fun r => r.val)).map (List.map baseValue) from
+    by rw [List.map_map]; rfl]
+  rw [data,List.map_ofFn]
+  congr 1
+def AtomicReport (p : S → Op S) (w : World) (x y : State S)
+    (d n : ℕ) (limit : n ≤ 68) (proof : curves.ZeroProof Raw)
+    (q : MatrixPair Raw) (rep : curves.Report) (eq : Vec Raw) :=
+  ∃ (packet : HayateRustPrime.Packet n) (ls : List Input),
+    curves.Lines (Vec.deref proof.first) packet.head ∧
+    curves.Lines (Vec.deref proof.rest.rounds) packet.tail ∧
+    Reported p w x y (HayateDrawPlan.packed n) packet.notes ls ∧
+    ∀ {app : Slice U8} {id : Block} {init : S} {first last : State S},
+      Start w app id init first → Steps p w first x → Steps p w y last →
+      Covered w last.inputs →
+      curves.Accepted (shape d) (packet.proof d limit) (ls.map (page w))
+        (q :: rep.query.val) rep.expected eq
+
+theorem atomic_report (geo : Geometry sh n d) (pos : 0 < d) (limit : n ≤ 68)
+    (accepted : curves.verify_zero curves.gold packedFeedback ts sh proof =
+      ok (.Ok (q,rep,eq),us))
+    (run : During p w x y ts us) :
+    AtomicReport p w x y d n limit proof q rep eq := by
+  obtain ⟨degree,t₁,t₂,t₃,points,mix,claim,red,initial,checked,sampled,
+    reduced,er,verify,publicEq⟩ := curves.zero_path accepted
+  obtain ⟨degreeEq,l₁,tag₁,post₁⟩ := curves.zero_header initial
+  obtain ⟨firstRows,hfirst,boundary⟩ := curves.first_check geo.width
+    (curves.first_degree geo pos degreeEq) checked
+  obtain ⟨_,_,pointWords,tag₂,len₂,demand₂,pointsEq⟩ := curves.sampled_points geo sampled
+  obtain ⟨l₃,t₄,coin,tag₃,post₃,firstChallenge,firstPair,firstVal⟩ :=
+    curves.reduced_first reduced
+  obtain ⟨_,_,mixWords,tag₄,len₄,demand₄,mixEq⟩ :=
+    curves.first_coins geo.width firstChallenge
+  have redSpec := curves.reduction geo er
+  obtain ⟨t₆,⟨rounds,hrounds⟩,bind,turns⟩ := curves.packed_run redSpec pos verify
+  obtain ⟨l₅,l₆,t₅,tag₅,tag₆,post₅,post₆⟩ := curves.packed_header bind
+  have post₁ := consumed (addr := data l₁) (out := shapeBytes sh) post₁
+  have post₃ := consumed (addr := data l₃) (out := matrix
+    ((Vec.deref proof.first).val.map (fun v : Vec Raw => v.val))) post₃
+  have post₅ := consumed (addr := data l₅) (out := shapeBytes red) post₅
+  have post₆ := consumed (addr := data l₆) (out := line (Vec.deref claim).val) post₆
+  rw [tag₁] at post₁
+  rw [tag₃,hfirst,HayateRustPrime.matrix_bytes] at post₃
+  rw [tag₅] at post₅
+  rw [tag₆] at post₆
+  have ask₂ := got tag₂ len₂ demand₂
+  have ask₄ := got tag₄ len₄ demand₄
+  have rest := play_prefix turns
+  have paid := (rest.prepend post₆).prepend post₅
+  have part := ask₄.spent.join paid
+  obtain ⟨x₁,one,run⟩ := run.beforePost post₁ (ask₂.spent.join (part.prepend post₃))
+  obtain ⟨x₂,two,run⟩ := run.partition ask₂.spent (part.prepend post₃)
+  obtain ⟨x₃,three,run⟩ := run.beforePost post₃ part
+  obtain ⟨x₄,four,run⟩ := run.partition ask₄.spent paid
+  obtain ⟨x₅,five,run⟩ := run.beforePost post₅ (rest.prepend post₆)
+  obtain ⟨x₆,six,run⟩ := run.beforePost post₆ rest
+  obtain ⟨a,firstRead,firstTape⟩ := ask₂.account two (by decide +kernel) (by omega)
+  obtain ⟨b,secondRead,secondTape⟩ := ask₄.account four (by decide +kernel) (by decide)
+  obtain ⟨ls,details,tail⟩ := played redSpec.width hrounds turns run
+  have left := one.ignored (fun l h => (other_zero l h).1)
+  have right := (five.ignored (fun l h => (other_zero l h).2.1)).join
+    (six.ignored (fun l h => (other_zero l h).2.2))
+  let packet : HayateRustPrime.Packet n := ⟨firstRows,rounds⟩
+  refine ⟨packet,a::b::ls,hfirst,hrounds,left.join (firstRead.join
+    ((secondRead.prepend three).join (right.join details))),?_⟩
+  intro app id init first last start before after safe
+  have pre := before.trans one.progress
+  have mid := (pre.trans two.1).trans three.progress
+  have fin := right.bill.progress.trans run.1
+  have c₂ := pointsEq (HayateCoins.vector (8*n) (page w a)) (firstTape start pre
+    ((three.progress.trans (four.1.trans fin)).trans after) safe)
+  obtain ⟨mixing,atRow⟩ := mixEq (HayateCoins.vector 72 (page w b))
+    (secondTape start mid (fin.trans after) safe)
+  have c₄ := curves.mixed_values (s := shape d) geo.width (columns_first hfirst)
+    mixing atRow firstVal
+  refine curves.accepted (pt := page w a) (mix := page w b) (ts := ls.map (page w))
+    geo.width ?_ c₂ (curves.pair atRow firstPair) mixing
+    (tail start ((mid.trans four.1).trans right.bill.progress) after safe d _ c₄) publicEq
+  exact (NativePackedZeroFirst.checkFirst_iff _ _).mpr boundary
+
+#print axioms got
+#print axioms CalledPrime.spent
+#print axioms CalledPrime.account
+#print axioms During.beforePost
+#print axioms Consumes.prepend
+#print axioms other_zero
+#print axioms columns_first
+#print axioms atomic_report
+end
+end RustMachine

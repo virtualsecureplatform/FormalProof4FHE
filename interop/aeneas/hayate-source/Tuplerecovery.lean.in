@@ -1,0 +1,184 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+namespace Packets
+open Borrowed (internals buffer)
+open HayateRustMir (SiteRef)
+open HayateRustReturnValues (target)
+open HayateRustCells (Bank)
+open ProjectedRun (powers)
+variable {T : Type} {ref : SiteRef} {bs : List Input} {l : U8} {j : U32} {d e : Digest}
+    {arg : V α} {free : C α} {bank : Bank (Item α)}
+open WhirMultiProof (Raw)
+open TranscriptFrame (littleEndian)
+open HayateRustMarshal (store)
+variable {r idx : Usize} {values : Slice Raw} {ctx : Digest} {k : Nat} {bytes : Input}
+def plainGroup := utf8 "HasteBoots WHIR group bound root v1"
+def liftGroup := utf8 "HasteBoots LiftWHIR group bound root v2"
+def liftSingle := utf8 "HasteBoots LiftWHIR bound root v2"
+
+def fieldsOf : V α → List (V α)
+  | .fields xs => xs
+  | _ => []
+
+def joined (x : V α) : V α := .fields ((fieldsOf x).flatMap fieldsOf)
+
+theorem flattened (xs : List (List Raw)) :
+    joined (nestedRows (α := α) xs) = residues xs.flatten := by
+  induction xs with
+  | nil => rfl
+  | cons vs xs ih =>
+    simp only [joined,nestedRows,residues,words,fieldsOf,List.map_cons,List.flatMap_cons,
+      List.flatten_cons,List.map_append,Value.fields.injEq] at ih ⊢
+    rw [ih]
+
+/-- The erased tuple at each serializer call. The Rust Fn adapter
+takes a one-element tuple of arguments in its second operand. -/
+def tuple (i : Nat) (a : C α) (l : Nat) : V α :=
+  if i = helper83.id then
+    .fields [octets (utf8 "LWH1"),a.arg 0,a.arg 1,a.arg 2]
+  else if i = tableBlock.id then
+    .fields [octets (utf8 "WHG1"),a.arg 1,a.arg 2,a.arg 4]
+  else if i = helper104.id then
+    .fields [octets (utf8 "WHG1"),a.arg 0,a.arg 1,joined (a.arg 2)]
+  else if i = helper111.id then
+    .fields [octets (utf8 "WHB1"),a.arg 0,.word ((a.arg 1).num % 2^32),a.arg 2,a.arg 3]
+  else if i = helper92.id then
+    .fields [octets plainGroup,a.arg 0,a.arg 1,a.arg 2,a.arg 3]
+  else if l = 1 then .fields [.fields [octets liftSingle,a.arg 0,a.arg 1]]
+  else .fields [.fields [octets liftGroup,a.arg 0,a.arg 1,a.arg 2,a.arg 3]]
+theorem typed_base (ctx : Digest) (r idx : Usize) (vs : Slice Raw)
+    (h₀ : a.arg 0 = dig ctx) (h₁ : a.arg 1 = .word r.val)
+    (h₂ : a.arg 2 = .word idx.val) (h₃ : a.arg 3 = residues vs.val) :
+    tuple helper111.id a 1 = baseValue (baseInput ctx r idx vs) := by
+  change Value.fields [_,a.arg 0,.word ((a.arg 1).num % 2^32),a.arg 2,a.arg 3] = _
+  rw [h₀,h₁,h₂,h₃,baseValue,baseInput]
+  rw [stream.cast64,UScalar.cast_val_eq]
+  rfl
+
+theorem typed_lift (ctx : Digest) (idx : Usize) (vs : Slice Raw)
+    (h₀ : a.arg 0 = dig ctx) (h₁ : a.arg 1 = .word idx.val) (h₂ : a.arg 2 = residues vs.val) :
+    tuple helper83.id a 1 = columnValue (columnInput true ctx idx vs) := by
+  change Value.fields [_,a.arg 0,a.arg 1,a.arg 2] = _
+  rw [h₀,h₁,h₂,columnValue,columnInput]
+  simp only [stream.cast64]
+  rfl
+
+theorem typed_column (ctx : Digest) (idx : Usize) (vs : Slice Raw)
+    (h₁ : a.arg 1 = dig ctx) (h₂ : a.arg 2 = .word idx.val) (h₄ : a.arg 4 = residues vs.val) :
+    tuple tableBlock.id a 3 = columnValue (columnInput false ctx idx vs) := by
+  change Value.fields [_,a.arg 1,a.arg 2,a.arg 4] = _
+  rw [h₁,h₂,h₄,columnValue,columnInput]
+  simp only [stream.cast64]
+  rfl
+theorem typed_flat (ctx : Digest) (idx : Usize) (vs : Slice Raw)
+    (blocks : List (List Raw)) (h₀ : a.arg 0 = dig ctx) (h₁ : a.arg 1 = .word idx.val)
+    (h₂ : a.arg 2 = nestedRows blocks) (flat : blocks.flatten = vs.val) :
+    tuple helper104.id a 2 = columnValue (columnInput false ctx idx vs) := by
+  change Value.fields [_,a.arg 0,a.arg 1,joined (a.arg 2)] = _
+  rw [h₀,h₁,h₂,flattened,flat,columnValue,columnInput]
+  simp only [stream.cast64]
+  rfl
+
+/-- Check the field order and exact tag against the extracted callers,
+for arbitrary choices of the two digest callbacks. -/
+theorem plain_call {H : Type} (f : binding.Hash H Digest) (ctx tree : Digest) (i n : U32)
+    (h₀ : a.arg 0 = dig ctx) (h₁ : a.arg 1 = dig tree)
+    (h₂ : a.arg 2 = .word i.val) (h₃ : a.arg 3 = .word n.val)
+    (multi : ¬ (n = 1#u32 ∧ i = 0#u32)) :
+    ∃ z, tuple helper92.id a 1 = groupValue z ∧
+      binding.compute_plain_bound_root_for f ctx tree i n = f.group z := by
+  change ∃ z, Value.fields [octets plainGroup,a.arg 0,a.arg 1,a.arg 2,a.arg 3] = groupValue z ∧ _
+  rw [h₀,h₁,h₂,h₃]
+  simp only [binding.compute_plain_bound_root_for,core.array.Array.as_slice]
+  split
+  · split
+    · exact (multi ⟨by assumption,by assumption⟩).elim
+    exact ⟨_,rfl,rfl⟩
+  exact ⟨_,rfl,rfl⟩
+theorem lift_root_call {H : Type} (f : binding.Hash H Digest) (ctx tree : Digest) (i n : U32)
+    (h₀ : a.arg 0 = dig ctx) (h₁ : a.arg 1 = dig tree)
+    (h₂ : a.arg 2 = .word i.val) (h₃ : a.arg 3 = .word n.val) :
+    if n = 1#u32 ∧ i = 0#u32 then
+      ∃ z, tuple helper105.id a 1 = .fields [singleValue z] ∧
+        binding.compute_lift_bound_root_for f ctx tree i n = f.single z
+    else
+      ∃ z, tuple helper105.id a 2 = .fields [groupValue z] ∧
+        binding.compute_lift_bound_root_for f ctx tree i n = f.group z := by
+  have one : tuple helper105.id a 1 =
+      .fields [.fields [octets liftSingle,dig ctx,dig tree]] := by
+    rw [← h₀,← h₁];rfl
+  have many : tuple helper105.id a 2 =
+      .fields [.fields [octets liftGroup,dig ctx,dig tree,.word i.val,.word n.val]] := by
+    rw [← h₀,← h₁,← h₂,← h₃];rfl
+  rw [one,many]
+  simp only [binding.compute_lift_bound_root_for,binding.bind_lift_root,core.array.Array.as_slice]
+  by_cases sn : n = 1#u32
+  · by_cases si : i = 0#u32
+    · simp only [sn,si,and_self,ite_true]
+      exact ⟨_,rfl,rfl⟩
+    simp only [sn,si,and_false,ite_true,ite_false]
+    exact ⟨_,rfl,rfl⟩
+  simp only [sn,false_and,ite_false]
+  exact ⟨_,rfl,rfl⟩
+end Packets
+end Runtime
+
+#print axioms Runtime.Packets.flattened
+#print axioms Runtime.Packets.typed_base
+#print axioms Runtime.Packets.typed_lift
+#print axioms Runtime.Packets.typed_column
+#print axioms Runtime.Packets.typed_flat
+#print axioms Runtime.Packets.plain_call
+#print axioms Runtime.Packets.lift_root_call
+end
+end RustMachine

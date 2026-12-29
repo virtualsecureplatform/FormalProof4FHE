@@ -1,0 +1,58 @@
+open FormalProof4FHE.HasteBoots
+
+set_option maxRecDepth 20000
+
+private theorem sub (x y z : Aeneas.Std.Usize) (le : y.val ≤ x.val)
+    (val : z.val = x.val - y.val) : x - y = Aeneas.Std.Result.ok z := by
+  obtain ⟨a,eq,h,_⟩ := WP.spec_imp_exists (UScalar.sub_spec le)
+  have same := UScalar.val_eq_imp a z (h.trans val.symm)
+  rw [eq,same]
+
+private theorem add (x y z : Aeneas.Std.Usize) (val : z.val = x.val + y.val) :
+    x + y = Aeneas.Std.Result.ok z := by
+  have fits : x.val + y.val ≤ UScalar.max .Usize := by
+    rw [← val]
+    scalar_tac
+  obtain ⟨a,eq,h⟩ := WP.spec_imp_exists (UScalar.add_spec fits)
+  rw [eq,UScalar.val_eq_imp a z (h.trans val.symm)]
+
+private theorem mul (x y z : Aeneas.Std.Usize) (val : z.val = x.val * y.val) :
+    x * y = Aeneas.Std.Result.ok z := by
+  have fits : x.val * y.val ≤ UScalar.max .Usize := by
+    rw [← val]
+    scalar_tac
+  obtain ⟨a,eq,h⟩ := WP.spec_imp_exists (UScalar.mul_spec fits)
+  rw [eq,UScalar.val_eq_imp a z (h.trans val.symm)]
+
+theorem hayate_offsets.six :
+    hayate_offsets.borrow_offsets 6#usize = Aeneas.Std.Result.ok (some (19#usize,17#usize)) := by
+  have tag : (6#usize : Aeneas.Std.Usize).val = 6 := by simp
+  unfold hayate_offsets.borrow_offsets
+  simp only [tag, sub 21#usize 3#usize 18#usize (by simp) (by simp), bind_tc_ok,
+    add 18#usize 1#usize 19#usize (by simp),
+    sub 11#usize 3#usize 8#usize (by simp) (by simp),
+    mul 2#usize 8#usize 16#usize (by simp),
+    add 16#usize 1#usize 17#usize (by simp)]
+
+theorem hayate_offsets.four :
+    hayate_offsets.borrow_offsets 4#usize = Aeneas.Std.Result.ok (some (20#usize,19#usize)) := by
+  have tag : (4#usize : Aeneas.Std.Usize).val = 4 := by simp
+  unfold hayate_offsets.borrow_offsets
+  simp only [tag, sub 21#usize 2#usize 19#usize (by simp) (by simp), bind_tc_ok,
+    add 19#usize 1#usize 20#usize (by simp),
+    sub 11#usize 2#usize 9#usize (by simp) (by simp),
+    mul 2#usize 9#usize 18#usize (by simp),
+    add 18#usize 1#usize 19#usize (by simp)]
+
+theorem hayate_offsets.matches (profile : Protocol16VirtualAndQromSecurity.Protocol16BlowupProfile) :
+    (match hayate_offsets.borrow_offsets 6#usize with
+      | .ok (some (a,b)) => some (a.val,b.val)
+      | _ => none) =
+      some (HayateFixtureOrder.rotation profile,HayateFixtureOrder.switching profile) := by
+  rw [hayate_offsets.six,(HayateFixtureOrder.offsets profile).1,(HayateFixtureOrder.offsets profile).2]
+  rcases System.Platform.numBits_eq with width | width <;>
+    norm_num [UScalar.val, UScalar.ofNatCore,width]
+
+#print axioms hayate_offsets.six
+#print axioms hayate_offsets.four
+#print axioms hayate_offsets.matches

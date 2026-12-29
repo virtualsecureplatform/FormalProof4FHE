@@ -1,0 +1,222 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+open HayateParentBytes (direct Primary Secondary)
+open HayateParentRoots (block switchBlock)
+open HayateRustStation (MainLayout KeyLayout)
+open HayateRootEvidence (mainOffset keyOffset section_eq)
+open HayateSetupBytes (roots mainContexts keyContexts)
+open NativeByteCodec (digest)
+open NativePrefixCodec (fixed)
+open WhirMultiProof (Raw)
+open wiring (Goldilocks)
+open wiring.Concrete (raw cipher operands)
+open RustPack (residue)
+open HayateStatementWords (Gate Key)
+variable {T : Type} {gate : Gate (branch k)}
+set_option maxHeartbeats 1800000
+abbrev PreparedKey := HayatePreprocess.Setup
+variable {pub : PreparedKey} {pk : Key}
+def switchValue (s : HayateSetupBytes.Switching) : V α :=
+  .fields [.fields [.word 1024,.word 728,.word 5,.word 1],dig s.1,rootWords s.2]
+
+def innerValue (s : HayateSetupBytes.Setup) : V α :=
+  .fields [.fields [.word 1024,.word 728,.word 8,.word 5,.word 1,.word 1],
+    .fields [rootWords s.1,dig s.2.1,.word 1024,.word 728,.word 8],switchValue s.2.2,
+    .variant 0 []]
+
+def setupValue (u : PreparedKey) : V α :=
+  .fields [.fields [dig u.1.profile],shakeSuite,innerValue (u.1.setup u.2)]
+
+def mainStamp (u : PreparedKey) : Roots 17 :=
+  mainContexts (u.1.setup u.2) u.1.rotationHelper u.1.switchingHelper
+
+def switchStamp (u : PreparedKey) : Roots 6 :=
+  keyContexts (u.1.setup u.2).2.2 u.1.switchingHelper
+
+def slotDigest (ctx : Contexts α) (bundle : Bundle α) (i : Nat) (d : Digest) :=
+  ∀ v, bundle.roles.val[i]? = some v → ctx false v = d
+
+structure PublicImages (ctx : Contexts α) (bundle : Bundle α) (u : PreparedKey) : Prop where
+  main : slotDigest ctx bundle 0 u.1.rotation
+  helper : slotDigest ctx bundle 1 u.1.rotationHelper
+  key : slotDigest ctx bundle 2 u.1.switching
+  keyHelper : slotDigest ctx bundle 3 u.1.switchingHelper
+
+structure RoleImages (ctx : Contexts α) (main key : C α) (u : PreparedKey) : Prop where
+  rotation : roleMatrix ctx true main = u.1.rotation
+  switching : roleMatrix ctx false key = u.1.switching
+  rotationHelper : roleHelper ctx true main = u.1.rotationHelper
+  switchingHelper : roleHelper ctx false key = u.1.switchingHelper
+  main : (mainParams (main.arg 0)).map (ctx false) = List.ofFn (mainStamp u)
+  keyList : (switchParams (key.arg 1)).map (ctx false) = List.ofFn (switchStamp u)
+theorem PublicImages.roles {main key : C α}
+    (u : PublicImages ctx bundle pub) {pp : profile.Parameters (V α)}
+    (params : profile.Projected bundle pp) (m : main.arg 0 = parameterValue pp)
+    (k : key.arg 1 = (main.arg 0).get 8) : RoleImages ctx main key pub := by
+  have a := u.main _ params.main
+  have b := u.helper _ params.helper
+  have c := u.key _ params.key
+  have d := u.keyHelper _ params.keyHelper
+  obtain ⟨aa,ab,ac,ad,ae,af⟩ := params.rotation
+  obtain ⟨ca,cb,cc,cd⟩ := params.switching
+  have keyEq : key.arg 1 = stageValue pp.final_stage := by rw [k,m];rfl
+  constructor
+  · change ctx false ((main.arg 0).get 0) = _
+    rw [m];exact a
+  · change ctx false ((key.arg 1).get 0) = _
+    rw [keyEq];exact c
+  · change ctx false ((main.arg 0).get 5) = _
+    rw [m];exact b
+  · change ctx false ((key.arg 1).get 5) = _
+    rw [keyEq];exact d
+  · rw [m,parameterValue,stageValue,aa,ab,ac,ad,ae,af,ca,cb,cc,cd]
+    change [ctx false pp.coefficients,ctx false pp.coefficients,ctx false pp.coefficients,
+      ctx false pp.coefficients,ctx false pp.coefficients,ctx false pp.helper,
+      ctx false pp.coefficients,ctx false pp.coefficients,ctx false pp.coefficients,
+      ctx false pp.coefficients,ctx false pp.coefficients,ctx false pp.final_stage.coefficients,
+      ctx false pp.final_stage.coefficients,ctx false pp.final_stage.coefficients,
+      ctx false pp.final_stage.coefficients,ctx false pp.final_stage.coefficients,
+      ctx false pp.final_stage.helper] = _
+    rw [a,b,c,d]; rfl
+  rw [keyEq,stageValue,ca,cb,cc,cd]
+  change [ctx false pp.final_stage.coefficients,ctx false pp.final_stage.coefficients,
+    ctx false pp.final_stage.coefficients,ctx false pp.final_stage.coefficients,
+    ctx false pp.final_stage.coefficients,ctx false pp.final_stage.helper] = _
+  rw [c,d]; rfl
+variable {inv : Invoked ctx (parentWire (terminalEmit emit) codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 700000
+structure HeadersAt (inv : Invoked ctx (parentWire (terminalEmit emit) codec)
+    id p w first last cfg bundle globals s setup stmt obj) (pub : PreparedKey) : Prop where
+  roles : RoleImages ctx inv.mainCall inv.keyCall pub
+  main : inv.mainCall.arg 1 = innerValue (pub.1.setup pub.2)
+  key : inv.keyCall.arg 2 = switchValue (pub.1.setup pub.2).2.2
+  mainStampAt : inv.rotation.r (manifestIndex s.kind) =
+    arrayOf dig (List.ofFn (mainStamp pub))
+  switchAt : switchList ctx inv.keyCall = arrayOf dig (List.ofFn (switchStamp pub))
+  batchAt : singleGate s.kind = false →
+    inv.switching.r 16 = arrayOf dig (List.ofFn (switchStamp pub))
+
+theorem CompleteRun.headers (incl : Includes extra (materialFx ctx)) (run : CompleteRun extra inv)
+    (setupEq : setup = setupValue pub) (images : PublicImages ctx bundle pub) : HeadersAt inv pub := by
+  obtain ⟨pp,proj,eq⟩ := inv.externalInput.parameters
+  have roles := images.roles (main := inv.mainCall) proj eq inv.handoff.parameter
+  have same : inv.mainCall.arg 1 = innerValue (pub.1.setup pub.2) := by
+    rw [inv.externalInput.evidence.entry.setupArg,setupEq];rfl
+  refine ⟨roles,same,?_,?_,?_,?_⟩
+  · rw [inv.handoff.key,same];rfl
+  · rw [run.rotation.main_contexts incl,roles.main]
+  · rw [switchList,roles.keyList]
+  intro many
+  rw [run.switching.batch_contexts incl many,roles.keyList]
+
+#print axioms PublicImages.roles
+#print axioms CompleteRun.headers
+end
+end RustMachine

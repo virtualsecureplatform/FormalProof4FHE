@@ -1,0 +1,43 @@
+
+namespace profile
+
+variable {P : Type}
+
+theorem read {xs : Std.Array P 4#usize} {j : Usize} {x : P}
+    (h : xs.index_usize j = ok x) : xs.val[j.val]? = some x := by
+  unfold Std.Array.index_usize at h
+  change (match xs.val[j.val]? with | none => fail arrayOutOfBounds | some z => ok z) = ok x at h
+  split at h
+  · contradiction
+  next z eq => exact eq.trans (congrArg some (Result.ok.inj h))
+
+structure Projected (b : ProfileParameters P) (p : Parameters P) : Prop where
+  main : b.roles.val[0]? = some p.coefficients
+  helper : b.roles.val[1]? = some p.helper
+  key : b.roles.val[2]? = some p.final_stage.coefficients
+  keyHelper : b.roles.val[3]? = some p.final_stage.helper
+  rotation : p.evaluations = p.coefficients ∧ p.key = p.coefficients ∧
+    p.inputs = p.coefficients ∧ p.borrows = p.coefficients ∧ p.monomial = p.coefficients ∧
+    p.accumulators.val = List.replicate 4 p.coefficients
+  switching : p.final_stage.evaluations = p.final_stage.coefficients ∧
+    p.final_stage.key = p.final_stage.coefficients ∧ p.final_stage.input = p.final_stage.coefficients ∧
+    p.final_stage.borrows = p.final_stage.coefficients
+
+theorem project {b : ProfileParameters P} {p : Parameters P}
+    (h : classical.parameters b = ok p) : Projected b p := by
+  simp only [classical.parameters,ProfileParameters.impl.roles,bind_tc_ok] at h
+  obtain ⟨x,hx,h⟩ := advance h
+  obtain ⟨y,hy,h⟩ := advance h
+  obtain ⟨z,hz,h⟩ := advance h
+  obtain ⟨w,hw,h⟩ := advance h
+  cases h
+  refine ⟨?_,?_,?_,?_,⟨rfl,rfl,rfl,rfl,rfl,?_⟩,rfl,rfl,rfl,rfl⟩
+  · simpa using read hx
+  · simpa using read hy
+  · simpa using read hz
+  · simpa using read hw
+  · simp [Std.Array.repeat_val]
+
+#print axioms project
+
+end profile

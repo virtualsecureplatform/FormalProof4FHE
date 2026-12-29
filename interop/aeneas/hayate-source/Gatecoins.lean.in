@@ -1,0 +1,318 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+
+open HayateRustFrames (outer)
+open HayatePackedMessages (Offset)
+open HayateRustPrime (firstTag roundTag)
+open HayateReadProducts (afterMain)
+open HayateHistory (Page)
+open HayateRustFilter (packedLabels)
+variable {src : Sources (slotCount b) I} {e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+
+open HayateRustMessages (printed select)
+open HayateRustSeries (shift_add shift_zero Each grouped)
+open HayatePayload (parent)
+open HayateAtomic (F)
+open HayateReadProducts (Tables Maps Final)
+open HayateNative (Product FusedGate Prefix accTrack)
+open HayateMatrix (Source)
+open HayateEquality (Track)
+open HayateComponent (Component)
+open HayateHadamard (shape)
+open HayateSingle (Plain)
+open HayatePositions (bind map)
+open HayateBundles (Tuple)
+variable {sv mv rv fv : V α} {num : ℕ} {ds : List Input} {o : Offset} {bs : List Bool}
+    {J X Y Z : Type}
+
+theorem encoded_coins (pool : Pool I) (t : J → Track n)
+    (a : I → HayateEquality.Tables t) (rest : List Tape)
+    (size : ds.length = n) (pairs : List.Forall₂ (encodes w) ps'₀ ds) :
+    curves.Matches ps'₀ ((Track.full n).query
+      ((HayateEquality.play pool n t a).run (ds.map (page w) ++ rest))) := by
+  induction n generalizing ds ps'₀ with
+  | zero =>
+    cases ds with
+    | nil => cases pairs;exact .nil
+    | cons => simp at size
+  | succ n ih =>
+    cases ds with
+    | nil => simp at size
+    | cons addr ds =>
+      cases pairs with
+      | cons h tail =>
+        erw [HayateEquality.play,HayatePositions.bind,HayatePositions.map,HayateAtomic.play,
+          HayatePositions.map,HayateDraws.narrow,Track.full,Track.query,Fin.cons_zero,
+          Fin.tail_cons]
+        exact .cons h (ih _ _ (Nat.succ.inj size) tail)
+
+theorem UnitAt.size (h : UnitAt p w x y n mv)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    h.test.step.inputs.length = n+2 := by
+  rw [h.test.step.progress.size start (seg.prior.trans h.before.paid.progress)]
+  simp [HayateDrawPlan.packed]
+
+def UnitAt.unitProof (h : UnitAt p w x y n mv) (tables : Tables rCount dim n) :
+    Product rCount dim n :=
+  ⟨h.test.step.packet.proof 1 h.test.step.limit,tables,curves.factors 1 h.test.vs⟩
+
+theorem UnitAt.evaluated (h : UnitAt p w x y n mv)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (pool : Pool (Tuple rCount)) (tables : Tables rCount dim n)
+    (rest : List Tape) (bs : List Bool) :
+    let tester := (h.unitProof tables).part (bs := bs) pool
+    let res := tester.play.run (h.test.step.inputs.map (page w) ++ rest)
+    tester.check res ∧ curves.Matches h.test.sub.query.val (res.1.query HayatePacked.nodes) := by
+  have eq := h.test.terminal start (seg.prior.trans h.before.paid.progress)
+    (h.after.paid.progress.trans seg.later) seg.safe pool
+    (fun u j => (tables j).table (HayateBase.rows dim u)) rest
+  exact ⟨⟨eq.1,eq.2.2⟩,eq.2.1.1⟩
+
+def productCheck (w : World) (ds : List Input) (a : Product rCount dim n)
+    (q : MVec) :=
+  ∀ (pool : Pool (Tuple rCount)) (rest : List Tape) (bs : List Bool),
+    let tester := a.part (bs := bs) pool
+    let res := tester.play.run (ds.map (page w) ++ rest)
+    tester.check res ∧ curves.Matches q.val (res.1.query HayatePacked.nodes)
+
+theorem UnitAt.read_product (h : UnitAt p w x y n mv)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (tables : Tables rCount dim n) :
+    effective y.inputs = effective x.inputs ++ h.test.step.inputs ∧
+    Read cache h.test.step.inputs (fun i pg =>
+      HayateReadProducts.readProduct (parent pg) (positionOf x) tables i =
+      some (HayateDelivered.product (h.unitProof tables) i)) ∧
+    productCheck w h.test.step.inputs (h.unitProof tables) h.test.sub.query := by
+  obtain ⟨_,names,seen⟩ := h.observed start seg
+  refine ⟨names,?_,fun pool rest bs => h.evaluated start seg pool tables rest bs⟩
+  intro i a eq
+  obtain ⟨z,rd,none,post⟩ := seen i a eq
+  exact ⟨z,rd,none,(HayateReadProducts.product _ _ _ _ _).mpr ⟨rfl,post⟩⟩
+
+theorem combined_run {pool : Pool (Tuple rCount)} {l m : List Bool}
+    (a : Component pool d bs X l) (b : Component pool d bs Y m)
+    (ts rest : List Tape) (size : ts.length = l.length) :
+    ((a.thenDo fun _ => b).play.run (ts ++ rest)) =
+      (a.play.run (ts ++ rest),b.play.run rest) := by
+  dsimp only [Component.thenDo]
+  rw [HayatePositions.bind,HayatePositions.map,← size,List.drop_left]
+
+
+
+def combinedWith {pool : Pool (Tuple rCount)} {l m : List Bool}
+    (a : Component pool d bs X l) (b : Component pool d bs Y m)
+    (P : X → Prop) (Q : Y → Prop) (ts : List Tape) :=
+  let t := a.thenDo fun _ => b
+  let r := t.play.run ts
+  t.check r ∧ P r.1 ∧ Q r.2
+
+theorem combined_test {pool : Pool (Tuple rCount)} {l m : List Bool} {ys : List Input}
+    (a : Component pool d bs X l) (b : Component pool d bs Y m)
+    (P : X → Prop) (Q : Y → Prop) (rest : List Tape) (size : ds.length = l.length)
+    (lft : let r := a.play.run (ds.map (page w) ++ (ys.map (page w) ++ rest))
+           a.check r ∧ P r)
+    (rgt : let r := b.play.run (ys.map (page w) ++ rest)
+           b.check r ∧ Q r) :
+    combinedWith a b P Q ((ds ++ ys).map (page w) ++ rest) := by
+  dsimp only [combinedWith]
+  rw [List.map_append,List.append_assoc,combined_run _ _ _ _ (by rw [List.length_map,size])]
+  exact ⟨⟨lft.1,rgt.1⟩,lft.2,rgt.2⟩
+
+theorem encoded_component (pool : Pool (Tuple rCount)) (t : J → Track n)
+    (a : ∀ j, Source rCount d (t j).vars) (rest : List Tape)
+    (size : ds.length = n) (pairs : List.Forall₂ (encodes w) ps'₀ ds) (bs : List Bool) :
+    let c := HayateEquality.component (bs := bs) pool t a
+    let r := c.play.run (ds.map (page w) ++ rest)
+    c.check r ∧ curves.Matches ps'₀ ((Track.full n).query r) :=
+  ⟨trivial,encoded_coins pool t (fun u j => (a j).table (HayateBase.rows d u))
+    rest size pairs⟩
+
+def fusedComponent (pool : Pool (Tuple rCount)) (bs : List Bool)
+    (gate : FusedGate rCount) :=
+  (HayateEquality.component (bs := bs) pool accTrack gate.residual).thenDo
+    fun _ => gate.mono.part pool
+
+def prefixComponent (pool : Pool (Tuple rCount)) (bs : List Bool)
+    (gate : Prefix rCount g e) :=
+  (gate.mono.part (bs := bs) pool).thenDo fun _ =>
+    HayateEquality.component pool (fun _ : Fin g => Track.full 8) gate.finalSum
+
+def fusedTest (w : World) (ds : List Input) (gate : FusedGate rCount) (point mono : MVec) :=
+  ∀ (pool : Pool (Tuple rCount)) (rest : List Tape) (bs : List Bool),
+    combinedWith (HayateEquality.component (bs := bs) pool accTrack gate.residual)
+      (gate.mono.part pool) (fun r => curves.Matches point.val ((Track.full 18).query r))
+      (fun r => curves.Matches mono.val (r.1.query HayatePacked.nodes))
+      (ds.map (page w) ++ rest)
+
+theorem fused_test {q q' : MVec} {gate : FusedGate rCount} {ys : List Input}
+    (size : ds.length = 18) (returns : List.Forall₂ (encodes w) q.val ds)
+    (ok : productCheck w ys gate.mono q') :
+    fusedTest w (ds ++ ys) gate q q' := by
+  intro pool rest bs
+  exact combined_test (w := w) (ds := ds) (ys := ys)
+    (HayateEquality.component (bs := bs) pool accTrack gate.residual)
+    (gate.mono.part pool) (fun r => curves.Matches q.val ((Track.full 18).query r))
+    (fun r => curves.Matches q'.val (r.1.query HayatePacked.nodes))
+    rest (by rw [List.length_replicate,size]) (encoded_component pool accTrack gate.residual (ys.map (page w) ++ rest)
+      size returns bs) (ok pool rest bs)
+
+def prefixTest (w : World) (ds : List Input) (gate : Prefix rCount g e) (mono : MVec)
+    (qs : List (MatrixPair Raw)) :=
+  ∀ (pool : Pool (Tuple rCount)) (rest : List Tape) (bs : List Bool),
+    let tester := prefixComponent pool bs gate
+    let res := tester.play.run (ds.map (page w) ++ rest)
+    tester.check res ∧ curves.Matches mono.val (res.1.1.query HayatePacked.nodes) ∧
+      curves.Matches qs ((Track.full 8).query res.2)
+
+theorem prefix_tested {q : MVec} {gate : Prefix rCount g e} {ys : List Input}
+    (length : ds.length = 17+e+2) (ok : productCheck w ds gate.mono q)
+    (size : ys.length = 8) (returns : List.Forall₂ (encodes w) ps'₀ ys) :
+    prefixTest w (ds ++ ys) gate q ps'₀ := by
+  intro pool rest bs
+  exact combined_test (w := w) (ds := ds) (ys := ys)
+    (gate.mono.part (bs := bs) pool)
+    (HayateEquality.component pool (fun _ : Fin g => Track.full 8) gate.finalSum)
+    (fun r => curves.Matches q.val (r.1.query HayatePacked.nodes))
+    (fun r => curves.Matches ps'₀ ((Track.full 8).query r))
+    rest (by rw [List.length_replicate,length]) (ok pool (ys.map (page w) ++ rest) bs)
+    (encoded_component pool _ gate.finalSum rest size returns bs)
+
+#print axioms encoded_coins
+#print axioms UnitAt.size
+#print axioms UnitAt.evaluated
+#print axioms UnitAt.read_product
+#print axioms combined_run
+#print axioms combined_test
+#print axioms encoded_component
+#print axioms fused_test
+#print axioms prefix_tested
+end
+end RustMachine

@@ -1,0 +1,120 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks)
+open wiring.Concrete (io cipher operands raw)
+open HayateFrameCheck (GateIO)
+open HayateStatementWords (value Key sent)
+open HayateRustSchedule (branch)
+open HayateTransform (Pair)
+open HayateLocations (Version)
+open HayateRustRoles (singleGate)
+open HayateCircuit (Claim)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open WhirMultiProof (Raw)
+open RustPack (residue arrayVec)
+variable {k : Entry} {s : Surface} {stmt : Public s} {obj : Proof α s}
+  {key : Key} {handoff : Fin (gateCount s stmt) → Pair}
+  {g : HayateStatementWords.Gate (branch k)} {nG : Nat}
+
+variable {ctx : Contexts α} {extra : Rules α S} {setup : V α}
+  {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj}
+  {cache : Cache} {f₁ f₂ l₁ l₂ : List Input}
+def finalAccumulator (k : Entry) (a : C α) (i : Nat) :=
+  let input := (a.arg 3).get 3
+  if singleGate k then input else input.get i
+
+structure Grounded (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (key : Key) where
+  claim : Claim (gateCount s stmt)
+  gates : Fin (gateCount s stmt) → HayateStatementWords.Gate (branch s.kind)
+  words : ∀ i : Fin (gateCount s stmt), EndpointWords s.kind inv.keyCall i.val
+  submitted : SubmittedClaim key s stmt obj claim.handoff claim
+  presented : ∀ i, GivenGate s.kind (submittedGate s.kind inv.mainCall i.val) (gates i)
+  received : ∀ i, finalAccumulator s.kind inv.mainCall i.val = arrayVec residue (words i).accumulator
+  matches_claim : HayateStatementWords.Matches (branch s.kind) key gates
+    (fun i => (words i).rawAcc) claim
+  endpoints : ∀ i, PublicEndpoint s.kind inv.keyCall i.val (claim.handoff i) (claim.outputs i)
+
+theorem Spelled.grounded (h : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra handoffFx) (run : CompleteRun extra inv) (key : Key) :
+    Nonempty (Grounded inv key) := by
+  let words (i : Fin (gateCount s stmt)) :=
+    Classical.choice (h.endpoint_words incl.endpoints run i.isLt)
+  obtain ⟨z,given⟩ := from_inputs inv.externalInput.input key (fun i => (words i).pairValue)
+  choose gates present sent out using given.gates
+  refine ⟨z,gates,words,?_,present,?_,⟨given.stride,given.key_eq,?_⟩,?_⟩
+  · rw [given.hand]
+    exact given.claim
+  · intro i
+    have origin := (words i).arg3
+    rw [argumentAt,inv.handoff.input] at origin
+    exact origin
+  · intro i
+    exact ⟨sent i,(words i).handoff_words.trans (congrFun given.hand i).symm,out i⟩
+  intro i
+  obtain ⟨xs,b,eq,mask,body⟩ := (present i).columns
+  obtain ⟨ma,bo⟩ := run.handoff incl i.isLt
+  rw [given.hand,← out,eq]
+  exact ((words i).read xs b (ma.trans mask) (bo.trans body)).2
+
+theorem Grounded.accumulator (ground : Grounded inv key) (i : Fin (gateCount s stmt)) :
+    ∃ v : Vec Raw, finalAccumulator s.kind inv.mainCall i.val = arrayVec residue v ∧
+      v.val.length = 2048 ∧ curves.AccWords v.val (ground.claim.handoff i) := by
+  refine ⟨(ground.words i).accumulator,ground.received i,(ground.words i).length,?_⟩
+  rw [← (ground.matches_claim.2.2 i).2.1,(ground.words i).handoff_words]
+  exact fun _ _ => rfl
+
+#print axioms Spelled.grounded
+#print axioms Grounded.accumulator
+end
+end RustMachine

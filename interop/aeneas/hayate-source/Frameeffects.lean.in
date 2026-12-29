@@ -1,0 +1,160 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Sequential (Point)
+open RustMachine.Sequential.Computation (unit stop bound stopped)
+open Borrowed (Memory Edit)
+open HayateRustMir (SiteRef Method Register Instruction Poll Tick Terminator)
+open HayateRustAssignments (readArgs)
+open HayateRustLocals (Term)
+open HayateRustCells (Bank Cell)
+abbrev Task := Sequential.Computation
+open HayateRustReturnValues (Fits Agrees target)
+open HayateRustAtFrame (ExecutesWith ReturnsWith)
+open HayateRustInstructions (Advance Calls)
+open HayateRustMachinePath (BlockRun Path)
+open HayateRustSwitches (MethodCode Producer)
+open ProjectedRun (powers raw)
+
+variable {T : Type} {u v z : Point T} {mem mem' mid : Memory} {ref : SiteRef}
+    {g : Unit} {val : V α} {dst : C α} {depth : Nat} {fn : Target}
+    {vs : List (V α)} {bank : Bank (Item α)} {r : Register}
+
+abbrev FrameLog (α T : Type) := HayateRustAvailable.Log (Item α) (Point T)
+
+variable {es : Lines α (Point T)} {xs ys ts : FrameLog α T}
+
+def env : M α := HayateRustEntrypoint.environment (Literals.load .mapper)
+
+def run (w : World) (id : Block) (depth : Nat) : HayateRustOperands.Invoke (Item α) (Point T) :=
+  ExecutesWith raw Operators.apply env (Sequential.localEffects w id) (depth+1)
+
+abbrev Child (α T : Type) := Nat → C α → Task T (V α) (C α)
+
+/-- The return payload is available to the caller. The attached
+transcript states belong only to the correctness argument. -/
+def Realizes (w : World) (id : Block) (depth : Nat) (sub : Child α T) :=
+  ∀ {i a u out c v}, (sub i a).run w u = some (out,c,v) →
+    HayateRustIsolation.Matches i a c ∧ c.out = out ∧ run w id depth (.body i) c u v
+
+variable {sub : Child α T}
+/-- Local SHAKE state is threaded separately for each Rust stack
+frame. A nested method has its own fresh array of receivers. -/
+structure Effects (w : World) (id : Block) (i : Nat) (mem mem' : Memory)
+    (es : Lines α (Point T)) : Prop where
+  localState : Borrowed.Walk w id i mem es mem'
+  external : ∀ e ∈ es, ∀ n, ((library i).sites e.letter).target = .foreign n →
+    Sequential.Reads w e.data.start e.data.stop ∧
+    Instrument.foreign w n e.data.call e.data.start e.data.stop
+
+theorem Effects.nil (mem : Memory) : Effects (α := α) (T := T) w id i mem mem [] :=
+  ⟨.nil mem,fun _ h => nomatch h⟩
+
+theorem walk {es' : Lines α (Point T)}
+    (left : Borrowed.Walk w id i mem es mid) (right : Borrowed.Walk w id i mid es' mem') :
+    Borrowed.Walk w id i mem (es ++ es') mem' := by
+  induction left with
+  | nil => exact right
+  | cons step _ ih => exact .cons step (ih right)
+
+theorem Effects.join {es' : Lines α (Point T)} (left : Effects w id i mem mid es)
+    (right : Effects w id i mid mem' es') : Effects w id i mem mem' (es ++ es') := by
+  refine ⟨walk left.localState right.localState,?_⟩
+  intro e he
+  rcases List.mem_append.mp he with early|late
+  · exact left.external _ early
+  exact right.external _ late
+
+theorem Effects.merge (left : Effects w id i mem mid (HayateRustMir.events xs))
+    (right : Effects w id i mid mem' (HayateRustMir.events ys)) :
+    Effects w id i mem mem' (HayateRustMir.events (xs ++ ys)) := by
+  rw [HayateRustMir.events,List.flatMap_append]
+  exact left.join right
+
+def logEntry (ref : SiteRef) (c : C α) (u v : Point T) : FrameLog α T :=
+  [.call ref true ⟨c,u,v⟩]
+
+theorem Effects.method {j : Nat}
+    (hit : target i ref = .body j) (noOwner : hashPlace i ref.letter = none) :
+    Effects w id i mem mem (HayateRustMir.events (logEntry ref c u v)) := by
+  unfold target at hit
+  rw [(compiled_methods i).table] at hit
+  refine ⟨.cons ?_ (.nil _),?_⟩
+  · simp only [Borrowed.Change,hit,Borrowed.changes,noOwner,and_self]
+  intro e he n ext
+  obtain rfl := List.mem_singleton.mp he
+  rw [hit] at ext
+  cases ext
+
+theorem Effects.foreign (hit : target i ref = .foreign name)
+    (op : Sequential.External w id (hashPlace i ref.letter) name c mem mem' u v) :
+    Effects w id i mem mem' (HayateRustMir.events (logEntry ref c u v)) := by
+  unfold target at hit
+  rw [(compiled_methods i).table] at hit
+  refine ⟨.cons ?_ (.nil _),?_⟩
+  · simp only [Borrowed.Change,hit,Borrowed.changes]
+    exact op.trace
+  intro e he n ext
+  obtain rfl := List.mem_singleton.mp he
+  rw [hit] at ext
+  cases ext
+  exact ⟨op.movement,op.ordinary⟩
+end Runtime
+
+#print axioms Runtime.Effects.nil
+#print axioms Runtime.walk
+#print axioms Runtime.Effects.join
+#print axioms Runtime.Effects.merge
+#print axioms Runtime.Effects.method
+#print axioms Runtime.Effects.foreign
+end
+end RustMachine

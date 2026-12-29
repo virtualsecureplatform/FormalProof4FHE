@@ -1,0 +1,125 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+namespace Packets
+open Borrowed (internals buffer)
+open HayateRustMir (SiteRef)
+open HayateRustReturnValues (target)
+open HayateRustCells (Bank)
+open ProjectedRun (powers)
+variable {T : Type} {ref : SiteRef} {bs : List Input} {l : U8} {j : U32} {d e : Digest}
+    {arg : V α} {free : C α} {bank : Bank (Item α)}
+open WhirMultiProof (Raw)
+open TranscriptFrame (littleEndian)
+open HayateRustMarshal (store)
+variable {r idx : Usize} {values : Slice Raw} {ctx : Digest} {k : Nat} {bytes : Input}
+/-- The grouped, fixed-width Goldilocks path serializes its header
+before appending the raw little-endian blocks. -/
+abbrev GroupHeader := Digest × Nat × Nat
+
+def groupHeader (t : GroupHeader) : Binary.Parts :=
+  [utf8 "WHG1",digestbytes.digest t.1,Binary.raw t.2.1,Binary.raw t.2.2]
+
+def groupBytes (t : GroupHeader) : Input :=
+  utf8 "WHG1" ++ List.ofFn t.1 ++ littleEndian 8 t.2.1 ++ littleEndian 8 t.2.2
+
+theorem header_codec : fixed.Codec groupBytes (Binary.serde groupHeader) := by
+  apply _root_.wireint.chunks_correct
+  intro x
+  simp only [groupHeader,groupBytes,Binary.raw_bytes,digestbytes.digest_bytes,
+    List.flatten_cons,List.flatten_nil,List.append_nil,List.append_assoc]
+
+def wire (blocks : List (List Raw)) : Input :=
+  blocks.flatMap fun row => row.flatMap fun v => Binary.raw v.val
+
+theorem wire_bytes (blocks : List (List Raw)) :
+    wire blocks = blocks.flatten.flatMap WhirMultiProof.raw := by
+  induction blocks with
+  | nil => rfl
+  | cons row rest ih =>
+    have eq : (fun v : Raw => Binary.raw v.val) = WhirMultiProof.raw :=
+      funext fun _ => Binary.raw_bytes _
+    simp only [List.flatten_cons,List.flatMap_append]
+    rw [← ih]
+    simp only [wire,List.flatMap_cons,eq]
+def bulk (a : C α) : Option Input := do
+  let ctx ← read dig (a.arg 0)
+  let idx ← read (fun i : Usize => .word i.val) (a.arg 1)
+  let bs ← read nestedRows (a.arg 2)
+  let header ← complete ((Binary.serde groupHeader).encode_to_vec
+    (ctx,(UScalar.cast .U64 idx).val,bs.flatten.length))
+  return data header.deref ++ wire bs
+
+theorem bulk_result (h : bulk a = some bytes) :
+    ∃ (ctx : Digest) (idx : Usize) (bs : List (List Raw)),
+      a.arg 0 = dig ctx ∧ a.arg 1 = .word idx.val ∧ a.arg 2 = nestedRows bs ∧
+      bytes = tablescan.address false ctx 2 idx.val bs.flatten := by
+  unfold bulk at h
+  obtain ⟨ctx,h₀,h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨idx,h₁,h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨bs,h₂,h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨header,hw,h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  have two := decoded h₁
+  refine ⟨_,_,_,decoded h₀,two,decoded h₂,?_⟩
+  rw [header_codec.allocated _ _ (success hw),wire_bytes,groupBytes]
+  dsimp only
+  rw [stream.cast64]
+  rfl
+end Packets
+end Runtime
+
+#print axioms Runtime.Packets.header_codec
+#print axioms Runtime.Packets.wire_bytes
+#print axioms Runtime.Packets.bulk_result
+end
+end RustMachine

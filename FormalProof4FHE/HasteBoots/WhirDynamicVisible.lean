@@ -101,11 +101,13 @@ theorem early (h : Family a) (k : ℕ) :
         (fun p w => outage t c j p.1 (plan s p) (z w s).2 ∨
           after s (z w) (decoder t c j p.1) (f (issued s p) w) (work W)) ?_
       intro p
-      apply MeasurableSet.union _ (later mz s _ (sub _) _)
+      refine MeasurableSet.union (s₁ := {w | outage t c j p.1 (plan s p) (z w s).2}) ?_
+        (later mz s (decoder t c j p.1) (sub (issued s p)) (work W))
+      unfold outage
       by_cases ok : good t j.x j.y p.1
       · simp only [ok,not_true_eq_false,false_or]
         exact ms.snd (measurableSet_toMeasurable law _)
-      · simp [ok]; exact MeasurableSet.univ
+      · simp [ok]
 
 end
 end FormalProof4FHE.HasteBoots.WhirDynamicVisible

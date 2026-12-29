@@ -1,0 +1,113 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Running
+open Assembly (Ready fields)
+open Release (Driver resume Fits)
+variable {next : Driver S} {r : Ready} {m calls : Nat} {v₀ : Rates.InputBundle}
+    {keys : KeyData.Keys} {init : S}
+
+/-- This is the resource check on a completed history. It does not change
+the Rust verifier or truncate the run. -/
+def measured (m calls : Nat) (r : Ready) (last : State S) : Bool :=
+  decide (r.setup.history.length + last.inputs.length ≤ calls) &&
+    last.inputs.all (fun a => decide (a.length ≤ m))
+
+theorem measured_iff :
+    measured m calls r last = true ↔ Fits m calls r last := by
+  simp only [measured,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true]
+  exact ⟨fun h => ⟨h.2,h.1⟩,fun fit => ⟨fit.count,fit.width⟩⟩
+
+theorem overrun :
+    measured m calls r last = false ↔
+      calls < r.setup.history.length + last.inputs.length ∨
+      ∃ a ∈ last.inputs, m < a.length := by
+  simp [measured, List.all_eq_false]
+  rw [imp_iff_not_or,not_le]
+/-- Fuel and both budgets can be checked by the same deterministic
+computation independently of which proof object was presented. -/
+def within (A : Type) (next : Driver S) (v : Rates.InputBundle) (keys : KeyData.Keys)
+    (w : World) (init : S) (n m calls : Nat) : Bool :=
+  match evaluateTo A next v keys w init n with
+  | some (r,last) => measured m calls r last
+  | none => false
+
+theorem Accepted.measured {wrapper : Bool} {s : Surface} {stmt : Public s}
+    {obj : Typed.Object s}
+    (h : Accepted α wrapper next v₀ keys w init s stmt obj r last) :
+    (∃ n, within α next v₀ keys w init n m calls = true) ↔ Fits m calls r last := by
+  obtain ⟨k,hk⟩ := h.replay.2
+  constructor
+  · rintro ⟨n,hn⟩
+    unfold within at hn
+    split at hn
+    · rename_i r' y he
+      obtain ⟨_,rfl,rfl⟩ := result_unique he hk
+      exact measured_iff.mp hn
+    · cases hn
+  · intro fit
+    exact ⟨k,by rw [within,hk]; exact measured_iff.mpr fit⟩
+theorem Accepted.budget {wrapper : Bool} {s : Surface} {stmt : Public s}
+    {obj : Typed.Object s}
+    (h : Accepted α wrapper next v₀ keys w init s stmt obj r last) :
+    Running.measured m calls r last = true ↔
+      HayatePreprocess.cost (chosenRate v₀) + last.inputs.length ≤ calls ∧ Within m last.inputs := by
+  obtain ⟨_,_,_,_,_,count,_⟩ := h.checked
+  rw [measured_iff,← count]
+  exact ⟨fun fit => ⟨fit.count,fit.width⟩,fun f => ⟨f.2,f.1⟩⟩
+end Running
+
+#print axioms Running.measured_iff
+#print axioms Running.overrun
+#print axioms Running.Accepted.measured
+#print axioms Running.Accepted.budget
+end
+end RustMachine

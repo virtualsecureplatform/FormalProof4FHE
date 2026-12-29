@@ -1,0 +1,124 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+/-- Coupled evaluation also relates failure and divergence. Successful
+results retain their public value, plus the newly recorded operations. -/
+inductive Agreement {A B : Type} (R : A → B → Prop) : Result A → Result B → Prop
+  | done {x : A} {y : B} (same : R x y) : Agreement R (ok x) (ok y)
+  | error (e) : Agreement R (fail e) (fail e)
+  | divergence : Agreement R div div
+
+variable {A B P Q : Type} {z : Result A} {v₀ : Result B} {R : A → B → Prop}
+
+theorem Agreement.left (h : Agreement R z v₀) {x : A} (r : z = ok x) :
+    ∃ y, v₀ = ok y ∧ R x y := by
+  cases h <;> cases r
+  exact ⟨_,rfl,by assumption⟩
+
+theorem Agreement.right (h : Agreement R z v₀) {y : B} (r : v₀ = ok y) :
+    ∃ x, z = ok x ∧ R x y := by
+  cases h <;> cases r
+  exact ⟨_,rfl,by assumption⟩
+
+theorem together {f : P → Result A} {g : P → Result B} {src : Result P}
+    (next : ∀ x, src = ok x → Agreement R (f x) (g x)) :
+    Agreement R (src >>= f) (src >>= g) := by
+  cases src with
+  | ok x => exact next x rfl
+  | fail e => exact .error e
+  | div => exact .divergence
+
+theorem composition {X : P → Q → Prop} {d : Result P} {e : Result Q}
+    {f : P → Result A} {g : Q → Result B} (head : Agreement X d e)
+    (next : ∀ x y, X x y → Agreement R (f x) (g y)) :
+    Agreement R (d >>= f) (e >>= g) := by
+  cases head with
+  | done same => exact next _ _ same
+  | error e => exact .error e
+  | divergence => exact .divergence
+
+/-- Both paths execute the very same bincode operation. -/
+theorem message_agreement (w : World) (u : Live) (tag : Tag) (a : Slice U8) (v : V α) :
+    Agreement (fun left right => ∃ bytes,
+        (Binary.serde (format Messages.lang tag).put).encode_to_vec v = ok bytes ∧
+        left = trace right [.append (data a) (data (Vec.deref bytes))])
+      (hooks.Transcript.append_message (audit w) (Hooks.writer tag) (trace (handle w u)) a v)
+      (hooks.Transcript.append_message (engine w) (Hooks.writer tag) (handle w u) a v) := by
+  simp only [hooks.Transcript.append_message,trace,handle,Transcript.wrapped,
+    Option.map_some,hooks.encode_message,Hooks.writer,audit,bind_assoc,bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch]
+  apply together
+  intro b written
+  apply together
+  intro t _
+  exact .done ⟨b,written,rfl⟩
+end Instrument
+
+#print axioms Instrument.Agreement.left
+#print axioms Instrument.Agreement.right
+#print axioms Instrument.together
+#print axioms Instrument.composition
+#print axioms Instrument.message_agreement
+end
+end RustMachine

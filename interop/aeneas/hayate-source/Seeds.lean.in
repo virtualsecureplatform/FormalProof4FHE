@@ -1,0 +1,221 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open HayateReadRows (Plan Nested nested)
+open HayateRustChannel (reply)
+open RustRounds (scalar)
+open WhirAgreement (mix)
+
+variable {q : Plan n} {u v : claims.Matrix} {coeff : Slice Sextic}
+
+theorem per_value {xs : List Sextic} {i : Nat} (lt : i < xs.length) :
+    claims.value xs i = decode (xs[i]'lt) := by
+  rw [claims.value,List.getElem?_eq_getElem lt]; rfl
+
+theorem shared_value {xs : Slice Sextic} (len : xs.val.length = n) (eta : K) :
+    claims.weighted xs.val eta xs.val.length =
+      WhirAuxLinear.combine (decode ∘ asFlat xs len) eta := by
+  rw [claims.weighted,len,← Fin.sum_univ_eq_sum_range,WhirAuxLinear.combine]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [per_value (j.isLt.trans_eq len.symm)]
+  rfl
+
+theorem per_row (len : u.val.length = n) (j : Fin n) :
+    claims.cells u j.val = (asNested u len j).val := by
+  rw [claims.cells,List.getElem?_eq_getElem (j.isLt.trans_eq len.symm)]
+  rfl
+
+theorem index_height {len : u.val.length = q.count} (valid : q.Valid (asNested u len))
+    (i : Fin q.count) : claims.height u i.val = q.layout.rows i := by
+  rw [claims.height,per_row len,valid]
+
+theorem index_offset {len : u.val.length = q.count} (valid : q.Valid (asNested u len))
+    (i : Fin q.count) : claims.offset u i.val = WhirTableRows.offset q.layout.rows i := by
+  rw [claims.offset,← Fin.sum_univ_eq_sum_range,WhirTableRows.offset]
+  exact Finset.sum_congr rfl (fun j _ => index_height valid (Fin.castLE i.isLt.le j))
+
+theorem lift_value {lu : u.val.length = q.count} {lv : v.val.length = q.count}
+    (ok : q.Valid (asNested u lu)) (valid : q.Valid (asNested v lv))
+    (size : coeff.val.length = n) :
+    claims.total u v coeff u.val.length =
+      mix (F := K) (q.flatten (asNested v lv) valid) (decode ∘ asFlat coeff size) := by
+  let e : (Σ i, Fin (q.layout.rows i)) ≃ Fin n :=
+    (finSigmaFinEquiv (n := q.layout.rows)).trans (finCongr q.size)
+  change _ = ∑ j, decode (asFlat coeff size j) * q.flatten (asNested v lv) valid j
+  rw [← e.sum_comp (fun j => decode (asFlat coeff size j) * q.flatten (asNested v lv) valid j),
+    Fintype.sum_sigma,claims.total,lu,← Fin.sum_univ_eq_sum_range]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [index_height ok,claims.dot,← Fin.sum_univ_eq_sum_range]
+  apply Finset.sum_congr rfl
+  intro j _
+  change _ = decode (asFlat coeff size (q.global i j)) *
+    q.flatten (asNested v lv) valid (q.global i j)
+  rw [index_offset ok,← q.offset,per_row lv,q.position,
+    per_value ((q.global i j).isLt.trans_eq size.symm),
+    per_value (j.isLt.trans_eq (valid i).symm)]
+  rfl
+
+variable {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+  {cache : Cache} {endPt : State S}
+
+def answerOf (r : NativeFieldVector.State) := decode (reply r.values)
+
+def PlainSeed
+    (k : BoundRoots false a r cache rs is ns ctx cs) (p : S → Op S) (w : World)
+    (x y : State S) :=
+  ∃ v z e, ∃ vals : Slice Sextic, ∃ size : vals.val.length = rs.val.length,
+  ∃ eta powerList sigma,
+    Same p w x v ∧ a.arg 3 = scalars vals.val ∧
+    Posted p w v z (utf8 (instanceTag false))
+      (((tablePlan k).instanceCodec
+        (NativePrefixCodec.fixed HayateMessageBytes.extension rs.val.length (fits rs))).encode
+        (tags (descriptors rs is ns),asFlat vals size)) ∧
+    SexticRead p w z e (utf8 etaLabel) (r 12) eta ∧ Quiet p w e y ∧
+    ((a.arg 4).get 4) = .fields [] ∧
+    (r 18).get 0 = scalars powerList ∧
+    powerList.map decode = claims.powers (answerOf eta) rs.val.length ∧
+    r 19 = initialValue sigma ∧
+    decode sigma = WhirAuxLinear.combine (decode ∘ asFlat vals size) (answerOf eta)
+
+theorem PlainHeader.seed {k : BoundRoots false a r cache rs is ns ctx cs}
+    (h : PlainHeader k p w x y) : PlainSeed k p w x y := by
+  obtain ⟨v,z,vals,size,lead,submitted,posted,e,eta,b,draw,still,
+    ⟨vs,eta',ps,power,sigma,hv,he,ret,powers,_,weighted⟩,init⟩ := h
+  obtain ⟨s,t,hs,_,out,eq⟩ := init.preserved
+  have equal : vs.val = vals.val := scalars_same (hv.symm.trans submitted)
+  have num : eta' = reply eta.values := scalar_same (he.symm.trans draw.answer)
+  have same : s = sigma := scalar_same (α := α) (hs.symm.trans (by rw [ret]; rfl))
+  refine ⟨v,z,e,vals,size,eta,ps.val,t,lead,submitted,posted,draw,
+    still.trans init.still,init.submitted_empty,by rw [ret]; rfl,?_,out,?_⟩
+  · rw [powers,num,equal,size]; rfl
+  · rw [eq,same,weighted,num,equal,shared_value size]; rfl
+
+def LiftSeed (k : BoundRoots true a r cache rs is ns ctx cs)
+    (p : S → Op S) (w : World) (x u : State S) :=
+  ∃ vals d e hs off total, ∃ _shape : RowLayout a r vals d e hs off total,
+  ∃ (sz : vals.val.length = rs.val.length) (hd : d.val.length = rs.val.length)
+    (he : e.val.length = rs.val.length),
+    let q := tablePlan k
+    ∃ (a0 : q.Valid (asNested vals sz)) (a1 : q.Valid (asNested d hd))
+      (a2 : q.Valid (asNested e he)),
+    total.val = q.layout.size ∧
+    ∃ v z x1 x2 x3 x4 x5 x6 x7 x8 alpha beta, ∃ coeffs : Slice Sextic, ∃ gamma delta sigma,
+    ∃ len : coeffs.val.length = q.layout.size,
+    Same p w x v ∧
+    Posted p w v z (utf8 (instanceTag true))
+      ((q.instanceCodec (nested (fits rs))).encode (tags (descriptors rs is ns),asNested vals sz)) ∧
+    SexticRead p w z x1 (utf8 alphaLabel) (r 13) alpha ∧
+    Posted p w x1 x2 (utf8 firstDeep) ((nested (fits rs)).encode (asNested d hd)) ∧
+    SexticRead p w x2 x3 (utf8 alphaLabel2) (r 15) beta ∧
+    Posted p w x3 x4 (utf8 secondDeep) ((nested (fits rs)).encode (asNested e he)) ∧
+    r 19 = scalars coeffs.val ∧
+    RowReads p w x4 coeffs.val x5 ∧
+    SexticRead p w x5 x6 (utf8 gammaLabel) (r 23) gamma ∧
+    SexticRead p w x6 x7 (utf8 gammaLabel2) (r 24) delta ∧
+    Same p w x7 x8 ∧ Quiet p w x8 u ∧
+    (a.arg 4).get 6 = .fields [] ∧ r 36 = initialValue sigma ∧
+    ∀ (weight : HayateCandidates.Row) (t₁ t₂ : HayateProfiles.Tape) (dim : Nat),
+      let h : HayateLifted.Data q.layout.size :=
+        ⟨weight,q.flatten (asNested vals sz) a0,t₁,q.flatten (asNested d hd) a1,
+         t₂,q.flatten (asNested e he) a2⟩
+      decode sigma = (h.combined dim (decode ∘ asFlat coeffs len)
+        (answerOf gamma) (answerOf delta)).sigma
+
+theorem LiftHeader.seed {k : BoundRoots true a r cache rs is ns ctx cs}
+    (h : LiftHeader k p w x y) : LiftSeed k p w x y := by
+  obtain ⟨vals,d,e,hs,off,total,shape,sz,hd,he,a0,a1,a2,size,
+    v,z,x1,x2,x3,x4,x5,x6,x7,x8,alpha,beta,coeffs,gamma,delta,
+    lead,posted,first,one,second,two,len,ret,rs',g,h,same,
+    ⟨U,V,W,c,g',h',sigma,hu,hv,hw,hc,hg,hh,out,eq⟩,init⟩ := h
+  obtain ⟨s,t,hs',_,result,preserved⟩ := init.preserved
+  have c_eq := scalars_same (hc.symm.trans ret)
+  have lc := congrArg List.length c_eq |>.trans len
+  subst coeffs
+  have eu := rows_same (hu.symm.trans shape.claims)
+  have ev := rows_same (hv.symm.trans shape.first)
+  have ew := rows_same (hw.symm.trans shape.second)
+  subst U V W
+  refine ⟨vals,d,e,hs,off,total,shape,sz,hd,he,a0,a1,a2,size,
+    v,z,x1,x2,x3,x4,x5,x6,x7,x8,alpha,beta,c,gamma,delta,t,lc,
+    lead,posted,first,one,second,two,ret,rs',g,h,same,init.still,
+    init.submitted_empty,result,?_⟩
+  intro _ _ _ _
+  rw [preserved,scalar_same (hs'.symm.trans out),eq,scalar_same (hg.symm.trans g.answer),
+    scalar_same (hh.symm.trans h.answer),lift_value a0 a0 lc,lift_value a0 a1 lc,lift_value a0 a2 lc]
+  rfl
+
+def Seed (p : S → Op S) (w : World) (x y : State S) :
+    (b : Bool) → BoundRoots b a r cache rs is ns ctx cs → Prop
+  | true,k => LiftSeed k p w x y
+  | false,k => PlainSeed k p w x y
+
+theorem Header.seed {k : BoundRoots b a r cache rs is ns ctx cs}
+    (h : Header p w x y b k) : Seed p w x y b k := by
+  cases b with
+  | false => exact PlainHeader.seed h
+  | true => exact LiftHeader.seed h
+
+#print axioms per_value
+#print axioms shared_value
+#print axioms per_row
+#print axioms index_height
+#print axioms index_offset
+#print axioms lift_value
+#print axioms PlainHeader.seed
+#print axioms LiftHeader.seed
+#print axioms Header.seed
+end
+end RustMachine

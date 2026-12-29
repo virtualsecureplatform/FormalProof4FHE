@@ -1,0 +1,181 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (gates)
+open HayateRustSchedule (branch)
+open HayateNative (Batch)
+open HayateRustSeries (flatten shift_zero)
+open HayateRustParts (MainPacket MainStage)
+open HayateRustScript (MainRead)
+open HayateStage (mainBill)
+open HayatePackedMessages (Offset)
+open HayateReadProducts (Maps start)
+open HayatePackedRotation (product)
+open HayateRebase (pool)
+open HayateCircuit (Claim)
+open HayateLocations (count Version)
+open HayateViewRows (entry)
+variable {ctx : Contexts α} {extra fx : Rules α S} {setup : V α}
+  {k : Entry} {u : State S} {cache : Cache}
+  {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+  {nG e cost : Nat} {f h l m : List Input}
+  {t : MainStage .fused nG} {pkt : MainPacket .fused nG e} {c₀ : Claim nG}
+  {mr : MatchedRegion mainRun first last cache prof nG} {batch : Batch}
+set_option maxHeartbeats 135000
+theorem FusedRows.single_seen {o : Offset}
+    (tests : FusedRows model fx p w cache o k a r z u 1)
+    (tables : Fin 1 → Maps 162) :
+    HayateRustScript.Read cache (flatten tests.blocks) (fun i pg =>
+      HayateReadProducts.readGate (HayatePayload.parent pg) o (tables 0) i =
+        some (HayateDelivered.gate (tests.data tables 0) i)) := by
+  have seen := (tests.rows 0).decoded (tables 0)
+  rw [flatten_one]
+  have pass := HayateRustScript.outer seen
+  simp only [Fin.val_zero,shift_zero] at pass
+  exact pass
+
+theorem FusedBound.single_printed
+    (evidence : FusedBound mr extra t c₀)
+    (path : MainPath w (pool t) t cost e pkt h l m)
+    (mid : MainMiddle w pkt h m (HayateRustScript.At cache m 0))
+    (jobs : MainRead cache .fused nG e h pkt)
+    (phase : SoloPhase w cache start true k a mainRun.r x mainRun.beginLookup)
+    (tests : FusedRows (source cfg bundle w globals)
+      (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      p w cache (start.shift 17 1) k a mainRun.r z u 1)
+    (len : nG = 1) (bits : e = 0)
+    (early : f = phase.words) (late : l = flatten tests.blocks) :
+    HayateRustParts.Rotation w cache cost f h l m .fused nG e c₀ pkt t := by
+  subst nG e f l
+  refine .single (soloFused c₀ phase tests path)
+    ⟨?_,jobs,tests.single_seen (fusedTables c₀),evidence.single phase tests path mid⟩
+  exact HayateRustScript.outer (phase.read.visible (product .fused (k := 0) (by decide)))
+theorem FusedBound.batch_printed
+    (evidence : FusedBound mr extra t c₀)
+    (path : MainPath w (pool t) t cost e pkt h l m)
+    (mid : MainMiddle w pkt h m (HayateRustScript.At cache m 0))
+    (jobs : MainRead cache .fused nG e h pkt)
+    (phase : BatchPhase w cache start true k a mainRun.r x mainRun.beginLookup batch.pred)
+    (tests : FusedRows (source cfg bundle w globals)
+      (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      p w cache (start.shift 17 6) k a mainRun.r z u batch.gates)
+    (len : nG = batch.gates) (bits : e = batch.bits)
+    (early : f = phase.words) (late : l = flatten tests.blocks) :
+    HayateRustParts.Rotation w cache cost f h l m .fused nG e c₀ pkt t := by
+  subst nG e f l
+  refine .batch (batchFused (batch := batch) c₀ phase tests path)
+    ⟨?_,jobs,HayateRustScript.outer (tests.decoded (fusedTables c₀)),
+      evidence.batched (batch := batch) phase tests path mid⟩
+  exact HayateRustScript.outer (phase.read.visible (product .fused batch.size))
+variable {s : Surface} {stmt : Public s} {obj : Proof α s}
+  {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj} {key : HayateStatementWords.Key} {jobs : FullSchedule inv prof cache extra}
+  {pair : SourcesPair jobs.joint} {f₁ f₂ l₁ l₂ : List Input}
+
+abbrev RotationPart (jobs : FullSchedule inv prof cache extra) (pair : SourcesPair jobs.joint)
+    (f₁ l₁ : List Input) (claim : Claim (gateCount s stmt)) :=
+  HayateRustParts.Rotation w cache (gateCount s stmt * 54) f₁ jobs.jobs.left l₁ pair.first
+    (branch s.kind) (gateCount s stmt) (stackPower (gateCount s stmt)) claim
+    jobs.jobs.rotation.ev.proof.packet (mainParcel pair).sent.stage
+
+def RotationCheck (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (prof : Profile) (cache : Cache)
+    (f l : List Input) (claim : Claim (gateCount s stmt)) :=
+  ∀ {v : Version} {pkt : MainPacket v (gateCount s stmt) (stackPower (gateCount s stmt))}
+    {stage : MainStage v (gateCount s stmt)}
+    {plan : HayateReadRows.Plan (count v (gateCount s stmt))}
+    {mr : MatchedRegion inv.rotation first last cache prof (gateCount s stmt)} {h m : List Input},
+    branch s.kind = v → MainPath w (pool stage) stage (gateCount s stmt * 54)
+      (stackPower (gateCount s stmt)) pkt h l m →
+    MainMiddle w pkt h m (HayateRustScript.At cache m 0) →
+    MainRead cache v (gateCount s stmt) (stackPower (gateCount s stmt)) h pkt →
+    Settlement mr plan (entry stage) → HayateGeometry.Rotation v (gateCount s stmt) plan →
+    HayateRustParts.Rotation w cache (gateCount s stmt * 54) f h l m v
+      (gateCount s stmt) (stackPower (gateCount s stmt)) claim pkt stage
+
+theorem Views.rotation_part (v : Views jobs pair f₁ f₂ l₁ l₂) (cuts : Cuts jobs pair f₁ f₂ l₁ l₂)
+    (paid : Settlements jobs pair) {claim : Claim (gateCount s stmt)}
+    (ok : RotationCheck inv prof cache f₁ l₁ claim) :
+    RotationPart jobs pair f₁ l₁ claim := by
+  have sent : Settlement jobs.joint.rotation pair.rotation
+      (entry (mainParcel pair).sent.stage) := paid.main
+  have mid : MainMiddle w jobs.jobs.rotation.ev.proof.packet jobs.jobs.left pair.first
+      (HayateRustScript.At cache pair.first 0) :=
+    ⟨cuts.main_jobs.2,cuts.sections.2.2.2.2.1,pair.main.1⟩
+  exact ok rfl v.rotation mid cuts.main_jobs.1 sent pair.rotationGeometry
+
+theorem Spelled.fused_check (spoken : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra monomialFx) (detail : CompleteRun extra inv)
+    {ground : Grounded inv key} (pub : PublicRotation ground extra)
+    (mode : hasPrefix s.kind = false) :
+    RotationCheck inv prof cache f₁ l₁ ground.claim := by
+  intro ver pkt stage plan mr h m eq path mid job sent shape
+  have version := eq.symm.trans (fused_shape mode).2.2
+  clear eq
+  subst ver
+  have proof : FusedBound mr extra stage ground.claim :=
+    ⟨incl,detail.rotation,inv.mainCount,mode,⟨plan,sent,shape⟩,pub.prepared⟩
+  rcases spoken with ⟨one,ef,_,el,_⟩ | ⟨batch,many,ef,_,el,_⟩
+  · obtain ⟨tests,late⟩ := one.late.fused mode
+    exact proof.single_printed path mid job one.main tests one.gatesEq
+      (by rw [one.gatesEq];decide) ef (el.trans late)
+  obtain ⟨tests,late⟩ := many.late.fused mode
+  exact proof.batch_printed (batch := batch) path mid job many.main tests many.gatesEq
+    many.bitsEq ef (el.trans late)
+
+#print axioms FusedRows.single_seen
+#print axioms FusedBound.single_printed
+#print axioms FusedBound.batch_printed
+#print axioms Views.rotation_part
+#print axioms Spelled.fused_check
+end
+end RustMachine

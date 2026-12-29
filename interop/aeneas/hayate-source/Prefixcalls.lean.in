@@ -1,0 +1,254 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateDeferredStages (Valid stages)
+open HayateStageOrder (grouped block shared Request)
+open HayateRustFactorTables (Provided spacing coefficient publicRow termIndex termIndex_le)
+open HayateRustLanes (Served)
+open HayateMatrix (Point)
+open curves (MVec)
+variable {index rowIndex number sample : Nat} {req : Request}
+    {columnRows : Answers} {packed : PolyQuery} {n : Nat} {pt : Point n}
+open HayateRustAssembly (rotation_tail)
+open support (RotationGroup RotationPair IssuedStage)
+open HayateStageOrder (fusedGate)
+variable {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+    {mainRegion : MatchedRegion mainRun first last cache prof nG}
+    {v₀ v₁ : V α}
+open curves (CmxClaim CmxClaims Endpoints MVec Matches CmxVerified)
+open HayateMatrix (Point)
+open HayateRustCyclic (Half Replies)
+open AccumulatorPackedQueries (whole)
+variable {q : Point 10} {coef : Point 7} {half : Half}
+    {acc : HayateTransform.Pair} {qv : MVec} {e : Endpoints}
+    {ms : V α}
+open HayateRustCyclic (divided full_query)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateRustAssembly (shapeId baseId)
+open HayateStage (Stage)
+open HayateViewRows (entry)
+open HayateCubic (Pool)
+open HayateBundles (Tuple)
+open HayateEquality (Track)
+open HayateNative (accTrack)
+open HayatePackedContinuity (residual)
+open HayatePackedMessages (Offset)
+open HayateGeometry (Rotation)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {key : HayateStatementWords.Key} {g : Fin nG} {gateSt : GoldPbsInstance}
+    {o : Offset} {ds : List Input} {bs : List Bool}
+    {fusedPlan : HayateReadRows.Plan (HayateLocations.count .fused nG)}
+    {st : Stage 18 (HayateLocations.count .fused nG) bs}
+open curves (MonoProof MonoClaim MonoClaims FusedVerified SubmittedRows WordsList digitsAt
+  readCell loadRow)
+variable {batch : ProductRows} {rowClaim : MonoClaim} {tag : Option Usize}
+    {pkg : List (Vec Raw)} {cells : Vec Raw} {factors : WordsList}
+    {fusedEntry : HayateReadOpening.Entry (HayateLocations.count .fused nG)}
+    {mon : MonoProof} {claims : MonoClaims}
+open curves (Messages PlanFor)
+open NativeNTTRoots (goldilocksMain)
+open wiring.Concrete (raw)
+open curves (PrefixProof PrefixQueries PackRows PrefixSize PrefixEvaluated FinishVerified
+  FrontGroup FinishGroup ByteMessages)
+open support (PrefixIssues PrefixStages DigitEntries)
+open HayateRustAssembly (lastClaim prefixRows)
+open HayateRustGateFold (divide split_eq)
+variable {eBits : Nat} {gateQ : Point eBits} {pproof : PrefixProof}
+    {rawPlans : Slice wiring.Plan} {inits finals : ByteMessages}
+    {statement : HayateCircuit.Claim nG}
+    {issues : PrefixIssues} {coords : PrefixQueries} {cp : curves.MatrixPair Raw}
+def convertedPlans (xs : Slice wiring.Plan) : Slice curves.mono.Plan :=
+  ⟨xs.val.map toMonomial,by rw [List.length_map];exact xs.property⟩
+
+structure PrefixFields (v : V α) (proof : PrefixProof) : Prop where
+  earlier : v.get 1 = arrayVec packedRows proof.co2d_gt_ntt_values
+  left : v.get 2 = arrayVec packedRows proof.digit_a_ntt_values
+  right : v.get 3 = arrayVec packedRows proof.digit_b_ntt_values
+
+theorem PrefixFields.unique {u : PrefixProof}
+    (a : PrefixFields v pproof) (b : PrefixFields v u) : pproof = u := by
+  have x := vec_injective packedRows_inj (a.earlier.symm.trans b.earlier)
+  have y := vec_injective packedRows_inj (a.left.symm.trans b.left)
+  have z := vec_injective packedRows_inj (a.right.symm.trans b.right)
+  cases pproof;cases u
+  simp only at x y z
+  cases x;cases y;cases z;rfl
+
+def packedPrefix (q : PrefixIssues) : V α :=
+  .fields [arrayVec packedQuery q.1,packedQuery q.2.1,packedQuery q.2.2]
+
+def curvePrefix (q : PrefixQueries) : V α :=
+  .fields [arrayVec curvePoint q.1,curvePoint q.2.1,curvePoint q.2.2]
+
+def CheckedGroups (d : C α) :=
+  ∃ (proof : PrefixProof) (ng digits nr width : Usize),
+    PrefixFields (d.arg 0) proof ∧ d.arg 1 = sizes ng ∧ d.arg 2 = sizes digits ∧
+    d.arg 4 = sizes width ∧ curves.mono.checked_groups proof ng digits nr width = ok (Ok ())
+
+def PrefixTerminal (d : C α) :=
+  ∃ (plans : Slice wiring.Plan) (xs : ByteMessages) (service : support.Loaded)
+    (width dim ng : Usize) (root radix : Raw) (q : MVec)
+    (proof : PrefixProof) (vs : WordsList) (rows : PrefixQueries),
+    d.arg 0 = arrayOf wirePlan plans.val ∧ d.arg 1 = rowValues xs ∧
+    (d.arg 2).get 0 = sizes dim ∧ (d.arg 2).get 1 = sizes width ∧
+    d.arg 3 = residue radix ∧ d.arg 4 = curvePoint q ∧
+    PrefixFields (d.arg 5) proof ∧ d.arg 6 = sizes ng ∧
+    d.out = .fields [packedRows vs,curvePrefix rows] ∧
+    (∀ pl, plans.val[0]? = some pl → pl.polynomial_size.val = 1024 →
+      root.val = 455906449640507599) ∧
+    curves.mono.terminal curves.gold (spectrum service) () root (convertedPlans plans)
+      xs width dim radix q.deref proof ng = ok (Ok (vs,rows))
+
+def FinalAnswers (d : C α) :=
+  ∃ (shape : wiring.Shape) (xs ys : ByteMessages) (width : Usize)
+    (poly : MVec) (half : curves.MatrixPair Raw) (result : MonoClaim),
+    d.arg 0 = wireShape shape ∧ (d.arg 1).get 1 = sizes width ∧
+    d.arg 2 = rowValues xs ∧ d.arg 3 = rowValues ys ∧ d.arg 4 = curvePoint poly ∧
+    d.arg 5 = curvePair half ∧ d.out = cmxRows result ∧
+    curves.mono.final_answers curves.gold shape.polynomial_size shape.padded_rounds
+      width xs ys poly half = ok (Ok result)
+
+def PrefixTail (d : C α) :=
+  ∃ (n digits borrows : Usize) (qs : PrefixIssues) (a b c : PackedRows)
+    (last : ProductRows) (extra : Option Claim) (out : Claims),
+    d.arg 0 = sizes n ∧ d.arg 1 = sizes digits ∧ d.arg 2 = sizes borrows ∧
+    d.arg 3 = packedPrefix qs ∧ d.arg 4 = arrayVec packedRows a ∧
+    d.arg 5 = arrayVec packedRows b ∧ d.arg 6 = arrayVec packedRows c ∧
+    d.arg 7 = packedProduct last ∧ d.out = stageList out.deref ∧
+    support.prefix_checks.stages support.baseField n digits borrows qs a.deref b.deref c.deref
+      last extra = ok out
+
+def prefixOps : Rules α S where
+  region _ _ _ _ _ := True
+  leaf name c _ _ :=
+    (name = prefixLengths → CheckedGroups c) ∧
+    (name = prefixFactors → PrefixTerminal c) ∧
+    (name = lastClaim → FinalAnswers c) ∧
+    (name = prefixRows → PrefixTail c)
+
+def prefixFx : Rules α S := bothFx monomialFx prefixOps
+
+theorem Includes.fusion (incl : Includes extra prefixFx) : Includes extra monomialFx :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).1,fun _ _ _ _ h => (incl.2 _ _ _ _ h).1⟩
+
+theorem Includes.prefixOps (incl : Includes extra prefixFx) : Includes extra RustMachine.prefixOps :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).2,fun _ _ _ _ h => (incl.2 _ _ _ _ h).2⟩
+
+#print axioms PrefixFields.unique
+#print axioms Includes.fusion
+#print axioms Includes.prefixOps
+end
+end RustMachine

@@ -1,0 +1,497 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+
+abbrev rowTag := utf8 rowdraws.label
+
+inductive RowReads (p : S → Op S) (w : World) : State S → List Sextic → State S → Prop where
+  | nil {x y : State S} (rest : Quiet p w x y) : RowReads p w x [] y
+  | cons {x z y : State S} {s : Sextic} {ss : List Sextic} {r : NativeFieldVector.State}
+      (read : SexticRead p w x z rowTag (RustRounds.scalar (α := Unit) s) r)
+      (tail : RowReads p w z ss y) : RowReads p w x (s::ss) y
+
+theorem SexticRead.concrete {r : NativeFieldVector.State} {s : Sextic}
+    (h : SexticRead p w x y addr (RustRounds.scalar (α := α) s) r) :
+    SexticRead p w x y addr (RustRounds.scalar (α := Unit) s) r := by
+  have eq : s = HayateRustChannel.reply r.values := by
+    simpa only [RustRounds.scalar,Value.atom.injEq,Item.scalar.injEq] using h.answer
+  exact ⟨h.progress,h.read,by rw [eq],h.cursor,h.inputs,h.fit,h.ordinary⟩
+
+theorem oneRow_inv {cur tail : Lines α S} {s : Sextic} {a : Slice U8}
+    (h : (playRows (S := S) (α := α)).get_challenge cur a = ok (s,tail)) :
+    ∃ e, cur = e :: tail ∧ e.letter = 1 ∧ e.passed = true ∧
+      e.data.call.arg 1 = octets (stream.data a) ∧ e.data.call.out = RustRounds.scalar s := by
+  cases cur with
+  | nil => contradiction
+  | cons e es =>
+    simp only [playRows,oneRow] at h
+    split at h
+    next cond =>
+      split at h
+      next val =>
+        cases h
+        exact ⟨e,rfl,cond.1,cond.2.1,cond.2.2,val⟩
+      · contradiction
+    · contradiction
+
+theorem row_reads {cur rest : Lines α (State S)} {xs : List Sextic}
+    (h : rowdraws.Reads playRows cur xs rest)
+    (empty : ∀ e ∈ rest, e.letter ≠ 1)
+    (flow : HayateRustFlow.Follows [⟨[1],[2]⟩] cur) (span : Across x cur y)
+    (sub : ∀ e ∈ cur, e.passed = true →
+      Run library model (fx codec id p w) ((library drawRows.id).sites e.letter).target
+        e.data.call e.data.start e.data.stop) :
+    RowReads p w x xs y := by
+  induction h generalizing x with
+  | nil =>
+    cases flow with
+    | repeatCall _ atOne _ => exact False.elim (empty _ List.mem_cons_self (List.mem_singleton.mp atOne))
+    | advance e atTwo tail =>
+      cases tail
+      cases span with | cons _ _ _ tl =>
+        cases tl
+        have endCall := sub _ List.mem_cons_self rfl
+        rw [List.mem_singleton.mp atTwo] at endCall
+        exact .nil (returned ⟨_,HayateRustOrdinary.leaf endCall⟩)
+  | @cons a u t final s ss tag call _ ih =>
+    obtain ⟨e,rfl,one,passed,arg,out⟩ := oneRow_inv call
+    have head := sub _ List.mem_cons_self passed
+    rw [one] at head
+    rw [tag] at arg
+    have tail : HayateRustFlow.Follows [⟨[1],[2]⟩] t := by
+      cases flow with
+      | repeatCall _ _ tail => exact tail
+      | advance _ two _ =>
+        have := List.mem_singleton.mp two
+        simp [this] at one
+    cases span with | cons _ _ _ later =>
+      obtain ⟨r,read⟩ := directRead (HayateRustOrdinary.leaf head).1 arg
+      rw [out] at read
+      exact .cons read.concrete (ih empty tail later
+        (fun d hd => sub d (List.mem_cons_of_mem _ hd)))
+
+theorem row_draws
+    (run : Run library model (fx codec id p w) (.body drawRows.id) c x y) :
+    ∃ xs : List Sextic, c.arg 1 = .word xs.length ∧ c.out = scalars xs ∧ RowReads p w x xs y := by
+  cases run with
+  | frame r es _ region ctrl seq args sub =>
+    obtain ⟨count,v,rest,arg,out,play,empty⟩ := region.2.2.2.2.1 rfl
+    obtain ⟨len,each⟩ := rowdraws.source play
+    have flow := (library drawRows.id).certified (HayateRustOrdinary.full ctrl)
+    exact ⟨v.val,by rw [len]; exact arg,out,row_reads each empty flow seq sub⟩
+
+open HayateLeaves (decode)
+open HayateRustOrdinary (leaf coin)
+
+variable {t : Entries α} {u v' u' : State S} {ps : List (V α)}
+  {cache : Cache} {par proof : V α}
+
+theorem zero_factor (h : Matches prof b (base b (a.arg 0))) :
+    ((base b (a.arg 0)).get 2).get 0 = .word 0 := by
+  rw [h.factors,(HayateRustLayout.sizes prof b).2.1]
+  cases b <;> rfl
+
+structure FirstSum (p : S → Op S) (w : World) (x y : State S)
+    (c : C α) (before after : Sextic) : Prop where
+  empty : c.arg 1 = .fields []
+  start : c.arg 2 = RustRounds.scalar before
+  finish : c.info = .endState y.trail after
+  values : c.out = .fields [.fields [],RustRounds.scalar after]
+  preserved : decode after = decode before
+  still : Quiet p w x y
+
+theorem first_sum (zero : c.arg 3 = .word 0)
+    (run : Run library (source cfg bundle w globals) (fx codec id p w)
+      (.body quadraticSteps.id) c x y) :
+    ∃ before after, FirstSum p w x y c before after := by
+  obtain ⟨⟨s,t,xs,start,final,n,r,as,hs,hp,hx,hn,_,pass,ha,ht⟩,attached,pure,enter⟩ :=
+    native_sum run
+  obtain ⟨cnt,each⟩ := quadratic.source wide.arithmetic pass
+  have len : xs.val = [] := List.length_eq_zero_iff.mp (cnt.trans (Value.word.inj (hn.symm.trans zero)))
+  obtain ⟨left,q,right⟩ := attached.1 rfl
+  have ls := Item.trail.inj (Value.atom.inj (left.symm.trans hs))
+  have rt := (Item.endState.inj (right.symm.trans ht)).1
+  have eq : s = t ∧ as.val = [] ∧ decode final = decode start := by
+    rw [len] at each
+    generalize as.val = A at *
+    generalize decode final = y' at *
+    cases each
+    exact ⟨rfl,rfl,rfl⟩
+  have same := (ls.trans eq.1).trans rt.symm
+  obtain ⟨here,log⟩ := quadratic.Trail.mk.inj same
+  obtain ⟨bs,hbs,reads,parked,children,draws⟩ := pure
+  have empty : bs = [] := List.append_cancel_left ((log.trans hbs).symm.trans (List.append_nil _).symm)
+  refine ⟨start,final,?_,hx,by rw [ht,rt],?_,eq.2.2,enter,?_,?_⟩
+  · rw [hp,len]; rfl
+  · rw [ha,eq.2.1]; rfl
+  · simp only [Live.view,here,parked,children,draws,empty,List.length_nil,Nat.add_zero]
+  · simp [reads,empty]
+
+abbrev etaLabel := "WHIR shared multi-root eta v1"
+abbrev alphaLabel := "LiftWHIR batch DEEP alpha"
+abbrev alphaLabel2 := "LiftWHIR batch DEEP alpha round 2"
+abbrev gammaLabel := "LiftWHIR DEEP batch gamma"
+abbrev gammaLabel2 := "LiftWHIR DEEP batch gamma round 2"
+
+
+open RustRounds (scalar)
+
+theorem scalar_same {x y : Sextic} (eq : scalar (α := α) x = scalar y) : x = y :=
+  Item.scalar.inj (Value.atom.inj eq)
+
+theorem scalars_same {xs ys : List Sextic} (eq : scalars (α := α) xs = scalars ys) : xs = ys :=
+  List.map_injective_iff.mpr (fun _ _ h => scalar_same h) (Value.fields.inj eq)
+
+theorem rows_same {xs ys : claims.Matrix} (eq : rows (α := α) xs = rows ys) : xs = ys := by
+  apply Subtype.ext
+  exact List.map_injective_iff.mpr (fun _ _ h => Subtype.ext (scalars_same h)) (Value.fields.inj eq)
+
+def initialValue (s : Sextic) : V α :=
+  .fields [scalar s,.fields [],.fields [],.fields [],.fields []]
+
+structure Initialized (p : S → Op S) (w : World) (x y : State S)
+    (submitted input result output : V α) : Prop where
+  submitted_empty : submitted = .fields []
+  still : Quiet p w x y
+  preserved : ∃ s t, input = scalar s ∧ result = batchValue [] t ∧
+    output = initialValue t ∧ decode t = decode s
+
+theorem initialized {m : C α} {submitted input result output : V α}
+    (msgs : c.arg 1 = submitted) (sigma : c.arg 2 = input) (ret : result = c.out)
+    (start : m.arg 0 = result) (out : output = m.out)
+    (pass : ∃ d e, FirstSum p w x z c d e)
+    (lf : Leaf codec id p w startMethod m z y) :
+    Initialized p w x y submitted input result output := by
+  have qu := quiet lf (fun _ h => (show StartImpl m ∧ _ from h).2)
+  obtain ⟨_,ts,_,ok⟩ := lf
+  obtain ⟨previous,s,vars,n,st,hp,_,_,ho,run⟩ := (show StartImpl m ∧ ts = [] from ok).1
+  obtain ⟨d,e,f⟩ := pass
+  have eq := (start.trans (ret.trans f.values)).symm.trans hp
+  have same : previous.val = [] ∧ s = e := by
+    simp only [batchValue,scalars,scalar,Value.fields.injEq,List.cons.injEq,Value.atom.injEq,
+      Item.scalar.injEq] at eq
+    exact ⟨List.map_eq_nil_iff.mp eq.1.symm,eq.2.1.symm⟩
+  obtain ⟨a,b,c,d',e'⟩ := _root_.progress.start run
+  refine ⟨msgs.symm.trans f.empty,f.still.trans qu,d,e,sigma.symm.trans f.start,ret.trans f.values,?_,
+    f.preserved⟩
+  rw [out,ho,roundValue,a,b,c,d',e',same.1,same.2]; rfl
+
+def SharedClaims (a : C α) (r : Local (Item α)) :=
+  ∃ (v : Slice Sextic) (eta : Sextic) (powers : Vec Sextic) (power sigma : Sextic),
+    a.arg 3 = scalars v.val ∧ r 12 = scalar eta ∧
+    r 18 = .fields [scalars powers.val,scalar power,scalar sigma] ∧
+    powers.val.map decode = claims.powers (decode eta) v.val.length ∧
+    decode power = decode eta ^ v.val.length ∧
+    decode sigma = claims.weighted v.val (decode eta) v.val.length
+
+def LiftClaims (a : C α) (r : Local (Item α)) :=
+  ∃ (u v d : claims.Matrix) (coeff : Slice Sextic) (g h sigma : Sextic),
+    a.arg 3 = rows u ∧ (a.arg 4).get 3 = rows v ∧ (a.arg 4).get 4 = rows d ∧
+    r 19 = scalars coeff.val ∧ r 23 = scalar g ∧ r 24 = scalar h ∧ r 35 = scalar sigma ∧
+    decode sigma = claims.total u u coeff u.val.length +
+      decode g * claims.total u v coeff u.val.length +
+      decode h * claims.total u d coeff u.val.length
+
+def PlainDraw (p : S → Op S) (w : World) (a : C α) (r : Local (Item α)) (x y : State S) :=
+  ∃ z eta u, SexticRead p w x z (utf8 etaLabel) (r 12) eta ∧ Quiet p w z u ∧
+    SharedClaims a r ∧ Initialized p w u y ((a.arg 4).get 4) ((r 18).get 2) (r 2) (r 19)
+
+theorem plain_draw (layout : Matches prof false (base false (a.arg 0)))
+    (mask : ((a.arg 4).get 3).tag ≠ 1) (otp : a.arg 6 = .variant 0 [])
+    (h : Chain (Child library (source cfg bundle w globals) (fx codec id p w)
+      (whir false) a r t) (rest false) x y) :
+    PlainDraw p w a r x y := by
+  obtain ⟨z,⟨d,_,⟨od,_,args⟩,read⟩,h⟩ := h.next
+  obtain ⟨u,⟨e,_,⟨oe,_,arg⟩,claim⟩,h⟩ := h.next
+  obtain ⟨_,⟨c,_,⟨oc,_,ks⟩,sum⟩,h⟩ := h.next
+  obtain ⟨_,⟨m,_,⟨om,_,am⟩,run⟩,h⟩ := h.next
+  have tag : d.arg 1 = HayateRustOrdinary.label etaLabel := args.1
+  obtain ⟨eta,q⟩ := directRead (leaf read).1 (tag.trans (label_octets _))
+  have no : c.arg 3 = ((base false (a.arg 0)).get 2).get 0 := ks.2.2.1
+  have lf : Leaf codec id p w sharedMethod e z u := (leaf claim).1
+  have still := quiet lf (fun _ h => (show SharedImpl e ∧ _ from h).2)
+  obtain ⟨_,ts,_,ok⟩ := lf
+  have unmasked : (e.arg 2).tag ≠ 1 := by rw [arg.2.2.1]; exact mask
+  obtain ⟨v,s,ps,power,sigma,hv,he,out,pass⟩ := (show SharedImpl e ∧ ts = [] from ok).1
+    unmasked (arg.2.2.2.1.trans otp)
+  rw [← h.done]
+  refine ⟨z,eta,u,od.symm ▸ q,still,⟨v,s,ps,power,sigma,arg.1.symm.trans hv,
+    arg.2.1.symm.trans he,oe.trans out,claims.shared pass⟩,?_⟩
+  exact initialized ks.1 ks.2.1 oc am.1 om (first_sum (no.trans (zero_factor layout)) sum) (leaf run).1
+
+variable {rs : Slice Digest} {is ns : Slice U32} {gs : HayateRustGroups.Packed}
+  {ctx : Digest} {cs : binding.Commitments}
+  {vals firstVals secondVals : heights.Claims Sextic} {hs off : heights.Sizes} {total : Usize}
+
+theorem RowLayout.vector (q : Grouping true a r rs is ns gs)
+    (shape : RowLayout a r vals firstVals secondVals hs off total) :
+    heights.values hs = List.ofFn (fun i : Fin rs.val.length => tableHeight true a i.val) := by
+  apply List.ext_getElem?
+  intro i
+  by_cases hi : i < rs.val.length
+  · rw [shape.at_row i (hi.trans_eq q.count)]
+    simp [hi]
+  have len : (heights.values hs).length = rs.val.length := by
+    rw [heights.values,List.length_map,shape.sizes.len,shape.count,q.count]
+  rw [List.getElem?_eq_none (by rw [len]; omega),List.getElem?_eq_none (by simp; omega)]
+
+theorem RowLayout.total_eq (q : Grouping true a r rs is ns gs)
+    (shape : RowLayout a r vals firstVals secondVals hs off total)
+    (k : BoundRoots true a r cache rs is ns ctx cs) :
+    total.val = (layout true a ctx cs k.length).size := by
+  rw [← shape.sizes.sum,shape.vector q,List.sum_ofFn]
+  rfl
+
+def LiftDraw (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (a : C α) (r : Local (Item α)) (x y : State S) :=
+  ∃ x1 x2 x3 x4 x5 x6 x7 x8 alpha beta coeffs gamma delta,
+    SexticRead p w x x1 (utf8 alphaLabel) (r 13) alpha ∧
+    Post (fx codec id p w) firstDeep ((a.arg 4).get 3) x1 x2 ∧
+    SexticRead p w x2 x3 (utf8 alphaLabel2) (r 15) beta ∧
+    Post (fx codec id p w) secondDeep ((a.arg 4).get 4) x3 x4 ∧
+    (r 34).get 2 = .word coeffs.length ∧ r 19 = scalars coeffs ∧
+    RowReads p w x4 coeffs x5 ∧
+    SexticRead p w x5 x6 (utf8 gammaLabel) (r 23) gamma ∧
+    SexticRead p w x6 x7 (utf8 gammaLabel2) (r 24) delta ∧
+    Same p w x7 x8 ∧ LiftClaims a r ∧
+    Initialized p w x8 y ((a.arg 4).get 6) (r 35) (r 2) (r 36)
+
+theorem lift_draw (layout : Matches prof true (base true (a.arg 0)))
+    (mask : ((a.arg 4).get 13).tag ≠ 1) (otp : a.arg 5 = .variant 0 [])
+    (extra : ((a.arg 4).get 5).len = 0)
+    (h : Chain (Child library (source cfg bundle w globals) (fx codec id p w)
+      (whir true) a r t) (rest true) x y) :
+    LiftDraw codec id p w a r x y := by
+  obtain ⟨x1,⟨d,_,⟨od,_,ad⟩,d1⟩,h⟩ := h.next
+  obtain ⟨x2,⟨m,_,⟨_,_,am⟩,p1⟩,h⟩ := h.next
+  obtain ⟨x3,⟨e,_,⟨oe,_,ae⟩,d2⟩,h⟩ := h.next
+  obtain ⟨x4,⟨m',_,⟨_,_,am'⟩,p2⟩,h⟩ := h.next
+  obtain ⟨x5,⟨vec,_,⟨ov,_,av⟩,row⟩,h⟩ := h.next
+  obtain ⟨x6,⟨g,_,⟨og,_,ag⟩,g1⟩,h⟩ := h.next
+  obtain ⟨x7,⟨f,_,⟨of',_,af⟩,g2⟩,h⟩ := h.next
+  obtain ⟨t₀,⟨c₀,_,⟨o₀,_,a₀⟩,claim⟩,h⟩ := h.next
+  obtain ⟨x8,⟨_,_,_,ctx⟩,h⟩ := h.next
+  obtain ⟨_,⟨c,_,⟨oc,_,ks⟩,sum⟩,h⟩ := h.next
+  obtain ⟨_,⟨m₁,_,⟨o₁,_,a₁⟩,state⟩,h⟩ := h.next
+  have one := coin d1
+  have two := coin d2
+  have td : d.arg 1 = HayateRustOrdinary.label alphaLabel := ad.1
+  have te : e.arg 1 = HayateRustOrdinary.label alphaLabel2 := ae.1
+  have tg : g.arg 1 = HayateRustOrdinary.label gammaLabel := ag.1
+  have tf : f.arg 1 = HayateRustOrdinary.label gammaLabel2 := af.1
+  rw [td] at one
+  rw [te] at two
+  obtain ⟨alpha,A⟩ := flipped one
+  obtain ⟨beta,B⟩ := flipped two
+  obtain ⟨coeffs,sz,result,rs⟩ := row_draws row
+  obtain ⟨gamma,G⟩ := directRead (leaf g1).1 (tg.trans (label_octets _))
+  obtain ⟨delta,D⟩ := directRead (leaf g2).1 (tf.trans (label_octets _))
+  have no : c.arg 3 = ((base true (a.arg 0)).get 2).get 0 := ks.2.2.1
+  have lf : Leaf codec id p w liftMethod c₀ x7 t₀ := (leaf claim).1
+  have still := quiet lf (fun _ h => (show LiftImpl c₀ ∧ _ from h).2)
+  obtain ⟨_,ts,_,ok⟩ := lf
+  have unmasked : (c₀.arg 6).tag ≠ 1 := by rw [a₀.2.2.2.2.2.2.1]; exact mask
+  have noExtra : (c₀.arg 8).len = 0 := by rw [a₀.2.2.2.2.2.2.2.2.1]; exact extra
+  obtain ⟨U,V,W,coeff,g₁,g₂,sig,hu,hv,hw,hc,hg₁,hg₂,out,pass⟩ := (show LiftImpl c₀ ∧ ts = [] from ok).1
+    unmasked (a₀.2.2.2.2.2.2.2.1.trans otp) noExtra
+  rw [← h.done]
+  refine ⟨x1,x2,x3,x4,x5,x6,x7,x8,alpha,beta,coeffs,gamma,delta,od.symm ▸ A,
+    ⟨m,am.1,am.2.1,leaf p1⟩,oe.symm ▸ B,⟨m',am'.1,am'.2.1,leaf p2⟩,av.1.symm.trans sz,
+    ov.trans result,rs,og.symm ▸ G,of'.symm ▸ D,
+    (Same.trans ⟨still.progress,still.cursor⟩ (hash_only (by rfl) ctx)),?_,?_⟩
+  · exact ⟨U,V,W,coeff,g₁,g₂,sig,a₀.1.symm.trans hu,a₀.2.1.symm.trans hv,
+      a₀.2.2.1.symm.trans hw,a₀.2.2.2.1.symm.trans hc,a₀.2.2.2.2.1.symm.trans hg₁,
+      a₀.2.2.2.2.2.1.symm.trans hg₂,o₀.trans out,claims.lifted pass⟩
+  · exact initialized ks.1 ks.2.1 oc a₁.1 o₁ (first_sum (no.trans (zero_factor layout)) sum) (leaf state).1
+
+open HayateReadRows (nested)
+
+def PlainHeader
+    (k : BoundRoots false a r cache rs is ns ctx cs) (p : S → Op S) (w : World)
+    (x u : State S) :=
+  ∃ v z, ∃ claims : Slice Sextic, ∃ size : claims.val.length = rs.val.length,
+    Same p w x v ∧ a.arg 3 = scalars claims.val ∧
+    Posted p w v z (utf8 (instanceTag false))
+      (((tablePlan k).instanceCodec
+        (NativePrefixCodec.fixed HayateMessageBytes.extension rs.val.length (fits rs))).encode
+        (tags (descriptors rs is ns),asFlat claims size)) ∧ PlainDraw p w a r z u
+
+def LiftHeader (k : BoundRoots true a r cache rs is ns ctx cs)
+    (p : S → Op S) (w : World) (x u : State S) :=
+  ∃ vals d e hs off total, ∃ _shape : RowLayout a r vals d e hs off total,
+  ∃ (sz : vals.val.length = rs.val.length) (hd : d.val.length = rs.val.length)
+    (he : e.val.length = rs.val.length),
+    let q := tablePlan k
+    q.Valid (asNested vals sz) ∧ q.Valid (asNested d hd) ∧ q.Valid (asNested e he) ∧
+    total.val = q.layout.size ∧
+    ∃ v z x1 x2 x3 x4 x5 x6 x7 x8 alpha beta coeffs gamma delta,
+    Same p w x v ∧
+    Posted p w v z (utf8 (instanceTag true))
+      ((q.instanceCodec (nested (fits rs))).encode (tags (descriptors rs is ns),asNested vals sz)) ∧
+    SexticRead p w z x1 (utf8 alphaLabel) (r 13) alpha ∧
+    Posted p w x1 x2 (utf8 firstDeep) ((nested (fits rs)).encode (asNested d hd)) ∧
+    SexticRead p w x2 x3 (utf8 alphaLabel2) (r 15) beta ∧
+    Posted p w x3 x4 (utf8 secondDeep) ((nested (fits rs)).encode (asNested e he)) ∧
+    coeffs.length = q.layout.size ∧ r 19 = scalars coeffs ∧
+    RowReads p w x4 coeffs x5 ∧
+    SexticRead p w x5 x6 (utf8 gammaLabel) (r 23) gamma ∧
+    SexticRead p w x6 x7 (utf8 gammaLabel2) (r 24) delta ∧
+    Same p w x7 x8 ∧ LiftClaims a r ∧
+    Initialized p w x8 u ((a.arg 4).get 6) (r 35) (r 2) (r 36)
+
+theorem WhirAt.plain_header
+    (h : WhirAt (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      p w first last cache prof false par proof a r t ps x u v' y)
+    (schedule : Matches prof false par)
+    (q : Grouping false a r rs is ns gs)
+    (log : HayateCallList.Logged w cache last.inputs) :
+    ∃ ctx cs, ∃ k : BoundRoots false a r cache rs is ns ctx cs, PlainHeader k p w x u := by
+  obtain ⟨ctx,cs,k,_,_,v,z,same,post,rest⟩ := h.linked q log
+  obtain ⟨claims,sz,arg,posted⟩ := plain_instance q k h.sizes.claims post
+  rw [← h.parameters] at schedule
+  exact ⟨ctx,cs,k,v,z,claims,sz,same,arg,posted,plain_draw schedule
+    (HayateRustOrdinary.unmasked h.ordinary h.tail h.control) h.ordinary.1 rest⟩
+
+theorem WhirAt.lift_header
+    (h : WhirAt (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      p w first last cache prof true par proof a r t ps x u v' y)
+    (schedule : Matches prof true par)
+    (q : Grouping true a r rs is ns gs)
+    (log : HayateCallList.Logged w cache last.inputs) :
+    ∃ ctx cs, ∃ k : BoundRoots true a r cache rs is ns ctx cs, LiftHeader k p w x u := by
+  obtain ⟨ctx,cs,k,_,_,v,z,same,post,rest⟩ := h.linked q log
+  obtain ⟨vals,d,e,hs,off,total,shape⟩ := h.heights
+  obtain ⟨valid,start⟩ := lift_instance q k shape post
+  rw [← h.parameters] at schedule
+  have extra := (h.sizes.deep rfl).2.2
+  rw [schedule.beep] at extra
+  obtain ⟨x1,x2,x3,x4,x5,x6,x7,x8,alpha,beta,coeffs,gamma,delta,A,p1,B,p2,
+    size,result,rs',G,D,quiet,sum⟩ := lift_draw schedule
+    (HayateRustOrdinary.unmasked h.ordinary h.tail h.control) h.ordinary.1 extra rest
+  rw [shape.first] at p1
+  rw [shape.second] at p2
+  obtain ⟨hd,vd,fst⟩ := deep_instance q k shape d shape.first_exact (.inl rfl) p1
+  obtain ⟨he,ve,snd⟩ := deep_instance q k shape e shape.second_exact (.inr rfl) p2
+  rw [shape.result] at size
+  have exact_size : total.val = coeffs.length := Value.word.inj size
+  have eq := shape.total_eq q k
+  exact ⟨ctx,cs,k,vals,d,e,hs,off,total,shape,shape.count.trans q.count.symm,hd,he,valid,vd,ve,eq,
+    v,z,x1,x2,x3,x4,x5,x6,x7,x8,alpha,beta,coeffs,gamma,delta,same,start,A,fst,B,snd,
+    exact_size.symm.trans eq,result,rs',G,D,quiet,sum⟩
+
+open HayateRustRounds (publicParams)
+
+def Header (p : S → Op S) (w : World) (x u : State S) :
+    (b : Bool) → BoundRoots b a r cache rs is ns ctx cs → Prop
+  | true,k => LiftHeader k p w x u
+  | false,k => PlainHeader k p w x u
+
+def Reads (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (b : Bool) (par proof : V α) :=
+  ∃ cfg bundle globals a r t ps x u l y rs is ns gs ctx cs,
+    ∃ roots : BoundRoots b a r cache rs is ns ctx cs,
+    ∃ g ids order msg rr s e,
+      WhirAt (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+        p w first last cache prof b par proof a r t ps x u l y ∧
+      Grouping b a r rs is ns gs ∧ Header p w x u b roots ∧
+      Publication p w (params prof b) 0 msg rr u s ids order ∧
+      ps.head? = some msg ∧ Same p w s e ∧ Steps p w e l ∧
+      BaseRead cache prof b a r rs is ns ctx cs roots g ids
+
+theorem WhirReads.headers
+    (h : WhirReads (initialWire codec) id p w first last cache prof b par proof)
+    (schedule : Matches prof b par)
+    (log : HayateCallList.Logged w cache last.inputs) :
+    Reads codec id p w first last cache prof b par proof := by
+  obtain ⟨_,_,_,a,r,_,_,x,u,_,_,run⟩ := h
+  obtain ⟨rs,is,ns,gs,q⟩ := run.grouping
+  have auth : ∃ ctx cs, ∃ k : BoundRoots b a r cache rs is ns ctx cs, Header p w x u b k := by
+    cases b
+    · exact run.plain_header schedule q log
+    · exact run.lift_header schedule q log
+  obtain ⟨_,_,roots,header⟩ := auth
+  obtain ⟨_,_,_,_,_,_,_,posting,pos,unchanged,tail,trees⟩ := run.base_read q log roots
+  exact ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,roots,_,_,_,_,_,_,_,run,q,
+    header,posting,pos,unchanged,tail,trees⟩
+
+variable {surface : Surface} {setup : V α} {stmt : Public surface}
+    {submitted : Proof α surface} {inner : C α} {m : Nat} {app : Slice U8}
+    {init : S}
+
+theorem Verified.headers
+    (h : Verified (ordinaryWire codec) p w app id init first last cfg bundle globals
+      surface setup stmt submitted inner)
+    (schedule : PublicSchedule prof bundle) (fit : Within m last.inputs) :
+    let cache := RustCommands.cache m p w app id init last.clock
+    ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+      Reads codec id p w first last cache prof true (publicParams true v) (main surface submitted) ∧
+      Reads codec id p w first last cache prof false (publicParams false z) (key surface submitted) := by
+  obtain ⟨v,z,hv,hz,rot,sw⟩ := h.publications schedule fit
+  exact ⟨v,z,hv,hz,rot.headers (schedule.rotation _ hv) (h.logged fit),
+    sw.headers (schedule.switching _ hz) (h.logged fit)⟩
+
+#print axioms SexticRead.concrete
+#print axioms oneRow_inv
+#print axioms row_reads
+#print axioms row_draws
+#print axioms zero_factor
+#print axioms initialized
+#print axioms first_sum
+#print axioms plain_draw
+#print axioms RowLayout.vector
+#print axioms RowLayout.total_eq
+#print axioms lift_draw
+#print axioms WhirAt.plain_header
+#print axioms WhirAt.lift_header
+#print axioms WhirReads.headers
+#print axioms Verified.headers
+end
+end RustMachine

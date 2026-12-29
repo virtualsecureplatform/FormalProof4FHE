@@ -1,5 +1,9 @@
 # FormalProof4FHE
 
+See the [HayateBoots proof guide](docs/HayateBoots.md) for Protocols
+16 and 17, the registered PQ128 bound, remaining assumptions and focused
+Lean and Rust checks.
+
 See [registered Protocol 13](docs/RegisteredV13Service.md) for the measured
 batch and programmable service, trusted local installation, conditional
 probability bounds and work receipts from the extracted Rust code.

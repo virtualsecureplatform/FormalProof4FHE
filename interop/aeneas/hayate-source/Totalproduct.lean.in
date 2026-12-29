@@ -1,0 +1,123 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Monomial
+open wide
+open Aeneas.Std.core.result.Result (Ok)
+
+theorem reduced128 (x : U128) : ∃ y, reduce128 x = ok y := by
+  simp only [reduce128,wide.split,lift,epsilon,bind_tc_ok,
+    add_no_canonicalize_trashing_input]
+  split <;> exact ⟨_,rfl⟩
+
+theorem reduced160 (x : U128) (b : U64) : ∃ y, reduce160 x b = ok y := by
+  obtain ⟨u,hu⟩ := reduced128 x
+  simp only [reduce160,hu,U64.Insts.WideReduceSubReduceGoldilocksModulusU64U64.sub_reduce,
+    lift,epsilon,bind_tc_ok]
+  split <;> exact ⟨_,rfl⟩
+
+def result160 (x : U128) (b : U64) := (reduced160 x b).choose
+
+theorem reduction (x : U128) (b : U64) :
+    reduce160 x b = ok (result160 x b) :=
+  (reduced160 x b).choose_spec
+
+theorem accumulation (x : U128) (b : U64) (v : U128) :
+    ∃ r : U128 × U64, add160 x b v = ok r := by
+  simp only [add160,lift,bind_tc_ok]
+  exact ⟨_,rfl⟩
+
+theorem scaling (x : U128) (b : U64) : ∃ r : U128 × U64, mul7_160 x b = ok r := by
+  simp only [mul7_160,lift,bind_tc_ok]
+  exact ⟨_,rfl⟩
+
+def resultAdd (x : U128) (b : U64) (v : U128) := (accumulation x b v).choose
+
+theorem accumulates (x : U128) (b : U64) (v : U128) :
+    add160 x b v = ok ((resultAdd x b v).1,(resultAdd x b v).2) :=
+  (accumulation x b v).choose_spec
+
+def resultScale (x : U128) (b : U64) := (scaling x b).choose
+
+theorem scales (x : U128) (b : U64) :
+    mul7_160 x b = ok ((resultScale x b).1,(resultScale x b).2) :=
+  (scaling x b).choose_spec
+theorem complete_mul (a b : wide.Six) : ∃ c, goldilocks_ext6_mul a b = ok c := by
+  simp only [goldilocks_ext6_mul,lift,bind_tc_ok,Goldilocks.Insts.WideFieldU64.new,
+    indexed _ 0#usize 0 rfl,
+    indexed _ 1#usize 1 rfl,
+    indexed _ 2#usize 2 rfl,
+    indexed _ 3#usize 3 rfl,
+    indexed _ 4#usize 4 rfl,
+    indexed _ 5#usize 5 rfl,accumulates,scales,reduction]
+  exact ⟨_,rfl⟩
+
+theorem product (x y : monomials.Six) : ∃ z, engine.times x y = ok z := by
+  obtain ⟨a,ha⟩ := complete_mul x.value y.value
+  have lifted : Goldilocks.Insts.WideBinomialExtensionParameters6.specialized_mul x.value y.value = ok (some a) := by
+    rw [Goldilocks.Insts.WideBinomialExtensionParameters6.specialized_mul,ha,bind_tc_ok]
+  simp only [engine,wide.times,
+    BinomialExtensionField.Insts.CoreOpsArithMulBinomialExtensionFieldBinomialExtensionField.mul,
+    lifted,bind_tc_ok]
+  exact ⟨_,rfl⟩
+end Monomial
+
+#print axioms Monomial.reduced128
+#print axioms Monomial.reduced160
+#print axioms Monomial.reduction
+#print axioms Monomial.accumulation
+#print axioms Monomial.scaling
+#print axioms Monomial.accumulates
+#print axioms Monomial.scales
+#print axioms Monomial.complete_mul
+#print axioms Monomial.product
+end
+end RustMachine

@@ -1,0 +1,161 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {e : Visit α}
+open HayateRustMir (events)
+open RustPack (sizes)
+open rowdraws (draw_whir_rows draw_whir_rows_loop)
+variable {pos limit : Usize} {acc : Vec Sextic}
+open SourceHashes (Slot slotRead writer SlotsWritten)
+open TranscriptFrame (littleEndian fromLittleEndian fromLittleEndian_littleEndian)
+open stacklog (Commitment stacked_virtual_slot_commitments_loop)
+open HayateRustLoopOrder (Groups slot_groups)
+open HayateRustHashReceivers (localSlice)
+open Runtime.Packets (read decoded)
+variable {ctx dg : Digest} {prior later : List (V α)} {es : Lines α (Point T)}
+    {e₁ e₂ e₃ e₄ e₅ : Line (Item α) (Point T)} {start : Nat}
+variable {allSlots : Lines α (Point T)} {buffer : Vec (Commitment Digest)}
+def slotResults (cs : Vec (Commitment Digest)) : List (V α) :=
+  cs.val.map fun r => RustPack.commitment r.root
+
+def slotValues (es : Lines α (Point T)) := slotVector (es.map (fun l => l.data.call.out))
+
+theorem slot_body (lt : pos.val < limit.val) (sz : buffer.val.length = pos.val)
+    (hit : slotRead allSlots (slotSlices ctx pos.val) = ok dg) :
+    ∃ (j : Usize) (next : Vec (Commitment Digest)),
+      j.val = pos.val+1 ∧ next.val = buffer.val ++ [⟨dg⟩] ∧
+      stacked_virtual_slot_commitments_loop.body (writer allSlots) ctx ⟨pos,limit⟩ buffer =
+        ok (cont (⟨j,limit⟩,next)) := by
+  obtain ⟨j,inc,advance⟩ := Coefficients.advance_range lt
+  have room : buffer.val.length < Usize.max := by scalar_tac
+  obtain ⟨next,push,app⟩ := WP.spec_imp_exists (Vec.push_spec buffer ⟨dg⟩ room)
+  refine ⟨j,next,inc,app,?_⟩
+  unfold Monomial.next at advance
+  simp only [stacked_virtual_slot_commitments_loop.body,advance,bind_tc_ok,writer,
+    lift,List.nil_append,List.cons_append,nodes.bytes,stream.le64,stream.cast64]
+  change (do
+    let (t,_) ← (do return (← slotRead allSlots (slotSlices ctx pos.val),([] : List Input)))
+    let v ← buffer.push ⟨t⟩
+    ok (cont ((⟨j,limit⟩ : core.ops.range.Range Usize),v)) : Result (ControlFlow _ (Vec (Commitment Digest)))) = _
+  rw [hit,bind_tc_ok]
+  change (do let v ← buffer.push ⟨dg⟩; ok (cont ((⟨j,limit⟩ : core.ops.range.Range Usize),v)) : Result (ControlFlow _ (Vec (Commitment Digest)))) = _
+  rw [push,bind_tc_ok]
+theorem SlotBlocks.execute (full : SlotBlocks ctx limit 0 allSlots)
+    (tail : SlotBlocks ctx limit start es) (pre : Lines α (Point T)) (eq : allSlots = pre ++ es)
+    (idx : start = pos.val) (sz : buffer.val.length = pos.val) :
+    ∃ v, stacked_virtual_slot_commitments_loop (writer allSlots) ⟨pos,limit⟩ ctx buffer = ok v ∧
+      slotResults v = slotResults buffer ++ slotValues es := by
+  induction tail generalizing pre pos buffer with
+  | finish =>
+    have posEq : pos = limit := UScalar.eq_of_val_eq idx.symm
+    subst pos
+    have done := Coefficients.last_range limit
+    unfold Monomial.next at done
+    unfold stacked_virtual_slot_commitments_loop
+    rw [loop.eq_1]
+    simp only [stacked_virtual_slot_commitments_loop.body,done,bind_tc_ok]
+    refine ⟨_,rfl,?_⟩
+    simp [slotValues,slotVector]
+  | @next index a b c d e xs dg lt fresh tag base atIndex reset one two three result rest ih =>
+    subst index
+    have hit := full.reply lt pre xs eq fresh tag base atIndex reset one two three result
+    obtain ⟨j,next,inc,app,step⟩ := slot_body lt sz hit
+    have restEq : allSlots = (pre ++ [a,b,c,d,e]) ++ xs := by
+      rw [eq,List.append_assoc];rfl
+    obtain ⟨v,run,values⟩ := ih (pos := j) (buffer := next) _ restEq inc.symm
+      (by rw [app,List.length_append,List.length_singleton];omega)
+    refine ⟨v,?_,?_⟩
+    · unfold stacked_virtual_slot_commitments_loop
+      rw [loop.eq_1]
+      simp only [step]
+      exact run
+    rw [values]
+    simp only [slotResults,app,List.map_append,List.append_assoc,slotValues,List.map_cons,
+      slotVector,result]
+    rfl
+end Native
+
+#print axioms Native.slot_body
+#print axioms Native.SlotBlocks.execute
+end
+end RustMachine

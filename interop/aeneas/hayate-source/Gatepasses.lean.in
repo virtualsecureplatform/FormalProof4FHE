@@ -1,0 +1,280 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+inductive GateTask where
+  | rotation
+  | known
+  | extract
+
+def GateTask.driver : GateTask → ℕ
+  | .rotation => rotationLoop.id
+  | .known => knownLoop.id
+  | .extract => extractLoop.id
+
+def GateTask.worker : GateTask → ℕ
+  | .rotation => rotationStep.id
+  | .known => knownStep.id
+  | .extract => extractStep.id
+
+def gateTuple (i : ℕ) (par input : V α) := Value.fields [.word i,par,input]
+
+def gateNext (lines : Lines α (State S)) (args : Usize × V α × V α) :
+    Result (core.result.Result (V α) Unit × Lines α (State S)) :=
+  match lines with
+  | [] => fail .panic
+  | e :: es =>
+    if e.letter = 1 ∧ e.passed = true ∧
+        e.data.call.arg 1 = gateTuple args.1.val args.2.1 args.2.2 then
+      ok (Ok e.data.call.out,es)
+    else fail .panic
+
+def gatePlayer : curves.Iteration (Lines α (State S)) (V α) (V α) Unit (V α) where
+  FnOnceInst := ⟨fun s a => do let (r,_) ← gateNext s a; ok r⟩
+  call_mut := gateNext
+
+theorem gate_played {v : V α}
+    (h : gatePlayer.call_mut lines (j,par,arg) = ok (Ok v,trail)) :
+    ∃ e, lines = e :: trail ∧ e.letter = 1 ∧ e.passed = true ∧
+      e.data.call.arg 1 = gateTuple j.val par arg ∧ e.data.call.out = v := by
+  cases lines with
+  | nil => contradiction
+  | cons e es =>
+    simp only [gatePlayer,gateNext] at h
+    split at h
+    next pass => cases h; exact ⟨e,rfl,pass.1,pass.2.1,pass.2.2,rfl⟩
+    contradiction
+
+def Drives (c : C α) (lines : Lines α (State S)) :=
+  ∃ n exit, ∃ answers : Vec (V α), c.arg 0 = sizes n ∧ exit.letter = 2 ∧ exit.passed = true ∧
+    c.out = .fields answers.val ∧
+    curves.visit_gates gatePlayer n (c.arg 1) (c.arg 2) lines = ok (Ok answers,[exit])
+
+def workerFx : Rules α S where
+  region fn c _ _ es :=
+    ∀ task : GateTask, fn.name = (library task.driver).name → Drives c es
+  leaf _ _ _ _ := True
+
+variable {task : GateTask}
+
+def MemberAt (values : V α) (i : ℕ) (value : V α) :=
+  ∃ xs, values = .fields xs ∧ xs[i]? = some value
+
+abbrev GateCall (model : M α) (fx : Rules α S) (task : GateTask) (par arg out : V α)
+    (i : ℕ) (x y : State S) :=
+  ∃ c, c.arg 1 = gateTuple i par arg ∧ MemberAt out i c.out ∧
+    Run library model fx (.body task.worker) c x y
+
+inductive Gates {S : Type} (R : ℕ → S → S → Prop) : ℕ → ℕ → S → S → Prop where
+  | nil {i : ℕ} {x : S} : Gates R i i x x
+  | cons {i n : ℕ} {x y z : S} (lt : i < n) (call : R i x y) (tail : Gates R (i+1) n y z) :
+      Gates R i n x z
+
+theorem visit_thread {answers : Vec (V α)}
+    (exit : ev.letter = 2) (ended : ev.passed = true)
+    (h : curves.Traversed gatePlayer par arg answers i n lines [ev])
+    (seq : Across x lines y)
+    (children : ∀ e ∈ lines, e.passed = true →
+      Run library model (enhanced extra ctx codec id p w)
+        ((library task.driver).sites e.letter).target e.data.call e.data.start e.data.stop) :
+    ∃ z, Gates (GateCall model (enhanced extra ctx codec id p w) task par arg (.fields answers.val)) i n x z ∧
+      Quiet p w z y := by
+  generalize eq : [ev] = trail at h
+  induction h generalizing x with
+  | nil =>
+    subst_vars
+    have ret := children ev List.mem_cons_self ended
+    rw [exit] at ret
+    have rule : Run library model (enhanced extra ctx codec id p w)
+        (.foreign "mir::return") ev.data.call ev.data.start ev.data.stop := by
+      cases task <;> exact ret
+    cases seq with
+    | cons _ _ _ rest =>
+      cases rest
+      exact ⟨_,.nil,quiet (stack_leaf (leaf (without_role (project_left rule))))
+        (fun _ h => h)⟩
+  | step lt call sent _ ih =>
+    obtain ⟨e,rfl,l,ok,actual,rfl⟩ := gate_played call
+    have enter := children e List.mem_cons_self ok
+    rw [l] at enter
+    have pass : Run library model (enhanced extra ctx codec id p w)
+        (.body task.worker) e.data.call e.data.start e.data.stop := by cases task <;> exact enter
+    cases seq with
+    | cons _ _ _ rest =>
+      obtain ⟨z,steps,silent⟩ := ih rest (fun f hf => children f (List.mem_cons_of_mem _ hf)) eq
+      exact ⟨z,.cons lt ⟨_,actual,⟨_,rfl,sent⟩,pass⟩ steps,silent⟩
+theorem gate_loop (task : GateTask) (incl : Includes extra workerFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.body task.driver) c x y)
+    (count : c.arg 0 = .word n) (paramsEq : c.arg 1 = par) (inputsEq : c.arg 2 = arg) :
+    ∃ z, Gates (GateCall model (enhanced extra ctx codec id p w) task par arg c.out) 0 n x z ∧
+      Quiet p w z y := by
+  cases run with
+  | frame r es _ state _ seq _ children =>
+    obtain ⟨l,exit,answers,eq,endTag,endPass,out,loop⟩ := incl.1 _ _ _ _ _ state.2 task rfl
+    have len : l.val = n := Value.word.inj (eq.symm.trans count)
+    have path := (curves.traversed loop).2
+    rw [len,paramsEq,inputsEq] at path
+    rw [out]
+    exact visit_thread endTag endPass path seq children
+
+namespace Gates
+
+variable {R T : ℕ → State S → State S → Prop}
+
+theorem weaken (path : Gates R i n x y)
+    (rule : ∀ {j : ℕ} {u v}, j < n → R j u v → T j u v) :
+    Gates T i n x y := by
+  induction path with
+  | nil => exact .nil
+  | cons lt first _ ih => exact .cons lt (rule lt first) (ih rule)
+
+theorem billed {block : List HayateDrawPlan.Draw} (path : Gates R i n x y)
+    (rule : ∀ {j : ℕ} {u v}, j < n → R j u v → Billed p w u v block) :
+    Billed p w x y (HayateDrawPlan.copies block (n-i)) := by
+  induction path with
+  | nil =>
+    rw [Nat.sub_self]
+    exact Quiet.bill ⟨.refl,rfl,rfl⟩
+  | @cons i n x t y lt first _ ih =>
+    rw [show n-i = (n-(i+1))+1 by omega]
+    exact (rule lt first).join (ih rule)
+
+theorem walk (path : Gates R i n x y)
+    (rule : ∀ {j : ℕ} {u v}, j < n → R j u v → Steps p w u v) : Steps p w x y := by
+  induction path with
+  | nil => exact .refl
+  | cons h c _ ih => exact (rule h c).trans (ih rule)
+
+theorem indexed (path : Gates R i n x y)
+    (rule : ∀ {j : ℕ} {u v}, j < n → R j u v → Steps p w u v)
+    (g : Fin n) (le : i ≤ g.val) :
+    ∃ u v, Steps p w x u ∧ R g.val u v ∧ Steps p w v y := by
+  induction path with
+  | nil => omega
+  | @cons i n x t y lt first path ih =>
+    by_cases eq : i = g.val
+    · subst i
+      exact ⟨x,t,.refl,first,path.walk rule⟩
+    obtain ⟨u,v,left,atGate,right⟩ := ih rule g (by omega)
+    exact ⟨u,v,(rule lt first).trans left,atGate,right⟩
+
+end Gates
+
+#print axioms gate_played
+#print axioms visit_thread
+#print axioms gate_loop
+#print axioms Gates.weaken
+#print axioms Gates.billed
+#print axioms Gates.walk
+#print axioms Gates.indexed
+end
+end RustMachine

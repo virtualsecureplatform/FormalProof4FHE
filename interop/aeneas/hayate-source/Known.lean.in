@@ -1,0 +1,265 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+def protocolFx : Rules α S := bothFx zeroFx (bothFx workerFx pointFx)
+
+theorem Includes.zero (h : Includes extra protocolFx) : Includes extra zeroFx :=
+  ⟨fun _ _ _ _ _ r => (h.1 _ _ _ _ _ r).1,fun _ _ _ _ r => (h.2 _ _ _ _ r).1⟩
+
+theorem Includes.worker (h : Includes extra protocolFx) : Includes extra workerFx :=
+  ⟨fun _ _ _ _ _ r => (h.1 _ _ _ _ _ r).2.1,fun _ _ _ _ r => (h.2 _ _ _ _ r).2.1⟩
+
+theorem Includes.point (h : Includes extra protocolFx) : Includes extra pointFx :=
+  ⟨fun _ _ _ _ _ r => (h.1 _ _ _ _ _ r).2.2,fun _ _ _ _ r => (h.2 _ _ _ _ r).2.2⟩
+
+theorem Invoked.additional (h : Invoked ctx codec id p w first last cfg bundle globals
+    s setup stmt obj) :
+    ((params true h.mainCall).get 6).get 0 = (params true h.mainCall).get 0 ∧
+    (params true h.mainCall).get 7 = (params true h.mainCall).get 0 ∧
+    (params false h.keyCall).get 3 = (params false h.keyCall).get 0 := by
+  obtain ⟨ps,picked,actual⟩ := h.externalInput.parameters
+  have main : params true h.mainCall = parameterValue ps := actual
+  have key : params false h.keyCall = stageValue ps.final_stage := by
+    change h.keyCall.arg 1 = _
+    rw [h.handoff.parameter,actual]
+    rfl
+  rw [main,key]
+  refine ⟨?_,picked.rotation.2.2.2.2.1,picked.switching.2.2.1⟩
+  change (Value.fields ps.accumulators.val).get 0 = ps.coefficients
+  rw [picked.rotation.2.2.2.2.2]
+  rfl
+
+abbrev knownTag := "canonical key-switch virtual input challenges v16"
+abbrev accTag := "accumulator independent lane challenges"
+
+def coordinates (name : String) (n : ℕ) := List.replicate n (HayateDrawPlan.base name 8)
+
+structure PointRead (p : S → Op S) (w : World) (x y : State S)
+    (name : String) (n : ℕ) (result : V α) where
+  beginAt : State S
+  endAt : State S
+  query : MVec
+  inputs : List Input
+  prior : Gap p w x beginAt
+  sent : CoordinateReads p w beginAt endAt name n query.val inputs
+  post : Gap p w endAt y
+  resultEq : result = curvePoint query
+
+theorem PointRead.bill (h : PointRead p w x y name n v) :
+    Billed p w x y (coordinates name n) :=
+  (h.prior.paid.join h.sent.sent.bill).finish h.post.paid
+theorem known_read (incl : Includes extra pointFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.body knownPoint.id) c x y)
+    (par : PackedParameters false (c.arg 1)) :
+    Nonempty (PointRead p w x y knownTag 8 c.out) := by
+  obtain ⟨r,t,tr,seq⟩ := decompose run
+  have path₀ := seq _ (knownPoint.order (active tr))
+  change Chain _ (path [1,2] ++ path [3,4]) _ _ at path₀
+  obtain ⟨u,pre,next⟩ := path₀.split
+  obtain ⟨z,⟨d,_,⟨ret,_,args⟩,call⟩,post⟩ := next.next
+  obtain ⟨_,⟨_,_,⟨_,_,exit⟩,_⟩,_⟩ := post.next
+  obtain ⟨qs,ds,eq,h⟩ := matrix_draw (name := knownTag) incl call
+    (args.1.trans par.scale) (args.2.1.trans par.width) args.2.2.1 (by decide +kernel)
+  exact ⟨⟨u,z,qs,ds,(gap_chain (chain_left pre) (by decide +kernel)),h,
+    (gap_chain (chain_left post) (by decide +kernel)),exit.1.trans (ret.trans eq)⟩⟩
+
+theorem acc_read (incl : Includes extra pointFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.body accBind.id) c x y)
+    (par : PackedParameters true (((c.arg 4).get 0).get 0)) :
+    Nonempty (PointRead p w x y accTag 18 c.out) := by
+  obtain ⟨r,t,tr,seq⟩ := decompose run
+  have path₀ := seq _ (accBind.order (active tr))
+  change Chain _ (path [1,2,3] ++ path [4,5]) _ _ at path₀
+  obtain ⟨u,pre,next⟩ := path₀.split
+  obtain ⟨z,⟨d,_,⟨ret,_,args⟩,call⟩,post⟩ := next.next
+  obtain ⟨_,⟨_,_,⟨_,_,exit⟩,_⟩,_⟩ := post.next
+  obtain ⟨qs,ds,eq,h⟩ := matrix_draw (name := accTag) incl call
+    (args.1.trans par.scale) (args.2.1.trans par.width) args.2.2.1 (by decide +kernel)
+  exact ⟨⟨u,z,qs,ds,(gap_chain (chain_left pre) (by decide +kernel)),h,
+    (gap_chain (chain_left post) (by decide +kernel)),exit.1.trans (ret.trans eq)⟩⟩
+def knownOutputs (k : Entry) (r : Local (Item α)) : V α :=
+  if singleGate k then .fields [r 6] else r 6
+
+abbrev KnownAt (p : S → Op S) (w : World) (out : V α) (i : ℕ) (x y : State S) :=
+  ∃ v : V α, MemberAt out i v ∧ Nonempty (PointRead p w x y knownTag 8 v)
+
+theorem gate_known {out : V α} (incl : Includes extra pointFx)
+    (run : GateCall model (enhanced extra ctx codec id p w) .known par arg out i x y)
+    (known : PackedParameters false par) : KnownAt p w out i x y := by
+  obtain ⟨c,eq,mem,run⟩ := run
+  change Run _ _ _ (.body knownStep.id) _ _ _ at run
+  obtain ⟨r,t,tr,seq⟩ := decompose run
+  obtain ⟨z,⟨d,_,⟨ret,_,args⟩,call⟩,post⟩ := (seq _ (knownStep.order (active tr))).next
+  have same : d.arg 1 = (c.arg 1).get 1 := args.1
+  rw [eq] at same
+  have parEq : d.arg 1 = par := same
+  obtain ⟨h⟩ := known_read incl call (parEq.symm ▸ known)
+  obtain ⟨_,⟨_,_,⟨_,_,exit⟩,_⟩,_⟩ := post.next
+  have returns : c.out = d.out := exit.1.trans ret
+  rw [returns] at mem
+  exact ⟨d.out,mem,⟨{ h with post := h.post.trans (gap_chain (chain_left post) (by decide +kernel)) }⟩⟩
+
+theorem known_batch (incl : Includes extra protocolFx)
+    (batch : singleGate k = false)
+    (profile : RoleProfile false k a)
+    (paramsEq : (params false a).get 3 = (params false a).get 0)
+    (run : Chain (At model (enhanced extra ctx codec id p w) false k a r t) (cyclePlan false) x y) :
+    ∃ z, Gates (KnownAt p w (knownOutputs k r)) 0 (gates false k a) x z ∧ Gap p w z y := by
+  obtain ⟨u,⟨c,_,⟨ret,_,args⟩,call⟩,post⟩ := run.next
+  have driver : Run library model (enhanced extra ctx codec id p w) (.body knownLoop.id)
+      c x u := by cases k <;> first | exact call | cases batch
+  have count : c.arg 0 = .word (gates false k a) := by
+    cases k <;> first | exact args.1 | cases batch
+  have same : c.arg 1 = (params false a).get 3 := by
+    cases k <;> first | exact args.2.1 | cases batch
+  obtain ⟨z,path',quiet'⟩ := gate_loop .known incl.worker driver count (same.trans paramsEq) rfl
+  have target : knownOutputs k r = c.out := by
+    rw [knownOutputs,batch]
+    cases k <;> exact ret
+  rw [← target] at path'
+  refine ⟨z,path'.weaken (fun _ h => gate_known incl.point h profile.packed),quiet'.gap.trans ?_⟩
+  apply gap_chain (chain_left post)
+  cases k <;> first | (solve | cases batch) | decide +kernel
+
+theorem known_direct (incl : Includes extra pointFx)
+    (profile : RoleProfile false .direct16 a)
+    (paramsEq : (params false a).get 3 = (params false a).get 0)
+    (run : Chain (At model (enhanced extra ctx codec id p w) false .direct16 a r t)
+      (initial false) x y) : Nonempty (PointRead p w x y knownTag 8 (r 6)) := by
+  change Chain _ ((path [24,1,2,3] ++ [⟨[4],[5]⟩]) ++ path [6,7,25,8]) _ _ at run
+  obtain ⟨u,pre,tail⟩ := run.split
+  obtain ⟨z,⟨c,_,⟨ret,_,args⟩,call⟩,post⟩ := tail.next
+  have same : c.arg 1 = (params false a).get 3 := args.1
+  obtain ⟨h⟩ := known_read incl call ((same.trans paramsEq).symm ▸ profile.packed)
+  exact ⟨⟨h.beginAt,h.endAt,h.query,h.inputs,
+    (gap_chain (chain_left pre) (by decide +kernel)).trans h.prior,
+    h.sent,h.post.trans (gap_chain (chain_left post) (by decide +kernel)),
+    ret.trans h.resultEq⟩⟩
+
+#print axioms Includes.zero
+#print axioms Includes.worker
+#print axioms Includes.point
+#print axioms Invoked.additional
+#print axioms PointRead.bill
+#print axioms known_read
+#print axioms acc_read
+#print axioms gate_known
+#print axioms known_batch
+#print axioms known_direct
+end
+end RustMachine

@@ -1,0 +1,178 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks)
+open wiring.Concrete (io cipher operands raw)
+open HayateFrameCheck (GateIO)
+open HayateStatementWords (value Key sent)
+open HayateRustSchedule (branch)
+open HayateTransform (Pair)
+open HayateLocations (Version)
+open HayateRustRoles (singleGate)
+open HayateCircuit (Claim)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open WhirMultiProof (Raw)
+open RustPack (residue arrayVec)
+variable {k : Entry} {s : Surface} {stmt : Public s} {obj : Proof α s}
+  {key : Key} {handoff : Fin (gateCount s stmt) → Pair}
+  {g : HayateStatementWords.Gate (branch k)} {nG : Nat}
+def gate16 (t : WireStatement) : HayateStatementWords.Gate .fused :=
+  ((cipher t.left_a.val t.left_b,cipher t.right_a.val t.right_b),
+    cipher t.output_a.val t.output_b)
+
+def gate17 (t : WireGeneral) : HayateStatementWords.Gate .prefixed :=
+  (operands t,cipher t.output_a.val t.output_b)
+
+inductive GivenGate : (k : Entry) → V α → HayateStatementWords.Gate (branch k) → Prop
+  | single (t : WireStatement) : GivenGate .direct16 (.atom (.statement t)) (gate16 t)
+  | batch (t : WireStatement) : GivenGate .batch (.atom (.statement t)) (gate16 t)
+  | general (t : WireGeneral) : GivenGate .general17 (.atom (.converted t)) (gate17 t)
+
+theorem GivenGate.columns (h : GivenGate k v g) :
+    ∃ xs b, g.2 = cipher xs b ∧
+      (wireInput v).get (outputSlot k 0) = wireMask xs ∧
+      (wireInput v).get (outputSlot k 1) = wireScalar b := by
+  cases h with
+  | single t => exact ⟨t.output_a.val,t.output_b,rfl,rfl,rfl⟩
+  | batch t => exact ⟨t.output_a.val,t.output_b,rfl,rfl,rfl⟩
+  | general t => exact ⟨t.output_a.val,t.output_b,rfl,rfl,rfl⟩
+
+def submittedClaim (key : Key) (handoff : Fin nG → Pair) (publicIO : Fin nG → GateIO) : Claim nG :=
+  ⟨⟨1,key,fun i => (publicIO i).1⟩,handoff,fun i => (publicIO i).2⟩
+
+def givenIO (xs : Slice WireStatement) (i : Fin xs.val.length) : GateIO := io xs.val[i.val]
+
+def SubmittedClaim (key : Key) : (s : Surface) → (stmt : Public s) → Proof α s →
+    (Fin (gateCount s stmt) → Pair) → Claim (gateCount s stmt) → Prop
+  | .direct16, t, _, ho, z => z = submittedClaim key ho (fun _ => io t)
+  | .batch16, xs, _, ho, z => z = submittedClaim key ho (givenIO xs)
+  | .nand17, xs, _, ho, z => z = submittedClaim key ho (givenIO xs)
+  | .wired17, q, p, ho, z =>
+    ∃ count : q.output_gates.val.length = q.outputs.val.length,
+    ∃ len : p.1.val.length = q.gates.val.length,
+    ∃ h : (wiring.Concrete.program q count).Valid,
+      let program := wiring.Concrete.program q count
+      let wires := wiring.Concrete.wires q p.1 len
+      program.check wires = true ∧ (program.submit h key wires ho).matched ∧
+        z = (program.submit h key wires ho).batch
+
+theorem row_index {T : Type} {tag : T → Item α} {xs : Slice T} {t : T}
+    (h : xs.val[i]? = some t) :
+    (RustKernels.rows tag xs).get i = Value.atom (tag t) := by
+  simp only [RustKernels.rows,Value.get,List.getElem?_map,h];rfl
+
+structure SubmittedInputs (s : Surface) (stmt : Public s) (obj : Proof α s) (a : C α)
+    (key : Key) (ho : Fin (gateCount s stmt) → Pair) (z : Claim (gateCount s stmt)) : Prop where
+  claim : SubmittedClaim key s stmt obj ho z
+  stride : z.statement.stride = 1
+  key_eq : z.statement.key = key
+  hand : z.handoff = ho
+  gates : ∀ i, ∃ g : HayateStatementWords.Gate (branch s.kind),
+    GivenGate s.kind (submittedGate s.kind a i.val) g ∧
+    sent (branch s.kind) g.1 (z.statement.inputs i) ∧ value g.2 = z.outputs i
+theorem from_inputs (h : RustKernels.Inputs s stmt obj a) (key : Key)
+    (ho : Fin (gateCount s stmt) → Pair) :
+    ∃ z, SubmittedInputs s stmt obj a key ho z := by
+  cases s
+  case direct16 =>
+    refine ⟨submittedClaim key ho (fun _ => io stmt),rfl,rfl,rfl,rfl,?_⟩
+    intro i
+    refine ⟨gate16 stmt,?_,⟨rfl,rfl⟩,rfl⟩
+    change a.arg 2 = .atom (.statement stmt) at h
+    change GivenGate .direct16 (a.arg 2) (gate16 stmt)
+    rw [h]
+    exact .single _
+  case batch16 =>
+    refine ⟨submittedClaim key ho (givenIO stmt),rfl,rfl,rfl,rfl,?_⟩
+    intro i
+    let xs : Slice WireStatement := stmt
+    have got : xs.val[i.val]? = some (xs.val[i.val]'i.isLt) := List.getElem?_eq_getElem i.isLt
+    refine ⟨gate16 (xs.val[i.val]'i.isLt),?_,⟨rfl,rfl⟩,rfl⟩
+    change a.arg 2 = RustKernels.rows .statement xs at h
+    change GivenGate .batch ((a.arg 2).get i.val) _
+    rw [h,row_index got]
+    exact .batch _
+  case nand17 =>
+    obtain ⟨ts,src,_,each⟩ := h
+    refine ⟨submittedClaim key ho (givenIO stmt),rfl,rfl,rfl,rfl,?_⟩
+    intro i
+    obtain ⟨u,t,eq,atT,converted⟩ := each i.val i.isLt
+    have same : givenIO stmt i = io u := by
+      let xs : Slice WireStatement := stmt
+      have got : xs.val[i.val]? = some (xs.val[i.val]'i.isLt) :=
+        List.getElem?_eq_getElem i.isLt
+      exact congrArg io (Option.some.inj (got.symm.trans eq))
+    refine ⟨gate17 t,?_,?_,?_⟩
+    · change GivenGate .general17 ((a.arg 2).get i.val) _
+      rw [src,row_index atT]
+      exact .general _
+    · change sent .prefixed (operands t) (givenIO stmt i).1
+      rw [same]
+      exact converted.sent
+    change value (cipher t.output_a.val t.output_b) = (givenIO stmt i).2
+    rw [same]
+    exact converted.output
+  case wired17 =>
+    obtain ⟨ts,src,_,each⟩ := h
+    obtain ⟨count,len,valid,test,check,allGates⟩ := each key ho
+    refine ⟨_,⟨count,len,valid,test,check,rfl⟩,rfl,rfl,rfl,?_⟩
+    intro i
+    obtain ⟨t,atT,sent,out⟩ := allGates i
+    refine ⟨gate17 t,?_,sent,out⟩
+    change GivenGate .general17 ((a.arg 2).get i.val) _
+    rw [src,row_index atT]
+    exact .general _
+
+#print axioms GivenGate.columns
+#print axioms row_index
+#print axioms from_inputs
+end
+end RustMachine

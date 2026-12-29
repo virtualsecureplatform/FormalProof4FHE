@@ -1175,6 +1175,7 @@ theorem commitmentTables_on_scalar_fiber {A : Type} (ambient : Program A) (world
 
 open NativeBabyBearLookupPrelude (Ready ScalarPrelude) in
 open NativeExtensionFields (BabyBear6) in
+set_option maxHeartbeats 800000 in
 /-- Evidence from the registered preflight, prelude, and scalar prefix
 associated with a single first stream read. -/
 structure ScalarReference {A : Type} (ambient : Program A) (world : World) (params : Parameters)

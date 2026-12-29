@@ -1,0 +1,175 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open RustPack (arrayOf arrayVec sizes sizes_inj residue residue_inj scalar_inj array_injective
+  vec_injective matrix pair matrix_inj pair_inj)
+open WhirMultiProof (Raw)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustGkr (At checked)
+open HayateRustOrdinary (leaf)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+
+variable {ctx : Contexts α} {target : Target} {batch : Bool}
+    {t : List (HayateRustFlow.Event (C α))} {data : RawColumns}
+    {mask : Vec Bool} {form : tuples.Forms} {rs : Slice (tuples.Request Raw)}
+
+abbrev Pull := dense.BroadcastQuery Raw
+abbrev PairMatrix := dense.MatrixPair Raw
+abbrev ReturnedClaims := Vec Usize × Vec (Vec PairMatrix) × Vec (Vec (Vec Raw))
+
+def asMatrix (m : dense.Matrix Raw) : support.Matrix Raw := ⟨m.width,m.values⟩
+def asPair (m : PairMatrix) : support.MatrixPair Raw := ⟨asMatrix m.zero,asMatrix m.one⟩
+
+def matrixWire (m : PairMatrix) : V α := pair (asPair m)
+def questionWire (q : Pull) : V α :=
+  .fields [arrayVec matrixWire q.query,match q.post_matrix with
+    | none => .variant 0 []
+    | some m => .variant 1 [matrix (asMatrix m)]]
+
+def returnedClaims (q : ReturnedClaims) : V α :=
+  .fields [arrayVec sizes q.1,arrayVec (arrayVec matrixWire) q.2.1,
+    arrayVec (arrayVec (arrayVec residue)) q.2.2]
+
+theorem matrixWire_inj : Function.Injective (matrixWire (α := α)) := by
+  rintro ⟨⟨_,_⟩,⟨_,_⟩⟩ ⟨⟨_,_⟩,⟨_,_⟩⟩ h
+  cases pair_inj h
+  rfl
+
+theorem sourceValues_inj : Function.Injective (sourceValues (α := α)) :=
+  vec_injective (vec_injective residue_inj)
+
+theorem ticket_inj : Function.Injective (ticketItem (α := α)) := by
+  rintro ⟨_,⟨_,_⟩⟩ ⟨_,⟨_,_⟩⟩ h
+  simpa only [ticketItem,Value.fields.injEq,List.cons.injEq,and_true,sizes_inj.eq_iff,
+    (vec_injective scalar_inj).eq_iff,scalar_inj.eq_iff,Prod.mk.injEq,tuples.Coin.mk.injEq] using h
+
+def maskWire (bits : Slice Bool) : V α := arrayOf Value.flag bits.val
+
+theorem mask_inj : Function.Injective (maskWire (α := α)) :=
+  vec_injective (fun _ _ e => Value.flag.inj e)
+
+def RowsMarked (c : C α) :=
+  ∃ n rs f mask, c.arg 0 = sizes n ∧ c.arg 1 = jobRequests rs ∧
+    c.arg 2 = submittedForms f ∧ c.out = maskWire mask ∧
+    tuples.used_slots tuples.datum n rs f = ok mask
+
+def MatrixComputed (c : C α) :=
+  ∃ n k pt q, c.arg 0 = sizes n ∧ c.arg 1 = sizes k ∧
+    c.arg 2 = arrayVec RustRounds.scalar pt ∧ c.out = questionWire q ∧
+    dense.scalar_query dense.gold dense.basis n k pt = ok (Ok q)
+
+def RowsComputed (c : C α) :=
+  ((c.arg 0).get 1).tag = 0 → ∃ op k rows values,
+    c.arg 1 = sizes k ∧ c.arg 2 = sourceValues rows ∧
+    c.out = arrayVec RustRounds.scalar values ∧
+    tuples.project_terminal tuples.datum tuples.field tuples.letters op
+      ⟨none,()⟩ k rows = ok (Ok values)
+
+def LeafComputed (c : C α) :=
+  ∃ rs f coins cur values b, c.arg 0 = jobRequests rs ∧ c.arg 1 = submittedForms f ∧
+    c.arg 2 = arrayVec ticketItem coins ∧ c.arg 3 = arrayVec RustRounds.scalar cur ∧
+    c.arg 4 = arrayVec RustRounds.scalar values ∧ c.out = .flag b ∧
+    tuples.terminal tuples.datum tuples.field tuples.letters rs f coins cur values = ok b
+def IndexedClaims (c : C α) :=
+  ∃ reps query rows result, c.arg 1 = arrayVec sizes reps ∧
+    c.arg 2 = arrayVec matrixWire query ∧ c.arg 3 = sourceValues rows ∧
+    c.out = returnedClaims result ∧
+    tuples.selected_claims tuples.datum (tuples.copyPair PairMatrix)
+        (tuples.identityPcs PairMatrix) () reps query rows = ok (Ok result)
+
+def Unified (ctx : V α → Digest) (c : C α) :=
+  ∃ src bm rows reps, c.arg 0 = selection src ∧ c.arg 1 = maskWire bm ∧
+    c.arg 2 = sourceValues rows ∧ c.out = arrayVec sizes reps ∧
+    tuples.unique_used_sources tuples.datum (tuples.shared Digest)
+      (tuples.compares Digest) (tuples.contexts ctx) src bm rows = ok (Ok reps)
+
+structure ClosingMethod (name : String) (c : C α) : Prop where
+  slots : name = HayateRustGkr.usage → RowsMarked c
+  dense : name = HayateRustGkr.pull → MatrixComputed c
+  values : name = HayateRustGkr.projectRows → RowsComputed c
+  terminal : name = HayateRustGkr.conclude → LeafComputed c
+  normalized : name = HayateRustGkr.prepare → IndexedClaims c
+
+def terminalFx (ctx : Contexts α) (codec : Codec α) (id : Block) (p : S → Op S) (w : World) :
+    Effects (Item α) (State S) where
+  region fn c x y es := (registryFx ctx codec id p w).region fn c x y es ∧
+    ∀ b, fn.name = (library (checked b)).name → Unified (ctx b) c
+  leaf name c x y := (registryFx ctx codec id p w).leaf name c x y ∧ ClosingMethod name c
+
+theorem without_terminal (run : Run library model (terminalFx ctx codec id p w) target c x y) :
+    Run library model (registryFx ctx codec id p w) target c x y :=
+  HayateRustGkr.project (fx := terminalFx ctx codec id p w)
+    (fun _ _ _ _ _ h => h.1) (fun _ _ _ _ h => h.1) run
+
+theorem underlying (run : Run library model (terminalFx ctx codec id p w) target c x y) :
+    Run library model (fx codec id p w) target c x y :=
+  ordinary_run (without_registry (without_terminal run))
+abbrev LastCall (model : M α) (ctx : Contexts α) (codec : Codec α)
+    (id : Block) (p : S → Op S) (w : World) (batch : Bool) (a : C α)
+    (r : Local (Item α)) (t : List (HayateRustFlow.Event (C α))) :=
+  At model (terminalFx ctx codec id p w) batch a r t
+
+theorem supersede (k : Nat)
+    (h : LastCall model ctx codec id p w batch a r t k x y) :
+    At model (registryFx ctx codec id p w) batch a r t k x y := by
+  obtain ⟨c,mem,args,run⟩ := h
+  exact ⟨c,mem,args,without_terminal run⟩
+
+#print axioms matrixWire_inj
+#print axioms sourceValues_inj
+#print axioms ticket_inj
+#print axioms mask_inj
+#print axioms without_terminal
+#print axioms underlying
+#print axioms supersede
+end
+end RustMachine

@@ -1,0 +1,235 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {e : Visit α} {prior later : List (V α)} {l : Nat}
+    {P : List (V α) → Visit α → Prop}
+open SourceHashes (Stacked writing recorder)
+open Runtime.Packets (read complete success decoded)
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {pc₀ : stacklog.StackedVirtualPcs (V α)} {digest : Digest} {message : Input}
+open HayateRustReturnValues (source)
+open HayateRustCells (Cell)
+variable {rule : Supply α}
+open HayateRustMir (events)
+open SourceHashes (exact_order writes_stack)
+open Borrowed (updates)
+open HayateRustHashReceivers (localSlice)
+theorem stack_path (h : HayateRustFlow.Accepts (library stackDigest.id).code
+    (xs.map (line w id base))) :
+    ∃ e1 e2 e3 e4 e5 e6 e7 e8, xs = [e1,e2,e3,e4,e5,e6,e7,e8] ∧
+      e1.ref.letter = 1 ∧ e2.ref.letter = 2 ∧ e3.ref.letter = 3 ∧ e4.ref.letter = 4 ∧
+      e5.ref.letter = 5 ∧ e6.ref.letter = 6 ∧ e7.ref.letter = 7 ∧ e8.ref.letter = 8 := by
+  have ord := exact_order (ls := [1,2,3,4,5,6,7,8]) (stackDigest.order h)
+  rw [List.map_map] at ord
+  obtain ⟨e1,_,rfl,l1,ord⟩ := List.map_eq_cons_iff.mp ord
+  obtain ⟨e2,_,rfl,l2,ord⟩ := List.map_eq_cons_iff.mp ord
+  obtain ⟨e3,_,rfl,l3,ord⟩ := List.map_eq_cons_iff.mp ord
+  obtain ⟨e4,_,rfl,l4,ord⟩ := List.map_eq_cons_iff.mp ord
+  obtain ⟨e5,_,rfl,l5,ord⟩ := List.map_eq_cons_iff.mp ord
+  obtain ⟨e6,_,rfl,l6,ord⟩ := List.map_eq_cons_iff.mp ord
+  obtain ⟨e7,_,rfl,l7,ord⟩ := List.map_eq_cons_iff.mp ord
+  obtain ⟨e8,_,rfl,l8,ord⟩ := List.map_eq_cons_iff.mp ord
+  cases List.map_eq_nil_iff.mp ord
+  exact ⟨_,_,_,_,_,_,_,_,rfl,l1,l2,l3,l4,l5,l6,l7,l8⟩
+theorem ReadAt.context (h : ReadAt w id machine nested stackDigest.id a prior e)
+    (main : machine.feeds stackDigest.id supplyContext)
+    (used : localSlice stackDigest.id e.ref.letter = true)
+    (size : 3 ≤ prior.length ∧ prior.length ≤ 5) :
+    ∃ pc d bs, read stackedParams (a.arg 0) = some pc ∧ prior.head? = some (dig d) ∧
+      (contextParts pc d)[prior.length - 2]? = some bs ∧ e.arg.arg 1 = octets bs := by
+  obtain ⟨bs,ok,eq⟩ := h.slice (data := contextBytes a prior) main used
+    (fun c => ite_eq_left ⟨rfl,size⟩)
+  obtain ⟨pc,d,pcEq,head,same⟩ := context_read ok
+  exact ⟨pc,d,bs,pcEq,head,same,eq⟩
+
+theorem ret_eq (e : Visit α) (w : World) (id : Block) (base : Point T) :
+    (line w id base e).data.call.out = e.ret := by
+  change (returned _ _ _ _).out = _
+  rw [returned]
+  cases e.fn <;> rfl
+theorem stack_stream (supplies : machine.feeds stackDigest.id supplyContext)
+    (path : Path w id machine nested stackDigest.id a fuel 1
+      (machine.start stackDigest.id a) p₀ t vs xs p₁)
+    (result : HayateRustReturnValues.finish vs (machine.value stackDigest.id a t) = some val) :
+    ∃ pc d, a.arg 0 = stackedParams pc ∧
+      (∀ e ∈ xs.map (line w id base), e.letter = 1 → e.data.call.out = dig d) ∧
+      updates stackDigest.id (xs.map (line w id base)) = (contextParts pc d).map octets := by
+  have fit := HayateRustReturnValues.finished (c := {a with out := val}) result
+  have facts := path.facts (a := a) (base := base) (parent := {a with out := val}) (fun _ _ => rfl) fit
+  obtain ⟨e1,e2,e3,e4,e5,e6,e7,e8,rfl,l1,l2,l3,l4,l5,l6,l7,l8⟩ := stack_path facts.trace
+  have feed := path.feed (path.passed base result)
+  obtain ⟨four,rest⟩ := feed.next.2.next.2.next.2.next
+  obtain ⟨five,rest⟩ := rest.next
+  have six := rest.next.1
+  obtain ⟨pc,d,u,pc1,head,hu,fourth⟩ := four.context supplies (by rw [l4];rfl)
+    ⟨Nat.le_refl _,by exact (by decide : 3 ≤ 5)⟩
+  obtain ⟨pc',d',v,pc2,head',hv,fifth⟩ := five.context supplies (by rw [l5];rfl)
+    ⟨by exact (by decide : 3 ≤ 4),by exact (by decide : 4 ≤ 5)⟩
+  obtain ⟨pc'',d'',z,pc3,head'',hz,sixth⟩ := six.context supplies (by rw [l6];rfl)
+    ⟨by exact (by decide : 3 ≤ 5),Nat.le_refl _⟩
+  cases Option.some.inj (pc1.symm.trans pc2)
+  cases Option.some.inj (pc1.symm.trans pc3)
+  cases Option.some.inj (head.symm.trans head')
+  cases Option.some.inj (head.symm.trans head'')
+  change some (List.ofFn d) = some u at hu
+  change some (littleEndian 8 pc.num_vars.val) = some v at hv
+  change some (littleEndian 8 pc.width.val) = some z at hz
+  cases hu
+  cases hv
+  cases hz
+  refine ⟨pc,d,decoded pc1,?_,?_⟩
+  · intro e mem letter
+    obtain ⟨e,he,rfl⟩ := List.mem_map.mp mem
+    rw [ret_eq]
+    change e.ref.letter = 1 at letter
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at he
+    rcases he with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl
+    · exact Option.some.inj head
+    all_goals omega
+  have third : (line w id base e3).data.call.arg 1 =
+      octets (utf8 "HasteBoots StackedVirtualPcs ctx v16") := by
+    obtain ⟨_,bound⟩ := facts.bound
+    have src := bound _ (List.mem_map.mpr ⟨e3,by simp,rfl⟩)
+    change Bound _ _ _ ((library stackDigest.id).sites e3.ref.letter) e3.ref.letter _ at src
+    rw [l3] at src
+    exact src.2.2.1
+  simp only [List.map_cons,List.map_nil]
+  rw [writes_stack (a := line w id base e1) (b := line w id base e2)
+    (g := line w id base e3) (f := line w id base e4)
+    (h := line w id base e5) (j := line w id base e6) (k := line w id base e7)
+    (l := line w id base e8) l1 l2 l3 l4 l5 l6 l7 l8,third]
+  rw [returned_arg e4 w id base 1 (by decide)] at fourth
+  rw [returned_arg e5 w id base 1 (by decide)] at fifth
+  rw [returned_arg e6 w id base 1 (by decide)] at sixth
+  simp only [line,fourth,fifth,sixth]
+  rfl
+def Return.context (w : World) (id : Block) (b : Point T) (r : Return α) :=
+  r.method = stackDigest.id →
+    Stacked (attach r.method r.arg r.ret (replay w id b r.start) (replay w id b r.stop))
+      (events (timeline w id b r.calls))
+
+theorem context_exact (code : machine.feeds stackDigest.id supplyContext) :
+    FrameProperty w id machine (Return.context w id base) := by
+  intro nested fuel i a p t vs xs q val _ _ path result _ eq
+  change i = stackDigest.id at eq
+  subst i
+  obtain ⟨pc,d,arg,first,writes⟩ := stack_stream (base := base) code path result
+  dsimp only
+  rw [recorded]
+  refine ⟨pc,?_,?_⟩
+  · rw [kept _ _ _ _ (by unfold HayateRustIsolation.detached; decide)]
+    exact arg
+  intro e member label z value
+  cases Value.atom.inj ((first e member label).symm.trans value)
+  exact ⟨_,context_parts _ _,writes⟩
+
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+theorem Accepted.context
+    (h : Accepted machine v₀ keys select w key ready finalState)
+    (code : machine.feeds stackDigest.id supplyContext) :
+    recordsMeet (Return.context w (identifier ready) (origin w ready key)) finalState :=
+  Call.records (origin w ready key) (context_exact code) h.invoked
+
+theorem supplied_context
+    (h : Accepted (machine.supply supplyContext) v₀ keys select w key ready finalState) :
+    recordsMeet (Return.context w (identifier ready) (origin w ready key)) finalState :=
+  h.context (Machine.feeds_supply _ _ _)
+end Native
+
+#print axioms Native.stack_path
+#print axioms Native.ReadAt.context
+#print axioms Native.ret_eq
+#print axioms Native.stack_stream
+#print axioms Native.context_exact
+#print axioms Native.Accepted.context
+#print axioms Native.supplied_context
+end
+end RustMachine

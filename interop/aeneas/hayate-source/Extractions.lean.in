@@ -1,0 +1,306 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+structure UnitAt (p : S → Op S) (w : World) (x y : State S) (n : ℕ) (msg : V α) where
+  shape : V α
+  result : V α
+  values : V α
+  stop : State S
+  start : State S
+  before : Gap p w x start
+  test : Exam p w start stop n 1 shape msg result values
+  after : Gap p w stop y
+
+theorem UnitAt.bill {msg : V α} (h : UnitAt p w x y n msg) :
+    Billed p w x y (HayateDrawPlan.packed n) :=
+  (h.before.paid.join h.test.step.progress.bill).finish h.after.paid
+
+def extractionProof (k : Entry) (a : C α) (i : ℕ) :=
+  let vec := (packet false a).get 4
+  (if singleGate k then vec else vec.get i).get 0
+
+def extractOut (k : Entry) (r : Local (Item α)) : V α :=
+  if singleGate k then .fields [(r 11).get 0] else r 14
+
+abbrev factorCheck := "snarks::packed_key_switch::canonical::protocol::checked::factors"
+
+def publicAt (k : Entry) (src : V α) (i j : Nat) :=
+  if singleGate k then src.get j else (src.get j).get i
+
+def outputAt (k : Entry) (a : C α) (i : Nat) :=
+  let rows := (packet false a).get 4
+  (if singleGate k then rows else rows.get i).get 1
+
+def FactorCall (extra : Rules α S) (k : Entry) (a : C α)
+    (src : V α) (i : Nat) (shape query values : V α) :=
+  ∃ (c : C α) (x y : State S), extra.leaf factorCheck c x y ∧
+    c.arg 0 = (a.arg 2).get 0 ∧ c.arg 1 = shape.get 1 ∧ c.arg 2 = shape.get 0 ∧
+    c.arg 3 = publicAt k src i 0 ∧ c.arg 4 = publicAt k src i 1 ∧
+    c.arg 5 = publicAt k src i 2 ∧ c.arg 6 = query ∧ c.arg 7 = outputAt k a i ∧
+    c.out = values
+
+def Extracted (extra : Rules α S) (p : S → Op S) (w : World) (k : Entry) (a : C α)
+    (r : Local (Item α)) (i : ℕ) (x y : State S) :=
+  ∃ unit : UnitAt p w x y 7 (extractionProof k a i),
+    MemberAt (extractOut k r) i (curvePoint unit.test.sub.query) ∧
+    FactorCall extra k a (r 24) i unit.shape (curvePoint unit.test.sub.query) unit.values
+
+def gateSources (shape : V α) (a : C α) (r : Local (Item α)) : V α :=
+  .fields [shape,(a.arg 2).get 0,r 24]
+
+theorem extraction_at {outer : Local (Item α)}
+    (incl : Includes extra zeroFx) (batch : singleGate k = false)
+    (form : par = packedShape sh) (geo : Geometry sh 7 1)
+    (run : GateCall model (enhanced extra ctx codec id p w) .extract (gateSources par a outer)
+      ((packet false a).get 4) (extractOut k outer) i x y) :
+    Extracted extra p w k a outer i x y := by
+  obtain ⟨c,eq,mem,run⟩ := run
+  change Run _ _ _ (.body extractStep.id) _ _ _ at run
+  obtain ⟨r,t,tr,seq⟩ := decompose run
+  obtain ⟨u,⟨d,_,⟨ret,_,ds⟩,draw⟩,next⟩ := (seq _ (extractStep.order (active tr))).next
+  obtain ⟨z,site,post⟩ := next.next
+  have mid := gap_child (child_left site) (by decide +kernel)
+  obtain ⟨m,_,⟨storedFactors,_,args⟩,eval⟩ := site
+  obtain ⟨v,⟨f,_,⟨_,_,fs⟩,check⟩,tail⟩ := post.next
+  have same : ((c.arg 1).get 1).get 0 = par := by rw [eq];rfl
+  have proof : d.arg 2 = extractionProof k a i := by
+    have source : d.arg 2 =
+        (((c.arg 1).get 2).get ((c.arg 1).get 0).num).get 0 := ds.2.1
+    rw [source,eq,extractionProof,batch]
+    rfl
+  obtain ⟨silent,⟨test⟩⟩ := examined incl form geo (by decide) (by decide)
+    draw (ds.1.trans same) proof check (fs.1.trans ret) (fs.2.1.trans same) rfl
+  obtain ⟨_,⟨_,_,⟨_,_,exit⟩,_⟩,_⟩ := tail.next
+  have stored : c.out = (r 1).get 0 := exit.1
+  have got : r 1 = d.out := ret
+  rw [stored,got,test.actual] at mem
+  refine ⟨⟨par,d.out,f.arg 2,u,x,Gap.refl,test,
+    mid.trans (silent.gap.trans (gap_chain (chain_left tail) (by decide +kernel)))⟩,
+    mem,m,u,z,(leaf eval).2,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · exact args.1.trans (by dsimp only [HayateRustCalls.eval];rw [eq];rfl)
+  · exact args.2.1.trans (by dsimp only [HayateRustCalls.eval];rw [eq];rfl)
+  · exact args.2.2.1.trans (by dsimp only [HayateRustCalls.eval];rw [eq];rfl)
+  · exact args.2.2.2.1.trans (by dsimp only [HayateRustCalls.eval];rw [eq,publicAt,batch];rfl)
+  · exact args.2.2.2.2.1.trans (by dsimp only [HayateRustCalls.eval];rw [eq,publicAt,batch];rfl)
+  · exact args.2.2.2.2.2.1.trans (by dsimp only [HayateRustCalls.eval];rw [eq,publicAt,batch];rfl)
+  · exact args.2.2.2.2.2.2.1.trans (congrArg (fun u : V α => u.get 0) (got.trans test.actual))
+  · exact args.2.2.2.2.2.2.2.1.trans (by dsimp only [HayateRustCalls.eval];rw [eq,outputAt,batch];rfl)
+  exact (fs.2.2.1.trans storedFactors).symm
+
+structure Extractions (extra : Rules α S) (p : S → Op S) (w : World) (k : Entry) (a : C α) (r : Local (Item α)) (x y : State S) where
+  start : State S
+  stop : State S
+  pre : Gap p w x start
+  checks : Gates (Extracted extra p w k a r) 0 (gates false k a) start stop
+  post : Gap p w stop y
+
+theorem Extractions.bill (h : Extractions extra p w k a r x y) :
+    Billed p w x y (copies (HayateDrawPlan.packed 7) (gates false k a)) :=
+  h.pre.paid.join ((h.checks.billed (fun _ ⟨test,_⟩ => test.bill)).finish h.post.paid)
+theorem direct_extraction (incl : Includes extra zeroFx)
+    (profile : RoleProfile false .direct16 a)
+    (run : Chain (At model (enhanced extra ctx codec id p w) false .direct16 a r t)
+      (beforeOpening false .direct16) x y) :
+    Nonempty (Extractions extra p w .direct16 a r x y) := by
+  obtain ⟨u,site,next⟩ := run.next
+  have pre := (gap_child (child_left site) (by decide +kernel))
+  obtain ⟨f,_,⟨ret,_,fs⟩,build⟩ := site
+  obtain ⟨sh,form,geo⟩ := unit_creator (n := 7) (.inl rfl) incl build
+    (fs.1.trans profile.packed.scale) (fs.2.1.trans profile.packed.width)
+  obtain ⟨v,⟨d,_,⟨rd,_,ds⟩,draw⟩,next⟩ := next.next
+  obtain ⟨lo,site,next⟩ := next.next
+  have mid := gap_child (child_left site) (by decide +kernel)
+  obtain ⟨m,_,⟨stored,_,args⟩,facts⟩ := site
+  obtain ⟨z,⟨q,_,⟨_,_,qs⟩,check⟩,tail⟩ := next.next
+  have proof : d.arg 2 = extractionProof .direct16 a 0 := ds.2.1
+  obtain ⟨silent,⟨test⟩⟩ := examined incl form geo (by decide) (by decide)
+    draw (ds.1.trans ret) proof check (qs.1.trans rd) (qs.2.1.trans ret) rfl
+  have output : r 11 = d.out := rd
+  have present : MemberAt (extractOut .direct16 r) 0 (curvePoint test.sub.query) := by
+    have eq : (r 11).get 0 = curvePoint test.sub.query :=
+      congrArg (fun u => u.get 0) (output.trans test.actual)
+    rw [extractOut,eq]
+    exact ⟨_,rfl,rfl⟩
+  have observed : FactorCall extra .direct16 a (r 24) 0 f.out (curvePoint test.sub.query)
+      (q.arg 2) := by
+    refine ⟨m,v,lo,(leaf facts).2,args.1,?_,?_,args.2.2.2.1,args.2.2.2.2.1,
+      args.2.2.2.2.2.1,?_,args.2.2.2.2.2.2.2.1,(qs.2.2.1.trans stored).symm⟩
+    · exact args.2.1.trans (congrArg (fun x : V α => x.get 1) ret)
+    · exact args.2.2.1.trans (congrArg (fun x : V α => x.get 0) ret)
+    · exact args.2.2.2.2.2.2.1.trans (congrArg (fun x => x.get 0) (output.trans test.actual))
+  exact ⟨⟨u,z,pre,.cons (Nat.zero_lt_succ 0)
+    ⟨⟨_,_,_,v,u,Gap.refl,test,mid.trans silent.gap⟩,present,observed⟩ .nil,
+    (gap_chain (chain_left tail) (by decide +kernel))⟩⟩
+theorem batch_extraction (incl : Includes extra protocolFx)
+    (batch : singleGate k = false)
+    (profile : RoleProfile false k a)
+    (run : Chain (At model (enhanced extra ctx codec id p w) false k a r t)
+      (beforeOpening false k) x y) :
+    Nonempty (Extractions extra p w k a r x y) := by
+  have eq : beforeOpening false k = path [13,14,22,23,20,21,17] := by
+    cases k <;> first | rfl | cases batch
+  rw [eq] at run
+  obtain ⟨u,site,next⟩ := run.next
+  have pre : Gap p w x u := by
+    apply gap_child (child_left site)
+    cases k <;> first | (solve | cases batch) | decide +kernel
+  obtain ⟨f,_,⟨ret,_,fs⟩,build⟩ := site
+  have create : Run library model (enhanced extra ctx codec id p w)
+      (.foreign extractionShape) f x u := by cases k <;> first | exact build | cases batch
+  have rows : f.arg 0 = .word 8 := by
+    cases k <;> first | (solve | cases batch) | exact fs.1.trans profile.packed.scale
+  have width : f.arg 1 = .word 8 := by
+    cases k <;> first | (solve | cases batch) | exact fs.2.1.trans profile.packed.width
+  obtain ⟨sh,form,geo⟩ := unit_creator (n := 7) (.inl rfl) incl.zero create rows width
+  obtain ⟨v,⟨d,_,⟨result,_,ds⟩,call⟩,tail⟩ := next.next
+  have driver : Run library model (enhanced extra ctx codec id p w)
+      (.body extractLoop.id) d u v := by cases k <;> first | exact call | cases batch
+  have count : d.arg 0 = .word (gates false k a) := by
+    cases k <;> first | exact ds.1 | cases batch
+  have same : d.arg 1 = gateSources f.out a r := by
+    have returned : r 13 = f.out := by cases k <;> exact ret
+    rw [← returned]
+    cases k <;> first | (solve | cases batch) | exact ds.2.1
+  have proof : d.arg 2 = (packet false a).get 4 := by
+    cases k <;> first | exact ds.2.2.1 | cases batch
+  obtain ⟨z,calls,silent⟩ := gate_loop .extract incl.worker driver count same proof
+  have sent : extractOut k r = d.out := by
+    rw [extractOut,batch]
+    cases k <;> first | (solve | cases batch) | exact result
+  rw [← sent] at calls
+  refine ⟨⟨u,z,pre,calls.weaken (fun _ h => extraction_at incl.zero batch form geo h),
+    silent.gap.trans ?_⟩⟩
+  apply gap_chain (chain_left tail)
+  cases k <;> first | (solve | cases batch) | decide +kernel
+
+theorem Detailed.extractions
+    {rr : RoleRun model ctx codec id p w false k a x y}
+    (h : Detailed extra rr) (incl : Includes extra protocolFx) :
+    Nonempty (Extractions extra p w k a rr.r rr.endLookup rr.beginPcs) := by
+  cases k
+  · exact direct_extraction incl.zero rr.geometry h.post
+  all_goals exact batch_extraction incl rfl rr.geometry h.post
+
+#print axioms UnitAt.bill
+#print axioms extraction_at
+#print axioms Extractions.bill
+#print axioms direct_extraction
+#print axioms batch_extraction
+#print axioms Detailed.extractions
+end
+end RustMachine

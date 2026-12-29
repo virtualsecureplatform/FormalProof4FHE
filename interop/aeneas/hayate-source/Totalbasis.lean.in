@@ -1,0 +1,203 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Monomial
+open monomials
+open Aeneas.Std.core.result.Result (Ok)
+variable {i : Usize} {v : Vec U8}
+
+theorem component (hi : i.val < 6) : ∃ x, Six.monomial i = ok x := by
+  have pass : i < 6#usize := hi
+  have zero : Six.zero = ok ⟨Array.repeat 6#usize 0#u64⟩ := by rfl
+  have len : (Array.repeat 6#usize 0#u64).length = 6 := by
+    rw [Array.length,Array.length_eq]
+    rfl
+  obtain ⟨a,ha,_⟩ := WP.spec_imp_exists (Array.update_spec
+    (Array.repeat 6#usize 0#u64) i 1#u64 (by rw [len];exact hi))
+  simp only [Six.monomial,massert,pass,ite_true,bind_tc_ok,zero,Six.with_base_component,ha]
+  exact ⟨_,rfl⟩
+
+theorem converted (x : U64) : ∃ y, value x = ok y := by
+  unfold value to_canonical_u64
+  split <;> exact ⟨_,rfl⟩
+
+theorem extended {s : Slice U8} (h : v.val.length + s.val.length ≤ Usize.max) :
+    ∃ u, Vec.extend_from_slice core.clone.CloneU8 v s = ok u ∧
+      u.val.length = v.val.length + s.val.length := by
+  obtain ⟨a,eq,rfl⟩ := WP.spec_imp_exists
+    (Slice.clone_spec (s := s) (clone := core.clone.CloneU8.clone) (by intros;rfl))
+  unfold Vec.extend_from_slice
+  rw [dite_eq_left h]
+  split
+  next a e =>
+    rw [eq] at e
+    cases e
+    exact ⟨_,rfl,List.length_append⟩
+  all_goals rename_i e; rw [eq] at e; cases e
+def Appending (g : Iteration) (width : Nat) : Prop :=
+  (∀ v, g (atMost 6#usize,v) = ok (done v)) ∧
+  ∀ (i j : Usize) (v : Vec U8), i.val < 6 →
+    next (atMost i) = ok (some i,atMost j) →
+    v.val.length + width ≤ Usize.max →
+    ∃ u, g (atMost i,v) = ok (cont (atMost j,u)) ∧ u.val.length = v.val.length + width
+
+theorem completes {g : Iteration} {width : Nat} (ok₀ : Appending g width)
+    (room : v.val.length + width * 6 ≤ Usize.max) :
+    ∃ u, loop g (atMost 0#usize,v) = ok u ∧ u.val.length = v.val.length + width * 6 := by
+  suffices follow : ∀ (n : Nat) (i : Usize) (v : Vec U8), i.val + n = 6 →
+      v.val.length + width * n ≤ Usize.max →
+      ∃ u, loop g (atMost i,v) = ok u ∧ u.val.length = v.val.length + width * n from
+    follow 6 0#usize v rfl room
+  intro n
+  induction n with
+  | zero =>
+    intro i buf left _
+    have e : i = 6#usize := UScalar.eq_of_val_eq left
+    subst i
+    rw [loop.eq_1,ok₀.1]
+    exact ⟨_,rfl,by simp⟩
+  | succ n ih =>
+    intro i buf left room
+    have hi : i.val < 6 := by omega
+    obtain ⟨j,ej,adv⟩ := tick hi
+    rw [Nat.mul_succ] at room ⊢
+    obtain ⟨nextbuf,eq,size⟩ := ok₀.2 i j buf hi adv (by omega)
+    obtain ⟨u,ready,done⟩ := ih j nextbuf (by omega) (by omega)
+    rw [loop.eq_1,eq]
+    exact ⟨u,ready,by omega⟩
+theorem cell_run (z : Six) (room : v.val.length + 96 ≤ Usize.max) :
+    ∃ u, extension_basis_loop0_loop0_loop0 (atMost 0#usize) v z = ok u ∧
+      u.val.length = v.val.length + 96 := by
+  refine completes (width := 16)
+    (g := fun (i,v) => extension_basis_loop0_loop0_loop0.body z i v) ?_ room
+  constructor
+  · intro v;rfl
+  intro k j v hi ticked room
+  unfold next at ticked
+  obtain ⟨x,ex⟩ := converted (wide.atSix z.value ⟨k.val,hi⟩)
+  let s := Array.to_slice (core.num.U128.to_le_bytes (UScalar.cast .U128 x))
+  have len : s.val.length = 16 := by
+    apply Array.length_eq
+  obtain ⟨u,eu,hu⟩ := extended (s := s) (v := v) (by rw [len];exact room)
+  refine ⟨u,?_,hu.trans (congrArg _ len)⟩
+  change extension_basis_loop0_loop0_loop0.body z _ v = _
+  rw [extension_basis_loop0_loop0_loop0.body,ticked,bind_tc_ok]
+  simp only [Six.as_base_slice,bind_tc_ok,read_at z k hi,
+    monomials.core.option.OptionShared0T.copied,lift,core.option.Option.unwrap_or,ex]
+  rw [eu,bind_tc_ok]
+
+theorem row_run (hi : i.val < 6) (room : v.val.length + 576 ≤ Usize.max) :
+    ∃ u, extension_basis_loop0_loop0 engine (atMost 0#usize) v i = ok u ∧
+      u.val.length = v.val.length + 576 := by
+  refine completes (width := 96)
+    (g := fun (r,v) => extension_basis_loop0_loop0.body engine i r v) ?_ room
+  constructor
+  · intro v;rfl
+  intro j k v hj ticked room
+  unfold next at ticked
+  obtain ⟨x,ex⟩ := component hi
+  obtain ⟨y,ey⟩ := component hj
+  obtain ⟨z,ez⟩ := product x y
+  have len : Slice.len (Array.to_slice z.value) ≤ 6#usize := by
+    apply le_of_eq
+    apply UScalar.eq_of_val_eq
+    rw [Slice.len_val]
+    exact Array.length_eq z.value
+  obtain ⟨u,eu,hu⟩ := cell_run z room
+  refine ⟨u,?_,hu⟩
+  change extension_basis_loop0_loop0.body engine i _ v = _
+  rw [extension_basis_loop0_loop0.body,ticked,bind_tc_ok]
+  simp only [ex,ey,ez,bind_tc_ok,Six.as_base_slice,massert,len,ite_true]
+  rw [eu,bind_tc_ok]
+theorem whole_run (room : v.val.length + 3456 ≤ Usize.max) :
+    ∃ u, extension_basis_loop0 engine (atMost 0#usize) v = ok u ∧
+      u.val.length = v.val.length + 3456 := by
+  refine completes (width := 576)
+    (g := fun (r,v) => extension_basis_loop0.body engine r v) ?_ room
+  constructor
+  · intro v;rfl
+  intro i j v hi ticked room
+  unfold next at ticked
+  obtain ⟨u,eu,hu⟩ := row_run hi room
+  refine ⟨u,?_,hu⟩
+  change extension_basis_loop0.body engine _ v = _
+  rw [extension_basis_loop0.body,ticked,bind_tc_ok]
+  simp only
+  rw [eu,bind_tc_ok]
+
+theorem generated : extension_basis engine = ok (Ok Hooks.table) := by
+  let head := Array.to_slice (core.num.U64.to_le_bytes (UScalar.cast .U64 6#usize))
+  have room : head.val.length + 3456 ≤ Usize.max := by
+    rw [show head.val.length = 8 from Array.length_eq _]
+    change 3464 ≤ Usize.max
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide
+  let copied : Vec U8 := ⟨head.val,head.property⟩
+  obtain ⟨u,eu,_⟩ := whole_run (v := copied) room
+  have run : extension_basis engine = ok (Ok u) := by
+    have eq : alloc.slice.Slice.to_vec core.clone.CloneU8 head = ok copied :=
+      Hooks.copy_label head
+    simp only [extension_basis,lift,bind_tc_ok]
+    rw [eq,bind_tc_ok]
+    rw [eu,bind_tc_ok]
+  rwa [table_eq run] at run
+end Monomial
+
+#print axioms Monomial.component
+#print axioms Monomial.converted
+#print axioms Monomial.extended
+#print axioms Monomial.completes
+#print axioms Monomial.cell_run
+#print axioms Monomial.row_run
+#print axioms Monomial.whole_run
+#print axioms Monomial.generated
+end
+end RustMachine

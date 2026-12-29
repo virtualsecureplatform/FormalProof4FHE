@@ -1,0 +1,142 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+open Release (Driver resume)
+open Assembly (Ready fields)
+open HayateRustSchedule (branch)
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+
+open Running (identifier initState measured)
+open Sequential (Point compile)
+variable {T : Type} {host : Host α} {key : T} {v₀ : InputBundle} {keys : Keys}
+    {ready : Ready} {last₀ : Point T} {select : Select T}
+/-- The interpreter determines every request through the end of
+verification. The reconstruction has exactly one length. -/
+theorem executed (ok : verify host v₀ keys select w key = some (ready,last₀)) :
+    let s := select (fields ready.setup) key
+    let next := compile (program host v₀ select)
+    Running.Accepted α s.wrapper next v₀ keys w (begin key)
+      s.surface s.statement s.proof ready last₀ ∧
+    (∃! n, Running.evaluateTo α next v₀ keys w (begin key) n = some (ready,last₀)) ∧
+    last₀.live.here.profile = identifier ready ∧ last₀.live.parked = none := by
+  have h := ProjectedRun.live_iff.mp (verified ok)
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,lastOK⟩ := h.constructed
+  exact ⟨h.accepted,h.reconstructed,lastOK⟩
+
+variable {B : Type} {m l : Nat} (impl : Host α) (bundle : InputBundle) (keys₀ : Keys)
+    (choose : Select T) (initial : Work (D m) (X m) B → T)
+    [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (width : 1830 ≤ m) (queries : q ≤ 2^64)
+
+def Failure (calls : Nat) : Event m B := fun world input =>
+  ∃ (r : Ready) (end₀ : Point T),
+    verify impl bundle keys₀ choose world (initial input) = some (r,end₀) ∧
+    measured m calls r end₀ = true ∧
+    let s := choose (fields r.setup) (initial input)
+    ¬ Typed.Correct (stored (KeyData.tables keys₀)) s.surface s.statement s.proof
+
+include width queries
+
+theorem concrete (calls : Nat) (cap : calls ≤ 2^40) :
+    Bounded adversary q (HayateRustPrices.error q calls)
+      (Failure impl bundle keys₀ choose initial calls) := by
+  apply (Running.concrete (by omega : 34 ≤ m) bundle keys₀
+    (compile (program impl bundle choose)) (begin ∘ initial)
+    adversary q width queries calls cap).mono
+  rintro world input ⟨r,end₀,ok,paid,bad⟩
+  exact ⟨α,_,_,_,_,r,end₀,(executed ok).1,paid,bad⟩
+/-- The same bound applies to all finite interpreter executions,
+including a choice of proof using the public result of preprocessing.
+Neither a control-flow witness nor a request strategy is an input. -/
+theorem arbitrary_execution :
+    ∃ bad : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => bad w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q bad) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q bad world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ bad world input →
+      ∀ {r : Ready} {end₀ : Point T},
+        verify impl bundle keys₀ choose world (initial input) = some (r,end₀) →
+        let s := choose (fields r.setup) (initial input)
+        InRange s.surface s.statement ∧ KeyData.Sized keys₀ ∧
+          Typed.Header s.surface s.statement s.proof (identifier r) ∧
+          (Typed.Correct (stored (KeyData.tables keys₀)) s.surface s.statement s.proof ∨
+            2^40 < r.setup.history.length + end₀.inputs.length ∨
+            ∃ a ∈ end₀.inputs, m < a.length) := by
+  obtain ⟨bad,fin,integ,small,good⟩ := ProjectedRun.live_proofs bundle keys₀
+    (compile (program impl bundle choose)) (begin ∘ initial) adversary q width queries
+  refine ⟨bad,fin,integ,small,?_⟩
+  intro world input outside r end₀ ok
+  obtain ⟨range,sized,hdr,_⟩ := (executed ok).1.checked
+  refine ⟨range,sized,hdr,?_⟩
+  cases test : measured m (2^40) r end₀ with
+  | false => exact .inr (Running.overrun.mp test)
+  | true => exact .inl (good world input outside ⟨α,_,r,end₀,verified ok,test⟩).2.2
+end Runtime
+
+#print axioms Runtime.executed
+#print axioms Runtime.concrete
+#print axioms Runtime.arbitrary_execution
+end
+end RustMachine

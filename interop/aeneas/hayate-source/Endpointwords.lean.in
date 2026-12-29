@@ -1,0 +1,280 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateDeferredStages (Valid stages)
+open HayateStageOrder (grouped block shared Request)
+open HayateRustFactorTables (Provided spacing coefficient publicRow termIndex termIndex_le)
+open HayateRustLanes (Served)
+open HayateMatrix (Point)
+open curves (MVec)
+variable {index rowIndex number sample : Nat} {req : Request}
+    {columnRows : Answers} {packed : PolyQuery} {n : Nat} {pt : Point n}
+open HayateRustAssembly (key_inputs key_outputs)
+open curves (Matches)
+variable {ev : MVec} {qs : V α} {cell : Vec Raw}
+    {keyRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w false k a x y}
+    {keyRegion : MatchedRegion keyRun first last cache prof nG}
+open HayateRustAssembly (makeEndpoint makeBatch checkOne checkBatch)
+open curves.endpoints (Config View PackedTable)
+open curves (gold readCell AccWords OutputWords)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open HayateRustSwitching (offset power)
+variable {keyCfg : Config} {view : View} {input : PackedTable Raw} {bits : U32}
+    {acc : HayateTransform.Pair} {output : GoldPbsOutput} {bdy : Raw} {m : Vec Raw}
+open HayateHadamard (Factor)
+open HayatePackedMessages (Offset)
+open HayateLocations (keyCount)
+open HayateMatrix (Certificate)
+open HayateProfiles (Tape)
+open HayateRustAccess (page)
+open HayateGeometry (Switching)
+open HayateStage (Stage)
+open HayateViewRows (entry)
+open HayateCubic (Pool)
+open HayateBundles (Tuple)
+open HayatePacked (nodes)
+variable {ds : List Input} {o : Offset} {point : Point 8}
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj}
+open HayateLocations (coordinate)
+open curves (wordAt)
+
+open wiring (Goldilocks)
+theorem extraction_lengths {width : Usize} {vs : Vec Raw} {q : MVec}
+    {bias : Raw} {rs : Answers} {nv : Usize}
+    (ring : keyCfg.n.val = 1024) (lwe : keyCfg.lwe.val = 728)
+    (pass : curves.endpoints.factors gold keyCfg width nv vs.deref m.deref bdy
+      q.deref cell.deref bias = ok (Ok rs)) :
+    vs.val.length = 2048 ∧ m.val.length = 728 := by
+  unfold curves.endpoints.factors at pass
+  obtain ⟨values,ev,pass⟩ := advance pass
+  cases values
+  case Err => cases Result.ok.inj pass
+  case Ok pair =>
+    unfold curves.endpoints.extraction_tables_dimensions at ev
+    obtain ⟨cap,ec,ev⟩ := advance ev
+    split at ev
+    · cases Result.ok.inj ev
+    next ac =>
+      dsimp only at ev
+      split at ev
+      · cases Result.ok.inj ev
+      next ma =>
+        have size : cap.val = 2048 := by rw [mult ec,ring];rfl
+        simp only [bne_iff_ne,not_not] at ac ma
+        exact ⟨(congrArg (·.val) ac).trans size,(congrArg (·.val) ma).trans lwe⟩
+theorem Detailed.endpoint_copies (incl : Includes extra endpointsFx)
+    (detail : Detailed extra keyRun) (lt : i < gates false k a) :
+    publicAt k (keyRun.r 24) i 0 = argumentAt k a i 3 ∧
+    publicAt k (keyRun.r 24) i 1 = argumentAt k a i 4 ∧
+    publicAt k (keyRun.r 24) i 2 = argumentAt k a i 5 := by
+  obtain ⟨_,_,c,ret,_,_,src,mask,body,pass⟩ := HayateRustAssembly.endpoints detail.pre
+  rw [ret]
+  by_cases single : singleGate k = true
+  · rw [ite_eq_left single] at pass
+    obtain ⟨pp,e,vs,ds,b,⟨u,m,v,t⟩,_,_,ac,ma,bo,eq,run⟩ :=
+      (incl.endpoint.foreign pass).1 rfl
+    obtain ⟨same,copy,rfl,_⟩ := curves.prepared run
+    have aeq : u = vs := Subtype.ext same
+    have meq : m = ds := Subtype.ext copy
+    rw [eq,aeq,meq]
+    simp only [publicAt,argumentAt,ite_eq_left single,← src,ac,← mask,ma,← body,bo]
+    exact ⟨rfl,rfl,rfl⟩
+  rw [ite_eq_right single] at pass
+  obtain ⟨pp,e,vs,ds,bs,res,_,_,ac,ma,bo,eq,run⟩ :=
+    (incl.endpoint.foreign pass).2.1 rfl
+  rw [gates,ite_eq_right single] at lt
+  change i < (a.arg 3).len at lt
+  rw [← src,ac,arrayVec,arrayOf,Value.len,List.length_map] at lt
+  obtain ⟨u,m,v,t,got,hm,hb,copied,cm,cb,_,_⟩ :=
+    (curves.prepared_batch run).entry i lt
+  simp only [eq,publicAt,argumentAt,ite_eq_right single,← src,ac,← mask,ma,← body,bo]
+  exact ⟨(value_at (arrayVec residue) copied).trans (value_at _ (xs := vs) got).symm,
+    (value_at (arrayVec residue) cm).trans (value_at _ (xs := ds) hm).symm,
+    (value_at residue cb).trans (value_at _ (xs := bs) hb).symm⟩
+structure EndpointWords (k : Entry) (a : C α) (i : Nat) where
+  accumulator : Vec Raw
+  mask : Vec Raw
+  body : Raw
+  arg3 : argumentAt k a i 3 = arrayVec residue accumulator
+  arg4 : argumentAt k a i 4 = arrayVec residue mask
+  arg5 : argumentAt k a i 5 = residue body
+  length : accumulator.val.length = 2048
+  width : mask.val.length = 728
+
+theorem KeyRow.endpoint_words (h : KeyRow extra p w cache o k a keyRun.r i ds)
+    (incl : Includes extra endpointsFx) (detail : Detailed extra keyRun)
+    (lt : i < gates false k a) : Nonempty (EndpointWords k a i) := by
+  obtain ⟨c,x,y,op,conf,_,_,ac,mask,body,_,_,_⟩ := h.facts
+  obtain ⟨e,u,n,vs,ms,b,q',v,bias,rs,cfg,_,_,accum,ma,bo,_,_,_,_,pass⟩ :=
+    (incl.endpoint.2 _ _ _ _ op).2.2.2.2 rfl
+  obtain ⟨ring,lwe,_⟩ := endpoint_dimensions keyRun.geometry (conf.symm.trans cfg)
+  obtain ⟨len,width⟩ := extraction_lengths ring lwe pass
+  obtain ⟨a₁,a₂,a₃⟩ := detail.endpoint_copies incl lt
+  exact ⟨vs,ms,b,(ac.trans a₁).symm.trans accum,(mask.trans a₂).symm.trans ma,
+    (body.trans a₃).symm.trans bo,len,width⟩
+
+variable {f₁ f₂ l₁ l₂ : List Input}
+
+theorem Spelled.endpoint_words (h : Spelled inv extra cache f₁ f₂ l₁ l₂)
+    (incl : Includes extra endpointsFx) (detail : CompleteRun extra inv)
+    (lt : i < gateCount s stmt) :
+    Nonempty (EndpointWords s.kind inv.keyCall i) := by
+  have size := lt.trans_eq inv.keyCount.symm
+  rcases h with ⟨v,_⟩ | ⟨_,v,_⟩ <;>
+    exact (v.extracts.rows ⟨i,lt.trans_eq v.gatesEq⟩).endpoint_words incl detail.switching size
+
+def EndpointWords.pairValue (v : EndpointWords k a i) : HayateTransform.Pair :=
+  fun b j => wordAt v.accumulator.val (coordinate b j).val
+
+theorem EndpointWords.read (v : EndpointWords k a i) (xs : List Goldilocks)
+    (b : Goldilocks) (ma : argumentAt k a i 4 = wireMask xs)
+    (bo : argumentAt k a i 5 = wireScalar b) :
+    xs.length = 728 ∧ PublicEndpoint k a i v.pairValue (HayateStatementWords.value (wiring.Concrete.cipher xs b)) := by
+  have same : xs.map wiring.Concrete.raw = v.mask.val := by
+    apply array_injective (α := α) residue_inj
+    change arrayOf (α := α) residue (xs.map wiring.Concrete.raw) = arrayVec residue v.mask
+    rw [← v.arg4,ma,wireMask,arrayOf,arrayOf,List.map_map];rfl
+  have len : xs.length = 728 := by rw [← v.width,← same,List.length_map]
+  have body : v.body = wiring.Concrete.raw b := residue_inj (v.arg5.symm.trans bo)
+  refine ⟨len,⟨v.accumulator,v.arg3,fun _ _ => rfl⟩,v.mask,v.body,v.arg4,v.arg5,?_,?_⟩
+  · intro j
+    have lt := j.isLt.trans_eq len.symm
+    rw [← same,wordAt,List.getElem?_map,List.getElem?_eq_getElem lt]
+    change baseValue (wiring.Concrete.raw xs[j.val]) =
+      baseValue (wiring.Concrete.raw (xs[j.val]?.getD b))
+    rw [List.getElem?_eq_getElem lt];rfl
+  rw [body];rfl
+
+def EndpointWords.rawAcc (v : EndpointWords k a i) : HayateStatementWords.Acc :=
+  fun j => v.accumulator.val[j.val]'(j.isLt.trans_eq v.length.symm)
+
+theorem EndpointWords.handoff_words (v : EndpointWords k a i) :
+    HayateStatementWords.handoff v.rawAcc = v.pairValue := by
+  funext t j
+  unfold HayateStatementWords.handoff rawAcc pairValue wordAt
+  have lt : (coordinate t j).val < v.accumulator.val.length :=
+    (coordinate t j).isLt.trans_eq v.length.symm
+  rw [List.getElem?_eq_getElem lt]
+  cases t <;> rfl
+
+#print axioms extraction_lengths
+#print axioms Detailed.endpoint_copies
+#print axioms KeyRow.endpoint_words
+#print axioms Spelled.endpoint_words
+#print axioms EndpointWords.read
+#print axioms EndpointWords.handoff_words
+end
+end RustMachine

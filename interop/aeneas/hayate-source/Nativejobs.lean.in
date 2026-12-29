@@ -1,0 +1,137 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+inductive Dispatch (w : World) (id : Block) (nested : Nested α)
+    (i : Nat) (a : C α) (bank : Bank (Item α)) (ref : SiteRef) :
+    List (C α) → Store α → Memory → List (V α) → Store α → Memory →
+      List (Visit α) → List (V α) → Prop
+  | nil (s : Store α) (m : Memory) : Dispatch w id nested i a bank ref [] s m [] s m [] []
+  | cons {s t z : Store α} {m m' last : Memory} {free c : C α} {out : V α}
+      {rest : List (C α)} {os vs ws : List (V α)} {ys : List (Visit α)}
+      (first : Enter w id nested i a bank ref free s m out t m' c vs)
+      (tail : Dispatch w id nested i a bank ref rest t m' os z last ys ws) :
+      Dispatch w id nested i a bank ref (free :: rest) s m (out :: os) z last
+        (event i ref c out s t :: ys) (vs ++ ws)
+
+/-- The linearization of any finite callback iteration uses no
+additional fork credits. -/
+theorem Dispatch.simulate (children : Children w id base nested sub)
+    (top : i < 183) (block : bb ∈ (methods i).blocks)
+    (site : ref ∈ places bb) (none : visit (methods i) ref = 0)
+    (h : Dispatch w id nested i a bank ref batch p₀ mem results p₁ mem' xs vs) :
+    Sim w id base p₀ p₁ 0
+      ((Runtime.workers sub id i a bank ref batch mem).run w (at₀ p₀) =
+        some ((results,mem',vs),log₀ xs,at₀ p₁)) := by
+  induction h with
+  | nil => rw [Runtime.workers]; exact .refl rfl
+  | @cons s t z m m' last free c out rest os vs ws ys first tail ih =>
+    have call := first.simulate children top block site
+    rw [none] at call
+    apply Sim.compose call ih
+    intro invoke later
+    rw [Runtime.workers]
+    exact Sequential.Computation.transformed.mpr ⟨_,
+      (_,at₀ t,log₀ ys),
+      Unlogged.pair invoke (Sequential.Computation.transformed.mpr
+        ⟨_,_,later,rfl,rfl⟩),rfl,rfl⟩
+def Jobs (w : World) (id : Block) (nested : Nested α)
+    (i : Nat) (a : C α) (bank : Bank (Item α)) (worker : Option SiteRef)
+    (batch : List (C α)) (s : Store α) (m : Memory)
+    (os : List (V α)) (t : Store α) (n : Memory) (ys : List (Visit α)) (ws : List (V α)) :=
+  match worker with
+  | none => os = [] ∧ t = s ∧ n = m ∧ ys = [] ∧ ws = []
+  | some ref => Dispatch w id nested i a bank ref batch s m os t n ys ws
+
+theorem Jobs.simulate (children : Children w id base nested sub)
+    (top : i < 183) (block : bb ∈ (methods i).blocks)
+    (sites : ∀ ref ∈ worker, ref ∈ places bb ∧ visit (methods i) ref = 0)
+    (h : Jobs w id nested i a bank worker batch p₀ mem results p₁ mem' xs vs) :
+    Sim w id base p₀ p₁ 0
+      ((Runtime.jobs sub id i a bank worker batch mem).run w (at₀ p₀) =
+        some ((results,mem',vs),log₀ xs,at₀ p₁)) := by
+  cases worker with
+  | none =>
+    obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := h
+    exact .refl rfl
+  | some ref =>
+    obtain ⟨site,zero⟩ := sites ref rfl
+    exact Dispatch.simulate children top block site zero h
+end Native
+
+#print axioms Native.Dispatch.simulate
+#print axioms Native.Jobs.simulate
+end
+end RustMachine

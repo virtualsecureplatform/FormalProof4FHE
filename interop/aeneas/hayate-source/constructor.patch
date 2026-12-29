@@ -1,0 +1,22 @@
+--- Constructor.lean
++++ Constructor.lean
+@@ -75,10 +75,17 @@
+         rw [UScalar.max]
+         change q.val + 1 ≤ 4294967295
+         omega
+-      obtain ⟨b, add, bVal⟩ := WP.spec_imp_exists (UScalar.add_spec (x := q) (y := 1#u32) addFits)
++      obtain ⟨b, _, bVal⟩ := WP.spec_imp_exists (UScalar.add_spec (x := q) (y := 1#u32) addFits)
+       change b.val = q.val + 1 at bVal
+       rw [ite_eq_left extra]
+-      exact ⟨b, add, by omega⟩
++      refine ⟨U32.wrapping_add q 1#u32,rfl,?_⟩
++      rw [U32.wrapping_add_val_eq,Nat.mod_eq_of_lt]
++      · change q.val + 1 = _
++        omega
++      · rw [UScalar.max] at addFits
++        simp [U32.size,U32.numBits]
++        change q.val + 1 ≤ 4294967295 at addFits
++        omega
+     · have zero : ¬ 0 < r.val := extra
+       rw [ite_eq_right extra]
+       exact ⟨q, rfl, by omega⟩

@@ -1,0 +1,253 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+
+open HayateRustFrames (outer)
+open HayatePackedMessages (Offset)
+open HayateRustPrime (firstTag roundTag)
+open HayateReadProducts (afterMain)
+open HayateHistory (Page)
+open HayateRustFilter (packedLabels)
+variable {src : Sources (slotCount b) I} {e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+def positionOf (x : State S) := offset (outer x.live.view)
+
+structure ParentSegment (p : S → Op S) (w : World) (first last : State S)
+    (cache : Cache) (x y : State S) : Prop where
+  prior : Steps p w first x
+  later : Steps p w y last
+  before : x.live.view.parent = none
+  after : y.live.view.parent = none
+  flat : children y ≤ children x
+  free : ¬ Collision cache
+  log : Logged w cache last.inputs
+  safe : Covered w last.inputs
+
+theorem ParentSegment.segment (h : ParentSegment p w first last cache x y)
+    (start : Start w app id init first)
+    (left : Steps p w x u) (mid : Steps p w u z) (right : Steps p w z y) :
+    ParentSegment p w first last cache u z := by
+  have before := h.prior.trans left
+  have through := before.trans mid
+  have le := h.flat.trans (left.children start h.prior).2
+  have top := right.parent start through h.after (le.trans (mid.children start before).2)
+  have eq := (right.children start through).2.trans le
+  exact ⟨before,right.trans h.later,mid.parent start before top eq,top,eq,h.free,h.log,h.safe⟩
+
+theorem Window.top (h : Window ctx codec id p w cache x y b k a r nG e src)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (le : children y ≤ children x + 1) (free : ¬ Collision cache)
+    (log : Logged w cache y.inputs) :
+    x.live.view.parent = none ∧ y.live.view.parent = none := by
+  have pre := h.context.pre.progress
+  have lead := before.trans pre
+  have through := lead.trans h.ev.bill.progress
+  have left := (pre.children start before).2
+  have right := (h.context.post.progress.children start through).2
+  have copied := h.context.post.progress.prefix_log log
+  obtain ⟨root,done,_⟩ := h.ev.parent start lead (by unfold children at *;omega) free copied
+  have positive := h.ev.increments start lead .refl .refl free copied
+  exact ⟨pre.parent start before root (by unfold children at *;omega),h.context.parent.trans done⟩
+theorem Fork.top (fork : Fork (ordinaryWire (deferredWire codec)) id p w v x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    x.live.view.parent = none := by
+  obtain ⟨m,n,u,t,pre,post,mid,link,tail⟩ := fork
+  obtain ⟨published,_⟩ := posted_claim post
+  have through := before.trans (pre.progress.trans (published.progress.trans mid.progress))
+  have top := (child_open link start through free (tail.progress.prefix_log log)).1
+  rw [mid.cursor,published.cursor,pre.unchanged] at top
+  exact top
+
+theorem MatchedRegion.top (mr : MatchedRegion rr first last cache prof nG)
+    (start : Start w app id init first)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs) :
+    rr.beginPcs.live.view.parent = none := by
+  let reg := mr.region
+  rw [← mr.beginEq]
+  apply mr.region.sent.top start mr.region.before free
+  exact (reg.notices.unread.1.trans (reg.read.progress.trans (reg.work.progress.trans
+    (reg.opened.trans (reg.linked.progress.trans reg.after))))).prefix_log log
+structure ParentParts
+    (r : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y) (first last : State S) (cache : Cache) : Prop where
+  head : ParentSegment p w first last cache x r.beginLookup
+  tail : ParentSegment p w first last cache r.endLookup r.beginPcs
+  lookup : positionOf r.endLookup = positionOf r.beginLookup
+  opening : positionOf r.endPcs = positionOf r.beginPcs
+
+theorem parent_parts (mr : MatchedRegion rr first last cache prof nG)
+    (q : LookupAt rr cache nG)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (free : ¬ Collision cache)
+    (log : Logged w cache last.inputs) (safe : Covered w last.inputs)
+    (place : Placement rr) (bound : (if b then 0 else 2) ≤ children x) :
+    ParentParts rr first last cache := by
+  have lead := role_chain rr.pre
+  have body := role_step rr.compare
+  have back := rr.remaining.trans after
+  have le : children rr.endLookup ≤ children rr.beginLookup + 1 := by
+    rw [place.exit,place.enter]
+    cases b <;> exact le_rfl
+  obtain ⟨top,mid⟩ := q.top start (before.trans lead) le free (back.prefix_log log)
+  have entry := mr.top start free log
+  have left : children rr.beginLookup ≤ children x := place.enter.trans_le bound
+  have right : children rr.beginPcs ≤ children rr.endLookup := by rw [place.exit,place.openAt]
+  have seen := (before.trans lead).trans body
+  refine ⟨⟨before,body.trans back,lead.parent start before top left,top,left,free,log,safe⟩,
+    ⟨seen,(role_step rr.openCall).trans ((role_chain rr.tail).trans after),
+      mid,entry,right,free,log,safe⟩,?_,?_⟩
+  · exact (unaffected_child (mode := .packed) rr.compare
+      (by cases b <;> cases k <;> decide +kernel)).offset_eq start (before.trans lead)
+  exact (unaffected_child (mode := .packed) rr.openCall
+    (by cases b <;> cases k <;> decide +kernel)).offset_eq start (seen.trans (role_chain rr.post))
+
+theorem FullSchedule.parent_parts (h : FullSchedule inv prof cache extra)
+    (start : Start w app id init first) (free : ¬ Collision cache)
+    (log : Logged w cache last.inputs) (safe : Covered w last.inputs) :
+    ParentParts inv.rotation first last cache ∧ ParentParts inv.switching first last cache ∧
+    positionOf inv.start = HayateReadProducts.start := by
+  obtain ⟨main,key,_⟩ := h.joint.placement start free log
+  refine ⟨RustMachine.parent_parts h.joint.rotation h.jobs.rotation start inv.before .refl
+    free log safe main (Nat.zero_le _), RustMachine.parent_parts h.joint.switching h.jobs.switching
+    start inv.switch_start inv.returned.progress free log safe key (by rw [main.opened];exact le_rfl),
+    ?_⟩
+  have eq : positionOf inv.start = positionOf first :=
+    (inv.introductions (mode := .packed)).offset_eq start .refl
+  rw [eq,positionOf,offset,start.empty_header,start.empty_header]
+  rfl
+
+#print axioms ParentSegment.segment
+#print axioms Window.top
+#print axioms Fork.top
+#print axioms MatchedRegion.top
+#print axioms parent_parts
+#print axioms FullSchedule.parent_parts
+end
+end RustMachine

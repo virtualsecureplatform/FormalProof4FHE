@@ -1,0 +1,244 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open HayateLookupPoint (jobs depth)
+open HayateLookupRead (bound Manifest)
+open HayateLookupManifest (Sent)
+open HayateLookupRequests (Spec)
+open HayateRustVerifiers (params)
+open HayateDigestLog (matrixInput logged)
+open HayateGeometryBindings (directMain directKey)
+open HayateFirstSource (table)
+
+def roleMatrix (ctx : Contexts α) (b : Bool) (a : C α) :=
+  ctx false ((params b a).get 0)
+
+def roleHelper (ctx : Contexts α) (b : Bool) (a : C α) :=
+  ctx false ((params b a).get 5)
+theorem direct_code (v : HayateLocations.Version) (n : Nat) :
+    HayateStageOrder.direct v n = true ↔ v = .fused ∧ n = 1 := by
+  cases v <;> simp [HayateStageOrder.direct]
+
+theorem RoleSpan.authenticated (path : RoleSpan rr first last cache f h l m)
+    (q : LookupAt rr cache nG) (start : Start w app id init first)
+    (place : Placement rr) (ready : ReadyAt rr)
+    (atPage : At cache (phases f h l m) i pg)
+    (mode : singleGate k = HayateStageOrder.direct (branch k) nG)
+    {helper : Input}
+    (paid : logged cache (matrixInput helper) (roleHelper ctx b a)) :
+    HayateLookupLog.Guard (logged cache) (branch k) nG helper (roleMatrix ctx b a)
+      ((if b then 21 else 11)+stackPower nG) (spanSize b nG (stackPower nG))
+      (if b then 0 else 18) (by cases b <;> decide) (covers_questions b) pg := by
+  intro cat read
+  have sent := (HayateManifestRead.decoded _ _ _).mp read
+  cases path.catalog q start place ready atPage cat sent
+  have answers := q.answers
+  unfold HayateLookupLog.Auth
+  split
+  · next solo =>
+    rw [ite_eq_left (mode.trans ((direct_code _ _).mpr solo))] at answers
+    obtain ⟨_,_,_,_,_,_,_,_,eq⟩ := answers
+    rw [eq]
+    exact paid
+  next many =>
+    rw [ite_eq_right (fun eq => many ((direct_code _ _).mp (mode.symm.trans eq)))] at answers
+    have size : (if b then 21 else 11)+stackPower nG = depth b (stackPower nG)+1 := by
+      unfold depth
+      cases b <;> simp only [Bool.false_eq_true,↓reduceIte] <;> omega
+    rw [size]
+    exact answers.1
+theorem table_main (j : Fin 18) : table true j.val = (directMain j).val := by
+  simp only [table,directMain,↓reduceIte]
+  split <;> omega
+
+theorem table_key (j : Fin 25) : table false j.val = (directKey j).val := by
+  simp only [table,directKey,Bool.false_eq_true,↓reduceIte]
+  split <;> omega
+theorem position_digest {i₁ i₂ : Nat} {cs : Fin i₁ → Digest} {ds : Fin i₂ → Digest}
+    (same : List.ofFn cs = List.ofFn ds) (l : Fin i₁) (r : Fin i₂) (pos : l.val = r.val) :
+    cs l = ds r := by
+  have eq := congrArg (fun xs => xs[l.val]?) same
+  simp only [List.getElem?_ofFn,l.isLt,↓reduceDIte,Fin.eta] at eq
+  rw [dite_eq_left (pos.symm ▸ r.isLt)] at eq
+  exact (Option.some.inj eq).trans (congrArg ds (Fin.ext pos))
+
+theorem lookup_source {rr : ScriptRole cfg bundle globals ctx emit codec id p w b .direct16 a x y}
+    (q : LookupAt rr cache 1) : q.catalog.source = roleMatrix ctx b a := by
+  have answers := q.answers
+  rw [ite_eq_left (show singleGate .direct16 = true from rfl)] at answers
+  obtain ⟨_,_,_,_,_,_,_,_,eq⟩ := answers
+  rw [eq]
+  rfl
+theorem RoleSpan.main_matches
+    {rr : ScriptRole cfg bundle globals ctx emit codec id p w true k a x y}
+    (path : RoleSpan rr first last cache f h l m)
+    (q : LookupAt rr cache nG) (mr : MatchedRegion rr first last cache prof nG)
+    (start : Start w app id init first) (place : Placement rr) (ready : ReadyAt rr)
+    (incl : Includes extra authFx) (detail : Detailed extra rr)
+    (atPage : At cache (phases f h l m) i pg)
+    (mode : singleGate k = HayateStageOrder.direct (branch k) nG) (small : nG ≤ 1024)
+    (z : HayateRecordedNames.Main (branch k) nG) (matrix : z.matrix = roleMatrix ctx true a)
+    (listed : f.length ≤ i → List.ofFn z.header.commit =
+      List.ofFn (tablePlan mr.region.bound).layout.commit) :
+    HayateGeometryBindings.Matches HayateLookupRequests.main (2^stackPower nG*2^21) 0 pg
+      ((z.plan (stackPower nG) pg).expected (stackPower nG)) := by
+  by_cases many : ¬ (branch k = .fused ∧ nG = 1)
+  · exact HayateRecordedNames.main_bound pg z many (Nat.clog_le_of_le_pow small)
+  have direct := (direct_code _ _).mpr (not_not.mp many)
+  have solo : k = .direct16 := by
+    have one := mode.trans direct
+    cases k <;> first | rfl | cases one
+  subst k
+  have len := (not_not.mp many).2
+  subst nG
+  intro other sent
+  have readyNow := path.catalog_time start ready atPage sent
+  have eq := path.catalog q start place ready atPage other sent
+  have found := HayateManifestRead.main_sent sent
+  obtain ⟨built⟩ := mr.solo_built incl.builder detail
+  obtain ⟨issued⟩ := mr.direct_listed incl detail
+  change other = ⟨(HayateManifestRead.rotation pg).helper,z.matrix,
+    z.header.commit ∘ directMain⟩
+  rw [found]
+  have src : other.source = z.matrix := by
+    rw [eq,lookup_source,matrix]
+  have entries : other.roots = z.header.commit ∘ directMain := by
+    funext j
+    obtain ⟨valid,slot⟩ := issued.positions built q j
+    rw [eq,← slot]
+    exact (position_digest (listed readyNow) _ _ (table_main j).symm).symm
+  rw [← src,← entries]
+theorem RoleSpan.key_matches
+    {rr : ScriptRole cfg bundle globals ctx emit codec id p w false k a x y}
+    (path : RoleSpan rr first last cache f h l m)
+    (q : LookupAt rr cache nG) (mr : MatchedRegion rr first last cache prof nG)
+    (start : Start w app id init first) (place : Placement rr) (ready : ReadyAt rr)
+    (incl : Includes extra authFx) (detail : Detailed extra rr)
+    (atPage : At cache (phases f h l m) i pg)
+    (mode : singleGate k = HayateStageOrder.direct (branch k) nG) (small : nG ≤ 1024)
+    (z : HayateRecordedNames.Key nG) (matrix : z.matrix = roleMatrix ctx false a)
+    (listed : f.length ≤ i → List.ofFn z.header.commit =
+      List.ofFn (tablePlan mr.region.bound).layout.commit) :
+    HayateGeometryBindings.Matches HayateLookupRequests.key (nG*2^11) 18 pg
+      ((z.plan (branch k) (stackPower nG) pg).expected (stackPower nG)) := by
+  by_cases many : ¬ (branch k = .fused ∧ nG = 1)
+  · exact HayateRecordedNames.key_bound pg z many (Nat.clog_le_of_le_pow small)
+  have direct := (direct_code _ _).mpr (not_not.mp many)
+  have solo : k = .direct16 := by
+    have one := mode.trans direct
+    cases k <;> first | rfl | cases one
+  subst k
+  have len := (not_not.mp many).2
+  subst nG
+  intro other sent
+  have readyNow := path.catalog_time start ready atPage sent
+  have eq := path.catalog q start place ready atPage other sent
+  have found := HayateManifestRead.key_sent sent
+  obtain ⟨built⟩ := mr.solo_built incl.builder detail
+  obtain ⟨issued⟩ := mr.direct_listed incl detail
+  change other = ⟨(HayateManifestRead.switching pg).helper,z.matrix,
+    z.header.commit ∘ directKey⟩
+  rw [found]
+  have src : other.source = z.matrix := by
+    rw [eq,lookup_source,matrix]
+  have entries : other.roots = z.header.commit ∘ directKey := by
+    funext j
+    obtain ⟨valid,slot⟩ := issued.positions built q j
+    rw [eq,← slot]
+    exact (position_digest (listed readyNow) _ _ (table_key j).symm).symm
+  rw [← src,← entries]
+
+#print axioms direct_code
+#print axioms RoleSpan.authenticated
+#print axioms table_main
+#print axioms table_key
+#print axioms position_digest
+#print axioms lookup_source
+#print axioms RoleSpan.main_matches
+#print axioms RoleSpan.key_matches
+end
+end RustMachine

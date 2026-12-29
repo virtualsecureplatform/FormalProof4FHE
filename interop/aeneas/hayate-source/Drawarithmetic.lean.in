@@ -1,0 +1,141 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+namespace Packets
+open Borrowed (internals buffer)
+open HayateRustMir (SiteRef)
+open HayateRustReturnValues (target)
+open HayateRustCells (Bank)
+open ProjectedRun (powers)
+variable {T : Type} {ref : SiteRef} {bs : List Input} {l : U8} {j : U32} {d e : Digest}
+    {arg : V α} {free : C α} {bank : Bank (Item α)}
+open WhirMultiProof (Raw)
+open HayateRustDrawSites (Kind operand)
+open HayateRustMarshal (store)
+variable {shape other : curves.PackedShape Raw} {k : Kind} {p : Nat}
+variable {io : curves.Feedback T Raw} {s t : T} {q : Vec (Vec Raw)}
+    {first second : Vec Raw} {len total degree : Usize}
+/-- The arithmetic form agrees with the actual get_vec_challenge
+argument in every successful extracted atomic equality call. -/
+theorem sample_count (arg : a.arg 1 = packedShape shape)
+    (h : curves.sample_points curves.gold io s shape = ok (q,t)) :
+    ∃ (label : Slice U8) (count : Usize) (xs : Vec Raw),
+      phaseWord .equality a free = some (.word count.val) ∧
+      io.get_vec_challenge s label count = ok (xs,t) := by
+  unfold curves.sample_points at h
+  obtain ⟨vars,sub,h⟩ := advance h
+  obtain ⟨count,mul,h⟩ := advance h
+  obtain ⟨l,_,h⟩ := advance h
+  obtain ⟨⟨v,u⟩,draw,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  cases h
+  refine ⟨l,count,v,?_,draw⟩
+  rw [phaseWord,arg,mult mul]
+  change some (Value.word (shape.width.val * (shape.num_vars.val - 1))) = _
+  rw [curves.decrease sub,Nat.add_sub_cancel]
+
+theorem mix_count (arg : a.arg 1 = .word len.val)
+    (h : curves.first_challenges curves.gold io s len b = ok ((first,second),t)) :
+    ∃ (label : Slice U8) (count : Usize) (xs : Vec Raw),
+      phaseWord .firstRound a free = some (.word count.val) ∧
+      io.get_vec_challenge s label count = ok (xs,t) := by
+  unfold curves.first_challenges at h
+  obtain ⟨l,_,h⟩ := advance h
+  obtain ⟨n,mul,h⟩ := advance h
+  obtain ⟨count,plus,h⟩ := advance h
+  obtain ⟨⟨v,u⟩,draw,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  cases h
+  refine ⟨l,count,v,?_,draw⟩
+  rw [phaseWord,arg,added plus,mult mul]
+  rfl
+theorem fold_count (arg : a.arg 2 = .word degree.val)
+    (many : 1 < total.val)
+    (h : curves.fold_weights curves.gold io s total degree b = ok (q,t)) :
+    ∃ (label : Slice U8) (count : Usize) (xs : Vec Raw),
+      phaseWord .taus a free = some (.word count.val) ∧
+      io.get_vec_challenge s label count = ok (xs,t) := by
+  dsimp only [curves.fold_weights] at h
+  rw [ite_eq_right (show ¬ total ≤ 1#usize from Nat.not_le_of_gt many)] at h
+  rw [phaseWord,arg]
+  change ∃ (label : Slice U8) (count : Usize) (xs : Vec Raw),
+    some (Value.word (α := Item α) (if 6 ≤ degree.val then 6 else 3)) = some (.word count.val) ∧ _
+  split at h
+  · rename_i big
+    rw [ite_eq_left (show 6 ≤ degree.val from big)]
+    obtain ⟨n,size,h⟩ := advance h
+    cases size
+    cases b <;> simp only [Bool.false_eq_true,↓reduceIte] at h <;>
+      obtain ⟨l,_,h⟩ := advance h <;>
+      obtain ⟨⟨v,u⟩,draw,h⟩ := advance h <;>
+      obtain ⟨_,e,h⟩ := advance h <;> cases e <;>
+      obtain ⟨_,_,h⟩ := advance h <;> cases h <;>
+      exact ⟨_,_,_,rfl,draw⟩
+  rename_i small
+  rw [ite_eq_right (show ¬ 6 ≤ degree.val from small)]
+  obtain ⟨n,size,h⟩ := advance h
+  cases size
+  cases b <;> simp only [Bool.false_eq_true,↓reduceIte] at h <;>
+    obtain ⟨l,_,h⟩ := advance h <;>
+    obtain ⟨⟨v,u⟩,draw,h⟩ := advance h <;>
+    obtain ⟨_,e,h⟩ := advance h <;> cases e <;>
+    obtain ⟨_,_,h⟩ := advance h <;> cases h <;>
+    exact ⟨_,_,_,rfl,draw⟩
+end Packets
+end Runtime
+
+#print axioms Runtime.Packets.sample_count
+#print axioms Runtime.Packets.mix_count
+#print axioms Runtime.Packets.fold_count
+end
+end RustMachine

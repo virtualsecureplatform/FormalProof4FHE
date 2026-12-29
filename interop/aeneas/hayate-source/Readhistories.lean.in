@@ -1,0 +1,135 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+/-- Public input and replies visible to this verifier invocation. -/
+abbrev LocalState (T : Type) := T × Log
+abbrev Point (T : Type) := State (LocalState T)
+variable {u v z : Point T} {q : Action} {reply : Answer} {ys : List Input} {d : Live}
+    {xs₁ xs₂ past : Log}
+def record (x : LocalState T) (a : Action) (r : Answer) : LocalState T :=
+  (x.1,x.2 ++ [(a,r)])
+
+/-- The only primitive effect is an actual Rust command. Its
+continuation receives just the answer passed back to Rust. -/
+def after (w : World) (u : Point T) (q : Action) (ys : List Input) (d : Live)
+    (reply : Answer) : Point T :=
+  u.next w (change (record u.loc q) q) ys d (record u.loc q reply)
+
+inductive Reads (w : World) (u : Point T) : Point T → Prop
+  | nil : Reads w u u
+  | snoc {v q ys d reply : _} (prev : Reads w u v)
+      (issued : evaluate w v.live q = some (ys,d,reply)) :
+      Reads w u (after w v q ys d reply)
+
+theorem Reads.join (h : Reads w u v) (k : Reads w v z) : Reads w u z := by
+  induction k with
+  | nil => exact h
+  | snoc _ step ih => exact .snoc ih step
+
+theorem Reads.extendsLog (h : Reads w u v) :
+    v.loc.1 = u.loc.1 ∧ u.loc.2 <+: v.loc.2 := by
+  induction h with
+  | nil => exact ⟨rfl,List.prefix_refl _⟩
+  | @snoc m q _ _ r _ _ ih => exact ⟨ih.1,ih.2.trans ⟨[(q,r)],rfl⟩⟩
+
+/-- Different visible outcomes require a first differing answer to the
+same request. In particular no two such paths can diverge on a request
+or on the decision to return. -/
+def Diverge (l r : Log) : Prop :=
+  ∃ (past : Log) (q : Action) (a b : Answer) (ls rs : Log), a ≠ b ∧
+    l = past ++ (q,a) :: ls ∧ r = past ++ (q,b) :: rs
+
+theorem Diverge.extend {l r : Log} (h : Diverge xs₁ xs₂) (a : xs₁ <+: l)
+    (b : xs₂ <+: r) : Diverge l r := by
+  obtain ⟨p,q,x,y,as,bs,ne,rfl,rfl⟩ := h
+  obtain ⟨m,rfl⟩ := a
+  obtain ⟨n,rfl⟩ := b
+  exact ⟨p,q,x,y,as ++ m,bs ++ n,ne,by simp,by simp⟩
+theorem heads {q : Action} {a b : Answer} {xs ys left right : Log}
+    (ne : a ≠ b) (p : Log)
+    (one : past ++ xs = p ++ (q,a) :: left)
+    (two : past ++ ys = p ++ (q,b) :: right) :
+    current xs = current ys := by
+  induction past generalizing p with
+  | nil =>
+    rw [List.nil_append] at one two
+    rw [one,two]
+    cases p <;> rfl
+  | cons y ps ih =>
+    cases p with
+    | nil =>
+      have eq := (List.cons.inj one).1.symm.trans (List.cons.inj two).1
+      exact False.elim (ne (Prod.mk.inj eq).2)
+    | cons _ p => exact ih p (List.cons.inj one).2 (List.cons.inj two).2
+
+theorem causal (outcomes : Language Action Answer)
+    (agree : ∀ l r, outcomes l → outcomes r → l = r ∨ Diverge l r) :
+    Causal outcomes := by
+  intro p xs ys hx hy
+  rcases agree _ _ hx hy with eq | ⟨t,q,a,b,l,r,ne,e,f⟩
+  · rw [List.append_cancel_left eq]
+  exact heads ne t e f
+end Sequential
+
+#print axioms Sequential.Reads.join
+#print axioms Sequential.Reads.extendsLog
+#print axioms Sequential.Diverge.extend
+#print axioms Sequential.heads
+#print axioms Sequential.causal
+end
+end RustMachine

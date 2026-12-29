@@ -1,0 +1,199 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustPairs (Safe)
+open HayateCallList (effective)
+open HayateDrawPlan (copies)
+open HayateRustMessages (Note)
+open HayateLeaves (decode)
+open HayateGrand (Job Coins)
+open HayateGoldSix (K)
+open WhirMultiProof (Raw)
+
+variable {I : Type} {app : Slice U8} {init : S} {ts us vs : List Token}
+    {limit j offset : Nat} {rs : Slice (tuples.Request Raw)}
+    {mults : Slice (Vec U32)} {top : Slice tuples.Pair} {coins : Vec tuples.Ticket}
+    {jobs : Fin j → Job I n} {rq : tuples.Request Raw} {counts : Vec U32}
+
+def RegistryItem (job : Job I n) (rq : tuples.Request Raw) (m : Vec U32) :=
+  rq.config.table.val.map tuples.line = (List.ofFn job.table).map List.ofFn ∧
+  m.val.map UScalar.val = List.ofFn job.mult ∧
+  ∀ i j, HayateStops.small (job.table i j)
+
+structure LookupJobs (rs : Slice (tuples.Request Raw)) (ms : Slice (Vec U32))
+    (jobs : Fin j → Job I n) : Prop where
+  size : rs.val.length = j
+  entry : ∀ i : Fin j, ∀ r m, rs.val[i.val]? = some r → ms.val[i.val]? = some m →
+    RegistryItem (jobs i) r m
+
+def BothProducts (top : Slice tuples.Pair) (outCoins : Vec tuples.Ticket)
+    (job : Job I n) (i : Nat) (c : K × K) :=
+  ∃ a l r idx u, top.val[i]? = some a ∧ a.val = [l,r] ∧
+    decode l * decode r = job.rhs c ∧ outCoins.val[i]? = some (idx,u) ∧
+    idx.val = i ∧ u.powers.val.map decode = claims.powers c.1 (job.degree+1) ∧
+    decode u.r = c.2 ∧ ¬ job.retry c
+
+def pairNotes (i : Nat) : List Note := [some (tuples.requestLabel,ordinal i),none]
+
+def requestNotes (i j : Nat) := (List.range' i j).flatMap pairNotes
+
+def pairValues (cs : List (K × K)) := cs.flatMap (fun a => [a.1,a.2])
+
+variable {job : Job I n} {a' : tuples.Pair} {c' : tuples.Coin Sextic}
+
+theorem proved_prefix
+    (reg : RegistryItem job rq counts)
+    (run : tuples.Proved play ts us rq.config counts.deref a' c') :
+    ∃ consumed, ts = consumed ++ us := by
+  obtain ⟨n,table,_,_,_,col,draw,_⟩ := run
+  obtain ⟨_,_,_,_,l,r,_,_,⟨tail,end'⟩,_⟩ :=
+    sampled_prefix (tuples.width reg.1 col) reg.1 draw
+  obtain ⟨xs,p,_⟩ := parsed_coin l
+  obtain ⟨ys,q,_⟩ := parsed_coin r
+  exact ⟨_,by rw [p,q,end',← List.append_assoc,← List.append_assoc]⟩
+
+theorem products_prefix (jobsOk : LookupJobs rs mults jobs)
+    (h : tuples.Sequence play ticketPost rs mults top coins offset ts us) :
+    ∃ consumed, ts = consumed ++ us := by
+  induction h with
+  | halt => exact ⟨[],rfl⟩
+  | @step s z u t i q m a c send req count _ _ pass _ ih =>
+    have lt : i.val < j := by rw [← jobsOk.size]; exact (List.getElem?_eq_some_iff.mp req).choose
+    have reg := jobsOk.entry ⟨_,lt⟩ q m req count
+    obtain ⟨xs,xsEq⟩ := proved_prefix reg pass
+    obtain ⟨ys,ysEq⟩ := ih
+    exact ⟨.append tuples.requestLabel (ordinal i.val) :: (xs ++ ys),by rw [ticket send,xsEq,ysEq,← List.append_assoc];rfl⟩
+
+theorem one_product
+    (reg : RegistryItem job rq counts)
+    (run : tuples.Proved play ts us rq.config counts.deref a' c') (h : During p w x y ts us)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + 2 ≤ limit)
+    {idx : Usize} (e : top.val[idx.val]? = some a') (f : coins.val[idx.val]? = some (idx,c')) :
+    ∃ d, Delivery p w x y tupleBill [none,none] [d.1,d.2] ∧
+      BothProducts top coins job idx.val d := by
+  obtain ⟨n,table,l,r,v,col,draw,pair,prod,eq⟩ := run
+  obtain ⟨u,z,obs⟩ := observed_tuple (tuples.width reg.1 col) reg.1 job.columns reg.2.2 draw h
+    start before after safe early
+  exact ⟨(decode u,decode c'.r),obs.delivery,a',l,r,idx,c',e,pair,
+    eq.trans (tuples.grand obs.table reg.2.1 prod),f,rfl,obs.powers,rfl,obs.legal⟩
+theorem listed_products (jobsOk : LookupJobs rs mults jobs)
+    (h : tuples.Sequence play ticketPost rs mults top coins offset ts us)
+    (run : During p w x y ts us)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + 2*(j-offset) ≤ limit) :
+    ∃ cs, Delivery p w x y (copies tupleBill (j-offset))
+      (requestNotes offset (j-offset)) (pairValues cs) ∧ cs.length = j-offset ∧
+      ∀ i : Fin j, offset ≤ i.val → ∃ d, cs[i.val-offset]? = some d ∧
+        BothProducts top coins (jobs i) i.val d := by
+  induction h generalizing x with
+  | halt =>
+    rw [jobsOk.size,Nat.sub_self]
+    exact ⟨[],run.empty.delivery,rfl,fun i le => (Nat.not_le_of_gt i.isLt le).elim⟩
+  | @step s z u t i q m a c send req count layer paid pass tail ih =>
+    have lt : i.val < j := by rw [← jobsOk.size]; exact (List.getElem?_eq_some_iff.mp req).choose
+    have reg := jobsOk.entry ⟨_,lt⟩ q m req count
+    obtain ⟨xs,xsEq⟩ := proved_prefix reg pass
+    obtain ⟨ys,ysEq⟩ := products_prefix jobsOk tail
+    have post : s = [.append tuples.requestLabel (ordinal i.val)] ++ z := ticket send
+    obtain ⟨a₀,paid₀,left⟩ := run.split post ⟨xs ++ ys,by rw [xsEq,ysEq,List.append_assoc]⟩
+    obtain ⟨b₀,paid₁,right⟩ := left.split xsEq ⟨ys,ysEq⟩
+    have sent := paid₀.post (ticket send)
+    obtain ⟨d,del,done⟩ := one_product reg pass paid₁ start
+      (before.trans paid₀.1) (right.1.trans after) safe (by rw [sent.inputs]; omega) layer paid
+    have head := del.prepend sent
+    have len := head.cost.length start before
+    change _ = (effective x.inputs).length + 2 at len
+    obtain ⟨cs,rest,size,all⟩ := ih right (before.trans head.cost.progress) (by omega)
+    refine ⟨d::cs,?_,by rw [List.length_cons,size];omega,?_⟩
+    · rw [show j-i.val = (j-(i.val+1))+1 by omega,copies,requestNotes,List.range'_succ]
+      exact head.join rest
+    · intro k hle
+      rcases Nat.eq_or_lt_of_le hle with eq | gt
+      · have same : k = ⟨i.val,lt⟩ := Fin.ext eq.symm
+        subst k
+        exact ⟨d,by simp,done⟩
+      obtain ⟨v,e,f⟩ := all k gt
+      exact ⟨v,by rw [show k.val-i.val = k.val-(i.val+1)+1 by omega,List.getElem?_cons_succ,e],f⟩
+
+theorem product_read (jobsOk : LookupJobs rs mults jobs)
+    (one : tuples.Once rs)
+    (h : tuples.top_products tuples.raw tuples.field tuples.scale play ticketPost ts rs mults top =
+      ok (.Ok coins,us)) (run : During p w x y ts us)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs)) (early : (effective x.inputs).length + 2*j ≤ limit) :
+    coins.val.length = j ∧ ∃ cs : Coins j, Delivery p w x y (copies tupleBill j)
+      (requestNotes 0 j) (pairValues (List.ofFn cs)) ∧
+      ∀ i, BothProducts top coins (jobs i) i.val (cs i) := by
+  obtain ⟨size,chain⟩ := tuples.requested one h
+  obtain ⟨xs,r,len,all⟩ := listed_products jobsOk chain run start before after safe early
+  let cs : Coins j := fun i => xs[i.val]'(by rw [len,Nat.sub_zero]; exact i.isLt)
+  have value : List.ofFn cs = xs := by
+    apply List.ext_getElem
+    · simp only [List.length_ofFn,len,Nat.sub_zero]
+    · intro k a b
+      rw [List.getElem_ofFn]
+  refine ⟨size.trans jobsOk.size,cs,by rw [value];exact r,?_⟩
+  intro i
+  obtain ⟨d,get,ok⟩ := all i (Nat.zero_le _)
+  rw [Nat.sub_zero,List.getElem?_eq_getElem (by rw [len,Nat.sub_zero];exact i.isLt)] at get
+  cases get
+  exact ok
+
+#print axioms proved_prefix
+#print axioms products_prefix
+#print axioms one_product
+#print axioms listed_products
+#print axioms product_read
+end
+end RustMachine

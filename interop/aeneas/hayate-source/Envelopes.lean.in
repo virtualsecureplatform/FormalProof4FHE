@@ -1,0 +1,232 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustBatchPath (Passed rowName)
+open HayateRustFold (gammaIndex coeffIndex)
+open HayateRustSegments (raw)
+open HayateRustAccess (page)
+open HayateRustProof (Switch)
+open RustFold (dimension)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open HayateReadRows (Plan)
+open HayateDeferredBytes (Evaluations)
+open HayateDeferredStages (Valid stages)
+open HayateDeferredOrder (Stages)
+open HayateCallList (effective)
+open HayateReadBatch (coeff)
+open HayateProfiles (Tape)
+open HayateQuantumFold (scalar)
+open HayateStagePrefix (Size)
+open HayateSumcheck (Bytes)
+
+variable {app : Slice U8} {init : S} {f : C α} {proof trusted : V α}
+    {tape : List Input} {m : Nat} {q : Plan m} {ys : Fin m → K}
+    {original : Evaluations} {g : Tape}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+    {cache : Cache} {l : Local (Item α)} {pt : List Sextic}
+    {key : BoundRoots false a l cache rs is ns ctx cs}
+    {main : BoundRoots true a l cache rs is ns ctx cs}
+    {past : Fin rs.val.length → Cache} {saved : Nat → Cache}
+
+open HayateRustDeferred (CallArgs Gamma gammaName)
+open HayateRustDispatch (Configured)
+open HayateRustRounds (publicParams)
+open HayateCallList (Logged)
+variable {d : C α} {j : Local (Item α)} {x₀ y₀ u v : State S}
+
+def Computation.mainPacket (prof : Profile) (w : World) (start finish stop : State S)
+    (main : BoundRoots true a l cache rs is ns ctx cs)
+    (past : Fin rs.val.length → Cache) (saved : Nat → Cache) (g : Tape)
+    (h : Computation true f r p w tape x z)
+    (valid : Valid (h.data.source (tablePlan main) true original) true)
+    (limit : (stages _ valid).total ≤ 320*1024+96) :=
+    ∃ (blocks : (reference prof main past).Proof) (u : K) (tail : HayateSuffix.Main)
+      (values : Coeff main) (replies : HayateOpeningScript.Replies (tablePlan main).layout.size)
+      (context : Digest) (words : List Tape),
+      let batch := h.packet valid limit values
+      let m : HayateAuthenticated.Main prof _ :=
+        ⟨reference prof main past,blocks,_,batch,replies,context,u,tail⟩
+      (∃ ms, Aired w z stop ms ∧ HayateRustVisibility.LiftBody ms
+        (tablePlan main) values replies u tail) ∧
+      MainValues main values replies ∧ blocks.desc = descriptors rs is ns ∧
+      HayateRustQueries.localContext true l = dig context ∧ tail.first.tree.old = saved 1 ∧
+      tail.second.tree.old = saved 2 ∧ tail.third.tree.old = saved 3 ∧
+      tapeAt w finish = tapeAt w start ++ (g :: words) ∧ m.check.verify cache (g :: words)
+
+def Computation.keyPacket (prof : Profile) (w : World) (start finish stop : State S)
+    (key : BoundRoots false a l cache rs is ns ctx cs)
+    (past : Fin rs.val.length → Cache) (saved : Nat → Cache) (g : Tape)
+    (h : Computation false f r p w tape x z)
+    (valid : Valid (h.data.source (tablePlan key) false original) false)
+    (limit : (stages _ valid).total ≤ 320*1024+96) :=
+    ∃ (blocks : (reference prof key past).Proof) (u : K) (tail : HayateSuffix.Key)
+      (vals : Slice Sextic) (length : vals.val.length = (tablePlan key).layout.size)
+      (words : List Tape),
+      let s : Switch prof _ := ⟨reference prof key past,blocks,u,tail⟩
+      let batch := h.packet valid limit (decode ∘ asFlat vals length)
+      (∃ ms, Aired w z stop ms ∧ HayateRustVisibility.KeyBody ms (tablePlan key)
+        ((tablePlan key).layout.switch_size rfl).symm (decode ∘ asFlat vals length) u tail) ∧
+      blocks.desc = descriptors rs is ns ∧ a.arg 3 = scalars vals.val ∧
+      tail.first.tree.old = saved 1 ∧ tail.second.tree.old = saved 2 ∧
+      tapeAt w finish = tapeAt w start ++ (g :: words) ∧ CheckedKey s batch cache (g :: words)
+def Packet (prof : Profile) (w : World) (x₀ y₀ y : State S)
+    (past : Fin rs.val.length → Cache) (saved : Nat → Cache) (g : Tape) :
+    (b : Bool) → (k : BoundRoots b a l cache rs is ns ctx cs) →
+    (h : Computation b f r p w tape x z) →
+    (valid : Valid (h.data.source (tablePlan k) b original) b) →
+    (stages _ valid).total ≤ 320*1024+96 → Prop
+  | true,k,h => Computation.mainPacket prof w x₀ y₀ y k past saved g h
+  | false,k,h => Computation.keyPacket prof w x₀ y₀ y k past saved g h
+
+theorem Computation.dispatched (h : Computation b f r p w last.inputs x z)
+    {k : BoundRoots b a l cache rs is ns ctx cs}
+    (valid : Valid (h.data.source (tablePlan k) b original) b)
+    (limit : (stages _ valid).total ≤ 320*1024+96)
+    (params : BatchGeometry b f) (mix : decode h.weights.coin = scalar g)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w z last) (safe : Covered w last.inputs)
+    (passed : Passed b f a r)
+    (opening : AcceptedOpening prof w z y h.point.pt b k past saved)
+    (front : tapeAt w x = tapeAt w x₀ ++ [g]) (back : tapeAt w y₀ = tapeAt w y) :
+    Packet prof w x₀ y₀ y past saved g b k h valid limit := by
+  have align (words : List Tape) (ok : tapeAt w y = tapeAt w x ++ words) :
+      tapeAt w y₀ = tapeAt w x₀ ++ (g :: words) := by
+    rw [back,ok,front,List.append_assoc,List.singleton_append]
+  cases b
+  · obtain ⟨blocks,u,tail,vals,len,words,aired,desc,out,i,j,log,checked⟩ :=
+      h.check_key (key := k) (past := past) (saved := saved) params valid limit mix start
+        before after safe passed opening
+    exact ⟨blocks,u,tail,vals,len,words,aired,desc,out,i,j,align words log,checked⟩
+  · obtain ⟨blocks,u,tail,values,replies,context,words,aired,out,desc,ct,i,j,m,log,checked⟩ :=
+      h.check_main (main := k) (past := past) (saved := saved) params valid limit mix start
+        before after safe passed opening
+    exact ⟨blocks,u,tail,values,replies,context,words,aired,out,desc,ct,i,j,m,align words log,checked⟩
+/-- Preserve the WHIR grouping and both phases of the actual loop. -/
+def WhirTrail (p : S → Op S) (w : World) (tape : List Input) (prof : Profile)
+    (x y : State S) (pt : List Sextic) {b : Bool} {a : C α} {r : Local (Item α)}
+    {cache : Cache} {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest}
+    {cs : binding.Commitments} (k : BoundRoots b a r cache rs is ns ctx cs) :=
+  ∃ u v proof ps alpha sigma claim st target poly,
+    (ps : List (V α)).length + 1 = (params prof b).numRounds ∧
+    HeaderAt p w x u pt b k alpha claim ∧
+    Replay p w tape prof b a r k alpha proof ps u v y pt sigma claim st target poly ∧
+    ∃ gs, Grouping b a r rs is ns gs
+def VerifiedDispatch (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile)
+    (b : Bool) (d : C α) (x₀ y₀ : State S) :=
+  (d.arg 5).tag = HayateRustDispatch.tag b ∧
+  ∃ r c f a j l u v x z y phase,
+    ∃ h : Computation b f j p w last.inputs x z,
+    ∃ rs is ns ctx cs, ∃ k : BoundRoots b a l cache rs is ns ctx cs,
+    Steps p w first x₀ ∧ Steps p w y₀ last ∧
+    RegistryChecks d r ∧ RegistryArgs b d r h.data ∧ ParameterQueries w cache b r l d ∧
+    Fork (ordinaryWire codec) id p w (announced r) x₀ u ∧ Gamma b d c r ∧
+    Notices (ordinaryWire codec) id p w b h.weights.reg c u v ∧
+    SexticRead p w v x (utf8 gammaName) (RustRounds.scalar (α := α) h.weights.coin) phase ∧
+    CallArgs b d f r ∧ Passed b f a j ∧ Steps p w z y ∧ WhirTrail p w last.inputs prof z y h.point.pt k ∧
+    Finish p w y y₀ ∧
+    let g := page w (sexticInput v (utf8 gammaName))
+    tapeAt w x = tapeAt w x₀ ++ [g] ∧ decode h.weights.coin = scalar g ∧
+    (TransformSizes h.weights.reg →
+      ∃ tops, ∃ view : Admission b d r k h.data tops,
+        ∀ limit past saved, Packet prof w x₀ y₀ y past saved g b k h view.checked limit)
+
+theorem deferred_run
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs)
+    (fit : Matches prof b (publicParams b (d.arg 0)))
+    (params : PackedParameters b (d.arg 0))
+    (mode : Configured b (d.arg 0))
+    (tail : b = true → (((d.arg 0).get 7).get 0).get 4 = .word 0)
+    (tag : (d.arg 4).tag = b.toNat)
+    (before : Steps p w first x₀) (after : Steps p w y₀ last)
+    (run : Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      (.body dispatch.id) d x₀ y₀) :
+    VerifiedDispatch codec id p w first last cache prof b d x₀ y₀ := by
+  obtain ⟨kind,r,t,trace,u,x,y,_,_,c,f,head,gamma,coin,args,fold,obs,endCall,exit⟩ :=
+    HayateRustDeferred.dispatch_order classical_mode mode run
+  obtain ⟨calls,lift,m,beginCall,pre,sent,beginning⟩ := registry head
+  obtain ⟨n,s,e,post,empty,link,skip⟩ := child_start beginning
+  have parent : Fork (ordinaryWire codec) id p w (announced r) x₀ u := by
+    rw [← sent]
+    exact ⟨m,n,s,e,pre,post,empty,link,skip⟩
+  have child := child_end obs endCall exit
+  have front := before.trans parent.progress
+  have input := front.trans (progress coin)
+  have output := child.progress.trans after
+  obtain ⟨_,_,_,a,j,l,_,ps,z,o₀,o₁,h,rs,is,ns,_,ctx,cs,k,_,_,_,_,_,_,
+    geometry,_,rest,pass,outer,grouped,hdr,replay,opening⟩ :=
+    fold_openings start log safe fit params tail args.config args.inner args.proof input output fold
+  obtain ⟨v,q,notices,read,tape,paid⟩ := h.toss args tag gamma coin start front
+    ((progress fold).trans output) safe
+  have query : ParameterQueries w cache b r l d := by
+    refine ⟨dispatch_digest head ((progress coin).trans ((progress fold).trans output)) log,?_⟩
+    have hs := outer.contexts log
+    rw [pass.parameters,args.inner] at hs
+    exact hs
+  rw [parent.paid start before] at tape
+  refine ⟨kind,r,c,f,a,j,l,u,v,x,z,y,q,h,rs,is,ns,ctx,cs,k,before,after,calls,
+    h.registered_args args,query,parent,gamma,notices,read,args,pass,rest,⟨o₀,o₁,_,ps,_,_,_,_,_,_,?_,hdr,replay,_,grouped⟩,
+    child,tape,paid,?_⟩
+  · exact outer.count.symm
+  intro sizes
+  obtain ⟨tops,view⟩ := h.admission args pass params (HayateRustAdmission.nonempty trace).2
+    tag calls lift k opening sizes
+  have back := child.paid start (input.trans (progress fold))
+  exact ⟨tops,view,fun limit past saved =>
+    h.dispatched view.checked limit geometry paid start input
+      (rest.trans output) safe pass (opening past saved) tape back⟩
+
+#print axioms Computation.dispatched
+#print axioms deferred_run
+end
+end RustMachine

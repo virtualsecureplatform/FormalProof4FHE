@@ -1,0 +1,307 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustGkr (backend requests multiplicities linearName dimensionsOf)
+open HayateLookupRead (Manifest bound)
+open HayateLookupRequests (Spec)
+open HayateLookupWire (route describe)
+open tuples (Oracle)
+open RustPack (arrayOf array_injective sizes)
+open WhirMultiProof (Raw)
+open HayateRustFrames (values)
+open NativeTranscript (Transcript)
+
+variable {j d l : Nat} {src locals : Slice (Oracle Digest (V α))} {rs : Slice (tuples.Request Raw)}
+    {batch : Bool} {par helper : V α} {dim width count : Usize} {ctx : V α → Digest}
+    {q : tuples.Request Raw} {spec : Fin (j+1) → Spec d} {item : Spec d}
+    {roots : Fin d → Digest} {app : Slice U8} {init : S}
+
+def canonicalOracle (par : V α) (d : Digest) : Oracle Digest (V α) := ⟨par,d⟩
+def catalog (par : V α) (roots : Fin d → Digest) :=
+  arrayOf oracleItem (List.ofFn fun i => canonicalOracle par (roots i))
+
+def selectedRoots (item : Spec d) (par : V α) (roots : Fin d → Digest) :=
+  List.ofFn fun i => canonicalOracle par (roots (item.slots i))
+
+def manifest (ctx : V α → Digest) (par helper : V α) (roots : Fin d → Digest) :
+    Manifest d := ⟨ctx helper,ctx par,roots⟩
+
+theorem forall_pairs {A B : Type} {R : A → B → Prop} {as : List A} {bs : List B}
+    (h : List.Forall₂ R as bs) (i : Nat) (hi : i < bs.length) :
+    ∃ a, as[i]? = some a ∧ R a bs[i] := by
+  induction h generalizing i with
+  | nil => contradiction
+  | cons eq _ ih =>
+    cases i
+    · exact ⟨_,rfl,eq⟩
+    · exact ih _ (by simpa using hi)
+
+theorem slot_list (fit : d < 2^64) (hq : requestWire q = route l item) :
+    q.source_slots.val.map UScalar.val = List.ofFn (fun i => (item.slots i).val) := by
+  have slots := congrArg (fun r : HayateLookupWire.Record => r.2.val.map Fin.val) hq
+  simp only [requestWire,packedList,route,HayateLookupWire.pack,List.map_map,List.map_ofFn,
+    Function.comp_def,localIndex] at slots
+  rw [slots]
+  congr 1
+  funext i
+  exact HayateLookupWire.index_of_lt (lt_trans (item.slots i).isLt fit)
+
+theorem slots_selected (fit : d < 2^64)
+    (cs : selection src = catalog par roots) (hq : requestWire q = route l item)
+    (picked : List.Forall₂ (tuples.Uses src) q.source_slots.val locals.val) :
+    locals.val = selectedRoots item par roots := by
+  have list := array_injective oracleItem_inj cs
+  have slots := slot_list fit hq
+  have count := congrArg List.length slots
+  rw [List.length_map,List.length_ofFn,picked.length_eq] at count
+  unfold selectedRoots
+  apply List.ext_getElem
+  · rw [List.length_ofFn,count]
+  intro i hi _
+  obtain ⟨slot,read,chosen⟩ := forall_pairs picked i hi
+  have eq := transitions.get slots read (hi.trans_eq count)
+  change slot.val = (item.slots ⟨i,hi.trans_eq count⟩).val at eq
+  unfold tuples.Uses at chosen
+  rw [list,eq,List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact Fin.isLt _),
+    List.getElem_ofFn] at chosen
+  rw [List.getElem_ofFn]
+  exact (Option.some.inj chosen).symm
+theorem as_manifest (fit : d < 2^64)
+    (cs : selection src = catalog par roots) (hq : requestWire q = route l item)
+    (picked : List.Forall₂ (tuples.Uses src) q.source_slots.val locals.val)
+    (ctx : V α → Digest) (helper : V α) :
+    backendTuple ctx helper q.config locals =
+      backendItem (bound (manifest ctx par helper roots) item l) := by
+  have same : configItem (α := α) q.config = lookupConfig (describe l item.table) := by
+    have key := congrArg (fun v => v.get 0) (route_item (α := α) q)
+    rw [hq] at key
+    exact key
+  have selected := slots_selected fit cs hq picked
+  rw [backendTuple,same,selected,selectedRoots,List.map_ofFn]
+  rfl
+
+theorem source_head (fit : d < 2^64)
+    (cs : selection src = catalog par roots) (hq : requestWire q = route l item)
+    (picked : List.Forall₂ (tuples.Uses src) q.source_slots.val locals.val) :
+    ((selection locals).get 0).get 0 = par := by
+  rw [selection,slots_selected fit cs hq picked,selectedRoots,List.ofFn_succ]
+  rfl
+abbrev SentMessages := List (Input × Input)
+
+def messages (tag : String) (ps : SentMessages) : List Input :=
+  ps.filterMap fun p => if p.1 = utf8 tag then some p.2 else none
+
+structure SentList (p : S → Op S) (w : World) (x y : State S) (ps : SentMessages) : Prop where
+  bill : Billed p w x y []
+  read : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x → ∀ tag,
+      values tag y.live.view.current = values tag x.live.view.current ++ messages tag ps
+
+variable {ps more : SentMessages}
+
+theorem SentList.join (h : SentList p w x z ps) (e : SentList p w z y more) :
+    SentList p w x y (ps ++ more) := by
+  refine ⟨h.bill.finish e.bill,?_⟩
+  intro _ _ _ _ start before tag
+  rw [e.read start (before.trans h.bill.progress),h.read start before,messages,messages,
+    messages,List.filterMap_append,List.append_assoc]
+
+theorem Same.sent (h : Same p w x y) : SentList p w x y [] := by
+  refine ⟨h.bill,?_⟩
+  intro _ _ _ _ _ _ _
+  rw [h.unchanged]
+  simp [messages]
+
+theorem Quiet.sent (h : Quiet p w x y) : SentList p w x y [] :=
+  Same.sent ⟨h.progress,h.cursor⟩
+
+theorem Posted.sent (h : Posted p w x y addr out) : SentList p w x y [(addr,out)] := by
+  refine ⟨h.bill,?_⟩
+  intro _ _ _ _ start before tag
+  rw [posted_fields h start before]
+  by_cases h : addr = utf8 tag <;> simp [messages,h]
+
+theorem SentList.finish (h : SentList p w x z ps) (e : SentList p w z y []) :
+    SentList p w x y ps := List.append_nil ps ▸ h.join e
+
+theorem messages_repeated {A : Type} (tag name : String) (f : A → Input) (xs : List A) :
+    messages tag (xs.map fun a => (utf8 name,f a)) =
+      if utf8 name = utf8 tag then xs.map f else [] := by
+  induction xs with
+  | nil => simp [messages]
+  | cons a xs ih =>
+    unfold messages at *
+    by_cases eq : utf8 name = utf8 tag <;> simp [eq,ih]
+
+theorem SubmittedItem.written {entry : HayateLookupWire.Backend}
+    (h : SubmittedItem (lookupWire codec) id p w (backendItem entry) x y) :
+    SentList p w x y [(utf8 backend,HayateLookupWire.backend.encode entry)] := by
+  obtain ⟨_,_,pre,sent,exit⟩ := h
+  exact pre.sent.join ((printed_bind _ sent).sent.finish exit.sent)
+
+def backendFrames (m : Manifest d) (l : Nat) (ss : List (Spec d)) : SentMessages :=
+  ss.map fun t => (utf8 backend,HayateLookupWire.backend.encode (bound m t l))
+
+theorem SubmittedAll.exact_list {qs : List (tuples.Request Raw)} {ss : List (Spec d)}
+    (h : SubmittedAll (lookupWire codec) id p w ctx batch helper src dim width qs x y)
+    (fit : d < 2^64) (cs : selection src = catalog par roots)
+    (tasks : qs.map requestWire = ss.map (route l)) :
+    (ss ≠ [] → Value.fields [sizes dim,sizes width] = dimensionsOf batch par) ∧
+      SentList p w x y (backendFrames (manifest ctx par helper roots) l ss) := by
+  induction h generalizing ss with
+  | nil stop =>
+    cases ss
+    · exact ⟨by simp,stop.sent⟩
+    contradiction
+  | @cons x z y req rs ls picked dims sent _ ih =>
+    cases ss with
+    | nil => contradiction
+    | cons item ss =>
+      obtain ⟨hq,tail⟩ := List.cons.inj tasks
+      rw [source_head fit cs hq picked] at dims
+      rw [as_manifest fit cs hq picked] at sent
+      exact ⟨fun _ => dims,sent.written.join (ih tail).2⟩
+def registryFrames (spec : Fin (j+1) → Spec d) (fit : j+1 < 2^64) (l : Nat)
+    (m : Manifest d) : SentMessages :=
+  (utf8 requests,HayateLookupWire.requests spec fit l) ::
+    backendFrames m l (List.ofFn spec)
+
+structure LookupGeometry (batch : Bool) (par : V α) (n : Nat) : Prop where
+  variables_match : (par.get (if batch then 1 else 0)).num + 3 = n
+  width_match : par.get (if batch then 2 else 1) = .word 8
+  small : n ≤ 31
+
+theorem LookupGeometry.dimensions (h : LookupGeometry batch par n) :
+    dimensionsOf batch par = .fields [.word n,.word 8] := by
+  unfold dimensionsOf HayateRustGkr.columns
+  rw [h.width_match]
+  have lg : Nat.log2 8 = 3 := by decide +kernel
+  rw [show (Value.word (α := Item α) 8).num = 8 by rfl,lg]
+  unfold HayateRustGkr.variables
+  have := h.small
+  rw [h.variables_match,Nat.mod_eq_of_lt (show n < 2^64 by omega)]
+
+theorem Registered.published {digest : Contexts α} (reg :
+    Registered digest (lookupWire codec) id p w batch a rs x y)
+    (geometry : LookupGeometry batch par n) (cs : a.arg 2 = catalog par roots)
+    (scheme : Uniform rs spec l) (fit : j+1 < 2^64) (small : d < 2^64) :
+    a.out = .fields [.word n,.word 8,.word (j+1)] ∧
+    SentList p w x y (registryFrames spec fit l (manifest (digest batch) par (a.arg 1) roots)) := by
+  obtain ⟨src,u,v,height,cols,total,source,ans,number,post,all,exit⟩ := reg
+  have tasks : rs.val.map requestWire = (List.ofFn spec).map (route l) := by
+    rw [List.map_ofFn]; exact scheme
+  obtain ⟨dims,sent⟩ := all.exact_list small (source.symm.trans cs) tasks
+  have equal := (dims (by simp)).trans geometry.dimensions
+  obtain ⟨first,next⟩ := List.cons.inj (Value.fields.inj equal)
+  have second := List.cons.inj next |>.1
+  refine ⟨?_,(printed_tasks scheme fit post).sent.join (sent.finish exit.sent)⟩
+  rw [ans,first,second,sizes,number,scheme.length]
+structure RegistryCursor (s : Transcript) (slot offset : Nat) : Prop where
+  request : (values requests s).length = slot
+  linear : values linearName s = [HayateLookupRead.linearBytes]
+  bindings : (values backend s).length = offset
+  counters : (values multiplicities s).length = slot
+
+variable {offset slot : Nat} {m : Manifest d} {fit : j+1 < 2^64}
+
+theorem registry_entries (tag : String) :
+    messages tag (registryFrames spec fit l m) =
+      (if utf8 requests = utf8 tag then [HayateLookupWire.requests spec fit l] else []) ++
+      (if utf8 backend = utf8 tag then (List.ofFn spec).map
+        (fun a => HayateLookupWire.backend.encode (bound m a l)) else []) := by
+  have step := messages_repeated tag backend
+    (fun a => HayateLookupWire.backend.encode (bound m a l)) (List.ofFn spec)
+  unfold messages at step
+  by_cases h : utf8 requests = utf8 tag <;>
+    simp only [messages,registryFrames,backendFrames,List.filterMap_cons,h,↓reduceIte,step,
+      List.nil_append,List.cons_append]
+
+theorem configured_parent
+    (h : SentList p w x y (registryFrames spec fit l m))
+    (start : Start w app id init first) (before : Steps p w first x)
+    (atStart : RegistryCursor x.live.view.current slot offset)
+    (small : l < 2^64) :
+    BeforeLookup y.live.view.current spec fit l slot offset := by
+  have data := h.read start before
+  refine ⟨small,?_,?_,⟨m,?_⟩,?_⟩
+  · rw [data,registry_entries,ite_eq_left rfl,
+      List.getElem?_append_right atStart.request.le,atStart.request,Nat.sub_self]
+    rfl
+  · rw [data,registry_entries,ite_eq_right (by decide +kernel),
+      ite_eq_right (by decide +kernel),List.nil_append,List.append_nil,atStart.linear]
+  · intro i
+    rw [data,registry_entries,ite_eq_right (by decide +kernel),ite_eq_left rfl,
+      List.nil_append,List.getElem?_append_right (by rw [atStart.bindings]; omega),
+      atStart.bindings,Nat.add_sub_cancel_left,List.getElem?_map,
+      List.getElem?_eq_getElem (by rw [List.length_ofFn]; exact i.isLt),List.getElem_ofFn]
+    rfl
+  · rw [data,registry_entries,ite_eq_right (by decide +kernel),
+      ite_eq_right (by decide +kernel),List.nil_append,List.append_nil,atStart.counters]
+
+#print axioms forall_pairs
+#print axioms slot_list
+#print axioms slots_selected
+#print axioms as_manifest
+#print axioms source_head
+#print axioms SentList.join
+#print axioms Same.sent
+#print axioms Quiet.sent
+#print axioms Posted.sent
+#print axioms SentList.finish
+#print axioms messages_repeated
+#print axioms SubmittedItem.written
+#print axioms SubmittedAll.exact_list
+#print axioms LookupGeometry.dimensions
+#print axioms Registered.published
+#print axioms registry_entries
+#print axioms configured_parent
+end
+end RustMachine

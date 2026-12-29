@@ -1,0 +1,245 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Borrowed
+open sponges (Shake256Hash)
+open Shake (Engine primitive)
+open stream (profileBytes)
+open HayateOracleSetup (hash)
+open HayateRustAtFrame (Facts)
+open HayateRustFlow (Event)
+open Frames (rules)
+variable {ctx : Contexts α} {es : Lines α (State S)}
+
+abbrev Memory := Nat → Option Engine
+
+def set (r : Memory) (k : Nat) (x : Engine) : Memory :=
+  fun j => if j = k then some x else r j
+
+@[simp] theorem same (r : Memory) (k : Nat) (x : Engine) : (set r k x) k = some x := by simp [set]
+
+/-- Execute a SHAKE method on the owner identified by its Rust local.
+    The receiver operand is read before updating that local. A newly
+    constructed engine overwrites the destination, including on loop
+    re-entry. No address for the final digest is supplied by the caller. -/
+inductive Edit (w : World) (id : Block) (c : C α) :
+    Option (Nat × Nat) → String → Memory → List Token → Memory → Prop
+  | create {k : Nat} {r : Memory} {x : Engine}
+      (run : Shake256Hash.new (primitive w) = ok x) (out : c.out = octets x.inner) :
+      Edit w id c (some (k,0)) newHash r [] (set r k x)
+  | update {k t : Nat} {r : Memory} {x y : Engine} {b : Slice U8}
+      (loan : r k = some x) (operand : c.arg 0 = octets x.inner)
+      (bytes : c.arg 1 = octets (data b))
+      (run : Shake256Hash.update_hash_value (primitive w) x b = ok y) :
+      Edit w id c (some (k,t)) updateHash r [] (set r k y)
+  | reset {k t : Nat} {r : Memory} {x y : Engine} {d : Block}
+      (loan : r k = some x) (operand : c.arg 0 = octets x.inner)
+      (run : Shake256Hash.output_reset (primitive w) x = ok (d,y))
+      (out : c.out = dig (profileBytes d)) :
+      Edit w id c (some (k,t)) resetHash r
+        [.hash x.inner (List.ofFn (profileBytes d))] (set r k y)
+  | other {name : String} {ts : List Token} {r : Memory}
+      (skip : name ≠ newHash ∧ name ≠ updateHash ∧ name ≠ resetHash)
+      (run : Frames.emitted w id name c ts) :
+      Edit w id c none name r ts r
+variable {owner : Option (Nat × Nat)} {r₀ r₁ r₂ r₃ : Memory} {ts : List Token}
+
+theorem Edit.emission (step : Edit w id c owner name r₀ ts r₁) :
+    Frames.emitted w id name c ts := by
+  cases step with
+  | create run out => exact ⟨_,run,out,rfl⟩
+  | update loan word bytes run => exact ⟨_,_,_,word,bytes,run,rfl⟩
+  | reset loan word run out => exact ⟨_,_,_,word,run,out,rfl⟩
+  | other skip run => exact run
+
+def changes (w : World) (id : Block) (slot : Option (Nat × Nat))
+    (target : Target) (s : Span (Item α) (State S)) (r t : Memory) :=
+  match target with
+  | .body _ => slot = none ∧ t = r
+  | .foreign name =>
+    ∃ ts, s.stop.events = s.start.events ++ ts ∧ Edit w id s.call slot name r ts t
+
+def Change (w : World) (id : Block) (i : Nat) (e : Line (Item α) (State S)) :=
+  changes w id (hashPlace i e.letter) ((library i).sites e.letter).target e.data
+
+inductive Walk (w : World) (id : Block) (i : Nat) : Memory → Lines α (State S) → Memory → Prop
+  | nil (r : Memory) : Walk w id i r [] r
+  | cons {e es r t u : _} (step : Change w id i e r t)
+      (tail : Walk w id i t es u) : Walk w id i r (e :: es) u
+
+theorem Walk.entry (run : Walk w id i r₀ es r₁) (e) (he : e ∈ es) :
+    ∃ r t, Change w id i e r t := by
+  induction run with
+  | nil => cases he
+  | cons step tail ih =>
+    rcases List.mem_cons.mp he with rfl|he
+    · exact ⟨_,_,step⟩
+    · exact ih he
+/-- All non-hashing operations still execute using the ordinary frame
+    semantics. The token sequence of every external call comes from
+    the successive changes in the frame. -/
+structure EffectsUsing (ctx : Contexts α) (R : State S → State S → Prop) (w : World) (id : Block)
+    (i : Nat) (es : Lines α (State S)) : Prop where
+  localState : ∃ final, Walk w id i (fun _ => none) es final
+  external : ∀ e ∈ es, ∀ n, ((library i).sites e.letter).target = .foreign n →
+    let c := e.data.call
+    let x := e.data.start
+    let y := e.data.stop
+    R x y ∧ Frames.Functions nativeConfig n c ∧
+      (n = HayateRustGkr.totals → CounterCheck c) ∧
+      (n = HayateRustGkr.canonical → CopiedRequests c) ∧
+      ClosingMethod n c ∧ GateMethods n c ∧
+      (n = digitMethod → DigitMethod c) ∧
+      (checkedFx ctx).leaf n c x y ∧
+      (n = HayateRustPrepared.method → x = y ∧
+        ∃ size batch accepted, c.arg 0 = .word size ∧ c.arg 1 = .flag batch ∧
+          c.out = .flag accepted ∧ window size batch accepted)
+
+abbrev EffectsAt (ctx : Contexts α) (p : S → Op S) (w : World) :=
+  EffectsUsing ctx (Steps p w) w
+
+theorem EffectsAt.recovers (h : EffectsAt ctx p w id i es) :
+    HayateRustAtFrame.External (rules p w id ctx) i es := by
+  intro e he n foreign
+  obtain ⟨_,walk⟩ := h.localState
+  obtain ⟨r,t,step⟩ := walk.entry e he
+  rw [Change,foreign,changes] at step
+  obtain ⟨ts,eq,op⟩ := step
+  obtain ⟨past,ops,tot,copy,close,gate,digit,extra,win⟩ := h.external e he n foreign
+  exact ⟨⟨past,⟨ts,eq,op.emission⟩,ops,tot,copy,close,gate,digit,extra⟩,win⟩
+variable {k j : Nat} {a₀ : Input} {e : Line (Item α) (State S)}
+
+theorem Edit.created (step : Edit w id c (some (k,j)) name r₀ ts r₁)
+    (eq : name = newHash) : r₁ k = some ⟨[]⟩ := by
+  cases step with
+  | create run out =>
+    rw [Shake.empty] at run
+    cases run
+    exact same _ _ _
+  | update => contradiction
+  | reset => contradiction
+
+theorem Edit.updated (step : Edit w id c (some (k,j)) name r₀ ts r₁)
+    (eq : name = updateHash) (prev : r₀ k = some ⟨a₀⟩) :
+    ∃ buf, c.arg 1 = octets buf ∧ r₁ k = some ⟨a₀ ++ buf⟩ := by
+  cases step with
+  | create => contradiction
+  | reset => contradiction
+  | update loan word bytes run =>
+    cases Option.some.inj (loan.symm.trans prev)
+    rw [Shake.update] at run
+    cases run
+    exact ⟨_,bytes,same _ _ _⟩
+
+theorem Edit.returned (step : Edit w id c (some (k,j)) name r₀ ts r₁)
+    (eq : name = resetHash) (prev : r₀ k = some ⟨a₀⟩) :
+    c.arg 0 = octets a₀ ∧ c.out = dig (hash w a₀) ∧ r₁ k = some ⟨[]⟩ := by
+  cases step with
+  | create => contradiction
+  | update => contradiction
+  | reset loan word run out =>
+    cases Option.some.inj (loan.symm.trans prev)
+    obtain ⟨h,fresh⟩ := Shake.reset_issued run
+    rw [h] at out
+    exact ⟨word,out,by rw [same];congr 1; exact congrArg (fun v => (⟨v⟩ : Engine)) fresh⟩
+
+def Loan (i j k : Nat) (name : String) :=
+  ((library i).sites j).target = .foreign name ∧ ∃ t, hashPlace i j = some (k,t)
+
+theorem Walk.head (h : Walk w id i r₀ (e :: es) r₁) (pos : e.letter = j)
+    (slot : Loan i j k name) :
+    ∃ r t ts, Edit w id e.data.call (some (k,t)) name r₀ ts r ∧ Walk w id i r es r₁ := by
+  obtain ⟨target,t,place⟩ := slot
+  cases h with
+  | cons step tail =>
+    rw [Change,pos,target,place,changes] at step
+    obtain ⟨ts,_,passed⟩ := step
+    exact ⟨_,_,_,passed,tail⟩
+
+theorem invoked (he : e ∈ es) (pos : e.letter = j) (slot : Loan i j k name) :
+    child (library i) es name e.data.call := by
+  exact ⟨e,he,by rw [pos,slot.1];rfl,rfl⟩
+open HayateRustFlow (Event)
+
+structure Round (i k a b c : Nat) : Prop where
+  new : Loan i a k newHash
+  update : Loan i b k updateHash
+  output : Loan i c k resetHash
+
+theorem Walk.hash {l m n : Nat} {tail : List Nat}
+    (walk : Walk w id i r₀ es r₁) (slots : Round i k l m n)
+    (order : es.map HayateRustFlow.Event.letter = l::m::n::tail) :
+    ∃ a : Input, (∃ c, child (library i) es updateHash c ∧ c.arg 1 = octets a) ∧
+      resetValue (child (library i) es) a (HayateOracleSetup.hash w a) := by
+  obtain ⟨e,es,rfl,first,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨f,es,rfl,second,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨g,es,rfl,third,_⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨_,_,_,start,walk⟩ := walk.head first slots.new
+  obtain ⟨_,_,_,update,walk⟩ := walk.head second slots.update
+  obtain ⟨_,_,_,finish,_⟩ := walk.head third slots.output
+  obtain ⟨addr,bytes,absorbed⟩ := update.updated rfl (start.created rfl)
+  rw [List.nil_append] at absorbed
+  obtain ⟨input,output,_⟩ := finish.returned rfl absorbed
+  exact ⟨_,⟨_,invoked (by simp) second slots.update,bytes⟩,
+    _,invoked (by simp) third slots.output,input,output⟩
+end Borrowed
+
+#print axioms Borrowed.Edit.emission
+#print axioms Borrowed.Walk.entry
+#print axioms Borrowed.EffectsAt.recovers
+#print axioms Borrowed.Edit.created
+#print axioms Borrowed.Edit.updated
+#print axioms Borrowed.Edit.returned
+#print axioms Borrowed.Walk.head
+#print axioms Borrowed.invoked
+#print axioms Borrowed.Walk.hash
+end
+end RustMachine

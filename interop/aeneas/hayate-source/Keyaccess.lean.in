@@ -1,0 +1,194 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace KeyData
+
+open _root_.keydata
+open WhirMultiProof (Raw)
+open HayateStoredKey (Tables)
+open transforms (Getter tableGet)
+
+variable {k : Keys} {br : Slice Cipher}
+    {g : Gadget} {bits : U32} {digits : Usize}
+    {d i j : Usize} {radix count : Nat} {ct : Row} {b right : Bool}
+def half (x : Cipher) (right : Bool) : Gadget :=
+  if right then x.c_m else x.c_neg_s_m
+
+def component (row : Row) (b : Bool) : Vec U64 :=
+  if b then row.b.data else row.a.data
+
+def coefficient (g : Gadget) (d : Nat) (b : Bool) (i : Nat) : Option U64 := do
+  let row ← g.data.val[d]?
+  (component row b).val[i]?
+
+/-- Direct indexing of the original key fields. The default is unreachable for
+every in-range coordinate of a key which passed the Rust shape check. -/
+def tables (k : Keys) : Tables Raw where
+  rotation := fun j right d b i => wide.raw ((k.rotation.val[j.val]?.bind
+    (fun x => coefficient (half x right) d.val b i.val)).getD 0#u64)
+  switching := fun d b i => wide.raw ((k.switching.val[0]?.bind
+    (fun x => coefficient x d.val b i.val)).getD 0#u64)
+
+theorem row_size (h : Widths ct) (b : Bool) : (component ct b).val.length = 1024 := by
+  cases b
+  · exact h.1
+  · exact h.2
+
+theorem Dimensions.present (h : Dimensions g radix count)
+    {d i : Nat} (hd : d < count) (b : Bool) (hi : i < 1024) :
+    ∃ x, coefficient g d b i = some x := by
+  obtain ⟨r,hr,size⟩ := h.width _ hd
+  have bound : i < (component r b).val.length := by rw [row_size size];exact hi
+  exact ⟨_,by rw [coefficient,hr];exact List.getElem?_eq_getElem bound⟩
+
+def read (g : Gadget) (digit : Usize) (b : Bool) (i : Usize) : Result U64 := do
+  let r ← g.data.deref.index_usize digit
+  (component r b).deref.index_usize i
+
+theorem element {T : Type} (s : Slice T) (d : Usize) :
+    s.index_usize d = (match s.val[d.val]? with
+      | none => fail arrayOutOfBounds
+      | some x => ok x) := by rfl
+
+theorem read_eq (g : Gadget) (d : Usize) (b : Bool) (i : Usize) :
+    read g d b i =
+      match coefficient g d.val b i.val with
+      | none => fail arrayOutOfBounds
+      | some x => ok x := by
+  unfold read coefficient
+  rw [element,show g.data.deref.val = g.data.val from rfl]
+  cases h : g.data.val[d.val]? with
+  | none => rfl
+  | some r =>
+    have e := element (component r b).deref i
+    rw [show (component r b).deref.val = (component r b).val from rfl] at e
+    change (component r b).deref.index_usize i = match (component r b).val[i.val]? with
+      | none => fail arrayOutOfBounds
+      | some x => ok x
+    cases hx : (component r b).val[i.val]? <;> rw [hx] at e <;> exact e
+
+theorem read_cell (h : Dimensions g radix count) (d : Usize) (b : Bool) (i : Usize) :
+    read g d b i = if i.val < 1024 ∧ d.val < count then
+        ok ((coefficient g d.val b i.val).getD 0#u64) else fail arrayOutOfBounds := by
+  rw [read_eq]
+  split_ifs with ok
+  · obtain ⟨x,hx⟩ := h.present ok.2 b ok.1
+    rw [hx]
+    rfl
+  · have no : coefficient g d.val b i.val = none := by
+      unfold coefficient
+      by_cases hd : d.val < count
+      · obtain ⟨r,hr,size⟩ := h.width _ hd
+        rw [hr]
+        change (component r b).val[i.val]? = none
+        apply List.getElem?_eq_none
+        rw [row_size size]
+        exact Nat.le_of_not_lt (fun hi => ok ⟨hi,hd⟩)
+      · rw [List.getElem?_eq_none (show g.data.val.length ≤ d.val by rw [h.digits];omega)]
+        rfl
+    rw [no]
+def rotation (k : Keys) : Getter := fun (j,r,d,b,i) =>
+  rotation_cell k.rotation j r d b i
+
+def switching (k : Keys) : Getter := fun (_,_,d,b,i) =>
+  switch_cell k.switching d b i
+
+theorem switch_read (k : Keys) (d : Usize) (b : Bool) (i : Usize) :
+    switch_cell k.switching d b i = (do
+      let g ← k.switching.index_usize 0#usize
+      read g d b i) := by
+  cases b <;> rfl
+
+theorem rotation_read (k : Keys) (j : Usize) (r : Bool) (d : Usize) (b : Bool) (i : Usize) :
+    rotation_cell k.rotation j r d b i = (do
+      let x ← k.rotation.index_usize j
+      read (half x r) d b i) := by
+  cases r <;> cases b <;> unfold rotation_cell <;>
+    cases k.rotation.index_usize j <;> rfl
+theorem Sized.switch (h : Sized k) : switching k = tableGet (tables k) false := by
+  obtain ⟨g,eg,size⟩ := h.key
+  have atg : k.switching.index_usize 0#usize = ok g := by
+    rw [element,show (0#usize).val = 0 from rfl,eg]
+  funext ⟨j,r,d,b,i⟩
+  simp only [switching,switch_read,atg]
+  change read g d b i = _
+  rw [read_cell size]
+  simp only [tableGet,tables,eg,Bool.false_eq_true,↓reduceIte,Option.bind_some]
+  split_ifs <;> first | rfl | omega
+
+theorem Sized.rotate (h : Sized k) : rotation k = tableGet (tables k) true := by
+  funext ⟨j,r,d,b,i⟩
+  simp only [rotation,rotation_read,tableGet,↓reduceIte,tables]
+  by_cases hj : j.val < 728
+  · obtain ⟨x,ex,s₀,s₁⟩ := h.main _ hj
+    have atx : k.rotation.index_usize j = ok x := by rw [element,ex]
+    have size : Dimensions (half x r) 8 8 := by cases r; exact s₀; exact s₁
+    rw [atx]
+    change read (half x r) d b i = _
+    rw [read_cell size]
+    simp only [ex,Option.bind_some]
+    split_ifs <;> first | rfl | omega
+  · have none : k.rotation.val[j.val]? = none := List.getElem?_eq_none (by rw [h.rows];omega)
+    rw [element,none]
+    split_ifs <;> first | rfl | omega
+end KeyData
+
+#print axioms KeyData.row_size
+#print axioms KeyData.Dimensions.present
+#print axioms KeyData.element
+#print axioms KeyData.read_eq
+#print axioms KeyData.read_cell
+#print axioms KeyData.switch_read
+#print axioms KeyData.rotation_read
+#print axioms KeyData.Sized.switch
+#print axioms KeyData.Sized.rotate
+end
+end RustMachine

@@ -1,0 +1,250 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Hooks
+open hooks
+open HayateRustSource.Messages (Tag format)
+variable {ts : List Token} {tag : Tag} {ext : Bool}
+    {a : Slice U8} {log : Log} {t : Wrapper}
+
+def writer (tag : Tag) : hooks.Serialize (V α) where
+  encode_to_vec x := do
+    let bytes ← (Binary.serde (format Messages.lang tag).put).encode_to_vec x
+    ok (.Ok bytes)
+
+/-- The successful branch of the Fiat-Shamir append callback, including
+    the bincode writer and the call to the underlying byte engine. -/
+def Sent (id : Block) (c : C α) (ts : List Token) :=
+  ∃ (tag : Tag) (a : Slice U8) (ext : Bool) (t : Wrapper),
+    c.arg 1 = octets (data a) ∧ data a = utf8 tag.label ∧
+    (format Messages.lang tag).accepts (c.arg 2) ∧
+    hooks.Transcript.append_message standard (writer tag) (fresh id id ext) a (c.arg 2) = ok t ∧
+    ts = calls t
+theorem written {r : Aeneas.Std.core.result.Result Unit Unit} {after : Log}
+    (h : hooks.encode_message (writer tag) standard log a v = ok (r,after)) :
+    ∃ buf : Vec U8, (Binary.serde (format Messages.lang tag).put).encode_to_vec v = ok buf ∧
+      r = .Ok () ∧ after = log.emit (.append (data a) (data (Vec.deref buf))) := by
+  unfold hooks.encode_message at h
+  obtain ⟨encoded,run,h⟩ := advance h
+  dsimp only [writer] at run
+  obtain ⟨buf,got,run⟩ := advance run
+  cases run
+  cases h
+  exact ⟨buf,got,rfl,rfl⟩
+
+theorem Sent.record (h : Sent id c ts) :
+    TranscriptCall Messages.append id RustMachine.append c ts := by
+  obtain ⟨tag,a,ext,t,label,tagEq,typed,run,rfl⟩ := h
+  dsimp only [hooks.Transcript.append_message,fresh] at run
+  obtain ⟨⟨r,log⟩,emit,run⟩ := advance run
+  obtain ⟨buf,encoded,rfl,rfl⟩ := written emit
+  cases run
+  exact ⟨data a,data (Vec.deref buf),label,⟨tag,tagEq,typed,buf,encoded,rfl⟩,rfl⟩
+end Hooks
+namespace Hooks
+open hooks
+open Aeneas.Std.core.result.Result (Ok)
+variable {ts : List Token}
+
+def Draw (id : Block) (c : C α) (ts : List Token) :=
+  ∃ (rep : Monomial.Response) (a : Slice U8) (xs : List U128) (v : wide.Six) (t : Wrapper),
+    c.arg 1 = octets (data a) ∧
+    hooks.Transcript.get_challenge (Coefficients.engine rep xs) (fresh id id true) a =
+      ok (v,t) ∧ c.out = RustRounds.scalar (wide.sextic v) ∧ ts = calls t
+
+def Vector (id : Block) (c : C α) (ts : List Token) :=
+  ∃ (a : Slice U8) (n : Usize) (xs : List U128) (v : Vec U64) (t : Wrapper),
+    c.arg 1 = octets (data a) ∧ c.arg 2 = .word n.val ∧
+    hooks.Transcript.get_vec_challenge (Coefficients.engine Monomial.cold xs) (fresh id id false) a n =
+      ok (v,t) ∧ c.out = words (values v) ∧ ts = calls t
+
+def Bytes (id : Block) (c : C α) (ts : List Token) :=
+  ∃ (a input output result : Slice U8) (ext : Bool) (t : Wrapper),
+    c.arg 1 = octets (data a) ∧ (c.arg 2).len = input.val.length ∧
+    hooks.Transcript.get_challenge_bytes (recorder (Vec.new U64) output)
+      (fresh id id ext) a input = ok (t,result) ∧
+      c.out = octets (data result) ∧ ts = calls t
+
+def Child (id : Block) (c : C α) (ts : List Token) :=
+  ∃ (rep : Monomial.Response) (a ctx : Slice U8) (s : Block) (t u : Wrapper),
+    c.arg 1 = octets (data a) ∧ c.arg 2 = octets (data ctx) ∧
+    hooks.Transcript.fork_classical_extension
+      (Coefficients.engine rep []) (fresh id s false) a ctx =
+      ok (Ok u,t) ∧ ts = calls t ++ calls u
+
+def Close (id : Block) (ts : List Token) :=
+  ∃ (d s s' : Block) (b : ParentBinding) (t u : Wrapper),
+    hooks.Transcript.finish_classical_child standard (fresh id s false)
+      (fresh d s' true (some b)) = ok (Ok (),t,u) ∧ ts = calls t
+
+abbrev classical := "helper::transcript::impl::is_classical"
+
+def issued (w : World) (id : Block) (name : String) (c : C α) (ts : List Token) :=
+  if name = RustMachine.append then Sent id c ts
+  else if name = HayateRustOpening.challenge then Draw id c ts
+  else if name = RustMachine.vector then Vector id c ts
+  else if name = bytes then Bytes id c ts
+  else if name = fork then Child id c ts
+  else if name = finish then Close id ts
+  else if name = newHash then Shake.New w c ts
+  else if name = updateHash then Shake.Update w c ts
+  else if name = resetHash then Shake.Output w c ts
+  else if name = sorter then DrawKeys.Called c ∧ ts = []
+  else if name = classical then
+    ∃ b, hooks.Transcript.is_classical standard (fresh id id false) = ok b ∧
+      c.out = .flag b ∧ ts = []
+  else match RustMachine.constructor name with
+    | some n => c.arg 0 = dig (stream.profileBytes id) ∧
+        ∃ t, selected n id = ok t ∧ ts = calls t
+    | none => TranscriptCall Messages.append id name c ts
+theorem Draw.record (observed : Coefficients.Observed ts) (h : Draw id c ts) :
+    TranscriptCall Messages.append id HayateRustOpening.challenge c ts := by
+  obtain ⟨rep,a,xs,v,t,ha,h,hv,rfl⟩ := h
+  have valid := observed.samples (n := 6#usize) (Coefficients.scalar_member h)
+  have run := Coefficients.scalar rep id id a valid
+  rw [h] at run
+  obtain ⟨eq,read⟩ := Prod.mk.inj (Result.ok.inj run)
+  change v = Coefficients.form xs at eq
+  rw [eq,Coefficients.form,wide.sextic_array] at hv
+  exact ⟨data a,xs.map UScalar.val,ha,hv,read⟩
+
+theorem Vector.record (observed : Coefficients.Observed ts) (h : Vector id c ts) :
+    TranscriptCall Messages.append id RustMachine.vector c ts := by
+  obtain ⟨a,n,xs,v,t,ha,hn,h,hv,rfl⟩ := h
+  have valid := observed.samples (n := n) (Coefficients.vector_member h)
+  obtain ⟨out,run,ok⟩ := Coefficients.prime_vector Monomial.cold id id a valid
+  rw [h] at run
+  obtain ⟨eq,read⟩ := Prod.mk.inj (Result.ok.inj run)
+  change v = out at eq
+  rw [eq,ok] at hv
+  exact ⟨data a,n.val,xs.map UScalar.val,ha,hn,hv,read⟩
+
+theorem Bytes.record (h : Bytes id c ts) :
+    TranscriptCall Messages.append id bytes c ts := by
+  obtain ⟨a,i,o,result,b,t,ha,len,h,hv,rfl⟩ := h
+  have run := body (xs := Vec.new U64) id id b a i o
+  rw [h] at run
+  obtain ⟨read,eq⟩ := Prod.mk.inj (Result.ok.inj run)
+  change result = o at eq
+  subst result
+  exact ⟨data a,i.val.length,data o,ha,len,hv,read⟩
+
+theorem Child.record (h : Child id c ts) :
+    TranscriptCall Messages.append id fork c ts := by
+  obtain ⟨rep,a,ctx,s,t,u,ha,hm,h,rfl⟩ := h
+  have run := Coefficients.start_child rep id s a ctx
+  rw [h] at run
+  obtain ⟨parent,child⟩ := Prod.mk.inj (Result.ok.inj run)
+  have post := (Prod.mk.inj (Prod.mk.inj (Option.some.inj child)).2).1
+  refine ⟨data a,data ctx,ha,hm,?_⟩
+  rw [List.append_assoc]
+  exact congrArg₂ List.append parent post
+theorem created {n : Nat} (hn : RustMachine.constructor name = some n)
+    (arg : c.arg 0 = dig (stream.profileBytes id))
+    (trace : ts = mainFrames.take n) : TranscriptCall Messages.append id name c ts := by
+  unfold RustMachine.constructor at hn
+  split at hn <;> cases hn <;> exact ⟨arg,trace⟩
+
+theorem recorded (observed : Coefficients.Observed ts) (h : issued w id name c ts) : TranscriptCall Messages.append id name c ts := by
+  unfold issued at h
+  by_cases label : name = RustMachine.append
+  · rw [ite_eq_left label] at h
+    subst name
+    exact Sent.record h
+  rw [ite_eq_right label] at h
+  split at h
+  next e => subst name;exact Draw.record observed h
+  split at h
+  next e => subst name;exact Vector.record observed h
+  split at h
+  next e => subst name;exact Bytes.record h
+  split at h
+  next e => subst name;exact Child.record h
+  split at h
+  next e =>
+    subst name
+    obtain ⟨d,s,s',b,t,u,h,rfl⟩ := h
+    exact (finished h).2.2.2.1
+  split at h
+  next e => subst name;exact Shake.New.record h
+  split at h
+  next e => subst name;exact Shake.Update.record h
+  split at h
+  next e => subst name;exact Shake.Output.record h
+  split at h
+  next e =>
+    subst name
+    exact ⟨h.1.ranked,h.2⟩
+  split at h
+  next e =>
+    subst name
+    obtain ⟨b,h,flag,rfl⟩ := h
+    have eq : true = b := Result.ok.inj h
+    subst b
+    exact ⟨flag,rfl⟩
+  split at h
+  next n hn =>
+    obtain ⟨arg,t,run,rfl⟩ := h
+    exact created hn arg (schedule run)
+  exact h
+end Hooks
+
+#print axioms Hooks.Draw.record
+#print axioms Hooks.Vector.record
+#print axioms Hooks.Bytes.record
+#print axioms Hooks.Child.record
+#print axioms Hooks.created
+#print axioms Hooks.recorded
+
+#print axioms Hooks.written
+#print axioms Hooks.Sent.record
+end
+end RustMachine

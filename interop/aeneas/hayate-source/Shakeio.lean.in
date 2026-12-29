@@ -1,0 +1,81 @@
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (Input World)
+open NativeRootMessage (Digest)
+open stream (data ideal)
+noncomputable section
+set_option maxRecDepth 25000
+set_option maxHeartbeats 2400000
+namespace Shake
+open sponges (TranscriptShake Shake256Hash)
+open HayateOracleSetup (hash)
+open stream (profileBytes fill blank)
+open InputIndexedOracle (bytes)
+abbrev Reader := Input × Nat
+abbrev Engine := Shake256Hash Input
+
+/-- Both release wrappers use one byte oracle. No property of a concrete
+    Keccak implementation is needed or asserted by this interpretation. -/
+def primitive (w : World) : sponges.Xof Input Reader where
+  UpdateInst := ⟨fun s b => ok (s ++ data b)⟩
+  coredefaultDefaultInst := ⟨ok []⟩
+  corecloneCloneInst := {clone := fun s => ok s}
+  XofReaderInst := ⟨fun (a,i) dst => ok ((a,i + dst.val.length),fill w a i dst)⟩
+  finalize_xof s := ok (s,0)
+
+def project (r : Result (TranscriptShake Input)) : Result Input := do
+  let t ← r
+  ok t.hash
+
+def transcript (w : World) : stream.Xof Input Reader where
+  UpdateInst := ⟨fun s b => project
+    (TranscriptShake.Insts.SpongesUpdate.update (primitive w) ⟨s⟩ b)⟩
+  coredefaultDefaultInst :=
+    ⟨project (TranscriptShake.Insts.CoreDefaultDefault.default (primitive w))⟩
+  corecloneCloneInst :=
+    {clone := fun s => project (TranscriptShake.Insts.CoreCloneClone.clone
+      (primitive w).corecloneCloneInst ⟨s⟩)}
+  XofReaderInst := ⟨(primitive w).XofReaderInst.read⟩
+  fresh s := project (TranscriptShake.fresh (primitive w) ⟨s⟩)
+  finalize_xof s := TranscriptShake.finalize_xof (primitive w) ⟨s⟩
+
+theorem transcript_eq (w : World) : transcript w = ideal w := rfl
+
+theorem empty (w : World) :
+    Shake256Hash.new (primitive w) = ok (⟨[]⟩ : Engine) := rfl
+
+theorem update (w : World) (s : Input) (b : Slice U8) :
+    Shake256Hash.update_hash_value (primitive w) ⟨s⟩ b = ok ⟨s ++ data b⟩ := rfl
+def reset (w : World) (s : Input) : Result (Digest × Input) := do
+  let (d,t) ← Shake256Hash.output_reset (primitive w) ⟨s⟩
+  ok (profileBytes d,t.inner)
+
+theorem reset_eq (w : World) (s : Input) :
+    reset w s = ok (hash w s,[]) := by
+  let out := Array.from_slice stream.blank (fill w s 0 (Array.to_slice stream.blank))
+  have eq : profileBytes out = hash w s := by
+    apply List.ofFn_injective
+    rw [← stream.profile_data]
+    exact stream.restored_fill w s
+  change ok (profileBytes out,([] : Input)) = _
+  rw [eq]
+
+def absorb (w : World) (b : Slice U8) : Result Digest := do
+  let st ← Shake256Hash.new (primitive w)
+  let u ← Shake256Hash.update_hash_value (primitive w) st b
+  let (d,_) ← reset w u.inner
+  ok d
+
+theorem absorbed (w : World) (b : Slice U8) :
+    absorb w b = ok (hash w (data b)) := by
+  simp only [absorb,empty,bind_tc_ok,update,List.nil_append,reset_eq]
+end Shake
+
+#print axioms Shake.transcript_eq
+#print axioms Shake.empty
+#print axioms Shake.update
+#print axioms Shake.reset_eq
+#print axioms Shake.absorbed
+end
+end RustMachine

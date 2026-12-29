@@ -1,0 +1,117 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Hooks
+open hooks
+open Aeneas.Std.core.result.Result (Ok)
+variable {a ctx : Slice U8} {t u child : Wrapper} {stamp : Block}
+abbrev binding (d s : Block) (a : Slice U8) : ParentBinding := ⟨d,s,a⟩
+
+theorem copy_label (a : Slice U8) :
+    alloc.slice.Slice.to_vec core.clone.CloneU8 a = ok a := by
+  obtain ⟨v,h,e⟩ := WP.spec_imp_exists
+    (alloc.slice.Slice.to_vec_spec core.clone.CloneU8 a (fun _ _ => rfl))
+  exact h.trans (congrArg ok e.symm)
+
+theorem start_child (d s : Block) (a ctx : Slice U8) :
+    inspect (hooks.Transcript.fork_classical_extension standard (fresh d s false) a ctx)
+      (fun (v,t) => (calls t,match v with
+        | .Ok u => some (u.classical_parent,calls u,u.classical.map Prod.snd)
+        | .Err _ => none)) =
+    ok ([.fork (data a) (data ctx),.snapshot true],
+      some (some (binding d s a),extension ++ [.field HayateFlow.identity 0 []],some true)) := by
+  rw [extMessages]
+  simp only [inspect,hooks.Transcript.fork_classical_extension,fresh,copy_label,
+    challenge_extension,mul 0#usize 0#usize rfl,lift,bind_tc_ok]
+  rfl
+theorem different (d s : Block) :
+    core.array.equality.PartialEqArray.ne core.cmp.PartialEqU8 d s =
+      ok (decide (d ≠ s)) := by
+  have field : ∀ x y : U8,
+      WP.spec (core.cmp.PartialEqU8.ne x y) (fun b => b = true ↔ ¬ x = y) := by
+    intro x y
+    change WP.spec (ok (decide (¬ x = y))) _
+    simp
+  obtain ⟨b,eq,e⟩ := WP.spec_imp_exists (core.slice.cmp.PartialEqSlice.eq_homo_spec
+    core.cmp.PartialEqU8 (Array.to_slice d) (Array.to_slice s) field)
+  have same : b = true ↔ d = s := by
+    refine e.trans ⟨fun h => ?_,fun h => h ▸ rfl⟩
+    exact Subtype.ext (congrArg (fun x : Slice U8 => x.val) h)
+  have evaluated : core.array.equality.PartialEqArray.eq core.cmp.PartialEqU8 d s = ok b := eq
+  rw [core.array.equality.PartialEqArray.ne,evaluated,bind_tc_ok]
+  simp only [same]
+
+theorem finished {d s d' s' : Block} {b : ParentBinding}
+    (run : hooks.Transcript.finish_classical_child standard (fresh d s false)
+      (fresh d' s' true (some b)) = ok (Ok (),t,u)) :
+    d = b.profile ∧ d' = b.profile ∧ s = b.checkpoint ∧
+      calls t = [.snapshot true,.finish] ∧ u.classical_parent = none := by
+  simp only [hooks.Transcript.finish_classical_child,fresh,standard,recorder,bind_tc_ok,
+    different,decide_eq_true_eq,ne_eq] at run
+  split at run
+  · cases run
+  next e =>
+    split at run
+    · cases run
+    next e' =>
+      split at run
+      · cases run
+      next eq =>
+        obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Prod.mk.inj (Result.ok.inj run)).2
+        exact ⟨not_not.mp e,not_not.mp e',not_not.mp eq,rfl,rfl⟩
+end Hooks
+
+#print axioms Hooks.copy_label
+#print axioms Hooks.start_child
+#print axioms Hooks.different
+#print axioms Hooks.finished
+end
+end RustMachine

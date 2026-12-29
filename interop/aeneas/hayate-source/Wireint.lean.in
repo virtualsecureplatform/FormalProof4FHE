@@ -1,0 +1,312 @@
+namespace wireint
+open HasteBootsExtractedBytes InputIndexedOracle
+open RustMachine (wideOrdinal)
+open HayatePayload (ordinal)
+open TranscriptFrame (littleEndian)
+theorem u128_exact (state : Input) (value : Std.U128) :
+    varint_encode_u128 record state .Little value =
+      ok (.Ok (), state ++ wideOrdinal value.val) := by
+  have small : value ≤ UScalar.cast .U128 SINGLE_BYTE_MAX ↔ value.val < 251 := by
+    rw [UScalar.le_equiv, SINGLE_BYTE_MAX]
+    change value.val ≤ 250 ↔ value.val < 251
+    omega
+  have middle : value ≤ UScalar.cast .U128 core.num.U16.MAX ↔ value.val < 2 ^ 16 := by
+    rw [UScalar.le_equiv]
+    change value.val ≤ 65535 ↔ value.val < 65536
+    omega
+  have large : value ≤ UScalar.cast .U128 core.num.U32.MAX ↔ value.val < 2 ^ 32 := by
+    rw [UScalar.le_equiv]
+    change value.val ≤ 4294967295 ↔ value.val < 4294967296
+    omega
+  have huge : value ≤ UScalar.cast .U128 core.num.U64.MAX ↔ value.val < 2 ^ 64 := by
+    rw [UScalar.le_equiv]
+    change value.val ≤ 18446744073709551615 ↔ value.val < 18446744073709551616
+    omega
+  unfold varint_encode_u128 wideOrdinal
+  simp only [lift, bind_tc_ok, record, written, small, middle, large, huge, U16_BYTE,
+    U32_BYTE, U64_BYTE, U128_BYTE, core.result.Result.Insts.CoreOpsTry.branch,
+    Array.to_slice, Array.make, List.append_assoc]
+  by_cases fits : value.val < 2 ^ 64
+  case neg =>
+    rw [ite_eq_right (show ¬value.val < 251 by omega),ite_eq_right (show ¬value.val < 2^16 by omega),
+      ite_eq_right (show ¬value.val < 2^32 by omega),ite_eq_right fits,ite_eq_right fits]
+    change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+      (254 :: ((value.bv.toLEBytes.map (@UScalar.mk .U8)).map
+        (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+    rw [List.map_map]
+    exact congrArg (fun bytes => written (state ++ (254 :: bytes))) (bitvec_to_le_bytes 16 value.bv)
+  simp only [ite_eq_left fits, ordinal, NativePrefixCodec.usize, NativeUsizeMessage.encode, Nat.mod_eq_of_lt fits]
+  by_cases h : value.val < 251
+  · simp only [ite_eq_left h, dite_eq_left h]
+    have low : ((UScalar.cast .U8 value).bv.toFin : InputIndexedOracle.Byte) = ⟨value.val, by change value.val < 256; omega⟩ := by
+      apply Fin.ext
+      change (UScalar.cast .U8 value).val = value.val
+      rw [UScalar.cast_val_eq]
+      exact Nat.mod_eq_of_lt (by change value.val < 256; omega)
+    let byte : InputIndexedOracle.Byte := (UScalar.cast .U8 value).bv.toFin
+    change written (state ++ [byte]) = _
+    change byte = _ at low
+    rw [low]
+    rfl
+  · simp only [ite_eq_right h, dite_eq_right h]
+    by_cases medium : value.val < 2 ^ 16
+    · simp only [ite_eq_left medium]
+      change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+        (251 :: (((UScalar.cast .U16 value).bv.toLEBytes.map (@UScalar.mk .U8)).map
+          (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+      rw [List.map_map]
+      have narrowed : (UScalar.cast .U16 value).bv.toNat = value.val := by
+        change (UScalar.cast .U16 value).val = value.val
+        rw [UScalar.cast_val_eq]
+        exact Nat.mod_eq_of_lt medium
+      have bytes := (bitvec_to_le_bytes 2 (UScalar.cast .U16 value).bv).trans
+        (congrArg (TranscriptFrame.littleEndian 2) narrowed)
+      exact congrArg (fun output => written (state ++ (251 :: output))) bytes
+    · simp only [ite_eq_right medium]
+      by_cases big : value.val < 2^32
+      · simp only [ite_eq_left big]
+        change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+          (252 :: (((UScalar.cast .U32 value).bv.toLEBytes.map (@UScalar.mk .U8)).map
+            (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+        rw [List.map_map]
+        have narrowed : (UScalar.cast .U32 value).bv.toNat = value.val := by
+          change (UScalar.cast .U32 value).val = value.val
+          rw [UScalar.cast_val_eq]
+          exact Nat.mod_eq_of_lt big
+        have bytes := (bitvec_to_le_bytes 4 (UScalar.cast .U32 value).bv).trans
+          (congrArg (littleEndian 4) narrowed)
+        exact congrArg (fun output => written (state ++ (252 :: output))) bytes
+      · simp only [ite_eq_right big]
+        change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+          (253 :: (((UScalar.cast .U64 value).bv.toLEBytes.map (@UScalar.mk .U8)).map
+            (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+        rw [List.map_map]
+        have narrowed : (UScalar.cast .U64 value).bv.toNat = value.val := by
+          change (UScalar.cast .U64 value).val = value.val
+          rw [UScalar.cast_val_eq]
+          exact Nat.mod_eq_of_lt fits
+        have bytes := (bitvec_to_le_bytes 8 (UScalar.cast .U64 value).bv).trans
+          (congrArg (littleEndian 8) narrowed)
+        exact congrArg (fun output => written (state ++ (253 :: output))) bytes
+end wireint
+namespace wireint
+
+open InputIndexedOracle (Input)
+open Aeneas.Std.core.result.Result (Ok Err)
+open Aeneas.Std.alloc.vec (Vec)
+open stream (data)
+noncomputable section
+
+/-- The old slice is returned by mem::take. At the end of the loan, the
+old storage gets the contents of that returned reference. -/
+def borrow : Take Unit where
+  take s := ok (s,⟨[],Nat.zero_le _⟩,fun _ t => t)
+
+variable {a b : Slice U8} {s t out : SliceWriter} {back : SliceWriter → SliceWriter}
+    {xs : List (Slice U8)} {n : Usize}
+structure Stored (s : SliceWriter) (b : Slice U8) (t : SliceWriter)
+    (back : SliceWriter → SliceWriter) : Prop where
+  limit : b.val.length ≤ s.slice.val.length
+  size : t.original_length = s.original_length
+  suffix : t.slice.val = s.slice.val.drop b.val.length
+  recover : ∀ r : SliceWriter, r.slice.val.length = t.slice.val.length →
+    (back r).slice.val = b.val ++ r.slice.val
+
+theorem slice_write (h : SliceWriter.write borrow s b = ok (Ok (),t,back)) :
+    Stored s b t back := by
+  rw [SliceWriter.write] at h
+  dsimp only at h
+  split at h
+  · cases h
+  rename_i fits
+  have limit : b.val.length ≤ s.slice.val.length :=
+    (Slice.len_val b).symm.le.trans (((UScalar.le_equiv _ _).mp
+      (le_of_not_gt fits)).trans (Slice.len_val s.slice).le)
+  have lt : b.len.val ≤ s.slice.length := by rw [Slice.len_val]; exact limit
+  simp only [borrow,bind_tc_ok,core.slice.Slice.split_at_mut,dite_eq_left lt,
+    core.slice.Slice.copy_from_slice,List.splitAt_eq] at h
+  split at h
+  · cases h
+    refine ⟨limit,rfl,?_,?_⟩
+    · exact congrArg (fun k => s.slice.val.drop k) (Slice.len_val b)
+    intro r len
+    dsimp only at len ⊢
+    have le : b.len.val ≤ s.slice.val.length := lt
+    have both : b.length = (List.splitAt b.len.val s.slice.val).1.length ∧
+        r.slice.length = (List.splitAt b.len.val s.slice.val).2.length := by
+      rw [List.splitAt_eq]
+      exact ⟨(Slice.len_val b).symm.trans (List.length_take_of_le le).symm,len⟩
+    erw [dite_eq_left both]
+  · contradiction
+def fragment (b : Slice U8) := b.val
+
+/-- The return path folds the restoration functions in reverse order. -/
+def flush : List (Slice U8) → SliceWriter →
+    Result (core.result.Result Usize Unit × SliceWriter)
+  | [], w => do
+    let n ← w.bytes_written
+    ok (Ok n,w)
+  | block :: rest, w => do
+    let (r,tail,restore) ← w.write borrow block
+    match r with
+    | .Err _ => ok (Err (),restore tail)
+    | .Ok () => do
+      let (res,after) ← flush rest tail
+      ok (res,restore after)
+
+theorem flushed (h : flush xs s = ok (Ok n,out)) :
+    out.slice.val.length = s.slice.val.length ∧
+    n.val + s.slice.val.length = s.original_length.val + (xs.flatMap fragment).length ∧
+    out.slice.val = xs.flatMap fragment ++
+      s.slice.val.drop (xs.flatMap fragment).length := by
+  induction xs generalizing s out with
+  | nil =>
+    rw [flush] at h
+    obtain ⟨m,step,h⟩ := advance h
+    cases h
+    have count := subbed step
+    rw [Slice.len_val] at count
+    exact ⟨rfl,count.symm,rfl⟩
+  | cons b xs ih =>
+    rw [flush] at h
+    obtain ⟨⟨ans,t,undo⟩,step,h⟩ := advance h
+    cases ans with
+    | Err => cases h
+    | Ok =>
+      obtain ⟨⟨res,v⟩,run,h⟩ := advance h
+      cases h
+      obtain ⟨len,num,parts⟩ := ih run
+      have fill := slice_write step
+      have restored := fill.recover v len
+      rw [fill.suffix,List.length_drop] at len
+      rw [fill.size,fill.suffix,List.length_drop] at num
+      rw [fill.suffix,List.drop_drop] at parts
+      have limit := fill.limit
+      rw [restored,List.flatMap_cons,fragment,List.length_append,List.length_append]
+      exact ⟨by omega,by omega,by rw [parts,List.append_assoc]⟩
+def stack (blocks : List (Slice U8)) (space : Slice U8) :
+    Result (core.result.Result Usize Unit × Slice U8) := do
+  let (w,restore) ← SliceWriter.new space
+  let (reply,z) ← flush blocks w
+  ok (reply,restore z)
+
+theorem stack_bytes (h : stack xs a = ok (Ok n,b)) :
+    b.val.length = a.val.length ∧
+    (data b).take n.val = xs.flatMap data := by
+  rw [stack,SliceWriter.new] at h
+  simp only [bind_tc_ok] at h
+  obtain ⟨⟨ans,z⟩,run,h⟩ := advance h
+  cases h
+  obtain ⟨len,size,values⟩ := flushed run
+  change n.val + a.val.length = a.len.val + _ at size
+  rw [Slice.len_val] at size
+  have count : n.val = (xs.flatMap fragment).length :=
+    Nat.add_right_cancel (size.trans (Nat.add_comm _ _))
+  refine ⟨len,?_⟩
+  unfold data
+  rw [← List.map_take,values,count,List.take_left,List.map_flatMap]
+  rfl
+
+def heap : List (Slice U8) → VecWriter → Result (Vec U8)
+  | [], w => ok w.inner
+  | head :: tail, w => do
+    let (r,z) ← VecWriter.Insts.WireintWriter.write w head
+    match r with
+    | .Err _ => fail .panic
+    | .Ok () => heap tail z
+
+theorem heap_bytes {w : VecWriter} {v : Vec U8}
+    (h : heap xs w = ok v) :
+    v.val = w.inner.val ++ xs.flatMap fragment := by
+  induction xs generalizing w with
+  | nil =>
+    cases h
+    rw [List.flatMap_nil,List.append_nil]
+  | cons b xs ih =>
+    rw [heap] at h
+    obtain ⟨⟨res,z⟩,step,h⟩ := advance h
+    cases res with
+    | Err => cases h
+    | Ok =>
+      have fits : w.inner.length + b.length ≤ Usize.max := by
+        by_contra bad
+        unfold VecWriter.Insts.WireintWriter.write alloc.vec.Vec.extend_from_slice at step
+        rw [dite_eq_right bad] at step
+        cases step
+      have eq := vec_writer_exact w b fits
+      rw [step,bind_tc_ok] at eq
+      have part := congrArg Prod.snd (Result.ok.inj eq)
+      change z.inner.val = w.inner.val ++ b.val at part
+      rw [ih h,part,List.flatMap_cons,List.append_assoc]
+      rfl
+/-- Feed the output chunks of a serializer to the actual writers.
+The failed stack prefix is thrown away by hash_value_fixed. -/
+def writers {T : Type} (chunks : T → Result (List (Slice U8))) : fixed.Serialize T where
+  encode_into_slice t a := do
+    let xs ← chunks t
+    stack xs a
+  encode_to_vec t := do
+    let xs ← chunks t
+    heap xs ⟨Vec.new U8⟩
+
+theorem serializes {T : Type} {enc : T → Input} {chunks : T → Result (List (Slice U8))}
+    (order : ∀ t xs, chunks t = ok xs → xs.flatMap data = enc t) :
+    fixed.Codec enc (writers chunks) := by
+  constructor
+  · intro t a n b h
+    obtain ⟨xs,eq,h⟩ := advance h
+    obtain ⟨sz,used⟩ := stack_bytes h
+    exact ⟨sz,used.trans (order _ _ eq)⟩
+  · intro t out h
+    obtain ⟨xs,eq,h⟩ := advance h
+    have bytes := heap_bytes h
+    change out.val = xs.flatMap fragment at bytes
+    change out.val.map (fun b => b.bv.toFin) = _
+    rw [bytes,List.map_flatMap,← order _ _ eq]
+    rfl
+
+/-- Normalize a chunk only if its length can be represented on this target. -/
+def prepare : List Input → Result (List (Slice U8))
+  | [] => ok []
+  | h :: t => do
+    if len : h.length ≤ Usize.max then
+      let xs ← prepare t
+      let bytes : Slice U8 :=
+        ⟨h.map (fun b => ⟨⟨b⟩⟩),by rw [List.length_map]; exact len⟩
+      ok (bytes :: xs)
+    else fail .panic
+
+theorem prepared {parts : List Input} (h : prepare parts = ok xs) :
+    xs.flatMap data = parts.flatten := by
+  induction parts generalizing xs with
+  | nil => cases h; rfl
+  | cons b parts ih =>
+    rw [prepare] at h
+    split at h
+    · obtain ⟨tail,eq,h⟩ := advance h
+      cases h
+      erw [List.flatMap_cons,ih eq,List.flatten_cons]
+      simp only [data,List.map_map]
+      exact congrArg (fun u => u ++ parts.flatten) (List.map_id b)
+    · cases h
+
+theorem chunks_correct {T : Type} {enc : T → Input} {chunks : T → List Input}
+    (semantics : ∀ x, (chunks x).flatten = enc x) :
+    fixed.Codec enc (writers (fun x => prepare (chunks x))) :=
+  serializes fun t _ h => (prepared h).trans (semantics t)
+end
+end wireint
+#print axioms HasteBootsExtractedBytes.bitvec_to_le_bytes
+#print axioms wireint.vec_writer_exact
+#print axioms wireint.vec_writer_records
+#print axioms wireint.u64_exact
+#print axioms wireint.usize_exact
+#print axioms wireint.u32_exact
+#print axioms wireint.u128_exact
+#print axioms wireint.slice_write
+#print axioms wireint.flushed
+#print axioms wireint.stack_bytes
+#print axioms wireint.heap_bytes
+#print axioms wireint.serializes
+#print axioms wireint.prepared
+#print axioms wireint.chunks_correct

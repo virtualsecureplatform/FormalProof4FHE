@@ -1,0 +1,44 @@
+namespace RustMachine
+open Aeneas Aeneas.Std Result
+open InputIndexedOracle (Input)
+open NativeTranscript (utf8)
+open HayateRustCalls RustKernels
+open stream (data)
+open HayatePayload (ordinal)
+noncomputable section
+variable {α : Type}
+set_option maxRecDepth 25000
+set_option maxHeartbeats 2400000
+def optionNatural (x : Option Usize) :=
+  match x with
+  | none => [0]
+  | some u => [1,u.val]
+
+def roleNumbers (r : profile.Role) :=
+  [r.num_vars.val,r.width.val,r.queries.val] ++ optionNatural r.left_vars ++
+    optionNatural r.block_width
+
+def backendNumber : profile.Backend → Nat
+  | .Brakedown => 0
+  | .Polyfrim => 1
+  | .FragmentedPipfri => 2
+  | .PolyfrimDictionary => 3
+  | .FragmentedPipfriVirtual => 4
+  | .Whir => 5
+
+def specBytes (q : profile.Specification) :=
+  ordinal (backendNumber q.backend) ++ (q.roles.val.map roleNumbers).flatMap HayateSetupBytes.params ++
+    ordinal q.blowup.val ++ HayateSetupBytes.params (optionNatural q.fragment_vars)
+
+/-- The descriptor stores basis coordinates as unsigned 128-bit integers. -/
+def wideOrdinal (n : Nat) : Input :=
+  if n < 2^64 then ordinal n else 254 :: TranscriptFrame.littleEndian 16 n
+
+def descriptorBytes (q : profile.ClassicalProfile) : Input :=
+  let products := q.basis_products.val.map UScalar.val
+  ordinal q.version.val ++ specBytes q.specification ++ HayateProfileBytes.text (utf8 q.prime) ++
+    ordinal q.extension_degree.val ++ (ordinal products.length ++ products.flatMap wideOrdinal) ++
+    HayateProfileBytes.text (data q.merkle_suite) ++ HayateProfileBytes.text (data q.transcript_suite) ++
+    (ordinal q.pow_bits.val ++ [⟨q.zk_blinding.toNat,by cases q.zk_blinding <;> decide⟩])
+end
+end RustMachine

@@ -85,10 +85,10 @@ example : SharedLookupTerminal.guard basis (padding := 0) (c := 0) (row := 0) rf
     active,ScalarSumcheckQuery.point,zero_check,wrong_helper_check]
 
 abbrev Shared := SharedLookupBatchSequence.Shared Unit (Fin 4) (Fin 2)
-def handler : QueryImpl Shared (StateM (List (Fin 4))) := fun query => match query with
+def handler : QueryImpl Shared (StateM (List (Fin 4))) := ⟨fun query => match query with
   | .inl _ => pure ⟨0,Nat.zero_lt_succ _⟩
   | .inr (.inl input) => do modify (· ++ [input]); pure (0 : Fin 2)
-  | .inr (.inr _) => pure ()
+  | .inr (.inr _) => pure ()⟩
 def hash (input : Fin 4) : OracleComp Shared (Fin 2) := liftM (Shared.query (.inr (.inl input)))
 def receiver : SharedLookupTerminal.Receiver F F ℕ Unit (Fin 4) (Fin 2) 1 3 2 0 where
   receive _ _ memory := do let _ ← hash 1; pure (values,memory+5)

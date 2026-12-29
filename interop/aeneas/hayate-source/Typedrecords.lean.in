@@ -1,0 +1,135 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Typed
+open HayateRustRepresentation (Carrier Encoder Encoding sequence)
+open HayateRustSource.Proofs
+open Aeneas.Std.alloc.vec (Vec)
+open stream (profileBytes)
+open WhirMultiProof (Raw)
+
+def types : Carrier where
+  gold := wiring.Goldilocks
+  extension := wide.Element
+  digest := Block
+  uint32 := U32
+  uint64 := U64
+  vec := Vec
+  array2 X := Array X 2#usize
+theorem digest_bytes {x y : Block} (h : profileBytes x = profileBytes y) : x = y := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  · intro i hi hi'
+    have lt : i < 64 := by rw [Array.length_eq] at hi; exact hi
+    have eq := congrFun h ⟨i,lt⟩
+    exact UScalar.eq_of_val_eq (congrArg Fin.val eq)
+
+theorem sextic_words {x y : wide.Element}
+    (h : wide.sextic x.value = wide.sextic y.value) : x = y := by
+  have eq : x.value = y.value := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · rw [Array.length_eq,Array.length_eq]
+    · intro i hi hi'
+      have lt : i < 6 := by rw [Array.length_eq] at hi; exact hi
+      have val := congrFun h ⟨i,lt⟩
+      exact UScalar.eq_of_val_eq (congrArg Fin.val val)
+  cases x; cases y; cases eq; rfl
+
+def fields : Encoding (Item α) types where
+  gold := ⟨fun (x : U64) => .word x.val,fun eq => UScalar.eq_of_val_eq (Value.word.inj eq)⟩
+  uint32 := ⟨fun (x : U32) => .word x.val,fun eq => UScalar.eq_of_val_eq (Value.word.inj eq)⟩
+  uint64 := ⟨fun (x : U64) => .word x.val,fun eq => UScalar.eq_of_val_eq (Value.word.inj eq)⟩
+  extension := ⟨fun (x : wide.Element) => RustRounds.scalar (wide.sextic x.value),
+    fun eq => sextic_words (RustPack.scalar_inj eq)⟩
+  digest := ⟨fun (x : Block) => dig (profileBytes x),fun eq => digest_bytes (digest_injective eq)⟩
+  vec := fun {X} => sequence (fun v : Vec X => v.val) (fun h => Subtype.ext h)
+  array2 := fun {X} => sequence (fun v : Array X 2#usize => v.val) (fun h => Subtype.ext h)
+  ciphertext := ⟨fun c => .atom (.gateOutput c),fun eq => Item.gateOutput.inj (Value.atom.inj eq)⟩
+/-- Actual release proof fields, with no invariant on the contents of
+any vector other than what is part of the Rust vector type itself. -/
+def Object : Surface → Type
+  | .direct16 => VirtualGkrProof types
+  | .batch16 => BatchedVirtualGkrProof types
+  | .nand17 => PrefixVirtualGkrProof types
+  | .wired17 => WiredPrefixVirtualGkrProof types
+
+def encoder : (s : Surface) → Encoder (Item α) (Object s)
+  | .direct16 => VirtualGkrProof.encode fields
+  | .batch16 => BatchedVirtualGkrProof.encode fields
+  | .nand17 => PrefixVirtualGkrProof.encode fields
+  | .wired17 => WiredPrefixVirtualGkrProof.encode fields
+
+def argument : (s : Surface) → Object s → Proof α s
+  | .direct16, p => (encoder .direct16).emit p
+  | .batch16, p => (encoder .batch16).emit p
+  | .nand17, p => (encoder .nand17).emit p
+  | .wired17, p =>
+    (p.gate_outputs.deref,(encoder .nand17).emit p.v17_proof)
+
+theorem projected (s : Surface) (obj : Object s) :
+    proofArg (α := α) s (argument s obj) = (encoder s).emit obj := by
+  cases s <;> rfl
+
+theorem same {s : Surface} {x y : Object s}
+    (h : argument (α := α) s x = argument s y) : x = y := by
+  have h' := congrArg (proofArg s) h
+  rw [projected,projected] at h'
+  exact (encoder s).unique h'
+end Typed
+
+#print axioms Typed.digest_bytes
+#print axioms Typed.sextic_words
+#print axioms Typed.projected
+#print axioms Typed.same
+end
+end RustMachine

@@ -1,0 +1,377 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open NativeTranscript (Transcript)
+open HayateRustDeferred (claimName layoutsName transformName evalsName childName childContext gammaName)
+open HayateRustFrames (Quoted values outer CleanLabel Suspended)
+open HayateCallList (Logged)
+open HayatePayload (fields)
+open HayateHistory (Page)
+open WhirMultiProof (Collision)
+open RustPack (tableValues layouts)
+open support (Registry)
+
+variable {cache : Cache} {app : Slice U8} {init : S} {u : State S}
+    {prior : Transcript} {ps proof : V α} {ver : HayateLocations.Version} {k : Nat}
+
+def claimIndex (x : State S) :=
+  (values claimName (outer x.live.view)).length
+
+theorem Steps.prefix_log (h : Steps p w x y) (log : Logged w cache y.inputs) :
+    Logged w cache x.inputs := by
+  obtain ⟨_,_,_,stop,_⟩ := h.segment
+  rw [stop] at log
+  exact log.prior
+
+theorem Steps.valid (h : Steps p w first x) (start : Start w app id init first)
+    (free : ¬ Collision cache) (log : Logged w cache x.inputs) :
+    HayateFlowState.Valid cache (HayateCallList.effective x.inputs) x.live.view :=
+  HayateLedger.valid (Execution.walk (h.returned start.returned) start.main) free log
+
+abbrev quoted (w : World) (prior : Transcript) (x : State S) :=
+  Quoted w prior (utf8 childName) (utf8 childContext) x.live.view.current
+
+def Suspension (w : World) (cache : Cache) (prior : Transcript) :=
+  ∃ events, Suspended w cache prior (utf8 childName) (utf8 childContext) events
+
+theorem child_open (link : Link p w childFork x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    let s := x.live.view.current
+    x.live.view.parent = none ∧ Suspension w cache s ∧ quoted w s y ∧
+      ∀ name, CleanLabel name → values name y.live.view.current = [] := by
+  have valid := before.valid start free (link.1.prefix_log log)
+  obtain ⟨_,_,xs,tr,eq⟩ := link
+  obtain ⟨t,ys,zs,event,rest,split⟩ := tr.first
+  cases event with
+  | fork _ _ fit len root _ =>
+    refine ⟨root,?_,?_⟩
+    · apply HayateRustFrames.suspension valid root fit len
+      apply log _ _ (HayateDomains.seed valid.input fit len)
+      rw [eq,split]
+      simp
+    have pass : ∀ t ∈ Token.snapshot true :: extension ++
+        [.field HayateFlow.identity 0 []], HayateRustFrames.SmallMessages t := by
+      intro t ht
+      simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+        or_false] at ht
+      rcases ht with rfl|rfl|rfl|rfl
+      · trivial
+      · exact fun _ h => h.2.2.2.2.1
+      · exact fun _ h => h.2.2.2.2.2
+      · trivial
+    obtain ⟨header,empty⟩ := HayateRustFrames.initialized fit len w x.live.view.current
+    obtain ⟨q,messages⟩ := HayateRustFrames.untouched rest pass header
+    exact ⟨q,fun name clean => (messages _ clean).trans (empty _ clean)⟩
+theorem initial_msg {tag : String}
+    (ok : tag = claimName ∨ tag = layoutsName ∨ tag = transformName ∨ tag = evalsName)
+    (h : Post (fx (ordinaryWire (deferredWire codec)) id p w) tag v x y) :
+    ∃ msg, deferredWire codec (utf8 tag) v msg ∧ Posted p w x y (utf8 tag) msg := by
+  obtain ⟨msg,enc,post⟩ := posted h
+  have away : utf8 tag ≠ utf8 rootTag ∧ utf8 tag ≠ utf8 evalTag ∧ utf8 tag ≠ utf8 polyTag ∧
+      utf8 tag ≠ utf8 (instanceTag true) ∧ utf8 tag ≠ utf8 (instanceTag false) ∧
+      ¬ (utf8 tag = utf8 firstDeep ∨ utf8 tag = utf8 secondDeep) := by
+    rcases ok with rfl|rfl|rfl|rfl <;> decide +kernel
+  obtain ⟨a,b,c,d,e,f⟩ := away
+  simp only [ordinaryWire,whirWire,initialWire,ite_eq_right a,ite_eq_right b,
+    ite_eq_right c,ite_eq_right d,ite_eq_right e,ite_eq_right f] at enc
+  exact ⟨msg,enc,post⟩
+
+theorem posted_claim (h : Post (fx (ordinaryWire (deferredWire codec)) id p w)
+    claimName v x y) :
+    Posted p w x y (utf8 claimName) (deferredValue v) ∧ ∃ ctx, v.get 0 = dig ctx := by
+  obtain ⟨msg,rule,post⟩ := initial_msg (.inl rfl) h
+  rw [deferredWire,ite_eq_left rfl] at rule
+  rw [rule.1] at post
+  exact ⟨post,rule.2⟩
+
+theorem posted_layout (h : Post (fx (ordinaryWire (deferredWire codec)) id p w)
+    layoutsName v x y) :
+    Posted p w x y (utf8 layoutsName) (listValue rowMapValue v) := by
+  obtain ⟨msg,rule,post⟩ := initial_msg (.inr (.inl rfl)) h
+  rw [deferredWire,ite_eq_right (by decide +kernel : utf8 layoutsName ≠ utf8 claimName),
+    ite_eq_left rfl] at rule
+  rwa [rule] at post
+
+theorem posted_transform (h : Post (fx (ordinaryWire (deferredWire codec)) id p w)
+    transformName v x y) :
+    Posted p w x y (utf8 transformName) (listValue optionValue v) := by
+  obtain ⟨msg,rule,post⟩ := initial_msg (.inr (.inr (.inl rfl))) h
+  rw [deferredWire,ite_eq_right (by decide +kernel : utf8 transformName ≠ utf8 claimName),
+    ite_eq_right (by decide +kernel : utf8 transformName ≠ utf8 layoutsName),ite_eq_left rfl] at rule
+  rwa [rule] at post
+
+theorem posted_values (h : Post (fx (ordinaryWire (deferredWire codec)) id p w)
+    evalsName v x y) :
+    Posted p w x y (utf8 evalsName) (physicalValue v) := by
+  obtain ⟨msg,rule,post⟩ := initial_msg (.inr (.inr (.inr rfl))) h
+  rw [deferredWire,ite_eq_right (by decide +kernel : utf8 evalsName ≠ utf8 claimName),
+    ite_eq_right (by decide +kernel : utf8 evalsName ≠ utf8 layoutsName),
+    ite_eq_right (by decide +kernel : utf8 evalsName ≠ utf8 transformName),ite_eq_left rfl] at rule
+  rwa [rule] at post
+
+def Announced (w : World) (cache : Cache) (prior : Transcript) (v : V α)
+    (x y : State S) :=
+  Suspension w cache prior ∧ quoted w prior y ∧
+    (∀ name, CleanLabel name → values name y.live.view.current = []) ∧
+    (∃ ctx, v.get 0 = dig ctx) ∧
+    (values claimName prior)[claimIndex x]? = some (deferredValue v)
+
+theorem Fork.announced (fork : Fork (ordinaryWire (deferredWire codec)) id p w v x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    ∃ parent, Announced w cache parent v x y := by
+  obtain ⟨m,n,u,t,pre,post,mid,link,tail⟩ := fork
+  obtain ⟨published,digest⟩ := posted_claim post
+  have left := before.trans pre.progress
+  have through := left.trans (published.progress.trans mid.progress)
+  obtain ⟨top,susp,q,empty⟩ := child_open link start through free (tail.progress.prefix_log log)
+  have ok : HayateParent.decoded m.live.view.current.input := by
+    obtain ⟨_,_,d⟩ := start.framed left
+    exact (HayateParent.decoded.of d).1
+  refine ⟨_,susp,?_,?_,digest,?_⟩
+  · unfold quoted
+    rw [tail.cursor]
+    exact q
+  · rw [tail.cursor]
+    exact empty
+  · rw [mid.cursor,published.cursor] at top ⊢
+    change m.live.view.parent = none at top
+    unfold claimIndex
+    rw [← pre.unchanged,outer,top]
+    change (values _ (NativeTranscript.appendBytes _ _ _))[(values _ m.live.view.current).length]? = _
+    rw [HayateRustFrames.values_append ok published.size published.bound,ite_eq_left rfl,
+      List.getElem?_append_right (by rfl),Nat.sub_self]
+    rfl
+def includeMsg (yes : Bool) (payload : Input) : List Input := if yes then [payload] else []
+
+theorem recorded_post {flag : Bool}
+    (h : if flag then Posted p w x y addr out else x = y)
+    (q : quoted w prior x) :
+    quoted w prior y ∧ ∀ tag, values tag y.live.view.current = values tag x.live.view.current ++
+      (if addr = utf8 tag then includeMsg flag out else []) := by
+  cases flag
+  · have eq : x = y := h
+    subst y
+    simp [includeMsg,q]
+  · simp only [ite_true] at h
+    unfold quoted at *
+    rw [h.cursor]
+    refine ⟨q.append h.size h.bound,?_⟩
+    exact HayateRustFrames.values_append q.decoded_input h.size h.bound
+
+theorem Notices.recorded {reg : Registry}
+    (h : Notices (ordinaryWire (deferredWire codec)) id p w b reg c x y)
+    (q : quoted w prior x)
+    (empty : ∀ tag, CleanLabel tag → values tag x.live.view.current = []) :
+    quoted w prior y ∧
+    (∀ t : HayateRustVisibility.Tag, values t.label y.live.view.current = []) ∧
+    values layoutsName y.live.view.current = includeMsg b (listValue rowMapValue (c.arg 3)) ∧
+    values transformName y.live.view.current =
+      includeMsg (hasTransform reg) (listValue optionValue (blockList (α := α) reg)) ∧
+    values evalsName y.live.view.current = includeMsg b (physicalValue (c.arg 4)) := by
+  obtain ⟨m,n,o,head,same,middle,tail⟩ := h
+  have left : if b then Posted p w x m (utf8 layoutsName) (listValue rowMapValue (c.arg 3))
+      else x = m := by cases b;exact head;exact posted_layout head
+  have mid : if hasTransform reg then Posted p w n o (utf8 transformName)
+      (listValue optionValue (blockList (α := α) reg)) else n = o := by
+    by_cases tag : hasTransform reg = true
+    · rw [ite_eq_left tag] at middle ⊢
+      exact posted_transform middle
+    rw [ite_eq_right tag] at middle ⊢
+    exact middle
+  have right : if b then Posted p w o y (utf8 evalsName) (physicalValue (c.arg 4))
+      else o = y := by cases b;exact tail;exact posted_values tail
+  obtain ⟨q₁,a⟩ := recorded_post left q
+  have q₂ : quoted w prior n := by unfold quoted; rw [same.cursor]; exact q₁
+  obtain ⟨q₃,d⟩ := recorded_post mid q₂
+  obtain ⟨q₄,f⟩ := recorded_post right q₃
+  refine ⟨q₄,?_,?_⟩
+  · intro t
+    obtain ⟨l,u,g⟩ := t.fresh
+    rw [f,d,same.cursor,a,empty _ t.clean,ite_eq_right (Ne.symm l),ite_eq_right (Ne.symm u),
+      ite_eq_right (Ne.symm g)]
+    rfl
+  refine ⟨?_,?_,?_⟩ <;>
+    rw [f,d,same.cursor,a,empty _ (by unfold CleanLabel;decide +kernel)] <;>
+    simp only [ite_true,List.nil_append,List.append_nil,
+      ite_eq_right (by decide +kernel : utf8 layoutsName ≠ utf8 transformName),
+      ite_eq_right (by decide +kernel : utf8 layoutsName ≠ utf8 evalsName),
+      ite_eq_right (by decide +kernel : utf8 transformName ≠ utf8 layoutsName),
+      ite_eq_right (by decide +kernel : utf8 transformName ≠ utf8 evalsName),
+      ite_eq_right (by decide +kernel : utf8 evalsName ≠ utf8 layoutsName),
+      ite_eq_right (by decide +kernel : utf8 evalsName ≠ utf8 transformName)]
+open support (Data nttList valuesList rowList registered)
+open HayateDeferredLayout (readSource)
+open HayatePayload (parent child atSlot)
+open HayateStageView (Ordered projected)
+open HayateDeferredStages (stages)
+
+theorem transforms_read (z : Page) (reg : Registry)
+    (entry : fields transformName (HayatePayload.child z) =
+      includeMsg (hasTransform reg) (listValue optionValue (blockList (α := α) reg))) :
+    HayateDeferredBytes.virtual z = some (nttList reg) := by
+  apply (HayateDeferredBytes.transforms _ _).mpr
+  rw [← show transformName = "WHIR deferred stage virtual NTT v1" from rfl,entry]
+  by_cases h : hasTransform reg = true
+  · rw [transform_values (α := α) _ h,includeMsg,ite_eq_left h]
+    rfl
+  unfold hasTransform at h ⊢
+  rw [includeMsg,ite_eq_right h,nttList,ite_eq_right h]
+  rfl
+
+variable {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+    {l : Local (Item α)} {q : BoundRoots b a l cache rs is ns ctx cs} {tops : support.Receipts}
+    {data : Data} {d : C α}
+
+theorem Admission.read (h : Admission b d r q data tops)
+    (params : PackedParameters b (d.arg 0)) (gamma : HayateRustDeferred.Gamma b d c r)
+    (z : Page) (ct : Digest) (digest : r 24 = dig ct)
+    (post : (fields claimName (HayatePayload.parent z))[if b then 0 else 1]? =
+      some (deferredValue (announced r)))
+    (slot : fields layoutsName (HayatePayload.child z) = includeMsg b (listValue rowMapValue (c.arg 3)))
+    (ntt : HayateDeferredBytes.virtual z = some (nttList data.reg))
+    (cells : fields evalsName (HayatePayload.child z) = includeMsg b (physicalValue (c.arg 4))) :
+    readSource (tablePlan q) ct b z = some (support.registered data (tablePlan q) b tops) := by
+  have msg := (HayateDeferredBytes.parent_claims (tablePlan q) ct (if b then 0 else 1)
+    z (support.registered data (tablePlan q) b tops).claim).mpr
+    (post.trans (congrArg some (h.claim params ct digest)))
+  cases b
+  · have eq := h.plain_cells
+    simp only [support.registered,Data.source,Bool.false_eq_true,ite_false,eq]
+    exact (HayateDeferredLayout.key _ _ _ _ _).mpr ⟨msg,ntt⟩
+  obtain ⟨_,le,ce⟩ := gamma.more rfl
+  have aligned : data.layouts.val.length = (tablePlan q).count :=
+    (show _ ∧ _ from h.aligned).1
+  rw [le,h.args.columns rfl,slot_values _ _ aligned] at slot
+  rw [ce,show r 7 = tableValues data.cells from h.args.cells,physical_values] at cells
+  refine (HayateDeferredLayout.main _ _ _ _ _ _ _).mpr ⟨msg,ntt,
+    (HayateDeferredBytes.layouts _ _ _).mpr ?_,(HayateDeferredBytes.physical _ _).mpr ?_⟩
+  · change (fields layoutsName (HayatePayload.child z))[0]? = _
+    rw [slot]
+    rfl
+  · change (fields evalsName (HayatePayload.child z))[0]? = _
+    rw [cells]
+    rfl
+open HayateDeferredParser (readEntry dimension)
+open HayateStageView (equal)
+
+theorem SequenceBound.parsed {receipt : Admission b d r q data tops}
+    (info : SequenceBound ver k receipt) (pos : 0 < k)
+    {z : Page} {ct : Digest}
+    (read : readSource (tablePlan q) ct b z = some (support.registered data (tablePlan q) b tops)) :
+    let e := (stages _ receipt.checked).entry (dimension b)
+    Ordered (tablePlan q) ct b z (support.requested b ver k (equal (tablePlan q))) ∧
+    readEntry (tablePlan q) ct b k z = some e ∧
+    (if b then HayateStageLimits.Main (tablePlan q) ver k e.1 z
+      else HayateStageLimits.Key (tablePlan q) ver k e.1 z) := by
+  have order : Ordered (tablePlan q) ct b z (support.requested b ver k (equal (tablePlan q))) := by
+    intro u sent
+    cases Option.some.inj (sent.symm.trans read)
+    exact (HayateStageView.projected _ receipt.checked).symm.trans info.schedule
+  refine ⟨order,?_⟩
+  cases b
+  · have msg := HayateStageLimits.key_decoded (v := ver) info.geometry order read receipt.checked
+    exact ⟨msg,HayateStageLimits.key (v := ver) info.geometry order msg⟩
+  have msg := HayateStageLimits.main_decoded (v := ver) info.geometry order read receipt.checked
+  exact ⟨msg,HayateStageLimits.main (v := ver) info.geometry pos order msg⟩
+
+variable (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+
+def Region.Stated (h : Region (deferredWire codec) id p w first last cache prof b ver k ps proof)
+    (z : Page) (ct : Digest) :=
+  let plan := tablePlan h.bound
+  let e := (stages _ h.receipt.checked).entry (dimension b)
+  h.r 24 = dig ct ∧
+  (HayateHistory.read (sexticInput h.v (utf8 gammaName))).read cache = some z ∧
+  readSource plan ct b z = some (support.registered h.work.data plan b h.tops) ∧
+  Ordered plan ct b z (support.requested b ver k (equal plan)) ∧
+  readEntry plan ct b k z = some e ∧
+  (if b then HayateStageLimits.Main plan ver k e.1 z
+    else HayateStageLimits.Key plan ver k e.1 z)
+
+theorem Region.stated (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache) (params : PackedParameters b ps) (pos : 0 < k)
+    (offset : claimIndex h.start = if b then 0 else 1) :
+    ∃ page ct, h.Stated page ct := by
+  have after := h.work.progress.trans (h.opened.trans (h.linked.progress.trans h.after))
+  have log₀ := (h.notices.unread.1.trans (h.read.progress.trans after)).prefix_log log
+  obtain ⟨parent,⟨_,suspension⟩,hdr,empty,⟨ct,eq⟩,atClaim⟩ :=
+    h.sent.announced start h.before free log₀
+  obtain ⟨quoted,_,slot,ntt,rows⟩ := h.notices.recorded hdr empty
+  obtain ⟨z,page,before,after⟩ := suspension.page free quoted h.read.fit 6
+  rw [offset] at atClaim
+  have digest : h.r 24 = dig ct := eq
+  have prod : PackedParameters b (h.d.arg 0) := h.params.symm ▸ params
+  have sent := h.receipt.read prod h.gamma z ct digest (by rw [before];exact atClaim)
+    ((after _ (by unfold CleanLabel;decide +kernel)).trans slot)
+    (transforms_read (α := α) z h.work.weights.reg
+      ((after _ (by unfold CleanLabel;decide +kernel)).trans ntt))
+    ((after _ (by unfold CleanLabel;decide +kernel)).trans rows)
+  exact ⟨z,ct,digest,page,sent,h.ordered.parsed pos sent⟩
+
+#print axioms Steps.prefix_log
+#print axioms Steps.valid
+#print axioms child_open
+#print axioms initial_msg
+#print axioms posted_claim
+#print axioms posted_layout
+#print axioms posted_transform
+#print axioms posted_values
+#print axioms Fork.announced
+#print axioms recorded_post
+#print axioms Notices.recorded
+#print axioms transforms_read
+#print axioms Admission.read
+#print axioms SequenceBound.parsed
+#print axioms Region.stated
+end
+end RustMachine

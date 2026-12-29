@@ -1,0 +1,188 @@
+namespace ranking
+
+open WhirRankedQueries (Entry State push record scan Correct)
+open alloc.vec (Vec)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1600000
+set_option maxRecDepth 24576
+
+abbrev Words := Vec Usize
+def values (v : Words) := v.val.map UScalar.val
+
+structure Matches (u r : Words) (n : Nat) (s : State) : Prop where
+  unique : values u = s.unique
+  length : r.val.length = n
+  at_draw : ∀ i, i < n → (values r)[i]? = some (s.rank i)
+
+variable {K U : Type} {key : K → Entry} {f : core.ops.function.Fn U K (Usize × Usize)}
+    {ks : Slice K} {g : U} {i j : Usize} {u r v t : Words}
+
+def Unpacks (f : core.ops.function.Fn U K (Usize × Usize)) (g : U) (key : K → Entry) :=
+  ∀ x a b, f.call g x = ok (a,b) → key x = (a.val,b.val)
+
+theorem update {x : Usize} {back : Usize → Words}
+    (h : alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Usize) r i =
+      ok (x,back)) (a : Usize) :
+    (back a).val = r.val.set i.val a := by
+  change (alloc.vec.Vec.deref r).index_mut_usize i = ok (x,back) at h
+  unfold Slice.index_mut_usize at h
+  obtain ⟨y,_,h⟩ := advance h
+  cases h
+  rfl
+
+theorem unique {b : Usize}
+    (h : (if u.len = 0#usize then u.push b else do
+      let z ← u.len - 1#usize
+      let x ← alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Usize) u z
+      if x != b then u.push b else ok u) = ok v) :
+    values v = push (values u) b.val := by
+  split at h
+  next eq =>
+    have nil : u.val = [] := List.eq_nil_of_length_eq_zero (congrArg UScalar.val eq)
+    simp [values,pushed h,nil,push]
+  next =>
+    obtain ⟨z,hz,h⟩ := advance h
+    obtain ⟨x,hx,h⟩ := advance h
+    have last : (values u).getLast? = some x.val := by
+      have len : u.val.length = z.val+1 := subbed hz
+      rw [values,List.getLast?_map,List.getLast?_eq_getElem?,len,Nat.add_sub_cancel,atVec hx]
+      rfl
+    rw [push,last]
+    split at h
+    next ne =>
+      have hn : x.val ≠ b.val := fun e => (bne_iff_ne.mp ne) (UScalar.eq_of_val_eq e)
+      simp [hn,values,pushed h]
+    next same =>
+      have hx : x = b := by simpa only [bne_iff_ne,not_not] using same
+      cases h
+      simp [hx]
+
+theorem step (unpack : Unpacks f g key)
+    {s : State} (inv : Matches u r ks.val.length s)
+    {res : ControlFlow (Words × Words × Usize) (Words × Words)}
+    (pass : scan_queries_loop.body f ks g u r i = ok res) :
+    (ks.val.length ≤ i.val ∧ res = done (u,r)) ∨
+    ∃ x v t j, ks.val[i.val]? = some x ∧ res = cont (v,t,j) ∧ j.val = i.val+1 ∧
+      Matches v t ks.val.length (record s (key x)) := by
+  simp only [scan_queries_loop.body] at pass
+  split at pass
+  case isFalse =>
+    rename_i ge
+    exact .inl ⟨le_of_not_gt ge,(Result.ok.inj pass).symm⟩
+  next =>
+    obtain ⟨x,hx,pass⟩ := advance pass
+    obtain ⟨⟨b,d⟩,un,pass⟩ := advance pass
+    simp only [merge,← bind_assoc] at pass
+    obtain ⟨u',hu,pass⟩ := advance pass
+    obtain ⟨rank,hr,pass⟩ := advance pass
+    obtain ⟨⟨_,back⟩,hb,pass⟩ := advance pass
+    obtain ⟨j,hj,pass⟩ := advance pass
+    refine .inr ⟨x,u',back rank,j,indexed hx,(Result.ok.inj pass).symm,increment hj,?_⟩
+    rw [unpack _ _ _ un]
+    simp only [bind_assoc] at hu
+    have eu : values u' = push s.unique b.val := (unique hu).trans (by rw [inv.unique])
+    have size : u'.val.length = rank.val + 1 := subbed hr
+    have el : (push s.unique b.val).length = rank.val+1 := by
+      rw [← eu,values,List.length_map,size]
+    refine ⟨eu,by rw [update hb,List.length_set,inv.length],?_⟩
+    intro l hl
+    change (values (back rank))[l]? = some (if l = d.val then
+      (push s.unique b.val).length - 1 else s.rank l)
+    rw [values,update hb,List.map_set,List.getElem?_set,List.length_map,inv.length,el,Nat.add_sub_cancel]
+    by_cases eq : d.val = l
+    · simp [eq,hl]
+    · simp only [eq,Ne.symm eq,↓reduceIte]
+      exact inv.at_draw l hl
+
+theorem scanned (unpack : Unpacks f g key)
+    (inv : Matches u r ks.val.length (scan ((ks.val.take i.val).map key)))
+    (pass : scan_queries_loop f ks g u r i = ok (v,t)) :
+    Matches v t ks.val.length (scan (ks.val.map key)) := by
+  induction n : ks.val.length - i.val using Nat.strong_induction_on generalizing u r i with
+  | ind n ih =>
+    rw [scan_queries_loop,loop.eq_1] at pass
+    dsimp only at pass
+    cases h : scan_queries_loop.body f ks g u r i with
+    | fail | div => rw [h] at pass; contradiction
+    | ok res =>
+      rw [h] at pass
+      rcases step unpack inv h with ⟨done,rfl⟩|⟨x,v',t',j,hx,rfl,hj,next⟩
+      · cases pass
+        rwa [List.take_of_length_le done] at inv
+      · obtain ⟨lt,rfl⟩ := List.getElem?_eq_some_iff.mp hx
+        apply ih (ks.val.length - j.val) (by omega) (i := j) _ pass rfl
+        rw [hj,List.take_succ_eq_append_getElem lt,List.map_append,List.map_singleton]
+        simpa only [scan,List.foldl_append,List.foldl_cons,List.foldl_nil] using next
+
+theorem source (unpack : Unpacks f g key)
+    (pass : scan_queries f ks g = ok (v,t)) :
+    Matches v t ks.val.length (scan (ks.val.map key)) := by
+  unfold scan_queries at pass
+  obtain ⟨r,hr,pass⟩ := advance pass
+  obtain ⟨a,ha,init,hlen⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneUsize 0#usize ks.len rfl)
+  rw [hr] at ha
+  cases ha
+  refine scanned unpack ⟨rfl,hlen,?_⟩ pass
+  intro i hi
+  change (values r)[i]? = some 0
+  simp [values,init,hi]
+
+/-- Both sort branches have the same scan. Sorting library calls are
+specified by their permutation and order, including ties. -/
+def Ordered (xs : List Nat) (es : List Entry) :=
+  (es.Perm xs.zipIdx ∧ es.Pairwise (fun a b => a.1 ≤ b.1)) ∨
+  ∃ keys : List Nat, xs.length ≤ 256 ∧ (∀ x ∈ xs, x < 2^24) ∧
+    keys.Perm (xs.zipIdx.map WhirRankedQueries.pack) ∧ keys.Pairwise (· ≤ ·) ∧
+    es = keys.map WhirRankedQueries.unpack
+
+def Run (xs : List Nat) (u r : Words) :=
+  ∃ (K U : Type) (f : core.ops.function.Fn U K (Usize × Usize)) (g : U) (ks : Slice K)
+      (key : K → Entry),
+    Ordered xs (ks.val.map key) ∧ Unpacks f g key ∧ scan_queries f ks g = ok (u,r)
+
+structure Ranked (xs unique ranks : List Nat) : Prop where
+  sorted : unique = xs.mergeSort.dedup
+  count : ranks.length = xs.length
+  drawn : ∀ i : Fin xs.length, ∃ k, ranks[i.val]? = some k ∧ unique[k]? = some xs[i]
+
+theorem ordered {xs : List Nat} {es : List Entry} (sort : Ordered xs es) :
+    es.length = xs.length ∧ Correct xs (scan es) := by
+  rcases sort with ⟨perm,ord⟩|⟨keys,small,width,perm,ord,rfl⟩
+  · exact ⟨by simpa using perm.length_eq,WhirRankedQueries.sorted xs es perm ord⟩
+  · exact ⟨by simpa using perm.length_eq,
+      (WhirRankedQueries.packed xs keys small width perm ord).2⟩
+
+theorem ranked {xs : List Nat} (run : Run xs u r) : Ranked xs (values u) (values r) := by
+  obtain ⟨_,_,_,_,ks,key,h,k,pass⟩ := run
+  have inv := source k pass
+  obtain ⟨len,ok⟩ := ordered h
+  rw [List.length_map] at len
+  refine ⟨inv.unique.trans ok.1,by rw [values,List.length_map,inv.length,len],?_⟩
+  intro i
+  refine ⟨_,inv.at_draw _ (len.symm ▸ i.isLt),?_⟩
+  rw [inv.unique]
+  exact ok.2 i
+
+theorem Ranked.gather {xs u r : List Nat} (ok : Ranked xs u r)
+    {A : Type} (fold : Nat → A) :
+    r.map (fun j => (u.map fold)[j]?) = xs.map (fun i => some (fold i)) := by
+  apply List.ext_getElem (by simp [ok.count])
+  intro i hi hx
+  rw [List.length_map] at hx
+  obtain ⟨k,eq,hit⟩ := ok.drawn ⟨i,hx⟩
+  obtain ⟨_,rfl⟩ := List.getElem?_eq_some_iff.mp eq
+  rw [List.getElem_map,List.getElem?_map,hit,List.getElem_map]
+  rfl
+
+end
+end ranking
+#print axioms ranking.update
+#print axioms ranking.unique
+#print axioms ranking.step
+#print axioms ranking.scanned
+#print axioms ranking.source
+#print axioms ranking.ordered
+#print axioms ranking.ranked
+#print axioms ranking.Ranked.gather

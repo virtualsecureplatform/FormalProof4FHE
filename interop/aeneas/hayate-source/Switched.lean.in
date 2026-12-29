@@ -1,0 +1,172 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks Config Plan)
+open wiring.Concrete (raw cipher operands)
+open WhirMultiProof (Raw baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSchedule (branch)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateLocations (coordinate)
+open HayateGate (Round)
+variable {a₀ a₁ a₂ result₀ : U128} {u v₀ : Goldilocks} {j : Usize}
+  {n₀ : Usize} {vs : Vec Goldilocks} {lut : Slice Goldilocks} {plan : Plan}
+theorem rounded_word (val : a₀.val < a₁.val)
+    (modulus : a₁.val = 18446744069414584321) (target : a₂.val = 2048)
+    (step : wiring.round_modulus_u128 a₀ a₁ a₂ = ok result₀) :
+    result₀.val = NativePublic.roundModulus a₁.val a₂.val a₀.val := by
+  have bound : a₀.val*a₂.val + a₁.val/2 ≤ UScalar.max .U128 := by
+    rw [target,UScalar.max_UScalarTy_U128_eq,U128.max_eq]
+    omega
+  obtain ⟨v,ev,pv⟩ := WP.spec_imp_exists (UScalar.mul_spec (x := a₀) (y := a₂) (by omega))
+  have mul : U128.checked_mul a₀ a₂ = some v := by
+    unfold U128.checked_mul core.num.checked_mul_UScalar
+    change Option.ofResult (a₀ * a₂) = _
+    rw [ev];rfl
+  obtain ⟨h,eh,ph⟩ := UScalar.div_spec a₁ (y := 2#u128) (by decide)
+  obtain ⟨z,ez,pz⟩ := WP.spec_imp_exists (UScalar.add_spec (x := v) (y := h)
+    (by rw [ph,pv];exact bound))
+  have add : U128.checked_add v h = some z := by
+    unfold U128.checked_add core.num.checked_add_UScalar
+    rw [ez];rfl
+  obtain ⟨q,eq,pq⟩ := UScalar.div_spec z (y := a₁) (by omega)
+  obtain ⟨r,er,pr⟩ := WP.spec_imp_exists (UScalar.rem_spec q (y := a₂) (by omega))
+  unfold wiring.round_modulus_u128 at step
+  obtain ⟨_,_,step⟩ := advance step
+  obtain ⟨_,_,step⟩ := advance step
+  obtain ⟨_,_,step⟩ := advance step
+  simp only [mul,add,lift,bind_tc_ok,eh,eq,er,Result.ok.injEq] at step
+  subst result₀
+  rw [pr,pq,pz,pv,ph];rfl
+theorem switched_word (dim : n₀.val = 2048)
+    (pass : wiring.switch_public_scalar u n₀ = ok (Ok j)) :
+    j.val = NativePublic.switchScalar 2048 (baseValue (raw u)) := by
+  unfold wiring.switch_public_scalar at pass
+  simp only [lift,bind_tc_ok] at pass
+  obtain ⟨x,ex,pass⟩ := advance pass
+  split at pass
+  · cases Result.ok.inj pass
+  split at pass
+  · cases Result.ok.inj pass
+  split at pass
+  · cases Result.ok.inj pass
+  next low =>
+    obtain ⟨v,ev,pass⟩ := advance pass
+    obtain rfl := core.result.Result.Ok.inj (Result.ok.inj pass)
+    let p := UScalar.cast .U128 wiring.Goldilocks.Insts.WiringPrimeFieldU64.MODULUS_VALUE
+    have modP : p.val = 18446744069414584321 := by
+      unfold p
+      rw [UScalar.cast_val_mod_pow_greater_numBits_eq _ _ (by decide)]
+      unfold wiring.Goldilocks.Insts.WiringPrimeFieldU64.MODULUS_VALUE wiring.modulus.goldilocks.P
+      rfl
+    have size : (UScalar.cast .U128 n₀).val = 2048 := by
+      rw [UScalar.cast_val_mod_pow_of_inBounds_eq _ _ (by rw [dim];decide),dim]
+    have lt : (UScalar.cast .U128 x).val < p.val := Nat.lt_of_not_ge low
+    have rounded := rounded_word lt modP size ev
+    have input : (UScalar.cast .U128 x).val = (baseValue (raw u)).val := by
+      rw [UScalar.cast_val_mod_pow_greater_numBits_eq _ _ (by decide)] at lt ⊢
+      rw [wiring.Concrete.reduced _ _ ex,HayateStatementWords.residue]
+      rw [modP] at lt
+      exact (Nat.mod_eq_of_lt (show (raw x).val < HayateRadix.p from lt)).symm
+    have limit : v.val < 2048 := by rw [rounded,size];exact Nat.mod_lt _ (by decide)
+    have fit : 2048 ≤ 2^UScalarTy.Usize.numBits := by
+      rw [UScalarTy.Usize_numBits_eq]
+      rcases System.Platform.numBits_eq with e | e <;> rw [e] <;> decide
+    rw [UScalar.cast_val_mod_pow_of_inBounds_eq _ _ (lt_of_lt_of_le limit fit),
+      rounded,size,input,modP]
+    rfl
+open HayateExtract
+open wiring.Concrete (Built build_loop)
+open Aeneas.Std.core.result.Result (Err)
+theorem capacity_step {k l : Usize}
+    (lt : k < 728#usize) (eq : k.val * (2#usize).val = l.val) :
+    wiring.padded_rows_loop 728#usize k = wiring.padded_rows_loop 728#usize l := by
+  obtain ⟨v,ev,pv⟩ := WP.spec_imp_exists (UScalar.mul_spec (x:= k) (y:=2#usize)
+    (by
+        rw [eq,UScalar.max];have := l.hmax;omega))
+  have hv : v = l := UScalar.eq_of_val_eq (pv.trans eq)
+  have body : wiring.padded_rows_loop.body 728#usize k = ok (cont l) := by
+    unfold wiring.padded_rows_loop.body
+    rw [ite_eq_left lt]
+    unfold Usize.checked_mul core.num.checked_mul_UScalar
+    change UScalar.mul _ _ = _ at ev
+    rw [ev,hv]
+    rfl
+  unfold wiring.padded_rows_loop
+  rw [loop.eq_1, body]
+
+theorem capacity (n : Usize) (len : n.val = 728) :
+    wiring.padded_rows n = ok (some 1024#usize) := by
+  have hn : n = 728#usize := UScalar.eq_of_val_eq len
+  rw [hn]
+  unfold wiring.padded_rows
+  rw [capacity_step (l := 2#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 4#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 8#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 16#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 32#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 64#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 128#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 256#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 512#usize) (by decide) (by rfl)]
+  rw [capacity_step (l := 1024#usize) (by decide) (by rfl)]
+  unfold wiring.padded_rows_loop
+  rw [loop.eq_1]
+  have done : wiring.padded_rows_loop.body 728#usize 1024#usize =
+      ok (.done (some 1024#usize)) := by rfl
+  rw [done]
+
+#print axioms rounded_word
+#print axioms switched_word
+#print axioms capacity_step
+#print axioms capacity
+end
+end RustMachine

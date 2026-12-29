@@ -3,11 +3,11 @@ public import FormalProof4FHE.HasteBoots.Protocol15BatchSecurity
 
 @[expose] public section
 
-/-! Machine-checked classical & post-quantum QROM security for **HasteBoots Protocol 16 (`--v16`)**:
+/-! Classical security experiments and conditional QROM bounds for **HasteBoots Protocol 16 (`--v16`)**:
 1. **Virtual-CMux & Virtual-Input Witness Table Elimination**:
    Eliminates the 5 algebraically redundant Role-0 witness tables (`ac[1..4], in[0..2]`, cutting
    committed Role-0 witness tables from `25 -> 20` per gate and `lift_vars = 3` physical rows from
-   `93 -> 69` per gate), drops Role-2's redundant `input` table (`27 -> 26` tables/gate), and
+   `90 -> 66` per gate), drops Role-2's redundant `input` table (`27 -> 26` tables/gate), and
    eliminates BOTH Role-0 and Role-2 `packed_linear` subproofs with zero soundness loss.
 2. **Width-1 (`k_0 = 0`, `block_size = 1`) LiftWHIR & Plain WHIR Direct Leaf Openings**:
    Formalizes `[0, 4, 4, 4]` (`domainShifts = [0, 2, 2, 2]`) Role-0 LiftWHIR and `[0, 3, 2]`
@@ -20,16 +20,14 @@ public import FormalProof4FHE.HasteBoots.Protocol15BatchSecurity
    unbounded-budget 128-bit `SecurityExperiment.ExpectedWorkSecurity` for evaluation & extraction.
 4. **Post-Quantum QROM 128-Bit Security (`GoldilocksExtension6`, `SHAKE256-512` `c = 512`, No-PoW)
    & Classical-Only 256-Bit Shorter-Digest (`Digest256`) Security**:
-   - Proves total `GoldilocksExtension6` RBR error `≤ 2^(-270)` for `B ∈ {2, 4}` (`t_0 ∈ {576, 254}`)
+   - Bounds the modeled `GoldilocksExtension6` RBR error by `≤ 2^(-270)` for `B ∈ {2, 4}` (`t_0 ∈ {576, 254}`)
      and `≤ 2^(-266)` for `B = 8` (`t_0 = 168`) across all `1 ≤ K ≤ 1024` with `pow_bits = 0`.
-   - Discharges **full 128-bit (`≤ 2^(-128)`) post-quantum QROM security** under BOTH Eurocrypt 2026
-     (`refs/2025-2166.pdf`, Theorems 6.10, 8.3 & 11.3) adaptive straight-line QROM BCS extraction
-     AND CMS state-restoration + 512-bit quantum BHT sponge forging (`Q_q ≤ 2^64`), plus `≤ 2^(-7)`
-     at the full `2^128`-quantum-query horizon for `B ∈ {2, 4}`.
+   - Checks the CMS expression and the Theorem 11.3 extraction bound numerically.
+     Applying either bound requires a separate protocol reduction and resource accounting.
    - Proves **128-bit classical ROM + collision security** for 256-bit `Digest256` (`SHAKE256-256` /
      `BLAKE3-256`) up to `Q_c ≤ 2^63` (`≤ 2^(-128)`) and work security up to `Q_c ≤ 2^127`, alongside
-     the sharp quantum BHT boundary at `Q_q = 2^43` (`Q_q^3 / 2^256 = 2^(-127) > 2^(-128)`) explaining
-     why `Digest256` is strictly classical-only while `Digest512` is required for QROM PQ-128. -/
+     a comparison of the cubic term at `Q_q = 2^43` (`Q_q^3 / 2^256 = 2^(-127) > 2^(-128)`) for
+     the shorter digest. This comparison concerns the error expression only. -/
 
 namespace FormalProof4FHE.HasteBoots.Protocol16VirtualAndQromSecurity
 
@@ -39,7 +37,7 @@ open NativeFields (goldilocksModulus)
 open WhirParameters WhirSoundness WhirPbsSoundness WhirRomSecurity LiftWhirAndGkr
 open WhirClassicalRounds (Dimensions)
 open Protocol13NoPowSecurity (GoldPbsInstance GoldPbsOutput GoldPbsCorrect GoldPbsExtracts)
-open Protocol15BatchSecurity (epsBatchFoldSparse epsBatchFoldSparse_mono
+open Protocol15BatchSecurity (epsBatchFoldSparse epsBatchFoldSparse_nonneg epsBatchFoldSparse_mono
   GoldPbsBatchInstance GoldPbsBatchOutput GoldPbsBatchCorrect GoldPbsBatchExtracts
   goldPbsBatchExtracts_eq_correct goldPbsBatch_circuit_sound calibrated_rbr_prefix_work_128)
 
@@ -119,18 +117,33 @@ theorem role2VirtualWitnessSlot_injective (K : ℕ) :
   have hs : s₁.val = s₂.val := by omega
   exact Prod.ext (Fin.ext hg) (Fin.ext hs)
 
-/-- Exact physical row & witness table reductions in Protocol 16 (`lift_vars = 3` and `lift_vars = 2`
-    upper bound): Role-0 drops `25 -> 20` tables/gate (`93 -> 69` physical rows/gate at `lift_vars = 3`,
-    bounded by `138` rows/gate across both `lift_vars ∈ {2, 3}`), and Role-2 drops `27 -> 26` tables/gate. -/
+/-- At `lift_vars = 3` the reference layout has five full tables
+    and twenty duplicated ones. The fused verifier has two full tables
+    (the increment and incoming accumulator) and eighteen duplicated
+    tables (sixteen digits and two borrows). The proof budget retains
+    its conservative row cap. -/
 theorem protocol16_witness_row_reduction :
-    3 * 6 + 17 * 3 = 69 ∧
-    6 * 6 + 19 * 3 = 93 ∧
-    93 - 69 = 24 ∧
-    3 * 12 + 17 * 6 = 138 ∧
-    69 ≤ 138 ∧
+    2 * 6 + 18 * 3 = 66 ∧
+    5 * 6 + 20 * 3 = 90 ∧
+    90 - 66 = 24 ∧
+    66 ≤ 138 ∧
     25 - 20 = 5 ∧
     27 - 26 = 1 := by
   decide
+
+/-- Main-opening order for the lifted verifier with eight logical rows.
+    The first three stages are shared by the batch. Each gate then
+    contributes three full tables and two groups of eight duplicated
+    tables. Repeated addresses have separate powers of ρ. -/
+theorem virtualBatchFold_support (K : ℕ) :
+    let half := (728 * 4 + 1023) / 1024
+    let full := 2 * half
+    (18 * half + 2 * full) * K + 16 * full = 66 * K + 96 ∧
+    (16 * half + full) * K + 16 * full + 18 * half * K +
+      (3 * full + 2 * 8 * half) * K = 174 * K + 96 ∧
+    174 * K + 96 ≤ 320 * K + 96 ∧ 66 * K + 96 ≤ 138 * K + 192 := by
+  dsimp
+  omega
 
 /-! ### 2. Width-1 (`k_0 = 0`, `block_size = 1`) LiftWHIR & Plain WHIR Schedules -/
 
@@ -396,6 +409,48 @@ abbrev epsSharedKeyFold6 (K p : ℕ) : ℚ := epsSharedKeyFold 6 K p
 theorem epsSharedKeyFold_nonneg (numTaus K p : ℕ) : 0 ≤ epsSharedKeyFold numTaus K p := by
   unfold epsSharedKeyFold; positivity
 
+open scoped Classical in
+/-- Local knowledge transition for the two shared-key folds. The committed residual
+    polynomial at each coordinate is fixed before sampling. The witness is carried
+    unchanged. A bad transition needs some new witness, even if chosen after the draw.
+    For K = 1 every polynomial is constant, so checking at one point suffices. -/
+theorem sharedKeyFold_bad_transition {F I W : Type} [Field F] [Fintype F]
+    {K draws : ℕ} (hK : 0 < K) (residual : I → Polynomial F)
+    (degree : ∀ i, (residual i).natDegree ≤ K - 1)
+    (valid : W → Prop) :
+    let before := fun w => valid w ∧ ∀ i, residual i = 0
+    let after := fun (τ : Fin draws → F) w =>
+      valid w ∧ ∀ i j, (∑ g ∈ Finset.range K, (residual i).coeff g * τ j ^ g) = 0
+    ((Finset.univ.filter (fun τ => ∃ w, ¬ before w ∧ after τ w)).card : ℚ) /
+        Fintype.card (Fin draws → F) ≤ epsSharedKeyFold draws K (Fintype.card F) := by
+  classical
+  dsimp only
+  by_cases hz : ∀ i, residual i = 0
+  · simp [hz, epsSharedKeyFold_nonneg]
+  push Not at hz
+  obtain ⟨i, hi⟩ := hz
+  let roots := (residual i).roots.toFinset
+  have hc : roots.card ≤ K - 1 :=
+    (Multiset.toFinset_card_le _).trans (sharedKeyFold_poly_roots_le _ hi (degree i))
+  have hsub : (Finset.univ.filter (fun τ : Fin draws → F =>
+      ∃ w, ¬ (valid w ∧ ∀ a, residual a = 0) ∧
+        valid w ∧ ∀ a j, (∑ g ∈ Finset.range K, (residual a).coeff g * τ j ^ g) = 0)) ⊆
+      Fintype.piFinset (fun _ : Fin draws => roots) := by
+    intro τ hτ
+    obtain ⟨_, _, _, h⟩ := (Finset.mem_filter.mp hτ).2
+    apply Fintype.mem_piFinset.mpr
+    intro j
+    have hd : (residual i).natDegree < K := Nat.lt_of_le_of_lt (degree i) (by omega)
+    apply Multiset.mem_toFinset.mpr
+    rw [Polynomial.mem_roots hi, Polynomial.IsRoot.def, Polynomial.eval_eq_sum_range' hd]
+    exact h i j
+  refine (div_le_div_of_nonneg_right
+    (Nat.cast_le.mpr (Finset.card_le_card hsub)) (by positivity)).trans ?_
+  rw [Fintype.card_piFinset, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
+    Fintype.card_fun, Fintype.card_fin, Nat.cast_pow, Nat.cast_pow, ← div_pow]
+  unfold epsSharedKeyFold
+  gcongr
+
 theorem epsSharedKeyFold_mono (numTaus : ℕ) {K₁ K₂ : ℕ} (hK : K₁ ≤ K₂) (p : ℕ) :
     epsSharedKeyFold numTaus K₁ p ≤ epsSharedKeyFold numTaus K₂ p := by
   unfold epsSharedKeyFold
@@ -418,27 +473,359 @@ theorem epsSharedKeyFold6_le_pow324 {K : ℕ} (hK : K ≤ 1024) :
   unfold epsSharedKeyFold goldilocksPrime
   norm_num
 
-/-- Complete end-to-end RBR soundness error for `K`-gate Fused Virtual Multi-PBS (`Protocol 16`,
+open scoped Classical in
+/-- Local BatchFold transition. The residuals are fixed before the challenge.
+    This counts the challenges hiding any discrepancy in the ordered vector,
+    including vectors with repeated entries. -/
+theorem batchFold_power_transition {E : Type} [Field E] [Fintype E]
+    {M : ℕ} (diff : Fin M → E) (bad : ∃ i, diff i ≠ 0) :
+    ((Finset.univ.filter (fun x : E => (∑ i, diff i * x ^ i.val) = 0)).card : ℚ) /
+      Fintype.card E ≤ (M : ℚ) / Fintype.card E := by
+  classical
+  let p := ∑ i, Polynomial.C (diff i) * Polynomial.X ^ i.val
+  obtain ⟨i, hi⟩ := bad
+  have hn : p ≠ 0 := by
+    intro h
+    have hc := congrArg (fun f : Polynomial E => f.coeff i.val) h
+    simp [p, Polynomial.coeff_X_pow, ← Fin.ext_iff] at hc
+    exact hi hc
+  have hd : p.natDegree ≤ M := by
+    refine (Polynomial.natDegree_sum_le _ _).trans (Finset.sup_le fun j _ => ?_)
+    exact (Polynomial.natDegree_C_mul_le _ _).trans
+      ((Polynomial.natDegree_X_pow_le j.val).trans j.isLt.le)
+  have hs : (Finset.univ.filter (fun x : E => (∑ j, diff j * x ^ j.val) = 0)) ⊆
+      p.roots.toFinset := by
+    intro x hx
+    rw [Multiset.mem_toFinset, Polynomial.mem_roots hn, Polynomial.IsRoot.def]
+    simpa [p, Polynomial.eval_finsetSum] using (Finset.mem_filter.mp hx).2
+  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr ((Finset.card_le_card hs).trans
+    ((Multiset.toFinset_card_le _).trans ((Polynomial.card_roots' _).trans hd)))) (by positivity)
+
+open scoped Classical in
+/-- One challenge compresses lanes and queries within each row. A single
+    inconsistent row suffices to bound the event that all errors disappear.
+    The second challenge compresses the surviving rows with independent powers. -/
+theorem batchFold_two_challenges {E : Type} [Field E] [Fintype E]
+    {M q width : ℕ} (diff : Fin M → Fin (q * width) → E)
+    (bad : ∃ i j, diff i j ≠ 0) :
+    let row := fun (γ : E) i => ∑ j, diff i j * γ ^ j.val
+    ((Finset.univ.filter (fun γ => ∀ i, row γ i = 0)).card : ℚ) / Fintype.card E ≤
+        epsBatch q width (Fintype.card E) ∧
+    ∀ γ, (∃ i, row γ i ≠ 0) →
+      ((Finset.univ.filter (fun ρ : E => (∑ i, row γ i * ρ ^ i.val) = 0)).card : ℚ) /
+        Fintype.card E ≤ (M : ℚ) / Fintype.card E := by
+  classical
+  obtain ⟨i, j, h⟩ := bad
+  refine ⟨?_, fun γ hγ => batchFold_power_transition _ hγ⟩
+  refine le_trans ?_ (batchFold_power_transition (diff i) ⟨j, h⟩)
+  apply div_le_div_of_nonneg_right _ (by positivity)
+  apply Nat.cast_le.mpr
+  apply Finset.card_le_card
+  intro γ hγ
+  exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hγ).2 i⟩
+
+open scoped Classical in
+/-- The Rust prover transmits the constant and quadratic coefficients.
+    Its reconstructed polynomial has the claimed Boolean sum, so a wrong
+    running sum can become correct on at most two fresh field challenges. -/
+theorem batchFold_projective_transition {E : Type} [Field E] [Fintype E]
+    (σ h₀ c₂ : E) (truth : Polynomial E) (hd : truth.natDegree ≤ 2)
+    (wrong : σ ≠ truth.eval 0 + truth.eval 1) :
+    ((Finset.univ.filter (fun x : E =>
+      h₀ + (σ - h₀ - h₀ - c₂) * x + c₂ * x ^ 2 = truth.eval x)).card : ℚ) /
+        Fintype.card E ≤ 2 / (Fintype.card E : ℚ) := by
+  classical
+  let p := Polynomial.C h₀ + Polynomial.C (σ - h₀ - h₀ - c₂) * Polynomial.X +
+    Polynomial.C c₂ * Polynomial.X ^ 2
+  have hp : p.eval 0 + p.eval 1 = σ := by simp [p]; ring
+  have hn : p - truth ≠ 0 := by
+    intro h
+    rw [sub_eq_zero.mp h] at hp
+    exact wrong hp.symm
+  have deg : p.natDegree ≤ 2 := by
+    apply Polynomial.natDegree_add_le_of_degree_le
+    · apply Polynomial.natDegree_add_le_of_degree_le
+      · simp
+      · exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
+    · exact (Polynomial.natDegree_C_mul_le _ _).trans (Polynomial.natDegree_X_pow_le _)
+  have hc := (Polynomial.card_roots' (p - truth)).trans
+    ((Polynomial.natDegree_sub_le p truth).trans (max_le deg hd))
+  have hs : (Finset.univ.filter (fun x : E =>
+      h₀ + (σ - h₀ - h₀ - c₂) * x + c₂ * x ^ 2 = truth.eval x)) ⊆
+      (p - truth).roots.toFinset := by
+    intro x hx
+    rw [Multiset.mem_toFinset, Polynomial.mem_roots hn, Polynomial.IsRoot.def,
+      Polynomial.eval_sub, sub_eq_zero]
+    simpa [p] using (Finset.mem_filter.mp hx).2
+  apply div_le_div_of_nonneg_right _ (by positivity)
+  exact_mod_cast (Finset.card_le_card hs).trans ((Multiset.toFinset_card_le _).trans hc)
+
+section
+open scoped Classical
+set_option maxHeartbeats 1000000
+
+/-- Average over a fresh uniform challenge. Outside the exceptional set the
+    remaining error is bounded uniformly, even for adaptive continuations. -/
+theorem batchFold_average {E : Type} [Fintype E] [Nonempty E]
+    (bad : E → Prop) (cost : E → ℚ) (bound : ℚ) (hb : 0 ≤ bound)
+    (hit : ∀ x, bad x → cost x ≤ 1) (miss : ∀ x, ¬bad x → cost x ≤ bound) :
+    (∑ x, cost x) / Fintype.card E ≤
+      ((Finset.univ.filter bad).card : ℚ) / Fintype.card E + bound := by
+  classical
+  have hc : (0 : ℚ) < Fintype.card E := by positivity
+  have hsum : (∑ x, cost x) ≤ ∑ x, ((if bad x then (1 : ℚ) else 0) + bound) := by
+    apply Finset.sum_le_sum
+    intro x _
+    split
+    · exact (hit x ‹bad x›).trans (le_add_of_nonneg_right hb)
+    · simpa using miss x ‹¬bad x›
+  refine (div_le_div_of_nonneg_right hsum hc.le).trans ?_
+  rw [Finset.sum_add_distrib, ← Finset.sum_filter, Finset.sum_const, Finset.sum_const,
+    Finset.card_univ, nsmul_eq_mul, nsmul_eq_mul, mul_one, add_div, mul_div_cancel_left₀ _ hc.ne']
+
+/-- Difference between the sent and honest projective quadratics. The two
+    coefficient differences may depend on every previous challenge. -/
+def batchFoldNext {E : Type} [Field E] (δ : E) (c : E × E) (x : E) : E :=
+  c.1 + (δ - c.1 - c.1 - c.2) * x + c.2 * x ^ 2
+
+theorem batchFoldNext_sub {E : Type} [Field E] (s t : E) (a b : E × E) (x : E) :
+    batchFoldNext (s - t) (a - b) x = batchFoldNext s a x - batchFoldNext t b x := by
+  change batchFoldNext (s - t) (a.1 - b.1, a.2 - b.2) x = _
+  simp only [batchFoldNext]
+  ring
+
+/-- Probability of a running discrepancy ever vanishing. The history stores
+    the newest challenge first. The terminal opening must bind the true sum. -/
+def batchFoldMerge {E : Type} [Field E] [Fintype E] (send : List E → E × E) :
+    ℕ → List E → E → ℚ
+  | 0, _, δ => if δ = 0 then 1 else 0
+  | n + 1, history, δ => if δ = 0 then 1 else
+      (∑ x : E, batchFoldMerge send n (x :: history)
+        (batchFoldNext δ (send history) x)) / Fintype.card E
+
+theorem batchFoldMerge_le {E : Type} [Field E] [Fintype E] (send : List E → E × E)
+    (n : ℕ) (history : List E) (δ : E) (hne : δ ≠ 0) :
+    batchFoldMerge send n history δ ≤ (2 * (n : ℚ)) / Fintype.card E := by
+  classical
+  induction n generalizing history δ with
+  | zero => simp [batchFoldMerge, hne]
+  | succ n ih =>
+    rw [batchFoldMerge, ite_eq_right hne]
+    let bad := fun x => batchFoldNext δ (send history) x = 0
+    have hbad : ((Finset.univ.filter bad).card : ℚ) / Fintype.card E ≤
+        2 / (Fintype.card E : ℚ) := by
+      simpa [bad, batchFoldNext] using! batchFold_projective_transition δ (send history).1
+        (send history).2 0 (by simp) (by simpa using hne)
+    refine (batchFold_average bad _ (2 * (n : ℚ) / Fintype.card E) (by positivity)
+      ?_ (fun x hx => ih _ _ hx)).trans ?_
+    · intro x hx
+      change batchFoldNext δ (send history) x = 0 at hx
+      rw [hx]
+      cases n <;> simp [batchFoldMerge]
+    · refine (add_le_add_left hbad _).trans ?_
+      push_cast
+      exact le_of_eq (by ring)
+
+/-- Adaptive BatchFold over a uniform field. Short rows are zero-padded.
+    This bounds loss before the terminal opening, which is charged separately. -/
+theorem batchFold_adaptive_error {E : Type} [Field E] [Fintype E]
+    {M q width : ℕ} (diff : Fin M → Fin (q * width) → E)
+    (bad : ∃ i j, diff i j ≠ 0) (send : List E → E × E) (d : ℕ) :
+    let row := fun (γ : E) i => ∑ j, diff i j * γ ^ j.val
+    let start := fun (γ ρ : E) => ∑ i, row γ i * ρ ^ i.val
+    let run := fun γ => if ∀ i, row γ i = 0 then (1 : ℚ) else
+      (∑ ρ, batchFoldMerge send d [ρ, γ] (start γ ρ)) / Fintype.card E
+    (∑ γ, run γ) / Fintype.card E ≤
+      epsBatch q width (Fintype.card E) + epsBatchFoldSparse M d (Fintype.card E) := by
+  classical
+  intro row start run
+  obtain ⟨hγ, hρ⟩ := batchFold_two_challenges diff bad
+  refine (batchFold_average (fun γ => ∀ i, row γ i = 0) run (epsBatchFoldSparse M d (Fintype.card E))
+    (epsBatchFoldSparse_nonneg M d _) ?_ ?_).trans ?_
+  rotate_left 2
+  · apply add_le_add_left
+    simpa [row] using! hγ
+  · intro γ h
+    simp [run, h]
+  intro γ h
+  dsimp only [run]
+  rw [ite_eq_right h]
+  push Not at h
+  refine (batchFold_average (fun ρ => start γ ρ = 0) _
+    (2 * (d : ℚ) / Fintype.card E) (by positivity) ?_
+    (fun ρ hne => batchFoldMerge_le send d [ρ, γ] _ hne)).trans ?_
+  · intro ρ he
+    rw [he]
+    cases d <;> simp [batchFoldMerge]
+  · refine (add_le_add_left (hρ γ h) _).trans ?_
+    unfold epsBatchFoldSparse
+    push_cast
+    exact le_of_eq (by ring)
+
+
+/-- The prover and the honest calculation each update their own running sum.
+    Unlike the first-merge bound, this continues after a collision. The final
+    payoff is the conditional probability that the terminal checks accept. -/
+def batchFoldPlay {E : Type} [Field E] [Fintype E]
+    (sent honest : List E → E × E) (finish : List E → E → E → ℚ) :
+    ℕ → List E → E → E → ℚ
+  | 0, h, a, b => finish h a b
+  | n + 1, h, a, b =>
+    (∑ x : E, batchFoldPlay sent honest finish n (x :: h)
+      (batchFoldNext a (sent h) x) (batchFoldNext b (honest h) x)) / Fintype.card E
+
+private theorem batchFold_avg_le {E : Type} [Fintype E] [Nonempty E]
+    {f g : E → ℚ} {c : ℚ} (h : ∀ x, f x ≤ g x + c) :
+    (∑ x, f x) / Fintype.card E ≤ (∑ x, g x) / Fintype.card E + c := by
+  have hc : (0 : ℚ) < Fintype.card E := by positivity
+  refine (div_le_div_of_nonneg_right (Finset.sum_le_sum (fun x _ => h x)) hc.le).trans ?_
+  rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+    add_div, mul_div_cancel_left₀ _ hc.ne']
+
+private theorem batchFoldPlay_le_one {E : Type} [Field E] [Fintype E]
+    (sent honest : List E → E × E) (finish : List E → E → E → ℚ)
+    (h1 : ∀ h a b, finish h a b ≤ 1) (n : ℕ) (h : List E) (a b : E) :
+    batchFoldPlay sent honest finish n h a b ≤ 1 := by
+  induction n generalizing h a b with
+  | zero => exact h1 h a b
+  | succ n ih =>
+    rw [batchFoldPlay]
+    have hc : (0 : ℚ) < Fintype.card E := by positivity
+    apply (div_le_iff₀ hc).mpr
+    refine (Finset.sum_le_sum (fun x _ => ih (x :: h)
+      (batchFoldNext a (sent h) x) (batchFoldNext b (honest h) x))).trans ?_
+    simp
+
+private theorem batchFoldPlay_le_merge {E : Type} [Field E] [Fintype E]
+    (sent honest : List E → E × E) (finish : List E → E → E → ℚ)
+    (h1 : ∀ h a b, finish h a b ≤ 1) {η : ℚ} (hη : 0 ≤ η)
+    (hb : ∀ h a b, a ≠ b → finish h a b ≤ η)
+    (n : ℕ) (h : List E) (a b : E) :
+    batchFoldPlay sent honest finish n h a b ≤
+      batchFoldMerge (sent - honest) n h (a - b) + η := by
+  classical
+  induction n generalizing h a b with
+  | zero =>
+    rw [batchFoldPlay, batchFoldMerge]
+    split
+    · exact (h1 h a b).trans (le_add_of_nonneg_right hη)
+    · rw [zero_add]
+      exact hb h a b (sub_ne_zero.mp ‹_›)
+  | succ n ih =>
+    rw [batchFoldMerge]
+    split
+    · exact (batchFoldPlay_le_one sent honest finish h1 _ _ _ _).trans
+        (le_add_of_nonneg_right hη)
+    · rw [batchFoldPlay]
+      apply batchFold_avg_le
+      intro x
+      rw [Pi.sub_apply, batchFoldNext_sub]
+      exact ih _ _ _
+
+/-- Charge terminal binding once, even for adaptive quadratic messages and
+    terminal tests depending on the entire challenge history. The initial
+    discrepancy is the power compression of the fixed row discrepancies. -/
+theorem batchFold_acceptance_error {E : Type} [Field E] [Fintype E]
+    {M q width : ℕ} (diff : Fin M → Fin (q * width) → E)
+    (bad : ∃ i j, diff i j ≠ 0) (sent honest : List E → E × E)
+    (finish : List E → E → E → ℚ) (h1 : ∀ h a b, finish h a b ≤ 1)
+    {η : ℚ} (hη : 0 ≤ η) (hb : ∀ h a b, a ≠ b → finish h a b ≤ η)
+    (truth : E → E → E) (d : ℕ) :
+    let row := fun (γ : E) i => ∑ j, diff i j * γ ^ j.val
+    let start := fun (γ ρ : E) => ∑ i, row γ i * ρ ^ i.val
+    let run := fun γ => (∑ ρ, batchFoldPlay sent honest finish d [ρ, γ]
+      (start γ ρ + truth γ ρ) (truth γ ρ)) / Fintype.card E
+    (∑ γ, run γ) / Fintype.card E ≤
+      epsBatch q width (Fintype.card E) + epsBatchFoldSparse M d (Fintype.card E) + η := by
+  classical
+  intro row start run
+  refine le_trans ?_ (add_le_add_left (batchFold_adaptive_error diff bad (sent - honest) d) η)
+  apply batchFold_avg_le
+  intro γ
+  dsimp only [run]
+  split
+  · refine le_trans ?_ (le_add_of_nonneg_right hη)
+    apply (div_le_iff₀ (by positivity : (0 : ℚ) < Fintype.card E)).mpr
+    refine (Finset.sum_le_sum (fun ρ _ => batchFoldPlay_le_one sent honest finish h1
+      d [ρ, γ] (start γ ρ + truth γ ρ) (truth γ ρ))).trans ?_
+    simp
+  · apply batchFold_avg_le
+    intro ρ
+    simpa only [add_sub_cancel_right] using batchFoldPlay_le_merge sent honest finish h1 hη hb
+      d [ρ, γ] (start γ ρ + truth γ ρ) (truth γ ρ)
+
+end
+
+/-- The 5-bit key-switch decomposition uses one lookup per digit, with
+    twelve internal borrows. Count the five groups of plain opening requests:
+    input, product, shared key, decomposition and extraction. -/
+theorem keySwitchBatchFold_support (K : ℕ) :
+    let digits := (64 + 4) / 5
+    let borrow := digits - 1
+    digits = 13 ∧ (digits + 1 + borrow) * K + digits = 26 * K + 13 ∧
+    digits * K + (digits + 1) * K + digits + (digits + borrow) * K + K = 53 * K + 13 ∧
+    53 * K + 13 ≤ 56 * K + 39 := by
+  dsimp
+  omega
+
+/-- Extra exceptional challenges for the switching table path
+    (1, η, ..., η^(26K+12)). The interpolation calculation in
+    HayateEta bounds all three rates for K ≤ 1024. -/
+abbrev keyEtaLimit : ℕ := 2 ^ 103
+
+/-- Per lookup, allow a comparison tuple of width at most three and
+    a public table of at most 1024 entries. Count collisions of one
+    invalid tuple with any table entry before the grand product.
+    Also charge rejection of the first reciprocal challenge, including
+    zero, so the estimate requires no uniformity after rejection. -/
+abbrev lookupExtra : ℕ := 2 * 1024 + (1024 + 1)
+
+def epsHayateMultGkr (n requests fieldSize : ℕ) : ℚ :=
+  epsLogUpGkrSingle n fieldSize +
+    ((n * requests + requests * 2 ^ n + lookupExtra * requests : ℕ) : ℚ) / fieldSize
+
+/-- Keep the earlier algebraic allowance and separately reserve up
+    to 2^16 packed events per gate. Each has a per-lane numerator
+    at most 128 and uses four or eight independent lanes. This is
+    an explicit budget, conditional on a matching event ledger. -/
+def hayateAlgebraicAllowance (fieldSize : ℕ) : ℚ :=
+  ((2^16 + 2^16 * 128^6 : ℕ) : ℚ) / fieldSize
+
+theorem packed_allowance {calls : ℕ} (cap : calls ≤ 2^16) :
+    pbsAlgebraicPiopError goldExt4Size +
+      calls * ((128 : ℚ) / goldilocksPrime)^4 ≤ hayateAlgebraicAllowance goldExt4Size ∧
+    pbsAlgebraicPiopError goldExt6Size +
+      calls * ((128 : ℚ) / goldilocksPrime)^8 ≤ hayateAlgebraicAllowance goldExt6Size := by
+  have h : (calls : ℚ) ≤ 2^16 := by exact_mod_cast cap
+  constructor
+  · refine (add_le_add le_rfl (mul_le_mul_of_nonneg_right h (by positivity))).trans ?_
+    norm_num [pbsAlgebraicPiopError,hayateAlgebraicAllowance,goldExt4Size,goldilocksPrime]
+  · refine (add_le_add le_rfl (mul_le_mul_of_nonneg_right h (by positivity))).trans ?_
+    norm_num [pbsAlgebraicPiopError,hayateAlgebraicAllowance,goldExt6Size,goldilocksPrime]
+
+/-- Modeled RBR error for `K`-gate Fused Virtual Multi-PBS (`Protocol 16`,
     `PROTOCOL_VERSION_GKR_VIRTUAL = 16`) parameterized over shared-key fold challenge count `numTaus`
     (`3` for `E_4`, `6` for `E_6`), extension field size `fieldSize` (`goldExt4Size` for Classical-128,
     `goldExt6Size` for Post-Quantum QROM PQ-128), and column/lane width `pcsWidth` (`4` for `E_4`, `8` for `E_6`):
-    - Per-gate Virtual-CMux & Virtual-Monomial algebraic PIOP (`K * pbsAlgebraicPiopError`)
+    - Per-gate Virtual-CMux & Virtual-Monomial algebraic PIOP (`K * hayateAlgebraicAllowance`)
     - `numTaus`-challenge Shared-Key Folded Hadamard (Role-0) + Product (Role-2) (`2 * epsSharedKeyFold`)
     - ONE cross-gate fused Role-0 `(21 + 10 = 31)`-var `18`-table Multiplicative-GKR (`K ≤ 1024`)
-    - ONE cross-gate fused Role-2 `(13 + 10 = 23)`-var `9`-table Multiplicative-GKR (`K ≤ 1024`)
-    - Compacted Role-0 `BatchFold` + Unit-Column LiftWHIR (`138 * K + 192` rows, `pow_bits = 0`)
+    - ONE cross-gate fused Role-2 `(13 + 10 = 23)`-var `13`-table Multiplicative-GKR (`K ≤ 1024`)
+    - Compacted Role-0 `BatchFold` + Unit-Column LiftWHIR (at most `138 * K + 192` rows, `pow_bits = 0`)
     - Compacted Role-2 `PlainBatchFold` + Unit-Column WHIR (`26 * K + 13` tables, `pow_bits = 0`). -/
+-- Each stage query list has a usize length. Charge the full 64-bit range for γ.
 def protocol16FusedBatchRbrError (mainSched keySched : WhirSchedule)
     (numTaus pcsWidth fieldSize K : ℕ) : ℚ :=
-  (K : ℚ) * pbsAlgebraicPiopError fieldSize +
+  (K : ℚ) * hayateAlgebraicAllowance fieldSize +
     2 * epsSharedKeyFold numTaus K goldilocksPrime +
-    epsMultGkrBatched 31 18 fieldSize +
-    epsMultGkrBatched 23 9 fieldSize +
+    epsHayateMultGkr 31 18 fieldSize +
+    epsHayateMultGkr 23 13 fieldSize +
     (epsBatchFoldSparse (320 * K + 96) 18 fieldSize +
-      step6PowLiftWhirRbrError round7AgreementUpper mainSched 0 (138 * K + 192) 0 1 pcsWidth fieldSize +
-      epsTwoRoundDeepOodZk2026_3053 18 2 0 fieldSize) +
+      step6PowLiftWhirRbrError round7AgreementUpper mainSched 0 (138 * K + 192) 0 (2 ^ 64) pcsWidth fieldSize +
+      epsTwoRoundDeepOodZk2026_3053 mainSched.numVars mainSched.logBlowup 0 fieldSize) +
     (epsBatchFoldSparse (56 * K + 39) 11 fieldSize +
-      step6PowMultiRootWhirRbrError round7AgreementUpper keySched 0 (26 * K + 13) 1 pcsWidth fieldSize)
+      (keyEtaLimit : ℚ) / fieldSize +
+      step6PowMultiRootWhirRbrError round7AgreementUpper keySched 0 (26 * K + 13) (2 ^ 64) pcsWidth fieldSize)
 
 set_option maxHeartbeats 8000000
 set_option exponentiation.threshold 2048
@@ -448,10 +835,10 @@ theorem protocol16FusedBatch_mono_K (mainSched keySched : WhirSchedule)
     protocol16FusedBatchRbrError mainSched keySched numTaus pcsWidth fieldSize K₁ ≤
       protocol16FusedBatchRbrError mainSched keySched numTaus pcsWidth fieldSize K₂ := by
   unfold protocol16FusedBatchRbrError step6PowLiftWhirRbrError step6PowMultiRootWhirRbrError
-  have hpiop0 : 0 ≤ pbsAlgebraicPiopError fieldSize := by
-    unfold pbsAlgebraicPiopError; positivity
-  have h1 : (K₁ : ℚ) * pbsAlgebraicPiopError fieldSize ≤
-      (K₂ : ℚ) * pbsAlgebraicPiopError fieldSize :=
+  have hpiop0 : 0 ≤ hayateAlgebraicAllowance fieldSize := by
+    unfold hayateAlgebraicAllowance; positivity
+  have h1 : (K₁ : ℚ) * hayateAlgebraicAllowance fieldSize ≤
+      (K₂ : ℚ) * hayateAlgebraicAllowance fieldSize :=
     mul_le_mul_of_nonneg_right (Nat.cast_le.mpr hK) hpiop0
   have h2 : 2 * epsSharedKeyFold numTaus K₁ goldilocksPrime ≤
       2 * epsSharedKeyFold numTaus K₂ goldilocksPrime :=
@@ -478,11 +865,11 @@ theorem protocol16FusedBatch_B4_rbr_129 {K : ℕ} (hK : K ≤ 1024) :
       WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
   have h0 : 0 ≤ protocol16FusedBatchRbrError mainUnitColB4Schedule keyUnitColB4Schedule 3 4 goldExt4Size 0 := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainUnitColB4Schedule, keyUnitColB4Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainUnitColB4Schedule, keyUnitColB4Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt4Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt4Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -491,11 +878,11 @@ theorem protocol16FusedBatch_B4_rbr_129 {K : ℕ} (hK : K ≤ 1024) :
       protocol16FusedBatchRbrError mainUnitColB4Schedule keyUnitColB4Schedule 3 4 goldExt4Size 1024 +
         WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
     simp only [WhirCandidateLedger.extra, protocol16FusedBatchRbrError, epsSharedKeyFold,
-      epsBatchFoldSparse, mainUnitColB4Schedule, keyUnitColB4Schedule, pbsAlgebraicPiopError,
-      epsMultGkrBatched, epsLogUpGkrSingle, step6PowLiftWhirRbrError,
+      epsBatchFoldSparse, mainUnitColB4Schedule, keyUnitColB4Schedule, hayateAlgebraicAllowance,
+      epsHayateMultGkr, lookupExtra, epsLogUpGkrSingle, step6PowLiftWhirRbrError,
       step6PowMultiRootWhirRbrError, step5PowWhirRbrError, round7AgreementUpper,
       errBeyondJohnson, bjAgreementUpper, oneMinusDeltaUpper, epsBjLiftDeepZk,
-      epsTwoRoundDeepOodZk2026_3053, epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+      epsTwoRoundDeepOodZk2026_3053, epsBatch, epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit,
       goldExt4Size, goldilocksPrime, WhirSchedule.numRounds, WhirSchedule.roundVars,
       WhirSchedule.roundLogInvRate, List.length_cons, List.length_nil, List.range_succ,
       List.range_zero, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -511,11 +898,11 @@ theorem protocol16FusedBatch_B8_rbr_129 {K : ℕ} (hK : K ≤ 1024) :
       WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
   have h0 : 0 ≤ protocol16FusedBatchRbrError mainUnitColB8Schedule keyUnitColB8Schedule 3 4 goldExt4Size 0 := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainUnitColB8Schedule, keyUnitColB8Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainUnitColB8Schedule, keyUnitColB8Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt4Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt4Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -524,11 +911,11 @@ theorem protocol16FusedBatch_B8_rbr_129 {K : ℕ} (hK : K ≤ 1024) :
       protocol16FusedBatchRbrError mainUnitColB8Schedule keyUnitColB8Schedule 3 4 goldExt4Size 1024 +
         WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
     simp only [WhirCandidateLedger.extra, protocol16FusedBatchRbrError, epsSharedKeyFold,
-      epsBatchFoldSparse, mainUnitColB8Schedule, keyUnitColB8Schedule, pbsAlgebraicPiopError,
-      epsMultGkrBatched, epsLogUpGkrSingle, step6PowLiftWhirRbrError,
+      epsBatchFoldSparse, mainUnitColB8Schedule, keyUnitColB8Schedule, hayateAlgebraicAllowance,
+      epsHayateMultGkr, lookupExtra, epsLogUpGkrSingle, step6PowLiftWhirRbrError,
       step6PowMultiRootWhirRbrError, step5PowWhirRbrError, round7AgreementUpper,
       errBeyondJohnson, bjAgreementUpper, oneMinusDeltaUpper, epsBjLiftDeepZk,
-      epsTwoRoundDeepOodZk2026_3053, epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+      epsTwoRoundDeepOodZk2026_3053, epsBatch, epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit,
       goldExt4Size, goldilocksPrime, WhirSchedule.numRounds, WhirSchedule.roundVars,
       WhirSchedule.roundLogInvRate, List.length_cons, List.length_nil, List.range_succ,
       List.range_zero, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -544,11 +931,11 @@ theorem protocol16FusedBatch_B2_rbr_129 {K : ℕ} (hK : K ≤ 1024) :
       WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
   have h0 : 0 ≤ protocol16FusedBatchRbrError mainUnitColB2Schedule keyUnitColB2Schedule 3 4 goldExt4Size 0 := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainUnitColB2Schedule, keyUnitColB2Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainUnitColB2Schedule, keyUnitColB2Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt4Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt4Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -557,11 +944,11 @@ theorem protocol16FusedBatch_B2_rbr_129 {K : ℕ} (hK : K ≤ 1024) :
       protocol16FusedBatchRbrError mainUnitColB2Schedule keyUnitColB2Schedule 3 4 goldExt4Size 1024 +
         WhirCandidateLedger.extra ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
     simp only [WhirCandidateLedger.extra, protocol16FusedBatchRbrError, epsSharedKeyFold,
-      epsBatchFoldSparse, mainUnitColB2Schedule, keyUnitColB2Schedule, pbsAlgebraicPiopError,
-      epsMultGkrBatched, epsLogUpGkrSingle, step6PowLiftWhirRbrError,
+      epsBatchFoldSparse, mainUnitColB2Schedule, keyUnitColB2Schedule, hayateAlgebraicAllowance,
+      epsHayateMultGkr, lookupExtra, epsLogUpGkrSingle, step6PowLiftWhirRbrError,
       step6PowMultiRootWhirRbrError, step5PowWhirRbrError, round7AgreementUpper,
       errBeyondJohnson, bjAgreementUpper, oneMinusDeltaUpper, epsBjLiftDeepZk,
-      epsTwoRoundDeepOodZk2026_3053, epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+      epsTwoRoundDeepOodZk2026_3053, epsBatch, epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit,
       goldExt4Size, goldilocksPrime, WhirSchedule.numRounds, WhirSchedule.roundVars,
       WhirSchedule.roundLogInvRate, List.length_cons, List.length_nil, List.range_succ,
       List.range_zero, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -614,7 +1001,7 @@ theorem Protocol16BlowupProfile.classicalRbrError_129
       obtain ⟨h0, hle⟩ := protocol16FusedBatch_B8_rbr_129 hK
       exact ⟨h0, by linarith⟩
 
-/-- Permissionless adaptive attacker against `K`-gate Fused Virtual Multi-PBS (`Protocol 16`,
+/-- One tape-fixed batch submission for `K`-gate Fused Virtual Multi-PBS (`Protocol 16`,
     512-bit `SHAKE256-512`, `k_0 = 0` Unit-Column + `BatchFold` + Virtual-CMux + Fused GKR)
     with unbounded coin-dependent step budget `budget : Tape → ℕ`. -/
 structure Protocol16FusedAdversary (prof : Protocol16BlowupProfile) (K : ℕ)
@@ -901,11 +1288,11 @@ theorem protocol16FusedBatch_PQ128_B4_rbr_270 {K : ℕ} (hK : K ≤ 1024) :
       (1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ) := by
   have h0 : 0 ≤ protocol16FusedBatchRbrError mainPq128B4Schedule keyPq128B4Schedule 6 8 goldExt6Size 0 := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainPq128B4Schedule, keyPq128B4Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainPq128B4Schedule, keyPq128B4Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -914,11 +1301,11 @@ theorem protocol16FusedBatch_PQ128_B4_rbr_270 {K : ℕ} (hK : K ≤ 1024) :
       protocol16FusedBatchRbrError mainPq128B4Schedule keyPq128B4Schedule 6 8 goldExt6Size 1024 ≤
         (1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ) := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainPq128B4Schedule, keyPq128B4Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainPq128B4Schedule, keyPq128B4Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -934,11 +1321,11 @@ theorem protocol16FusedBatch_PQ128_B2_rbr_270 {K : ℕ} (hK : K ≤ 1024) :
       (1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ) := by
   have h0 : 0 ≤ protocol16FusedBatchRbrError mainPq128B2Schedule keyPq128B2Schedule 6 8 goldExt6Size 0 := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainPq128B2Schedule, keyPq128B2Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainPq128B2Schedule, keyPq128B2Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -947,11 +1334,11 @@ theorem protocol16FusedBatch_PQ128_B2_rbr_270 {K : ℕ} (hK : K ≤ 1024) :
       protocol16FusedBatchRbrError mainPq128B2Schedule keyPq128B2Schedule 6 8 goldExt6Size 1024 ≤
         (1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ) := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainPq128B2Schedule, keyPq128B2Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainPq128B2Schedule, keyPq128B2Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -967,11 +1354,11 @@ theorem protocol16FusedBatch_PQ128_B8_rbr_266 {K : ℕ} (hK : K ≤ 1024) :
       (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ) := by
   have h0 : 0 ≤ protocol16FusedBatchRbrError mainPq128B8Schedule keyPq128B8Schedule 6 8 goldExt6Size 0 := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainPq128B8Schedule, keyPq128B8Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainPq128B8Schedule, keyPq128B8Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -980,11 +1367,11 @@ theorem protocol16FusedBatch_PQ128_B8_rbr_266 {K : ℕ} (hK : K ≤ 1024) :
       protocol16FusedBatchRbrError mainPq128B8Schedule keyPq128B8Schedule 6 8 goldExt6Size 1024 ≤
         (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ) := by
     simp only [protocol16FusedBatchRbrError, epsSharedKeyFold, epsBatchFoldSparse,
-      mainPq128B8Schedule, keyPq128B8Schedule, pbsAlgebraicPiopError, epsMultGkrBatched,
+      mainPq128B8Schedule, keyPq128B8Schedule, hayateAlgebraicAllowance, epsHayateMultGkr, lookupExtra,
       epsLogUpGkrSingle, step6PowLiftWhirRbrError, step6PowMultiRootWhirRbrError,
       step5PowWhirRbrError, round7AgreementUpper, errBeyondJohnson, bjAgreementUpper,
       oneMinusDeltaUpper, epsBjLiftDeepZk, epsTwoRoundDeepOodZk2026_3053, epsBatch,
-      epsBjOod, epsBjShiftLin, bjListSize, goldExt6Size, goldilocksPrime,
+      epsBjOod, epsBjShiftLin, bjListSize, keyEtaLimit, goldExt6Size, goldilocksPrime,
       WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
       List.length_cons, List.length_nil, List.range_succ, List.range_zero,
       List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -1017,10 +1404,7 @@ def cmsQromSpongeForgingError (epsRbr : ℚ) (c Qq : ℕ) : ℚ :=
   ((2 * Qq + 1 : ℕ) : ℚ) ^ 2 * epsRbr +
     (24 * ((Qq + 1 : ℕ) : ℚ) ^ 3) / ((2 ^ c : ℕ) : ℚ)
 
-/-- **Post-Quantum QROM 128-Bit Forging Theorem (CMS State-Restoration + 512-Bit `SHAKE256-512`)**:
-    Across ALL three Protocol-16 PQ-128 profiles (`B ∈ {2, 4, 8}`, `pow_bits = 0`), ALL batch
-    sizes `K ≤ 1024`, and ANY quantum adversary making up to `Q_q ≤ 2^64` quantum oracle queries,
-    total QROM soundness failure is strictly `≤ 1 / 2^128` (in fact `≤ 1 / 2^135`). -/
+/-- Arithmetic check of the supplied CMS expression for the three profiles. -/
 theorem protocol16_pq128_cms_qrom_security_128
     (prof : Protocol16BlowupProfile) {K Qq : ℕ} (hK : K ≤ 1024) (hQq : Qq ≤ 2 ^ 64) :
     cmsQromSpongeForgingError (prof.pq128RbrError K) 512 Qq ≤
@@ -1053,113 +1437,192 @@ theorem protocol16_pq128_cms_qrom_security_128
         (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by norm_num
   linarith
 
-/-- **Eurocrypt 2026 (`refs/2025-2166.pdf`, Theorems 6.10, 8.3 & 11.3) Adaptive Straight-Line
-    QROM Knowledge Soundness at 128-Bit Post-Quantum Security**:
-    Across ALL three Protocol-16 PQ-128 profiles (`B ∈ {2, 4, 8}`, `pow_bits = 0`), ALL `K ≤ 1024`,
-    any PQ-indifferentiable 512-bit hash suite (`SHAKE256-512` / `BLAKE3-512`), and quantum query
-    budgets `t, wFs, wVc ≤ 2^64` (`k = 256` interactive rounds, `rMin = 383`, `n = 128` trees,
-    `qs = 2^14` opened leaves), adaptive QROM extraction error is strictly `≤ 1 / 2^128`! -/
+/-- Pointwise upper bound inside the extraction estimate of Chiesa et al. (2025/2166,
+    Thm. 11.3), after substituting Thms. 6.10 and 8.3. The Merkle bounds eliminate
+    the multi-extractor mass. Bounding each remaining mass separately covers every
+    feasible split. Here qDec sums the two relaxed committed-relation decider costs,
+    qs bounds q_y + q_Π + ℓ_max * n'_y, and nY counts implicit input strings.
+    The default profile uses r_min = 383 and ℓ_max ≤ 2^21. -/
+def bcsExtractionError (eps : ℚ) (sigma k t wFs wVc qV qDec qs nY : ℕ) (rMin : ℕ := 383) : ℚ :=
+  let denominator := ((2 ^ sigma : ℕ) : ℚ)
+  let extract := 8 * (nY : ℚ) * (2 ^ 21) / denominator
+  let offline := (160 * (wVc : ℚ) * ((2 * t + 1 : ℕ) : ℚ) ^ 2 +
+    16 * (qs : ℚ) * 21) / denominator
+  let online := 240 * ((wVc + qDec : ℕ) : ℚ) *
+    ((t + 1 + qV + k + qDec : ℕ) : ℚ) ^ 2 / denominator
+  let comm := 240 * ((t + 1 + k + qV + 1 : ℕ) : ℚ) / denominator
+  4 * pqsrError2025_2166 eps t wFs k rMin + 4 * extract + 8 * offline +
+    4 * online + 2 * (qV : ℚ) ^ 2 * comm
+
+/-- Conservative resource envelope for both layouts. Each of qV, qDec, qs and nY
+    may be as large as 2^64. Establishing the profile limits is a separate obligation. -/
+def pq128BcsError (eps : ℚ) (sigma k t wFs wVc : ℕ) (rMin : ℕ := 383) : ℚ :=
+  bcsExtractionError eps sigma k t wFs wVc (2 ^ 64) (2 ^ 64) (2 ^ 64) (2 ^ 64) rMin
+
+theorem bcsExtractionError_le_profile {eps : ℚ} {sigma k t wFs wVc qV qDec qs nY : ℕ}
+    (hV : qV ≤ 2 ^ 64) (hDec : qDec ≤ 2 ^ 64) (hQs : qs ≤ 2 ^ 64) (hY : nY ≤ 2 ^ 64) :
+    bcsExtractionError eps sigma k t wFs wVc qV qDec qs nY ≤
+      pq128BcsError eps sigma k t wFs wVc := by
+  unfold pq128BcsError bcsExtractionError
+  dsimp only
+  gcongr
+
+theorem pq128BcsError_mono {eps cap : ℚ} {sigma k t wFs wVc limit : ℕ}
+    (h0 : 0 ≤ eps) (he : eps ≤ cap)
+    (ht : t ≤ limit) (hf : wFs ≤ limit) (hv : wVc ≤ limit) :
+    pq128BcsError eps sigma k t wFs wVc ≤ pq128BcsError cap sigma k limit limit limit := by
+  unfold pq128BcsError bcsExtractionError pqsrError2025_2166
+  dsimp only
+  gcongr
+
+/-- The per-round randomness term needs only a 227-bit lower bound in this
+    resource range. The proof is uniform over the actual number of rounds
+    and all query allocations below the indicated ceilings. -/
+theorem bcsExtractionError_uniform {eps : ℚ} (suite : PqIndiffHashSuite2026_128)
+    {k t wFs wVc qV qDec qs nY rMin : ℕ}
+    (hr : 227 ≤ rMin) (hk : k ≤ 2 ^ 32)
+    (h0 : 0 ≤ eps) (he : eps ≤ (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ))
+    (ht : t ≤ 2 ^ 64) (hf : wFs ≤ 2 ^ 64) (hv : wVc ≤ 2 ^ 64)
+    (hV : qV ≤ 2 ^ 64) (hDec : qDec ≤ 2 ^ 64) (hQs : qs ≤ 2 ^ 64) (hY : nY ≤ 2 ^ 64) :
+    bcsExtractionError eps suite.digestBits k t wFs wVc qV qDec qs nY rMin ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by
+  rw [pqIndiffHashSuite_digestBits_512 suite]
+  calc
+    _ ≤ bcsExtractionError ((1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) 512 (2 ^ 32)
+        (2 ^ 64) (2 ^ 64) (2 ^ 64) (2 ^ 64) (2 ^ 64) (2 ^ 64) (2 ^ 64) 227 := by
+      unfold bcsExtractionError pqsrError2025_2166
+      dsimp only
+      gcongr
+    _ ≤ _ := by norm_num [bcsExtractionError, pqsrError2025_2166]
+
+theorem pq128BcsError_rounds {eps : ℚ} (suite : PqIndiffHashSuite2026_128)
+    {k t wFs wVc : ℕ} (hk : k ≤ 2 ^ 32) (h0 : 0 ≤ eps) (he : eps ≤ (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ))
+    (ht : t ≤ 2 ^ 64) (hwFs : wFs ≤ 2 ^ 64) (hwVc : wVc ≤ 2 ^ 64) :
+    pq128BcsError eps suite.digestBits k t wFs wVc ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by
+  exact bcsExtractionError_uniform suite (by decide : 227 ≤ 383) hk h0 he ht hwFs hwVc
+    le_rfl le_rfl le_rfl le_rfl
+
+theorem pq128BcsError_128 {eps : ℚ} (suite : PqIndiffHashSuite2026_128)
+    {t wFs wVc : ℕ} (h0 : 0 ≤ eps) (he : eps ≤ (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ))
+    (ht : t ≤ 2 ^ 64) (hwFs : wFs ≤ 2 ^ 64) (hwVc : wVc ≤ 2 ^ 64) :
+    pq128BcsError eps suite.digestBits 256 t wFs wVc ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by
+  exact pq128BcsError_rounds suite (by decide) h0 he ht hwFs hwVc
+
+/-- Real query masses may be fractional. Round each mass up separately,
+    without requiring the sum of the rounded bounds to fit in t. The clock
+    counts all interactive rounds, including every sumcheck message. -/
+theorem pq128Bcs_feasible_split {eps : ℚ} (suite : PqIndiffHashSuite2026_128)
+    {t k qV qDec qs nY : ℕ} {wFs wVc wExtract : ℝ}
+    (h0 : 0 ≤ eps) (he : eps ≤ (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ))
+    (ht : t ≤ 2 ^ 64) (hk : k ≤ 2 ^ 32)
+    (hf : 0 ≤ wFs) (hv : 0 ≤ wVc) (hx : 0 ≤ wExtract)
+    (hsplit : wFs + wVc + wExtract ≤ (t : ℝ))
+    (hV : qV ≤ 2 ^ 64) (hDec : qDec ≤ 2 ^ 64) (hQs : qs ≤ 2 ^ 64) (hY : nY ≤ 2 ^ 64) :
+    bcsExtractionError eps suite.digestBits k t ⌈wFs⌉₊ ⌈wVc⌉₊ qV qDec qs nY ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by
+  have hf' : ⌈wFs⌉₊ ≤ t := Nat.ceil_le.mpr (by linarith)
+  have hv' : ⌈wVc⌉₊ ≤ t := Nat.ceil_le.mpr (by linarith)
+  exact (bcsExtractionError_le_profile hV hDec hQs hY).trans
+    (pq128BcsError_rounds suite hk h0 he ht (hf'.trans ht) (hv'.trans ht))
+
+/-- In the explicit-tree model the verifier hashes at most one leaf and 21
+    ancestors per query, plus one Fiat-Shamir call per round. Each decider can
+    rebuild all its trees, charging at most twice their leaf count. Here nIn and
+    nOut count implicit strings. The output selection contains no repetitions.
+    The counts are upper bounds, so repeated queries can be charged separately. -/
+theorem pq128Bcs_tree_budget {eps : ℚ} (suite : PqIndiffHashSuite2026_128)
+    {k t wFs wVc qV qDec qInput qProof nIn nOut : ℕ}
+    (h0 : 0 ≤ eps) (he : eps ≤ (1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ))
+    (hk : k ≤ 2 ^ 32) (ht : t ≤ 2 ^ 64) (hf : wFs ≤ t) (hv : wVc ≤ t)
+    (hn : nIn ≤ 2 ^ 21) (hout : nOut ≤ nIn + k)
+    (hi : qInput ≤ nIn * 2 ^ 21) (hp : qProof ≤ k * 2 ^ 21)
+    (hver : qV ≤ k + 22 * (qInput + qProof))
+    (hdec : qDec ≤ (nIn + nOut) * 2 ^ 22) :
+    bcsExtractionError eps suite.digestBits k t wFs wVc qV qDec
+      (qInput + qProof + 2 ^ 21 * nOut) nIn ≤ (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by
+  refine le_trans ?_ (pq128BcsError_rounds suite hk h0 he ht (hf.trans ht) (hv.trans ht))
+  apply bcsExtractionError_le_profile <;> omega
+
+/-- One uniform E6 element has more than 383 bits of min-entropy. This
+    cardinality check does not identify the compiler's per-round coin space. -/
+theorem pq128_extension_cardinality :
+    2 ^ 383 < goldExt6Size ∧ goldExt6Size < 2 ^ 384 := by
+  decide
+
+/-- All encoded domains shrink from their initial size. A WHIR column is one
+    alphabet symbol in this model, irrespective of the packing width. -/
+theorem pq128_whir_domain_bound (prof : Protocol16BlowupProfile) (i : ℕ) :
+    prof.pq128Schedules.1.roundDomainBits i ≤ 21 ∧
+    prof.pq128Schedules.2.roundDomainBits i ≤ 21 := by
+  have init : prof.pq128Schedules.1.numVars + prof.pq128Schedules.1.logBlowup ≤ 21 ∧
+      prof.pq128Schedules.2.numVars + prof.pq128Schedules.2.logBlowup ≤ 21 := by
+    cases prof <;> decide
+  exact ⟨(Nat.sub_le _ _).trans init.1, (Nat.sub_le _ _).trans init.2⟩
+
+/-- Numerical extraction bound conditional on the RBR model and resource envelope. -/
 theorem protocol16_pq128_adaptive_qrom_bcs_128
     (prof : Protocol16BlowupProfile) (suite : PqIndiffHashSuite2026_128)
     {K t wFs wVc : ℕ} (hK : K ≤ 1024)
     (ht : t ≤ 2 ^ 64) (hwFs : wFs ≤ 2 ^ 64) (hwVc : wVc ≤ 2 ^ 64) :
-    adaptivePqBcsError2025_2166 (prof.pq128RbrError K)
-      suite.digestBits t wFs wVc 256 383 (2 ^ 21) 21 128 (2 ^ 14) ≤
+    pq128BcsError (prof.pq128RbrError K) suite.digestBits 256 t wFs wVc ≤
       (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by
-  rw [pqIndiffHashSuite_digestBits_512 suite]
-  unfold adaptivePqBcsError2025_2166 pqsrError2025_2166 mtMultiExtractError2025_2166
-  obtain ⟨_, hrbr⟩ := prof.pq128RbrError_266 hK
-  have htr1 : ((t + 256 + 1 : ℕ) : ℚ) ≤ ((2 ^ 64 + 256 + 1 : ℕ) : ℚ) := by
-    exact_mod_cast (show t + 256 + 1 ≤ 2 ^ 64 + 256 + 1 by omega)
-  have hwr1 : ((wFs + 256 : ℕ) : ℚ) ≤ ((2 ^ 64 + 256 : ℕ) : ℚ) := by
-    exact_mod_cast (show wFs + 256 ≤ 2 ^ 64 + 256 by omega)
-  have hprod1 :
-      ((t + 256 + 1 : ℕ) : ℚ) * ((wFs + 256 : ℕ) : ℚ) ≤
-        ((2 ^ 64 + 256 + 1 : ℕ) : ℚ) * ((2 ^ 64 + 256 : ℕ) : ℚ) :=
-    mul_le_mul htr1 hwr1 (by positivity) (by positivity)
-  have h1 :
-      80 * ((t + 256 + 1 : ℕ) : ℚ) * ((wFs + 256 : ℕ) : ℚ) * prof.pq128RbrError K ≤
-        80 * (((2 ^ 64 + 256 + 1 : ℕ) : ℚ) * ((2 ^ 64 + 256 : ℕ) : ℚ)) *
-          ((1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) := by
-    have ha := mul_le_mul_of_nonneg_left hrbr
-      (show (0 : ℚ) ≤ 80 * ((t + 256 + 1 : ℕ) : ℚ) * ((wFs + 256 : ℕ) : ℚ) by positivity)
-    have hb : 80 * ((t + 256 + 1 : ℕ) : ℚ) * ((wFs + 256 : ℕ) : ℚ) ≤
-        80 * (((2 ^ 64 + 256 + 1 : ℕ) : ℚ) * ((2 ^ 64 + 256 : ℕ) : ℚ)) := by nlinarith
-    exact ha.trans (mul_le_mul_of_nonneg_right hb (by positivity))
-  have h2 :
-      ((t + 256 + 1 : ℕ) : ℚ) * (256 : ℚ) / ((2 ^ 383 : ℕ) : ℚ) ≤
-        ((2 ^ 64 + 256 + 1 : ℕ) : ℚ) * (256 : ℚ) / ((2 ^ 383 : ℕ) : ℚ) :=
-    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right htr1 (by norm_num)) (by positivity)
-  have htR : (t : ℚ) ≤ ((2 ^ 64 : ℕ) : ℚ) := by exact_mod_cast ht
-  have ht1R : ((t + 1 : ℕ) : ℚ) ≤ ((2 ^ 64 + 1 : ℕ) : ℚ) := by
-    exact_mod_cast (show t + 1 ≤ 2 ^ 64 + 1 by omega)
-  have hwVcR : (wVc : ℚ) ≤ ((2 ^ 64 : ℕ) : ℚ) := by exact_mod_cast hwVc
-  have htSq : (t : ℚ) ^ 2 ≤ ((2 ^ 64 : ℕ) : ℚ) ^ 2 :=
-    pow_le_pow_left₀ (Nat.cast_nonneg t) htR 2
-  have hVcProd : (wVc : ℚ) * (t : ℚ) ^ 2 ≤ ((2 ^ 64 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) ^ 2 :=
-    mul_le_mul hwVcR htSq (by positivity) (by positivity)
-  have h3 :
-      (240 * ((t + 1 : ℕ) : ℚ) + 8 * (128 : ℚ) * ((2 ^ 21 : ℕ) : ℚ) +
-        400 * (wVc : ℚ) * ((t : ℚ) ^ 2) + 16 * ((2 ^ 14 : ℕ) : ℚ) * (21 : ℚ)) /
-        ((2 ^ 512 : ℕ) : ℚ) ≤
-      (240 * ((2 ^ 64 + 1 : ℕ) : ℚ) + 8 * (128 : ℚ) * ((2 ^ 21 : ℕ) : ℚ) +
-        400 * (((2 ^ 64 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) ^ 2) +
-        16 * ((2 ^ 14 : ℕ) : ℚ) * (21 : ℚ)) / ((2 ^ 512 : ℕ) : ℚ) :=
-    div_le_div_of_nonneg_right (by linarith) (by positivity)
-  have hnum :
-      80 * (((2 ^ 64 + 256 + 1 : ℕ) : ℚ) * ((2 ^ 64 + 256 : ℕ) : ℚ)) *
-          ((1 : ℚ) / ((2 ^ 266 : ℕ) : ℚ)) +
-        ((2 ^ 64 + 256 + 1 : ℕ) : ℚ) * (256 : ℚ) / ((2 ^ 383 : ℕ) : ℚ) +
-        (240 * ((2 ^ 64 + 1 : ℕ) : ℚ) + 8 * (128 : ℚ) * ((2 ^ 21 : ℕ) : ℚ) +
-          400 * (((2 ^ 64 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) ^ 2) +
-          16 * ((2 ^ 14 : ℕ) : ℚ) * (21 : ℚ)) / ((2 ^ 512 : ℕ) : ℚ) ≤
-        (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by norm_num
-  linarith
+  obtain ⟨h0, he⟩ := prof.pq128RbrError_266 hK
+  exact pq128BcsError_128 suite h0 he ht hwFs hwVc
 
-/-- Full `2^128`-Quantum-Query Horizon Bound for No-PoW Protocol-16 PQ-128 (`B = 4, t_0 = 254` &
-    `B = 2, t_0 = 576`): even against an extreme `t, wFs, wVc ≤ 2^128` quantum query budget,
-    Eurocrypt 2026 adaptive straight-line QROM extraction error stays `≤ 1 / 2^7` with ZERO PoW! -/
+/-- Extracted circuit witnesses for a fused batch, before any DAG output check. -/
+structure BatchExtraction (K r m k : ℕ) where
+  circuits : Fin K → WhirGateLayout.Circuit r m k
+  arithmetic : Fin K → WhirOtp.Memory
+  gates : Fin K → WhirOtp.Memory
+
+def BatchExtraction.Valid {K r m k : ℕ}
+    (w : BatchExtraction K r m k) (st : GoldPbsBatchInstance K)
+    (outs : GoldPbsBatchOutput K) : Prop :=
+  (∀ g, WhirPbsRelation.Registered (w.circuits g) ((st.gate g).toClaim (outs g))) ∧
+  ∀ g, WhirRadixRows.Valid (w.circuits g) (w.arithmetic g) (w.gates g)
+
+theorem BatchExtraction.correct {K r m k : ℕ} {w : BatchExtraction K r m k}
+    {st : GoldPbsBatchInstance K} {outs : GoldPbsBatchOutput K} (h : w.Valid st outs) :
+    GoldPbsBatchCorrect K st outs :=
+  (goldPbsBatch_circuit_sound h.2 h.1).1
+
+/-- The compiler must supply a bound on accepted runs without a valid witness.
+    This transfer allows the statement and claim to depend on the execution. -/
+theorem protocol16_pq128_falseAcceptance_of_extraction
+    {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω)
+    {K r m k : ℕ} (stmt : Ω → GoldPbsBatchInstance K) (outs : Ω → GoldPbsBatchOutput K)
+    (accept : Ω → Prop) (extract : Ω → Option (BatchExtraction K r m k))
+    (prof : Protocol16BlowupProfile) (suite : PqIndiffHashSuite2026_128)
+    {rounds t wFs wVc rMin : ℕ} (hK : K ≤ 1024) (hr : rounds ≤ 2 ^ 32) (hc : 227 ≤ rMin)
+    (ht : t ≤ 2 ^ 64) (hf : wFs ≤ 2 ^ 64) (hv : wVc ≤ 2 ^ 64)
+    (hExtract : μ {ω | accept ω ∧ ¬ ∃ w, extract ω = some w ∧
+        w.Valid (stmt ω) (outs ω)} ≤ ENNReal.ofReal
+      (pq128BcsError (prof.pq128RbrError K) suite.digestBits rounds t wFs wVc rMin : ℝ)) :
+    μ {ω | accept ω ∧ ¬ GoldPbsBatchCorrect K (stmt ω) (outs ω)} ≤
+      ENNReal.ofReal (↑((1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ)) : ℝ) := by
+  obtain ⟨h0, he⟩ := prof.pq128RbrError_266 hK
+  refine (measure_mono ?_).trans (hExtract.trans (ofReal_rat_le_of_le
+    (Protocol16VirtualAndQromSecurity.bcsExtractionError_uniform suite hc hr h0 he ht hf hv
+      (le_refl (2 ^ 64)) le_rfl le_rfl le_rfl)))
+  rintro ω ⟨ha, hwrong⟩
+  refine ⟨ha, ?_⟩
+  rintro ⟨w, _, hw⟩
+  exact hwrong (BatchExtraction.correct hw)
+
+/-- B4 arithmetic at the larger horizon, with 512 rounds and the same verifier limits. -/
 theorem protocol16_pq128_B4_full128horizon_qrom_bcs
     (suite : PqIndiffHashSuite2026_128)
     {K t wFs wVc : ℕ} (hK : K ≤ 1024)
     (ht : t ≤ 2 ^ 128) (hwFs : wFs ≤ 2 ^ 128) (hwVc : wVc ≤ 2 ^ 128) :
-    adaptivePqBcsError2025_2166
+    pq128BcsError
       (protocol16FusedBatchRbrError mainPq128B4Schedule keyPq128B4Schedule 6 8 goldExt6Size K)
-      suite.digestBits t wFs wVc 512 383 (2 ^ 21) 21 128 (2 ^ 14) ≤
-      (1 : ℚ) / ((2 ^ 7 : ℕ) : ℚ) := by
+      suite.digestBits 512 t wFs wVc ≤ (1 : ℚ) / ((2 ^ 5 : ℕ) : ℚ) := by
   rw [pqIndiffHashSuite_digestBits_512 suite]
-  unfold adaptivePqBcsError2025_2166 pqsrError2025_2166
-  obtain ⟨_, hrbr⟩ := protocol16FusedBatch_PQ128_B4_rbr_270 hK
-  have hmt := sha512_mt_multi_extract_2025_2166_tight_119 ht hwVc
-  have htr : ((t + 512 + 1 : ℕ) : ℚ) ≤ ((2 ^ 128 + 512 + 1 : ℕ) : ℚ) := by
-    exact_mod_cast (show t + 512 + 1 ≤ 2 ^ 128 + 512 + 1 by omega)
-  have hwr : ((wFs + 512 : ℕ) : ℚ) ≤ ((2 ^ 128 + 512 : ℕ) : ℚ) := by
-    exact_mod_cast (show wFs + 512 ≤ 2 ^ 128 + 512 by omega)
-  have hprod :
-      ((t + 512 + 1 : ℕ) : ℚ) * ((wFs + 512 : ℕ) : ℚ) ≤
-        ((2 ^ 128 + 512 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 512 : ℕ) : ℚ) :=
-    mul_le_mul htr hwr (by positivity) (by positivity)
-  have h1 :
-      80 * ((t + 512 + 1 : ℕ) : ℚ) * ((wFs + 512 : ℕ) : ℚ) *
-          protocol16FusedBatchRbrError mainPq128B4Schedule keyPq128B4Schedule 6 8 goldExt6Size K ≤
-        80 * (((2 ^ 128 + 512 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 512 : ℕ) : ℚ)) *
-          ((1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ)) := by
-    have ha := mul_le_mul_of_nonneg_left hrbr
-      (show (0 : ℚ) ≤ 80 * ((t + 512 + 1 : ℕ) : ℚ) * ((wFs + 512 : ℕ) : ℚ) by positivity)
-    have hb : 80 * ((t + 512 + 1 : ℕ) : ℚ) * ((wFs + 512 : ℕ) : ℚ) ≤
-        80 * (((2 ^ 128 + 512 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 512 : ℕ) : ℚ)) := by nlinarith
-    exact ha.trans (mul_le_mul_of_nonneg_right hb (by positivity))
-  have h2 :
-      ((t + 512 + 1 : ℕ) : ℚ) * (512 : ℚ) / ((2 ^ 383 : ℕ) : ℚ) ≤
-        ((2 ^ 128 + 512 + 1 : ℕ) : ℚ) * (512 : ℚ) / ((2 ^ 383 : ℕ) : ℚ) :=
-    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right htr (by norm_num)) (by positivity)
-  have hnum :
-      80 * (((2 ^ 128 + 512 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 512 : ℕ) : ℚ)) *
-          ((1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ)) +
-        ((2 ^ 128 + 512 + 1 : ℕ) : ℚ) * (512 : ℚ) / ((2 ^ 383 : ℕ) : ℚ) +
-        (1 : ℚ) / ((2 ^ 119 : ℕ) : ℚ) ≤
-      (1 : ℚ) / ((2 ^ 7 : ℕ) : ℚ) := by norm_num
-  linarith
+  obtain ⟨h0, he⟩ := protocol16FusedBatch_PQ128_B4_rbr_270 hK
+  refine (pq128BcsError_mono h0 he ht hwFs hwVc).trans ?_
+  norm_num [pq128BcsError, bcsExtractionError, pqsrError2025_2166]
 
 /-! ### 5. Classical-Only 256-Bit Shorter-Digest (`Digest256`: `SHAKE256-256` / `BLAKE3-256`) Security
     & Sharp Quantum BHT Boundary -/

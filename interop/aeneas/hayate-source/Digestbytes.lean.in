@@ -1,0 +1,56 @@
+namespace digestbytes
+
+def recordHalves : serde.Serializer Unit InputIndexedOracle.Input Unit where
+  serialize_halves _ first last := ok (.Ok ((first.val ++ last.val).map (fun byte => byte.bv.toFin)))
+
+set_option backward.isDefEq.respectTransparency false in
+theorem digest_bytes_exact (digest : Digest512) :
+    halves recordHalves digest () =
+      ok (.Ok (digest.val.map (fun byte => byte.bv.toFin))) := by
+  have size : digest.val.length = 64 := digest.property
+  simp [halves, core.array.Array.index, core.ops.index.IndexSlice, core.slice.index.Slice.index,
+    core.slice.index.SliceIndexRangeToUsizeSlice, core.slice.index.SliceIndexRangeToUsizeSlice.index,
+    core.slice.index.SliceIndexRangeFromUsizeSlice, core.slice.index.SliceIndexRangeFromUsizeSlice.index,
+    core.array.TryFromSharedArraySlice.try_from, converted, Array.to_slice,
+    bind_tc_ok, PairShared0ArrayU832Shared1ArrayU832.Insts.DigestbytesSerialize.serialize,
+    recordHalves,
+    List.slice, Slice.drop, UScalar.eq_equiv, size]
+
+def modelDigest (digest : Digest512) : NativeRootMessage.Digest :=
+  fun index => (digest.val[index.val]'(digest.property.symm ▸ index.isLt)).bv.toFin
+
+theorem digest_codec_exact (digest : Digest512) :
+    halves recordHalves digest () =
+      ok (.Ok (NativeByteCodec.digest.encode (modelDigest digest))) := by
+  rw [digest_bytes_exact, NativeByteCodec.digest_encode]
+  congr 2
+  apply List.ext_getElem
+  · have size : digest.val.length = 64 := digest.property
+    simpa only [List.length_map, List.length_ofFn] using size
+  · intro index nativeBound modelBound
+    rw [List.getElem_ofFn, List.getElem_map]
+    rfl
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input)
+
+def image (d : Digest) : Digest512 :=
+  ⟨(List.ofFn d).map (fun b => ⟨⟨b⟩⟩),by simp⟩
+
+theorem image_round_trip (d : Digest) : modelDigest (image d) = d := by
+  funext i
+  simp only [modelDigest,image,List.getElem_map,List.getElem_ofFn]
+
+def digest (d : Digest) : Input :=
+  match halves recordHalves (image d) () with
+  | .ok (.Ok xs) => xs
+  | _ => []
+
+theorem digest_bytes (d : Digest) : digest d = List.ofFn d := by
+  rw [digest,digest_codec_exact,image_round_trip,NativeByteCodec.digest_encode]
+
+end digestbytes
+
+#print axioms digestbytes.digest_bytes_exact
+#print axioms digestbytes.digest_codec_exact
+#print axioms digestbytes.image_round_trip
+#print axioms digestbytes.digest_bytes

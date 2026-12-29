@@ -1,0 +1,206 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Hooks
+open hooks
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustChannel (reply)
+open NativeExtensionDescriptor (descriptor tableBytes_length)
+
+/-- The callback records arguments at the boundary of the already extracted
+    byte engine. Its one reply is shared with the low-level execution by
+    matching that execution's entire token stream. -/
+structure Log where
+  protocol : Input
+  profile : Block
+  checkpoint : Block
+  calls : List Token
+
+def Log.emit (x : Log) (t : Token) := {x with calls := x.calls ++ [t]}
+
+def table : Vec U8 :=
+  ⟨(descriptor 6 7).map (fun i => ⟨BitVec.ofFin i⟩),by
+    rw [List.length_map,descriptor,tableBytes_length]
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide⟩
+
+theorem table_data : data (Vec.deref table) = descriptor 6 7 := by
+  change ((descriptor 6 7).map _).map _ = _
+  rw [List.map_map]
+  exact List.map_id _
+
+def values (xs : Vec U64) := xs.val.map UScalar.val
+
+def sample (xs : Vec U64) : wide.Six := wide.array (reply (values xs))
+
+def collect (n : Usize) (xs : Vec U64) : Vec wide.Six :=
+  if n.val = 0 then Vec.new _ else ⟨[sample xs],by
+    change 1 ≤ Usize.max
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide⟩
+
+def recorder (xs : Vec U64) (bs : Slice U8) : Engine Log where
+  new app d := ok ⟨data app,d,d,[]⟩
+  extension_basis := ok table
+  append_bytes x a b := ok (x.emit (.append (data a) (data b)))
+  challenge_bytes x a buf := ok (x.emit (.bytes (data a) buf.val.length (data bs)),bs)
+  field_values x a _ n := ok (xs,x.emit (.field (data a) n.val (values xs)))
+  field_build x a _ n := ok (collect n xs,x.emit (.field (data a) n.val (values xs)))
+  fork_child x a ctx :=
+    ok ({x with calls := []},x.emit (.fork (data a) (data ctx)))
+  finish_linked_child parent _ child := ok (parent.emit .finish,child)
+  checkpoint x := ok (x.checkpoint,x.emit (.snapshot true))
+  profile_id x := ok x.profile
+
+abbrev Wrapper := hooks.Transcript Log
+def calls (t : Wrapper) : List Token :=
+  match t.classical with
+  | some (x,_) => x.calls
+  | none => []
+
+def fresh (id : Block) (stamp : Block) (extension : Bool) (binding : Option ParentBinding := none) :
+    Wrapper :=
+  ⟨binding,true,true,true,true,some (⟨[],id,stamp,[]⟩,extension)⟩
+
+def inspect {A B : Type} (r : Result A) (f : A → B) : Result B := do
+  let x ← r
+  ok (f x)
+
+abbrev standard := recorder (Vec.new U64) ⟨[],by simp⟩
+
+variable {xs : Vec U64} {a ctx buf result : Slice U8} {r : Log}
+    {t u child : Wrapper} {stamp : Block} {n : Usize}
+theorem characteristic :
+    data (Array.to_slice (core.num.U128.to_le_bytes 18446744069414584321#u128)) =
+      TranscriptFrame.littleEndian 16 NativeFields.goldilocksModulus :=
+  stream.le128 _
+
+theorem constructor (id : Block) :
+    inspect (hooks.Transcript.new_classical_atomic_columns standard id) calls = ok mainFrames := by
+  unfold mainFrames
+  rw [← characteristic]
+  rfl
+
+theorem vector (d s : Block) (a : Slice U8) (n : Usize) (xs : Vec U64) :
+    inspect (hooks.Transcript.get_vec_challenge (recorder xs buf) (fresh d s false) a n)
+      (fun (v,t) => (v,calls t)) =
+      ok (xs,[message (typed true),message (marker false),.field (data a) n.val (values xs)]) := by
+  rfl
+
+theorem body (d s : Block) (ext : Bool) (a buf result : Slice U8) :
+    inspect (hooks.Transcript.get_challenge_bytes (recorder xs result) (fresh d s ext) a buf)
+      (fun (t,b) => (calls t,b)) =
+      ok ([.bytes (data a) buf.val.length (data result)],result) := by
+  rfl
+theorem mul (n k : Usize) (eq : k.val = n.val * 6) :
+    Usize.checked_mul n 6#usize = some k := by
+  have h := Usize.checked_mul_bv_spec n 6#usize
+  cases e : Usize.checked_mul n 6#usize with
+  | none =>
+    rw [e] at h
+    change Usize.max < n.val * 6 at h
+    have lim : k.val ≤ Usize.max := by
+      rw [← UScalar.max_USize_eq,UScalar.max]
+      exact Nat.le_sub_one_of_lt k.bv.isLt
+    exact False.elim (Nat.not_lt_of_ge lim (eq.symm ▸ h))
+  | some v =>
+    rw [e] at h
+    exact congrArg some (UScalar.eq_of_val_eq (h.2.1.trans eq.symm))
+theorem extMessages :
+    extension = [message (marker true),.append (utf8 "extension basis") (data (Vec.deref table))] := by
+  rw [table_data]
+  rfl
+
+theorem scalar (d s : Block) (a : Slice U8) (xs : Vec U64) :
+    inspect (hooks.Transcript.get_challenge (recorder xs buf) (fresh d s true) a)
+      (fun (v,t) => (v,calls t)) =
+      ok (sample xs,message (typed false) :: extension ++ [.field (data a) 6 (values xs)]) := by
+  rw [extMessages]
+  simp only [inspect,hooks.Transcript.get_challenge,fresh,lift,bind_tc_ok,massert,ite_true,
+    classical_extension,challenge_extension,mul 1#usize 6#usize rfl]
+  rfl
+def selected (n : Nat) (id : Block) : Result Wrapper :=
+  match n with
+  | 1 => hooks.Transcript.new_classical standard id
+  | 2 => hooks.Transcript.new_classical_atomic_ntt standard id
+  | 3 => hooks.Transcript.new_classical_atomic_phases standard id
+  | 4 => hooks.Transcript.new_classical_atomic_zerocheck standard id
+  | 5 => hooks.Transcript.new_classical_atomic_columns standard id
+  | _ => fail panic
+
+theorem schedule {n : Nat} (h : selected n id = ok t) : calls t = mainFrames.take n := by
+  have h' : inspect (selected n id) calls = ok (calls t) := by rw [h];rfl
+  unfold mainFrames
+  rw [← characteristic]
+  unfold selected at h'
+  split at h' <;> try contradiction
+  all_goals apply Result.ok.inj;exact h'.symm
+
+theorem protocol (d : Block) :
+    inspect (hooks.Transcript.new_classical_atomic_columns standard d) (fun t =>
+      t.classical.map (fun (x,b) => (x.protocol,x.profile,b,t.atomic_ntt_rows,
+        t.atomic_joint_projections,t.atomic_zerocheck,t.atomic_brakedown_columns))) =
+      ok (some (HayateProfileBytes.app,d,false,true,true,true,true)) := by
+  rfl
+end Hooks
+
+#print axioms Hooks.table_data
+#print axioms Hooks.characteristic
+#print axioms Hooks.constructor
+#print axioms Hooks.vector
+#print axioms Hooks.body
+#print axioms Hooks.mul
+#print axioms Hooks.extMessages
+#print axioms Hooks.scalar
+#print axioms Hooks.schedule
+#print axioms Hooks.protocol
+end
+end RustMachine

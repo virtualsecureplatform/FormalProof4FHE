@@ -1,0 +1,159 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustBatchPath (Passed)
+open HayateRustSchedule (Scheduled branch)
+open HayateRustDeferred (CallArgs Gamma gammaName)
+open HayateRustDispatch (Configured)
+open HayateRustRounds (publicParams)
+open HayateCallList (Logged effective)
+open HayateLocations (Version)
+open HayateLeaves (decode)
+open HayateRustAccess (page)
+open HayateQuantumFold (scalar)
+open HayateDeferredStages (stages)
+open support (Commitment Layouts)
+open RustPack (stageList)
+
+variable {ps setup proof : V α} {ver : Version} {k : Nat} {d : C α}
+    {app : Slice U8} {init : S} {cache : Cache}
+
+open HayateRustRequests (Interval)
+open HayateLocations (count)
+variable {x₀ y₀ : State S} {reg : support.Registry}
+    {cs : Slice (Commitment Digest)} {ls : Layouts}
+theorem dispatch_meter
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (fit : Matches prof b (publicParams b (d.arg 0)))
+    (params : PackedParameters b (d.arg 0))
+    (mode : Configured b (d.arg 0))
+    (tail : b = true → (((d.arg 0).get 7).get 0).get 4 = .word 0)
+    (confirmed : Confirmed b ver k d cs reg ls)
+    (before : Steps p w first x₀) (after : Steps p w y₀ last)
+    (run : Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      (.body dispatch.id) d x₀ y₀) :
+    Interval x₀.inputs y₀.inputs (pcsPrice prof b ver k) := by
+  have tag : (d.arg 4).tag = b.toNat := by rw [confirmed.layout];cases b <;> rfl
+  obtain ⟨kind,r,t,trace,u,x,y,_,_,c,f,head,gamma,coin,args,fold,obs,endCall,exit⟩ :=
+    HayateRustDeferred.dispatch_order classical_mode mode run
+  obtain ⟨calls,lift,m,beginCall,pre,sent,beginning⟩ := registry head
+  obtain ⟨n,s,e,post,empty,link,skip⟩ := child_start beginning
+  have parent : Fork (ordinaryWire codec) id p w (announced r) x₀ u := by
+    rw [← sent]
+    exact ⟨m,n,s,e,pre,post,empty,link,skip⟩
+  have child := child_end obs endCall exit
+  have front := before.trans parent.progress
+  have input := front.trans (progress coin)
+  have output := child.progress.trans after
+  obtain ⟨j,z,a,path⟩ := HayateRustBatchPath.path fold
+  have geom := geometry params fit args.config args.inner
+  obtain ⟨⟨h⟩,cap,pass,wh⟩ := computation start input output geom.degree args.proof path
+  have par : base b (a.arg 0) = publicParams b (d.arg 0) := by rw [pass.parameters,args.inner];rfl
+  obtain ⟨l,ts,ps,v₀,v₁,verified⟩ := at_run (codec := initialWire codec)
+    start log fit par pass.noMask cap (by rw [pass.parameters,args.inner];exact tail)
+    (by rw [pass.values,HayateRustBatchPath.rows,args.proof])
+    (by rw [pass.proof,HayateRustBatchPath.polynomial,args.proof];rfl)
+    (input.trans h.progress) output wh
+  obtain ⟨rs,is,ns,gs,q⟩ := verified.grouping
+  have auth : ∃ ctx cs, ∃ bound : BoundRoots b a l cache rs is ns ctx cs, Header p w z v₀ b bound := by
+    cases b
+    · exact verified.plain_header fit q log
+    · exact verified.lift_header fit q log
+  obtain ⟨_,_,bound,header⟩ := auth
+  have priced := verified.meter fit log q header
+  have given := h.registered_args args
+  have same := RustPack.stageList_inj (confirmed.stages.symm.trans given.input)
+  subst reg
+  obtain ⟨_,admission⟩ := h.admit_rows args pass params (HayateRustAdmission.nonempty trace).2
+    tag calls lift bound header.rows confirmed.checked.transforms
+  have size : b = true → (tablePlan bound).layout.size = count ver k := by
+    intro eq
+    subst b
+    exact HayateGeometry.Rotation.size (confirmed.ordered admission).geometry
+  have price : pcsPrice prof b ver k = openingPrice prof b (tablePlan bound).layout.size := by
+    cases b
+    · exact (openingPrice_plain prof _).symm
+    rw [size rfl,openingPrice_lifted]
+    rfl
+  obtain ⟨v,_,posts,read⟩ := announced_blocks (gamma.stages.trans given.input)
+    (fun hb => by rw [(gamma.more hb).1,tag,hb];rfl) coin
+  have left := parent.progress.no_charge (parent.paid start before)
+  have right := child.progress.no_charge (child.paid start (input.trans (progress fold)))
+  obtain ⟨move,eq⟩ := posts.unread
+  have subtotal := (((read.bill true).join h.bill).join priced).measure start (front.trans move)
+  rw [price]
+  obtain ⟨xs,hx,seen⟩ := subtotal
+  exact ⟨xs,by rw [right,hx,eq,left],seen⟩
+open HayateRustVerifiers (params gates)
+open HayateRustRoles (singleGate)
+variable {ctx : Contexts α}
+
+theorem RoleRun.opening_meter {kind : Entry}
+    (h : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec)) id p w b kind a x y)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (len : gates b kind a = n) (solo : singleGate kind = HayateStageOrder.direct (branch kind) n)
+    (fit : Matches prof b (publicParams b ((params b a).get 0)))
+    (tail : b = true → ((((params b a).get 0).get 7).get 0).get 4 = .word 0) :
+    Interval h.beginPcs.inputs h.endPcs.inputs (pcsPrice prof b (branch kind) n) := by
+
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,arg,_,checked,run⟩ := h.confirmed len solo
+  have prior := before.trans ((role_chain h.pre).trans
+    ((role_step h.compare).trans (role_chain h.post)))
+  have later := (role_chain h.tail).trans after
+  exact dispatch_meter (codec := deferredWire (registryWire (endWire codec))) start log
+    (by rw [arg];exact fit) (by rw [arg];exact h.geometry.packed) (by rw [arg];exact h.cfg)
+    (by rw [arg];exact tail) checked prior later (base_run run)
+
+#print axioms dispatch_meter
+#print axioms RoleRun.opening_meter
+end
+end RustMachine

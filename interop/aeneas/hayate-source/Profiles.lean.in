@@ -1,0 +1,222 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupPoint (jobs depth)
+open HayateRustVirtual (Batch Direct batchLead batchTail baseStack helperStack exponent cut rounded)
+open HayateLookupRequests (Sources Spec)
+open WhirMultiProof (Raw)
+open RustPack (sizes arrayVec)
+open HayateRustChecks (batchId)
+open HayateRustFlow (Event Plan)
+open HayateRustGkr (At)
+open HayateRustOrdinary (leaf)
+
+variable {ctx : Contexts α} {k l e : Nat} {rs : Slice (tuples.Request Raw)}
+    {t : List (HayateRustFlow.Event (C α))}
+
+def slotCount (b : Bool) := if b then 18 else 25
+
+def questions : (b : Bool) → Fin (jobs b + 1) → Spec (slotCount b)
+  | true => HayateLookupRequests.main
+  | false => HayateLookupRequests.key
+
+def spanSize (b : Bool) (k e : Nat) := if b then 2^e * 2^21 else k*2^11
+
+theorem job_fit (b : Bool) : jobs b + 1 < 2^64 := by cases b <;> decide +kernel
+
+theorem lookup_inputs {batch : Bool} {roots : Fin (slotCount b) → Digest}
+    (flags : a.arg 4 = virtualClaims b) (tasks : a.arg 3 = jobRequests rs)
+    (cat : a.arg 2 = catalog v roots) (mode : (a.arg 6).tag = 0)
+    (shape : LookupGeometry batch v (depth b e + 1))
+    (scheme : Uniform rs (questions b) l) :
+    Nonempty (LookupInputs batch b a (questions b) l (depth b e) v roots) := by
+  refine ⟨⟨rs,flags,tasks,cat,mode,shape,scheme,?_,?_,?_,shape.small,?_,?_,?_⟩⟩
+  · cases b <;> decide +kernel
+  · cases b <;> decide +kernel
+  · unfold depth; split <;> omega
+  · cases b
+    · exact uses_key
+    · exact uses_main
+  · cases b
+    · exact inspects_key
+    · exact inspects_main
+  · cases b
+    · exact ordinary_key
+    · exact ordinary_main
+
+theorem built_questions (built : BuiltRequests c)
+    (kind : c.arg 1 = .flag b) (tag : c.arg 2 = .flag b)
+    (base : (c.arg 0).get 0 = .word (bits b)) (copies : (c.arg 0).get 2 = .word 1)
+    (size : (c.arg 0).get 1 = .word l) :
+    ∃ rs, c.out.get 0 = jobRequests rs ∧ c.out.get 1 = virtualClaims b ∧
+      Uniform rs (questions b) l := by
+  obtain ⟨len,eq,h⟩ := built b kind tag base copies
+  have eq' : len.val = l := Value.word.inj (eq.symm.trans size)
+  rw [← eq']
+  cases b
+  · obtain ⟨rs,pass,out⟩ := h
+    rw [out]
+    exact ⟨rs,rfl,rfl,switch_registration pass⟩
+  · obtain ⟨rs,fs,pass,out⟩ := h
+    rw [out]
+    obtain ⟨scheme,forms⟩ := rotation_registration (α := α) pass
+    exact ⟨rs,rfl,forms,scheme⟩
+theorem gate_rounding (limit : k ≤ 1024) :
+    rounded k = 2^(Nat.clog 2 k) ∧ (rounded k).log2 = Nat.clog 2 k := by
+  have exp : Nat.clog 2 k ≤ 10 := Nat.clog_le_of_le_pow limit
+  have round : rounded k = 2^(Nat.clog 2 k) := by
+    unfold rounded
+    split
+    next small => rw [Nat.clog_of_right_le_one small,pow_zero]
+    next large =>
+      have lt : 1 < k := by omega
+      have lo := Nat.pow_pred_clog_lt_self 2 lt
+      rw [Nat.pred_eq_sub_one] at lo
+      have hi := Nat.le_pow_clog (b := 2) (by decide) k
+      have pos := Nat.clog_pos (b := 2) (by decide) lt
+      have e : (k-1).log2 = Nat.clog 2 k - 1 := by
+        rw [Nat.log2_eq_log_two,Nat.log_eq_iff (.inr ⟨by decide,by omega⟩),Nat.sub_add_cancel pos]
+        omega
+      rw [e,Nat.sub_add_cancel pos,Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide)
+        (show Nat.clog 2 k < 64 by omega))]
+  rw [round,Nat.log2_eq_log_two,Nat.log_pow (by decide)]
+  exact ⟨rfl,rfl⟩
+
+theorem slots_calculated (n : r 10 = .word (digitsFor b)) (tag : r 4 = .flag b) :
+    HayateRustVirtual.slots b r = slotCount b := by
+  unfold HayateRustVirtual.slots
+  rw [n,tag]
+  cases b <;> rfl
+structure VirtualConfig (b : Bool) (v : V α) : Prop where
+  basis : v.get 0 = .word (bits b)
+  repetitions : v.get 2 = .word 1
+
+structure GateSetup (b : Bool) (k e : Nat) (a : C α) : Prop where
+  config : VirtualConfig b (a.arg 1)
+  parameters : PackedParameters b (a.arg 2)
+  count : (HayateRustVirtual.gates b a).num = k
+  ring : b = true → a.arg 3 = .word 1024
+  valid : 0 < k
+  small : k ≤ 1024
+  height : e = Nat.clog 2 k
+
+theorem GateSetup.exp (h : GateSetup b k e a) : exponent b a = e := by
+  rw [exponent,h.count,(gate_rounding h.small).2,h.height]
+
+theorem GateSetup.bound (h : GateSetup b k e a) : e ≤ 10 := by
+  rw [h.height]
+  exact Nat.clog_le_of_le_pow h.small
+
+theorem GateSetup.fits (h : GateSetup b k e a) : k ≤ 2^e := by
+  rw [h.height]
+  exact Nat.le_pow_clog (by decide) _
+
+theorem PackedParameters.scalar (h : PackedParameters b v) :
+    HayateRustVirtual.scalar v = if b then 21 else 11 := by
+  rw [HayateRustVirtual.scalar,HayateRustVirtual.variables,HayateRustVirtual.width,
+    h.scale,h.width]
+  simp only [Value.num]
+  cases b <;> decide +kernel
+
+theorem GateSetup.cut (h : GateSetup b k e a) : cut b a = (batchLayout b e).split := by
+  unfold HayateRustVirtual.cut
+  rw [h.parameters.scalar]
+  cases b
+  · rfl
+  · rw [h.ring rfl]
+    simp only [Value.num, ite_true, show Nat.log2 1024 = 10 by decide +kernel]
+    rfl
+
+theorem GateSetup.length (h : GateSetup b k e a) :
+    HayateRustVirtual.size b a = spanSize b k e := by
+  rw [HayateRustVirtual.size,h.count,(gate_rounding h.small).1,← h.height,h.parameters.scalar]
+  have upper : 2^e ≤ 1024 := Nat.pow_le_pow_right (by decide) h.bound
+  have le := h.small
+  cases b
+  · change (k*2^11)%2^64 = k*2^11
+    rw [Nat.mod_eq_of_lt (by omega)]
+  · change (2^e*2^21)%2^64 = 2^e*2^21
+    rw [Nat.mod_eq_of_lt (by omega)]
+
+def stackHeight (b : Bool) (e : Nat) := (if b then 18 else 8) + e
+
+theorem stack_height (b : Bool) (e : Nat) : stackHeight b e + 3 = depth b e + 1 := by
+  unfold stackHeight depth
+  cases b <;> simp only [Bool.false_eq_true,↓reduceIte] <;> omega
+
+theorem stack_small (b : Bool) (le : e ≤ 10) : stackHeight b e + 3 ≤ 31 := by
+  unfold stackHeight
+  split <;> omega
+
+theorem GateSetup.virtual_depth (h : GateSetup b k e a) :
+    HayateRustVirtual.depth b a = .word (stackHeight b e) := by
+  rw [HayateRustVirtual.depth,HayateRustVirtual.variables,h.exp,h.parameters.scale,
+    show (Value.word (α := Item α) (if b then 18 else 8)).num = (if b then 18 else 8) from rfl]
+  have := stack_small b h.bound
+  change Value.word (stackHeight b e % 2^64) = _
+  rw [Nat.mod_eq_of_lt (show stackHeight b e < 2^64 by omega)]
+
+#print axioms job_fit
+#print axioms lookup_inputs
+#print axioms built_questions
+#print axioms gate_rounding
+#print axioms slots_calculated
+#print axioms GateSetup.exp
+#print axioms GateSetup.bound
+#print axioms GateSetup.fits
+#print axioms PackedParameters.scalar
+#print axioms GateSetup.cut
+#print axioms GateSetup.length
+#print axioms stack_height
+#print axioms stack_small
+#print axioms GateSetup.virtual_depth
+end
+end RustMachine

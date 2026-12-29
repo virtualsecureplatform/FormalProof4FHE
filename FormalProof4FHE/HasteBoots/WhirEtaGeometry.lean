@@ -12,10 +12,10 @@ noncomputable section
 
 section
 open WhirSpace MvPolynomial
-variable {F K : Type} [Field F] [Field K] {n : ℕ} {xs : Fin n → K} {y : Rows K n}
+variable {F K : Type} [Field F] [Field K] {n δ : ℕ} {xs : Fin n → K} {y : Rows K n δ}
   {x : Point K → Fin 3 → F} {s : Finset (Point K)} {c : Box} {p q : Poly F}
 
-def Tests (xs : Fin n → K) (y : Rows K n) (x : Point K → Fin 3 → F) (s : Finset (Point K)) (c : Box) :=
+def Tests (xs : Fin n → K) (y : Rows K n δ) (x : Point K → Fin 3 → F) (s : Finset (Point K)) (c : Box) :=
   ∀ j, ∃ r : Poly F, deg r ≤ c ∧ ∀ i ∈ s, hit xs y i j ↔ eval (x i) r = 0
 
 theorem is_curve (test : Tests xs y x s c)
@@ -85,7 +85,7 @@ theorem surface_cover (inj : Set.InjOn x s) (nz : p ≠ 0)
 end
 
 open Polynomial
-variable {F : Type} [Field F] {n A D J B m Z : ℕ}
+variable {F : Type} [Field F] {n A D J B m Z δ : ℕ}
 section
 open WhirJointGeometry WhirSpace
 open WhirCounting (jet Regular)
@@ -93,8 +93,8 @@ open WhirTaylor (tau weight taylor_sum)
 variable {a b : ℕ} {f : Form F}
 
 theorem test (hf : Expr Z a b f) (ha : 0 < a) (hb : 0 < b)
-    (fact : ∀ l ≤ D, (l.factorial : F) ≠ 0) (x : F) (y : F[X]) (dy : y.natDegree ≤ 4) :
-    ∃ r, Expr (4+tau D*Z) (1+tau D*(a-1)) (tau D*(b-1)+D) r ∧
+    (fact : ∀ l ≤ D, (l.factorial : F) ≠ 0) (x : F) (y : F[X]) (dy : y.natDegree ≤ δ) :
+    ∃ r, Expr (δ+tau D*Z) (1+tau D*(a-1)) (tau D*(b-1)+D) r ∧
       ∀ z : F, ∀ p : F[X], p.natDegree ≤ D → val f z p = 0 → val (sep f) z p ≠ 0 →
         (p.eval x = y.eval z ↔ val r z p = 0) := by
   choose! r hr er using (fun l (hl : l ≤ D) => padded hf ha hb l hl)
@@ -106,7 +106,7 @@ theorem test (hf : Expr Z a b f) (ha : 0 < a) (hb : 0 < b)
       (mem_range.mp hl)))).raise (by omega) (by omega) (by omega)
   let line : Form F := fun z _ => C (C (y.eval z))
   have last := (coeff_expr y dy).mul (hf.partial.1.pow (tau D))
-  refine ⟨_,(total.raise (Nat.le_add_left _ 4) le_rfl le_rfl).sub (last.raise (by omega) (by omega) (by omega)),fun z p hp root reg => ?_⟩
+  refine ⟨_,(total.raise (Nat.le_add_left _ δ) le_rfl le_rfl).sub (last.raise (by omega) (by omega) (by omega)),fun z p hp root reg => ?_⟩
   have eq : val (∑ l ∈ range (D+1), terms l) z p = C (p.eval x) * val (sep f) z p ^ tau D := by
     rw [← taylor_sum x p hp fact,sum_mul]
     unfold val
@@ -122,21 +122,21 @@ theorem test (hf : Expr Z a b f) (ha : 0 < a) (hb : 0 < b)
   exact C_injective.eq_iff.symm
 
 
-def bounds (D J B Z i : ℕ) : Box :=
-  ![4+tau D*Z,1+tau D*(J-i-1),tau D*(B-i-1)+D]
+def bounds (δ D J B Z i : ℕ) : Box :=
+  ![δ+tau D*Z,1+tau D*(J-i-1),tau D*(B-i-1)+D]
 
-def cost (D J B Z i : ℕ) :=
-  let t := 4+(2*D-3)*Z
+def cost (δ D J B Z i : ℕ) :=
+  let t := δ+(2*D-3)*Z
   let u := 1+(2*D-3)*(J-i-1)
   let v := (2*D-3)*(B-i-1)+D
   Z*(u*v+v*u)+(J-i)*(t*v+v*t)+(B-i)*(t*u+u*t)
 
-theorem stage_cover (xs : Fin n → F) (y : Rows F n)
+theorem stage_cover (positive : 0 < δ) (xs : Fin n → F) (y : Rows F n δ)
     (q : VectorP F D A m B J) (weight : ∀ j, Weight j.1.val Z (q j))
     (bj : B ≤ J) (hd : 0 < D) (fact : ∀ l ≤ D, (l.factorial : F) ≠ 0)
     (i : ℕ) (hi : i < B) (s : Finset (Point F))
     (info : ∀ p ∈ s, p.2.natDegree ≤ D ∧ Regular (jet (Coeff q p.1)) i p.2)
-    : cover s (cost D J B Z i) (sheet xs y) := by
+    : cover s (cost δ D J B Z i) (sheet xs y) := by
   by_cases ne : s.Nonempty
   case neg => exact ⟨0,Fin.elim0,Fin.elim0,fun j => Fin.elim0 j,
     fun p hp => (ne ⟨p,hp⟩).elim,by simp⟩
@@ -163,7 +163,7 @@ theorem stage_cover (xs : Fin n → F) (y : Rows F n)
     simp [val,sep,flat]
   have vanish (p) (hp : p ∈ s) : MvPolynomial.eval (coords φ p) Q = 0 :=
     (eq _ _ _).trans ((congrArg φ (reg p hp).1).trans (map_zero φ))
-  have tests : Tests xs y (coords φ) s (bounds D J B Z i) := by
+  have tests : Tests xs y (coords φ) s (bounds δ D J B Z i) := by
     intro j
     obtain ⟨r,hr,er⟩ := test h (by omega) (by omega) fact (xs j) (poly (fun l => y l j)) (degree _)
     obtain ⟨v,hv,ev⟩ := hr.coordinates φ
@@ -171,8 +171,8 @@ theorem stage_cover (xs : Fin n → F) (y : Rows F n)
     unfold WhirJointGeometry.coords
     rw [ev,← map_zero φ,inj.eq_iff]
     simpa only [hit,batch,WhirAuxLinear.evaluate,val] using er _ _ (info p hp).1 (reg p hp).1 (reg p hp).2
-  have pos (j) : 0 < bounds D J B Z i j := by
-    fin_cases j <;> simp [bounds]; omega
+  have pos (j) : 0 < bounds δ D J B Z i j := by
+    fin_cases j <;> simp [bounds] <;> omega
   obtain ⟨m,v,b,ok,all,sz⟩ := surface_cover one nz vanish tests pos
   exact ⟨m,v,b,ok,all,sz.trans (mix_mono hQ le_rfl le_rfl)⟩
 
@@ -184,9 +184,9 @@ open WhirOrdinary WhirPlane
 open WhirTaylor (Form Expr sep weight taylor_sum)
 variable {t u a b : ℕ} {f : Form F}
 
-theorem ordinary_test (hf : Expr a b f) (ha : 0 < a) (hb : 0 < b)
-    (fact : ∀ l ≤ D, (l.factorial : F) ≠ 0) (x : F) (y : F[X]) (dy : y.natDegree ≤ 4) :
-    ∃ r, Expr (4+tau D*(a-1)) (1+tau D*(b-1)) r ∧
+theorem ordinary_test (positive : 0 < δ) (hf : Expr a b f) (ha : 0 < a) (hb : 0 < b)
+    (fact : ∀ l ≤ D, (l.factorial : F) ≠ 0) (x : F) (y : F[X]) (dy : y.natDegree ≤ δ) :
+    ∃ r, Expr (δ+tau D*(a-1)) (1+tau D*(b-1)) r ∧
       ∀ z : F, ∀ p : F[X], p.natDegree ≤ D → val f z p = 0 → val (sep f) z p ≠ 0 →
         (p.eval x = y.eval z ↔ val r z p = 0) := by
   choose! r hr er using (fun l (hl : l ≤ D) => padded hf ha hb l hl)
@@ -213,13 +213,13 @@ theorem ordinary_test (hf : Expr a b f) (ha : 0 < a) (hb : 0 < b)
     or_iff_left (pow_ne_zero _ reg),sub_eq_zero]
   exact C_injective.eq_iff.symm
 
-def ordinaryCost (D t : ℕ) := t * (4+tau D*(t-1))
+def ordinaryCost (δ D t : ℕ) := t * (δ+tau D*(t-1))
 
-theorem ordinary_cover (xs : Fin n → F) (y : Rows F n) (s : Finset (Point F))
+theorem ordinary_cover (positive : 0 < δ) (xs : Fin n → F) (y : Rows F n δ) (s : Finset (Point F))
     (ht : 0 < t) (hu : 0 < u)
     (fact : ∀ l ≤ D, (l.factorial : F) ≠ 0) (h : Expr t u f)
     (good : ∀ p ∈ s, p.2.natDegree ≤ D ∧ val f p.1 p.2 = 0 ∧ val (sep f) p.1 p.2 ≠ 0)
-    : cover s (ordinaryCost D t) (cut (hit xs y)) := by
+    : cover s (ordinaryCost δ D t) (cut (hit xs y)) := by
   by_cases ne : s.Nonempty
   case neg => exact ⟨0,Fin.elim0,Fin.elim0,fun j => Fin.elim0 j,
     fun p hp => (ne ⟨p,hp⟩).elim,by simp⟩
@@ -243,10 +243,10 @@ theorem ordinary_cover (xs : Fin n → F) (y : Rows F n) (s : Finset (Point F))
     simp [val,sep,flat]
   have vanish (p) (hp : p ∈ s) : MvPolynomial.eval (coords p) q = 0 :=
     (eq _ _).trans ((congrArg φ (good p hp).2.1).trans (map_zero φ))
-  let M := 4+tau D*(t-1)
+  let M := δ+tau D*(t-1)
   have tests (j : Fin n) : ∃ r : Plane E, r ∈ space E true M M ∧
       ∀ p ∈ s, hit xs y p j ↔ MvPolynomial.eval (coords p) r = 0 := by
-    obtain ⟨r,hr,er⟩ := ordinary_test h ht hu fact (xs j) (poly (fun l => y l j)) (degree _)
+    obtain ⟨r,hr,er⟩ := ordinary_test positive h ht hu fact (xs j) (poly (fun l => y l j)) (degree _)
     obtain ⟨v,hv,ev⟩ := hr.coordinates φ
     have bound := (mem_space.mp hv).1
     refine ⟨v,mem_space.mpr ⟨bound,(compatible true v rfl).trans bound⟩,fun p hp => ?_⟩

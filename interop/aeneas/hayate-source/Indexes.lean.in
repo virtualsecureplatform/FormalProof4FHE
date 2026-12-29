@@ -1,0 +1,113 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupRequests (Spec Sources Affine plan)
+open HayateLookupWire (transform route index_of_lt)
+open HayateGoldSix (K)
+open HayateMultiplicity (fill)
+open HayateLeaves (decode)
+open WhirMultiProof (Raw)
+open RustPack (arrayOf arrayVec residue array_injective residue_inj)
+open tuples (Forms VirtualLinear)
+open HayateTerminalLeaf (value)
+open WhirAuxLinear (combine)
+
+variable {I : Type} {d j l : Nat} {rs : Slice (tuples.Request Raw)}
+    {spec : Fin (j+1) → Spec d} {fit : j+1 < 2^64} {sources : Sources d I}
+    {forms : Forms} {linear : Bool} {m : HayateLookupRead.Manifest d}
+    {f : VirtualLinear Raw} {u : Affine d} {req : tuples.Request Raw}
+    {h : Algorithm codec id p w x z a r rs linear spec fit l m n}
+
+def dependencies (t : Spec d) :=
+  match t.linear with
+  | none => List.ofFn fun i => (t.slots i).val
+  | some v => v.terms.map (fun x : Raw × Fin d => x.2.val)
+
+def Inspects (spec : Fin (j+1) → Spec d) :=
+  ∀ k : Fin d, ∃ i : Fin (j+1), k.val ∈ dependencies (spec i)
+
+theorem inspects_main : Inspects HayateLookupRequests.main := by
+  unfold Inspects
+  decide +kernel
+
+theorem inspects_key : Inspects HayateLookupRequests.key := by
+  unfold Inspects
+  decide +kernel
+
+theorem slot_list_eq {t : Spec d} {f : Option (VirtualLinear Raw)}
+    (slots : tuples.Slots req.source_slots t)
+    (used : tuples.Matches f t) : tuples.slotsOf req f = dependencies t := by
+  cases f
+  · change t.linear = none at used
+    rw [dependencies,used];exact slots
+  obtain ⟨a,h,_,eq⟩ := used
+  rw [dependencies,h]
+  simpa only [tuples.slotsOf,List.map_map,Function.comp_def] using congrArg (List.map Prod.snd) eq
+theorem Uniform.all_used {mask : Vec Bool} {s : Usize}
+    (q : Uniform rs spec l) (small : d < 2^64)
+    (use : UsesLinear linear spec) (cover : Inspects spec)
+    (eq : submittedForms (α := α) forms = virtualClaims linear)
+    (ok' : tuples.used_slots tuples.datum s rs forms = ok mask) :
+    ∀ k < d, mask.val[k]? = some true := by
+  intro k lt
+  obtain ⟨i,mem⟩ := cover ⟨k,lt⟩
+  obtain ⟨req,hit,slots⟩ := q.slots_at small i
+  apply tuples.referred _ ok'
+  refine ⟨i.val,req,Nat.zero_le _,hit,?_⟩
+  rw [slot_list_eq slots (forms_match small use eq i)]
+  exact mem
+
+#print axioms inspects_main
+#print axioms inspects_key
+#print axioms slot_list_eq
+#print axioms Uniform.all_used
+end
+end RustMachine

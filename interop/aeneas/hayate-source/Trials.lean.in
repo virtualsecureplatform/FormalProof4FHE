@@ -1,0 +1,275 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw baseValue Collision)
+open HayateRustPrime (firstTag roundTag watched line matrix)
+open HayateRustAccess (page)
+open HayateCallList (effective Logged)
+open HayateCoins (vector)
+open HayateHadamard (shape)
+open HayateProfiles (Tape)
+open HayateRustMessages (Note)
+open curves (Row MatrixPair Geometry)
+open HayatePackedMessages (lanes)
+open HayateAtomic (F)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {d : ℕ} {k : Usize} {h j : Slice U8} {ds e o : Vec Raw}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw}
+    {q : MatrixPair Raw} {rep : curves.Report} {eq : Vec Raw}
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList)
+open HayateRustSeries (flatten Read Present)
+open HayateRustPrime (offset)
+open HayateDrawPlan (copies)
+open HayateCubic (Pool)
+open HayatePacked (Rows)
+open HayateHadamard (Factor mix)
+
+variable {cache : Cache} {g C baseIndex : ℕ}
+    {product : SharedData} {weights : WordsList}
+    {count : Usize} {queries : List MVec} {sub : ProductCheck}
+
+structure ProductRow (p : S → Op S) (w : World) (n : ℕ)
+    (sh : curves.PackedShape Raw) (data : SharedData) (weights : WordsList)
+    (count : Usize) where
+  index : Usize
+  proof : curves.ZeroProof Raw
+  sub : ProductCheck
+  point : Vec Raw
+  values : WordsList
+  beginAt : State S
+  endAt : State S
+  selected : data.checks.val[index.val]? = some proof
+  scalars : weights.val[index.val]? = some point
+  execution : ZeroAt p w beginAt endAt n count.val proof sub
+  terms : curves.product_factors curves.gold sh.width data (Vec.deref point) count index = ok values
+  terminal : curves.ZeroSubclaim.check curves.gold sub sh (Vec.deref values) = ok (.Ok ())
+
+theorem Reported.size {ds : List HayateDrawPlan.Draw} {ms : List Note} {ls : List Input}
+    (h : Reported p w x y ds ms ls)
+    (start : Start w app id init first) (before : Steps p w first x) : ls.length = ds.length := by
+  obtain ⟨xs,e,each⟩ := h.bill.measure start before
+  rw [List.append_cancel_left ((h.names start before).symm.trans e)]
+  exact each.length_eq.symm
+
+namespace ProductRow
+variable (u : ProductRow p w n sh product weights count)
+
+def msg := u.execution.packet.proof count.val u.execution.limit
+def addresses := u.execution.inputs
+
+theorem length (start : Start w app id init first) (before : Steps p w first u.beginAt) :
+    u.addresses.length = n + 2 := by
+  rw [addresses,u.execution.progress.size start before]
+  simp [HayateDrawPlan.packed]
+
+theorem checked {j : Fin C} {taus : Fin C → F}
+    (geo : Geometry sh n count.val) (exactIndex : u.index.val = j.val)
+    (rules : Weighted weights (g+1) taus)
+    (start : Start w app id init first) (before : Steps p w first u.beginAt)
+    (after : Steps p w u.endAt last) (safe : Covered w last.inputs)
+    {I : Type} (pool : Pool I) (tables : I → Rows (Factor count.val) (n+1))
+    (rest : List Tape) :
+    terminalAt (mix (SharedData.inputs product count.val g j.val) (taus j)) u.sub
+      ((u.msg.play pool tables).run (u.addresses.map (page w) ++ rest)) := by
+  have row := rules.get j (exactIndex ▸ u.scalars)
+  have terms := curves.factor_layout (w := Vec.deref u.point) row geo.width u.terms
+  rw [exactIndex] at terms
+  rw [← terms]
+  exact u.execution.terminal start before after safe geo u.terminal pool tables rest
+
+end ProductRow
+
+theorem remaining_products
+    (h : SharedPath zeroReader sh product (Vec.deref weights) count baseIndex ts us queries) :
+    baseIndex + queries.length = weights.val.length := by
+  induction h with
+  | stop => rfl
+  | step _ _ _ _ _ _ _ ih => rw [List.length_cons];omega
+
+theorem product_prefix (geo : Geometry sh n count.val) (pos : 0 < count.val)
+    (h : SharedPath zeroReader sh product (Vec.deref weights) count baseIndex ts us queries) :
+    Consumes ts us := by
+  induction h with
+  | stop => exact ⟨[],rfl⟩
+  | step _ _ request _ _ _ _ ih => exact (zero_spent geo pos request).join ih
+structure ProductSeries (p : S → Op S) (w : World) (x y : State S)
+    (n : ℕ) (sh : curves.PackedShape Raw) (product : SharedData) (weights : WordsList)
+    (count : Usize) (baseIndex C : ℕ) (queries : List MVec) where
+  rows : Fin C → ProductRow p w n sh product weights count
+  indices : ∀ j, (rows j).index.val = baseIndex + j.val
+  returned : queries = List.ofFn (fun j => (rows j).sub.query)
+  prior : ∀ j, Steps p w x (rows j).beginAt
+  later : ∀ j, Steps p w (rows j).endAt y
+  reported : Reported p w x y (copies (HayateDrawPlan.packed n) C)
+    (flatten fun j => (rows j).execution.packet.notes) (flatten fun j => (rows j).addresses)
+  stamp : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S} {cache : Cache},
+    Start w app id init first → Steps p w first x → ¬ Collision cache →
+    Logged w cache y.inputs → x.live.view.parent = none →
+    offset y.live.view.current = (offset x.live.view.current).shift n C ∧
+    ∀ j, (rows j).beginAt.live.view.parent = none ∧
+      offset (rows j).beginAt.live.view.current = (offset x.live.view.current).shift n j.val
+
+variable {row : ProductRow p w n sh product weights count}
+
+theorem empty_series (h : Quiet p w x y) :
+    Nonempty (ProductSeries p w x y n sh product weights count baseIndex 0 []) := by
+  refine ⟨Fin.elim0,fun j => j.elim0,by rw [List.ofFn_zero],fun j => j.elim0,
+    fun j => j.elim0,?_,?_⟩
+  · simp only [flatten,List.ofFn_zero,List.flatten_nil]; exact h.reported
+  intro _ _ _ _ _ _ _ _ _ _
+  refine ⟨?_,fun j => j.elim0⟩
+  rw [HayateRustSeries.shift_zero,h.cursor]
+
+theorem prepend_series (u : ProductRow p w n sh product weights count)
+    (tail : ProductSeries p w u.endAt y n sh product weights count (u.index.val+1) C queries) :
+    Nonempty (ProductSeries p w u.beginAt y n sh product weights count u.index.val
+      (C+1) (u.sub.query::queries)) := by
+  have step := u.execution.progress
+  refine ⟨Fin.cons u tail.rows,?_,?_,?_,?_,?_,?_⟩
+  · intro j
+    cases j using Fin.cases with
+    | zero => rw [Fin.cons_zero];rfl
+    | succ j => rw [Fin.cons_succ,tail.indices,Fin.val_succ];omega
+  · rw [List.ofFn_succ,Fin.cons_zero]
+    simp only [Fin.cons_succ]
+    exact congrArg (List.cons _) tail.returned
+  · intro j
+    cases j using Fin.cases with
+    | zero => rw [Fin.cons_zero];exact .refl
+    | succ j => rw [Fin.cons_succ];exact step.bill.progress.trans (tail.prior j)
+  · intro j
+    cases j using Fin.cases with
+    | zero => rw [Fin.cons_zero];exact tail.reported.bill.progress
+    | succ j => rw [Fin.cons_succ];exact tail.later j
+  · rw [HayateRustSeries.cons,HayateRustSeries.cons,copies]
+    simp only [Fin.cons_zero]
+    exact step.join tail.reported
+  intro app id init first cache start before free log outer
+  have next := (u.execution.read start before free (tail.reported.bill.progress.prefix_log log) outer).1
+  obtain ⟨done,inside⟩ := tail.stamp start (before.trans step.bill.progress) free log
+    (step.parent.trans outer)
+  refine ⟨?_,?_⟩
+  · rw [done,next,HayateRustSeries.shift_add,Nat.add_comm 1]
+  intro j
+  cases j using Fin.cases with
+  | zero =>
+    rw [Fin.cons_zero,Fin.val_zero,HayateRustSeries.shift_zero]
+    exact ⟨outer,rfl⟩
+  | succ j =>
+    rw [Fin.cons_succ,Fin.val_succ,(inside j).2,next,HayateRustSeries.shift_add,Nat.add_comm 1]
+    exact ⟨(inside j).1,rfl⟩
+theorem collected_products (geo : Geometry sh n count.val) (pos : 0 < count.val)
+    (size : n ≤ 68)
+    (h : SharedPath zeroReader sh product (Vec.deref weights) count baseIndex ts us queries)
+    (run : During p w x y ts us) :
+    Nonempty (ProductSeries p w x y n sh product weights count baseIndex
+      queries.length queries) := by
+  induction h generalizing x with
+  | stop => exact empty_series run.empty
+  | @step i s u t proof v vals sub tail lt selected request row values pass more ih =>
+    obtain ⟨z,front,back⟩ :=
+      run.partition (zero_spent geo pos request) (product_prefix geo pos more)
+    obtain ⟨performed⟩ := checked_zero geo pos size request front
+    obtain ⟨series⟩ := ih back
+    let r : ProductRow p w n sh product weights count :=
+      ⟨i,proof,sub,v,vals,x,z,selected,row,performed,values,pass⟩
+    exact prepend_series r series
+
+theorem performed_products {out : curves.Subs}
+    (geo : Geometry sh n count.val) (pos : 0 < count.val) (size : n ≤ 68)
+    (expected : weights.val.length = C)
+    (verified : curves.verify_shared zeroReader curves.gold ts sh product
+      (Vec.deref weights) count = ok (.Ok out,us))
+    (run : During p w x y ts us) :
+    Nonempty (ProductSeries p w x y n sh product weights count 0 C out.val) := by
+  have h := curves.shared_path verified
+  have len := remaining_products h
+  rw [Nat.zero_add] at len
+  rw [← expected,← len]
+  exact collected_products geo pos size h run
+
+namespace ProductSeries
+
+variable (s : ProductSeries p w x y n sh product weights count baseIndex C queries)
+
+def blocks (j : Fin C) := (s.rows j).addresses
+
+theorem sizes (start : Start w app id init first) (before : Steps p w first x) :
+    ∀ j, (s.blocks j).length = n+2 :=
+  fun j => (s.rows j).length start (before.trans (s.prior j))
+
+theorem shown (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs)
+    (outer : x.live.view.parent = none) :
+    ∀ j, Read cache (s.blocks j) (Present ((offset x.live.view.current).shift n j.val)
+      (s.rows j).msg) := by
+  intro j
+  obtain ⟨parent,loc⟩ := (s.stamp start before free log outer).2 j
+  rw [← loc]
+  exact ((s.rows j).execution.read start (before.trans (s.prior j)) free
+    ((s.later j).prefix_log log) parent).2
+
+end ProductSeries
+
+#print axioms Reported.size
+#print axioms ProductRow.length
+#print axioms ProductRow.checked
+#print axioms remaining_products
+#print axioms product_prefix
+#print axioms empty_series
+#print axioms prepend_series
+#print axioms collected_products
+#print axioms performed_products
+#print axioms ProductSeries.sizes
+#print axioms ProductSeries.shown
+end
+end RustMachine

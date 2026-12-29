@@ -2208,7 +2208,7 @@ theorem final_helper_structured_single_le_work (code : List Instruction)
     let attacker := take code publicData fuel (initialise code privateData)
     let verify := fun s => verifyFromParameters parameters verifyFuel (query s) (claim s) (raw s) (parent s) (root s) (openings s)
     let program := OracleProgram.bind attacker verify
-    law (FinalHelperStructuredFifteen program profile dummy) ≤
+    law {world | FinalHelperStructuredFifteen program profile dummy world} ≤
       (1/(2 : ENNReal)^139) * (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
   intro attacker verify program
   have cover (world : World) := NativeBabyBearSingleIndexCut.ColumnKeyBudget.single parameters verifyFuel
@@ -2246,7 +2246,7 @@ theorem final_helper_structured_shared_then_batch_le_work (code : List Instructi
       (fun result => result.elim (.pure none) fun next => OracleProgram.bind
         (NativeBabyBearColumnChecks.verifyFromParameters source sourceFuel (queries s) (values s) (raw s) next (root s) (columns s))
         (fun accepted => .pure (if accepted then some () else none)))
-    law (FinalHelperStructuredFifteen (OracleProgram.bind attacker verify) profile dummy) ≤
+    law {world | FinalHelperStructuredFifteen (OracleProgram.bind attacker verify) profile dummy world} ≤
       (1/(2 : ENNReal)^139) * (ClosedByteMachineWork.expectedWork code publicData privateData + repetitions.sum) := by
   intro attacker verify
   have cover (world : World) : NativeBabyBearSingleIndexCut.ColumnKeyBudget
@@ -3178,7 +3178,7 @@ open MeasureTheory in
 lookup terminal's final reference on the radius-eight branch. -/
 theorem final_helper_accepted_reference_mismatch_le_logged_bytes {A : Type} (program : Program A)
     (profile dummy : NativeRootMessage.Digest) :
-    law (FinalHelperNearbyMismatch program profile dummy) ≤
+    law {world | FinalHelperNearbyMismatch program profile dummy world} ≤
       ∫⁻ world, (ScalarLogWork.bytes (run program world).run.2 : ENNReal) * (1 / (2 : ENNReal)^128) ∂law := by
   apply (measure_mono ?_).trans (final_helper_accepted_nearby_wrong_evaluation_le_logged_bytes program profile dummy 8 1 (by decide))
   rintro world ⟨safe, pos, key, quote, read, selected, seen, query, claim, parent, random, columns,
@@ -3329,7 +3329,7 @@ theorem adaptive_projected_terminal_nearby_mismatch_le_expected_repetitions (cod
       (helperValues s) helper helperFuel (repetitions s) (roots s) (helpers s) (state s) parameters sourceFuel (requests s) (sourceValues s) (sourceOpenings s)
     let charge := fun s => if (helpers s).length = (repetitions s).sum then (helpers s).length else 0
     let program := OracleProgram.bind attacker verify
-    law (FinalHelperNearbyMismatch program profile dummy) ≤
+    law {world | FinalHelperNearbyMismatch program profile dummy world} ≤
       (1/(2 : ENNReal)^139) * (ClosedByteMachineWork.expectedWork code publicData privateData +
         ∫⁻ world, (charge (run attacker world).run.1 : ENNReal) ∂law) := by
   intro attacker verify charge program
@@ -3381,7 +3381,7 @@ theorem adaptive_projected_terminal_nearby_mismatch_le_work (code : List ClosedB
     let verify := fun s => verifyTerminalOpenings helperPadding sourcePadding helperFits sourceFits sourceVars (point s) (pointFits s)
       (helperValues s) helper helperFuel (repetitions s) (roots s) (helpers s) (state s) parameters sourceFuel (requests s) (sourceValues s) (sourceOpenings s)
     let program := OracleProgram.bind attacker verify
-    law (FinalHelperNearbyMismatch program profile dummy) ≤
+    law {world | FinalHelperNearbyMismatch program profile dummy world} ≤
       (1/(2 : ENNReal)^139) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
   intro attacker verify program
   have cover (world : World) : NativeBabyBearSingleIndexCut.ColumnKeyBudget (verify (run attacker world).run.1) world
@@ -3431,7 +3431,7 @@ theorem projected_terminal_nearby_mismatch_le_work (code : List ClosedByteMachin
     let verify := verifyTerminalOpenings helperPadding sourcePadding helperFits sourceFits sourceVars point pointFits
       helperValues helper helperFuel repetitions roots helpers state parameters sourceFuel requests sourceValues sourceOpenings
     let program := OracleProgram.bind attacker (fun _ => verify)
-    law (FinalHelperNearbyMismatch program profile dummy) ≤
+    law {world | FinalHelperNearbyMismatch program profile dummy world} ≤
       (1/(2 : ENNReal)^139) * (ClosedByteMachineWork.expectedWork code publicData privateData + repetitions.sum) := by
   exact adaptive_projected_terminal_nearby_mismatch_le_work code publicData privateData fuel helperPadding sourcePadding
     helperFits sourceFits sourceVars (fun _ => point) (fun _ => pointFits) (fun _ => helperValues) helper helperFuel

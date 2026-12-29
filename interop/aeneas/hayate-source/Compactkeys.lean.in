@@ -1,0 +1,130 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace DrawKeys
+open WhirRankedQueries (Entry)
+open ranking (small_draws small_draws_loop)
+open Aeneas.Std.core.slice.iter (Iter)
+variable {q : Slice Usize} {i : Nat}
+
+def words (q : Slice Usize) := q.val.map UScalar.val
+
+theorem limit :
+    ∃ t, (1#usize <<< 24#i32) = ok t ∧ t.val = 2 ^ 24 := by
+  obtain ⟨t,e,val,_⟩ := WP.spec_imp_exists
+    (Usize.ShiftLeft_IScalar_spec 1#usize 24#i32 (by decide) (by
+      rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide))
+  refine ⟨t,e,?_⟩
+  rw [val,Nat.mod_eq_of_lt]
+  · rfl
+  · have small := (16777216#usize).hBounds
+    rw [Usize.size,Usize.numBits]
+    exact small
+
+theorem next {i : Nat} (hi : i < q.val.length) :
+    core.slice.iter.IteratorSliceIter.next (⟨q,i⟩ : Iter Usize) =
+      ok (some q.val[i],⟨q,i+1⟩) := by
+  have yes : i < q.len.val := hi
+  simp only [core.slice.iter.IteratorSliceIter.next,dite_eq_left yes]
+  rfl
+
+theorem stop {i : Nat} (hi : q.val.length ≤ i) :
+    core.slice.iter.IteratorSliceIter.next (⟨q,i⟩ : Iter Usize) =
+      ok (none,⟨q,i⟩) := by
+  have no : ¬ i < q.len.val := Nat.not_lt.mpr hi
+  simp only [core.slice.iter.IteratorSliceIter.next,dite_eq_right no]
+theorem width (run : small_draws_loop ⟨q,i⟩ = ok true) :
+    ∀ x ∈ q.val.drop i, x.val < 2 ^ 24 := by
+  induction n : q.val.length - i using Nat.strong_induction_on generalizing i with
+  | ind n ih =>
+    by_cases hi : i < q.val.length
+    · rw [small_draws_loop,loop.eq_1] at run
+      obtain ⟨t,shift,bound⟩ := limit
+      have rule : small_draws_loop.body ⟨q,i⟩ =
+          (if q.val[i] ≥ t then ok (done false) else ok (cont ⟨q,i+1⟩)) := by
+        simp only [small_draws_loop.body,next hi,bind_tc_ok,shift]
+      rw [rule] at run
+      by_cases h : q.val[i] ≥ t
+      · rw [ite_eq_left h] at run
+        cases run
+      · rw [ite_eq_right h] at run
+        rw [List.drop_eq_getElem_cons hi]
+        intro x hx
+        rcases List.mem_cons.mp hx with rfl | mem
+        · rw [← bound]
+          exact lt_of_not_ge h
+        · exact ih _ (by omega) (i := i+1) run rfl _ mem
+    · rw [List.drop_eq_nil_of_le (Nat.le_of_not_lt hi)]
+      simp
+
+theorem compact (run : small_draws q = ok true) :
+    (words q).length ≤ 256 ∧ ∀ x ∈ words q, x < 2^24 := by
+  simp only [small_draws] at run
+  split at run
+  · cases run
+  next small =>
+    simp only [SharedSlice.Insts.CoreIterTraitsCollectIntoIteratorSharedIter.into_iter,
+      bind_tc_ok] at run
+    refine ⟨?_,?_⟩
+    · rw [words,List.length_map]
+      exact le_of_not_gt small
+    intro x hx
+    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+    exact width run v hv
+end DrawKeys
+
+#print axioms DrawKeys.limit
+#print axioms DrawKeys.next
+#print axioms DrawKeys.stop
+#print axioms DrawKeys.width
+#print axioms DrawKeys.compact
+end
+end RustMachine

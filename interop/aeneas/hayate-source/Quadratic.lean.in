@@ -1,0 +1,203 @@
+
+namespace quadratic
+
+open alloc.vec (Vec)
+open HayateGoldSix (K)
+open HayateSumcheck (Message Messages Claim Bytes endClaim)
+open HayateSumcheckScript (endpoints)
+open HayateQuantumFold (scalar)
+open WhirSharedSumcheck (horner boolean)
+open NativeTranscript (utf8)
+open stream (cast64 data)
+open scoped Classical
+
+noncomputable section
+set_option maxHeartbeats 1400000
+set_option maxRecDepth 18000
+
+variable {E T : Type}
+
+structure Arithmetic (d : E → K) (f : Field E) : Prop where
+  add : ∀ {x y z}, f.coreopsarithAddInst.add x y = ok z → d z = d x + d y
+  mul : ∀ {x y z}, f.coreopsarithMulInst.mul x y = ok z → d z = d x * d y
+  eq : ∀ {x y}, f.corecmpPartialEqInst.ne x y = ok false → d x = d y
+
+def message (d : E → K) (p : SumcheckPoly E) : Message := ![d p.c0,d p.c1,d p.c2]
+
+variable {d : E → K} {f : Field E} {b : Feedback T E}
+
+theorem Arithmetic.eval (h : Arithmetic d f) {p : SumcheckPoly E} {a z : E}
+    (pass : SumcheckPoly.eval f p a = ok z) :
+    d z = horner (message d p) (d a) := by
+  unfold SumcheckPoly.eval at pass
+  obtain ⟨x,hx,pass⟩ := advance pass
+  obtain ⟨y,hy,pass⟩ := advance pass
+  obtain ⟨w,hw,pass⟩ := advance pass
+  rw [h.add pass,h.mul hw,h.add hy,h.mul hx]
+  rfl
+
+theorem Arithmetic.sum (h : Arithmetic d f) {p : SumcheckPoly E} {z : E}
+    (pass : SumcheckPoly.boolean_sum f p = ok z) : d z = boolean (message d p) := by
+  unfold SumcheckPoly.boolean_sum at pass
+  obtain ⟨x,hx,pass⟩ := advance pass
+  obtain ⟨y,hy,pass⟩ := advance pass
+  rw [h.add pass,h.add hy,h.add hx]
+  rfl
+
+def Posted (b : Feedback T E) (r i : Nat) (p : SumcheckPoly E) (a : E) (s t : T) :=
+  ∃ (u : T) (label alpha : Slice U8) (x y : U64),
+    data label = utf8 "WHIR sumcheck poly v1" ∧ data alpha = utf8 "WHIR sumcheck alpha v1" ∧
+    x.val = r ∧ y.val = i ∧ b.append_message s label (x,y,p) = ok u ∧
+    b.get_challenge u alpha = ok (a,t)
+
+inductive Steps (d : E → K) (b : Feedback T E) (r : Nat) :
+    Nat → T → K → List (SumcheckPoly E) → List E → T → K → Prop where
+  | nil (i s x) : Steps d b r i s x [] [] s x
+  | cons {i s t u x z p a ps as} (sum : boolean (message d p) = x)
+      (step : Posted b r i p a s t)
+      (tail : Steps d b r (i+1) t (horner (message d p) (d a)) ps as u z) :
+      Steps d b r i s x (p :: ps) (a :: as) u z
+
+abbrev Iter (E : Type) := core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter E)
+
+def cursor (xs : Slice E) (i : Usize) : Iter E := ⟨⟨xs,i.val⟩,i⟩
+
+abbrev advanceSlice {E : Type} := core.iter.adapters.enumerate.IteratorEnumerate.next
+  (core.iter.traits.iterator.IteratorSliceIter E)
+
+theorem advance_some (xs : Slice E) (i : Usize) (h : i.val < xs.val.length) :
+    ∃ j : Usize, j.val = i.val + 1 ∧ advanceSlice (cursor xs i) =
+      ok (some (i,xs.val[i.val]),cursor xs j) := by
+  have len : xs.val.length ≤ UScalar.max .Usize := by
+    rw [UScalar.max]
+    have h := xs.len.hmax
+    simpa only [Slice.len,Usize.ofNatCore_val_eq] using Nat.le_sub_one_of_lt h
+  obtain ⟨j,hj,inc⟩ := WP.spec_imp_exists (UScalar.add_spec (x := i) (y := 1#usize)
+    (by change i.val + 1 ≤ _; omega))
+  change j.val = i.val + 1 at inc
+  refine ⟨j,inc,?_⟩
+  have lt : i.val < xs.len := h
+  unfold cursor
+  simp only [advanceSlice,core.iter.adapters.enumerate.IteratorEnumerate.next,
+    core.slice.iter.IteratorSliceIter.next]
+  rw [dite_eq_left lt,bind_tc_ok]
+  simp only [hj,bind_tc_ok,inc]
+  rfl
+
+theorem advance_none (xs : Slice E) (i : Usize) (h : ¬i.val < xs.val.length) :
+    advanceSlice (cursor xs i) = ok (none,cursor xs i) := by
+  have lt : ¬ i.val < xs.len := h
+  unfold cursor
+  simp only [advanceSlice,core.iter.adapters.enumerate.IteratorEnumerate.next,
+    core.slice.iter.IteratorSliceIter.next]
+  rw [dite_eq_right lt,bind_tc_ok]
+
+theorem continued (arith : Arithmetic d f)
+    {ps : Slice (SumcheckPoly E)} {i j r : Usize} {p : SumcheckPoly E}
+    {s : T} {x : E} {as : Vec E} {res}
+    (pick : advanceSlice (cursor ps i) = ok (some (i,p),cursor ps j))
+    (h : verify_sumcheck_rounds_loop.body f b r (cursor ps i) s x as = ok res) :
+    res = done (.Err .Sum,s) ∨
+    ∃ t y a as', res = cont (cursor ps j,t,y,as') ∧
+      boolean (message d p) = d x ∧ Posted b r.val i.val p a s t ∧
+      d y = horner (message d p) (d a) ∧ as'.val = as.val ++ [a] := by
+  unfold verify_sumcheck_rounds_loop.body at h
+  unfold advanceSlice at pick
+  rw [pick,bind_tc_ok] at h
+  obtain ⟨w,sum,h⟩ := advance h
+  obtain ⟨m,test,h⟩ := advance h
+  cases m
+  · right
+    simp only [reduceCtorEq,↓reduceIte,lift,bind_tc_ok] at h
+    obtain ⟨u,posted,h⟩ := advance h
+    obtain ⟨⟨a,t⟩,draw,h⟩ := advance h
+    obtain ⟨y,eval,h⟩ := advance h
+    obtain ⟨as',push,h⟩ := advance h
+    exact ⟨t,y,a,as',(Result.ok.inj h).symm,(arith.sum sum).symm.trans (arith.eq test),
+      ⟨u,_,_,_,_,rfl,rfl,cast64 r,cast64 i,posted,draw⟩,arith.eval eval,pushed push⟩
+  · exact .inl (Result.ok.inj h).symm
+
+theorem traversed (arith : Arithmetic d f) {s t : T} {x y : E}
+    {ps : Slice (SumcheckPoly E)} {i r : Usize} {as zs : Vec E}
+    (pass : verify_sumcheck_rounds_loop f b (cursor ps i) s x r as = ok (.Ok (zs,y),t)) :
+    ∃ rest, zs.val = as.val ++ rest ∧
+      Steps d b r.val i.val s (d x) (ps.val.drop i.val) rest t (d y) := by
+  induction n : ps.val.length - i.val generalizing i s x as with
+  | zero =>
+    have h := advance_none ps i (by omega)
+    unfold advanceSlice at h
+    rw [verify_sumcheck_rounds_loop,loop.eq_1] at pass
+    simp only [verify_sumcheck_rounds_loop.body,h,bind_tc_ok] at pass
+    cases pass
+    rw [List.drop_eq_nil_of_le (by omega)]
+    exact ⟨[],(List.append_nil _).symm,.nil ..⟩
+  | succ n ih =>
+    have hi : i.val < ps.val.length := by omega
+    obtain ⟨j,hj,h⟩ := advance_some ps i hi
+    rw [verify_sumcheck_rounds_loop,loop.eq_1] at pass
+    dsimp only at pass
+    cases hp : verify_sumcheck_rounds_loop.body f b r (cursor ps i) s x as with
+    | fail | div => rw [hp] at pass; contradiction
+    | ok v =>
+      rw [hp] at pass
+      rcases continued arith h hp with rfl | ⟨u,z,a,bs,rfl,eq,post,eval,ext⟩
+      · cases pass
+      obtain ⟨rest,fin,tail⟩ := ih (i := j) (s := u) (x := z) (as := bs) pass (by omega)
+      rw [eval,hj] at tail
+      rw [List.drop_eq_getElem_cons hi]
+      exact ⟨a :: rest,by rw [fin,ext,List.append_assoc]; rfl,.cons eq post tail⟩
+
+theorem source (arith : Arithmetic d f) {s t : T} {x y : E}
+    {ps : Slice (SumcheckPoly E)} {n r : Usize} {zs : Vec E}
+    (pass : verify_sumcheck_rounds f b s ps x n r = ok (.Ok (zs,y),t)) :
+    ps.val.length = n.val ∧ Steps d b r.val 0 s (d x) ps.val zs.val t (d y) := by
+  dsimp only [verify_sumcheck_rounds] at pass
+  split at pass
+  · cases pass
+  next h =>
+    have eq : ps.len = n := by simpa only [bne_iff_ne,not_not] using h
+    obtain ⟨rest,e,more⟩ := traversed arith (i := 0#usize) (r := r) (ps := ps)
+      (s := s) (x := x) (as := alloc.vec.Vec.with_capacity E n) (b := b) pass
+    change zs.val = rest at e
+    rw [e]
+    exact ⟨congrArg UScalar.val eq,more⟩
+
+theorem Steps.length {r i : Nat} {s t : T} {x y : K} {ps : List (SumcheckPoly E)} {as : List E}
+    (steps : Steps d b r i s x ps as t y) : as.length = ps.length := by
+  induction steps <;> simp [*]
+
+/-- These are precisely the endpoint tests consumed by the WHIR script.
+The hypothesis about the replies can be checked independently for the
+chosen transcript implementation. -/
+theorem Steps.endpoints {r i : Nat} {s t : T} {k : Nat} {c : Claim} {y : K}
+    {ps : List (SumcheckPoly E)} {as : List E}
+    (steps : Steps d b r i s c.sigma ps as t y)
+    {m : Messages k} {raw : Bytes k}
+    (messages : ps.map (message d) = List.ofFn m)
+    (answers : as.map d = List.ofFn (fun j => scalar (raw j))) :
+    HayateSumcheckScript.endpoints k c m raw ∧ y = (endClaim k c m raw).sigma := by
+  induction k generalizing i s c ps as with
+  | zero =>
+    rw [List.ofFn_zero,List.map_eq_nil_iff] at messages
+    subst ps
+    cases steps
+    exact ⟨trivial,rfl⟩
+  | succ k ih =>
+    cases steps with
+    | nil => rw [List.ofFn_succ] at messages; cases messages
+    | @cons i s u _ _ _ p a ps as sum post tail =>
+      rw [List.ofFn_succ,List.map_cons,List.cons.injEq] at messages answers
+      rw [HayateSumcheckScript.endpoints,endClaim]
+      rw [messages.1,answers.1] at tail
+      exact ⟨⟨messages.1 ▸ sum,(ih (c := c.next (m 0) (scalar (raw 0))) tail
+        messages.2 answers.2).1⟩,(ih (c := c.next (m 0) (scalar (raw 0))) tail
+        messages.2 answers.2).2⟩
+
+#print axioms Arithmetic.eval
+#print axioms Arithmetic.sum
+#print axioms traversed
+#print axioms source
+#print axioms Steps.endpoints
+
+end
+end quadratic

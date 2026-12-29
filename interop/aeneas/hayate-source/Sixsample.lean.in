@@ -1,0 +1,179 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Coefficients
+open callbacks
+
+def initial : Slice U64 := ⟨[0#u64,0#u64,0#u64,0#u64,0#u64,0#u64],by
+  change 6 ≤ Usize.max
+  rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+    (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide⟩
+
+def six (a b c d e f : U128) : wide.Six :=
+  ⟨[cast a,cast b,cast c,cast d,cast e,cast f],rfl⟩
+
+variable (a b c d e f : U128)
+
+def limit {A B : Type} (g : A → Result (Aeneas.Std.ControlFlow A B)) : Nat → A → Result B
+  | 0, _ => fail .panic
+  | n+1, s => do
+      match ← g s with
+      | .done r => ok r
+      | .cont t => limit g n t
+
+theorem unroll {A B : Type} {g : A → Result (Aeneas.Std.ControlFlow A B)} {r : B}
+    {s : A} (n : Nat) (run : limit g n s = ok r) : loop g s = ok r := by
+  induction n generalizing s with
+  | zero => cases run
+  | succ n ih =>
+    rw [limit] at run
+    rw [loop.eq_1]
+    cases h : g s with
+    | fail _ | div => rw [h] at run;cases run
+    | ok out =>
+      rw [h,bind_tc_ok] at run
+      cases out with
+      | done _ => exact run
+      | cont _ => exact ih run
+
+theorem native (m : Usize) (xs : List U128) :
+    callbacks.extension source m xs =
+      extension_loop0 source ⟨0#usize,m⟩ xs initial (Vec.new wide.Six) := by
+  rfl
+
+abbrev Mut := Aeneas.Std.core.slice.iter.IterMut U64
+
+theorem fill :
+    ∃ z k, extension_loop0_loop0 source ⟨initial,0⟩ (fun x => x) [a,b,c,d,e,f] = ok ([],z,k) ∧
+      (k z).slice = Array.to_slice (six a b c d e f) := by
+  let g := fun x : Mut × (Mut → Mut) × List U128 =>
+    extension_loop0_loop0.body source x.1 x.2.1 x.2.2
+  let init := ((⟨initial,0⟩ : Mut),(fun x : Mut => x),[a,b,c,d,e,f])
+  have run : ∃ z k, limit g 7 init = ok ([],z,k) ∧
+      (k z).slice = Array.to_slice (six a b c d e f) := by
+    exact ⟨_,_,rfl,rfl⟩
+  obtain ⟨z,k,eq,e⟩ := run
+  exact ⟨z,k,unroll 7 eq,e⟩
+theorem assembled :
+    from_base_fn (callbacks.extension.closure.Insts.CoreOpsFunctionFnMutTupleUsizeU64 source)
+      (Array.to_slice (six a b c d e f)) = ok (six a b c d e f) := by
+  rfl
+
+theorem empty :
+    callbacks.extension source 0#usize [] = ok (Vec.new wide.Six) := by
+  rw [native]
+  unfold extension_loop0
+  apply unroll 1
+  rfl
+def singleton (x : wide.Six) : Vec wide.Six :=
+  ⟨[x],by
+    change 1 ≤ Usize.max
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide⟩
+
+theorem single :
+    callbacks.extension source 1#usize [a,b,c,d,e,f] =
+      ok (singleton (six a b c d e f)) := by
+  rw [native]
+  unfold extension_loop0
+  apply unroll 2
+  obtain ⟨z,k,run,eq⟩ := fill a b c d e f
+  have next : Monomial.next ⟨0#usize,1#usize⟩ =
+      ok (some 0#usize,⟨1#usize,1#usize⟩) := by
+    obtain ⟨j,len,h⟩ := advance_range (i := 0#usize) (n := 1#usize) (by decide)
+    rw [show j = 1#usize from UScalar.eq_of_val_eq len] at h
+    exact h
+  unfold Monomial.next at next
+  rw [limit]
+  simp only [extension_loop0.body,next,bind_tc_ok,core.slice.Slice.iter_mut,run,eq,assembled]
+  have bound : (Vec.new wide.Six).val.length < Usize.max := by
+    change 0 < Usize.max
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+      (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide
+  obtain ⟨v,push,hv⟩ := WP.spec_imp_exists (Vec.push_spec _ (six a b c d e f) bound)
+  have eqv : v = singleton (six a b c d e f) := Subtype.ext hv
+  rw [push,bind_tc_ok,bind_tc_ok,eqv]
+  rfl
+
+def form (xs : List U128) : wide.Six :=
+  wide.array (HayateRustChannel.reply (xs.map UScalar.val))
+
+theorem order :
+    form [a,b,c,d,e,f] = six a b c d e f := by
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro i hi _
+  rw [Array.length_eq] at hi
+  change i < 6 at hi
+  interval_cases i <;> rfl
+
+theorem scalar_run {xs : List U128} (size : xs.length = 6) :
+    callbacks.extension source 1#usize xs = ok (singleton (form xs)) := by
+  obtain ⟨a,b,c,d,e,f,rfl⟩ : ∃ a b c d e f, xs = [a,b,c,d,e,f] := by
+    revert size
+    match xs with
+    | a::b::c::d::e::f::[] => exact fun _ => ⟨_,_,_,_,_,_,rfl⟩
+    | a::b::c::d::e::f::_::_ => simp
+    | [_ ,_,_,_,_] | [_,_,_,_] | [_,_,_] | [_,_] | [_] | [] => simp
+  rw [order,single]
+end Coefficients
+
+#print axioms Coefficients.unroll
+#print axioms Coefficients.native
+#print axioms Coefficients.fill
+#print axioms Coefficients.assembled
+#print axioms Coefficients.empty
+#print axioms Coefficients.single
+#print axioms Coefficients.order
+#print axioms Coefficients.scalar_run
+end
+end RustMachine

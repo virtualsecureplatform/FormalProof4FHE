@@ -1,0 +1,186 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVirtual (construct configure concat repeated splitPoint verify)
+open HayateRustChecks (digits special)
+open RustPack (arrayVec arrayOf sizes residue)
+open WhirMultiProof (Raw)
+open tuples (GateData Oracle)
+
+variable {ctx : Contexts α} {target : Target}
+
+def gateValues (data : GateData) : V α :=
+  arrayOf (fun v => sourceValues v.deref) data.val
+
+def Reconfigured (c : C α) :=
+  c.out = .fields [c.arg 0,c.arg 1,c.arg 2]
+
+def BuiltRequests (c : C α) :=
+  ∀ b, c.arg 1 = .flag b → c.arg 2 = .flag b →
+    (c.arg 0).get 0 = .word (bits b) → (c.arg 0).get 2 = .word 1 →
+    ∃ len : Usize, (c.arg 0).get 1 = sizes len ∧
+    if b then ∃ rs fs, tuples.rotation_requests tuples.preset len 1#usize = ok (.Ok (rs,fs)) ∧
+      c.out = .fields [jobRequests rs,submittedForms fs]
+    else ∃ rs, tuples.interior tuples.preset 13#usize 32#usize group.goldTop len 1#usize =
+      ok (.Ok rs) ∧ c.out = .fields [jobRequests rs,.fields []]
+
+def Gathered (c : C α) :=
+  ∃ first second roots out, c.arg 0 = selection first ∧ c.arg 1 = selection second ∧
+    c.arg 3 = arrayVec RustPack.commitment roots ∧ c.out = selection out ∧
+    tuples.ordered_sources (tuples.shared Digest) (tuples.shared (V α))
+      first second (c.arg 2) roots = ok out
+
+def Duplicated (c : C α) :=
+  ∃ roots out, c.arg 1 = arrayVec RustPack.commitment roots ∧ c.out = selection out ∧
+    tuples.stacked_oracles (tuples.shared Digest) (tuples.shared (V α)) (c.arg 0) roots = ok out
+
+def Coordinates (c : C α) :=
+  ∃ pt split bits sc gs, c.arg 0 = arrayVec RustRounds.scalar pt ∧
+    c.arg 1 = sizes split ∧ c.arg 2 = sizes bits ∧
+    c.out = .fields [arrayVec RustRounds.scalar sc,arrayVec RustRounds.scalar gs] ∧
+    tuples.split_point tuples.field tuples.subtract pt split bits = ok (sc,gs)
+
+def Aggregated (c : C α) :=
+  ((c.arg 0).get 1).tag = 0 → ∃ ex width slots gs data rows b,
+    c.arg 1 = sizes width ∧ c.arg 2 = sizes slots ∧
+    c.arg 3 = arrayVec RustRounds.scalar gs ∧
+    c.arg 4 = gateValues data ∧ c.arg 5 = sourceValues rows ∧ c.out = .flag b ∧
+    tuples.«matches» tuples.datum tuples.field tuples.letters tuples.subtract ex
+      ⟨none,()⟩ width slots gs data rows = ok (.Ok b)
+
+structure GateMethods (name : String) (c : C α) : Prop where
+  new : name = configure → Reconfigured c
+  built : name = construct → BuiltRequests c
+  gather : name = concat → Gathered c
+  copied : name = repeated → Duplicated c
+  coords : name = splitPoint → Coordinates c
+  check : name = verify → Aggregated c
+
+def gateFx (ctx : Contexts α) (codec : Codec α) (id : Block) (p : S → Op S) (w : World) :
+    Effects (Item α) (State S) where
+  region := (terminalFx ctx codec id p w).region
+  leaf name c x y := (terminalFx ctx codec id p w).leaf name c x y ∧ GateMethods name c
+
+theorem without_gates (run : Run library model (gateFx ctx codec id p w) target c x y) :
+    Run library model (terminalFx ctx codec id p w) target c x y :=
+  HayateRustGkr.project (fx := gateFx ctx codec id p w) (fun _ _ _ _ _ h => h)
+    (fun _ _ _ _ h => h.1) run
+
+theorem gate_progress (run : Run library model (gateFx ctx codec id p w) target c x y) :
+    Steps p w x y := progress (underlying (without_gates run))
+
+theorem gate_entry (run : Run library model (gateFx ctx codec id p w) (.foreign name) c x y) :
+    GateMethods name c := (HayateRustOrdinary.leaf run).2
+
+theorem gateValues_length (data : GateData) : (gateValues (α := α) data).len = data.val.length :=
+  by simp [gateValues,arrayOf,Value.len]
+open HayateRustOrdinary (leaf)
+open HayateRustVirtual (ret)
+open HayateRustGkr (pull)
+
+def calculators : List String := [digits,special,HayateRustChecks.borrowCount,configure,construct,
+  concat,repeated,splitPoint,verify,pull,ret]
+
+theorem gate_quiet (run : Run library model (gateFx ctx codec id p w) (.foreign name) c x y)
+    (member : name ∈ calculators) : Quiet p w x y := by
+  apply quiet (leaf (underlying (without_gates run))).1
+  simp only [calculators,List.mem_cons,List.not_mem_nil,or_false] at member
+  rcases member with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+    first | exact fun _ h => h | exact fun ts h => (show _ ∧ _ ∧ ts = [] from h).2.2
+
+theorem gate_digits (basis : v.get 0 = .word (bits b)) (arg : c.arg 0 = v)
+    (run : Run library (source cfg bundle w globals) (gateFx ctx codec id p w)
+      (.foreign digits) c x y) : c.out = .word (digitsFor b) := by
+  have source' : ColumnCall digits c := run.returns.primitive_call.1
+  exact number (source'.digit rfl b (arg ▸ basis)).1
+
+theorem gate_valid (basis : v.get 0 = .word (bits b)) (arg : c.arg 0 = v)
+    (run : Run library (source cfg bundle w globals) (gateFx ctx codec id p w)
+      (.foreign digits) c x y) : DigitsChecked v := by
+  have source' : ColumnCall digits c := run.returns.primitive_call.1
+  rw [← arg]
+  exact (source'.digit rfl b (arg ▸ basis)).2
+
+theorem gate_radix (valid : DigitsChecked v) (basis : v.get 0 = .word (bits b)) (arg : c.arg 0 = v)
+    (run : Run library (source cfg bundle w globals) (gateFx ctx codec id p w)
+      (.foreign special) c x y) : c.out = .flag b := by
+  have source' : ColumnCall special c := run.returns.primitive_call.1
+  obtain ⟨n,count,eq⟩ := source'.radix rfl b (arg ▸ basis) (arg ▸ valid)
+  rw [eq,number count]
+  cases b <;> rfl
+
+theorem gate_gathered (h : Gathered c) :
+    ∃ (a b : Slice (Oracle Digest (V α))) (ds : Vec Digest),
+      c.arg 0 = selection a ∧ c.arg 1 = selection b ∧ c.arg 3 = arrayVec RustPack.commitment ds ∧
+      c.out = arrayOf oracleItem (a.val ++ b.val ++ ds.val.map (canonicalOracle (c.arg 2))) := by
+  obtain ⟨a,b,ds,out,h0,h1,h3,hout,run⟩ := h
+  refine ⟨a,b,ds,h0,h1,h3,hout.trans ?_⟩
+  exact congrArg (arrayOf oracleItem) (tuples.sources_in_order run)
+
+theorem gate_duplicated (h : Duplicated c) :
+    ∃ ds : Vec Digest, c.arg 1 = arrayVec RustPack.commitment ds ∧
+      c.out = arrayOf oracleItem (ds.val.map (canonicalOracle (c.arg 0))) := by
+  obtain ⟨ds,out,h1,hout,run⟩ := h
+  exact ⟨ds,h1,hout.trans (congrArg (arrayOf oracleItem) (tuples.shared_parameters run))⟩
+
+#print axioms without_gates
+#print axioms gate_progress
+#print axioms gate_entry
+#print axioms gateValues_length
+#print axioms gate_quiet
+#print axioms gate_digits
+#print axioms gate_radix
+#print axioms gate_gathered
+#print axioms gate_duplicated
+
+#print axioms gate_valid
+end
+end RustMachine

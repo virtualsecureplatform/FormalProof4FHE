@@ -1,0 +1,212 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+open Transcript (Span bytes_inj Identified)
+
+theorem on_child {p : CT} {saved : Slice U8} {held : Wrapper}
+    (stored : after.parked = some (p,saved))
+    (h : hooks.Transcript.fork_classical_extension (engine w) (handle w before) l r =
+      ok (Ok (handle w after),held)) : l = saved := by
+  simp only [hooks.Transcript.fork_classical_extension,handle,Transcript.wrapped,stored,
+    lift,Hooks.copy_label,Option.map_some] at h
+  obtain ⟨⟨b,u⟩,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨⟨_,_⟩,_,h⟩ := advance h
+  obtain ⟨_,copy,h⟩ := advance h
+  cases copy
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨⟨out,_⟩,_,h⟩ := advance h
+  cases out with
+  | Err => cases h
+  | Ok _ =>
+    obtain ⟨_,_,h⟩ := advance h
+    have child := Aeneas.Std.core.result.Result.Ok.inj (Prod.mk.inj (Result.ok.inj h)).1
+    have parent := Option.some.inj (congrArg hooks.Transcript.classical_parent child)
+    exact congrArg hooks.ParentBinding.label parent
+
+theorem recorded_fork (run : TranscriptCall Messages.append id RustMachine.fork c ts)
+    (passed : Span w before ts after) :
+    Invocation w id c before after RustMachine.fork ts := by
+  obtain ⟨l,r,t,label,context,empty,waiting,actual⟩ := Transcript.forked run passed
+  cases held : after.parked with
+  | none => rw [Transcript.waiting,held] at waiting; contradiction
+  | some pair =>
+    obtain ⟨p,saved⟩ := pair
+    have same := on_child held actual
+    subst saved
+    rw [Transcript.waiting,held] at waiting
+    have h : Transcript.parent p = t := Option.some.inj waiting
+    subst t
+    obtain ⟨a,ctx,eq₁,eq₂,rfl⟩ :=
+      (show ∃ a ctx, c.arg 1 = octets a ∧ c.arg 2 = octets ctx ∧
+        ts = [.fork a ctx,.snapshot true] ++ extension ++ [.field HayateFlow.identity 0 []] from run)
+    have inj : Function.Injective (octets (α := α)) :=
+      fun _ _ e => List.map_injective_iff.mpr Fin.val_injective (Value.bytes.inj e)
+    rw [inj (eq₁.symm.trans label),inj (eq₂.symm.trans context),List.append_assoc]
+    obtain ⟨_,result,child,parent,returned,out⟩ := (fork_agreement w before l r).right actual
+    obtain ⟨eq,rfl⟩ := Prod.mk.inj returned
+    cases Aeneas.Std.core.result.Result.Ok.inj eq
+    rw [out] at result
+    exact .fork l r p label context empty held result
+
+theorem recorded_finish (run : TranscriptCall Messages.append id RustMachine.finish c ts)
+    (valid : Identified id before) (passed : Span w before ts after) :
+    Invocation w id c before after RustMachine.finish ts := by
+  obtain ⟨t,u,waiting,empty,_,actual⟩ := Transcript.joined run valid passed
+  cases held : before.parked with
+  | none => rw [Transcript.waiting,held] at waiting; contradiction
+  | some pair =>
+    obtain ⟨p,l⟩ := pair
+    rw [Transcript.waiting,held] at waiting
+    have h : Transcript.parent p = t := Option.some.inj waiting
+    subst t
+    have same := valid.1.trans (valid.2 _ _ held).symm
+    obtain ⟨_,result,resumed,released,returned,out⟩ :=
+      (finish_agreement w before p l held same).right actual
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Prod.mk.inj returned).2
+    rw [out] at result
+    change ts = [.snapshot true,.finish] at run
+    subst ts
+    exact .finish l p (trace u) held empty result
+def Separate (n : String) :=
+  Transcript.Passive n ∧ n ≠ observer ∧ n ≠ direct
+
+theorem Invocation.misses (h : Invocation w id c before after name ts) :
+    name ≠ newHash ∧ name ≠ updateHash ∧ name ≠ resetHash := by
+  cases h <;> decide +kernel
+
+theorem observed {child : Bool}
+    (visit : Transcript.Visit w id p name c x y)
+    (held : (transcript name child).effect.step (Loans.active x) = some (Loans.active y))
+    (log : Frames.emitted w id name c ts) (events : y.events = x.events ++ ts) :
+    Separate name ∨ Invocation w id c x.live y.live name ts := by
+  have read : Coefficients.Observed ts := Coefficients.traced visit.steps events
+  have passed := Transcript.recover_span visit.steps events
+  have actual := visit.action
+  unfold Transcript.Api at actual
+  split at actual
+  next eq =>
+    subst name
+    exact .inr (recorded_write
+      (Hooks.recorded read (w := w) (id := id) (c := c) (name := RustMachine.append) log) passed)
+  split at actual
+  next eq =>
+    subst name
+    have active : x.live.parked.isSome = true := by
+      rw [Transcript.loan] at held
+      cases eq : x.live.parked.isSome with
+      | false => rw [eq] at held; cases held
+      | true => rfl
+    exact .inr (recorded_scalar
+      (Hooks.recorded read (w := w) (id := id) (c := c) (name := challenge) log) active passed)
+  split at actual
+  next eq =>
+    subst name
+    have active : x.live.parked.isSome = false := by
+      rw [Transcript.loan] at held
+      cases eq : x.live.parked.isSome with
+      | false => rfl
+      | true => rw [eq] at held; cases held
+    exact .inr (recorded_vector
+      (Hooks.recorded read (w := w) (id := id) (c := c) (name := RustMachine.vector) log) active passed)
+  split at actual
+  next eq =>
+    subst name
+    exact .inr (recorded_bytes
+      (Hooks.recorded read (w := w) (id := id) (c := c) (name := RustMachine.bytes) log) passed)
+  split at actual
+  next eq =>
+    subst name
+    exact .inr (recorded_fork
+      (Hooks.recorded read (w := w) (id := id) (c := c) (name := RustMachine.fork) log) passed)
+  split at actual
+  next eq =>
+    subst name
+    exact .inr (recorded_finish
+      (Hooks.recorded read (w := w) (id := id) (c := c) (name := RustMachine.finish) log)
+      visit.start.1 passed)
+  split at actual
+  next eq =>
+    subst name
+    rw [(Transcript.initial log visit.steps events).2]
+    refine .inr (.create actual.1 ?_)
+    rw [constructor_eq,actual.2.2.2,bind_tc_ok]
+  split at actual
+  next eq =>
+    subst name
+    have h : c.out = .flag true ∧ ts = [] :=
+      Hooks.recorded read (w := w) (id := id) (c := c) (name := observer) log
+    rw [h.2]
+    exact .inr (.observe true (retained w _) h.1 actual.1)
+  rename_i na ns nv nb nf nz _ no
+  exact .inl ⟨⟨na,ns,nv,nb,nf,nz,actual.1⟩,no,actual.2.1⟩
+end Instrument
+
+#print axioms Instrument.on_child
+#print axioms Instrument.recorded_fork
+#print axioms Instrument.recorded_finish
+#print axioms Instrument.Invocation.misses
+#print axioms Instrument.observed
+end
+end RustMachine

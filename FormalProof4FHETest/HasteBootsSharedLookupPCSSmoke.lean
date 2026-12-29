@@ -35,10 +35,10 @@ def domain (_ : Root) : Fin (2 ^ heights ()) ↪ F := ⟨fun _ => 0,fun a b _ =>
 def basis : Module.Basis (Fin 1) F F := Module.Basis.singleton _ _
 def emission : SharedLookupPCS.Emission 3 2 (Fin 2) Unit Unit := (fun _ => 0,(fun _ => 0,()),(fun _ => 0,()))
 def rejected : SharedLookupPCS.Selection F F ℕ 1 3 2 0 := (((fun _ => Fin.elim0,11),none),none)
-def handler : QueryImpl Shared (StateM (List Input)) := fun query => match query with
+def handler : QueryImpl Shared (StateM (List Input)) := ⟨fun query => match query with
   | .inl size => pure (⟨0,Nat.zero_lt_succ size⟩ : Fin (size+1))
   | .inr (.inl input) => do modify (· ++ [input]); pure (0 : Fin 2)
-  | .inr (.inr _) => pure ()
+  | .inr (.inr _) => pure ()⟩
 def hash (input : Input) : OracleComp Shared (Fin 2) := liftM (Shared.query (.inr (.inl input)))
 def run (_ : SharedLookupPCS.Emission 3 2 (Fin 2) Unit Unit) : OracleComp Shared (SharedLookupPCS.Selection F F ℕ 1 3 2 0) := do
   let _ ← hash (.inl [1])

@@ -1,0 +1,407 @@
+
+namespace stream
+
+open InputIndexedOracle (Input World bytes)
+open NativeTranscript (Transcript FieldPhase beginField drawField finishField utf8)
+open TranscriptFrame (littleEndian encode)
+open Aeneas.Std (Array)
+open HasteBootsSamplerDiagnostic sampler
+
+noncomputable section
+
+abbrev Reader := (Input × Nat) × Input × U128
+
+def counter (n : Nat) : U128 := ⟨BitVec.ofNat 128 n⟩
+
+def asReader (p : FieldPhase) : Reader :=
+  ((p.pending.input, p.consumed.length),
+   utf8 "HasteBoots consumed field bytes v1" ++ p.consumed,
+   counter p.consumed.length)
+
+theorem clone_bytes (s : Slice U8) :
+    Slice.clone (liftFun1 core.clone.impls.CloneU8.clone) s = ok s := by
+  obtain ⟨t,h,e⟩ := WP.spec_imp_exists (Slice.clone_spec
+    (clone := core.clone.CloneU8.clone) (s := s) (by intros; rfl))
+  rw [h, e]
+
+theorem copied (s : Slice U8) :
+    alloc.slice.Slice.to_vec core.clone.CloneU8 s = ok (α := alloc.vec.Vec U8) s :=
+  clone_bytes s
+
+theorem words (p : U128) (n : U64) :
+    ∃ desc, alloc.vec.Vec.extend_from_slice core.clone.CloneU8
+      (Array.to_slice (core.num.U128.to_le_bytes p))
+      (Array.to_slice (core.num.U64.to_le_bytes n)) = ok desc ∧
+        data (alloc.vec.Vec.deref desc) = littleEndian 16 p.val ++ littleEndian 8 n.val := by
+  have small : (Array.to_slice (core.num.U128.to_le_bytes p)).length +
+      (Array.to_slice (core.num.U64.to_le_bytes n)).length ≤ Usize.max := by
+    change (core.num.U128.to_le_bytes p).val.length +
+      (core.num.U64.to_le_bytes n).val.length ≤ Usize.max
+    rw [(core.num.U128.to_le_bytes p).property,(core.num.U64.to_le_bytes n).property]
+    rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
+  unfold alloc.vec.Vec.extend_from_slice
+  rw [dite_eq_left small]
+  split <;> rename_i h <;> rw [clone_bytes] at h
+  · cases h
+    refine ⟨_,rfl,?_⟩
+    rw [←le128,←le64]
+    exact List.map_append
+  · contradiction
+  · contradiction
+
+theorem start (w : World) (s : CT) (label : Slice U8) (p : U128) (n : Usize) :
+    let first := (beginField (state s) (data label) p.val n.val).run.1
+    ∃ pending, ClassicalTranscript.field_start (ideal w) s label p n =
+        ok (asReader first,pending) ∧ state pending = first.pending := by
+  obtain ⟨desc,h,eq⟩ := words p (UScalar.cast .U64 n)
+  have a : ∀ x l m, frame update x 4#u8 l m = ok (x ++ encode ⟨4,data l,data m⟩) :=
+    fun x l m => framed x 4 l m
+  simp only [ClassicalTranscript.field_start,ideal,lift,bind_tc_ok,copied,a]
+  erw [bind_tc_ok,h]
+  simp only [bind_tc_ok,eq,cast64]
+  exact ⟨_,rfl,rfl⟩
+
+theorem low (n k : Nat) : littleEndian k (n % (256^k)) = littleEndian k n := by
+  induction k generalizing n with
+  | zero => rfl
+  | succ k ih =>
+    simp only [littleEndian,pow_succ,Nat.mod_mul_left_div_self,ih]
+    congr 2
+    exact Nat.mod_mod_of_dvd _ (dvd_mul_left _ _)
+
+theorem counter_le (n : Nat) : littleEndian 16 (counter n).val = littleEndian 16 n := by
+  change littleEndian 16 (n % 256^16) = _
+  exact low n 16
+
+theorem increment (n : Nat) (i : Usize) :
+    U128.wrapping_add (counter n) (UScalar.cast .U128 i) = counter (n + i.val) := by
+  apply UScalar.eq_of_val_eq
+  rw [U128.wrapping_add_val_eq,UScalar.cast_val_eq,UScalar.size]
+  exact (Nat.add_mod n i.val (2^128)).symm
+
+theorem draw (w : World) (p : FieldPhase) (raw : Slice U8) :
+    field_draw (ideal w).XofReaderInst update (asReader p).1 (asReader p).2.1
+        (asReader p).2.2 raw =
+      ok (asReader (drawField w p raw.val.length).run.1.2,
+          fill w p.pending.input p.consumed.length raw) := by
+  simp only [field_draw,asReader,ideal,update,lift,bind_tc_ok,data_fill,increment]
+  simp only [drawField,WriterT.run_mk,List.length_append,InputIndexedOracle.bytes_length,
+    List.append_assoc]
+  simp [Slice.len,fill,InputIndexedOracle.bytes_length]
+
+theorem assemble (buf lo hi : List U8) (h : buf.length = 80) (l : lo.length = 16)
+    (r : hi.length = 64) : (buf.setSlice! 0 lo).setSlice! 16 hi = lo ++ hi := by
+  have a : buf.setSlice! 0 lo = lo ++ buf.drop 16 := by
+    simp [List.setSlice!,h,l,List.take_of_length_le (le_of_eq l)]
+  have b : (buf.setSlice! 0 lo).take 16 = lo := by
+    rw [a,←l,List.take_left]
+  have c : (buf.setSlice! 0 lo).drop 80 = [] :=
+    List.drop_eq_nil_of_le (by simp [h])
+  conv => lhs; rw [List.setSlice!]
+  simp only [List.length_setSlice!,h,r,show min 64 (80 - 16) = 64 by decide,
+    b,List.take_of_length_le (le_of_eq r),c,List.append_nil]
+
+theorem final_frame (w : World) (pending : CT) (label : Slice U8) (len : U128)
+    (consumed : Input) :
+    ∃ t, ClassicalTranscript.field_finish (ideal w) pending label len consumed = ok t ∧
+      state t = NativeTranscript.absorb (state pending) 5 (data label)
+        (littleEndian 16 len.val ++ bytes w consumed 0 64) := by
+  let buf := Array.repeat 80#usize 0#u8
+  let word := Array.to_slice (core.num.U128.to_le_bytes len)
+  obtain ⟨⟨lo,put⟩,l,_,hl,back⟩ := WP.spec_imp_exists
+    (Array.index_mut_SliceIndexRangeToUsizeSlice buf ⟨16#usize⟩ (by decide))
+  have wl : word.val.length = 16 := by
+    rw [show word.val = (core.num.U128.to_le_bytes len).val from rfl]
+    exact (core.num.U128.to_le_bytes len).property
+  obtain ⟨copy,c,copied⟩ := WP.spec_imp_exists
+    (core.slice.Slice.copy_from_slice.step_spec core.marker.CopyU8 lo word (hl.trans wl.symm))
+  subst copy
+  obtain ⟨⟨hi,restore⟩,r,_,hr,back'⟩ := WP.spec_imp_exists
+    (Array.index_mut_SliceIndexRangeFromUsizeSlice (put word) ⟨16#usize⟩ (by decide))
+  change hi.val.length = 64 at hr
+  have a : ∀ x l m, frame update x 5#u8 l m = ok (x ++ encode ⟨5,data l,data m⟩) :=
+    fun x l m => framed x 5 l m
+  unfold buf at l
+  unfold word at r c
+  simp only [ClassicalTranscript.field_finish,ideal,lift,bind_tc_ok,l,c,r,a]
+  refine ⟨_,rfl,?_⟩
+  let out := fill w consumed 0 hi
+  have ol : out.val.length = 64 := by
+    simp only [out,fill,List.length_map,hr]
+    exact InputIndexedOracle.bytes_length _ _ _ _
+  have eq : data (Array.to_slice (restore out)) = data word ++ data out := by
+    unfold data Array.to_slice
+    rw [back',back]
+    erw [assemble _ _ _ buf.property wl ol,List.map_append]
+  unfold word out at eq
+  rw [eq,le128,data_fill,hr]
+  rfl
+
+def next (w : World) (reader : Reader) (raw : Slice U8) :
+    Result (Unit × Reader × Slice U8) := do
+  let (newState,out) ← field_draw (ideal w).XofReaderInst update
+    reader.1 reader.2.1 reader.2.2 raw
+  ok ((),newState,out)
+
+def callback (w : World) : MutSliceFnMut Reader (Slice U8) Unit where
+  FnOnceInst := ⟨fun reader raw => do
+    let (_,_,out) ← next w reader raw
+    ok ((),out)⟩
+  call_mut := next w
+
+theorem supplies (w : World) (n : Usize) (reader : Reader) :
+    ∃ (r : Reader) (out : Slice U8), out.length = n.val ∧
+      ∀ raw : Slice U8, raw.length = n.val →
+        (callback w).call_mut reader raw = ok ((),r,out) := by
+  let zeros : Slice U8 := ⟨List.replicate n.val 0#u8, by
+    rw [List.length_replicate,Usize.max,Usize.numBits]; have h := n.hmax; omega⟩
+  let a := reader.1.1
+  let i := reader.1.2
+  let out := fill w a i zeros
+  have ol : out.val.length = n.val := by
+    simp only [out,fill,zeros,List.length_map,List.length_replicate]
+    exact InputIndexedOracle.bytes_length _ _ _ _
+  refine ⟨((a,i + n.val),reader.2.1 ++ data out,
+    U128.wrapping_add reader.2.2 (UScalar.cast .U128 (Slice.len out))),out,ol,?_⟩
+  intro raw h
+  change raw.val.length = n.val at h
+  have eq : fill w a i raw = out := by
+    apply Subtype.ext
+    simp only [out,fill,zeros,h,List.length_replicate]
+  simp only [callback,next,field_draw,ideal,update,bind_tc_ok,lift]
+  unfold a i at eq
+  rw [eq,h]
+
+theorem one_draw (w : World) (p : FieldPhase) (raw : Slice U8) (h : raw.length = 8) :
+    (callback w).call_mut (asReader p) raw =
+      ok ((),asReader (drawField w p 8).run.1.2,drawSlice w p 8 (by decide)) := by
+  change raw.val.length = 8 at h
+  simp only [callback,next,draw,bind_tc_ok]
+  have eq : fill w p.pending.input p.consumed.length raw =
+      drawSlice w p 8 (by decide) := by
+    apply Subtype.ext
+    simp only [fill,h]
+    rfl
+  rw [eq,h]
+
+theorem lifted {sam : CanonicalSampler} {w : World} {fits : sam.bytes ≤ 16#usize}
+    (width : sam.bytes.val = 8) {chunks : List (Slice U8)} {value : U128} {r final : Reader}
+    (trace : SuccessfulReads (callback w) sam fits r chunks value final)
+    (p : FieldPhase) (init : r = asReader p) :
+    ∃ last : FieldPhase, final = asReader last ∧
+      SuccessfulReads (phaseCallback w 8 (by decide)) sam fits p chunks value last := by
+  induction trace generalizing p with
+  | accepted state after raw sz read below =>
+    subst state
+    have eq := Result.ok.inj ((read raw sz).symm.trans (one_draw w p raw (sz.trans width)))
+    obtain ⟨e₁,e₂⟩ := Prod.mk.inj (Prod.mk.inj eq).2
+    refine ⟨_,e₁,.accepted _ _ _ sz ?_ below⟩
+    intro input _
+    rw [e₂]
+    rfl
+  | rejected state after raw sz read above _ ih =>
+    subst state
+    have eq := Result.ok.inj ((read raw sz).symm.trans (one_draw w p raw (sz.trans width)))
+    obtain ⟨e₁,e₂⟩ := Prod.mk.inj (Prod.mk.inj eq).2
+    obtain ⟨last,done,rest⟩ := ih _ e₁
+    refine ⟨last,done,.rejected _ _ _ sz ?_ above rest⟩
+    intro input _
+    rw [e₂]
+    rfl
+
+theorem vector {sam : CanonicalSampler} {w : World} (fits : sam.bytes ≤ 16#usize)
+    (width : sam.bytes.val = 8) (n : Nat) (p : FieldPhase) (values : List U128)
+    (final : Reader)
+    (done : sampleCoefficients sam (callback w) n (asReader p) = ok (values,final)) :
+    ∃ last : FieldPhase, final = asReader last ∧
+      sampleCoefficients sam (phaseCallback w 8 (by decide)) n p = ok (values,last) := by
+  induction n generalizing values p with
+  | zero =>
+    cases Result.ok.inj done
+    exact ⟨p,rfl,rfl⟩
+  | succ n ih =>
+    rw [sampleCoefficients] at done
+    obtain ⟨⟨x,r⟩,sample,tail⟩ := advance done
+    dsimp only at tail
+    obtain ⟨⟨xs,f⟩,rest,output⟩ := advance tail
+    obtain ⟨e₁,e₂⟩ := Prod.mk.inj (Result.ok.inj output)
+    change x :: xs = values at e₁
+    change f = final at e₂
+    subst values f
+    obtain ⟨_,reads⟩ := (sample_success_iff fits (supplies w sam.bytes) _ _ _).mp sample
+    obtain ⟨mid,nxt,liftedReads⟩ := lifted width reads p rfl
+    subst r
+    obtain ⟨last,endEq,tailEq⟩ := ih mid xs rest
+    refine ⟨last,endEq,?_⟩
+    rw [sampleCoefficients,sample_of_successful_reads liftedReads]
+    simp only [bind_tc_ok,tailEq]
+
+theorem header (w : World) (s : Transcript) (label : Input) (n : Nat)
+    {r : NativeFieldVector.State} (done : HayateStreamField.read w s label n = some r) :
+    r.phase.pending = (HayateFieldRequest.phase s label n).pending ∧ r.phase.label = label := by
+  unfold HayateStreamField.read at done
+  obtain ⟨k,h,_⟩ := (HayateStreamField.result _ _ _).mp done
+  rw [HayateStreamField.sourced] at h
+  subst r
+  exact NativeFieldVector.header_preserved _ _ _ _
+
+/-- Specialization of field_build to exactly n calls to the sampler.
+The two extra projections retain the initial and final XOF reader state. -/
+def build (w : World) (s : CT) (label : Slice U8) (n : Usize) :
+    Result (List U128 × CT × Reader × Reader) := do
+  let (first,pending) ← ClassicalTranscript.field_start (ideal w) s label 18446744069414584321#u128 n
+  let sam ← CanonicalSampler.new 18446744069414584321#u128
+  let (values,final) ← sampleCoefficients sam (callback w) n.val first
+  let parent ← ClassicalTranscript.field_finish (ideal w) pending label final.2.2 final.2.1
+  ok (values,parent,first,final)
+
+theorem field (w : World) (s : CT) (label : Slice U8) (n : Usize)
+    {values : List U128} {t : CT} {first final : Reader}
+    (okBuild : build w s label n = ok (values,t,first,final)) :
+    ∃ r : NativeFieldVector.State,
+      HayateStreamField.read w (state s) (data label) n.val = some r ∧
+      r.values = values.map UScalar.val ∧
+      first = asReader (HayateFieldRequest.phase (state s) (data label) n.val) ∧
+      final = asReader r.phase ∧
+      state t = (finishField w r.phase).run.1 ∧
+      (HayateTape.read n.val (HayateFieldRequest.tape w (state s) (data label) n.val) ≠ none →
+        r.phase.consumed =
+          bytes w (HayateFieldRequest.address (state s) (data label) n.val) 0 r.phase.consumed.length ∧
+        r.phase.consumed.length ≤ 4608 ∧ r.phase.consumed.length < 2^128) := by
+  obtain ⟨sam,ctor,_,_,width,fits⟩ := goldilocks_sampler_configuration
+  let initial := HayateFieldRequest.phase (state s) (data label) n.val
+  obtain ⟨pending,began,pendingEq⟩ := start w s label 18446744069414584321#u128 n
+  change state pending = initial.pending at pendingEq
+  change ClassicalTranscript.field_start _ _ _ _ _ = ok (asReader initial,pending) at began
+  simp only [build,began,ctor,bind_tc_ok] at okBuild
+  obtain ⟨⟨xs,last⟩,sample,rest⟩ := advance okBuild
+  obtain ⟨p,lastEq,sampled⟩ := vector fits width _ initial xs last sample
+  obtain ⟨r,read,eq,phaseEq,bound⟩ := RustSample.source w (state s) (data label) n.val sam ctor xs p sampled
+  subst last p
+  obtain ⟨parent,finished,parentEq⟩ := final_frame w pending label
+    (asReader r.phase).2.2 (asReader r.phase).2.1
+  simp only [finished,bind_tc_ok] at rest
+  cases Result.ok.inj rest
+  refine ⟨r,read,eq,rfl,rfl,?_,bound⟩
+  obtain ⟨pen,lab⟩ := header _ _ _ _ read
+  have pend := pendingEq.trans pen.symm
+  rw [parentEq,pend,← lab]
+  change NativeTranscript.absorb r.phase.pending 5 r.phase.label
+    (littleEndian 16 (counter r.phase.consumed.length).val ++ _) = _
+  rw [counter_le]
+  rfl
+
+#print axioms start
+#print axioms draw
+#print axioms final_frame
+#print axioms lifted
+#print axioms vector
+#print axioms field
+
+/-- Conversely, every finite success of the abstract rejection loop is
+realized by the extracted reader, including the updates on rejected draws. -/
+theorem lower {sam : CanonicalSampler} {w : World} {fits : sam.bytes ≤ 16#usize}
+    (width : sam.bytes.val = 8) {chunks : List (Slice U8)} {value : U128}
+    {p q : FieldPhase}
+    (trace : SuccessfulReads (phaseCallback w 8 (by decide)) sam fits p chunks value q) :
+    SuccessfulReads (callback w) sam fits (asReader p) chunks value (asReader q) := by
+  induction trace with
+  | accepted p q raw sz read below =>
+    refine .accepted _ _ _ sz ?_ below
+    intro input size
+    obtain ⟨same,eq⟩ := Prod.mk.inj (Prod.mk.inj (Result.ok.inj (read input size))).2
+    rw [one_draw _ _ _ (size.trans width),same,eq]
+  | rejected p q raw sz read above _ ih =>
+    refine .rejected _ _ _ sz ?_ above ih
+    intro input size
+    obtain ⟨same,eq⟩ := Prod.mk.inj (Prod.mk.inj (Result.ok.inj (read input size))).2
+    rw [one_draw _ _ _ (size.trans width),same,eq]
+
+theorem restore {sam : CanonicalSampler} {w : World} (fits : sam.bytes ≤ 16#usize)
+    (width : sam.bytes.val = 8) (n : Nat) (p : FieldPhase) (values : List U128)
+    (q : FieldPhase)
+    (done : sampleCoefficients sam (phaseCallback w 8 (by decide)) n p = ok (values,q)) :
+    sampleCoefficients sam (callback w) n (asReader p) = ok (values,asReader q) := by
+  induction n generalizing values p with
+  | zero =>
+    cases Result.ok.inj done
+    rfl
+  | succ n ih =>
+    rw [sampleCoefficients] at done
+    obtain ⟨⟨x,r⟩,sample,tail⟩ := advance done
+    dsimp only at tail
+    obtain ⟨⟨xs,f⟩,rest,output⟩ := advance tail
+    obtain ⟨e₁,e₂⟩ := Prod.mk.inj (Result.ok.inj output)
+    change x :: xs = values at e₁
+    change f = q at e₂
+    subst values f
+    have feeds : ∀ state, ∃ (t : FieldPhase) (raw : Slice U8), raw.length = sam.bytes.val ∧
+        ∀ input, input.length = sam.bytes.val →
+          (phaseCallback w 8 (by decide)).call_mut state input = ok ((),t,raw) := by
+      intro state
+      refine ⟨_,drawSlice w state 8 (by decide),?_,fun _ _ => rfl⟩
+      rw [width]
+      unfold drawSlice toSlice Slice.length
+      rw [List.length_map]
+      exact InputIndexedOracle.bytes_length _ _ _ _
+    obtain ⟨_,reads⟩ := (sample_success_iff fits feeds _ _ _).mp sample
+    rw [sampleCoefficients,sample_of_successful_reads (lower width reads)]
+    simp only [bind_tc_ok,ih _ _ rest]
+
+theorem realized (w : World) (s : CT) (label : Slice U8) (n : Usize)
+    {r : NativeFieldVector.State}
+    (read : HayateStreamField.read w (state s) (data label) n.val = some r) :
+    ∃ values t first last, build w s label n = ok (values,t,first,last) ∧
+      values.map UScalar.val = r.values ∧
+      first.1.1 = HayateFieldRequest.address (state s) (data label) n.val ∧
+      last.2.1 = HayateFlow.receipt r ∧ state t = (finishField w r.phase).run.1 := by
+  obtain ⟨sam,ctor,p,mask,width,fits⟩ := goldilocks_sampler_configuration
+  let initial := HayateFieldRequest.phase (state s) (data label) n.val
+  let prime := HayateCollector.prime
+  let values := r.values.map counter
+  have streamRead := read
+  unfold HayateStreamField.read at streamRead
+  obtain ⟨k,h,d⟩ := (HayateStreamField.result _ _ _).mp streamRead
+  rw [HayateStreamField.sourced] at h
+  have valid : NativeFieldVector.ValuesValid prime r := by
+    rw [← h]
+    apply NativeFieldVector.values_valid
+    simp [NativeFieldVector.ValuesValid,NativeFieldVector.initial]
+  have words : values.map UScalar.val = r.values := by
+    unfold values
+    rw [List.map_map]
+    refine Eq.trans (List.map_congr_left (g := id) ?_) (List.map_id _)
+    intro x hx
+    exact Nat.mod_eq_of_lt ((valid x hx).trans (by change 18446744069414584321 < 2^128; decide))
+  have sample : sampleCoefficients sam (phaseCallback w 8 (by decide)) n.val initial =
+      ok (values,r.phase) := by
+    have link := diagnostic_coefficients_vector_iff sam w prime p mask width fits n.val
+      initial r.phase values
+    have resp := link.mpr (Exists.intro k (by
+      change (NativeFieldVector.execute prime k (NativeFieldVector.initial initial n.val) w).1 = r at h
+      simp only [h,d,words,and_self]))
+    have phase : ∀ h : CanonicalByteSampler.byteCount prime ≤ 16,
+        phaseCallback w (CanonicalByteSampler.byteCount prime) h =
+          phaseCallback w 8 (by decide) := by
+      rw [show CanonicalByteSampler.byteCount prime = 8 by decide +kernel]
+      exact fun _ => rfl
+    rw [phase] at resp
+    exact resp
+  have cb := restore fits width n.val initial values r.phase sample
+  obtain ⟨pending,began,_⟩ := start w s label 18446744069414584321#u128 n
+  change ClassicalTranscript.field_start _ _ _ _ _ = ok (asReader initial,pending) at began
+  obtain ⟨parent,endEq,_⟩ := final_frame w pending label
+    (asReader r.phase).2.2 (asReader r.phase).2.1
+  have ran : build w s label n = ok (values,parent,asReader initial,asReader r.phase) := by
+    simp only [build,began,ctor,cb,endEq,bind_tc_ok]
+  obtain ⟨r',read',_,_,_,ret,_⟩ := field _ _ _ _ ran
+  cases Option.some.inj (read'.symm.trans read)
+  exact ⟨_,_,_,_,ran,words,rfl,rfl,ret⟩
+
+#print axioms lower
+#print axioms restore
+#print axioms realized
+
+end
+end stream

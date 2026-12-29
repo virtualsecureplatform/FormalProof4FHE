@@ -1,0 +1,244 @@
+namespace RustPack
+
+open Aeneas.Std.alloc.vec (Vec)
+open HayateLeaves (Sextic)
+open WhirMultiProof (Raw)
+open HayateRustCalls
+open HayateRustBatchPath (cells gamma width)
+open HayateRustFold (rhoIndex)
+open RustRounds (scalar)
+open RustKernels (C V)
+open support (gold field Data noLayout)
+open Aeneas.Std.core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 22000
+
+variable {α A B : Type} {b : Bool}
+
+def arrayOf (f : A → V α) (v : List A) : V α := .fields (v.map f)
+def arrayVec (f : A → V α) (v : Vec A) := arrayOf f v.val
+def sizes (n : Usize) : V α := .word n.val
+def residue (x : Raw) : V α := .word x.val
+def optional : Option Usize → V α
+  | none => .variant 0 []
+  | some n => .variant 1 [sizes n]
+
+def matrix (u : support.Matrix Raw) : V α :=
+  .fields [sizes u.width,arrayVec residue u.values]
+def pair (u : support.MatrixPair Raw) : V α := .fields [matrix u.zero,matrix u.one]
+def claims (c : support.DeferredStageClaim Raw) : V α :=
+  .fields [arrayVec sizes c.table_indices,arrayVec (arrayVec pair) c.queries,
+    arrayVec (arrayVec (arrayVec residue)) c.values_per_table,optional c.ntt_poly_size]
+
+def stageList (v : support.Registry) : V α := arrayOf claims v.val
+def questions (vs : support.Queries) : V α := arrayOf (arrayVec (arrayVec pair)) vs.val
+def tableValues (v : support.Values) : V α :=
+  arrayOf (arrayVec (arrayVec (arrayVec residue))) v.val
+def layout (a : support.LiftRowLayout) : V α :=
+  .fields [sizes a.phys_rows,arrayVec optional a.row_map]
+def layouts (v : support.Layouts) : V α := arrayOf layout v.val
+
+def entry (t : support.Term Sextic) : V α := .fields [sizes t.table,sizes t.row,scalar t.scale]
+def sparse (v : support.Terms) : V α := arrayVec (arrayVec entry) v
+
+theorem array_injective {f : A → V α} (inj : Function.Injective f) :
+    Function.Injective (arrayOf f) := by
+  intro a b eq
+  exact List.map_injective_iff.mpr inj (Value.fields.inj eq)
+
+theorem vec_injective {f : A → V α} (inj : Function.Injective f) :
+    Function.Injective (arrayVec f) := by
+  intro a b eq
+  exact Subtype.ext (array_injective inj eq)
+
+theorem sizes_inj : Function.Injective (sizes (α := α)) :=
+  fun _ _ h => UScalar.eq_of_val_eq (Value.word.inj h)
+theorem scalar_inj : Function.Injective (scalar (α := α)) := by
+  intro x y h
+  cases h
+  rfl
+theorem residue_inj : Function.Injective (residue (α := α)) :=
+  fun _ _ h => Fin.ext (Value.word.inj h)
+theorem optional_inj : Function.Injective (optional (α := α)) := by
+  rintro (_|x) (_|y) h <;> simp [optional,sizes_inj.eq_iff] at h ⊢
+  exact h
+
+theorem matrix_inj : Function.Injective (matrix (α := α)) := by
+  rintro ⟨_,_⟩ ⟨_,_⟩ h
+  simpa only [matrix,Value.fields.injEq,List.cons.injEq,and_true,
+    sizes_inj.eq_iff,(vec_injective residue_inj).eq_iff,support.Matrix.mk.injEq] using h
+
+theorem pair_inj : Function.Injective (pair (α := α)) := by
+  rintro ⟨_,_⟩ ⟨_,_⟩ h
+  simpa only [pair,Value.fields.injEq,List.cons.injEq,and_true,
+    matrix_inj.eq_iff,support.MatrixPair.mk.injEq] using h
+
+theorem claims_inj : Function.Injective (claims (α := α)) := by
+  rintro ⟨_,_,_,_⟩ ⟨_,_,_,_⟩ h
+  simpa only [claims,Value.fields.injEq,List.cons.injEq,and_true,
+    optional_inj.eq_iff,(vec_injective sizes_inj).eq_iff,
+    (vec_injective (vec_injective pair_inj)).eq_iff,
+    (vec_injective (vec_injective (vec_injective residue_inj))).eq_iff,
+    support.DeferredStageClaim.mk.injEq] using h
+
+theorem stageList_inj : Function.Injective (stageList (α := α)) := by
+  intro a b eq
+  exact Subtype.ext (array_injective claims_inj eq)
+
+theorem entry_inj : Function.Injective (entry (α := α)) := by
+  rintro ⟨_,_,_⟩ ⟨_,_,_⟩ h
+  simpa only [entry,Value.fields.injEq,List.cons.injEq,and_true,
+    sizes_inj.eq_iff,scalar_inj.eq_iff,support.Term.mk.injEq] using h
+
+theorem sparse_inj : Function.Injective (sparse (α := α)) :=
+  vec_injective (vec_injective entry_inj)
+theorem questions_inj : Function.Injective (questions (α := α)) := by
+  intro a b eq
+  exact Subtype.ext (array_injective (vec_injective (vec_injective pair_inj)) eq)
+
+theorem tableValues_inj : Function.Injective (tableValues (α := α)) := by
+  intro a b eq
+  exact Subtype.ext (array_injective
+    (vec_injective (vec_injective (vec_injective residue_inj))) eq)
+
+theorem layout_inj : Function.Injective (layout (α := α)) := by
+  rintro ⟨_,_⟩ ⟨_,_⟩ h
+  simpa only [layout,Value.fields.injEq,List.cons.injEq,and_true,
+    sizes_inj.eq_iff,(vec_injective optional_inj).eq_iff,support.LiftRowLayout.mk.injEq] using h
+
+theorem layouts_inj : Function.Injective (layouts (α := α)) := by
+  intro a b eq
+  exact Subtype.ext (array_injective layout_inj eq)
+
+def Statement (b : Bool) (c : C α) :=
+  ∃ (reg : support.Registry) (ls : support.Layouts) (cs : support.Values) (w : Usize)
+      (γ ρ y : Sextic) (ts : support.Terms),
+    c.arg 0 = stageList reg ∧ (b = true → c.arg 1 = layouts ls) ∧
+    c.arg (cells b) = tableValues cs ∧ c.arg (width b) = sizes w ∧
+    c.arg (gamma b) = scalar γ ∧ c.arg (rhoIndex b) = scalar ρ ∧
+    c.out = .fields [sparse ts,scalar y] ∧
+    (if b then support.statement gold field reg ls cs w γ ρ
+      else support.plain_statement gold field reg cs γ ρ w) = ok (ts,y)
+
+structure Parameters (v : V α) (p : support.Parameters) : Prop where
+  width : v.get 1 = sizes p.width
+  lanes : v.get 2 = sizes p.lane_vars
+  masked : v.get 6 = .flag p.zk_blinding
+
+def Factors (c : C α) :=
+  ∃ (cfg : support.Parameters) (task : support.Choice)
+      (reg : support.Registry) (all : support.Queries) (γ : Sextic)
+      (point : Slice Sextic) (k d : Usize) (ws : Vec Sextic),
+    Parameters (c.arg 0) cfg ∧ c.arg 1 = stageList reg ∧ c.arg 2 = questions all ∧
+    c.arg 3 = scalar γ ∧ c.arg 4 = arrayOf scalar point.val ∧
+    c.arg 5 = sizes k ∧ c.arg 6 = sizes d ∧ c.out = arrayVec scalar ws ∧
+    support.sparse_weights gold field support.service cfg task reg all γ point k d = ok (Ok ws)
+
+def Terminal (c : C α) :=
+  ∃ (ts : support.Terms) (ws : Slice Sextic) (b : Bool)
+      (ys : Slice (Vec Sextic)) (zs : Slice Sextic) (out : Sextic),
+    c.arg 0 = sparse ts ∧ c.arg 1 = arrayOf scalar ws.val ∧ c.arg 2 = .flag b ∧
+    c.arg 3 = arrayOf (arrayVec scalar) ys.val ∧ c.arg 4 = arrayOf scalar zs.val ∧
+    c.out = scalar out ∧
+    support.sparse_terminal support.scalar ts.deref ws b ys zs = ok out
+open NativeRootMessage (Digest)
+open support (Registry Queries Layouts Prompts Receipts QueryParams Commitment
+  arithmetic Fallback)
+
+abbrev commitMethod := "pcs::matrix_weighted::whir::deferred::commitments"
+abbrev queryMethod := "pcs::matrix_weighted::whir::impl::canonical_stage_queries"
+abbrev positionsMethod := "pcs::matrix_weighted::whir::map_queries"
+abbrev parentsMethod := "pcs::matrix_weighted::whir::deferred::registered_values"
+abbrev tablesMethod := "pcs::matrix_weighted::whir::deferred::index_sets"
+abbrev admissionMethod := "pcs::matrix_weighted::whir::deferred_lift_layouts"
+abbrev rowsMethod := "pcs::matrix_weighted::whir::deferred::physical_rows"
+
+def digest (d : Digest) : V α := .atom (.digest d)
+def commitment (d : Digest) : V α := .fields [digest d]
+def inputRoots (v : Slice (Commitment Digest)) : V α :=
+  arrayOf (commitment ∘ Commitment.root) v.val
+def indexSets (r : Registry) : V α := arrayOf (fun t => arrayVec sizes t.table_indices) r.val
+
+def InputRoots (c : C α) :=
+  ∃ (original : Slice (Commitment Digest)) (ds : Vec Digest)
+      (cs : Vec (support.whir.Commitment Digest)),
+    c.arg 0 = inputRoots original ∧
+    c.out = .fields [arrayVec digest ds,arrayVec (commitment ∘ support.whir.Commitment.root) cs] ∧
+    support.commitments {cloneInst := {clone := fun x => ok x}} original = ok (ds,cs)
+
+def StageQuestions (c : C α) :=
+  ∃ (par : QueryParams) (r : Registry) (v : Vec Prompts) (other : Fallback),
+    (c.arg 0).get 0 = sizes par.logical_vars ∧ (c.arg 0).get 1 = sizes par.width ∧
+    c.arg 1 = stageList r ∧ c.out = questions v.deref ∧
+    par.canonical_stage_queries (arithmetic other) r = ok (Ok v)
+
+def Positions (c : C α) :=
+  ∃ (r : Registry) (n : Usize) (out : Vec support.Positions.Slots) (other : Fallback),
+    c.arg 0 = stageList r ∧ c.arg 1 = .fields [sizes n] ∧
+    c.out = arrayVec (arrayVec optional) out ∧
+    support.positions (arithmetic other) r n = ok (Ok out)
+
+def Parents (c : C α) :=
+  ∃ (r : Registry) (qs : Queries) (n : Usize) (v : Receipts) (other : Fallback),
+    c.arg 0 = stageList r ∧ c.arg 1 = questions qs ∧ c.arg 2 = sizes n ∧
+    c.out = tableValues v.deref ∧
+    support.registered_values (arithmetic other) r qs n = ok (Ok v)
+
+def Tables (c : C α) :=
+  ∃ r : Registry, c.arg 0 = stageList r ∧ c.out = indexSets r
+
+def LayoutsAccepted (c : C α) :=
+  (c.arg 0).tag = 1 →
+    ∃ (ls : Layouts) (qs : Queries) (tables rows width : Usize),
+      c.arg 0 = .variant 1 [layouts ls] ∧ c.arg 1 = sizes tables ∧ c.arg 2 = sizes rows ∧
+      c.arg 3 = questions qs ∧ c.arg 4 = sizes width ∧ c.out = layouts ls ∧
+      support.admit_lift_layouts (some ls) tables rows qs width = ok (Ok ())
+
+def PhysicalRows (c : C α) :=
+  ∃ (r : Registry) (ls : Layouts) (rows : support.Values) (width low high : Usize)
+      (qs : Queries) (top : support.Values) (result : Receipts) (other : Fallback),
+    c.arg 0 = stageList r ∧ c.arg 1 = layouts ls ∧ c.arg 2 = tableValues rows ∧
+    c.arg 3 = sizes width ∧ c.arg 4 = sizes low ∧ c.arg 5 = sizes high ∧
+    c.arg 6 = questions qs ∧ c.arg 7 = tableValues top ∧ c.out = tableValues result.deref ∧
+    support.physical_rows (arithmetic other) r ls rows width low high qs top = ok (Ok result)
+
+def Dimensions (c : C α) :=
+  ∃ (ys : Slice (Vec Sextic)) (ls : Layouts),
+    c.arg 0 = arrayOf (arrayVec scalar) ys.val ∧ c.arg 1 = layouts ls ∧
+    support.verify_opening_sizes ys ls = ok (Ok ())
+abbrev scheduleMethod := "snarks::virtual_schedule::checked"
+
+/-- The checker returns borrowed slices. Keep its input and output separate
+    until `support.accepted_schedule` identifies them. -/
+def Schedule (c : C α) :=
+  ∃ (n lwe digits degree gates : Usize) (lifted direct prefixed : Bool)
+      (rows : Usize) (roots : Slice (Commitment Digest)) (reg : Registry)
+      (ls : Layouts) (cs : Slice (Commitment Digest)) (stages : Registry) (out : Layouts),
+    c.arg 0 = sizes n ∧ c.arg 1 = sizes lwe ∧ c.arg 2 = sizes digits ∧ c.arg 3 = sizes degree ∧
+    c.arg 4 = sizes gates ∧ c.arg 5 = .flag lifted ∧ c.arg 6 = .flag direct ∧
+    c.arg 7 = .flag prefixed ∧ c.arg 8 = sizes rows ∧ c.arg 9 = inputRoots roots ∧
+    c.arg 10 = stageList reg ∧ c.arg 11 = layouts ls ∧
+    c.out = .fields [inputRoots cs,stageList stages,layouts out] ∧
+    support.checked gold.PrimeFieldInst group.digestEq n lwe digits degree gates lifted direct
+      prefixed rows roots reg ls = ok (Ok (cs,stages,out))
+end
+end RustPack
+#print axioms RustPack.array_injective
+#print axioms RustPack.vec_injective
+#print axioms RustPack.sizes_inj
+#print axioms RustPack.scalar_inj
+#print axioms RustPack.residue_inj
+#print axioms RustPack.optional_inj
+#print axioms RustPack.matrix_inj
+#print axioms RustPack.pair_inj
+#print axioms RustPack.claims_inj
+#print axioms RustPack.stageList_inj
+#print axioms RustPack.entry_inj
+#print axioms RustPack.sparse_inj
+#print axioms RustPack.questions_inj
+#print axioms RustPack.tableValues_inj
+#print axioms RustPack.layout_inj
+#print axioms RustPack.layouts_inj

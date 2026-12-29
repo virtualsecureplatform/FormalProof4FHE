@@ -73,7 +73,7 @@ inductive Event where
   | root : Fin 2 → Event
   deriving DecidableEq
 
-def handler : QueryImpl Shared (StateM (List Event)) := fun query => match query with
+def handler : QueryImpl Shared (StateM (List Event)) := ⟨fun query => match query with
   | .inl size => do
       modify (· ++ [.coin size])
       pure (⟨0,Nat.zero_lt_succ size⟩ : Fin (size+1))
@@ -82,7 +82,7 @@ def handler : QueryImpl Shared (StateM (List Event)) := fun query => match query
       pure (0 : Fin 2)
   | .inr (.inr (_,root)) => do
       modify (· ++ [.root root])
-      pure ()
+      pure ()⟩
 
 def configured := OwnedHadamardSoundness.stage expected scheme
 

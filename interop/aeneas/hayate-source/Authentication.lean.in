@@ -1,0 +1,115 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Callbacks
+variable {fn : Body} {es : Lines α (State S)}
+
+def extension (fn : Body) (es : Lines α (State S)) : leaf.Hash Unit Sextic Digest where
+  hash_value_fixed := fun t =>
+    read fn fixedMethod getDigest (fun c z => c.arg 0 = piece t ∧ c.out = dig z) es
+
+def block (fn : Body) (es : Lines α (State S)) (c : C α) :=
+  ∃ (ctx : Digest) (r i : Usize) (v : Slice Sextic) (d : Digest),
+    BlockArgs c ctx r i v d ∧ leaf.hash_ext_block (extension fn es) ctx r i v = ok d
+
+theorem same_block {h g a b : Digest} {r i j k : Usize} {u v : Slice Sextic}
+    (left : BlockArgs c h r i u a) (right : BlockArgs c g j k v b) :
+    h = g ∧ r = j ∧ i = k ∧ u = v ∧ a = b := by
+  obtain ⟨h₁,h₂,h₃,h₄,h₅⟩ := left
+  obtain ⟨g₁,g₂,g₃,g₄,g₅⟩ := right
+  exact ⟨digest_injective (h₁.symm.trans g₁),
+    UScalar.eq_of_val_eq (Value.word.inj (h₂.symm.trans g₂)),
+    UScalar.eq_of_val_eq (Value.word.inj (h₃.symm.trans g₃)),
+    Subtype.ext (scalars_same (h₄.symm.trans g₄)),
+    digest_injective (h₅.symm.trans g₅)⟩
+
+theorem hashed (run : block fn es c) : BlockImpl (child fn es) c := by
+  obtain ⟨ctx,r,i,v,d,args,hit⟩ := run
+  intro x j k u z branch
+  obtain ⟨rfl,rfl,rfl,rfl,rfl⟩ := same_block args branch
+  exact ⟨Unit,extension fn es,hit,fun _ _ returned => found returned⟩
+def check (fn : Body) (es : Lines α (State S))
+    (root : Digest) (depth : Usize) (indices : Slice Usize) (leaves : Slice Digest)
+    (aux : List Digest) : Result Bool :=
+  read fn multi getBool (fun c result =>
+    ProofCall result c root depth.val (branches.keys indices) leaves.val aux) es
+
+theorem checked {root : Digest} {depth : Usize} {indices : Slice Usize} {leaves : Slice Digest}
+    {aux : List Digest} (h : check fn es root depth indices leaves aux = ok true) :
+    ∃ a, child fn es multi a ∧ ProofArgs a root depth.val (branches.keys indices) leaves.val aux :=
+  found (t := true) (args := fun c result =>
+    ProofCall result c root depth.val (branches.keys indices) leaves.val aux) h
+
+def authentication (fn : Body) (es : Lines α (State S)) :
+    opening.Hash Unit Sextic Digest where
+  hash_ext_block := fun ctx r i v =>
+    read fn blockMethod getDigest (fun c d => BlockArgs c ctx r i v d) es
+  check_multi := fun root depth indices leaves proof =>
+    check fn es root depth indices leaves proof.aux_hashes.val
+def opened (fn : Body) (es : Lines α (State S)) (c : C α) :=
+  ∃ (ctx root : Digest) (r b k : Usize) (ids : Slice Usize)
+      (sent : Option opening.Data) (v : opening.Data),
+    ExtArgs c ctx root r.val b.val k.val (branches.keys ids) sent v ∧
+    opening.verify_ext_opening (authentication fn es) ctx r root b k ids sent ((),(),(),()) =
+      ok (.Ok v)
+
+theorem authenticated (h : opened fn es c) : ExtImpl (child fn es) c := by
+  obtain ⟨ctx,root,r,b,k,ids,sent,v,args,hit⟩ := h
+  exact ⟨Unit,authentication fn es,ctx,root,r,b,k,ids,sent,v,_,args,hit,
+    fun _ _ _ _ _ called => found called,fun _ _ _ _ _ called => checked called⟩
+end Callbacks
+
+#print axioms Callbacks.same_block
+#print axioms Callbacks.hashed
+#print axioms Callbacks.checked
+#print axioms Callbacks.authenticated
+end
+end RustMachine

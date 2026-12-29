@@ -128,14 +128,27 @@ def extract_whir_checks(source: Path) -> str:
         if snippet not in gold_rs:
             raise SystemExit(f"Expected Goldilocks snippet not found in algebra/src/goldilocks/mod.rs: {snippet}")
 
-    # Verify Plaintext-RHS Multiplicative-GKR integer multiplicity sum & product gate
+    # Require the public-table verifier to reject failed integer totals
+    # and top products. The five bodies are also extracted by the
+    # HayateBoots kernel check, including the explicit u64 overflow guard.
+    verifier = (source / "snarks/src/packed_extension_lookup/canonical/mult_gkr/verifier.rs").read_text()
+    checks = re.findall(
+        r"^(?:pub\(super\) )?fn (?:correct_total|correct_totals|product|repeated_products|top_products)[<(].*?^}",
+        verifier, re.M | re.S,
+    )
+    if len(checks) != 5 or hashlib.sha256("\n".join(checks).encode()).hexdigest() != (
+        "5bf6be3ef10da9c420108b8175407abba46c35286e54e52640103a3c8222d178"
+    ):
+        raise SystemExit("Review multiplicity bounds and grand product verification")
+    body, = re.findall(r"^fn verify_inner_algebra<.*?^}", mult_gkr_rs, re.M | re.S)
     for snippet in [
-        "let total: u64 = m.iter().map(|&x| x as u64).sum();",
-        "if total != size {",
-        "if v0 * v1 != expected_prod {",
+        'if !verifier::correct_totals(requests, &proof.multiplicities, size) {'
+        'return Err(error("mult-gkr integer multiplicity sum mismatch")); }',
+        'let challenges = verifier::top_products(&mut child, requests, &proof.multiplicities, '
+        '&proof.top_evals,).map_err(|_| error("mult-gkr top product check failed"))?;',
     ]:
-        if snippet not in mult_gkr_rs:
-            raise SystemExit(f"Expected mult_gkr snippet not found in mult_gkr.rs: {snippet}")
+        if "".join(body.split()).count("".join(snippet.split())) != 1:
+            raise SystemExit(f"Review Mult-GKR verifier call in mult_gkr.rs: {snippet}")
 
     # Verify Committed-RHS ZK LogUp-GKR (no plaintext multiplicities), Shared-Table
     # multiplicity compression, & PackedZeroMask
@@ -469,7 +482,7 @@ def extract_veil_horner(source: Path) -> str:
     binding = "use algebra::{AbstractExtensionField, Field, Goldilocks as F, GoldilocksExtension4 as K};"
     if "".join(code.split()).count("".join(binding.split())) != 1:
         raise SystemExit("Review the registered quartic type")
-    # Multiplication is pinned by extract_quartic. Addition zips two
+    # Multiplication is pinned by extract_quartic. Addition indexes two
     # four-element arrays and dispatches to Goldilocks AddAssign.
     for path, expected in (
         ("goldilocks/extension.rs", "pub type GoldilocksExtension4 = BinomialExtensionField<Goldilocks, 4>;"),
@@ -483,7 +496,8 @@ def extract_veil_horner(source: Path) -> str:
             #[inline]
             fn add(self, rhs: Self) -> Self::Output {
                 let mut res = self.value;
-                for (r, rhs_val) in res.iter_mut().zip(rhs.value) { *r += rhs_val; }
+                let mut i = 0;
+                while i < D { res[i] += rhs.value[i]; i += 1; }
                 Self { value: res }
             }
         }"""),
@@ -541,7 +555,10 @@ def main() -> None:
         default=Path(__file__).resolve().parents[2] / "HasteBoots",
         help="Path to HasteBoots repository",
     )
+    parser.add_argument("--backend-lib", type=Path,
+                        help="reuse an isolated Lean runtime from check-hayate-kernels.py")
     args = parser.parse_args()
+    legacy = runpy.run_path(str(Path(__file__).resolve().parent / "hayate_rust/legacy.py"))
 
     root = Path(__file__).resolve().parents[1]
     rust = extract_whir_checks(args.source) + extract_veil_horner(args.source)
@@ -577,7 +594,7 @@ def main() -> None:
     body = lean.read_text()
     body = body.replace(
         "import Aeneas\n",
-        "import Aeneas.Std\nimport Mathlib.Tactic.LinearCombination\nimport FormalProof4FHE.HasteBoots.NativeGoldArithmetic\nimport FormalProof4FHE.HasteBoots.WhirParameters\nimport FormalProof4FHE.HasteBoots.WhirGoldFour\n",
+        legacy["IMPORTS"] + "import Mathlib.Tactic.LinearCombination\nimport FormalProof4FHE.HasteBoots.NativeGoldArithmetic\nimport FormalProof4FHE.HasteBoots.WhirParameters\nimport FormalProof4FHE.HasteBoots.WhirGoldFour\n",
         1,
     )
     body = body.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
@@ -585,19 +602,8 @@ def main() -> None:
     body = re.sub(r"\bover\b", "«over»", body)
     lean.write_text(body)
 
-    rel = lean.relative_to(root).as_posix()
-    with (out / "lean.log").open("w") as log:
-        proc = subprocess.run(
-            [root / "scripts/in-container", "bash", "-euc",
-             'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
-             'backend=$(lake env printenv LEAN_PATH); '
-             f'LEAN_PATH="$project:$backend" lean -DwarningAsError=true /workspace/{rel}'],
-            stdout=log, stderr=subprocess.STDOUT,
-        )
-    output = (out / "lean.log").read_text()
-    if proc.returncode != 0:
-        print(output, end="")
-        raise SystemExit(proc.returncode)
+    output = legacy["check"](lean, args.backend_lib, "NativeGoldArithmetic", "WhirParameters",
+                             "WhirGoldFour")
 
     allowed = {"propext", "Classical.choice", "Quot.sound"}
     expected = (

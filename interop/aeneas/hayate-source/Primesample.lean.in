@@ -1,0 +1,135 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Coefficients
+open callbacks
+open Monomial (next Range)
+
+def takeOne (xs : List U128) (_ : Unit) : Result (U128 × List U128) :=
+  match xs with
+  | [] => fail .panic
+  | x :: xs => ok (x,xs)
+
+/-- Replay the exact callback results from the rejection sampler. -/
+def source : core.ops.function.FnMut (List U128) Unit U128 where
+  FnOnceInst := ⟨fun xs a => do let (x,_) ← takeOne xs a; ok x⟩
+  call_mut := takeOne
+
+def cast (x : U128) : U64 := UScalar.cast .U64 x
+
+variable {i j n : Usize} {xs : List U128}
+
+theorem advance_range (hi : i.val < n.val) :
+    ∃ j : Usize, j.val = i.val + 1 ∧ next ⟨i,n⟩ = ok (some i,⟨j,n⟩) := by
+  have li : i < n := hi
+  have lim : i.val + (1#usize).val ≤ UScalar.max .Usize := by
+    change i.val + 1 ≤ UScalar.max .Usize
+    scalar_tac
+  have pass : core.cmp.PartialOrdUsize.lt i n = ok true := by
+    change ok (decide (i < n)) = ok true
+    simp only [li,decide_true]
+  simp only [next,core.iter.range.IteratorRange.next,core.iter.range.StepUsize,
+    core.iter.range.UScalarStep,pass,bind_tc_ok,ite_true]
+  simp only [core.iter.range.UScalarStep.forward_checked,bind_tc_ok,
+    dite_eq_left lim]
+  exact ⟨_,UScalar.ofNatCore_val_eq _,rfl⟩
+
+theorem last_range (n : Usize) : next ⟨n,n⟩ = ok (none,⟨n,n⟩) := by
+  have pass : core.cmp.PartialOrdUsize.lt n n = ok false := by
+    change ok (decide (n < n)) = ok false
+    simp
+  simp only [next,core.iter.range.IteratorRange.next,core.iter.range.StepUsize,
+    core.iter.range.UScalarStep,pass,bind_tc_ok,Bool.false_eq_true,ite_false]
+theorem prime_loop_run {acc : Vec U64} (size : acc.val.length = i.val)
+    (count : i.val + xs.length = n.val) :
+    ∃ out, prime_loop source ⟨i,n⟩ xs acc = ok out ∧
+      out.val = acc.val ++ xs.map cast := by
+  induction xs generalizing i acc with
+  | nil =>
+    have eq : i = n := UScalar.eq_of_val_eq count
+    subst i
+    unfold prime_loop
+    have h := last_range n
+    unfold next at h
+    rw [loop.eq_1]
+    simp only [prime_loop.body,h,bind_tc_ok,List.map_nil,List.append_nil]
+    exact ⟨_,rfl,rfl⟩
+  | cons x xs ih =>
+    rw [List.length_cons] at count
+    have hi : i.val < n.val := by omega
+    obtain ⟨j,succ,eq⟩ := advance_range hi
+    have room : acc.val.length < Usize.max := by scalar_tac
+    obtain ⟨acc',push,added⟩ := WP.spec_imp_exists (Vec.push_spec acc (cast x) room)
+    obtain ⟨out,hr,words⟩ := ih (i := j) (acc := acc')
+      (by rw [added,List.length_append,List.length_singleton];omega) (by omega)
+    refine ⟨out,?_,by rw [words,added,List.map_cons,List.append_assoc];rfl⟩
+    unfold prime_loop
+    unfold next at eq
+    rw [loop.eq_1]
+    have found : source.call_mut (x :: xs) () = ok (x,xs) := rfl
+    simp only [prime_loop.body,eq,bind_tc_ok,found,lift,callbacks.new]
+    unfold cast at push
+    rw [push,bind_tc_ok]
+    exact hr
+
+theorem prime_run (length : xs.length = n.val) :
+    ∃ out, prime source n xs = ok out ∧ out.val = xs.map cast := by
+  exact prime_loop_run (acc := Vec.new _) (i := 0#usize) rfl (by
+    change 0 + xs.length = _
+    rw [Nat.zero_add,length])
+end Coefficients
+
+#print axioms Coefficients.advance_range
+#print axioms Coefficients.last_range
+#print axioms Coefficients.prime_loop_run
+#print axioms Coefficients.prime_run
+end
+end RustMachine

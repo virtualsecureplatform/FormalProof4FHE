@@ -1,0 +1,241 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateEta (beta)
+open HayateProfiles (Tape)
+open HayateSumcheck (Claim Bytes endClaim)
+open HayateRustAccess (page Answer)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open HayateBlocks (Access)
+open HayateMultiproof (Opening)
+open HayateSuffix (Layer Main Key)
+open WhirClassicalRounds (indexBits factor draws)
+open WhirAgreement (mix)
+open HayateInitial (Source)
+open HayateRustQueries (localContext)
+open WhirParameters (WhirSchedule)
+
+variable {cache : Cache} {all : List (V α)} {msg proof par : V α} {ts : Entries α}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx context : Digest} {cs : binding.Commitments}
+    {roots : BoundRoots b a r cache rs is ns ctx cs} {alpha : Coeff roots}
+    {old next : StepState} {claim target : Claim} {pt : List Sextic}
+    {sigma : Sextic} {f : Fin 64 → Sextic} {tape : List Input}
+    {q₀ q₁ q₂ q₃ q₄ q₅ q₆ : State S} {k : Nat} {turn : Turn α S k}
+    {words : List Tape} {past : Fin rs.val.length → Cache} {saved : Nat → Cache}
+
+
+variable {app : Slice U8} {init : S} {x₀ x₁ x₂ : State S}
+
+/-- Keep both the recovered message and the publication positions. -/
+def RoundLog (p : S → Op S) (w : World) (tape : List Input) (prof : Profile) (b : Bool)
+    (a : C α) (r : Local (Item α)) (roots : BoundRoots b a r cache rs is ns ctx cs)
+    (alpha : Coeff roots) (all : List (V α)) (i : Nat) (entry : V α)
+    (x y : State S) (turn : Turn α S k) (addr coin : Input) :=
+  Pages w (params prof b) i turn x y addr coin ∧ ∃ old next claim,
+    CheckedTurn p w tape prof b a r roots alpha all i k entry turn x y old next claim
+
+theorem list_pair {A : Type} {l : List A} (length : l.length = 2) :
+    ∃ a b, l = [a,b] := by
+  obtain _|⟨x,_|⟨y,_|⟨z,zs⟩⟩⟩ := l <;> simp_all
+
+theorem list_triple {A : Type} {l : List A} (length : l.length = 3) :
+    ∃ a b c, l = [a,b,c] := by
+  obtain _|⟨x,xs⟩ := l
+  · contradiction
+  obtain ⟨a,b,rfl⟩ := list_pair (by simpa using length : xs.length = 2)
+  exact ⟨_,_,_,rfl⟩
+variable {keyRoots : BoundRoots false a r cache rs is ns ctx cs} {eta : Coeff keyRoots}
+
+def KeyVerified (p : S → Op S) (w : World) (tape : List Input) (prof : Profile)
+    (a : C α) (r : Local (Item α)) (k : BoundRoots false a r cache rs is ns ctx cs)
+    (alpha : Coeff k) (x y : State S) (claim : Claim) (ps : List (V α))
+    (past : Fin rs.val.length → Cache) (saved : Nat → Cache) :=
+  ∃ (blocks : (reference prof k past).Proof) (u : Turn α S 3) (v : Turn α S 2),
+    ∃ m n z d a₀ g₀ a₁ g₁ query ids f one two,
+    let s := params prof false
+    let tail : Key := ⟨one,two,decode v.eval,decode ∘ f⟩
+    let section' := u.sample w s 0 a₀ g₀ (List.ofFn (u.coins w) ++
+      v.sample w s 1 a₁ g₁ (List.ofFn (v.coins w) ++ [page w query]))
+    ps = [m,n] ∧ blocks.desc = descriptors rs is ns ∧
+    Broadcast p w x y (HayateRustVisibility.plain u.raw v.raw f) ∧
+    RoundLog p w tape prof false a r k alpha ps 0 m x z u a₀ g₀ ∧
+    RoundLog p w tape prof false a r k alpha ps 1 n z d v a₁ g₁ ∧
+    LayerReply w cache (saved 1) ctx (indexBits s 1) 1 u v one ∧
+    LayerTest w cache (saved 2) ctx (indexBits s 2) 2 v ids f two ∧
+    (a.arg 4).get (polySlot false) = scalars (List.ofFn f) ∧
+    tapeAt w y = tapeAt w x ++ section' ∧
+    (keyAuth prof blocks alpha (decode u.eval) tail).verify cache claim section'
+
+theorem Replay.key_verified
+    (h : Replay p w last.inputs prof false a r keyRoots eta proof all x₀ x₁ y
+      pt sigma claim next target f)
+    (run : WhirAt model (fx codec id p w)
+      p w first last cache prof false par proof a r ts all x x₀ x₁ y)
+    (start : Start w app id init first) (safe : Covered w last.inputs)
+    (past : Fin rs.val.length → Cache) (saved : Nat → Cache) :
+    KeyVerified p w last.inputs prof a r keyRoots eta x₀ y claim all past saved := by
+  obtain ⟨count,w₁,w₂,_,index⟩ := schedule_key prof
+  have len := run.count
+  obtain ⟨m,n,rfl⟩ := list_pair (by omega : all.length = 2)
+  obtain ⟨u,z₁,old,u₁,rest⟩ := h.turns.head w₁
+  obtain ⟨v,z₂,mid,v₂,stop⟩ := rest.head w₂
+  obtain ⟨still,rfl,rfl⟩ := stop.endState
+  obtain ⟨ids,order,t,d,e,l,z,ws,fin⟩ := h.last
+  have post := fin.publication.history.trans run.after
+  have pre := run.before.trans (chain_progress run.initial)
+  have pre' := pre.trans u₁.progress
+  obtain ⟨a₀,g₀,pg⟩ := u₁.pages start pre (rest.progress.trans post) safe
+  obtain ⟨a₁,g₁,pg'⟩ := v₂.pages start pre' (still.progress.trans post) safe
+  obtain ⟨rank,_,spent⟩ := fin.publication.pages start
+    (pre'.trans (v₂.progress.trans still.progress))
+  rw [index] at rank spent
+  rw [still.onTape] at spent
+  obtain ⟨blocks,base,reply,desc⟩ := u₁.package past
+  have r₁ : previousRoot [m,n] 1 = dig u.root := u₁.root
+  have r₂ : previousRoot [m,n] 2 = dig v.root := v₂.root
+  obtain ⟨c₁,one,e₁,firstLayer⟩ :=
+    v₂.layer (by decide) w₁ r₁ u₁.update.previous (saved 1)
+  obtain ⟨c₂,two,e₂,lastLayer⟩ :=
+    fin.layer index w₂ run.data r₂ v₂.update.previous (saved 2)
+  have eq₁ : c₁ = ctx := digest_injective (e₁.symm.trans keyRoots.context)
+  have eq₂ : c₂ = ctx := digest_injective (e₂.symm.trans keyRoots.context)
+  subst c₁ c₂
+  have tail := key_tail firstLayer pg' lastLayer rank
+    u₁.update.endpoints v₂.update.endpoints h.correct
+  let key : Key := ⟨one,two,decode v.eval,decode ∘ f⟩
+  have ok := key_first (tail := key) pg base reply tail
+  exact ⟨blocks,u,v,m,n,z₁,z₂,a₀,g₀,a₁,g₁,_,ids,f,one,two,rfl,desc,
+    u₁.broadcast.join (v₂.broadcast.join (still.broadcast.join fin.publication.broadcast)),
+    ⟨pg,_,_,_,u₁⟩,⟨pg',_,_,_,v₂⟩,firstLayer,lastLayer,fin.publication.polynomial,
+    pg.onTape (pg'.onTape spent),ok⟩
+variable {mainRoots : BoundRoots true a r cache rs is ns ctx cs} {coeffs : Coeff mainRoots}
+
+def MainVerified (p : S → Op S) (w : World) (tape : List Input) (prof : Profile)
+    (a : C α) (r : Local (Item α)) (k : BoundRoots true a r cache rs is ns ctx cs)
+    (alpha : Coeff k) (x y : State S) (claim : Claim) (ps : List (V α))
+    (past : Fin rs.val.length → Cache) (saved : Nat → Cache) :=
+  ∃ (blocks : (reference prof k past).Proof) (u : Turn α S 4) (v : Turn α S 4) (j : Turn α S 4),
+    ∃ m n o z d e a₀ g₀ a₁ g₁ a₂ g₂ query ids f one two three context,
+    let s := params prof true
+    let tail : Main := ⟨one,two,three,decode v.eval,decode j.eval,decode ∘ f⟩
+    let section' := u.sample w s 0 a₀ g₀ (List.ofFn (u.coins w) ++
+      v.sample w s 1 a₁ g₁ (List.ofFn (v.coins w) ++
+        j.sample w s 2 a₂ g₂ (List.ofFn (j.coins w) ++ [page w query])))
+    ps = [m,n,o] ∧ blocks.desc = descriptors rs is ns ∧
+    Broadcast p w x y (HayateRustVisibility.lifted u.raw v.raw j.raw f) ∧
+    RoundLog p w tape prof true a r k alpha ps 0 m x z u a₀ g₀ ∧
+    RoundLog p w tape prof true a r k alpha ps 1 n z d v a₁ g₁ ∧
+    RoundLog p w tape prof true a r k alpha ps 2 o d e j a₂ g₂ ∧
+    localContext true r = dig context ∧
+    LayerReply w cache (saved 1) context (indexBits s 1) 1 u v one ∧
+    LayerReply w cache (saved 2) context (indexBits s 2) 2 v j two ∧
+    LayerTest w cache (saved 3) context (indexBits s 3) 3 j ids f three ∧
+    (a.arg 4).get (polySlot true) = scalars (List.ofFn f) ∧
+    tapeAt w y = tapeAt w x ++ section' ∧
+    (mainAuth prof blocks alpha context (decode u.eval) tail).verify cache claim section'
+
+theorem Replay.main_verified
+    (h : Replay p w last.inputs prof true a r mainRoots coeffs proof all x₀ x₁ y
+      pt sigma claim next target f)
+    (run : WhirAt model (fx codec id p w)
+      p w first last cache prof true par proof a r ts all x x₀ x₁ y)
+    (start : Start w app id init first) (safe : Covered w last.inputs)
+    (past : Fin rs.val.length → Cache) (saved : Nat → Cache) :
+    MainVerified p w last.inputs prof a r mainRoots coeffs x₀ y claim all past saved := by
+  obtain ⟨count,w₁,w₂,w₃,_,_,index⟩ := schedule_main prof
+  have len := run.count
+  obtain ⟨m,n,o,rfl⟩ := list_triple (by omega : all.length = 3)
+  obtain ⟨u,z₁,old,u₁,rest⟩ := h.turns.head w₁
+  obtain ⟨v,z₂,mid,v₂,more⟩ := rest.head w₂
+  obtain ⟨j,z₃,final,v₃,stop⟩ := more.head w₃
+  obtain ⟨still,rfl,rfl⟩ := stop.endState
+  obtain ⟨ids,order,t,d,e,l,z,ws,fin⟩ := h.last
+  have post := fin.publication.history.trans run.after
+  have pre := run.before.trans (chain_progress run.initial)
+  have pre' := pre.trans u₁.progress
+  obtain ⟨a₀,g₀,pg⟩ := u₁.pages start pre (rest.progress.trans post) safe
+  obtain ⟨a₁,g₁,pg'⟩ := v₂.pages start pre' (more.progress.trans post) safe
+  have pre'' := pre'.trans v₂.progress
+  obtain ⟨a₂,g₂,pg''⟩ := v₃.pages start pre'' (still.progress.trans post) safe
+  obtain ⟨rank,_,spent⟩ := fin.publication.pages start
+    (pre''.trans (v₃.progress.trans still.progress))
+  rw [index] at rank spent
+  rw [still.onTape] at spent
+  obtain ⟨blocks,base,reply,desc⟩ := u₁.package past
+  have r₁ : previousRoot [m,n,o] 1 = dig u.root := u₁.root
+  have r₂ : previousRoot [m,n,o] 2 = dig v.root := v₂.root
+  have r₃ : previousRoot [m,n,o] 3 = dig j.root := v₃.root
+  obtain ⟨c₁,one,e₁,firstLayer⟩ :=
+    v₂.layer (by decide) w₁ r₁ u₁.update.previous (saved 1)
+  obtain ⟨c₂,two,e₂,secondLayer⟩ :=
+    v₃.layer (by decide) w₂ r₂ v₂.update.previous (saved 2)
+  obtain ⟨c₃,three,e₃,lastLayer⟩ :=
+    fin.layer index w₃ run.data r₃ v₃.update.previous (saved 3)
+  have eq₂ : c₂ = c₁ := digest_injective (e₂.symm.trans e₁)
+  have eq₃ : c₃ = c₁ := digest_injective (e₃.symm.trans e₁)
+  subst c₂ c₃
+  have tail := main_tail firstLayer pg' secondLayer pg'' lastLayer rank
+    u₁.update.endpoints v₂.update.endpoints v₃.update.endpoints h.correct
+  let main : Main := ⟨one,two,three,decode v.eval,decode j.eval,decode ∘ f⟩
+  have ok := main_first (tail := main) (context := c₁) pg base reply tail
+  exact ⟨blocks,u,v,j,m,n,o,z₁,z₂,z₃,a₀,g₀,a₁,g₁,a₂,g₂,_,ids,f,one,two,three,c₁,rfl,desc,
+    u₁.broadcast.join (v₂.broadcast.join (v₃.broadcast.join
+      (still.broadcast.join fin.publication.broadcast))),
+    ⟨pg,_,_,_,u₁⟩,⟨pg',_,_,_,v₂⟩,⟨pg'',_,_,_,v₃⟩,e₁,firstLayer,secondLayer,lastLayer,
+    fin.publication.polynomial,pg.onTape (pg'.onTape (pg''.onTape spent)),ok⟩
+
+#print axioms list_pair
+#print axioms list_triple
+#print axioms Replay.key_verified
+#print axioms Replay.main_verified
+end
+end RustMachine

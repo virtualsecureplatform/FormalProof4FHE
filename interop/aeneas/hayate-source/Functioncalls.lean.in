@@ -1,0 +1,170 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Frames
+open HayateRustChecks HayateRustDirect
+open HayateRustOpening (compare)
+open HayateRustBoolean (required)
+
+variable {ret : Bool}
+
+def report (c : C α) (b : Bool) := c.out = .flag b
+
+def checked (name : String) (c : C α) :=
+  ∀ b, required name = some b → c.out.tag = b.toNat
+
+theorem reported {b : Bool} (h : checked name c) (check : required name = some b)
+    (out : report c ret) : ret = b := by
+  have eq := h _ check
+  rw [out] at eq
+  cases b <;> cases ret <;> first | rfl | contradiction
+
+def borrow (c : C α) :=
+  ∃ (d : Usize) (b pair : Bool) (late : Usize) (result : Bool),
+    c.arg 0 = .word d.val ∧ c.arg 1 = .flag b ∧
+    c.arg 2 = .flag pair ∧ c.arg 3 = .word late.val ∧
+    group.virtual_borrow_count d b pair late = ok result ∧ report c result
+
+def compareSix (c : C α) :=
+  ∃ l r result, c.arg 0 = RustRounds.scalar l ∧ c.arg 1 = RustRounds.scalar r ∧
+    wide.different l r = ok result ∧ report c result
+
+theorem borrowed (h : checked borrowCount c) (call : borrow c) : CountReturns c := by
+  obtain ⟨d,b,pair,late,t,h₀,h₁,h₂,h₃,raw,out⟩ := call
+  exact ⟨d,b,pair,late,h₀,h₁,h₂,h₃,raw.trans (congrArg ok (reported h (b := true) rfl out))⟩
+
+theorem compared (h : checked compare c) (call : compareSix c) : RustFold.Equal c := by
+  obtain ⟨l,r,t,h₀,h₁,raw,out⟩ := call
+  exact ⟨l,r,h₀,h₁,raw.trans (congrArg ok (reported h (b := false) rfl out))⟩
+def groupCall (c : C α) :=
+  ∃ result, verifyGroup c result ∧ report c result
+
+theorem grouped (h : checked groupCheck c) (call : groupCall c) : GroupReturns c := by
+  obtain ⟨b,test,out⟩ := call
+  rw [reported h (b := true) rfl out] at test
+  exact group_fields test
+
+def descriptors (c : C α) :=
+  ∃ q : Bundle α, ∃ result, c.arg 0 = bundleValue q ∧ profile.classical.parameters q = ok result ∧
+    c.out = parameterValue result
+
+def descriptor (c : C α) :=
+  ∃ q : Bundle α, ∃ result, c.arg 0 = bundleValue q ∧ profile.ProfileParameters.impl.profile q = ok result ∧
+    c.out = profileValue result
+
+theorem bundle_injective : Function.Injective (bundleValue (α := α)) := by
+  rintro ⟨d,p⟩ ⟨e,q⟩ h
+  simp only [bundleValue,profileValue,Value.fields.injEq,List.cons.injEq,Value.atom.injEq,
+    Item.profile.injEq] at h
+  rw [h.1.2.1,show p = q from Subtype.ext h.2.1]
+
+theorem parameters (h : descriptors c) (arg : c.arg 0 = bundleValue bundle) :
+    ∃ o, profile.classical.parameters bundle = ok o ∧ c.out = parameterValue o := by
+  obtain ⟨q,o,same,run,out⟩ := h
+  cases bundle_injective (arg.symm.trans same)
+  exact ⟨o,run,out⟩
+
+theorem profile_field (h : descriptor c) (arg : c.arg 0 = bundleValue bundle) :
+    c.out = profileValue bundle.profile := by
+  obtain ⟨q,o,same,run,out⟩ := h
+  cases bundle_injective (arg.symm.trans same)
+  rw [out,← Result.ok.inj run]
+/-- External function calls have the argument and result of the corresponding
+    extracted operation. Predicate calls here may return either Boolean. -/
+structure Functions (cfg : wiring.Config) (n : String) (c : C α) : Prop where
+  wired : n = resolver → resolves cfg c
+  nand : n = nandStatements → maps cfg c
+  rotated : ∀ b, n = decomp b → decompose b c
+  counted : n = digits → digitsCall c
+  switched : n = keyDigits → switchCall c
+  mode : n = special → modeCall c
+  borrowed : n = borrowCount → borrow c
+  grouped : n = groupCheck → groupCall c
+  fields : n = param → descriptors c
+  publicProfile : n = getter → descriptor c
+  compared : n = compare → compareSix c
+
+theorem Functions.applied (f : Functions cfg name c)
+    (answer : checked name c) (other : ¬linked name) :
+    (source cfg bundle w globals).primitive name c := by
+  simp only [source,release,combined,bindInput]
+  split
+  next h => exact f.wired h
+  split
+  next h => exact f.nand h
+  refine ⟨?_,fun e => parameters (f.fields e),fun e => profile_field (f.publicProfile e),
+    fun e => False.elim (other ⟨quadraticSteps.id,e.symm⟩),
+    fun e => False.elim (other ⟨variablePoint.id,e.symm⟩),
+    fun e => Frames.compared (e ▸ answer) (f.compared e),trivial⟩
+  constructor
+  · intro b e
+    rw [configuration (f.rotated b e)]
+    rfl
+  · intro b e
+    exact False.elim (other ⟨if b then mainOracles.id else switchOracles.id,
+      by rw [e];cases b <;> rfl⟩)
+  · exact fun e _ => digit_count (f.counted e)
+  · exact fun e => key_count (f.switched e)
+  · exact fun e _ => special_mode (f.mode e)
+  · exact fun e => Frames.borrowed (e ▸ answer) (f.borrowed e)
+  · exact fun e => Frames.grouped (e ▸ answer) (f.grouped e)
+end Frames
+
+#print axioms Frames.reported
+#print axioms Frames.borrowed
+#print axioms Frames.compared
+#print axioms Frames.grouped
+#print axioms Frames.bundle_injective
+#print axioms Frames.parameters
+#print axioms Frames.profile_field
+#print axioms Frames.Functions.applied
+end
+end RustMachine

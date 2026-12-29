@@ -1,0 +1,151 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open Shake (Engine)
+open HayateRustHashOrder (permit Seen)
+variable {before after : Option Nat} {buf : Engine} {pre : Input} {e : Visit α}
+def startsTagged (i l : Nat) (c : C α) :=
+  ((library i).sites l).target = .foreign updateHash →
+  HayateRustHashOrder.first i l = true → Tagged (c.arg 1)
+
+theorem no_update (hit : ((library i).sites n).target = .foreign name)
+    (ok : permit i n before after = true) (skip : name ≠ updateHash) : after = none := by
+  unfold permit at ok
+  rw [hit] at ok
+  exact Option.isNone_iff_eq_none.mp (by
+    change (if name = updateHash then _ else after.isNone) = true at ok
+    rw [ite_eq_right skip] at ok
+    exact ok)
+
+theorem hash_message (hit : ((library i).sites n).target = .foreign updateHash)
+    (place : hashPlace i n = some (j,k)) (ok : permit i n before after = true) :
+    (HayateRustHashOrder.first i n = true ∨ before = some j) ∧
+    (after = none ∨ after = some j) := by
+  unfold permit at ok
+  rw [hit,place] at ok
+  change ((HayateRustHashOrder.first i n || before == some j) &&
+    (after.isNone || after == some j)) = true at ok
+  simpa only [Bool.and_eq_true_iff,Bool.or_eq_true,beq_iff_eq,Option.isNone_iff_eq_none] using ok
+theorem foreign_owners
+    (hit : ((library i).sites n).target = .foreign name) (place : hashPlace i n = slot)
+    (ok : permit i n before after = true) (header : startsTagged i n c)
+    (valid : Owners before mem)
+    (actual : Foreign w id name c mem slot left dst mem' right) : Owners after mem' := by
+  cases actual with
+  | transcript op =>
+    rw [no_update hit ok op.names.2.2.1]
+    exact valid.forget
+  | compute off code =>
+    have skip : name ≠ updateHash := by
+      intro eq
+      rw [eq] at off
+      cases off.2
+    rw [no_update hit ok skip]
+    exact valid.forget
+  | hash call =>
+    cases call with
+    | new x run =>
+      rw [no_update hit ok (by decide +kernel)]
+      rw [Shake.empty] at run
+      cases run
+      exact valid.reset _
+    | write k x y b got input run =>
+      obtain ⟨old⟩ := x
+      rw [Shake.update] at run
+      cases run
+      obtain ⟨ready,next⟩ := hash_message hit place ok
+      apply valid.absorb got _ next
+      exact ready.imp_left (fun label => header hit label _ input)
+    | reset k x y d got run =>
+      obtain ⟨out,empty⟩ := Shake.reset_issued run
+      have same : y = (⟨[]⟩ : Engine) := by cases y; congr 1
+      subst y
+      rw [no_update hit ok (by decide +kernel)]
+      exact valid.reset _
+end Native
+
+#print axioms Native.no_update
+#print axioms Native.hash_message
+#print axioms Native.foreign_owners
+end
+end RustMachine

@@ -1,0 +1,190 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks PublicStatement GeneralPbsStatement Statement)
+open wiring.Concrete (goldCopy raw)
+open Aeneas.Std.core.result.Result (Ok)
+open RustPack (arrayVec arrayOf residue residue_inj vec_injective array_injective)
+abbrev WireStatement := Statement Goldilocks
+abbrev WireGeneral := GeneralPbsStatement Goldilocks
+abbrev OwnedStatement := PublicStatement Goldilocks
+
+variable {t : WireStatement} {g : WireGeneral} {u : OwnedStatement}
+    {data : Slice Goldilocks} {mask : Vec Goldilocks} {src : Vec Goldilocks}
+def borrowedInput (x : OwnedStatement) : WireStatement :=
+  ⟨x.left_a.deref,x.left_b,x.right_a.deref,x.right_b,x.output_a.deref,x.output_b⟩
+
+theorem wire_copy (h : alloc.slice.Slice.to_vec goldCopy.cloneInst data = ok mask) :
+    mask.val = data.val := by
+  obtain ⟨_,run,eq⟩ := WP.spec_imp_exists
+    (alloc.slice.Slice.to_vec_spec goldCopy.cloneInst data (by intros; rfl))
+  rw [h] at run
+  cases run
+  cases eq
+  rfl
+
+theorem wire_clone (h : alloc.vec.CloneVec.clone goldCopy.cloneInst src = ok mask) :
+    src = mask :=
+  Subtype.ext (wire_copy (data := src.deref) h).symm
+
+theorem normalized_statement (h : wiring.statement goldCopy () t = ok u) :
+    borrowedInput u = t := by
+  unfold wiring.statement at h
+  obtain ⟨a,ea,h⟩ := advance h
+  obtain ⟨b,eb,h⟩ := advance h
+  have copied := wire_copy eb
+  have spec : b.val = [t.left_b,t.right_b,t.output_b] := by
+    rw [copied,← Result.ok.inj ea];rfl
+  simp only [wiring.PublicPcs.normalize_values,bind_tc_ok] at h
+  obtain ⟨left,el,h⟩ := advance h
+  obtain ⟨first,ef,h⟩ := advance h
+  obtain ⟨right,er,h⟩ := advance h
+  obtain ⟨second,es,h⟩ := advance h
+  obtain ⟨out,eo,h⟩ := advance h
+  obtain ⟨third,et,h⟩ := advance h
+  have f := atVec ef
+  have s := atVec es
+  have e := atVec et
+  rw [spec] at f s e
+  have leftEq : left.deref = t.left_a := Subtype.ext (wire_copy el)
+  have rightEq : right.deref = t.right_a := Subtype.ext (wire_copy er)
+  have outEq : out.deref = t.output_a := Subtype.ext (wire_copy eo)
+  rw [← Result.ok.inj h]
+  dsimp only [borrowedInput]
+  rw [leftEq,rightEq,outEq,← show t.left_b = first from Option.some.inj f,
+    ← show t.right_b = second from Option.some.inj s,← show t.output_b = third from Option.some.inj e]
+theorem normalized_general {v : WireGeneral}
+    (h : wiring.normalize_general_statement goldCopy () g = ok v) : v = g := by
+  unfold wiring.normalize_general_statement at h
+  obtain ⟨a,ea,h⟩ := advance h
+  obtain ⟨b,eb,h⟩ := advance h
+  have copied := wire_copy eb
+  have spec : b.val = [g.input_b,g.output_b] := by rw [copied,← Result.ok.inj ea];rfl
+  simp only [wiring.PublicPcs.normalize_values,bind_tc_ok] at h
+  obtain ⟨input,ei,h⟩ := advance h
+  obtain ⟨first,ef,h⟩ := advance h
+  obtain ⟨lut,el,h⟩ := advance h
+  obtain ⟨out,eo,h⟩ := advance h
+  obtain ⟨second,es,h⟩ := advance h
+  have f := atVec ef
+  have s := atVec es
+  rw [spec] at f s
+  rw [← Result.ok.inj h,← wire_clone ei,← wire_clone el,← wire_clone eo,
+    ← show g.input_b = first from Option.some.inj f,
+    ← show g.output_b = second from Option.some.inj s]
+theorem collected_inputs {A B : Type} (read : B → A)
+    (f : Unit × A → Result B)
+    (preserved : ∀ a b, f ((), a) = ok b → read b = a)
+    {ss : Slice A} {ts : Vec B}
+    (h : wiring.collect_statements (BuiltinFn _ _) () ss f = ok ts) :
+    ts.val.map read = ss.val := by
+  suffices H : ∀ (xs : Vec B) (i : Usize), i.val ≤ ss.val.length →
+      xs.val.map read = ss.val.take i.val →
+      wiring.collect_statements_loop (BuiltinFn _ _) () ss f xs i = ok ts →
+      ts.val.map read = ss.val from
+    H (Vec.with_capacity _ ss.len) 0#usize (Nat.zero_le _) rfl h
+  intro xs i bound prior pass
+  induction dist : ss.val.length-i.val using Nat.strong_induction_on generalizing xs i with
+  | ind n ih =>
+    rw [wiring.collect_statements_loop,loop.eq_1] at pass
+    cases e : wiring.collect_statements_loop.body (BuiltinFn _ _) () ss f xs i with
+    | fail | div => simp only [e] at pass;contradiction
+    | ok r =>
+      simp only [e] at pass
+      dsimp only [wiring.collect_statements_loop.body] at e
+      split at e
+      next lt =>
+        change i.val < ss.val.length at lt
+        obtain ⟨a,ea,e⟩ := advance e
+        obtain ⟨b,eb,e⟩ := advance e
+        obtain ⟨ys,ey,e⟩ := advance e
+        obtain ⟨j,ej,e⟩ := advance e
+        rw [← Result.ok.inj e] at pass
+        have inc := increment ej
+        apply ih _ (by omega) ys j (by omega) _ pass rfl
+        have same := Option.some.inj ((indexed ea).symm.trans (List.getElem?_eq_getElem lt))
+        rw [inc,List.take_succ_eq_append_getElem lt,pushed ey,List.map_append,
+          List.map_singleton,prior,preserved a b eb,same]
+      next no =>
+        change ¬ i.val < ss.val.length at no
+        rw [← Result.ok.inj e] at pass
+        rw [← show xs = ts from Result.ok.inj pass,prior,List.take_of_length_le (by omega)]
+
+def normalizedBatch (src : Slice WireStatement) :=
+  wiring.collect_statements (BuiltinFn _ _) () src fun args =>
+    wiring.statement goldCopy args.1 args.2
+
+def normalizedPrefix (src : Slice WireGeneral) :=
+  wiring.collect_statements (BuiltinFn _ _) () src fun args =>
+    wiring.normalize_general_statement goldCopy args.1 args.2
+
+theorem batch_preserved {ss : Slice WireStatement} {ts : Vec OwnedStatement}
+    (pass : normalizedBatch ss = ok ts) :
+    ts.val.map borrowedInput = ss.val :=
+  collected_inputs borrowedInput (fun args => wiring.statement goldCopy args.1 args.2)
+    (fun _ _ => normalized_statement) pass
+
+theorem prefix_preserved {ss : Slice WireGeneral} {ts : Vec WireGeneral}
+    (pass : normalizedPrefix ss = ok ts) :
+    ts.val = ss.val := by
+  simpa only [List.map_id] using collected_inputs id
+    (fun args : Unit × WireGeneral => wiring.normalize_general_statement goldCopy args.1 args.2)
+    (fun _ _ => normalized_general) (ts := ts) (ss := ss) pass
+
+#print axioms wire_copy
+#print axioms wire_clone
+#print axioms normalized_statement
+#print axioms normalized_general
+#print axioms collected_inputs
+#print axioms batch_preserved
+#print axioms prefix_preserved
+end
+end RustMachine

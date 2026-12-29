@@ -57,7 +57,7 @@ theorem program_origin {Memory : Type} (ctx : Context) (choose : NativeGoldBatch
   simp only [program,OracleProgram.run_bind,ObservationReplay.run_bind] at computed
   cases sampled : (run (sampling ctx) world).run.1 <;>
     simp only [sampled,OracleProgram.run_bind,ObservationReplay.run_bind,run,CanonicalTranscriptSampler.run_pure] at computed <;>
-    try cases computed
+    cases computed
   exact ⟨sampled,rfl,by simp only [program,OracleProgram.run_bind,ObservationReplay.run_bind,sampled,run,CanonicalTranscriptSampler.run_pure,List.append_nil]⟩
 
 structure Facts {Memory : Type} (ctx : Context) (choose : NativeGoldBatchPcsProgram.Scheduler Memory) (memory : Memory)

@@ -1,0 +1,147 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+variable {e : Visit α}
+open HayateRustMir (events)
+open Runtime.Packets (row leafInput)
+open HayateRustPaths (fixed_paths)
+theorem kept (a : C α) (u v : Point T) (val : V α) (ne : ¬ HayateRustIsolation.detached i) :
+    (attach i a val u v).arg = a.arg := by
+  funext j
+  exact (Runtime.attached _ _ _ _ _ j (fun h => (ne h).elim)).symm
+
+theorem read_leaf {t : leaf.Piece} {d : Digest}
+    (first : e.ref.letter = 1) (fn : e.fn = .body extensionFixed.id)
+    (args : e.arg.arg 0 = piece t) (value : e.ret = dig d) :
+    (Callbacks.extension (library extensionHash.id)
+      (line w id base e :: xs.map (line w id base))).hash_value_fixed t = ok d := by
+  have ok : (returned w id base e).arg 0 = piece t ∧ (returned w id base e).out = dig d := by
+    rw [returned,fn]
+    exact ⟨(congrFun (kept _ _ _ _ (by unfold HayateRustIsolation.detached; decide)) _).trans args,value⟩
+  have name : Target.method library
+      ((library extensionHash.id).sites e.ref.letter).target = fixedMethod := by
+    rw [first]
+    rfl
+  unfold Callbacks.extension
+  dsimp only
+  rw [Callbacks.read]
+  simp only [line,ok.2,Callbacks.getDigest,dig,ok.1,name,and_self,ite_true]
+def Return.block (w : World) (id : Block) (b : Point T) (r : Return α) :=
+  (library r.method).name = blockMethod →
+    Callbacks.block (library r.method) (events (timeline w id b r.calls))
+      (attach r.method r.arg r.ret (replay w id b r.start) (replay w id b r.stop))
+
+theorem block_exact : FrameProperty w id machine (Return.block w id base) := by
+  intro nested fuel i a p t vs xs q val below top path result segment eq
+  have which : i = extensionHash.id := Borrowed.location (by decide) (by decide) eq
+  subst i
+  have fit := HayateRustReturnValues.finished (c := {a with out := val}) result
+  have facts := path.facts (a := a) (base := base) (parent := {a with out := val}) (fun _ _ => rfl) fit
+  obtain ⟨e,y,rfl,first,_⟩ := block_path facts.trace
+  have child := segment.occurs (e := e) List.mem_cons_self
+  have method : target extensionHash.id e.ref = .body extensionFixed.id := by
+    rw [target,(HayateRustSource.compiled_methods _).table,first];rfl
+  obtain ⟨z,d,formed,args,got⟩ := child.fixed below base top method
+  have direct := fit _ (segment.destinations _ List.mem_cons_self (by rw [first];rfl))
+  have out : val = dig d := direct.trans got
+  dsimp only
+  rw [recorded]
+  refine Runtime.Packets.row_block (t := z) (d := d) ?_ out ?_
+  · rw [Runtime.Packets.row,kept _ _ _ _ (by unfold HayateRustIsolation.detached; decide)]
+    exact formed
+  · exact read_leaf (xs := [y]) first (child.1.trans method) args got
+end Native
+
+#print axioms Native.kept
+#print axioms Native.read_leaf
+#print axioms Native.block_exact
+end
+end RustMachine

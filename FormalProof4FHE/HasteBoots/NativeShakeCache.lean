@@ -20,6 +20,14 @@ def empty : Cache := fun _ => none
 
 noncomputable section
 
+/-- The cache support proofs only need pointwise membership. Going
+through bind does not require selecting witnesses for a whole family. -/
+theorem mem_map {ι A B : Type} {spec : OracleSpec ι}
+    (f : A → B) (p : OracleComp spec A) (y : B) :
+    y ∈ support (f <$> p) ↔ ∃ x ∈ support p, f x = y := by
+  rw [← bind_pure_comp,mem_support_bind_iff]
+  simp only [support_pure,Set.mem_singleton_iff,eq_comm]
+
 /-- Cache ownership belongs to the interpreter, not the adversary callback. -/
 def byte {Cfg : Type} (key : Key) : StateT Cache
     (OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest)) Byte :=
@@ -109,7 +117,7 @@ theorem byte_supported {Cfg : Type} (cache : Cache) (key : Key) (result : Byte �
     subst result
     exact ⟨known,fun _ _ h => h⟩
   | none =>
-    rw [byte_fresh cache key known, support_map, Set.mem_image] at possible
+    rw [byte_fresh cache key known, mem_map] at possible
     obtain ⟨value,_,rfl⟩ := possible
     exact ⟨Function.update_self _ _ _, fun other saved h =>
       update_preserves cache key other value saved known h⟩

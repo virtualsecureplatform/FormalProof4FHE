@@ -1,0 +1,174 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustDeferred (ClassicalMode Begin announce parameters)
+open HayateRustOrdinary (leaf)
+open RustPack (stageList tableValues questions layouts indexSets arrayVec arrayOf sizes)
+variable {u v₀ v₁ : State S} {t : Entries α} {d f : C α}
+
+theorem classical_mode : ClassicalMode (fx codec id p w) := by
+  intro c x y call
+  obtain ⟨_,ts,_,h⟩ := call.1
+  exact (show c.out = .flag true ∧ ts = [] from h).1
+
+theorem silent {R : Prop} (lf : Leaf codec id p w name c x y)
+    (check : ∀ ts, TranscriptCall codec id name c ts → R ∧ ts = []) :
+    Same p w x y ∧ R := by
+  have q := quiet lf fun _ h => (check _ h).2
+  obtain ⟨_,ts,_,h⟩ := lf
+  exact ⟨⟨q.progress,q.cursor⟩,(check ts h).1⟩
+
+def SubmittedRoots (a : C α) (r : Local (Item α)) :=
+  ∃ ds : List Digest,
+    a.arg 2 = arrayOf RustPack.commitment ds ∧
+    r 1 = .fields [roots ds,arrayOf RustPack.commitment ds]
+
+theorem input_roots (h : Child library model (fx codec id p w) dispatch.id a r t 1 x y) :
+    Same p w x y ∧ SubmittedRoots a r := by
+  obtain ⟨c,_,⟨ret,_,args⟩,step⟩ := h
+  obtain ⟨idle,src,ds,cs,original,out,run⟩ := silent (R := RustPack.InputRoots c)
+    (leaf step).1 (fun _ h => h)
+  obtain ⟨left,right⟩ := support.paired run
+  have binding : a.arg 2 = RustPack.inputRoots src := Eq.trans (Eq.symm args.1) original
+  have returned : r 1 = c.out := ret
+  refine ⟨idle,src.val.map support.Commitment.root,?_,?_⟩
+  · rw [binding,RustPack.inputRoots,arrayOf,arrayOf,List.map_map]
+  · rw [returned,out,arrayVec,arrayVec,arrayOf,arrayOf,left,right,List.map_map]
+    simp only [arrayOf,List.map_map,Function.comp_def,roots,RustPack.digest,dig]
+
+def IndexArgs (a : C α) (r : Local (Item α)) (c : C α) :=
+  c.arg 0 = a.arg 3 ∧ c.arg 1 = .fields [.word (a.arg 2).len] ∧ r 3 = c.out
+
+structure RegistryChecks (a : C α) (r : Local (Item α)) : Prop where
+  roots : SubmittedRoots a r
+  queries : ∃ c, c.arg 0 = a.arg 0 ∧ c.arg 1 = a.arg 3 ∧ r 2 = c.out ∧ RustPack.StageQuestions c
+  positions : ∃ c, IndexArgs a r c ∧ RustPack.Positions c
+  values : ∃ c, c.arg 0 = a.arg 3 ∧ c.arg 1 = r 2 ∧ c.arg 2 = (a.arg 0).get 1 ∧
+    r 4 = c.out ∧ RustPack.Parents c
+  sets : ∃ c, c.arg 0 = a.arg 3 ∧ r 5 = c.out ∧ RustPack.Tables c
+
+theorem registry_checks
+    (h : Chain (Child library model (fx codec id p w) dispatch.id a r t)
+      (HayateRustDeferred.path [24,1,2,3,4,5]) x y) :
+    Same p w x y ∧ RegistryChecks a r := by
+  obtain ⟨_,⟨_,_,_,ctx⟩,h⟩ := h.next
+  obtain ⟨_,bind,h⟩ := h.next
+  obtain ⟨_,⟨q,_,⟨outq,_,qs⟩,cq⟩,h⟩ := h.next
+  obtain ⟨_,⟨i,_,⟨outi,_,is⟩,ci⟩,h⟩ := h.next
+  obtain ⟨_,⟨v,_,⟨outv,_,vs⟩,cv⟩,h⟩ := h.next
+  obtain ⟨_,⟨s,_,⟨outs,_,ss⟩,cs⟩,h⟩ := h.next
+  obtain ⟨idle,roots⟩ := input_roots bind
+  obtain ⟨q₀,Q⟩ := silent (R := RustPack.StageQuestions q) (leaf cq).1 (fun _ h => h)
+  obtain ⟨i₀,I⟩ := silent (R := RustPack.Positions i) (leaf ci).1 (fun _ h => h)
+  obtain ⟨v₀,V⟩ := silent (R := RustPack.Parents v) (leaf cv).1 (fun _ h => h)
+  obtain ⟨s₀,T⟩ := silent (R := RustPack.Tables s) (leaf cs).1 (fun _ h => h)
+  rw [← h.done]
+  exact ⟨(hash_only (by rfl) ctx).trans (idle.trans (q₀.trans (i₀.trans (v₀.trans s₀)))),
+    roots,⟨q,qs.1,qs.2.1,outq,Q⟩,⟨i,⟨is.1,is.2.1,outi⟩,I⟩,
+    ⟨v,vs.1,vs.2.1,vs.2.2.1,outv,V⟩,⟨s,ss.1,outs,T⟩⟩
+structure LiftChecks (a : C α) (r : Local (Item α)) : Prop where
+  layout : ∃ c, c.arg 0 = a.arg 4 ∧ c.arg 1 = .word (a.arg 2).len ∧
+    c.arg 2 = (parameters a).get 2 ∧ c.arg 3 = r 2 ∧ c.arg 4 = (a.arg 0).get 1 ∧
+    r 6 = c.out ∧ RustPack.LayoutsAccepted c
+  values : ∃ c, c.arg 0 = a.arg 3 ∧ c.arg 1 = r 6 ∧ c.arg 2 = ((a.arg 5).get 0).get 0 ∧
+    c.arg 3 = (a.arg 0).get 1 ∧
+    c.arg 4 = .word (wrappingSub ((a.arg 0).get 0).num ((parameters a).get 1).num) ∧
+    c.arg 5 = (parameters a).get 1 ∧ c.arg 6 = r 2 ∧ c.arg 7 = r 4 ∧
+    r 7 = c.out ∧ RustPack.PhysicalRows c
+
+def layoutsPlan (b : Bool) := HayateRustDeferred.path (if b then [6,7] else [])
+
+theorem physical_checks
+    (h : Chain (Child library model (fx codec id p w) dispatch.id a r t)
+      (layoutsPlan b) x y) :
+    Same p w x y ∧ (b = true → LiftChecks a r) := by
+  cases b
+  · exact ⟨h.done ▸ Same.refl _,by simp⟩
+  obtain ⟨_,⟨l,_,⟨out,_,ls⟩,cl⟩,h⟩ := h.next
+  obtain ⟨_,⟨v,_,⟨out',_,vs⟩,cv⟩,h⟩ := h.next
+  obtain ⟨l₀,L⟩ := silent (R := RustPack.LayoutsAccepted l) (leaf cl).1 (fun _ h => h)
+  obtain ⟨v₀,V⟩ := silent (R := RustPack.PhysicalRows v) (leaf cv).1 (fun _ h => h)
+  rw [← h.done]
+  exact ⟨l₀.trans v₀,fun _ =>
+    ⟨⟨l,ls.1,ls.2.1,ls.2.2.1,ls.2.2.2.1,ls.2.2.2.2.1,out,L⟩,
+      ⟨v,vs.1,vs.2.1,vs.2.2.1,vs.2.2.2.1,vs.2.2.2.2.1,vs.2.2.2.2.2.1,
+        vs.2.2.2.2.2.2.1,vs.2.2.2.2.2.2.2.1,out',V⟩⟩⟩
+
+def announced (r : Local (Item α)) : V α :=
+  .fields [r 24,(r 1).get 0,r 5,r 2,r 4]
+
+theorem registry (h : HayateRustDeferred.head model (fx codec id p w) b a r t x y) :
+    RegistryChecks a r ∧ (b = true → LiftChecks a r) ∧
+      ∃ v c, Same p w x v ∧ announce c = announced r ∧ Begin (fx codec id p w) c v y := by
+  have pre : Chain (Child library model (fx codec id p w) dispatch.id a r t)
+      (HayateRustDeferred.path [24,1,2,3,4,5] ++
+        (layoutsPlan b ++ HayateRustDeferred.path [8])) x y := by
+    cases b <;> exact h
+  obtain ⟨_,start,rest⟩ := pre.split
+  obtain ⟨v,ls,rest⟩ := rest.split
+  obtain ⟨_,⟨c,_,⟨_,_,vs⟩,enter⟩,done⟩ := rest.next
+  obtain ⟨idle,prior⟩ := registry_checks start
+  obtain ⟨skip,layout⟩ := physical_checks ls
+  have eq : announce c = announced r := by
+    exact congrArg Value.fields (congr (congrArg List.cons vs.2.2.2.2.2.1)
+      (congr (congrArg List.cons vs.2.1) (congr (congrArg List.cons vs.2.2.1)
+      (congr (congrArg List.cons vs.2.2.2.1) (congr (congrArg List.cons vs.2.2.2.2.1) rfl)))))
+  rw [← done.done]
+  exact ⟨prior,layout,v,c,idle.trans skip,eq,HayateRustDeferred.beginning classical_mode enter⟩
+
+#print axioms classical_mode
+#print axioms silent
+#print axioms input_roots
+#print axioms registry_checks
+#print axioms physical_checks
+#print axioms registry
+end
+end RustMachine

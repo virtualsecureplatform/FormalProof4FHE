@@ -1,0 +1,193 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw baseValue Collision)
+open HayateRustPrime (firstTag roundTag watched line matrix)
+open HayateRustAccess (page)
+open HayateCallList (effective Logged)
+open HayateCoins (vector)
+open HayateHadamard (shape)
+open HayateProfiles (Tape)
+open HayateRustMessages (Note)
+open curves (Row MatrixPair Geometry)
+open HayatePackedMessages (lanes)
+open HayateAtomic (F)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {d : ℕ} {k : Usize} {h j : Slice U8} {ds e o : Vec Raw}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw}
+    {q : MatrixPair Raw} {rep : curves.Report} {eq : Vec Raw}
+open curves (SharedData ProductCheck MVec SharedPath)
+variable {sub : ProductCheck} {xs : List ℕ} {r : NativeFieldVector.State}
+
+theorem PrimeRead.count (h : PrimeRead p w x y addr n xs r) : xs.length = n := by
+  obtain ⟨fuel,eq,zero⟩ := (HayateStreamField.result _ _ _).mp h.read
+  rw [HayateStreamField.sourced] at eq
+  rw [h.answer,← eq]
+  exact NativeFieldVector.completed_length _ _ _ _ _ (by rwa [eq])
+
+def zeroReader : curves.ProductReader (List Token) Raw where
+  verify ts sh proof := do
+    let (reply,us) ← curves.verify_zero curves.gold packedFeedback ts sh proof
+    match reply with
+    | .Err e => ok (.Err e,us)
+    | .Ok (pair,tail,eq) =>
+      let qs := pair :: tail.query.val
+      if h : qs.length ≤ Usize.max then
+        ok (.Ok ⟨⟨qs,h⟩,tail.expected,eq⟩,us)
+      else fail .panic
+
+theorem as_zero (h : zeroReader.verify ts sh proof = ok (.Ok sub,us)) :
+    ∃ q rep eq, curves.verify_zero curves.gold packedFeedback ts sh proof =
+      ok (.Ok (q,rep,eq),us) ∧ sub.query.val = q :: rep.query.val ∧
+      sub.expected = rep.expected ∧ sub.equality = eq := by
+  dsimp only [zeroReader] at h
+  obtain ⟨⟨r,t⟩,er,h⟩ := advance h
+  cases r with
+  | Err => cases h
+  | Ok v =>
+    obtain ⟨q,rep,eq⟩ := v
+    dsimp only at h
+    split at h
+    · cases h; exact ⟨q,rep,eq,er,rfl,rfl,rfl⟩
+    contradiction
+
+theorem zero_spent (geo : Geometry sh n d) (pos : 0 < d)
+    (draw : zeroReader.verify ts sh proof = ok (.Ok sub,us)) :
+    Consumes ts us := by
+  obtain ⟨q,rep,eq,verified,_⟩ := as_zero draw
+  obtain ⟨degree,t₁,t₂,t₃,points,mix,claim,red,initial,_,sampled,
+    reduced,er,verify,_⟩ := curves.zero_path verified
+  obtain ⟨_,l₁,_,post₁⟩ := curves.zero_header initial
+  obtain ⟨_,_,_,tag₂,len₂,demand₂,_⟩ := curves.sampled_points geo sampled
+  obtain ⟨l₃,t₄,_,_,post₃,firstChallenge,_⟩ := curves.reduced_first reduced
+  obtain ⟨_,_,_,tag₄,len₄,demand₄,_⟩ := curves.first_coins geo.width firstChallenge
+  obtain ⟨_,_,bind,turns⟩ := curves.packed_run (curves.reduction geo er) pos verify
+  obtain ⟨l₅,l₆,_,_,_,post₅,post₆⟩ := curves.packed_header bind
+  have one := consumed (addr := data l₁) (out := shapeBytes sh) post₁
+  have three := consumed (addr := data l₃) (out := matrix
+    ((Vec.deref proof.first).val.map (fun v : Vec Raw => v.val))) post₃
+  have five := consumed (addr := data l₅) (out := shapeBytes red) post₅
+  have six := consumed (addr := data l₆) (out := line (Vec.deref claim).val) post₆
+  exact (((got tag₂ len₂ demand₂).spent.join
+    (((got tag₄ len₄ demand₄).spent.join (((play_prefix turns).prepend six).prepend five)).prepend
+      three))).prepend one
+variable {cache : Cache} {g : ℕ}
+open HayateRustPrime (offset)
+open HayatePayload (parent)
+open HayateCubic (Pool)
+open HayatePacked (Rows)
+open HayateHadamard (Factor)
+open HayateRustPrime (Packet)
+
+structure ZeroAt (p : S → Op S) (w : World) (x y : State S)
+    (n d : ℕ) (proof : curves.ZeroProof Raw) (sub : ProductCheck) where
+  packet : HayateRustPrime.Packet n
+  limit : n ≤ 68
+  inputs : List Input
+  firstRows : curves.Lines (Vec.deref proof.first) packet.head
+  rounds : curves.Lines (Vec.deref proof.rest.rounds) packet.tail
+  progress : Reported p w x y (HayateDrawPlan.packed n) packet.notes inputs
+  checked : ∀ {app : Slice U8} {id : Block} {init : S} {first last : State S},
+    Start w app id init first → Steps p w first x → Steps p w y last →
+    Covered w last.inputs →
+    curves.Accepted (shape d) (packet.proof d limit) (inputs.map (page w))
+      sub.query.val sub.expected sub.equality
+
+theorem checked_zero (geo : Geometry sh n d) (pos : 0 < d) (limit : n ≤ 68)
+    (draw : zeroReader.verify ts sh proof = ok (.Ok sub,us))
+    (run : During p w x y ts us) : Nonempty (ZeroAt p w x y n d proof sub) := by
+  obtain ⟨q,rep,eq,verified,a,b,c⟩ := as_zero draw
+  obtain ⟨pkt,ls,head,tail,h,valid⟩ := atomic_report geo pos limit verified run
+  refine ⟨pkt,limit,ls,head,tail,h,?_⟩
+  intro app id init first last start before after safe
+  rw [a,b,c]
+  exact valid start before after safe
+
+theorem ZeroAt.read (h : ZeroAt p w x y n d proof sub)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs)
+    (outer : x.live.view.parent = none) :
+    offset y.live.view.current = (offset x.live.view.current).shift n 1 ∧
+    ∀ i a, h.inputs[i]? = some a →
+      ∃ z, (HayateHistory.read a).read cache = some z ∧ z.active = none ∧
+        HayatePackedMessages.Posted (parent z) (offset x.live.view.current)
+          (h.packet.proof d h.limit) i := by
+  have record := h.progress.record start before free log outer
+  refine ⟨record.advance,?_⟩
+  intro i a atIndex
+  obtain ⟨z,read,active,shown⟩ := record.read atIndex
+  exact ⟨z,read,active,HayateRustPrime.visible _ shown⟩
+
+def terminalAt {n d : ℕ} (rows : Factor d → Row) (sub : ProductCheck)
+    (result : HayateZero.Result n) : Prop :=
+  result.2 ∧ curves.Aligned sub.query.val sub.expected sub.equality result.1 ∧
+    result.1.check (shape d).arity (shape d).coefficient (shape d).indices rows = true
+
+theorem ZeroAt.terminal {vs : curves.Messages} (h : ZeroAt p w x y n d proof sub)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs)
+    (geo : Geometry sh n d)
+    (pass : curves.ZeroSubclaim.check curves.gold sub sh vs = ok (.Ok ()))
+    {I : Type} (pool : Pool I) (tables : I → Rows (Factor d) (n+1)) (rest : List Tape) :
+    terminalAt (curves.factors d vs) sub
+      (((h.packet.proof d h.limit).play pool tables).run (h.inputs.map (page w) ++ rest)) := by
+  have eq := (h.checked start before after safe).checked pool tables rest
+  exact ⟨eq.1,eq.2,curves.checked_terminal pass geo eq.2⟩
+
+#print axioms PrimeRead.count
+#print axioms as_zero
+#print axioms zero_spent
+#print axioms checked_zero
+#print axioms ZeroAt.read
+#print axioms ZeroAt.terminal
+end
+end RustMachine

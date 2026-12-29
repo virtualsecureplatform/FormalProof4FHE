@@ -1,0 +1,234 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks Config Plan)
+open wiring.Concrete (raw cipher operands)
+open WhirMultiProof (Raw baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSchedule (branch)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateLocations (coordinate)
+open HayateGate (Round)
+variable {a₀ a₁ a₂ result₀ : U128} {u v₀ : Goldilocks} {j : Usize}
+  {n₀ : Usize} {vs : Vec Goldilocks} {lut : Slice Goldilocks} {plan : Plan}
+
+open HayateExtract
+open wiring.Concrete (Built build_loop)
+open Aeneas.Std.core.result.Result (Err)
+open HayateRadix (F)
+open HayateStatementWords (Inputs value)
+open NativePublic (switchScalar initialRotation initialAccumulator frontend)
+open curves (AccWords wordAt)
+variable {body : F} {tbl : Fin 1024 → F} {twice rotation offset : Usize}
+
+def LutWords (s : Slice Goldilocks) (l : Fin 1024 → F) : Prop :=
+  ∀ j : Fin 1024, ∃ x, s.val[j.val]? = some x ∧ baseValue (raw x) = l j
+
+def PartialAcc (l : Fin 1024 → F) (v : F) (a : Vec Goldilocks) : Prop :=
+  ∀ (i : Fin 2048), i.val < a.val.length →
+    ∃ x, a.val[i.val]? = some x ∧ baseValue (raw x) = initialAccumulator l v i
+
+theorem acc_step {i i' j₀ j' k : Usize} {value signed : Goldilocks}
+    (ring : n₀.val = 1024) (dbl : twice.val = 2048)
+    (rot : rotation.val = initialRotation (n := 1024) body)
+    (disp : offset.val = switchScalar 2048 body % 1024) (table : LutWords lut tbl)
+    (lt : i.val < 1024) (add1 : i + offset = ok i') (mod1 : i' % n₀ = ok j₀)
+    (add2 : j₀ + rotation = ok j') (mod2 : j' % twice = ok k)
+    (look : lut.index_usize j₀ = ok value)
+    (sign : baseValue (raw signed) =
+      if k.val < n₀.val then baseValue (raw value) else -baseValue (raw value)) :
+    baseValue (raw signed) = initialAccumulator tbl body (coordinate true ⟨i.val,lt⟩) := by
+  let idx : Fin 1024 := ⟨i.val,lt⟩
+  have src : j₀.val = (gather body idx).val := by
+    rw [usize_rem (by omega) mod1,usize_sum add1,disp,ring]
+    rfl
+  have dst : k.val = ((gather body idx).val + initialRotation (n := 1024) body) % 2048 := by
+    rw [usize_rem (by omega) mod2,usize_sum add2,src,rot,dbl]
+  obtain ⟨v,hv,ev⟩ := table (gather body idx)
+  have get := indexed look
+  rw [src,hv] at get
+  cases Option.some.inj get
+  rw [gather_eq,sign,dst,ring,ev]
+theorem acc_choice {A : Type} {a : A} {k : Usize} {y : Goldilocks}
+    (next : Goldilocks → Result A)
+    (run : (if k < n₀ then do
+        let g ← wiring.Goldilocks.zero
+        let s ← Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add g y
+        next s
+      else do
+        let g ← wiring.Goldilocks.zero
+        let s ← Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub g y
+        next s) = ok a) :
+    ∃ s, baseValue (raw s) =
+      (if k.val < n₀.val then baseValue (raw y) else -baseValue (raw y)) ∧ next s = ok a := by
+  have zero : baseValue (raw 0#u64) = 0 := Nat.cast_zero
+  simp only [wiring.Goldilocks.zero,bind_tc_ok] at run
+  split at run
+  next lt =>
+    obtain ⟨s,es,run⟩ := advance run
+    refine ⟨s,?_,run⟩
+    rw [ite_eq_left (show k.val < n₀.val from lt),
+      wiring.Concrete.gold_add _ _ _ es,zero,zero_add]
+  next ge =>
+    obtain ⟨s,es,run⟩ := advance run
+    refine ⟨s,?_,run⟩
+    rw [ite_eq_right (show ¬k.val < n₀.val from ge),gold_sub es,zero,zero_sub]
+theorem fill_acc {i : Usize} {xs : Vec Goldilocks}
+    (ring : n₀.val = 1024) (dbl : twice.val = 2048)
+    (rot : rotation.val = initialRotation (n := 1024) body)
+    (disp : offset.val = switchScalar 2048 body % 1024) (table : LutWords lut tbl)
+    (len : xs.val.length = 1024 + i.val) (le : i.val ≤ 1024)
+    (init : PartialAcc tbl body xs)
+    (pass : wiring.initial_accumulator_loop1 lut n₀ twice rotation xs i offset = ok vs) :
+    vs.val.length = 2048 ∧ PartialAcc tbl body vs := by
+  induction hh : 1024 - i.val using Nat.strong_induction_on generalizing i xs with
+  | ind n ih =>
+    unfold wiring.initial_accumulator_loop1 at pass
+    rw [loop.eq_1] at pass
+    dsimp only at pass
+    cases h : wiring.initial_accumulator_loop1.body lut n₀ twice rotation offset xs i with
+    | fail | div => rw [h] at pass; contradiction
+    | ok a =>
+      rw [h] at pass
+      unfold wiring.initial_accumulator_loop1.body at h
+      split at h
+      next lt =>
+        change i.val < n₀.val at lt
+        obtain ⟨i',ei',h⟩ := advance h
+        obtain ⟨j₀,ej₀,h⟩ := advance h
+        obtain ⟨j',ej',h⟩ := advance h
+        obtain ⟨k,ek,h⟩ := advance h
+        obtain ⟨y,ey,h⟩ := advance h
+        obtain ⟨s,es,h⟩ := acc_choice (n₀ := n₀) (k := k) (y := y)
+          (fun s => do
+            let ys ← Vec.push xs s
+            let g ← i + 1#usize
+            ok (cont (ys,g))) h
+        obtain ⟨ys,eys,h⟩ := advance h
+        obtain ⟨g,eg,h⟩ := advance h
+        obtain rfl := Result.ok.inj h
+        have snoc := pushed eys
+        have inc := increment eg
+        have next : ys.val.length = 1024 + g.val := by rw [snoc,List.length_append,len];simp [inc,Nat.add_assoc]
+        apply ih (1024 - g.val) (by omega) next (by omega) _ pass rfl
+        intro j hj
+        rcases Nat.lt_or_ge j xs.val.length with before | after
+        · rw [snoc,List.getElem?_append_left before]
+          exact init j before
+        · have pos : j = coordinate true ⟨i.val,by omega⟩ := by
+            apply Fin.ext
+            change j.val = 1024 + i.val
+            omega
+          rw [pos]
+          refine ⟨s,?_,acc_step ring dbl rot disp table (by omega) ei' ej₀ ej' ek ey es⟩
+          change ys.val[1024 + i.val]? = _
+          rw [snoc,List.getElem?_append_right (by omega),len,Nat.sub_self]
+          rfl
+      next ge =>
+        change ¬i.val < n₀.val at ge
+        obtain rfl := Result.ok.inj h
+        change ok xs = ok vs at pass
+        cases pass
+        exact ⟨by omega,init⟩
+set_option maxHeartbeats 280000 in
+theorem public_acc (ring : lut.val.length = 1024) (table : LutWords lut tbl)
+    (pass : wiring.initial_accumulator lut u = ok (Ok vs)) :
+    vs.val.length = 2048 ∧ PartialAcc tbl (baseValue (raw u)) vs := by
+  unfold wiring.initial_accumulator at pass
+  dsimp only at pass
+  obtain ⟨d,ed,pass⟩ := advance pass
+  obtain ⟨z,ez,pass⟩ := advance pass
+  have len : lut.len.val = 1024 := ring
+  have mult := UScalar.mul_equiv lut.len 2#usize
+  change UScalar.mul _ _ = _ at ed
+  rw [ed] at mult
+  have dbl : d.val = 2048 := by rw [mult.2.1,len];rfl
+  split at pass
+  · obtain ⟨r,er,pass⟩ := advance pass
+    cases r with
+    | Err e => cases Result.ok.inj (show ok (Err e) = ok (Ok vs) from pass)
+    | Ok j =>
+      have word := switched_word dbl er
+      simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at pass
+      obtain ⟨a,ea,pass⟩ := advance pass
+      obtain ⟨b,eb,pass⟩ := advance pass
+      obtain ⟨ys,eys,pass⟩ := advance pass
+      obtain ⟨g,eg,pass⟩ := advance pass
+      obtain ⟨xs,exs,pass⟩ := advance pass
+      obtain rfl := core.result.Result.Ok.inj (Result.ok.inj pass)
+      have minus := UScalar.sub_equiv d j
+      rw [ea] at minus
+      have diff : a.val = 2048 - switchScalar 2048 (baseValue (raw u)) := by
+        have := minus.2.1
+        omega
+      have rot : b.val = initialRotation (n := 1024) (baseValue (raw u)) := by
+        rw [usize_rem (by omega) eb,diff,dbl]
+        rfl
+      have disp : g.val = switchScalar 2048 (baseValue (raw u)) % 1024 := by
+        rw [usize_rem (by omega) eg,len,word]
+      obtain ⟨sz,built⟩ := acc_zero (n₀ := lut.len) (j := d) (vs := ys) len eys
+      have part : PartialAcc tbl (baseValue (raw u)) ys := by
+        intro i hi
+        obtain ⟨x,hx,zx⟩ := built i.val hi
+        rw [sz] at hi
+        refine ⟨x,hx,zx.trans ?_⟩
+        exact (NativePublic.initialAccumulator_mask_zero tbl (baseValue (raw u)) i hi).symm
+      exact fill_acc (i := 0#usize) (xs := ys) (vs := xs) (n₀ := lut.len) (twice := d)
+        (rotation := b) (offset := g) (body := baseValue (raw u))
+        len dbl rot disp table sz (by decide) part exs
+  · cases Result.ok.inj pass
+
+#print axioms acc_step
+#print axioms acc_choice
+#print axioms fill_acc
+#print axioms public_acc
+end
+end RustMachine

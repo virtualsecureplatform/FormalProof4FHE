@@ -1,0 +1,324 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustBatchPath (Passed)
+open HayateRustSchedule (Scheduled branch)
+open HayateRustDeferred (CallArgs Gamma gammaName)
+open HayateRustDispatch (Configured)
+open HayateRustRounds (publicParams)
+open HayateCallList (Logged effective)
+open HayateLocations (Version)
+open HayateLeaves (decode)
+open HayateRustAccess (page)
+open HayateQuantumFold (scalar)
+open HayateDeferredStages (stages)
+open support (Commitment Layouts)
+open RustPack (stageList)
+
+variable {ps setup proof : V α} {ver : Version} {k : Nat} {d : C α}
+    {app : Slice U8} {init : S} {cache : Cache}
+
+structure Region (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile)
+    (b : Bool) (ver : Version) (k : Nat) (ps proof : V α) where
+  d : C α
+  params : d.arg 0 = ps
+  message : d.arg 5 = proof
+  tag : proof.tag = HayateRustDispatch.tag b
+  start : State S
+  finish : State S
+  before : Steps p w first start
+  after : Steps p w finish last
+  executed : ∃ cfg bundle globals,
+    Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      (.body dispatch.id) d start finish
+  r : Local (Item α)
+  c : C α
+  f : C α
+  a : C α
+  j : Local (Item α)
+  l : Local (Item α)
+  u : State S
+  v : State S
+  x : State S
+  z : State S
+  y : State S
+  phase : NativeFieldVector.State
+  work : Computation b f j p w last.inputs x z
+  rs : Slice Digest
+  is : Slice U32
+  ns : Slice U32
+  ctx : Digest
+  cs : binding.Commitments
+  bound : BoundRoots b a l cache rs is ns ctx cs
+  tops : support.Receipts
+  receipt : Admission b d r bound work.data tops
+  ordered : SequenceBound ver k receipt
+  limit : (stages _ receipt.checked).total ≤ 320*1024+96
+  sent : Fork (ordinaryWire codec) id p w (announced r) start u
+  gamma : Gamma b d c r
+  notices : Notices (ordinaryWire codec) id p w b work.weights.reg c u v
+  read : SexticRead p w v x (utf8 gammaName) (RustRounds.scalar (α := α) work.weights.coin) phase
+  args : CallArgs b d f r
+  passed : Passed b f a j
+  opened : Steps p w z y
+  trail : WhirTrail p w last.inputs prof z y work.point.pt bound
+  linked : Finish p w y finish
+  tape : tapeAt w x = tapeAt w start ++ [page w (sexticInput v (utf8 gammaName))]
+  coin : decode work.weights.coin = scalar (page w (sexticInput v (utf8 gammaName)))
+  packet : ∀ past saved, Packet prof w start finish y past saved
+    (page w (sexticInput v (utf8 gammaName))) b bound work receipt.checked limit
+  parameterQueries : ParameterQueries w cache b r l d
+
+theorem certified_region
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs)
+    (fit : Matches prof b (publicParams b ps))
+    (params : PackedParameters b ps)
+    (mode : Configured b ps)
+    (tail : b = true → ((ps.get 7).get 0).get 4 = .word 0)
+    (bounded : k ≤ 1024)
+    {cs : Slice (Commitment Digest)} {reg : support.Registry} {ls : Layouts}
+    {x₀ y₀ : State S} (left : Steps p w first x₀) (right : Steps p w y₀ last)
+    (arg : d.arg 0 = ps) (msg : d.arg 5 = proof) (confirmed : Confirmed b ver k d cs reg ls)
+    (run : Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      (.body dispatch.id) d x₀ y₀) :
+    ∃ h : Region codec id p w first last cache prof b ver k ps proof,
+      h.d = d ∧ h.start = x₀ ∧ h.finish = y₀ := by
+  have tag : (d.arg 4).tag = b.toNat := by rw [confirmed.layout];cases b <;> rfl
+  subst ps proof
+  obtain ⟨kind,r,c,f,a,j,l,u,v,x,z,y,phase,h,rs,is,ns,ctx,cs,q,_,_,_,given,query,
+    parent,gamma,notices,read,args,passed,rest,trail,child,tape,coin,complete⟩ :=
+    deferred_run start log safe fit params mode tail tag left right run
+  have same := RustPack.stageList_inj (confirmed.stages.symm.trans given.input)
+  subst reg
+  obtain ⟨tops,receipt,packets⟩ := complete confirmed.checked.transforms
+  have ordered := confirmed.ordered receipt
+  have lim : (stages _ receipt.checked).total ≤ 320*1024+96 :=
+    ordered.total.trans (by omega)
+  exact ⟨⟨d,rfl,rfl,kind,x₀,y₀,left,right,⟨_,_,_,run⟩,r,c,f,a,j,l,u,v,x,z,y,phase,h,rs,is,ns,ctx,cs,q,
+    tops,receipt,ordered,lim,parent,gamma,notices,read,args,passed,rest,trail,child,tape,coin,packets lim,query⟩,rfl,rfl,rfl⟩
+
+theorem scheduled_region
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs)
+    (fit : Matches prof b (publicParams b ps))
+    (params : PackedParameters b ps)
+    (mode : Configured b ps)
+    (tail : b = true → ((ps.get 7).get 0).get 4 = .word 0)
+    (valid : ShapeAt b setup) (bounded : k ≤ 1024)
+    (pass : Scheduled (targetModel (ordinaryWire codec) id p w first last cfg bundle globals)
+      b k (HayateStageOrder.direct ver k) (b && support.prefixed ver) ps setup proof) :
+    Nonempty (Region codec id p w first last cache prof b ver k ps proof) := by
+  obtain ⟨d,x₀,y₀,_,_,_,src,reg,ls,left,right,arg,msg,confirmed,run⟩ :=
+    registered_dispatch valid params bounded pass
+  obtain ⟨h,_⟩ := certified_region start log safe fit params mode tail bounded left right arg msg
+    confirmed run
+  exact ⟨h⟩
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+
+def gateCount : (s : Surface) → Public s → Nat
+  | .direct16, _ => 1
+  | .batch16, xs | .nand17, xs => xs.val.length
+  | .wired17, program => program.gates.val.length
+
+structure InRange (s : Surface) (stmt : Public s) : Prop where
+  positive : 0 < gateCount s stmt
+  bound : gateCount s stmt ≤ 1024
+  batch : s = .batch16 → 2 ≤ gateCount s stmt
+
+theorem InRange.direct (h : InRange s stmt) :
+    HayateRustRoles.singleGate s.kind =
+      HayateStageOrder.direct (branch s.kind) (gateCount s stmt) := by
+  cases s
+  · rfl
+  · change false = (gateCount .batch16 stmt == 1)
+    have hi := h.batch rfl
+    symm
+    exact beq_eq_false_iff_ne.mpr (by omega)
+  · rfl
+  · rfl
+
+theorem counted_input (h : Inputs s stmt obj inner) :
+    HayateRustSchedule.gates s.kind inner = gateCount s stmt := by
+  cases s
+  · rfl
+  · change inner.arg 2 = RustKernels.rows .statement stmt at h
+    change (inner.arg 2).len = stmt.val.length
+    simp [h,RustKernels.rows,Value.len]
+  · obtain ⟨xs,eq,len,_⟩ := h
+    change (inner.arg 2).len = stmt.val.length
+    simp [eq,RustKernels.rows,Value.len,len]
+  · obtain ⟨xs,eq,len,_⟩ := h
+    change (inner.arg 2).len = stmt.gates.val.length
+    simp [eq,RustKernels.rows,Value.len,len]
+
+/-- Assumptions on public parameters. All checked schedules and table
+    data will come from the execution. -/
+structure OpeningProfile (prof : Profile) (cfg : wiring.Config) (b : Bundle α) (setup : V α) :
+    Prop where
+  trusted : PublicSetup cfg b setup
+  schedule : PublicSchedule prof b
+  rotation : ∀ v, b.roles.val[0]? = some v → PackedParameters true v
+  switching : ∀ v, b.roles.val[2]? = some v → PackedParameters false v
+  keyRing : (((setup.get 2).get 2).get 0).get 0 = .word 1024
+  keyLwe : (((setup.get 2).get 2).get 0).get 1 = .word 728
+
+theorem OpeningProfile.main_shape (h : OpeningProfile prof cfg bundle setup) :
+    ShapeAt true (setup.get 2) := by
+  refine ⟨?_,?_,h.trusted.main⟩
+  · rw [h.trusted.configField]
+    exact congrArg Value.word h.trusted.shape.n
+  · rw [h.trusted.configField]
+    exact congrArg Value.word h.trusted.shape.lwe
+
+theorem OpeningProfile.key_shape (h : OpeningProfile prof cfg bundle setup) :
+    ShapeAt false ((setup.get 2).get 2) :=
+  ⟨h.keyRing,h.keyLwe,h.trusted.key⟩
+
+def Regions (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (bundle : Bundle α)
+    (s : Surface) (stmt : Public s) (obj : Proof α s) :=
+  ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+    Nonempty (Region codec id p w first last cache prof true (branch s.kind) (gateCount s stmt)
+      v (main s obj)) ∧
+    Nonempty (Region codec id p w first last cache prof false (branch s.kind) (gateCount s stmt)
+      z (key s obj))
+
+theorem Verified.regions
+    (h : Verified (ordinaryWire codec) p w app id init first last cfg bundle globals
+      s setup stmt obj inner)
+    (profile : OpeningProfile prof cfg bundle setup)
+    (range : InRange s stmt) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs) :
+    Regions codec id p w first last cache prof bundle s stmt obj := by
+  have evidence := h.calls.source.source.evidence
+  obtain ⟨params,chosen,actual⟩ := h.calls.source.source.parameters
+  have rotation := profile.trusted.bundle.rotation _ chosen.main
+  have switching := profile.trusted.bundle.switching _ chosen.key
+  have configured : Configured true ((inner.arg 0).get 0) := by rw [actual];exact rotation
+  have checks := HayateRustSchedule.scheduling s.kind evidence.entry.accepted configured
+  have same : submitted s (proofArg s obj) = original s obj := by cases s <;> rfl
+  rw [evidence.entry.setupArg,evidence.entry.payloadArg,same,actual,
+    counted_input h.calls.source.source.input,range.direct] at checks
+  refine ⟨_,_,chosen.main,chosen.key,?_,?_⟩
+  · exact scheduled_region h.beginState log safe (profile.schedule.rotation _ chosen.main)
+      (profile.rotation _ chosen.main) rotation (fun _ => profile.schedule.tail _ chosen.main)
+      profile.main_shape range.bound checks.1
+  · exact scheduled_region h.beginState log safe (profile.schedule.switching _ chosen.key)
+      (profile.switching _ chosen.key) switching (by simp)
+      profile.key_shape range.bound checks.2
+open HayateByteDomain (left)
+open HayateRetries (Break)
+
+/-- The exception is the bounded-tape event on the actual calls.
+    Both regions use the same history and cache, including earlier
+    queries made by the other parts of the verifier. -/
+def RegionOutcome (codec : Codec α) (p : S → Op S) (w : World) (app : Slice U8)
+    (id : Block) (init : S) (first last : State S) (bundle : Bundle α) (prof : Profile)
+    (s : Surface) (stmt : Public s) (obj : Proof α s) (m : Nat) :=
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  let cache := RustCommands.cache m p w app id init last.clock
+  ds.map (left m) = effective last.inputs ∧
+    (Break w (List.replicate ds.length false) [] ds ∨
+      Regions codec id p w first last cache prof bundle s stmt obj)
+
+theorem Verified.region_outcome {m : Nat}
+    (h : Verified (ordinaryWire codec) p w app id init first last cfg bundle globals
+      s setup stmt obj inner)
+    (profile : OpeningProfile prof cfg bundle setup)
+    (range : InRange s stmt) (fit : Within m last.inputs) :
+    RegionOutcome codec p w app id init first last bundle prof s stmt obj m := by
+  let ds := HayateCalls.tape (program m p) w (begin app id init) last.clock
+  have names := h.history fit
+  refine ⟨names,?_⟩
+  by_cases bad : Break w (List.replicate ds.length false) [] ds
+  · exact .inl bad
+  exact .inr (h.regions profile range (h.logged fit) ⟨m,ds,_,_,names,by simp,fun h => bad h.fault⟩)
+
+theorem arbitrary_regions
+    (start : Start w app id init first)
+    (profile : OpeningProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (input : API s bundle setup stmt obj c)
+    (run : Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      (.body s.id) c first last) :
+    RegionOutcome codec p w app id init first last bundle prof s stmt obj (widthOf last.inputs) := by
+  obtain ⟨_,h⟩ := any_proof start profile.trusted profile.schedule.profile input run
+  exact h.region_outcome profile range (within_width _)
+
+theorem compiled_regions {B : Type} {parse : B → Proof α s → Prop} {bytes : B}
+    (start : Start w app id init first)
+    (profile : OpeningProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (accept : ∃ c obj, parse bytes obj ∧ API s bundle setup stmt obj c ∧
+      Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+        (.body s.compiled) c first last) :
+    ∃ obj inner, parse bytes obj ∧
+      Verified (ordinaryWire codec) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧
+      RegionOutcome codec p w app id init first last bundle prof s stmt obj (widthOf last.inputs) := by
+  obtain ⟨obj,inner,dec,h⟩ := decoded_instance start profile.trusted profile.schedule.profile accept
+  exact ⟨obj,inner,dec,h,h.region_outcome profile range (within_width _)⟩
+
+#print axioms scheduled_region
+#print axioms InRange.direct
+#print axioms counted_input
+#print axioms OpeningProfile.main_shape
+#print axioms OpeningProfile.key_shape
+#print axioms Verified.regions
+#print axioms Verified.region_outcome
+#print axioms arbitrary_regions
+#print axioms compiled_regions
+
+#print axioms certified_region
+end
+end RustMachine

@@ -1,0 +1,220 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Transcript
+open stream (ClassicalTranscript)
+open HayateFlow (identity)
+open Hooks (binding)
+open Coefficients (Valid)
+open hooks (ParentBinding)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {before middle after : Live} {ts us : List Token} {t : Token}
+    {a block out : Slice U8} {n : Usize} {vs : List U128} {name : String}
+/-- A non-local operation retains its exact Rust slices and transcript
+states. This trace will be recovered from the semantics of `Move`. -/
+inductive Effect (w : World) (u : Live) : Token → Live → Prop
+  | hash (a b : Input) : Effect w u (.hash a b) u
+  | snapshot (b : Bool) : Effect w u (.snapshot b) u
+  | write (a b : Slice U8) (v : CT)
+      (run : ClassicalTranscript.append_bytes (ideal w) u.here a b = ok v) :
+      Effect w u (.append (data a) (data b)) (u.change v 0)
+  | draw (a buf out : Slice U8) (v : CT)
+      (run : ClassicalTranscript.challenge_bytes (ideal w) u.here a buf = ok (v,out)) :
+      Effect w u (.bytes (data a) buf.val.length (data out)) (u.change v 1)
+  | field (a : Slice U8) (n : Usize) (xs : List U128) (v : CT)
+      (r z : stream.Reader)
+      (run : stream.build w u.here a n = ok (xs,v,r,z)) :
+      Effect w u (.field (data a) n.val (xs.map UScalar.val))
+        (u.change v (if data a = identity then 0 else 1))
+  | child (a ctx : Slice U8) (v child : CT) (empty : u.parked = none)
+      (run : ClassicalTranscript.fork_child (ideal w) u.here a ctx = ok (child,v)) :
+      Effect w u (.fork (data a) (data ctx)) (u.split v child a)
+  | close (p : CT) (a : Slice U8) (v child : CT) (parent : u.parked = some (p,a))
+      (run : ClassicalTranscript.finish_linked_child (ideal w) p a u.here = ok (v,child)) :
+      Effect w u .finish (u.join v)
+
+inductive Span (w : World) : Live → List Token → Live → Prop
+  | nil (z : Live) : Span w z [] z
+  | cons {x y z : Live} {t : Token} {ts : List Token} (head : Effect w x t y) (tail : Span w y ts z) : Span w x (t :: ts) z
+
+theorem Span.append (left : Span w before ts middle) (right : Span w middle us after) :
+    Span w before (ts ++ us) after := by
+  induction left with
+  | nil => exact right
+  | cons first _ ih => exact .cons first (ih right)
+
+theorem move {ys : List Input} {s : S} {op : Op S}
+    (step : Move w before op ys after s) : Span w before (emitted w before op) after := by
+  cases step with
+  | localStep => exact .nil _
+  | hash => exact .cons (.hash _ _) (.nil _)
+  | snapshot | parent => exact .cons (.snapshot _) (.nil _)
+  | append _ _ _ _ run => exact .cons (.write _ _ _ run) (.nil _)
+  | bytes _ _ _ _ _ _ run =>
+    simp only [emitted,run]
+    exact .cons (.draw _ _ _ _ run) (.nil _)
+  | field _ _ _ _ _ _ _ _ _ run =>
+    simp only [emitted,run]
+    exact .cons (.field _ _ _ _ _ _ run) (.nil _)
+  | fork _ _ _ _ _ empty _ run => exact .cons (.child _ _ _ _ empty run) (.nil _)
+  | finish _ _ _ _ _ parent run => exact .cons (.close _ _ _ _ parent run) (.nil _)
+
+theorem recover_span (steps : Steps p w x y) (events : y.events = x.events ++ ts) :
+    Span w x.live ts y.live := by
+  suffices ∃ qs, y.events = x.events ++ qs ∧ Span w x.live qs y.live by
+    obtain ⟨qs,eq,run⟩ := this
+    rwa [List.append_cancel_left (events.symm.trans eq)]
+  clear events
+  induction steps with
+  | refl => exact ⟨[],by simp,.nil _⟩
+  | next _ action ih =>
+    obtain ⟨qs,eq,run⟩ := ih
+    exact ⟨_,by simp only [State.next,eq,List.append_assoc],run.append (move action)⟩
+theorem Span.empty (h : Span w before [] after) : after = before := by cases h; rfl
+
+theorem Span.head (h : Span w before (t :: ts) after) :
+    ∃ v, Effect w before t v ∧ Span w v ts after := by
+  cases h with
+  | cons h t => exact ⟨_,h,t⟩
+
+theorem Span.single (h : Span w before [t] after) : Effect w before t after := by
+  obtain ⟨_,run,rest⟩ := h.head
+  rw [rest.empty]
+  exact run
+
+theorem bytes_inj : Function.Injective data := by
+  intro u v eq
+  have inj : Function.Injective (fun x : U8 => x.bv.toFin) := by
+    intro i j a
+    exact UScalar.eq_of_val_eq (congrArg Fin.val a)
+  exact Subtype.ext (List.map_injective_iff.mpr inj eq)
+
+theorem field_profile {x y : CT} {r z : stream.Reader}
+    (h : stream.build w x a n = ok (vs,y,r,z)) : y.profile = x.profile := by
+  unfold stream.build at h
+  obtain ⟨⟨first,pending⟩,started,h⟩ := advance h
+  obtain ⟨sam,_,h⟩ := advance h
+  obtain ⟨⟨vals,last⟩,_,h⟩ := advance h
+  obtain ⟨result,final,h⟩ := advance h
+  cases Result.ok.inj h
+  have base : pending.profile = x.profile := by
+    unfold ClassicalTranscript.field_start at started
+    iterate 13 obtain ⟨_,_,started⟩ := advance started
+    cases Result.ok.inj started
+    rfl
+  rw [← base]
+  unfold ClassicalTranscript.field_finish at final
+  iterate 9 obtain ⟨_,_,final⟩ := advance final
+  cases Result.ok.inj final
+  rfl
+
+theorem finish_profile {x u v y : CT}
+    (h : ClassicalTranscript.finish_linked_child (ideal w) x a u = ok (y,v)) :
+    y.profile = x.profile := by
+  unfold ClassicalTranscript.finish_linked_child at h
+  iterate 5 obtain ⟨_,_,h⟩ := advance h
+  cases Result.ok.inj h
+  rfl
+def Identified (id : Block) (l : Live) :=
+  l.here.profile = id ∧ ∀ p label, l.parked = some (p,label) → p.profile = id
+
+theorem Effect.identifiers (run : Effect w before t after)
+    (valid : Identified id before) : Identified id after := by
+  obtain ⟨current,parked⟩ := valid
+  cases run with
+  | hash | snapshot => exact ⟨current,parked⟩
+  | write a b v run =>
+    obtain ⟨_,h,_,idEq⟩ := stream.append w before.here a b
+    cases Result.ok.inj (h.symm.trans run)
+    exact ⟨idEq.trans current,parked⟩
+  | draw a buf out v run =>
+    obtain ⟨_,_,h,_,_,idEq⟩ := stream.challenge w before.here a buf
+    cases Result.ok.inj (h.symm.trans run)
+    exact ⟨idEq.trans current,parked⟩
+  | field a n xs v r z run => exact ⟨(field_profile run).trans current,parked⟩
+  | child a ctx v child empty run =>
+    obtain ⟨_,_,h,_,pId,cId⟩ := stream.fork w before.here a ctx
+    cases Result.ok.inj (h.symm.trans run)
+    refine ⟨cId.trans current,?_⟩
+    intro p label stored
+    cases Option.some.inj stored
+    exact pId.trans current
+  | close parent a v u hit run =>
+    exact ⟨(finish_profile run).trans (parked _ _ hit),by simp [Live.join]⟩
+
+theorem Span.identifiers (run : Span w before ts after)
+    (valid : Identified id before) : Identified id after := by
+  induction run with
+  | nil => exact valid
+  | cons step _ ih => exact ih (step.identifiers valid)
+
+theorem identified (steps : Steps p w x y)
+    (valid : Identified id x.live) : Identified id y.live := by
+  obtain ⟨_,_,_,eq,_⟩ := steps.trace
+  exact (recover_span steps eq).identifiers valid
+end Transcript
+
+#print axioms Transcript.Span.append
+#print axioms Transcript.move
+#print axioms Transcript.recover_span
+#print axioms Transcript.Span.empty
+#print axioms Transcript.Span.head
+#print axioms Transcript.Span.single
+#print axioms Transcript.bytes_inj
+#print axioms Transcript.field_profile
+#print axioms Transcript.finish_profile
+#print axioms Transcript.Effect.identifiers
+#print axioms Transcript.Span.identifiers
+#print axioms Transcript.identified
+end
+end RustMachine

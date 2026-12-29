@@ -1,0 +1,168 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustSchedule (branch)
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+
+open HayateRustHeaderTag (tag index)
+open HayateRustAdaptiveStop (detected)
+open HayateRustPublicRun (joins)
+open HayateRustIncreasing (stops)
+open HayateRustCausal (Causal)
+open Interaction (Recorded Log time)
+open HayateArchive (book)
+open HayateStatementWords (Key)
+variable {B : Type} {m l : Nat} {domain : 34 ≤ m} {ctx : Contexts α}
+    {app : Slice U8} {init : S} {v : InputBundle} {keys : Keys}
+    {setup : SetupFields} {history : List NativeTranscript.Observation}
+    {s : Surface} {stmt : Public s} {obj : Typed.Object s} {wrapper : Bool}
+abbrev Histories (m : Nat) (B : Type) :=
+  SetupFields → Work (D m) (X m) B → Interaction.Runs
+
+def Consistent (family : Histories m B) :=
+  ∀ setup x, Causal (family setup x)
+
+def reconstructedDriver (family : Histories m B) :=
+  instructions (fun a => Interaction.run (family (reifySetup a)))
+
+def bootWork (input : Work (D m) (X m) B) := (input,([] : Log))
+
+/-- The Rust execution may be represented by any local state type.
+Its history contains the actual operations and the observed answers. -/
+def RecordedRun (family : Histories m B) (setup : SetupFields) (input : Work (D m) (X m) B)
+    (p : S → Op S) (w : World) (app : Slice U8) (id : Block) (init : S) (last : State S) :=
+  ∃ log, Recorded p w app id init last.clock last.inputs last.live last.loc log ∧
+    family setup input log
+
+variable {family : Histories m B} {input : Work (D m) (X m) B} {calls : Nat}
+
+local notation "params₀" => chosenRate v
+local notation "src₀" => KeyData.tables keys
+local notation "pk₀" => stored src₀
+
+theorem causal_failure (limit : 1830 ≤ m) (consistent : Consistent family)
+    (fit : Within m last.inputs) (cap : history.length + last.inputs.length ≤ calls)
+    (run : PreparedAccepts wrapper ctx codec id p w app init v globals
+      keys setup history s stmt obj first last)
+    (record : RecordedRun family setup input p w app id init last)
+    (bad : ¬ RustResult α m domain p w app id init last.clock params₀
+      src₀ setup history s stmt obj) :
+    stops (detected (tag m) domain params₀ pk₀ calls (reconstructedDriver family) bootWork) w input := by
+  obtain ⟨range,pass⟩ := run.check
+  obtain ⟨sel,_,typed⟩ := pass.typed
+  obtain ⟨result,_,rebuilt,_,count⟩ := typed.checked sel range domain fit
+  subst setup
+  obtain ⟨log,trace,allowed⟩ := record
+  obtain ⟨_,exec⟩ := result.execution
+  obtain ⟨reconstructed,stopped⟩ := trace.returns (consistent _ input) allowed
+  have replay := reconstructed.simulate exec.beginState.main fit
+  have original := exec.replay fit
+  unfold RustCommands.Ready at replay original
+  have equal := HayateRustCausal.same (original.history.trans replay.history.symm)
+  have wrong := fun ok => bad (typed.result sel range fit ok)
+  have evidence := (result.alternative range).resolve_left wrong
+  have labels := (typed.blocks.tables.from_key sel).guard sel range fit
+  unfold chargedBook begin at labels evidence
+  rw [equal,exec.beginState.1,result.identifier] at labels evidence
+  rw [exec.beginState.1,result.identifier] at replay
+  rw [count] at cap
+  refine ⟨time log,⟨index (branch s.kind) (gateCount s stmt),?_⟩,?_⟩
+  · unfold HayateRustAdaptiveStop.branch
+    rw [HayateRustHeaderTag.protocol,HayateRustHeaderTag.count range.positive range.bound]
+    refine ⟨joins limit replay ⟨le_rfl,by intro _ _ _;omega⟩ cap evidence,?_⟩
+    have part := HayatePublicTrace.split m params₀ pk₀ (reconstructedDriver family) w (bootWork input) (time log) limit
+    have length := HayatePublicTrace.count m params₀ pk₀ (reconstructedDriver family) w (bootWork input) limit
+    unfold HayateSuffixCapture.trim
+    dsimp only
+    rw [← length,part,List.drop_left]
+    exact labels
+  apply HayateRustStop.halt limit replay
+  intro n
+  simp only [reconstructedDriver,instructions,RustCommands.driver,stopped]
+  rfl
+theorem deterministic_histories (code : SetupFields → S → Op S)
+    (initial : Work (D m) (X m) B → S) :
+    Consistent (fun setup x => Interaction.Path (code setup) (initial x)) :=
+  fun _ _ => Interaction.causal _ _
+
+theorem PreparedAccepts.recorded (code : SetupFields → S → Op S)
+    (initial : Work (D m) (X m) B → S)
+    (run : PreparedAccepts wrapper ctx codec id (code setup) w app (initial input)
+      v globals keys setup history s stmt obj first last)
+    (fit : Within m last.inputs) (domain : 34 ≤ m)
+    (stopped : code setup last.loc = .localStep last.loc) :
+    RecordedRun (fun setup x => Interaction.Path (code setup) (initial x)) setup input
+      (code setup) w app id (initial input) last := by
+  obtain ⟨range,pass⟩ := run.check
+  obtain ⟨sel,_,typed⟩ := pass.typed
+  obtain ⟨_,exec⟩ := (typed.checked sel range domain fit).1.execution
+  obtain ⟨log,h⟩ := Interaction.possible exec.run
+  exact ⟨log,h,h.path stopped⟩
+
+#print axioms causal_failure
+#print axioms deterministic_histories
+#print axioms PreparedAccepts.recorded
+end
+end RustMachine

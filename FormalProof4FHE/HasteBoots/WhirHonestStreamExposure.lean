@@ -40,7 +40,8 @@ private theorem pair (t : Trace) (ht : t ∈ logs (record (audit r))) :
     intro v hv
     exact (determined r w v (eq.trans ((on_path _ t ht v).mp hv).symm)).mp yes
   rw [Set.inter_eq_self_of_subset_left sub]
-  exact (measure_mono (t := cell l ∩ cell t) (fun _ h => ⟨h.2.1,h.1⟩)).trans (reuse l t k (fun _ => le))
+  refine (measure_mono ?_).trans (reuse l t k (fun _ => le))
+  exact fun _ h => ⟨h.2.1,h.1⟩
 
 theorem localBound : law (cell l ∩ exposed l r k) ≤ law (cell l) * 256^k * (1 / 2^78) := by
   rw [part (audit r)]

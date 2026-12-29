@@ -1,0 +1,251 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateDeferredStages (Valid stages)
+open HayateStageOrder (grouped block shared Request)
+open HayateRustFactorTables (Provided spacing coefficient publicRow termIndex termIndex_le)
+open HayateRustLanes (Served)
+open HayateMatrix (Point)
+open curves (MVec)
+variable {index rowIndex number sample : Nat} {req : Request}
+    {columnRows : Answers} {packed : PolyQuery} {n : Nat} {pt : Point n}
+open HayateRustAssembly (key_inputs key_outputs)
+open curves (Matches)
+variable {ev : MVec} {qs : V α} {cell : Vec Raw}
+    {keyRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w false k a x y}
+    {keyRegion : MatchedRegion keyRun first last cache prof nG}
+def inputValues (k : Entry) (a : C α) (i : Nat) :=
+  let rows := (packet false a).get 1
+  if singleGate k then rows else rows.get i
+
+def extractionValue (k : Entry) (a : C α) (i : Nat) :=
+  let rows := (packet false a).get 4
+  (if singleGate k then rows else rows.get i).get 1
+
+def InputAt (reg : Registry) (i : Nat) (query values : V α) :=
+  ∃ c q vs, reg.val[i]? = some c ∧ support.KnownClaim c q vs ∧
+    packedQuery q = query ∧ packedRows vs = values
+
+def ExtractionAt (reg : Registry) (i : Nat) (query value : V α) :=
+  ∃ c q row, reg.val[i]? = some c ∧ support.EndClaim c q row ∧
+    packedQuery q = query ∧ arrayVec residue row = value
+
+theorem BatchBuilt.lead {v : Claim} (h : BatchBuilt keyRegion)
+    (mem : h.inputs.val[i]? = some v) : keyRegion.region.work.data.reg.val[i]? = some v := by
+  obtain ⟨x,y,z,list⟩ := h.joined
+  rw [← h.actual]
+  change h.registry.val[i]? = _
+  rw [list,List.append_assoc,List.getElem?_append_left (List.getElem?_eq_some_iff.mp mem).choose,mem]
+
+theorem BatchBuilt.endRow {v : Claim} (h : BatchBuilt keyRegion)
+    (mem : h.tail.val[i]? = some v) :
+    keyRegion.region.work.data.reg.val[nG+3+i]? = some v := by
+  obtain ⟨x,y,z,list⟩ := h.joined
+  have sz : (h.inputs.val ++ [x,y,z]).length = nG + 3 := by
+    simp [h.beginAt]
+  rw [← h.actual]
+  change h.registry.val[nG+3+i]? = _
+  rw [list,← sz,List.getElem?_append_right (Nat.le_add_right _ _),Nat.add_sub_cancel_left,mem]
+
+theorem MatchedRegion.input_batch (h : MatchedRegion keyRun first last cache prof nG)
+    (incl : Includes extra groupedFx) (detail : Detailed extra keyRun) (built : BatchBuilt h)
+    (many : singleGate k = false) (hit : MemberAt (knownOutputs k keyRun.r) i qs) :
+    InputAt h.region.work.data.reg i qs (inputValues k a i) := by
+  obtain ⟨_,_,c,issued,query,vals,pass⟩ := key_inputs detail.post
+  simp only [many,Bool.false_eq_true,ite_false] at query vals pass
+  obtain ⟨d,step,points,rows,out,_,_,args,input,src,ok⟩ := (incl.groups.foreign pass).2.1 rfl
+  have same := stageList_inj ((built.initial rfl).symm.trans (issued.trans src))
+  rw [knownOutputs,many,ite_eq_right Bool.false_ne_true,← query,args] at hit
+  obtain ⟨q,atQ,result⟩ := hit.element
+  obtain ⟨t,atT,vs,claim,atV,eq,good⟩ := Groups_at (support.known_groups ok) rfl atQ
+    (by rintro ys ⟨v,c,_,eq,_⟩;exact ⟨c,eq⟩)
+  obtain rfl := (List.cons.inj eq).1
+  have source : built.inputs.val[i]? = some t := by
+    change built.inputs.deref.val[i]? = _
+    rw [same];exact atT
+  refine ⟨t,q,vs,built.lead source,good,result,?_⟩
+  rw [inputValues,many,ite_eq_right Bool.false_ne_true,← vals,input]
+  exact (value_at packedRows (xs := rows) atV).symm
+theorem MatchedRegion.end_batch (h : MatchedRegion keyRun first last cache prof nG)
+    (incl : Includes extra groupedFx) (detail : Detailed extra keyRun) (built : BatchBuilt h)
+    (many : singleGate k = false) (hit : MemberAt (extractOut k keyRun.r) i qs) :
+    ExtractionAt h.region.work.data.reg (nG+3+i) qs (extractionValue k a i) := by
+  obtain ⟨_,_,c,issued,query,vals,pass⟩ := key_outputs detail.post
+  simp only [many,Bool.false_eq_true,ite_false] at query vals pass
+  obtain ⟨d,step,points,rows,out,_,_,args,input,src,ok⟩ := (incl.groups.foreign pass).2.2.1 rfl
+  have same := stageList_inj ((built.extracted rfl).symm.trans (issued.trans src))
+  rw [extractOut,many,ite_eq_right Bool.false_ne_true,← query,args] at hit
+  obtain ⟨q,atQ,result⟩ := hit.element
+  obtain ⟨t,atT,v,claim,atV,eq,good⟩ := Groups_at (support.end_groups ok) rfl atQ
+    (by rintro ys ⟨v,c,_,eq,_⟩;exact ⟨c,eq⟩)
+  obtain rfl := (List.cons.inj eq).1
+  have source : built.tail.val[i]? = some t := by
+    change built.tail.deref.val[i]? = _
+    rw [same];exact atT
+  refine ⟨t,q,v.value,built.endRow source,good,result,?_⟩
+  rw [extractionValue,many,ite_eq_right Bool.false_ne_true,← vals,input,
+    value_at submitExtraction (xs := rows) atV]
+  rfl
+theorem MatchedRegion.switch_rows (h : MatchedRegion keyRun first last cache prof nG)
+    (incl : Includes extra groupedFx) (detail : Detailed extra keyRun)
+    (len : gates false k a = nG) :
+    (∀ i v, i < nG → MemberAt (knownOutputs k keyRun.r) i v →
+      InputAt h.region.work.data.reg i v (inputValues k a i)) ∧
+    (∀ i v, i < nG → MemberAt (extractOut k keyRun.r) i v →
+      ExtractionAt h.region.work.data.reg (nG+3+i) v (extractionValue k a i)) := by
+  by_cases many : singleGate k = false
+  · obtain ⟨built⟩ := h.batch_built incl.auth.builder detail many len
+    exact ⟨fun _ _ _ => h.input_batch incl detail built many,
+      fun _ _ _ => h.end_batch incl detail built many⟩
+  have single : k = .direct16 := by cases k <;> first | rfl | contradiction
+  subst k
+  have gatesEq : nG = 1 := len.symm
+  clear len
+  subst nG
+  obtain ⟨built⟩ := h.solo_built incl.auth.builder detail
+  obtain ⟨i,e,q,q',vs,row,first,last,known,final,ret,ret'⟩ := built.key rfl
+  have data := built.actual
+  rw [first,last] at data
+  constructor
+  · intro j v lt hit
+    have hj : j = 0 := by omega
+    subst j
+    obtain ⟨_,_,c,out,atQ,atV,pass⟩ := key_inputs detail.post
+    have eq := ret.symm.trans (out.trans ((incl.groups.foreign pass).1 rfl).issued)
+    simp only [singleGate,ite_true] at atQ atV
+    rw [atQ,atV] at eq
+    have src : keyRun.r 6 = v := hit.read
+    refine ⟨i,q,vs,by rw [data];rfl,known,?_,?_⟩
+    · exact (congrArg (fun t => t.get 0) eq).trans src
+    exact congrArg (fun t => t.get 1) eq
+  intro j v lt hit
+  have hj : j = 0 := by omega
+  subst j
+  obtain ⟨_,_,c,out,atQ,atV,pass⟩ := key_outputs detail.post
+  have eq := ret'.symm.trans (out.trans ((incl.groups.foreign pass).1 rfl).issued)
+  simp only [singleGate,ite_true] at atQ atV
+  rw [atQ,atV] at eq
+  have src : (keyRun.r 11).get 0 = v := hit.read
+  refine ⟨e,q',row,by rw [data];rfl,final,?_,?_⟩
+  · exact (congrArg (fun t => t.get 0) eq).trans src
+  exact congrArg (fun t => t.get 1) eq
+
+#print axioms BatchBuilt.lead
+#print axioms BatchBuilt.endRow
+#print axioms MatchedRegion.input_batch
+#print axioms MatchedRegion.end_batch
+#print axioms MatchedRegion.switch_rows
+end
+end RustMachine

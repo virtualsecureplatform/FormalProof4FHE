@@ -1,0 +1,330 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirParameters (WhirSchedule)
+open WhirClassicalRounds (indexBits draws factor)
+open HayateProfiles (Tape)
+open HayateSumcheck (Claim Bytes Messages challenges endClaim)
+open HayateRustAccess (page Answer)
+open HayateRustSegments (raw)
+open HayateRustQueries (localContext prior)
+open HayateLeaves (Tree Reply decode)
+open HayateSuffix (Layer)
+open HayateBlocks (Access later)
+open HayateGoldSix (K)
+open HayateReadWhir (coeff)
+open WhirRankedQueries (leaf)
+open HayateCandidates (Row)
+
+variable {k d j : Nat} {u : Turn α S k} {q : Turn α S j}
+    {cache : Cache} {all more : List (V α)} {msg par proof : V α}
+    {rs : Slice Digest} {is ns : Slice U32} {ctx : Digest} {cs : binding.Commitments}
+    {roots : BoundRoots b a r cache rs is ns ctx cs} {alpha : Coeff roots}
+    {old mid next : StepState} {claim target : Claim}
+    {other v' : State S} {input : Input} {tape : List Input}
+    {ids order : List Nat} {f : Fin 64 → Sextic}
+
+theorem Turns.head
+    (h : Turns p w tape prof b a r roots alpha all i (msg :: more) x y old next claim target)
+    (width : factor (params prof b) (i+1) = k) :
+    ∃ (v : Turn α S k), ∃ z mid,
+    CheckedTurn p w tape prof b a r roots alpha all i k msg v x z old mid claim ∧
+    Turns p w tape prof b a r roots alpha all (i+1) more z y mid next
+      (v.ends w (params prof b) i claim) target := by
+  cases h with
+  | step hw v turn tail =>
+    cases hw.symm.trans width
+    exact ⟨v,_,_,turn,tail⟩
+
+theorem Turns.endState
+    (h : Turns p w tape prof b a r roots alpha all i [] x y old next claim target) :
+    Quiet p w x y ∧ old = next ∧ claim = target := by
+  cases h with
+  | done run => exact ⟨run,rfl,rfl⟩
+
+theorem CheckedTurn.root
+    (h : CheckedTurn p w tape prof b a r roots alpha all i k msg u x y old mid claim) :
+    msg.get 0 = dig u.root := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,q,_⟩ := h.history
+  exact q.commitment
+
+def Turn.messages (u : Turn α S k) := coeff ∘ u.polys
+def Turn.coins (u : Turn α S k) (w : World) := HayateRustSegments.raw w u.readers k
+def Turn.sectionBytes (u : Turn α S k) (w : World) (s : WhirSchedule)
+    (i : Nat) (addr coin : Input) :=
+  page w addr :: page w (queryInput s i u.query) :: page w coin :: List.ofFn (u.coins w)
+
+theorem earlier {xs : List (V α)} (h : xs[i]? = some msg) :
+    previousRoot xs (i+1) = msg.get 0 := by
+  simp only [previousRoot,prior,Value.get,Nat.add_sub_cancel,h,Option.getD_some]
+
+/-- Construct a mathematical layer from the exact root posted one turn
+earlier and the blocks just verified. Its old cache remains a parameter. -/
+structure PostedLayer (saved : Cache) (u : Turn α S k) (v : Layer k) : Prop where
+  tree : v.tree = ⟨saved,u.root⟩
+  messages : v.msg = u.messages
+
+structure LayerReply (w : World) (cache saved : Cache) (ctx : Digest)
+    (depth i : Nat) (u : Turn α S k) (q : Turn α S j) (v : Layer k) : Prop
+    extends PostedLayer saved u v where
+  authenticated : (later depth k ctx i v.tree v.reply).check cache q.ids
+  result : q.response = Answer (later depth k ctx i v.tree v.reply) (u.coins w)
+
+structure LayerTest (w : World) (cache saved : Cache) (ctx : Digest)
+    (depth i : Nat) (u : Turn α S k) (ids : List Nat) (f : Fin 64 → Sextic)
+    (v : Layer k) : Prop extends PostedLayer saved u v where
+  authenticated : (later depth k ctx i v.tree v.reply).check cache ids
+  comparison : HayateRustAccess.Matches (later depth k ctx i v.tree v.reply) (u.coins w)
+    (HayateSuffix.target (decode ∘ f)) 6 ids
+theorem CheckedTurn.layer
+    (h : CheckedTurn p w tape prof b a r roots alpha all i j msg q x y mid next target)
+    (nz : i ≠ 0) (width : factor (params prof b) i = k)
+    (commitment : previousRoot all i = dig u.root)
+    (prev : mid.previous.val.map decode = List.ofFn (challenges (u.coins w)))
+    (saved : Cache) :
+    ∃ context v, localContext b r = dig context ∧
+      LayerReply w cache saved context (indexBits (params prof b) i) i u q v := by
+  obtain ⟨op,⟨ctx',rt,aux,hc,hr,_,verified⟩,response⟩ := h.response.2 nz
+  have er : rt = u.root := digest_injective (hr.symm.trans commitment)
+  subst rt
+  subst k
+  let v : Layer (factor (params prof b) i) := ⟨⟨saved,u.root⟩,u.messages,⟨op,aux⟩⟩
+  exact ⟨ctx',v,hc,⟨rfl,rfl⟩,verified,response _ prev⟩
+
+theorem final_root
+    (indexed : (fromFinal b a r).round = i) (nz : i ≠ 0) (lt : i < 2^64)
+    (submitted : (a.arg 4).get (roundList b) = .fields all) :
+    (fromFinal b a r).root = previousRoot all i := by
+  change prior ((a.arg 4).get (roundList b))
+    (wrappingSub (fromFinal b a r).round 1) = _
+  rw [submitted,indexed,show i = i-1+1 by omega,predecessor (by omega)]
+  simp only [previousRoot,Nat.add_sub_cancel]
+
+variable {pt : List Sextic} {ws : Vec Sextic}
+  {s₁ s₂ s₃ s₄ : State S}
+
+theorem Terminated.layer
+    (h : Terminated p w tape cache prof b a r proof x y mid f ids order s₁ s₂ s₃ s₄ z pt ws)
+    (index : lastIndex (params prof b) = i)
+    (width : factor (params prof b) i = k)
+    (submitted : (a.arg 4).get (roundList b) = .fields all)
+    (commitment : previousRoot all i = dig u.root)
+    (prev : mid.previous.val.map decode = List.ofFn (challenges (u.coins w)))
+    (saved : Cache) :
+    ∃ context v, localContext b r = dig context ∧
+      LayerTest w cache saved context (indexBits (params prof b) i) i u ids f v := by
+  have h₀ := h.checked
+  unfold LastChecked at h₀
+  rw [index] at h₀
+  obtain ⟨d,ctx',rt,op,aux,_,opened,checked⟩ := h₀
+  have bound : i ≠ 0 ∧ i < 2^64 := by
+    rw [← index]
+    cases prof <;> cases b <;> decide +kernel
+  have root := final_root (h.publication.sized.index.trans index) bound.1 bound.2 submitted
+  have er : rt = u.root := digest_injective (opened.commitment.symm.trans (root.trans commitment))
+  subst rt
+  subst k
+  let v : Layer (factor (params prof b) i) := ⟨⟨saved,u.root⟩,u.messages,⟨op,aux⟩⟩
+  refine ⟨ctx',v,opened.context,⟨rfl,rfl⟩,opened.authenticated,?_⟩
+  rw [← strict_poly]
+  exact checked _ prev
+open HayateWhir (Frame)
+open HayateWhirScript (Proof)
+open HayateMultiproof (Opening)
+open HayateSumcheckScript (endpoints)
+open HayateRustAccess (shift)
+
+variable {s : WhirSchedule} {coin : Input} {m t : Nat} {access : Access m k}
+    {frame : Frame m k d t} {bs : List Bool} {tail : Proof d bs} {l : List Tape}
+
+theorem pending_eq (m k : Nat) (x y : K) (idx : Fin t → Fin (2^m)) (f : Nat → K) :
+    _root_.progress.pending (HayateProfiles.root (m+k)) k m x y (Fin.val ∘ idx) f =
+      HayateRustAccess.pending m k x y idx f := by
+  simp only [_root_.progress.pending,HayateRustAccess.pending,Function.comp_def,
+    _root_.progress.positions,WhirCosetEvaluation.domain]
+
+theorem Pages.shift
+    (h : Pages w s i q x y addr coin)
+    (bits : indexBits s i = m) (count : draws s i = t) (width : factor s i = k)
+    (vars : s.roundVars (i+1) = d)
+    (msg : Messages k) (raw : Bytes k)
+    (response : q.response = Answer access raw) (c : Claim) :
+    q.shifted w s i (endClaim k c msg raw) =
+      HayateRustAccess.shift access c msg raw d w (queryInput s i q.query) t
+        (page w addr) (decode q.eval) (page w coin) := by
+  subst m t k d
+  rw [Turn.shifted,Turn.points,h.point,h.weight,response,shiftedPoints,pending_eq]
+  simp only [drawnAt,queryInput,HayateRustAccess.shift]
+
+theorem Pages.advance
+    (h : Pages w s i q x y addr coin)
+    (bits : indexBits s i = m) (count : draws s i = t) (width : factor s i = k)
+    (vars : s.roundVars (i+1) = d) (raw : Bytes k)
+    (word : access.frozen = frame.word) (rest : Opening tail)
+    (checked : access.check cache q.ids) (equation : HayateSumcheckScript.endpoints k claim frame.msg raw)
+    (response : q.response = Answer access raw)
+    (pass : rest.verify cache (q.shifted w s i (endClaim k claim frame.msg raw)) l) :
+    (Opening.next frame (decode q.eval) access word rest).verify cache claim
+      (List.ofFn raw ++ page w addr :: page w (queryInput s i q.query) :: page w coin :: l) := by
+  have sorted := h.ranked
+  rw [bits,count] at sorted
+  rw [h.shift bits count width vars frame.msg raw response] at pass
+  exact HayateRustAccess.next word rest sorted checked equation pass
+
+variable {context : Digest} {oldCache : Cache} {v : Layer k}
+
+theorem LayerReply.advance
+    {frame : Frame (indexBits s i) k d (draws s i)}
+    (h : LayerReply w cache oldCache context (indexBits s i) i u q v)
+    (pages : Pages w s i q x y addr coin)
+    (width : factor s i = k) (vars : s.roundVars (i+1) = d)
+    (word : (later (indexBits s i) k context i v.tree v.reply).frozen = frame.word)
+    (messages : frame.msg = v.msg) (rest : Opening tail)
+    (equation : HayateSumcheckScript.endpoints k claim u.messages (u.coins w))
+    (pass : rest.verify cache (q.shifted w s i (endClaim k claim u.messages (u.coins w))) l) :
+    (Opening.next frame (decode q.eval) (later (indexBits s i) k context i v.tree v.reply)
+      word rest).verify cache claim
+      (List.ofFn (u.coins w) ++ page w addr :: page w (queryInput s i q.query) :: page w coin :: l) := by
+  refine pages.advance rfl rfl width vars (u.coins w) word rest h.authenticated ?_ h.result ?_
+  · rwa [messages,h.messages]
+  · rwa [messages,h.messages]
+
+theorem LayerTest.final
+    {frame : Frame m k 6 t} {query : Input}
+    (h : LayerTest w cache oldCache context m i u ids f v)
+    (word : (later m k context i v.tree v.reply).frozen = frame.word)
+    (messages : frame.msg = v.msg)
+    (ranked : ids = HayateRustAccess.ranked m t w query)
+    (equation : HayateSumcheckScript.endpoints k claim u.messages (u.coins w))
+    (correct : (endClaim k claim u.messages (u.coins w)).correct 6
+      (HayateSuffix.target (decode ∘ f))) :
+    (Opening.last frame (HayateSuffix.target (decode ∘ f))
+      (later m k context i v.tree v.reply) word).verify cache claim
+      (List.ofFn (u.coins w) ++ [page w query]) := by
+  refine HayateRustAccess.last word ranked h.authenticated ?_ h.comparison ?_
+  · rwa [messages,h.messages]
+  · rwa [messages,h.messages]
+open WhirAgreement (mix)
+
+abbrev baseSource (prof : Profile) (roots : BoundRoots b a r cache rs is ns ctx cs)
+    (past : Fin rs.val.length → Cache) :=
+  origin (layout b a ctx cs roots.length) prof b rfl past
+
+theorem CheckedTurn.base
+    (h : CheckedTurn p w tape prof b a r roots alpha all 0 j msg q x y old next claim)
+    (past : Fin rs.val.length → Cache) :
+    ∃ blocks : (baseSource prof roots past).Proof, blocks.check cache q.ids ∧
+      q.response = Answer (blocks.linear alpha) (Fin.elim0 : Bytes 0) ∧
+      blocks.desc = descriptors rs is ns := by
+  obtain ⟨g,checked,answer⟩ := h.response.1 rfl
+  refine ⟨_,checked.verified past,?_,rfl⟩
+  rw [answer,HayateRustAccess.one]
+  rfl
+
+theorem base_schedule (prof : Profile) (b : Bool) :
+    factor (params prof b) 0 = 0 ∧ draws (params prof b) 0 = HayateFront.count prof ∧
+    (params prof b).roundVars 1 = if b then 18 else 11 := by
+  cases prof <;> cases b <;> decide +kernel
+
+theorem Pages.initial {m : Nat} {access : Access m 0}
+    {frame : Frame m 0 d t}
+    (h : Pages w s 0 q x y addr coin)
+    (bits : indexBits s 0 = m) (count : draws s 0 = t) (width : factor s 0 = 0)
+    (vars : s.roundVars 1 = d)
+    (word : access.frozen = frame.word) (rest : Opening tail)
+    (checked : access.check cache q.ids)
+    (response : q.response = Answer access (Fin.elim0 : Bytes 0))
+    (pass : rest.verify cache (q.shifted w s 0 claim) l) :
+    (Opening.next frame (decode q.eval) access word rest).verify cache claim
+      (page w addr :: page w (queryInput s 0 q.query) :: page w coin :: l) := by
+  have ok := h.advance (claim := claim) (l := l) bits count width vars
+    (Fin.elim0 : Bytes 0) word rest checked trivial response pass
+  rw [List.ofFn_zero,List.nil_append] at ok
+  exact ok
+
+def Turn.sample (q : Turn α S j) (w : World) (s : WhirSchedule) (i : Nat)
+    (addr coin : Input) (l : List Tape) :=
+  page w addr :: page w (queryInput s i q.query) :: page w coin :: l
+
+theorem Pages.onTape (h : Pages w s i q x y addr coin) (tail : tapeAt w z = tapeAt w y ++ l) :
+    tapeAt w z = tapeAt w x ++ q.sample w s i addr coin (List.ofFn (q.coins w) ++ l) := by
+  rw [tail,h.bytes,List.append_assoc]
+  simp only [Turn.sample,List.cons_append,Turn.coins]
+
+theorem Quiet.onTape (quiet : Quiet p w x y) : tapeAt w y = tapeAt w x := by
+  rw [tapeAt,tapeAt,quiet.reads]
+
+theorem Same.onTape {init : S} {app : Slice U8}
+    (h : Same p w x y) (start : Start w app id init first)
+    (before : Steps p w first x) :
+    tapeAt w y = tapeAt w x := by
+  rw [tapeAt,tapeAt,h.progress.still start before (congrArg Cursor.draws h.unchanged)]
+
+#print axioms Turns.head
+#print axioms Turns.endState
+#print axioms CheckedTurn.root
+#print axioms earlier
+#print axioms CheckedTurn.layer
+#print axioms final_root
+#print axioms Terminated.layer
+#print axioms pending_eq
+#print axioms Pages.shift
+#print axioms Pages.advance
+#print axioms LayerReply.advance
+#print axioms LayerTest.final
+#print axioms CheckedTurn.base
+#print axioms base_schedule
+#print axioms Pages.initial
+#print axioms Pages.onTape
+#print axioms Quiet.onTape
+#print axioms Same.onTape
+end
+end RustMachine

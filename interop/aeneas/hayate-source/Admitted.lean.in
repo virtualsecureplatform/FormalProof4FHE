@@ -1,0 +1,288 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustDeferred (CallArgs parameters)
+open HayateRustBatchPath (Passed)
+open RustPack (stageList tableValues questions layouts indexSets arrayVec arrayOf sizes)
+open HayateDeferredStages (Valid)
+open HayateReadRows (Plan)
+open support (Data Registry Queries Layouts Receipts Values Conditions Aligned Fallback
+  arithmetic registered registered_values QueryParams)
+open Aeneas.Std.core.result.Result (Ok)
+
+variable {d f : C α} {tape : List Input} {m : Nat} {q : Plan m}
+    {j l : Local (Item α)} {rs : Slice Digest} {is ns : Slice U32}
+    {ctx : Digest} {cs : binding.Commitments} {cache : Cache} {data : Data}
+    {tops : support.Receipts}
+
+theorem commit_inj : Function.Injective (RustPack.commitment (α := α)) := by
+  intro x y eq
+  cases eq
+  rfl
+
+theorem SubmittedRoots.shared (roots₀ : SubmittedRoots d r)
+    (args : CallArgs b d f r) (passed : Passed b f a j)
+    (k : BoundRoots b a l cache rs is ns ctx cs) :
+    (d.arg 2).len = (tablePlan k).count ∧
+    (r 1).get 0 = roots (cs.val.map binding.Commitment.root) ∧
+    (r 1).get 0 = l (bindingId b) := by
+  obtain ⟨ds,src,ret⟩ := roots₀
+  have eq := (passed.commitments.trans args.commitments).symm.trans k.input
+  rw [ret] at eq
+  have inj : ds = cs.val.map binding.Commitment.root := by
+    apply RustPack.array_injective (α := α) commit_inj
+    rw [arrayOf,arrayOf,List.map_map]
+    exact eq
+  subst ds
+  rw [src,ret,k.vector]
+  refine ⟨?_,rfl,rfl⟩
+  simp only [arrayOf,Value.len,List.length_map]
+  exact k.length
+
+structure RegistryArgs (b : Bool) (d : C α) (r : Local (Item α))
+    (data : Data) : Prop where
+  input : d.arg 3 = stageList data.reg
+  canonical : r 2 = questions data.all
+  columns : b = true → r 6 = layouts data.layouts
+  cells : r (if b then 7 else 4) = tableValues data.cells
+
+theorem Computation.registered_args (h : Computation b f j p w tape x z)
+    (args : CallArgs b d f r) : RegistryArgs b d r h.data :=
+  ⟨args.stages.symm.trans h.weights.registry,args.queries.symm.trans h.weights.queries,
+    fun hb => (args.layouts hb).symm.trans (h.claimed.2.1 hb),
+    args.claims.symm.trans h.claimed.2.2.1⟩
+
+def TransformSizes (reg : Registry) :=
+  ∀ t ∈ reg.val, ∀ k ∈ t.ntt_poly_size, k.val = 1024
+
+theorem RegistryChecks.conditions (calls : RegistryChecks d r)
+    (given : RegistryArgs b d r data) (params : PackedParameters b (d.arg 0))
+    (count : (d.arg 2).len = q.count) (mode : q.layout.lift = b)
+    (nonempty : 0 < (d.arg 3).len)
+    (layout : Aligned q b data.layouts) (blocks : TransformSizes data.reg) :
+    Conditions q b data.layouts data.reg data.all := by
+  obtain ⟨u,⟨raw,dim,_⟩,reg,n,is,method,stages,num,_,checked⟩ := calls.positions
+  have re := RustPack.stageList_inj (stages.symm.trans (raw.trans given.input))
+  subst reg
+  have size : n.val = q.count :=
+    (Value.word.inj (List.cons.inj (Value.fields.inj (num.symm.trans dim))).1).trans count
+  obtain ⟨c,cfg,rg,out,par,reg,ps,cb,nums,width,inp,ret,run⟩ := calls.queries
+  have re := RustPack.stageList_inj (inp.symm.trans (rg.trans given.input))
+  subst reg
+  have cu := RustPack.questions_inj (given.canonical.symm.trans (out.trans ret))
+  have shape : support.QueryConfig b par := by
+    rw [cfg] at nums width
+    exact ⟨Value.word.inj (width.symm.trans params.width),
+      Value.word.inj (nums.symm.trans params.scale)⟩
+  have positive : 0 < data.reg.val.length := by
+    simpa only [given.input,stageList,arrayOf,Value.len,List.length_map] using nonempty
+  rw [cu]
+  exact support.prepared_stages size mode shape positive checked run layout blocks
+theorem RegistryChecks.sources (calls : RegistryChecks d r)
+    (given : RegistryArgs b d r data) (params : PackedParameters b (d.arg 0)) :
+    r 5 = indexSets data.reg ∧ ∃ (tops : support.Receipts) (method : Fallback),
+      r 4 = tableValues tops.deref ∧
+      registered_values (arithmetic method) data.reg data.all 8#usize = ok (Ok tops) := by
+  obtain ⟨c,arg,out,reg,src,ret⟩ := calls.sets
+  obtain ⟨u,stages,qs,width,dst,reg',all,n,tops,method,inp,queries,num,got,run⟩ :=
+    calls.values
+  have e := RustPack.stageList_inj (src.symm.trans (arg.trans given.input))
+  have e' := RustPack.stageList_inj (inp.symm.trans (stages.trans given.input))
+  have cu := RustPack.questions_inj (queries.symm.trans (qs.trans given.canonical))
+  have eight : n = 8#usize := RustPack.sizes_inj (num.symm.trans (width.trans params.width))
+  subst reg reg' all n
+  exact ⟨out.trans ret,tops,method,dst.trans got,run⟩
+
+theorem LiftChecks.admitted (calls : LiftChecks d r)
+    (given : RegistryArgs true d r data) (params : PackedParameters true (d.arg 0))
+    (tag : (d.arg 4).tag = 1) :
+    d.arg 4 = .variant 1 [layouts data.layouts] ∧
+    ∃ n : Usize, n.val = (d.arg 2).len ∧
+      support.admit_lift_layouts (some data.layouts) n 8#usize data.all 8#usize = ok (Ok ()) := by
+  obtain ⟨c,arg,size,rows,qs,width,out,accepted⟩ := calls.layout
+  obtain ⟨ls,all,n,k,m,src,num,phys,queries,lanes,ret,run⟩ := accepted (by rw [arg,tag])
+  have se := RustPack.layouts_inj (ret.symm.trans (out.symm.trans (given.columns rfl)))
+  have cu := RustPack.questions_inj (queries.symm.trans (qs.trans given.canonical))
+  have eight : m = 8#usize := RustPack.sizes_inj (lanes.symm.trans (width.trans params.width))
+  have top : k = 8#usize := RustPack.sizes_inj (phys.symm.trans (rows.trans (params.rows rfl)))
+  subst ls all m k
+  exact ⟨arg.symm.trans src,n,Value.word.inj (num.symm.trans size),run⟩
+open HayateOpeningScript (Replies)
+variable {main : BoundRoots true a l cache rs is ns ctx cs}
+
+theorem Computation.alignment (h : Computation true f j p w tape x z)
+    (passed : Passed true f a j)
+    {values : Coeff main} {replies : Replies (tablePlan main).layout.size}
+    (out : MainValues main values replies)
+    {n : Usize} (count : n.val = (tablePlan main).count)
+    (acceptedLayouts : support.admit_lift_layouts (some h.ls) n 8#usize h.weights.all 8#usize =
+      ok (Ok ())) : Aligned (tablePlan main) true h.ls := by
+  obtain ⟨c,⟨ys,ls,src,dst,run⟩,ys₀,ls₀⟩ := h.heights rfl
+  obtain ⟨vals,_,_,_,_,_,layout',sz,_,_,heights,_⟩ := out
+  have eq := RustPack.layouts_inj (dst.symm.trans (ls₀.trans (h.claimed.2.1 rfl)))
+  have eq' : ys = vals := Subtype.ext
+    (RustPack.array_injective (RustPack.vec_injective RustPack.scalar_inj)
+      (src.symm.trans (ys₀.trans (passed.values.symm.trans layout'.claims))))
+  subst ls ys
+  apply support.aligned count acceptedLayouts
+  intro i item got
+  exact (support.height_at run i.val _
+    item (List.getElem?_eq_getElem (i.isLt.trans_eq sz.symm)) got).trans (heights i)
+
+theorem LiftChecks.physical (calls : LiftChecks d r)
+    (given : RegistryArgs true d r data) (params : PackedParameters true (d.arg 0))
+    (sent : r 4 = tableValues tops.deref) :
+    ∃ (values : Values) (dst : support.Receipts) (method : Fallback),
+      ((d.arg 5).get 0).get 0 = tableValues values ∧ data.cells = dst.deref ∧
+      support.physical_rows (arithmetic method) data.reg data.layouts values
+        8#usize 15#usize 3#usize data.all tops.deref = ok (Ok dst) := by
+  obtain ⟨c,reg,ls,rows,width,low,high,qs,top,out,stages,layout,vals,n,lo,hi,
+    all,orig,dst,method,src,areas,entries,num,bits,lev,queries,parents,ret,run⟩ := calls.values
+  have e₁ := RustPack.stageList_inj (src.symm.trans (reg.trans given.input))
+  have e₂ := RustPack.layouts_inj (areas.symm.trans (ls.trans (given.columns rfl)))
+  have e₃ := RustPack.questions_inj (queries.symm.trans (qs.trans given.canonical))
+  have e₄ := RustPack.tableValues_inj (parents.symm.trans (top.trans sent))
+  have e₅ := RustPack.tableValues_inj (ret.symm.trans (out.symm.trans given.cells))
+  have e₆ : n = 8#usize := RustPack.sizes_inj (num.symm.trans (width.trans params.width))
+  have e₇ : hi = 3#usize := RustPack.sizes_inj (lev.symm.trans (high.trans (params.lifted rfl)))
+  have e₈ : lo = 15#usize := by
+    rw [parameters,params.scale,params.lifted rfl] at low
+    exact RustPack.sizes_inj (bits.symm.trans (low.trans
+      (congrArg Value.word (by decide +kernel : wrappingSub 18 3 = 15))))
+  subst stages layout all orig n hi lo
+  exact ⟨vals,dst,method,rows.symm.trans entries,e₅.symm,run⟩
+structure Admission (b : Bool) (d : C α) (r : Local (Item α))
+    (k : BoundRoots b a l cache rs is ns ctx cs) (data : Data)
+    (tops : support.Receipts) : Prop where
+  args : RegistryArgs b d r data
+  roots : (r 1).get 0 = roots (cs.val.map binding.Commitment.root)
+  sets : r 5 = indexSets data.reg
+  sent : r 4 = tableValues tops.deref
+  layout : b = true → d.arg 4 = .variant 1 [layouts data.layouts]
+  rows : b = true → ∃ values, ((d.arg 5).get 0).get 0 = tableValues values
+  aligned : Aligned (tablePlan k) b data.layouts
+  record : RegistryChecks d r
+  conditions : Conditions (tablePlan k) b data.layouts data.reg data.all
+  checked : Valid (support.registered data (tablePlan k) b tops) b
+
+def RowsPresent : (b : Bool) → BoundRoots b a l cache rs is ns ctx cs → Prop
+  | false, _ => True
+  | true, k => ∃ values replies, MainValues k values replies
+
+theorem Header.rows {k : BoundRoots b a l cache rs is ns ctx cs}
+    (h : Header p w x y b k) :
+    RowsPresent b k := by
+  cases b
+  · trivial
+  obtain ⟨vals,d,e,hs,off,total,layout,sz,hd,he,a0,a1,a2,eq,_⟩ := h
+  exact ⟨_,_,vals,d,e,hs,off,total,layout,sz,hd,he,a0,a1,a2,eq,rfl,rfl⟩
+
+theorem Computation.admit_rows (h : Computation b f j p w tape x z)
+    (args : CallArgs b d f r) (passed : Passed b f a j)
+    (params : PackedParameters b (d.arg 0)) (nonempty : 0 < (d.arg 3).len)
+    (tag : (d.arg 4).tag = b.toNat)
+    (calls : RegistryChecks d r) (lift : b = true → LiftChecks d r)
+    (k : BoundRoots b a l cache rs is ns ctx cs)
+    (rows : RowsPresent b k)
+    (blocks : TransformSizes h.weights.reg) :
+    ∃ tops, Admission b d r k h.data tops := by
+  have given := h.registered_args args
+  obtain ⟨count,roots₀,_⟩ := calls.roots.shared args passed k
+  obtain ⟨sets,tops,_,sent,top⟩ := calls.sources given params
+  cases b
+  · have aligned : Aligned (tablePlan k) false h.data.layouts := fun _ => rfl
+    have conditions := calls.conditions given params count rfl nonempty aligned blocks
+    have eq : h.data.cells = tops.deref := RustPack.tableValues_inj (given.cells.symm.trans sent)
+    refine ⟨tops,given,roots₀,sets,sent,by simp,by simp,aligned,calls,conditions,?_⟩
+    have good := support.plain_values conditions top
+    rw [← eq] at good
+    exact good
+  · obtain ⟨layouts,n,size,run⟩ := (lift rfl).admitted given params tag
+    obtain ⟨_,_,raw⟩ := rows
+    have aligned := h.alignment passed raw (size.trans count) run
+    have conditions := calls.conditions given params count rfl nonempty aligned blocks
+    obtain ⟨values,_,_,rows,cells,executed⟩ := (lift rfl).physical given params sent
+    refine ⟨tops,given,roots₀,sets,sent,fun _ => layouts,fun _ => ⟨values,rows⟩,aligned,calls,conditions,?_⟩
+    have good := support.lifted_values conditions top executed
+    rw [← cells] at good
+    exact good
+
+theorem Computation.admission (h : Computation b f j p w tape x z)
+    (args : CallArgs b d f r) (passed : Passed b f a j)
+    (params : PackedParameters b (d.arg 0)) (nonempty : 0 < (d.arg 3).len)
+    (tag : (d.arg 4).tag = b.toNat)
+    (calls : RegistryChecks d r) (lift : b = true → LiftChecks d r)
+    (k : BoundRoots b a l cache rs is ns ctx cs)
+    (opening : ∀ old saved, AcceptedOpening prof w z y h.point.pt b k old saved)
+    (blocks : TransformSizes h.weights.reg) :
+    ∃ tops, Admission b d r k h.data tops := by
+  apply h.admit_rows args passed params nonempty tag calls lift k _ blocks
+  cases b
+  · trivial
+  have ready : MainOpening prof w k h.point.pt z y (fun _ => cache) (fun _ => cache) :=
+    opening (fun _ => cache) (fun _ => cache)
+  obtain ⟨_,_,_,_,_,_,_,_,raw,_⟩ := ready
+  exact ⟨_,_,raw⟩
+
+#print axioms commit_inj
+#print axioms SubmittedRoots.shared
+#print axioms Computation.registered_args
+#print axioms RegistryChecks.conditions
+#print axioms RegistryChecks.sources
+#print axioms LiftChecks.admitted
+#print axioms Computation.alignment
+#print axioms LiftChecks.physical
+#print axioms Computation.admission
+
+#print axioms Header.rows
+#print axioms Computation.admit_rows
+end
+end RustMachine

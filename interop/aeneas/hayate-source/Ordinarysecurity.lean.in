@@ -1,0 +1,186 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+theorem Accepted.live
+    (h : Accepted machine v₀ keys select w key ready finalState)
+    (observed : Valid w ready key finalState) :
+    let s := select (fields ready.setup) key
+    let program := Runtime.program machine.host v₀ select
+    ProjectedRun.LiveReturn α s.wrapper (compile program) v₀ keys w (Runtime.begin key)
+      s.surface s.statement s.proof ready (result w ready key finalState) :=
+  Runtime.verified (h.verify observed)
+
+theorem Accepted.reconstructed
+    (h : Accepted machine v₀ keys select w key ready finalState)
+    (observed : Valid w ready key finalState) :
+    let program := Runtime.program machine.host v₀ select
+    ∃! n, Running.evaluateTo α (compile program) v₀ keys w (Runtime.begin key) n =
+      some (ready,result w ready key finalState) :=
+  (Runtime.executed (h.verify observed)).2.1
+
+variable {B : Type} {m l : Nat} (impl : Machine α) (bundle : InputBundle) (keys₀ : Keys)
+    (choose : Select T) (initial : Work (D m) (X m) B → T)
+    [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (width : 1830 ≤ m) (queries : q ≤ 2^64)
+
+def Failure (calls : Nat) : Event m B := fun world input =>
+  ∃ (r : Ready) (s : Store α),
+    Accepted impl bundle keys₀ choose world (initial input) r s ∧
+    Valid world r (initial input) s ∧
+    measured m calls r (result world r (initial input) s) = true ∧
+    let p := choose (fields r.setup) (initial input)
+    ¬ Typed.Correct (stored (KeyData.tables keys₀)) p.surface p.statement p.proof
+
+include width queries
+
+theorem concrete (calls : Nat) (cap : calls ≤ 2^40) :
+    Bounded adversary q (HayateRustPrices.error q calls)
+      (Failure impl bundle keys₀ choose initial calls) := by
+  apply (Runtime.concrete impl.host bundle keys₀ choose initial
+    adversary q width queries calls cap).mono
+  rintro world input ⟨r,s,ok,seen,paid,bad⟩
+  exact ⟨r,_,ok.verify seen,paid,bad⟩
+/-- Every finite return is covered. The alternatives display exactly
+what must still be proved about local Rust operations and resource
+limits to get an unconditional statement for a particular backend. -/
+theorem arbitrary_return :
+    ∃ bad : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => bad w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q bad) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q bad world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ bad world input →
+      ∀ {r : Ready} {s : Store α},
+        Accepted impl bundle keys₀ choose world (initial input) r s →
+        let obj := choose (fields r.setup) (initial input)
+        let start := origin world r (initial input)
+        let last := result world r (initial input) s
+        (∃ req ∈ s.requests, ¬ req.inProfile) ∨
+        (∃ ret ∈ s.returns, ¬ ret.binding world (identifier r) start) ∨
+        (InRange obj.surface obj.statement ∧ KeyData.Sized keys₀ ∧
+          Typed.Header obj.surface obj.statement obj.proof (identifier r) ∧
+          (Typed.Correct (stored (KeyData.tables keys₀)) obj.surface obj.statement obj.proof ∨
+            2^40 < r.setup.history.length + last.inputs.length ∨
+            ∃ a ∈ last.inputs, m < a.length)) := by
+  obtain ⟨bad,fin,integ,small,good⟩ := Runtime.arbitrary_execution impl.host bundle keys₀
+    choose initial adversary q width queries
+  refine ⟨bad,fin,integ,small,?_⟩
+  intro world input outside r s ok
+  by_cases requests : InProfile s
+  · by_cases returns : Linked world (identifier r) (origin world r (initial input)) s
+    · exact .inr (.inr (good world input outside (ok.verify ⟨requests,returns⟩)))
+    rw [Linked] at returns
+    push Not at returns
+    exact .inr (.inl returns)
+  rw [InProfile] at requests
+  push Not at requests
+  exact .inl requests
+end Native
+
+#print axioms Native.Accepted.live
+#print axioms Native.Accepted.reconstructed
+#print axioms Native.concrete
+#print axioms Native.arbitrary_return
+end
+end RustMachine

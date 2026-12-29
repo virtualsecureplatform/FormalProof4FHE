@@ -1,0 +1,163 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Coefficients
+open HayateCollector (prime)
+open HayateFieldRequest (phase)
+open NativeFieldVector (execute initial completed_length values_valid)
+open Hooks (Log values)
+open Monomial (Response)
+
+variable {n : Usize} {xs : List U128}
+
+/-- These are the raw 128-bit callback results before conversion to the
+    concrete base field. No sampler distribution hypothesis is needed. -/
+def Valid (n : Usize) (xs : List U128) : Prop :=
+  xs.length = n.val ∧ ∀ x ∈ xs, x.val < prime
+
+theorem valid {s t : CT} {a : Slice U8} {r u : stream.Reader}
+    (run : stream.build w s a n = ok (xs,t,r,u)) : Valid n xs := by
+  obtain ⟨v,read,eq,_⟩ := stream.field _ _ _ _ run
+  obtain ⟨k,byState,endAt⟩ := (HayateStreamField.result _ _ _).mp read
+  rw [HayateStreamField.sourced] at byState
+  subst v
+  have count := completed_length _ _ _ _ _ endAt
+  rw [eq,List.length_map] at count
+  refine ⟨count,?_⟩
+  intro x hx
+  have h := values_valid prime k (NativeFieldVector.initial (phase (state s) (data a) n.val) n.val) w
+    (by intro v h;cases h)
+  apply h
+  rw [eq]
+  exact List.mem_map_of_mem hx
+
+def count (n : Usize) := Usize.ofNatCore (n.val / 6) (by
+  have le : n.val / 6 ≤ n.val := Nat.div_le_self _ _
+  scalar_tac)
+
+theorem recover (n t : Usize) (eq : n.val * 6 = t.val) : count t = n := by
+  apply UScalar.eq_of_val_eq
+  change t.val / 6 = _
+  rw [← eq]
+  omega
+
+def engine (rep : Response) (xs : List U128) : hooks.Engine Log :=
+  {Monomial.cached rep (Vec.new U64) (Slice.new U8) with
+    field_values x a _ n := do
+      let vs ← callbacks.prime source n xs
+      ok (vs,x.emit (.field (data a) n.val (xs.map UScalar.val)))
+    field_build x a _ n := do
+      let vs ← callbacks.extension source (count n) xs
+      ok (vs,x.emit (.field (data a) n.val (xs.map UScalar.val)))}
+theorem converted (size : Valid n xs) :
+    ∃ out, callbacks.prime source n xs = ok out ∧ values out = xs.map UScalar.val := by
+  obtain ⟨out,h,e⟩ := prime_run size.1
+  refine ⟨out,h,?_⟩
+  rw [values,e,List.map_map]
+  apply List.map_congr_left
+  intro x hx
+  change (UScalar.cast .U64 x).val = x.val
+  rw [UScalar.cast_val_eq]
+  apply Nat.mod_eq_of_lt
+  exact Nat.lt_trans (size.2 x hx) (by decide +kernel)
+open Hooks (inspect fresh calls extMessages binding copy_label)
+open hooks (classical_extension challenge_extension)
+open Aeneas.Std.core.result.Result (Ok)
+variable (rep : Response)
+
+theorem scalar (d s : Block) (a : Slice U8) (size : Valid 6#usize xs) :
+    inspect (hooks.Transcript.get_challenge (engine rep xs) (fresh d s true) a)
+      (fun (v,t) => (v,calls t)) =
+      ok (form xs,message (typed false) :: extension ++
+        [.field (data a) 6 (xs.map UScalar.val)]) := by
+  rw [extMessages]
+  simp only [inspect,hooks.Transcript.get_challenge,fresh,lift,bind_tc_ok,massert,ite_true,
+    classical_extension,challenge_extension,Hooks.mul 1#usize 6#usize rfl]
+  simp only [engine,Monomial.agrees,Hooks.recorder,bind_tc_ok,
+    show 6#usize ≠ 0#usize from by decide,ite_false,hooks.core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry.branch,recover 1#usize 6#usize rfl,scalar_run size.1]
+  rfl
+
+theorem prime_vector (d s : Block) (a : Slice U8) (size : Valid n xs) :
+    ∃ v, inspect (hooks.Transcript.get_vec_challenge (engine rep xs) (fresh d s false) a n)
+      (fun (v,t) => (v,calls t)) =
+      ok (v,[message (typed true),message (marker false),.field (data a) n.val (xs.map UScalar.val)])
+      ∧ values v = xs.map UScalar.val := by
+  obtain ⟨out,run,e⟩ := converted size
+  refine ⟨out,?_,e⟩
+  simp only [inspect,hooks.Transcript.get_vec_challenge,fresh,lift,bind_tc_ok,massert,ite_true,
+    hooks.classical_prime,hooks.challenge_prime]
+  simp only [engine,bind_tc_ok,run]
+  rfl
+theorem start_child (d s : Block) (a ctx : Slice U8) :
+    inspect (hooks.Transcript.fork_classical_extension (engine rep []) (fresh d s false) a ctx)
+      (fun (v,t) => (calls t,match v with
+        | .Ok u => some (u.classical_parent,calls u,u.classical.map Prod.snd)
+        | .Err _ => none)) =
+    ok ([.fork (data a) (data ctx),.snapshot true],
+      some (some (binding d s a),extension ++ [.field HayateFlow.identity 0 []],some true)) := by
+  rw [extMessages]
+  simp only [inspect,hooks.Transcript.fork_classical_extension,fresh,copy_label,
+    challenge_extension,Hooks.mul 0#usize 0#usize rfl,lift,bind_tc_ok]
+  simp only [engine,Monomial.agrees,Hooks.recorder,bind_tc_ok,
+    show 6#usize ≠ 0#usize from by decide,ite_false,hooks.core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry.branch,recover 0#usize 0#usize rfl,empty]
+  rfl
+end Coefficients
+
+#print axioms Coefficients.valid
+#print axioms Coefficients.recover
+#print axioms Coefficients.converted
+#print axioms Coefficients.scalar
+#print axioms Coefficients.prime_vector
+#print axioms Coefficients.start_child
+end
+end RustMachine

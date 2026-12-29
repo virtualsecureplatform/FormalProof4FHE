@@ -252,14 +252,14 @@ theorem byte_lifetime_of_min_request_length {A : Type} (program : Program A)
       (law[|{other | trace position other = trace position world}]) (sliced position) ≤ charge (trace position world) := by
     by_cases long : minBytes ≤ bytes (trace position world)
     · rw [show charge (trace position world) = score ctx limit (trace position world) from ite_eq_left long]
-      exact (measure_mono (fun _ member => member.2)).trans
+      refine le_trans (measure_mono ?_)
         (NativeFinalNoNearbyColumns.conditional_score program dummy ctx primitive limit size quota position world)
+      exact fun _ member => member.2
     · rw [show charge (trace position world) = 0 from ite_eq_right long]
       have empty : (law[|{other | trace position other = trace position world}]) (sliced position) =
           (law[|{other | trace position other = trace position world}]) ∅ := by
         apply NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay position program) world
         intro other same
-        change (minBytes ≤ bytes (trace position other) ∧ tested position other) ↔ False
         refine ⟨?_, False.elim⟩
         intro passed
         apply long
@@ -957,8 +957,9 @@ theorem verifier_pair_probability {A B : Type} (program : Program A) (next : A �
     rw [charge_eq]
     by_cases member : first ∈ positions world
     · rw [ite_eq_left member]
-      exact (measure_mono (fun _ present => present.2)).trans
+      refine le_trans (measure_mono ?_)
         (verifier_ordered_pair_budget program next dummy ctx primitive size quota first left right cap total bounded world)
+      exact fun _ present => present.2
     · simp only [member, ite_false]
       rw [NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay first combined) world
         (fun other => first ∈ positions other ∧ tested first other) (fun _ => False)]
@@ -1743,8 +1744,9 @@ theorem short_marked_later_draw_bytes {A : Type} (program : Program A)
       (law[|{other | trace later other = trace later world}]) (sliced later) ≤ charge (trace later world) := by
     by_cases chosen : eligible (trace later world)
     · rw [show charge (trace later world) = rate limit from ite_eq_left chosen]
-      refine (measure_mono (fun _ member => member.2)).trans
+      refine le_trans (measure_mono ?_)
         ((NativeFinalNoNearbyColumns.conditional_score program dummy ctx primitive limit size quota later world).trans ?_)
+      · exact fun _ member => member.2
       change score ctx limit (trace later world) ≤ rate limit
       cases selected : SingleOpeningProfileColumnExposure.select ctx OracleProgramMachine.step (trace later world) <;>
         simp only [score, selected, Option.elim_none, Option.elim_some, zero_le, le_rfl]
@@ -1753,7 +1755,6 @@ theorem short_marked_later_draw_bytes {A : Type} (program : Program A)
           (law[|{other | trace later other = trace later world}]) ∅ := by
         apply NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay later program) world
         intro other same
-        change (eligible (trace later other) ∧ tested later other) ↔ False
         refine ⟨?_, False.elim⟩
         intro passed
         apply chosen
@@ -2008,8 +2009,9 @@ theorem attacker_verifier_pair_bytes {A B : Type} (program : Program A) (next : 
     · cases chosen : SingleOpeningProfileColumnExposure.select ctx OracleProgramMachine.step (trace first world) with
       | some view =>
         simp only [active, ite_true, Option.elim_some]
-        exact (measure_mono (fun _ member => member.2)).trans
+        refine le_trans (measure_mono ?_)
           (verifier_ordered_pair_budget program next dummy ctx primitive size quota first left right cap total bounded world)
+        exact fun _ member => member.2
       | none =>
         simp only [active, ite_true, Option.elim_none]
         rw [NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay first combined) world

@@ -1,0 +1,302 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustGkr (At backend requests multiplicities linearName prior)
+open HayateLookupRead (Manifest linearBytes)
+open HayateLookupRequests (Spec)
+open WhirMultiProof (Raw)
+open HayateRustFrames (values)
+open NativeTranscript (Transcript)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+
+variable {j d l offset slot : Nat} {rs : Slice (tuples.Request Raw)}
+    {batch linear : Bool} {par helper : V α} {ctx : Contexts α}
+    {spec : Fin (j+1) → Spec d} {roots : Fin d → Digest} {app : Slice U8} {init : S}
+    {t : List (HayateRustFlow.Event (C α))} {fit : j+1 < 2^64}
+
+theorem map_chain {X : Type} {A B : Nat → X → X → Prop} {u v : X} {ps : Plan}
+    (h : Chain A ps u v) (f : ∀ i x y, A i x y → B i x y) : Chain B ps u v := by
+  induction h with
+  | nil => exact .nil
+  | cons loop mem call _ ih =>
+    refine .cons ?_ mem (f _ _ _ call) ih
+    clear call ih mem
+    induction loop with
+    | nil => exact .nil
+    | cons mem call _ ih => exact .cons mem (f _ _ _ call) ih
+
+theorem prior_call (call : At model (registryFx ctx codec id p w) batch a r t 1 x y) :
+    Quiet p w x y ∧ r 1 = a.arg 3 := by
+  obtain ⟨c,src,result,run⟩ := HayateRustGkr.canonical_call call
+  have h := leaf run
+  obtain ⟨rs,vs,eq,ok',out⟩ := h.2 rfl
+  have same := tuples.unchanged ok'
+  refine ⟨quiet h.1.1.1 (fun ts q => (show _ ∧ _ ∧ ts = [] from q).2.2),?_⟩
+  have eqv : (vs : Slice (tuples.Request Raw)) = rs := Subtype.ext same
+  rw [result,out,← src,eq,eqv]
+
+def linearPart (linear : Bool) : SentMessages :=
+  if linear then [(utf8 linearName,linearBytes)] else []
+
+def virtualClaims (linear : Bool) : V α :=
+  if linear then linearList HayateLookupRequests.main else .fields []
+
+theorem introductions (h : Chain (At model (registryFx ctx (lookupWire codec) id p w)
+      batch a r t) (prior linear) x y)
+    (flags : a.arg 4 = virtualClaims linear) :
+    r 1 = a.arg 3 ∧ ∃ u, SentList p w x u (linearPart linear) ∧
+      At model (registryFx ctx (lookupWire codec) id p w) batch a r t 2 u y := by
+  cases linear
+  · obtain ⟨u,first,rest⟩ := h.next
+    obtain ⟨_,second,last⟩ := rest.next
+    obtain ⟨silent,ret⟩ := prior_call first
+    rw [last.done] at second
+    exact ⟨ret,u,silent.sent,second⟩
+  · obtain ⟨u,first,rest⟩ := h.next
+    obtain ⟨z,second,rest⟩ := rest.next
+    obtain ⟨_,third,last⟩ := rest.next
+    rw [last.done] at third
+    obtain ⟨silent,ret⟩ := prior_call first
+    obtain ⟨c,hn,hv,run⟩ := HayateRustGkr.linear_call second
+    have posted := printed_linear (codec := codec) (id := id) (p := p) (w := w)
+      (x := u) (y := z) ⟨c,hn,hv.trans flags,(leaf run).1.1⟩
+    exact ⟨ret,z,silent.sent.join posted.sent,third⟩
+structure Incoming (s : Transcript) (linear : Bool) (slot offset : Nat) : Prop where
+  request : (values requests s).length = slot
+  linearPost : values linearName s = if linear then [] else [linearBytes]
+  bindings : (values backend s).length = offset
+  counters : (values multiplicities s).length = slot
+
+theorem Incoming.ready (h : Incoming x.live.view.current linear slot offset)
+    (sent : SentList p w x y (linearPart linear))
+    (start : Start w app id init first) (before : Steps p w first x) :
+    RegistryCursor y.live.view.current slot offset := by
+  have update := sent.read start before
+  refine ⟨?_,?_,?_,?_⟩
+  · rw [update]
+    cases linear <;> rw [List.length_append,h.request] <;> rfl
+  · rw [update,h.linearPost]
+    cases linear <;> rfl
+  · rw [update]
+    cases linear <;> rw [List.length_append,h.bindings] <;> rfl
+  · rw [update]
+    cases linear <;> rw [List.length_append,h.counters] <;> rfl
+
+structure Registration (p : S → Op S) (w : World) (x y : State S) (linear : Bool)
+    (spec : Fin (j+1) → Spec d) (fit : j+1 < 2^64) (l : Nat) (m : Manifest d) : Prop where
+  messages : SentList p w x y (linearPart linear ++ registryFrames spec fit l m)
+  prepared : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S} {slot offset : Nat},
+    Start w app id init first → Steps p w first x →
+    Incoming x.live.view.current linear slot offset → l < 2^64 →
+    BeforeLookup y.live.view.current spec fit l slot offset
+
+theorem registration (chain : Chain (At (source cfg bundle w globals)
+      (registryFx ctx (lookupWire codec) id p w) batch a r t) (prior linear) x y)
+    (flags : a.arg 4 = virtualClaims linear) (tasks : a.arg 3 = jobRequests rs)
+    (cs : a.arg 2 = catalog par roots) (geometry : LookupGeometry batch par (n+1))
+    (scheme : Uniform rs spec l) (fit : j+1 < 2^64) (small : d < 2^64) :
+    r 1 = jobRequests rs ∧ Widths r (j+1) (n+1) ∧ Registration p w x y linear spec fit l
+      (manifest (ctx batch) par (a.arg 1) roots) := by
+  obtain ⟨first',u,head,call⟩ := introductions chain flags
+  obtain ⟨c,helper',src,args,out,run⟩ := HayateRustGkr.preflight_call call
+  have q := first'.trans tasks
+  obtain ⟨table,published⟩ := (register run (args.trans q) scheme.once).published
+      geometry (src.trans cs) scheme fit small
+  rw [helper'] at published
+  refine ⟨q,?_,head.join published,?_⟩
+  · constructor <;> rw [out,table] <;> rfl
+  · intro _ _ _ _ _ _ start before h len
+    exact configured_parent published start (before.trans head.bill.progress)
+      (h.ready head start before) len
+open HayateRustPairs (Safe)
+open HayateCallList (Logged effective)
+open WhirMultiProof (Collision)
+open HayateLookupRequests (plan Sources)
+open HayateMultiplicity (fill)
+open HayateGkr (Data)
+
+variable {I : Type} {limit : Nat} {cache : Cache} {sources : Sources d I}
+
+structure Algorithm (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (x z : State S) (a : C α) (r : Local (Item α)) (rs : Slice (tuples.Request Raw))
+    (linear : Bool) (spec : Fin (j+1) → Spec d) (fit : j+1 < 2^64) (l : Nat)
+    (m : Manifest d) (n : Nat) where
+  posted : State S
+  split : State S
+  launched : State S
+  counters' : Slice (Vec U32)
+  top : Slice tuples.Pair
+  layers : Slice (transitions.LayerProof Sextic)
+  coins : Vec tuples.Ticket
+  pt : Vec Sextic
+  cur : Vec Sextic
+  widths : Widths r (j+1) (n+1)
+  registered : Registration p w x posted linear spec fit l m
+  silent : Quiet p w posted split
+  forked : MultFork (lookupWire codec) id p w (counters counters') split launched
+  values : MultValues a r rs counters' top layers coins pt cur
+  arithmetic : MultArithmetic p w launched z r rs counters' top layers coins pt cur
+
+theorem algorithm (chain : Chain (At (source cfg bundle w globals)
+      (registryFx ctx (lookupWire codec) id p w) batch a r t) (prior linear) x y)
+    (main : Chain (At (source cfg bundle w globals)
+      (registryFx ctx (lookupWire codec) id p w) batch a r t) HayateRustGkr.phase y z)
+    (shape : HayateRustGkr.Shape a r)
+    (flags : a.arg 4 = virtualClaims linear) (tasks : a.arg 3 = jobRequests rs)
+    (cs : a.arg 2 = catalog par roots) (geometry : LookupGeometry batch par (n+1))
+    (scheme : Uniform rs spec l) (fit : j+1 < 2^64) (small : d < 2^64) :
+    Nonempty (Algorithm codec id p w x z a r rs linear spec fit l
+      (manifest (ctx batch) par (a.arg 1) roots) n) := by
+  obtain ⟨q,widths,init⟩ := registration chain flags tasks cs geometry scheme fit small
+  have work : Chain (At (source cfg bundle w globals)
+      (productFx (lookupWire codec) id p w) batch a r t) HayateRustGkr.phase y z := by
+    refine map_chain main ?_
+    rintro _ _ _ ⟨c,mem,args,run⟩
+    exact ⟨c,mem,args,without_registry run⟩
+  obtain ⟨u,v,c,req,ms,top,ls,coins,pt,cur,quiet',actual,child,inputs,ok'⟩ :=
+    arithmetic_sequence work shape
+  cases requests_inj (q.symm.trans inputs.questions)
+  have fork := mult_start child
+  rw [actual,inputs.counts] at fork
+  exact ⟨⟨y,u,v,ms,top,ls,coins,pt,cur,widths,init,quiet',fork,inputs,ok'⟩⟩
+
+theorem Billed.no_draws (h : Billed p w x y [])
+    (start : Start w app id init first) (before : Steps p w first x) :
+    effective y.inputs = effective x.inputs := by
+  obtain ⟨xs,eq,all⟩ := h.measure start before
+  cases all
+  exact eq.trans (List.append_nil _)
+
+variable {m : Manifest d} {h : Algorithm codec id p w x z a r rs linear spec fit l m n}
+
+theorem Algorithm.lead (h : Algorithm codec id p w x z a r rs linear spec fit l m n) :
+    Billed p w x h.launched [] :=
+  h.registered.messages.bill.finish (h.silent.bill.finish h.forked.bill)
+
+theorem Algorithm.progress (h : Algorithm codec id p w x z a r rs linear spec fit l m n) :
+    Steps p w h.launched z := by
+  obtain ⟨_,_,_,_,_,_,_,u,v,_⟩ := h.arithmetic.success
+  exact u.1.trans v.1
+structure Played (h : Algorithm codec id p w x z a r rs linear spec fit l m n)
+    (sources : Sources d I) where
+  counts : HayateMultiplicity.Counts (j+1)
+  registered : RegisteredJobs rs h.counters' spec l (n+1) fit sources counts
+  packet : Data I j n
+  tasks : packet.tasks = fill (plan spec sources fit) (n+1) counts registered.valid
+  computed : Calculated p w h.launched z packet h.coins h.top h.pt h.cur fit
+
+theorem Algorithm.play (h : Algorithm codec id p w x z a r rs linear spec fit l m n)
+    (shape : HayateRustGkr.Shape a r) (normal : Ordinary spec) (scheme : Uniform rs spec l)
+    (small : j+1 ≤ 18) (bound : n+1 ≤ 31) (sources : Sources d I)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w z last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (HayateDrawPlan.lookup (j+1) n).length ≤ limit) :
+    Nonempty (Played h sources) := by
+  obtain ⟨cs,auth,packet,tasks,⟨work⟩⟩ :=
+    MultArithmetic.accepted h.values shape h.widths normal scheme small bound fit sources
+      h.arithmetic start (before.trans h.lead.progress) after safe
+      (by rw [h.lead.no_draws start before]; exact early)
+  exact ⟨⟨cs,auth,packet,tasks,work⟩⟩
+
+theorem Played.bill (proof : Played h sources) :
+    Billed p w x z (HayateDrawPlan.lookup (j+1) n) :=
+  h.lead.join proof.computed.paid.cost
+
+theorem Played.read (proof : Played h sources)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (head : Incoming x.live.view.current linear slot offset) (small : l < 2^64)
+    (free : ¬ Collision cache) (log : Logged w cache z.inputs) :
+    ∃ root ds, effective z.inputs = effective x.inputs ++ ds ∧
+      LookupParent root spec fit l slot offset proof.counts ∧
+      GkrTape p w cache root h.launched z proof.packet h.coins h.top h.pt h.cur fit ds := by
+  have registered := h.registered.prepared start before head small
+  have ready : BeforeLookup h.split.live.view.current spec fit l slot offset := by
+    rw [h.silent.cursor]
+    exact registered
+  obtain ⟨root,ds,seen,tape⟩ := h.forked.parsed ready proof.registered proof.computed start
+    (before.trans (h.registered.messages.bill.progress.trans h.silent.progress))
+    free (h.progress.prefix_log log)
+  exact ⟨root,ds,by rw [tape.payment,h.lead.no_draws start before],seen,tape⟩
+
+open HayateBundles (Tuple)
+
+theorem Played.decoded {k : Nat} {sources : Sources d (Tuple k)} (proof : Played h sources)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (head : Incoming x.live.view.current linear slot offset) (small : l < 2^64)
+    (free : ¬ Collision cache) (log : Logged w cache z.inputs) :
+    ∃ ds, effective z.inputs = effective x.inputs ++ ds ∧
+      (∀ i addr, ds[i]? = some addr → ∃ page, (HayateHistory.read addr).read cache = some page ∧
+        HayateReadPhases.mid n slot page
+          (HayateLookupRead.readPlan spec sources fit l slot offset page i) i =
+            some (HayateBranches.announced proof.packet i)) ∧
+      ∀ (pool : HayateCubic.Pool (Tuple k)) (rest : List HayateProfiles.Tape),
+        let out := (proof.packet.play pool).run (ds.map (HayateRustAccess.page w) ++ rest)
+        out.tree.ok ∧ transitions.At out.tree.point out.tree.values h.pt h.cur ∧
+        ∀ i, BothProducts h.top h.coins (proof.packet.tasks i) i.val (out.coins i) := by
+  obtain ⟨root,ds,used,parent,tape⟩ := proof.read start before head small free log
+  exact ⟨ds,used,fun _ _ loc => tape.decoded proof.registered proof.tasks parent loc,tape.checked⟩
+
+#print axioms map_chain
+#print axioms prior_call
+#print axioms introductions
+#print axioms Incoming.ready
+#print axioms registration
+#print axioms algorithm
+#print axioms Billed.no_draws
+#print axioms Algorithm.lead
+#print axioms Algorithm.progress
+#print axioms Algorithm.play
+#print axioms Played.bill
+#print axioms Played.read
+#print axioms Played.decoded
+end
+end RustMachine

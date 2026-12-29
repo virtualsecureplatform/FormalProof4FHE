@@ -278,7 +278,7 @@ theorem runs_deterministic (code : Code) (frame : Frame) (left right : Flow)
     cases first <;> cases second <;> (try simp_all [Flow.terminal]) <;>
       aesop (add safe forward [bodyIH])
   | native body next nextIH =>
-    cases first <;> cases second <;> (try simp_all [Flow.terminal]) <;> aesop
+    cases first <;> cases second <;> simp_all [Flow.terminal] <;> aesop
   | call name classification types count target args callee unwind next calleeIH unwindIH nextIH =>
     cases first <;> cases second
     case callNext.callNext callerA enteredA changedA returnedA resumedA calledA preparedA laterA callerB enteredB changedB returnedB resumedB calledB preparedB laterB =>
@@ -463,7 +463,7 @@ theorem runs_deterministic (code : Code) (frame : Frame) (left right : Flow)
       rfl
     all_goals simp_all only [reduceCtorEq]
   | loop classification function =>
-    cases first <;> cases second <;> (try simp_all)
+    cases first <;> cases second <;> simp_all
     aesop (add safe forward [NativeByteLoopLLBC.executes_deterministic])
 
 theorem invokes_deterministic (function : Definition) (world : State) (args : List Input) (left right : Flow)

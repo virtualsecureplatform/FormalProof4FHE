@@ -1,0 +1,1023 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+
+theorem label_octets (s : String) : HayateRustOrdinary.label s = octets (α := α) (utf8 s) := by
+  simp only [HayateRustOrdinary.label,octets,utf8,List.map_map,Function.comp_def]
+
+theorem peaceful {xs : List Input} {u v : Cursor} (h : Trace w u [] v xs) :
+    v = u ∧ xs = [] := by cases h; exact ⟨rfl,rfl⟩
+
+structure Quiet (p : S → Op S) (w : World) (x y : State S) : Prop where
+  progress : Steps p w x y
+  cursor : y.live.view = x.live.view
+  reads : y.inputs = x.inputs
+
+theorem quiet {c : C α} (lf : Leaf codec id p w name c x y)
+    (rule : ∀ ts, TranscriptCall codec id name c ts → ts = []) :
+    Quiet p w x y := by
+  obtain ⟨step,ts,eq,pass⟩ := lf
+  rw [rule ts pass] at eq
+  obtain ⟨xs,trace,h⟩ := step.traced eq
+  obtain ⟨e,rfl⟩ := peaceful trace
+  exact ⟨step,e,by simpa only [List.append_nil] using h⟩
+
+theorem returned (h : HayateRustOrdinary.Returned (fx codec id p w) x y) :
+    Quiet p w x y := by
+  obtain ⟨_,lf⟩ := h
+  exact quiet lf.1 (fun _ trail => trail)
+
+theorem ranked_quiet {u : V α}
+    (h : Ranked model (fx codec id p w) u v x y) :
+    Quiet p w x y ∧ ∃ c, c.arg 0 = u ∧ c.out = v ∧ RankImpl c := by
+  obtain ⟨c,arg,ret,call⟩ := h
+  have lf := (HayateRustOrdinary.leaf call).1
+  have ok (ts) (h : TranscriptCall codec id sorter c ts) : RankImpl c ∧ ts = [] := h
+  refine ⟨quiet lf (fun _ h => (ok _ h).2),c,arg,ret,?_⟩
+  obtain ⟨_,ts,_,pass⟩ := lf
+  exact (ok ts pass).1
+
+theorem post_trace {x y : Cursor} {xs : List Input}
+    (h : Trace w x [.append addr out] y xs) :
+    y = HayateFlow.message x addr out ∧ xs = [] ∧
+    addr.length < TranscriptFrame.lengthLimit ∧ out.length < TranscriptFrame.lengthLimit := by
+  cases h.only with | append _ _ fit len => exact ⟨rfl,rfl,fit,len⟩
+
+structure Posted (p : S → Op S) (w : World) (x y : State S) (label msg : Input) : Prop where
+  progress : Steps p w x y
+  cursor : y.live.view = HayateFlow.message x.live.view label msg
+  inputs : y.inputs = x.inputs
+  size : label.length < TranscriptFrame.lengthLimit
+  bound : msg.length < TranscriptFrame.lengthLimit
+
+theorem posted (h : Post (fx codec id p w) name v x y) :
+    ∃ msg, codec (utf8 name) v msg ∧ Posted p w x y (utf8 name) msg := by
+  obtain ⟨d,ha,hv,lf⟩ := h
+  rw [label_octets] at ha
+  obtain ⟨step,ts,eq,call⟩ := lf.1
+  change ∃ a v, d.arg 1 = octets a ∧ codec a (d.arg 2) v ∧ ts = [.append a v] at call
+  obtain ⟨a,msg,arg,ok,rfl⟩ := call
+  cases octets_injective (ha.symm.trans arg)
+  rw [hv] at ok
+  obtain ⟨xs,trace,reads⟩ := step.traced eq
+  obtain ⟨cursor,rfl,size,bound⟩ := post_trace trace
+  exact ⟨msg,ok,step,cursor,by simpa only [List.append_nil] using reads,size,bound⟩
+
+theorem Quiet.trans (h : Quiet p w x z) (g : Quiet p w z y) : Quiet p w x y :=
+  ⟨h.progress.trans g.progress,g.cursor.trans h.cursor,g.reads.trans h.reads⟩
+structure Same (p : S → Op S) (w : World) (x y : State S) : Prop where
+  progress : Steps p w x y
+  unchanged : y.live.view = x.live.view
+
+theorem Same.refl (x : State S) : Same p w x x := ⟨.refl,rfl⟩
+
+theorem Same.trans (h : Same p w x y) (g : Same p w y z) : Same p w x z :=
+  ⟨h.progress.trans g.progress,g.unchanged.trans h.unchanged⟩
+
+theorem hash_leaf (allowed : hashing (.foreign name) = true)
+    (h : Leaf codec id p w name c x y) : Same p w x y := by
+  obtain ⟨step,ts,eq,pass⟩ := h
+  refine ⟨step,?_⟩
+  obtain ⟨xs,trace,_⟩ := step.traced eq
+  have ok : DigestCall name c ts := by
+    simp [hashing,digestLeaves] at allowed
+    rcases allowed with rfl|rfl|rfl|rfl|rfl|rfl
+    · exact ⟨by decide,by decide,pass⟩
+    · exact ⟨by decide,by decide,pass⟩
+    all_goals exact pass
+  unfold DigestCall at ok
+  split_ifs at ok with a b z
+  · rw [ok.2] at trace; exact (peaceful trace).1
+  · obtain ⟨_,_,_,_,rfl⟩ := ok; exact (peaceful trace).1
+  · obtain ⟨_,_,_,_,rfl⟩ := ok; exact trace.hash.1
+  · rw [ok.2.2] at trace; exact (peaceful trace).1
+
+theorem hash_only {fn : Target} (allowed : hashing fn = true)
+    (run : Run library model (fx codec id p w) fn c x y) : Same p w x y :=
+  run.restricted (fx := fx codec id p w) hashClosed Same.refl Same.trans
+    (fun scope _ leaf => hash_leaf scope leaf.1) allowed
+
+def sexticInput (x : State S) (a : Input) :=
+  HayateFieldRequest.address (prepare x.live.view.current .extension) a 6
+
+structure SexticRead (p : S → Op S) (w : World) (x y : State S)
+    (a : Input) (v : V α) (r : NativeFieldVector.State) : Prop where
+  progress : Steps p w x y
+  read : HayateStreamField.read w (prepare x.live.view.current .extension) a 6 = some r
+  answer : v = RustRounds.scalar (HayateRustChannel.reply r.values)
+  cursor : y.live.view = drawn x.live.view (NativeTranscript.finishField w r.phase).run.1 1
+  inputs : y.inputs = x.inputs ++ [sexticInput x a,HayateFlow.receipt r]
+  fit : a.length < TranscriptFrame.lengthLimit
+  ordinary : a ≠ HayateFlow.identity
+
+theorem directRead {d : C α}
+    (lf : Leaf codec id p w HayateRustOpening.challenge d x y)
+    (arg : d.arg 1 = octets addr) :
+    ∃ r, SexticRead p w x y addr d.out r := by
+  obtain ⟨step,ts,eq,call⟩ := lf
+  change ∃ a xs, d.arg 1 = octets a ∧ d.out = RustRounds.scalar (HayateRustChannel.reply xs) ∧
+      ts = message (typed false) :: extension ++ [.field a 6 xs] at call
+  obtain ⟨a,rs,label,out,rfl⟩ := call
+  cases octets_injective (arg.symm.trans label)
+  obtain ⟨_,run,recorder⟩ := step.traced eq
+  simp only [extension,message,List.cons_append,List.nil_append] at run
+  obtain ⟨_,_,_,h1,t1,rfl⟩ := run.first
+  cases h1
+  obtain ⟨_,_,_,h2,t2,rfl⟩ := t1.first
+  cases h2
+  obtain ⟨_,_,_,h3,t3,rfl⟩ := t2.first
+  cases h3
+  obtain ⟨r,read,rfl,cursor,rfl,size,ordinary⟩ := t3.scalar
+  exact ⟨r,step,read,out,cursor,recorder,size,ordinary⟩
+
+theorem flipped (h : Coin (fx codec id p w) (HayateRustOrdinary.label name) v x y) :
+    ∃ r, SexticRead p w x y (utf8 name) v r := by
+  obtain ⟨t,d,arg,rfl,lf,ret⟩ := h
+  have post := returned ret
+  rw [label_octets] at arg
+  obtain ⟨r,a,read,out,cursor,recorder,size,ordinary⟩ := directRead lf.1 arg
+  exact ⟨r,a.trans post.progress,read,out,post.cursor.trans cursor,post.reads.trans recorder,size,ordinary⟩
+
+theorem fetched (h : Fetch (fx codec id p w) c x y)
+    (label : c.arg 1 = octets addr) (count : (c.arg 2).len = n) (ret : c.out = octets out) :
+    let reply := (challengeBytes w x.live.view.current addr n).run.1
+    out = reply.1 ∧ y.live.view = drawn x.live.view reply.2 1 ∧
+      y.inputs = x.inputs ++ [requestInput x.live.view.current addr n] ∧
+      n < TranscriptFrame.lengthLimit := by
+  obtain ⟨t,lf,endCall⟩ := h
+  have post := returned endCall
+  obtain ⟨step,ts,eq,call⟩ := lf.1
+  change ∃ a n v, c.arg 1 = octets a ∧ (c.arg 2).len = n ∧ c.out = octets v ∧
+    ts = [.bytes a n v] at call
+  obtain ⟨b,k,v,hb,hk,hv,rfl⟩ := call
+  cases octets_injective (label.symm.trans hb)
+  cases count.symm.trans hk
+  cases octets_injective (ret.symm.trans hv)
+  obtain ⟨_,run,record⟩ := step.traced eq
+  obtain ⟨value,cursor,rfl,len⟩ := byte_trace run
+  exact ⟨value,post.cursor.trans cursor,post.reads.trans record,len⟩
+
+theorem progress {target : Target}
+    (run : Run library model (fx codec id p w) target c x y) : Steps p w x y :=
+  run.fold (fx := fx codec id p w) (fun _ => .refl) Steps.trans (fun _ leaf => leaf.1.1)
+
+theorem sampled {u : HayateRustQueries.Input (Item α)}
+    (h : Sample model (fx codec id p w) u v x y) :
+    ∃ c domain count, HayateRustQueries.Request u c ∧ c.out = v ∧ Steps p w x y ∧
+      Draws p w x y c x y domain count := by
+  obtain ⟨c,request,hv,run⟩ := h
+  obtain ⟨d,_,fetch,es,region,single⟩ := HayateRustOrdinary.sample run
+  obtain ⟨T,fb,u,v,domain,count,q,hdom,hcount,ret,pass,record⟩ := region.2.2.1.samples rfl
+  obtain ⟨a,dst,out,call,label,len,result⟩ := positions.source pass
+  obtain ⟨d',⟨e,he,name,child⟩,ha,hn,ho⟩ := record a dst out call
+  have same := child.symm.trans (single _ he name)
+  cases same
+  rw [label] at ha
+  obtain ⟨read,post,keys,bound⟩ := fetched fetch ha (hn.trans len) ho
+  have size : out.val.length = count.val * 8 := by
+    rw [← List.length_map (f := fun b : U8 => b.bv.toFin)]
+    change (data out).length = _
+    rw [read]
+    exact List.length_ofFn
+  refine ⟨c,domain.val,count.val,request,hv,progress run,.refl,.refl,hdom,hcount,?_,post,keys,bound⟩
+  rw [ret,result size,read]
+
+/-- The unmodified callback body from the monomorphized entry.
+The round index is one-based and the list slice is passed unchanged. -/
+inductive InOrder (model : M α) (effect : Effects (Item α) (State S)) (b : Bool)
+    (all : List (V α)) (ks : List Nat) (bee : Nat) (params ctx : V α) :
+    Nat → List (V α) → State S → State S → V α → V α → Prop where
+  | done {i : Nat} {acc : V α} {x y : State S} (ret : HayateRustOrdinary.Returned effect x y) :
+      InOrder model effect b all ks bee params ctx i [] x y acc acc
+  | step {i k : Nat} {x z y : State S} {c : C α} {msg acc final : V α} {tail : List (V α)}
+      (factor : ks[i+1]? = some k)
+      (args : c.arg 1 = .fields [.word (i+1),msg,.word k,.word bee,.fields all,params,ctx,acc])
+      (exec : Run library model effect (.body (stepId b)) c x z)
+      (next : InOrder model effect b all ks bee params ctx (i+1) tail z y c.out final) :
+      InOrder model effect b all ks bee params ctx i (msg :: tail) x y acc final
+
+open HayateRustFlow (Follows)
+
+def visitIndex (b : Bool) :=
+  match HayateRustOrdinary.visitor b with
+  | .body i => i
+  | .foreign _ => 0
+
+theorem visit_id : HayateRustOrdinary.visitor b = .body (visitIndex b) := by cases b <;> rfl
+
+theorem visit_plan : (library (visitIndex b)).plan = [⟨[1],[2]⟩] := by cases b <;> rfl
+
+theorem visits {es cur rest : Lines α (State S)}
+    {ps : Slice (V α)} {ks : Slice Usize} {bee : Usize}
+    {params ctx acc result : V α} {xs : List (V α)}
+    (h : visit.Visits (playback (library (visitIndex b)) b es) ps ks bee params ctx i cur acc xs rest result)
+    (empty : ∀ e ∈ rest, e.letter ≠ 1)
+    (flow : Follows [⟨[1],[2]⟩] cur) (span : Across x cur y)
+    (sub : ∀ e ∈ cur, e.passed = true →
+      Run library model (fx codec id p w) ((library (visitIndex b)).sites e.letter).target
+        e.data.call e.data.start e.data.stop) :
+    InOrder model (fx codec id p w) b ps.val (ks.val.map UScalar.val) bee.val params ctx i xs x y acc result := by
+  induction h generalizing x with
+  | nil =>
+    cases flow with
+    | repeatCall _ atOne _ => exact False.elim (empty _ List.mem_cons_self (List.mem_singleton.mp atOne))
+    | advance e atTwo tail =>
+      cases tail
+      cases span with | cons _ _ _ tl =>
+        cases tl
+        have endCall := sub _ List.mem_cons_self rfl
+        rw [List.mem_singleton.mp atTwo] at endCall
+        apply InOrder.done
+        cases b <;> exact ⟨_,HayateRustOrdinary.leaf endCall⟩
+  | @cons i u t msg xs final a d g r k hr hk call _ ih =>
+    obtain ⟨e,_,eq,one,passed,dest,input,out⟩ := invoked call
+    subst u d
+    have head := sub _ List.mem_cons_self passed
+    rw [dest] at head
+    have tail : Follows [⟨[1],[2]⟩] t := by
+      cases flow with
+      | repeatCall _ _ tail => exact tail
+      | advance _ two _ =>
+        have := List.mem_singleton.mp two
+        simp [this] at one
+    cases span with | cons _ _ _ later =>
+      refine .step (k := k.val) ?_ ?_ head (ih empty tail later
+        (fun d hd => sub d (List.mem_cons_of_mem _ hd)))
+      · rw [← hr,List.getElem?_map,hk]; rfl
+      · rw [input,← hr]; rfl
+
+def Traversal (model : M α) (effect : Effects (Item α) (State S)) (b : Bool)
+    (c : C α) (x y : State S) :=
+  ∃ ps ks bee, c.arg 0 = .fields ps ∧ c.arg 1 = words ks ∧ c.arg 2 = .word bee ∧
+    ks.length = ps.length + 1 ∧ InOrder model effect b ps ks bee (c.arg 3) (c.arg 4) 0 ps x y (c.arg 6) c.out
+
+theorem traversal (run : Run library model (fx codec id p w) (HayateRustOrdinary.visitor b) c x y) :
+    Traversal model (fx codec id p w) b c x y := by
+  rw [visit_id] at run
+  cases run with
+  | @frame _ _ _ _ r es _ region ctrl seq args sub =>
+    have name : (library (visitIndex b)).name = HayateRustRounds.visit b :=
+      by cases b <;> rfl
+    obtain ⟨ps,ks,bee,rest,hp,hk,hb,iter,endCond⟩ := region.2.2.2.1 b name
+    obtain ⟨len,each⟩ := visit.all_rounds iter
+    have flow := (library (visitIndex b)).certified (HayateRustOrdinary.full ctrl)
+    rw [visit_plan] at flow
+    refine ⟨ps.val,ks.val.map UScalar.val,bee.val,hp,?_,hb,by rw [List.length_map,len],?_⟩
+    · rw [hk,words,List.map_map]; rfl
+    exact visits each endCond flow seq sub
+
+theorem Located.body {i : Nat}
+    (loc : Located codec id p w first last (library i).name c) :
+    ∃ x y cfg bundle globals, Steps p w first x ∧ Steps p w x y ∧ Steps p w y last ∧
+      Run library (source cfg bundle w globals) (fx codec id p w) (.body i) c x y := by
+  obtain ⟨x,y,left,mid,right,_,_,cfg,b,g,fn,eq,run⟩ := loc
+  refine ⟨x,y,cfg,b,g,left,mid,right,?_⟩
+  cases run with
+  | foreign _ leaf => exact False.elim (leaf.2.2.2.1 ⟨i,eq.symm⟩)
+  | @frame j _ _ _ r es pass region ctrl seq args sub =>
+    have same := HayateRustIdentity.resolve (i := j) (j := i) eq
+    refine .frame r es ?_ ?_ ?_ seq ?_ ?_ <;> rw [← same] <;> assumption
+
+variable {fn : Nat} {ts : Entries α} {plan : HayateRustFlow.Plan}
+
+theorem chain_progress
+    (chain : Chain (Child library model (fx codec id p w) fn a r ts) plan x y) :
+    Steps p w x y := by
+  apply chain.fold (fun _ => .refl) Steps.trans
+  rintro _ _ _ ⟨_,_,_,run⟩
+  exact progress run
+
+theorem many_progress {ls : List Nat}
+    (chain : Many (Child library model (fx codec id p w) fn a r ts) ls x y) :
+    Steps p w x y := by
+  refine chain.maintain (inv := Steps p w x) .refl ?_
+  rintro _ _ _ _ prev ⟨_,_,_,run⟩
+  exact prev.trans (progress run)
+
+theorem InOrder.progress {all ks bee params ctx xs acc final}
+    (run : InOrder model (fx codec id p w) b all ks bee params ctx i xs x y acc final) :
+    Steps p w x y := by
+  induction run with
+  | done ret => exact (returned ret).progress
+  | step _ _ call _ ih => exact (RustMachine.progress call).trans ih
+
+theorem InOrder.split {all ks bee params ctx xs acc final}
+    (run : InOrder model (fx codec id p w) b all ks bee params ctx i xs x y acc final)
+    (j : Nat) {msg : V α} (atIndex : xs[j]? = some msg) :
+    ∃ c k t u state, ks[i+j+1]? = some k ∧
+      c.arg 1 = .fields [.word (i+j+1),msg,.word k,.word bee,.fields all,params,ctx,state] ∧
+      Steps p w x t ∧ Run library model (fx codec id p w) (.body (stepId b)) c t u ∧
+      Steps p w u y := by
+  induction run generalizing j with
+  | done => simp at atIndex
+  | @step i k x z y c v acc final tail factor args exec next ih =>
+    cases j with
+    | zero =>
+      simp only [List.getElem?_cons_zero,Option.some.injEq] at atIndex
+      subst msg
+      exact ⟨c,k,x,z,acc,factor,args,.refl,exec,next.progress⟩
+    | succ j =>
+      obtain ⟨d,n,t,u,state,hk,inputs,pre,run,post⟩ := ih j atIndex
+      rw [show i + (j+1) = i+1+j by omega]
+      exact ⟨d,n,t,u,state,hk,inputs,(RustMachine.progress exec).trans pre,run,post⟩
+
+abbrev rootTag := "WHIR round root v1"
+abbrev evalTag := "WHIR ood eval v1"
+abbrev polyTag := "WHIR final poly v1"
+abbrev oodTag := "WHIR ood point v1"
+abbrev shiftTag := "WHIR shift gamma v1"
+
+def rootBytes (i : Nat) := prefixed (ordinal i) NativeByteCodec.digest
+def evalBytes (i : Nat) := prefixed (ordinal i) HayateMessageBytes.extension
+def polynomial := NativePrefixCodec.vector HayateMessageBytes.extension
+
+/-- Specialize the serialization interface to the two tuple types and
+the vector of sextics. The vector length is unrestricted here. -/
+def whirWire (rest : Codec α) : Codec α := fun addr v msg =>
+  if addr = utf8 rootTag then
+    ∃ i d, v = .fields [.word i,dig d] ∧ msg = (rootBytes i).encode d
+  else if addr = utf8 evalTag then
+    ∃ i s, v = .fields [.word i,RustRounds.scalar s] ∧ msg = (evalBytes i).encode s
+  else if addr = utf8 polyTag then
+    ∃ xs : NativePrefixCodec.Vector Sextic, v = scalars xs.val ∧ msg = polynomial.encode xs
+  else rest addr v msg
+
+theorem root_post
+    (h : Post (fx (whirWire codec) id p w) rootTag (.fields [.word i,v]) x y) :
+    ∃ d, v = dig d ∧ Posted p w x y (utf8 rootTag) ((rootBytes i).encode d) := by
+  obtain ⟨msg,h,post⟩ := posted h
+  unfold whirWire at h
+  rw [ite_eq_left rfl] at h
+  obtain ⟨j,d,eq,rfl⟩ := h
+  cases eq
+  exact ⟨d,rfl,post⟩
+
+theorem eval_post
+    (h : Post (fx (whirWire codec) id p w) evalTag (.fields [.word i,v]) x y) :
+    ∃ d, v = RustRounds.scalar d ∧ Posted p w x y (utf8 evalTag) ((evalBytes i).encode d) := by
+  obtain ⟨msg,h,post⟩ := posted h
+  unfold whirWire at h
+  rw [ite_eq_right (by decide +kernel : utf8 evalTag ≠ utf8 rootTag),ite_eq_left rfl] at h
+  obtain ⟨j,d,eq,rfl⟩ := h
+  cases eq
+  exact ⟨d,rfl,post⟩
+
+theorem poly_post (size : v.len = 64)
+    (h : Post (fx (whirWire codec) id p w) polyTag v x y) :
+    ∃ f, v = scalars (List.ofFn f) ∧ Posted p w x y (utf8 polyTag) (HayateMessageBytes.final.encode f) := by
+  obtain ⟨msg,h,post⟩ := posted h
+  unfold whirWire at h
+  rw [ite_eq_right (by decide +kernel : utf8 polyTag ≠ utf8 rootTag),
+    ite_eq_right (by decide +kernel : utf8 polyTag ≠ utf8 evalTag),ite_eq_left rfl] at h
+  obtain ⟨⟨xs,len⟩,rfl,rfl⟩ := h
+  simp only [scalars,Value.len,List.length_map] at size
+  let f : Fin 64 → Sextic := fun j => xs[j.val]'(by rw [size]; exact j.isLt)
+  have eq : xs = List.ofFn f := by
+    apply List.ext_getElem
+    · rw [List.length_ofFn,size]
+    intro i hi hj
+    simp only [List.getElem_ofFn,f]
+  refine ⟨f,congrArg scalars eq,?_⟩
+  have same : (⟨xs,len⟩ : NativePrefixCodec.Vector Sextic) =
+      ⟨List.ofFn f,by rw [List.length_ofFn]; decide⟩ := Subtype.ext eq
+  rw [same] at post
+  exact post
+
+theorem degree (h : Shape b a r) (layout : Matches prof b (base b (a.arg 0))) :
+    ((a.arg 4).get (polySlot b)).len = 64 := by
+  rw [h.degree,layout.remaining,Value.num]
+  cases prof <;> cases b <;> decide +kernel
+
+open WhirClassicalRounds (indexBits factor draws)
+open WhirParameters (WhirSchedule)
+open HayateRustLayout (measures sizes)
+open HayateRustQueries (Request Check finalInput)
+
+variable {u : Scope α} {cache : Cache} {ids ranks' : List Nat}
+    {scheduler : WhirSchedule} {input ranked : V α}
+
+def Sorted (p : S → Op S) (w : World) (start finish : State S)
+    (input ranked : V α) (ds ids order : List Nat) :=
+  Quiet p w start finish ∧ input = words ds ∧ ranked = ranks ids order ∧
+    ranking.Ranked ds ids order
+
+theorem sorting {ds : List Nat} (actual : input = words ds)
+    (h : Ranked model (fx codec id p w) input ranked x y) :
+    ∃ ids rs, Sorted p w x y input ranked ds ids rs := by
+  obtain ⟨quiet,c,arg,ret,src,us,is,first,last,run⟩ := ranked_quiet h
+  have eq := words_injective (actual.symm.trans (arg.symm.trans first))
+  subst src
+  exact ⟨_,_,quiet,actual,ret.symm.trans last,ranking.ranked run⟩
+
+structure Query (p : S → Op S) (w : World) (s : WhirSchedule) (i : Nat)
+    (x y : State S) (v : V α) : Prop where
+  progress : Steps p w x y
+  outcome : v = words (noPowPositions x.live.view.current (indexBits s i) (draws s i) w)
+  cursor : y.live.view = drawn x.live.view
+    (challengeBytes w x.live.view.current positions.label (draws s i * 8)).run.1.2 1
+  inputs : y.inputs = x.inputs ++ [noPowQueryInput x.live.view.current (draws s i)]
+  bound : draws s i * 8 < TranscriptFrame.lengthLimit
+
+theorem queried (layout : Measured prof b i u)
+    (sample : Sample model (fx codec id p w) u v x y) :
+    Query p w (params prof b) i x y v := by
+  obtain ⟨q,d,n,args,rfl,run,draw⟩ := sampled sample
+  have dom := (Value.word.inj (draw.blocks.symm.trans args.blocks)).trans layout.domain
+  have count := Value.word.inj (draw.count.symm.trans (args.count.trans layout.count))
+  subst d n
+  exact ⟨run,draw.position rfl,draw.post,draw.inputs,draw.limit⟩
+
+def AuthenticatedBlock (cache : Cache) (s : WhirSchedule) (i : Nat) (u : Scope α) (ids : List Nat) :=
+  ∃ (c : C α), ∃ ctx root op aux, Opened cache u c ids i (indexBits s i) (factor s i) ctx root op aux
+
+theorem authenticate (record : HayateCallList.Logged w cache last.inputs)
+    (layout : Measured prof b i u) (small : i < 2^32)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (call : HayateRustOrdinary.Extension (source cfg bundle w globals) (fx codec id p w) u
+      (words ids) x y) :
+    Steps p w x y ∧ AuthenticatedBlock cache (params prof b) i u ids := by
+  obtain ⟨d,check,run⟩ := call
+  have loc : Located codec id p w first last extMethod d := placed run before after
+  exact ⟨progress run,d,opened check layout small (loc.extension record)⟩
+
+def positionsAt (w : World) (s : WhirSchedule) (i : Nat) (x : State S) :=
+  noPowPositions x.live.view.current (indexBits s i) (draws s i) w
+
+structure Published (p : S → Op S) (w : World) (s : WhirSchedule) (i : Nat)
+    (msg : V α) (r : Local (Item α)) (x y : State S) (ids order : List Nat)
+    (root : Digest) (ood : Sextic) (a c : NativeFieldVector.State)
+    (u₁ u₂ u₃ u₄ u₅ u₆ : State S) : Prop where
+  extra : (msg.get 2).len = 0
+  nonce : (msg.get 6).num = 0
+  commitment : msg.get 0 = dig root
+  evaluation : msg.get 1 = RustRounds.scalar ood
+  absorbRoot : Posted p w x u₁ (utf8 rootTag) ((rootBytes (i+1)).encode root)
+  point : SexticRead p w u₁ u₂ (utf8 oodTag) (r 1) a
+  absorbValue : Posted p w u₂ u₃ (utf8 evalTag) ((evalBytes (i+1)).encode ood)
+  silent : Quiet p w u₃ u₄
+  samples : Query p w s i u₄ u₅ (r 4)
+  gamma : SexticRead p w u₅ u₆ (utf8 shiftTag) (r 5) c
+  records : Sorted p w u₆ y (r 4) (r 6) (positionsAt w s i u₄) ids order
+
+def Publication (p : S → Op S) (w : World) (s : WhirSchedule) (i : Nat)
+    (msg : V α) (r : Local (Item α)) (x y : State S) (ids order : List Nat) :=
+  ∃ root ood point gamma a b c d e f, Published p w s i msg r x y ids order root ood point gamma
+    a b c d e f
+
+theorem published (index : (a.arg 1).get 0 = .word (i+1))
+    (layout : Measured prof b i (fromStep a))
+    (h : Front model (fx (whirWire codec) id p w) a r x y) :
+    ∃ ids order, Publication p w (params prof b) i ((a.arg 1).get 1) r x y ids order := by
+  obtain ⟨extra,nonce,t,u,v,d,e,f,root,point,value,idle,query,gamma,rank⟩ := h
+  rw [index] at root value
+  obtain ⟨rt,hr,h1⟩ := root_post root
+  obtain ⟨a,ha⟩ := flipped point
+  obtain ⟨ev,he,h2⟩ := eval_post value
+  have draw := queried layout query
+  obtain ⟨c,hc⟩ := flipped gamma
+  obtain ⟨ids,rs,sort⟩ := sorting draw.outcome rank
+  exact ⟨ids,rs,rt,ev,a,c,t,u,v,d,e,f,extra,nonce,hr,he,h1,ha,h2,returned idle,draw,hc,sort⟩
+
+open HayateRustOrdinary (Reduction Tail)
+open HayateRustWhir (Poly)
+open HayateRustRounds (publicParams)
+variable {app : Slice U8} {init : S} {msg : V α}
+
+theorem native_sum
+    (run : Run library (source cfg bundle w globals) (fx codec id p w)
+      (.body quadraticSteps.id) c x y) :
+    RustRounds.Execution w c ∧ Attached rounds c x y ∧ Only x y ∧ Steps p w x y := by
+  refine ⟨?_,?_,?_,progress run⟩
+  · have call := run.returns.primitive_call
+    exact call.2.2.2.1 rfl
+  · cases run with | frame _ _ _ region => exact region.1
+  · exact run.closed (fx := fx codec id p w) HayateRustScope.closed Only.refl Only.trans
+      (fun scope _ leaf => restricted leaf.1 scope) (by decide +kernel)
+
+/-- A batch verification tied to the exact state before the wrapper
+and the state just after the last successful inner challenge. -/
+structure QuadraticAt (p : S → Op S) (w : World) (tape : List Input)
+    (x y : State S) (msg fromVal output : V α) (index k : Nat) (c : C α)
+    (z : State S) (a d : Sextic) (msgs : List RustRounds.Message)
+    (challenges : List Sextic) (polys : Fin k → Poly) (readers : List Reader) : Prop where
+  shape : (msg.get 3).len = 0
+  execution : RustRounds.CheckedBatch w c (msg.get 5) index k
+    x.trail z.trail a d msgs challenges polys readers
+  order : OnTape tape x.trail readers
+  initial : fromVal = RustRounds.scalar a
+  returned : output = .fields [batchValue challenges d,.fields [],.fields []]
+  linear : Only x z
+  enter : Steps p w x z
+  exit : Quiet p w z y
+  inputs : y.inputs = x.inputs ++ readers.flatMap reads
+
+def Reduced (p : S → Op S) (w : World) (tape : List Input)
+    (x y : State S) (msg fromVal output : V α) (index k : Nat) :=
+  ∃ c z a d msgs challenges polys readers,
+    QuadraticAt p w tape x y msg fromVal output index k c z a d msgs challenges polys readers
+
+theorem reduced {fromVal output : V α} (start : Start w app id init first)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (hi : (a.arg 1).get 0 = .word i) (hk : (a.arg 1).get 2 = .word n)
+    (h : Reduction (source cfg bundle w globals) (fx codec id p w) a fromVal output x y) :
+    Reduced p w last.inputs x y ((a.arg 1).get 1) fromVal output i n := by
+  obtain ⟨empty,c,z,msg,k,idx,initVal,batch,exec,ret⟩ := h
+  have exit := returned ret
+  obtain ⟨ok,attached,pure,entered⟩ := native_sum exec
+  obtain ⟨s,t,x₀,y₀,ps,as,polys,rs,h⟩ := RustRounds.checked ok msg (k.trans hk) (idx.trans hi)
+  obtain ⟨left,q,right⟩ := attached.1 rfl
+  have hs := Item.trail.inj (Value.atom.inj (left.symm.trans h.start))
+  have ht := (Item.endState.inj (right.symm.trans h.finish)).1
+  subst s t
+  have tape := consecutive start before (exit.progress.trans after) pure rfl rfl
+    h.verified.log h.verified.batch (HayateRustSegments.whir i)
+  refine ⟨c,z,x₀,y₀,ps,as,polys,rs,empty,h,tape,initVal.symm.trans h.sigma,
+    by rw [batch,h.challenges]; rfl,pure,entered,exit,?_⟩
+  obtain ⟨rs',ps',ins,_⟩ := pure
+  have eq := List.append_cancel_left (ps'.symm.trans h.verified.log)
+  rw [exit.reads,ins,eq]
+
+theorem Publication.history (h : Publication p w scheduler i msg r x y ids ranks') :
+    Steps p w x y ∧ r 6 = ranks ids ranks' := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,u⟩ := h
+  exact ⟨u.absorbRoot.progress.trans (u.point.progress.trans (u.absorbValue.progress.trans
+    (u.silent.progress.trans (u.samples.progress.trans
+      (u.gamma.progress.trans u.records.1.progress))))),u.records.2.2.1⟩
+
+theorem behind {fn site : Nat}
+    (h : Child library model (fx codec id p w) fn a r ts site x y) : Steps p w x y := by
+  obtain ⟨_,_,_,run⟩ := h
+  exact progress run
+
+theorem joined {all : List (V α)} {v ctx acc : V α}
+    (layout : Matches prof b v)
+    (valid : i < (params prof b).numRounds)
+    (args : a.arg 1 = .fields [.word (i+1),msg,.word n,.word 0,.fields all,v,ctx,acc]) :
+    Measured prof b i (fromStep a) := by
+  have small : i < 2^64 := by
+    have le : (params prof b).numRounds ≤ 4 := by rw [(sizes prof b).2.2.1]; split <;> decide
+    omega
+  apply measures _ _ valid
+  · rw [fromStep,args]; exact layout
+  rw [fromStep,args]; exact predecessor small
+
+def MerklePhase (model : M α) (effect : Effects (Item α) (State S))
+    (p : S → Op S) (w : World) (cache : Cache) (s : WhirSchedule) (_b : Bool)
+    (i : Nat) (a : C α) (r : Local (Item α)) (_ts : Entries α)
+    (ids : List Nat) (x y : State S) :=
+  Steps p w x y ∧
+  (i = 0 → HayateRustOrdinary.clear a = true →
+    HayateRustOrdinary.Tables model effect (((a.arg 1).get 6).get 0) (fromStep a) ((r 6).get 0) x y) ∧
+  (i ≠ 0 → AuthenticatedBlock cache s i (fromStep a) ids ∧ Same p w x y)
+
+structure RoundAt (model : M α) (effect : Effects (Item α) (State S))
+    (p : S → Op S) (w : World) (last : State S) (cache : Cache) (prof : Profile) (b : Bool)
+    (all : List (V α)) (params' ctx : V α) (i : Nat) (msg : V α) (k : Nat) (x y : State S) (acc final : V α)
+    (a : C α) (r : Local (Item α)) (ts : Entries α) (ids order : List Nat)
+    (u v z : State S) : Prop where
+  operands : a.arg 1 = .fields [.word (i+1),msg,.word k,.word 0,.fields all,params',ctx,acc]
+  returned : a.out = final
+  result : final = r (HayateRustOrdinary.nextSite b)
+  record : Record library model (stepId b) a r ts
+  layout : Measured prof b i (fromStep a)
+  posting : Publication p w (params prof b) i msg r x u ids order
+  merkle : MerklePhase model effect p w cache (params prof b) b i a r ts ids u v
+  reduction : ∃ d' a' b',
+    Child library model effect (stepId b) a r ts (HayateRustOrdinary.replySite b) v d' ∧
+    Child library model effect (stepId b) a r ts (HayateRustOrdinary.shiftSite b) d' a' ∧
+    Reduced p w last.inputs a' b' msg ((r (HayateRustOrdinary.shiftSite b)).get 0)
+      (r (HayateRustOrdinary.sumSite b)) (i+1) k ∧
+    Child library model effect (stepId b) a r ts (HayateRustOrdinary.nextSite b) b' z
+  leave : Quiet p w z y
+
+def RoundResult (model : M α) (effect : Effects (Item α) (State S))
+    (p : S → Op S) (w : World) (last : State S) (cache : Cache) (prof : Profile) (b : Bool)
+    (all : List (V α)) (params' ctx : V α) (i : Nat) (msg : V α) (k : Nat) (x y : State S) (acc final : V α) :=
+  ∃ a r ts ids order u v z, RoundAt model effect p w last cache prof b all params' ctx
+    i msg k x y acc final a r ts ids order u v z
+
+theorem actual_round {all : List (V α)} {params' ctx acc : V α}
+    (start : Start w app id init first) (record : HayateCallList.Logged w cache last.inputs)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (layout : Matches prof b params') (valid : i < (params prof b).numRounds)
+    (args : a.arg 1 = .fields [.word (i+1),msg,.word n,.word 0,.fields all,params',ctx,acc])
+    (run : Run library (source cfg bundle w globals) (fx (whirWire codec) id p w)
+      (.body (stepId b)) a x y) :
+    RoundResult (source cfg bundle w globals) (fx (whirWire codec) id p w) p w last cache
+      prof b all params' ctx i msg n x y acc a.out := by
+  have off : (a.arg 1).get 3 = .word 0 := by rw [args]; rfl
+  have pow : ((a.arg 1).get 5).get 7 = .word 0 := by rw [args]; exact layout.grinding
+  have index : (a.arg 1).get 0 = .word (i+1) := by rw [args]; rfl
+  have k : (a.arg 1).get 2 = .word n := by rw [args]; rfl
+  have message : (a.arg 1).get 1 = msg := by rw [args]; rfl
+  obtain ⟨r,t,u,h,h0,v,auth,d,q,l,z,reply,shift,inner,next,out,exit⟩ := HayateRustOrdinary.round off pow run
+  have shape := joined layout valid args
+  obtain ⟨ids,rs,pub⟩ := published index shape h0
+  obtain ⟨head,rank⟩ := pub.history
+  have endStep := returned exit
+  have lastStep := (behind next).trans (endStep.progress.trans after)
+  have proof : MerklePhase (source cfg bundle w globals) (fx (whirWire codec) id p w)
+      p w cache (params prof b) b i a r t ids u v := by
+    have tag : ((a.arg 1).get 0).tag = 1 ↔ i = 0 := by rw [index,Value.tag]; omega
+    by_cases initial : i = 0
+    · rw [ite_eq_left (tag.mpr initial)] at auth
+      by_cases noMask : HayateRustOrdinary.clear a = true
+      · rw [ite_eq_left noMask] at auth
+        refine ⟨?_,fun _ _ => auth,fun ne => False.elim (ne initial)⟩
+        obtain ⟨_,_,_,_,_,worker⟩ := auth
+        exact progress worker
+      rw [ite_eq_right noMask] at auth
+      exact ⟨many_progress auth,fun _ eq => False.elim (noMask eq),fun ne => False.elim (ne initial)⟩
+    rw [ite_eq_right (mt tag.mp initial),rank] at auth
+    have small : i < 2^32 := by
+      have le : (params prof b).numRounds ≤ 4 := by rw [(sizes prof b).2.2.1]; split <;> decide
+      omega
+    obtain ⟨step,checked⟩ := authenticate (ids := ids) record shape small (before.trans head)
+      ((behind reply).trans ((behind shift).trans ((behind inner).trans lastStep))) auth
+    obtain ⟨_,_,run⟩ := auth
+    exact ⟨step,fun h => False.elim (initial h),fun _ => ⟨checked,hash_only (by rfl) run⟩⟩
+  have checks := reduced start (before.trans (head.trans (proof.1.trans ((behind reply).trans (behind shift))))) lastStep index k
+    (HayateRustOrdinary.reduce off inner)
+  rw [message] at checks pub
+  exact ⟨a,r,t,ids,rs,u,v,z,args,rfl,out,h,shape,pub,proof,⟨_,_,_,reply,shift,checks,next⟩,endStep⟩
+open HayateRustOrdinary (FinalChecks cosetSite cubeSite totalSite)
+
+def cubeId (b : Bool) := if b then liftCube.id else plainCube.id
+
+def cubeSlot (b : Bool) := if b then 6 else 7
+
+theorem cube_invoked
+    (run : Run library model (fx codec id p w) (.body (cubeId b)) c x y) :
+    Quiet p w x y ∧ ∃ d, CubeImpl d ∧ d.arg 0 = (c.arg 0).get 0 ∧
+      d.arg 1 = (c.arg 1).get 0 ∧ d.arg 2 = (base b ((c.arg 0).get 1)).get 5 ∧
+      c.out = d.out := by
+  obtain ⟨r,es,record,chain⟩ := HayateRustChain.decompose run
+  have order : HayateRustFlow.Follows [⟨[],[1]⟩,⟨[],[2]⟩] es := by
+    have active := HayateRustOrdinary.full record.control
+    cases b
+    · exact plainCube.order active
+    · exact liftCube.order active
+  obtain ⟨z,⟨d,_,⟨res,_,args⟩,invoked⟩,end'⟩ := (chain _ order).next
+  obtain ⟨t,⟨e,_,⟨_,_,out⟩,finish⟩,stop⟩ := end'.next
+  have app : Run library model (fx codec id p w) (.foreign cubeMethod) d x z := by
+    cases b <;> exact invoked
+  have ret : HayateRustOrdinary.Returned (fx codec id p w) z t := by
+    cases b <;> exact ⟨e,HayateRustOrdinary.leaf finish⟩
+  have actual := (HayateRustOrdinary.leaf app).1
+  have unchanged := quiet actual (fun _ h => (show CubeImpl d ∧ _ from h).2)
+  rw [← stop.done]
+  obtain ⟨_,_,_,pass⟩ := actual
+  refine ⟨unchanged.trans (returned ret),d,(show CubeImpl d ∧ _ from pass).1,?_⟩
+  cases b <;> exact ⟨args.1,args.2.1,args.2.2.1,out.1.trans res⟩
+
+variable {events : Entries α}
+
+theorem callback_at
+    (child : Child library model (fx codec id p w) (whir b) a r events (cubeSite b) x y) :
+    Quiet p w x y ∧ ∃ d, CubeImpl d ∧ d.arg 0 = ((a.arg (cubeSlot b)).get 0) ∧
+      d.arg 1 = (r 3).get 2 ∧ d.arg 2 = (base b ((a.arg (cubeSlot b)).get 1)).get 5 ∧
+      r (cubeSite b) = d.out := by
+  obtain ⟨c,_,⟨out,_,args⟩,run⟩ := child
+  have run' : Run library model (fx codec id p w) (.body (cubeId b)) c x y := by
+    cases b <;> exact run
+  have env : c.arg 0 = a.arg (cubeSlot b) := by cases b <;> exact args.1
+  have inp : c.arg 1 = .fields [(r 3).get 2] := by cases b <;> exact args.2.1
+  obtain ⟨q,d,ok,hp,ha,hn,ret⟩ := cube_invoked run'
+  rw [env] at hp hn
+  rw [inp] at ha
+  have res : r (cubeSite b) = c.out := by cases b <;> exact out
+  exact ⟨q,d,ok,hp,ha,hn,res.trans ret⟩
+
+theorem terminal_quiet
+    (h : FinalChecks model (fx codec id p w) b a r events x y) :
+    Quiet p w x y := by
+  obtain ⟨u,v,z,⟨d,_,_,cs⟩,call,⟨f,_,_,total⟩,stop⟩ := h
+  have cs' : Run library model (fx codec id p w) (.foreign cosetMethod) d x u := by
+    cases b <;> exact cs
+  have noReads := quiet (HayateRustOrdinary.leaf cs').1
+    (fun _ ok => (show CosetImpl d ∧ _ from ok).2)
+  apply noReads.trans
+  apply (callback_at call).1.trans
+  refine Quiet.trans (z := z) ?_ (returned stop)
+  cases b
+  · have run : Run library model (fx codec id p w) (.foreign plainTotal) f v z := total
+    exact quiet (HayateRustOrdinary.leaf run).1
+      (fun _ ok => (show TotalsImpl false f ∧ _ from ok).2)
+  · have run : Run library model (fx codec id p w) (.foreign liftTotal) f v z := total
+    exact quiet (HayateRustOrdinary.leaf run).1
+      (fun _ ok => (show TotalsImpl true f ∧ _ from ok).2)
+
+/-- A single list of rounds with one state shared between each consecutive pair. -/
+inductive Sequence (model : M α) (effect : Effects (Item α) (State S))
+    (p : S → Op S) (w : World) (last : State S) (cache : Cache) (prof : Profile) (b : Bool)
+    (all : List (V α)) (params' ctx : V α) :
+    Nat → List (V α) → State S → State S → V α → V α → Prop where
+  | done {i : Nat} {acc : V α} {x y : State S} (ret : Quiet p w x y) :
+      Sequence model effect p w last cache prof b all params' ctx i [] x y acc acc
+  | step {i k : Nat} {x y z : State S} {msg acc mid final : V α} {tail : List (V α)}
+      (factor : (params prof b).foldingFactors[i+1]? = some k)
+      (check : RoundResult model effect p w last cache prof b all params' ctx i msg k x z acc mid)
+      (next : Sequence model effect p w last cache prof b all params' ctx (i+1) tail z y mid final) :
+      Sequence model effect p w last cache prof b all params' ctx i (msg :: tail) x y acc final
+
+theorem series {all xs : List (V α)} {params' ctx acc final : V α}
+    (start : Start w app id init first) (record : HayateCallList.Logged w cache last.inputs)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (layout : Matches prof b params')
+    (path : InOrder (source cfg bundle w globals) (fx (whirWire codec) id p w) b
+      all (params prof b).foldingFactors 0 params' ctx i xs x y acc final) :
+    Sequence (source cfg bundle w globals) (fx (whirWire codec) id p w)
+      p w last cache prof b all params' ctx i xs x y acc final := by
+  induction path with
+  | done h => exact .done (returned h)
+  | step factor args exec tail ih =>
+    have hn := List.getElem?_eq_some_iff.mp factor
+    refine .step factor
+      (actual_round start record before (tail.progress.trans after) layout
+        (Nat.lt_trans (Nat.lt_succ_self _) hn.choose) args exec)
+      (ih (before.trans (progress exec)) after)
+
+structure FinalAt (p : S → Op S) (w : World) (cache : Cache) (prof : Profile)
+    (b : Bool) (a : C α) (r : Local (Item α)) (x y : State S) (f : Fin 64 → Sextic)
+    (ids order : List Nat) (t u v w' z : State S) : Prop where
+  sized : Measured prof b (lastIndex (params prof b)) (fromFinal b a r)
+  nonce : ((a.arg 4).get (nonceSlot b)).num = 0
+  polynomial : (a.arg 4).get (polySlot b) = scalars (List.ofFn f)
+  post : Posted p w x t (utf8 polyTag) (HayateMessageBytes.final.encode f)
+  silent : Quiet p w t u
+  indices : Query p w (params prof b) (lastIndex (params prof b)) u v (r 5)
+  ranking : Sorted p w v w' (r 5) (r 6) (positionsAt w (params prof b) (lastIndex (params prof b)) u) ids order
+  progress : Steps p w w' z
+  opened : ∃ (c : C α), r 7 = c.out ∧ ∃ ctx root op aux,
+    Opened cache (fromFinal b a r) c ids (lastIndex (params prof b))
+      (indexBits (params prof b) (lastIndex (params prof b)))
+      (factor (params prof b) (lastIndex (params prof b))) ctx root op aux
+  exit : Quiet p w z y
+  unchanged : y.live.view = w'.live.view
+
+def FinalResult (p : S → Op S) (w : World) (cache : Cache) (prof : Profile)
+    (b : Bool) (a : C α) (r : Local (Item α)) (x y : State S) :=
+  ∃ f ids order t u v w' z, FinalAt p w cache prof b a r x y f ids order t u v w' z
+
+theorem actual_final {l : State S}
+    (record : HayateCallList.Logged w cache last.inputs)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (layout : Matches prof b (base b (a.arg 0))) (shape : Shape b a r)
+    (endCall : End (source cfg bundle w globals) (fx (whirWire codec) id p w) b a r x l)
+    (check : HayateRustOrdinary.Closing (source cfg bundle w globals)
+      (fx (whirWire codec) id p w) (fromFinal b a r) ((r 6).get 0) (r 7) l z)
+    (stop : Quiet p w z y) :
+    FinalResult p w cache prof b a r x y := by
+  let i := lastIndex (params prof b)
+  have range := (sizes prof b).2.2.1
+  have ge : 3 ≤ (params prof b).numRounds := by rw [range]; split <;> decide
+  have le : (params prof b).numRounds ≤ 4 := by rw [range]; split <;> decide
+  have small : i < 2^32 := by unfold i lastIndex; omega
+  have size : Measured prof b i (fromFinal b a r) := by
+    refine measures layout ?_ (by unfold i lastIndex; omega)
+    simp only [fromFinal,finalInput,count_rounds layout]
+    have e : (params prof b).numRounds = i+1 := by unfold i lastIndex; omega
+    exact (congrArg (fun x => wrappingSub x 1) e).trans (predecessor (by omega))
+  obtain ⟨nonce,t,u,v,poly,idle,sample,rank⟩ := endCall
+  obtain ⟨f,eq,post⟩ := poly_post (degree shape layout) poly
+  have quiet := returned idle
+  have draw := queried size sample
+  obtain ⟨ids,rs,sort⟩ := sorting draw.outcome rank
+  have past := before.trans (post.progress.trans (quiet.progress.trans
+    (draw.progress.trans sort.1.progress)))
+  rw [sort.2.2.1] at check
+  obtain ⟨d,check,ret,run⟩ := check
+  have loc : Located (whirWire codec) id p w first last extMethod d :=
+    placed run past (stop.progress.trans after)
+  exact ⟨f,ids,rs,t,u,v,l,z,size,nonce,eq,post,quiet,draw,sort,progress run,
+    ⟨d,ret,opened check size small (loc.extension record)⟩,stop,stop.cursor.trans (hash_only (by rfl) run).unchanged⟩
+open HayateRustOpening (Captured endpoint statement compare challenge)
+open HayateRustFold (coeffIndex rhoIndex)
+open RustFold (dimension proofPairs result)
+
+def PointAt (w : World) (tape : List Input) (b : Bool) (proof input : V α)
+    (pt : List Sextic) :=
+  ∃ (rho st c test : C α) (s t : quadratic.Trail) (ps : List sparse.Pair) (x y z : Sextic)
+      (v : Fin (dimension b) → HayateRustBatch.Pair) (xs : List Reader),
+    (proof.get 0).get (coeffIndex b) = proofPairs ps ∧
+    st.arg (rhoIndex b) = rho.out ∧ st.out.get 1 = RustRounds.scalar x ∧
+    c.out = result pt y ∧ test.arg 0 = RustRounds.scalar z ∧
+    input = c.out.get 0 ∧ sparse.Verified w s t x y ps pt v xs ∧
+    HayateLeaves.decode z = HayateLeaves.decode y ∧ OnTape tape s xs
+
+def PointBound (w : World) (tape : List Input) (b : Bool) (a : C α) (proof : V α) :=
+  let env := a.arg (cubeSlot b)
+  env.get 1 = a.arg 0 ∧ ∃ pt, env.get 0 = scalars pt ∧ PointAt w tape b proof (env.get 0) pt
+
+theorem capture_point {f : C α} {proof : V α}
+    (start : Start w app id init first)
+    (layout : Matches prof b (base b (a.arg 0)))
+    (ok : Accepted (targetModel codec id p w first last cfg bundle globals)
+      (HayateRustDispatch.foldId b) f)
+    (par : a.arg 0 = f.arg 1) (arg : f.arg (endpoint b) = proof.get 0)
+    (env : Captured (targetModel codec id p w first last cfg bundle globals)
+      b f (a.arg (cubeSlot b))) :
+    PointBound w last.inputs b a proof := by
+  obtain ⟨rho,st,c,test,_,_,_,coin,hc,initial,pairs,ht,fin,h⟩ := env
+  have dim := (HayateRustFold.run (lifted := b) ok).2.1
+  rw [← par,arg,layout.dimension,(sizes prof b).1] at dim
+  rw [arg] at pairs
+  have hp : (RustFold.fields w (log codec id p w first last cfg bundle globals)).primitive
+      point c := hc.2.2.2.2.2
+  have ht' : (RustFold.fields w (log codec id p w first last cfg bundle globals)).primitive
+      compare test := ht.2.2.2.2.2
+  have pass : RustFold.Successful w c (dimension b) ((proof.get 0).get (coeffIndex b))
+      (st.out.get 1) (test.arg 0) :=
+    RustFold.reduced (hp.1 rfl) (ht'.2.1 rfl) initial pairs fin (Value.word.inj dim)
+  obtain ⟨s,t,ps,x,y,z,pt,v,xs,src,hx,hz,hc₀,info,ret,run,eq⟩ := pass
+  dsimp only [PointBound]
+  rw [h]
+  refine ⟨par.symm,pt,?_,rho,st,c,test,s,t,ps,x,y,z,v,xs,src,coin,hx,ret,hz,rfl,run,eq,
+    sparse_segment start hc hc₀ info run⟩
+  rw [ret]; rfl
+
+open HayateRustOpening (Checked claimsField)
+
+structure WhirAt (model : M α) (effect : Effects (Item α) (State S))
+    (p : S → Op S) (w : World) (first last : State S) (cache : Cache) (prof : Profile)
+    (b : Bool) (par proof : V α) (a : C α) (r : Local (Item α)) (t : Entries α)
+    (ps : List (V α)) (x u v y : State S) : Prop where
+  parameters : base b (a.arg 0) = par
+  ordinary : HayateRustOpening.PlainArgs b a
+  captured : PointBound w last.inputs b a proof
+  tail : b = true → (a.arg 0).get 4 = .word 0
+  claims : a.arg 3 = (proof.get 0).get (claimsField b)
+  submitted : a.arg 4 = whirProof b proof
+  before : Steps p w first x
+  after : Steps p w y last
+  control : Record library model (whir b) a r t
+  sizes : Shape b a r
+  initial : Chain (Child library model effect (whir b) a r t)
+    (HayateRustOrdinary.initialPlan b) x u
+  data : (a.arg 4).get (roundList b) = .fields ps
+  count : (params prof b).numRounds = ps.length + 1
+  rounds : Sequence model effect p w last cache prof b ps par
+    (HayateRustQueries.roundInput b a r) 0 ps u v (r (HayateRustQueries.startSlot b)) (r 3)
+  result : a.out = r (if b then 19 else 12)
+  checks : ∃ z, FinalChecks model effect b a r t z y
+  terminal : FinalResult p w cache prof b a r v y
+
+def WhirReads (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (b : Bool) (par proof : V α) :=
+  ∃ cfg bundle globals a r t ps x u v y,
+    WhirAt (source cfg bundle w globals) (fx (whirWire codec) id p w)
+      p w first last cache prof b par proof a r t ps x u v y
+
+theorem at_run {trusted proof : V α} {x y : State S}
+    (start : Start w app id init first) (record : HayateCallList.Logged w cache last.inputs)
+    (fit : Matches prof b (publicParams b trusted))
+    (par : base b (a.arg 0) = publicParams b trusted)
+    (plain : HayateRustOpening.PlainArgs b a) (captured : PointBound w last.inputs b a proof)
+    (tail : b = true → (a.arg 0).get 4 = .word 0)
+    (claims : a.arg 3 = (proof.get 0).get (claimsField b))
+    (submitted : a.arg 4 = whirProof b proof) (left : Steps p w first x)
+    (right : Steps p w y last)
+    (run : Run library (source cfg bundle w globals) (fx (whirWire codec) id p w)
+      (.body (whir b)) a x y) :
+    ∃ r t ps u v, WhirAt (source cfg bundle w globals) (fx (whirWire codec) id p w)
+      p w first last cache prof b (publicParams b trusted) proof a r t ps x u v y := by
+  have layout : Matches prof b (base b (a.arg 0)) := par.symm ▸ fit
+  have large : ((base b (a.arg 0)).get 2).len ≠ 1 := by
+    rw [count_rounds layout,(sizes prof b).2.2.1]
+    cases b <;> decide
+  obtain ⟨r,t,control,u,v,l,z,d,initial,_,args,call,ending,ext,exit,out⟩ :=
+    HayateRustOrdinary.final_round large layout.grinding plain tail
+      layout.beep run
+  have shape := HayateRustOrdinary.shape control
+  obtain ⟨ps,ks,bee,hp,hk,hb,count,rounds⟩ := traversal call
+  have keys := words_injective (hk.symm.trans (args.factors.trans layout.factors))
+  have disabled := Value.word.inj (hb.symm.trans (args.beep.trans layout.beep))
+  rw [keys] at count
+  rw [keys,disabled,args.parameters,par,args.context,args.start,args.result] at rounds
+  have middle := left.trans (chain_progress initial)
+  have terminal := actual_final record (middle.trans rounds.progress) right layout shape ending ext (terminal_quiet exit)
+  have post : Steps p w v last := by
+    obtain ⟨_,_,_,_,_,_,_,_,h⟩ := terminal
+    exact h.post.progress.trans (h.silent.progress.trans (h.indices.progress.trans
+      (h.ranking.1.progress.trans (h.progress.trans (h.exit.progress.trans right)))))
+  exact ⟨r,t,ps,u,v,par,plain,captured,tail,claims,submitted,left,right,control,shape,initial,
+    args.rounds.symm.trans hp,count,series start record middle post fit rounds,out,⟨_,exit⟩,terminal⟩
+
+theorem whir_reads {trusted stages proof : V α}
+    (start : Start w app id init first) (record : HayateCallList.Logged w cache last.inputs)
+    (fit : Matches prof b (publicParams b trusted))
+    (tail : b = true → ((trusted.get 7).get 0).get 4 = .word 0)
+    (checked : Checked (targetModel (whirWire codec) id p w first last cfg bundle globals)
+      b trusted stages proof) :
+    WhirReads codec id p w first last cache prof b (publicParams b trusted) proof := by
+  obtain ⟨_,_,_,_,_,f,a,_,_,_,hf,_,bind,_,_,hpairs,hw,wp,_,claims,submitted,plain,env⟩ := checked
+  have loc : Located (whirWire codec) id p w first last (library (whir b)).name a :=
+    visible _ _ hw.primitive_call (by cases b <;> decide +kernel) (by cases b <;> decide +kernel)
+  obtain ⟨x,y,cfg',bundle',g,left,_,right,run⟩ := loc.body
+  have par : base b (a.arg 0) = publicParams b trusted := by rw [wp,bind]; rfl
+  have layout : Matches prof b (base b (a.arg 0)) := par.symm ▸ fit
+  obtain ⟨r,t,ps,u,v,steps⟩ := at_run start record fit par plain
+    (capture_point start layout hf wp hpairs env) (by rw [wp,bind];exact tail)
+    claims submitted left right run
+  exact ⟨cfg',bundle',g,a,r,t,ps,x,u,v,y,steps⟩
+
+variable {s : Surface} {setup : V α} {stmt : Public s} {proof : Proof α s} {inner : C α} {m : Nat}
+
+theorem Verified.publications
+    (h : Verified (whirWire codec) p w app id init first last cfg bundle globals s setup stmt proof inner)
+    (schedule : PublicSchedule prof bundle) (fit : Within m last.inputs) :
+    let cache := RustCommands.cache m p w app id init last.clock
+    ∃ v z, bundle.roles.val[0]? = some v ∧ bundle.roles.val[2]? = some z ∧
+      WhirReads codec id p w first last cache prof true (publicParams true v) (main s proof) ∧
+      WhirReads codec id p w first last cache prof false (publicParams false z) (key s proof) := by
+  obtain ⟨ps,hp,ids⟩ := h.calls.source.source.parameters
+  obtain ⟨_,_,rotation,switching⟩ := h.calls.source.source.openings
+  rw [ids] at rotation switching
+  have record := h.logged fit
+  exact ⟨_,_,hp.main,hp.key,whir_reads h.beginState record (schedule.rotation _ hp.main)
+    (fun _ => schedule.tail _ hp.main) rotation,
+    whir_reads h.beginState record (schedule.switching _ hp.key) (by simp) switching⟩
+#print axioms directRead
+
+#print axioms posted
+#print axioms flipped
+#print axioms fetched
+#print axioms sampled
+#print axioms visits
+#print axioms traversal
+#print axioms Located.body
+#print axioms InOrder.split
+#print axioms root_post
+#print axioms eval_post
+#print axioms poly_post
+#print axioms degree
+#print axioms sorting
+#print axioms queried
+#print axioms authenticate
+#print axioms published
+#print axioms native_sum
+#print axioms reduced
+#print axioms actual_round
+#print axioms series
+#print axioms actual_final
+#print axioms whir_reads
+#print axioms Verified.publications
+
+#print axioms Quiet.trans
+#print axioms cube_invoked
+#print axioms callback_at
+#print axioms terminal_quiet
+
+#print axioms capture_point
+
+#print axioms at_run
+end
+end RustMachine

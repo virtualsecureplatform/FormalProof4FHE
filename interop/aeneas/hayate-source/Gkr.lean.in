@@ -1,0 +1,226 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustPairs (Safe)
+open HayateRustMessages (Note Journal)
+open HayateCallList (effective)
+open HayateRustAccess (page)
+open HayateLeaves (decode)
+open HayateQuantumFold (scalar)
+open HayateGoldSix (K)
+open HayateGkr (Data)
+open HayateRustTree (entries Agrees)
+open HayateRustTreeBytes (prompts)
+open HayateLookupRequests (Spec plan Sources)
+open HayateMultiplicity (Counts fill)
+open WhirMultiProof (Raw)
+open HayateProfiles (Tape)
+open HayateHistory (Page)
+open HayateRustFrames (CleanLabel values Quoted Suspended)
+
+variable {I : Type} {app : Slice U8} {init : S} {ts us vs : List Token}
+    {limit j d : Nat} {rs : Slice (tuples.Request Raw)}
+    {mults : Slice (Vec U32)} {top : Slice tuples.Pair} {coins : Vec tuples.Ticket}
+    {layers : Slice (transitions.LayerProof Sextic)}
+    {acc pointNext valuesNext pointFinal valuesFinal : Vec Sextic} {traces : Vec (Vec Sextic)}
+    {spec : Fin (j+1) → Spec d} {width : j+1 < 2^64} {logical : Nat}
+    {sources : Sources d I} {cs : Counts (j+1)}
+    {g : Data I j n} {price : Nat}
+
+structure Calculated (p : S → Op S) (w : World) (x y : State S) (g : Data I j n)
+    (coins : Vec tuples.Ticket) (top : Slice tuples.Pair) (pointFinal valuesFinal : Vec Sextic)
+    (fit : j+1 < 2^64) where
+  challenges : HayateGrand.Coins (j+1)
+  point : HayateCubic.Point (n+1)
+  values : HayateProductLayer.Claims (j+1)
+  script : List Note
+  scalars : List K
+  accepted : Agrees (HayateGrand.target g.tasks challenges) g.path point values scalars
+  output : transitions.At point values pointFinal valuesFinal
+  paid : Delivery p w x y (HayateDrawPlan.lookup (j+1) n)
+    (prompts 0 (j+1) ++ script) (entries challenges ++ scalars)
+  emitted : HayateRustTreeBytes.Encoded fit g.path script
+  both : ∀ i, BothProducts top coins (g.tasks i) i.val (challenges i)
+  size : coins.val.length = j+1
+
+variable {fit : j+1 < 2^64}
+
+theorem Calculated.result (h : Calculated p w x y g coins top pointFinal valuesFinal fit)
+    (pool : HayateCubic.Pool I) {l : List Tape} {more : List K}
+    (sent : l.map scalar = (entries h.challenges ++ h.scalars) ++ more) :
+    let out := (g.play pool).run l
+    out.coins = h.challenges ∧ out.tree.ok ∧ out.tree.point = h.point ∧
+      out.tree.values = h.values :=
+  HayateRustTree.data h.accepted sent
+
+theorem calculated
+    (normal : Ordinary spec)
+    (registered : RegisteredJobs rs mults spec logical (n+1) width sources cs)
+    (small : j+1 ≤ 18) (bound : n+1 ≤ 31)
+    (shape : top.val.length = j+1) (depth : layers.val.length = n)
+    (products : tuples.top_products tuples.raw tuples.field tuples.scale play ticketPost ts rs mults
+      top = ok (.Ok coins,[]))
+    (initial : transitions.begin_tree transitions.field treeReader us top =
+      ok ((pointNext,valuesNext),vs))
+    (check : transitions.verify_layers transitions.field treeReader vs layers
+      (pointNext,valuesNext) none = ok (.Ok (traces,pointFinal,valuesFinal),[]))
+    (front : During p w x z ts []) (back : During p w z y us [])
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (HayateDrawPlan.lookup (j+1) n).length ≤ limit) :
+    ∃ data : Data I j n,
+      data.tasks = fill (plan spec sources width) (n+1) cs registered.valid ∧
+      Nonempty (Calculated p w x y data coins top pointFinal valuesFinal width) := by
+  change (effective x.inputs).length + (HayateDrawPlan.copies tupleBill (j+1) ++
+    HayateDrawPlan.tree n).length ≤ limit at early
+  rw [List.length_append,pair_cost] at early
+  obtain ⟨size,tickets,billed,checked⟩ :=
+    product_read (registered.aligned normal) registered.requests.once products front start before
+      (back.1.trans after) safe (by omega)
+  have cost := billed.cost.length start before
+  rw [pair_cost] at cost
+  have len : (top.val.map transitions.separate).length = j+1 := by rw [List.length_map,shape]
+  obtain ⟨ev,evs⟩ := transitions.vector len
+  have ended := transitions.tree evs initial check
+  rw [depth] at ended
+  obtain ⟨path,pt,out,run,atEnd⟩ := ended
+  obtain ⟨script,scalars,emitted,del,agrees⟩ := tree_log run width back start
+    (before.trans front.1) after safe (by omega)
+  rw [product_target evs checked] at agrees
+  exact ⟨⟨_,path,small,bound⟩,rfl,
+    ⟨⟨tickets,pt,out,script,scalars,agrees,atEnd,billed.join del,emitted,checked,size⟩⟩⟩
+open NativeTranscript (Transcript)
+open HayatePayload (fields atSlot parent)
+open HayateRustTreeBytes (request)
+open HayateLookupRead (Manifest sequenceAt record bound)
+open HayateBundles (Tuple)
+open WhirMultiProof (Collision)
+
+variable {cache : Cache} {root : Transcript} {a₀ a₁ : Input}
+    {events : List HayateHistory.Event} {ds : List Input}
+
+structure GkrTape (p : S → Op S) (w : World) (cache : Cache)
+    (root : Transcript) (x y : State S) (g : Data I j n)
+    (coins : Vec tuples.Ticket) (top : Slice tuples.Pair) (pt v : Vec Sextic)
+    (fit : j+1 < 2^64) (ds : List Input) : Prop where
+  payment : effective y.inputs = effective x.inputs ++ ds
+  bill : List.Forall₂ HayateTypedInput.matchesDraw (HayateDrawPlan.lookup (j+1) n) ds
+  checked : ∀ (pool : HayateCubic.Pool I) (rest : List Tape),
+    let out := (g.play pool).run (ds.map (page w) ++ rest)
+    out.tree.ok ∧ transitions.At out.tree.point out.tree.values pt v ∧
+    ∀ i, BothProducts top coins (g.tasks i) i.val (out.coins i)
+  visible : ∀ {i addr}, ds[i]? = some addr → ∃ z : Page,
+    (HayateHistory.read addr).read cache = some z ∧
+    (∀ tag, fields tag (parent z) = values tag root) ∧
+    HayateRustTreeBytes.Absent z ∧
+    fields HayateRustTreeBytes.request (HayatePayload.child z) = sequenceAt (j+1) i ∧
+    (2*(j+1) ≤ i → HayateGkrMessages.Sent (HayatePayload.child z) fit g.path (i-2*(j+1)))
+
+theorem Calculated.read (h : Calculated p w x y g coins top pointFinal valuesFinal fit)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (suspension : Suspended w cache root a₀ a₁ events)
+    (opened : Quoted w root a₀ a₁ x.live.view.current)
+    (fresh : ∀ name, CleanLabel name → HayateRustFrames.values name x.live.view.current = [])
+    (free : ¬ Collision cache) :
+    ∃ ds, GkrTape p w cache root x y g coins top pointFinal valuesFinal fit ds := by
+  obtain ⟨ds,eq,draws,journal,paid⟩ := h.paid.measured start before
+  refine ⟨ds,eq,draws,?_,?_⟩
+  · intro pool rest
+    have read := h.result pool (l := ds.map (page w) ++ rest) (more := rest.map scalar)
+      (by rw [List.map_append,List.map_map,paid])
+    dsimp only at read ⊢
+    rw [read.1,read.2.2.1,read.2.2.2]
+    exact ⟨read.2.1,h.output,h.both⟩
+  · intro i addr loc
+    obtain ⟨page,msg,publicData,sent⟩ := (journal.2 opened).2.2 suspension free loc
+    exact ⟨page,msg,publicData,HayateRustTreeBytes.no_opening h.emitted sent fresh,
+      HayateRustTreeBytes.printed_at h.emitted sent fresh⟩
+
+structure LookupParent (root : Transcript) (spec : Fin (j+1) → Spec d)
+    (fit : j+1 < 2^64) (logical slot offset : Nat) (cs : Counts (j+1)) : Prop where
+  fits : logical < 2^64
+  request : (values "canonical mult-gkr extension lookups v1" root)[slot]? =
+    some (HayateLookupWire.requests spec fit logical)
+  linear : values "canonical mult-gkr virtual linear v1" root = [HayateLookupRead.linearBytes]
+  backend : ∃ m : Manifest d, ∀ i, (values "packed canonical backend extension tuple lookup v1"
+    root)[offset+i.val]? = some (HayateLookupWire.backend.encode (bound m (spec i) logical))
+  counters : (values "canonical mult-gkr multiplicities v1" root)[slot]? =
+    some ((HayateMultiplicity.codec fit).encode cs)
+
+theorem GkrTape.decoded {r slot offset : Nat} {sources : Sources d (Tuple r)}
+    {g : Data (Tuple r) j n}
+    (h : GkrTape p w cache root x y g coins top pointFinal valuesFinal width ds)
+    (registered : RegisteredJobs rs mults spec logical (n+1) width sources cs)
+    (tasks : g.tasks = fill (plan spec sources width) (n+1) cs registered.valid)
+    (configuration : LookupParent root spec width logical slot offset cs)
+    (loc : ds[i]? = some addr) :
+    ∃ page, (HayateHistory.read addr).read cache = some page ∧
+      HayateReadPhases.mid n slot page
+        (HayateLookupRead.readPlan spec sources width logical slot offset page i) i =
+          some (HayateBranches.announced g i) := by
+  obtain ⟨page,msg,prior,_,indices,sent⟩ := h.visible loc
+  refine ⟨page,msg,?_⟩
+  rw [HayateLookupRead.decoded]
+  refine ⟨⟨configuration.fits,?_,?_,?_,indices⟩,⟨cs,?_,registered.valid,tasks.symm⟩,sent⟩
+  · rw [atSlot,prior];exact configuration.request
+  · rw [prior];exact configuration.linear
+  · obtain ⟨m,ordered⟩ := configuration.backend
+    refine ⟨m,fun a => ?_⟩
+    rw [HayateLookupRead.received,atSlot,prior]
+    exact ordered a
+  · rw [atSlot,prior];exact configuration.counters
+
+#print axioms Calculated.result
+#print axioms calculated
+#print axioms Calculated.read
+#print axioms GkrTape.decoded
+end
+end RustMachine

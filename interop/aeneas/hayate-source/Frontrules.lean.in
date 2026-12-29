@@ -1,0 +1,146 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks PublicStatement GeneralPbsStatement Statement)
+open wiring.Concrete (goldCopy raw)
+open Aeneas.Std.core.result.Result (Ok)
+open RustPack (arrayVec arrayOf residue residue_inj vec_injective array_injective)
+open Aeneas.Std.ControlFlow
+variable {t : WireStatement} {g : WireGeneral} {u : OwnedStatement}
+    {data : Slice Goldilocks} {mask : Vec Goldilocks} {src : Vec Goldilocks}
+open HayateRustAssembly (statement generalStatement collecting outputs generalOutputs
+  normalizedId columnsId)
+open HayateRustVerifiers (params gates)
+open HayateRustRoleOpening (prefixed)
+open HayateRustLaunch (Passed preparedOutput)
+open HayateRustRoles (singleGate)
+open WhirMultiProof (Raw baseValue)
+variable {ctx : Contexts α} {k : Entry} {extra : Rules α S} {d : C α}
+  {mainRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w true k a x y}
+open wiring (Plan)
+open RustPack (sizes sizes_inj)
+open HayateRustAssembly (fusedInputs prefixInputs)
+open Protocol13NoPowSecurity (GoldPbsInstance)
+open HayateStatementWords (sent)
+open HayateExtract
+variable {pl : Plan} {gate : GoldPbsInstance} {us : Vec Goldilocks}
+open HayateRustAssembly (shapeId baseId basisId encodedBase radixValue accShape)
+open HayateRustVerifiers (configId)
+open HayateRadix (F)
+def wireShape (v : wiring.Shape) : V α :=
+  .fields [sizes v.polynomial_size,sizes v.rounds,sizes v.padded_rounds]
+
+def wireBase (b : wiring.BaseConfig) : V α :=
+  .fields [.word b.basis_bits.val,sizes b.logical_len,sizes b.repetitions]
+
+def SetShape (c : C α) :=
+  ∃ (n l : Usize) (v : wiring.Shape),
+    c.arg 0 = sizes n ∧ c.arg 1 = sizes l ∧ c.out = wireShape v ∧
+    wiring.Shape.new n l = ok (Ok v)
+
+def GetRadix (c : C α) :=
+  ∃ (b : wiring.BaseConfig) (n : Usize),
+    c.arg 0 = wireBase b ∧ c.out = sizes n ∧ b.radix = ok (Ok n)
+
+def ToField (c : C α) :=
+  ∃ (n : Usize) (x : Goldilocks),
+    c.arg 0 = sizes n ∧ c.out = wireScalar x ∧ wiring.usize_to_field_pbs n = ok x
+
+def frontendOps : Rules α S where
+  region _ _ _ _ _ := True
+  leaf name c _ _ :=
+    (name = fusedInputs → PublicPair c) ∧
+    (name = prefixInputs → PublicPrefix c) ∧
+    (name = accShape → SetShape c) ∧
+    (name = radixValue → GetRadix c) ∧ (name = encodedBase → ToField c)
+
+def frontendFx : Rules α S := bothFx handoffFx frontendOps
+
+theorem Includes.transfers (incl : Includes extra frontendFx) : Includes extra handoffFx :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).1,fun _ _ _ _ h => (incl.2 _ _ _ _ h).1⟩
+theorem Includes.frontend (incl : Includes extra frontendFx) : Includes extra frontendOps :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).2,fun _ _ _ _ h => (incl.2 _ _ _ _ h).2⟩
+
+structure RotationSize (shape radix : V α) where
+  publicShape : wiring.Shape
+  base : Goldilocks
+  placed : shape = wireShape publicShape
+  constant : radix = wireScalar base
+  ring : publicShape.polynomial_size.val = 1024
+  width : publicShape.rounds.val = 728
+  padded : publicShape.padded_rounds.val = 1024
+  power : baseValue (raw base) = 256
+theorem Detailed.rotation_size (incl : Includes extra frontendFx)
+    (detail : Detailed extra mainRun) :
+    Nonempty (RotationSize (mainRun.r (shapeId k)) (mainRun.r (baseId k))) := by
+  obtain ⟨_,_,c,ring,width,eq,step⟩ := HayateRustAssembly.shape_inputs detail.pre detail.post
+  obtain ⟨n,l,v,hn,hl,hv,run⟩ := (incl.frontend.foreign step).2.2.1 rfl
+  have nval : n.val = 1024 := Value.word.inj (hn.symm.trans (ring.trans mainRun.geometry.ring))
+  have lval : l.val = 728 := Value.word.inj (hl.symm.trans (width.trans mainRun.geometry.lwe))
+  obtain ⟨sz,rounds,pad⟩ := actual_shape nval lval run
+  obtain ⟨_,_,m,src,ret,get⟩ := HayateRustAssembly.radix_inputs detail.pre
+  obtain ⟨b,q,par,num,radix⟩ := (incl.frontend.foreign get).2.2.2.1 rfl
+  have bits := (mainRun.geometry.at_call mainRun.pre).config.basis
+  rw [← src,par] at bits
+  have qval := radix_size (show b.basis_bits.val = 8 from Value.word.inj bits) radix
+  obtain ⟨_,_,d,input,res,send⟩ := HayateRustAssembly.encode_inputs detail.pre
+  obtain ⟨j,x,hj,hx,word⟩ := (incl.frontend.foreign send).2.2.2.2 rfl
+  have je : j = q := sizes_inj (hj.symm.trans (input.trans (ret.trans num)))
+  refine ⟨⟨v,x,eq.trans hv,res.trans hx,sz,rounds,pad,?_⟩⟩
+  rw [base_word word,je,qval]
+  norm_num
+
+#print axioms Includes.transfers
+#print axioms Includes.frontend
+#print axioms Detailed.rotation_size
+end
+end RustMachine

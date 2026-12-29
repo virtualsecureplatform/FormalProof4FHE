@@ -29,23 +29,26 @@ theorem project_bound {P : Point F → Prop} {b : ℕ}
   obtain ⟨z,hz,rfl⟩ := mem_image.mp hp
   exact hf z hz
 
-theorem cost_le (D J B Z i : ℕ) : cost D J B Z i ≤ cost D J B Z 0 := by
+theorem cost_le (δ D J B Z i : ℕ) : cost δ D J B Z i ≤ cost δ D J B Z 0 := by
   simp only [cost,Nat.sub_zero]
   gcongr <;> omega
 
-def budget (n D J B Z : ℕ) :=
-  Z + J * (loss n * ordinaryCost D (Z+J)) + B * (4 * loss n * cost D J B Z 0)
+def budget (n D J B Z : ℕ) (δ : ℕ := 4) (R : ℕ := 4) :=
+  Z + J * (loss n δ * ordinaryCost δ D (Z+J)) + B * (R * loss n δ * cost δ D J B Z 0)
 
-theorem quartic (c : Certificate n k agr) (xs : Fin n → F) (y : Rows F n)
-    (extra : Witness F → Finset F) (four : ∀ r, (extra r).card ≤ 4)
-    (distinct : Function.Injective xs) (ratio : n-(k-1) ≤ 4*(c.A-(k-1)))
+/-- Power batching of δ+1 tables. The geometry ratio R is chosen
+    independently of the degree of the challenge path. -/
+theorem power {δ R : ℕ} (pos : 0 < δ) (positive : 0 < R) (large : R ≤ loss n δ)
+    (c : Certificate n k agr) (xs : Fin n → F) (y : Rows F n δ)
+    (extra : Witness F δ → Finset F) (extraBound : ∀ r, (extra r).card ≤ δ)
+    (distinct : Function.Injective xs) (ratio : n-(k-1) ≤ R*(c.A-(k-1)))
     (fact : ∀ l ≤ k-1, (l.factorial : F) ≠ 0)
     (char : ∀ i : ℕ, 0 < i → i ≤ c.J → (i : F) ≠ 0) :
-    ∃ exc : Finset F, exc.card ≤ budget n (k-1) c.J c.B (4*c.Z+3) ∧
+    ∃ exc : Finset F, exc.card ≤ budget n (k-1) c.J c.B (δ*c.Z+(δ-1)) δ R ∧
       ∀ z ∉ exc, ∀ p : F[X], p.natDegree ≤ k-1 → c.A ≤ (matchesAt xs (batch y z) p).card →
         Certified xs y (k-1) extra (z,p) := by
   let v := fun i => WhirAuxLinear.poly (fun j => y j i)
-  obtain ⟨q,hq,vanish⟩ := WhirEtaInterpolation.quartic_interpolant c.valid c.degree
+  obtain ⟨q,hq,vanish⟩ := WhirEtaInterpolation.interpolant pos c.valid c.degree
     c.positive xs v distinct (fun _ => WhirAuxLinear.degree _)
   have nz (z) : Coeff q z ≠ 0 := (vanish z).1
   obtain ⟨d,hd,pre,sz,top,nzHead⟩ := peak q hq nz
@@ -56,25 +59,25 @@ theorem quartic (c : Certificate n k agr) (xs : Fin n → F) (y : Rows F n)
   let fail := Bad xs y extra (k-1) c.A
   let ordinary (i : ℕ) := project fun p => fail p ∧ WhirOrdinary.regular (headEq q d p.1) i p.2
   let joint (i : ℕ) := project fun p => fail p ∧ Regular (jet (Coeff q p.1)) i p.2
-  let Z := 4*c.Z+3
-  have ord (i : ℕ) : (ordinary i).card ≤ loss n * ordinaryCost (k-1) (Z+c.J) := by
+  let Z := δ*c.Z+(δ-1)
+  have ord (i : ℕ) : (ordinary i).card ≤ loss n δ * ordinaryCost δ (k-1) (Z+c.J) := by
     apply project_bound
     intro s hs
     obtain ⟨r,hr,er⟩ := WhirOrdinary.stage q hq d i
-    apply curves xs y extra distinct four ha h.2.1 ratio (fun p hp => (hs p hp).1)
-    apply ordinary_cover xs y s (by omega) hj fact hr
+    apply curves xs y extra distinct extraBound ha h.2.1 ratio large (fun p hp => (hs p hp).1)
+    apply ordinary_cover pos xs y s (by omega) hj fact hr
     intro p hp
     refine ⟨(hs p hp).1.1,?_⟩
     simp only [WhirOrdinary.val,WhirTaylor.sep,er]
     exact (hs p hp).2
   have reg (i : ℕ) (hi : i < c.B) :
-      (joint i).card ≤ 4 * loss n * cost (k-1) c.J c.B Z 0 := by
+      (joint i).card ≤ R * loss n δ * cost δ (k-1) c.J c.B Z 0 := by
     apply project_bound
     intro s hs
-    have cov := stage_cover xs y q hq h.2.2.2.1 (by omega) fact i hi s
+    have cov := stage_cover pos xs y q hq h.2.2.2.1 (by omega) fact i hi s
       (fun p hp => ⟨(hs p hp).1.1,(hs p hp).2⟩)
-    exact (sheets xs y extra distinct four ha h.2.1 ratio (fun p hp => (hs p hp).1) cov).trans
-      (Nat.mul_le_mul_left _ (cost_le _ _ _ _ _))
+    exact (sheets xs y extra distinct extraBound ha h.2.1 ratio large positive (fun p hp => (hs p hp).1) cov).trans
+      (Nat.mul_le_mul_left _ (cost_le _ _ _ _ _ _))
   refine ⟨pre ∪ (range c.J).biUnion ordinary ∪ (range c.B).biUnion joint,?_,?_⟩
   · unfold budget
     refine (card_union_le _ _).trans (Nat.add_le_add ((card_union_le _ _).trans
@@ -101,6 +104,17 @@ theorem quartic (c : Certificate n k agr) (xs : Fin n → F) (y : Rows F n)
   · obtain ⟨i,hi,hr⟩ := regular
     exact out.2 (mem_biUnion.mpr ⟨i,mem_range.mpr (hi.trans_le hd),
       mem_filter.mpr ⟨mem_univ _,p,bad,hr⟩⟩)
+
+theorem quartic (c : Certificate n k agr) (xs : Fin n → F) (y : Rows F n)
+    (extra : Witness F → Finset F) (four : ∀ r, (extra r).card ≤ 4)
+    (distinct : Function.Injective xs) (ratio : n-(k-1) ≤ 4*(c.A-(k-1)))
+    (fact : ∀ l ≤ k-1, (l.factorial : F) ≠ 0)
+    (char : ∀ i : ℕ, 0 < i → i ≤ c.J → (i : F) ≠ 0) :
+    ∃ exc : Finset F, exc.card ≤ budget n (k-1) c.J c.B (4*c.Z+3) ∧
+      ∀ z ∉ exc, ∀ p : F[X], p.natDegree ≤ k-1 → c.A ≤ (matchesAt xs (batch y z) p).card →
+        Certified xs y (k-1) extra (z,p) := by
+  exact power (by decide : 0 < 4) (by decide : 0 < 4) (by unfold loss; omega)
+    c xs y extra four distinct ratio fact char
 
 abbrev initial := aux14 ⟨0,by decide +kernel⟩
 

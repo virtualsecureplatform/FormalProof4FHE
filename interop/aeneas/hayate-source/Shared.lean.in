@@ -1,0 +1,249 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw baseValue Collision)
+open HayateRustPrime (firstTag roundTag watched line matrix)
+open HayateRustAccess (page)
+open HayateCallList (effective Logged)
+open HayateCoins (vector)
+open HayateHadamard (shape)
+open HayateProfiles (Tape)
+open HayateRustMessages (Note)
+open curves (Row MatrixPair Geometry)
+open HayatePackedMessages (lanes)
+open HayateAtomic (F)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {d : ℕ} {k : Usize} {h j : Slice U8} {ds e o : Vec Raw}
+    {sh : curves.PackedShape Raw} {proof : curves.ZeroProof Raw}
+    {q : MatrixPair Raw} {rep : curves.Report} {eq : Vec Raw}
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList)
+open HayateRustSeries (flatten Read Present)
+open HayateRustPrime (offset)
+open HayateDrawPlan (copies)
+open HayateCubic (Pool)
+open HayatePacked (Rows)
+open HayateHadamard (Factor mix)
+
+variable {cache : Cache} {g C baseIndex : ℕ}
+    {product : SharedData} {weights : WordsList}
+    {count : Usize} {queries : List MVec} {sub : ProductCheck}
+open HayateBundles (Tuple)
+open HayateHadamard (Data)
+open curves (tauTag)
+variable {rCount dim : ℕ} {a₀ : Input} {gateCount : Usize}
+
+structure Taus (p : S → Op S) (w : World) (x y : State S) (b : Bool) (g : ℕ)
+    (weights : WordsList) (address : Input) : Prop where
+  sent : Reported p w x y [HayateDrawPlan.base (tauTag b) 6 true] [none] [address]
+  len : weights.val.length = 6
+  powers : ∀ {app : Slice U8} {id : Block} {init : S} {first last : State S},
+    Start w app id init first → Steps p w first x → Steps p w y last →
+    Covered w last.inputs → Weighted weights g (HayateCoins.vector 6 (page w address))
+
+theorem tau_weights (num : 1 < gateCount.val) (degree : k.val = 6)
+    (draw : curves.fold_weights curves.gold packedFeedback ts gateCount k b = ok (weights,us))
+    (run : During p w x y ts us) : ∃ a, Taus p w x y b gateCount.val weights a := by
+  rcases curves.derived_weights (Nat.lt_trans (by decide) num) degree draw with
+    ⟨small,_⟩ | ⟨_,l,v,tag,e,h⟩
+  · omega
+  obtain ⟨xs,spent,eq⟩ := got tag (show (6#usize).val = 6 from rfl) e
+  obtain ⟨_,req⟩ := run.prime spent (by cases b <;> decide +kernel)
+  refine ⟨_,req.reported true,?_,?_⟩
+  · have len : (v.val.map baseValue).length = 6 := by
+      rw [eq,List.length_map,List.length_map,req.count]
+    let vals (i : Fin 6) := (v.val.map baseValue)[i.val]'(by rw [len];exact i.isLt)
+    refine (h vals ?_).size
+    apply List.ext_getElem
+    · rw [len,List.length_ofFn]
+    intro i hi hi'
+    rw [List.getElem_ofFn]
+  intro app id init first last start before after safe
+  apply h
+  rw [eq]
+  exact req.actual start before after safe (by decide)
+
+theorem Taus.seen (h : Taus p w x y b g weights a₀)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs)
+    (outer : x.live.view.parent = none) :
+    offset y.live.view.current = offset x.live.view.current ∧
+      Read cache [a₀] (fun _ _ => True) := by
+  have seen := h.sent.record start before free log outer
+  constructor
+  · unfold offset
+    simp only [seen.changes firstTag (.inl rfl),seen.changes roundTag (.inr rfl)]
+    simp [HayateRustMessages.printed,HayateRustMessages.select]
+  intro i a atIndex
+  obtain ⟨z,read,active,_⟩ := seen.read atIndex
+  exact ⟨z,read,active,trivial⟩
+
+namespace ProductSeries
+
+variable (s : ProductSeries p w x y n sh product weights count 0 6 queries)
+
+def sharedProof (columns : Data rCount dim n count.val g) :
+    HayateProducts.Proof rCount dim n count.val g :=
+  ⟨columns,fun j => (s.rows j).msg,fun j => SharedData.inputs product count.val g j.val⟩
+
+theorem shared_checked (geo : Geometry sh n count.val)
+    (rules : Weighted weights (g+1) (HayateCoins.vector 6 (page w a₀)))
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs)
+    (pool : Pool (Tuple rCount)) (columns : Data rCount dim n count.val g) (rest : List Tape) :
+    let v := s.sharedProof columns
+    let result := (v.play pool).run ((a₀ :: flatten s.blocks).map (page w) ++ rest)
+    v.check result ∧
+      ∀ j, curves.Matches (s.rows j).sub.query.val ((result.rounds j).1.query HayatePacked.nodes) := by
+  dsimp only
+  rw [List.map_cons,HayateRustSeries.mapped]
+  obtain ⟨same,each⟩ := HayateRustSeries.shared pool (s.sharedProof columns) (page w a₀)
+    (blocks := fun j => (s.blocks j).map (page w))
+    (by intro j;rw [List.length_map,s.sizes start before j]) rest
+  have ok (j : Fin 6) := (s.rows j).checked geo
+    (show (s.rows j).index.val = j.val by rw [s.indices,Nat.zero_add]) rules start
+    (before.trans (s.prior j)) ((s.later j).trans after) safe pool
+    (fun u => columns.layer u (HayateCoins.vector 6 (page w a₀) j))
+  constructor
+  · intro j
+    obtain ⟨tail,result⟩ := each j
+    rw [same,result]
+    exact ⟨(ok j tail).1,(ok j tail).2.2⟩
+  intro j
+  obtain ⟨tail,result⟩ := each j
+  rw [result]
+  exact (ok j tail).2.1.1
+
+end ProductSeries
+open HayateSingle (Plain part sole)
+
+theorem tau_single (num : gateCount.val = 1) (degree : k.val = 6)
+    (draw : curves.fold_weights curves.gold packedFeedback ts gateCount k b = ok (weights,us))
+    (run : During p w x y ts us) :
+    Quiet p w x y ∧ Weighted weights 1 (fun _ : Fin 1 => 1) := by
+  rcases curves.derived_weights (by omega) degree draw with ⟨_,rfl,rules⟩ | ⟨big,_⟩
+  · rw [num] at rules
+    exact ⟨run.empty,rules⟩
+  omega
+
+theorem only_gate {d : ℕ} (cols : HayateHadamard.Input d 0 → Row) :
+    mix cols 1 = fun j => cols (sole j) := by
+  funext j
+  cases j <;> simp [mix,sole]
+
+namespace ProductSeries
+
+variable (s : ProductSeries p w x y n sh product weights count 0 1 queries)
+
+def singleProof (columns : Data rCount dim n count.val 0) :
+    Plain rCount dim n count.val :=
+  ⟨columns,(s.rows 0).msg,fun j => SharedData.inputs product count.val 0 0 (sole j)⟩
+
+theorem single_checked (geo : Geometry sh n count.val)
+    (rules : Weighted weights 1 (fun _ : Fin 1 => 1))
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last) (safe : Covered w last.inputs)
+    (pool : Pool (Tuple rCount)) (columns : Data rCount dim n count.val 0)
+    (rest : List Tape) (bs : List Bool) :
+    let v := part (bs := bs) pool (s.singleProof columns)
+    let result := v.play.run ((flatten s.blocks).map (page w) ++ rest)
+    v.check result ∧ curves.Matches (s.rows 0).sub.query.val (result.1.query HayatePacked.nodes) := by
+  have eq : flatten s.blocks = (s.rows 0).addresses := by
+    rw [HayateRustSeries.cons]
+    simp [flatten,blocks]
+  rw [eq]
+  have checked := (s.rows 0).checked (g := 0) (j := (0 : Fin 1)) geo (s.indices 0)
+    rules start (before.trans (s.prior 0)) ((s.later 0).trans after) safe pool
+    (fun u j => (columns.tables (sole j)).table (HayateBase.rows dim u)) rest
+  rw [only_gate] at checked
+  exact ⟨⟨checked.1,checked.2.2⟩,checked.2.1.1⟩
+
+end ProductSeries
+
+theorem shared_seen {s : ProductSeries p w y z n sh product weights count 0 6 queries}
+    (h : Taus p w x y b g weights a₀)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache z.inputs)
+    (outer : x.live.view.parent = none) (columns : Data rCount dim n count.val d) :
+    Read cache (a₀ :: flatten s.blocks) (fun i page =>
+      HayateReadProducts.common (HayatePayload.parent page) (offset x.live.view.current)
+        columns i = some (HayateDelivered.shared (s.sharedProof columns) i)) := by
+  obtain ⟨loc,first⟩ := h.seen start before free (s.reported.bill.progress.prefix_log log) outer
+  have pre :=  before.trans h.sent.bill.progress
+  rw [← loc]
+  exact HayateRustSeries.read_shared (s.sharedProof columns) (s.sizes start pre)
+    first (s.shown start pre free log (h.sent.parent.trans outer))
+
+theorem single_seen {s : ProductSeries p w x y n sh product weights count 0 1 queries}
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs)
+    (outer : x.live.view.parent = none) (columns : Data rCount dim n count.val 0) :
+    Read cache (flatten s.blocks) (fun i page =>
+      HayateReadProducts.one (HayatePayload.parent page) (offset x.live.view.current)
+        columns i = some (HayateDelivered.plain (s.singleProof columns) i)) := by
+  have eq : flatten s.blocks = s.blocks 0 := by rw [HayateRustSeries.cons];simp [flatten]
+  rw [eq]
+  have seen := s.shown start before free log outer 0
+  rw [Fin.val_zero,HayateRustSeries.shift_zero] at seen
+  intro i a atIndex
+  obtain ⟨z,read,active,showed⟩ := seen i a atIndex
+  exact ⟨z,read,active,(HayateReadProducts.plain _ _ _ _ _).mpr ⟨rfl,showed⟩⟩
+
+#print axioms tau_weights
+#print axioms Taus.seen
+#print axioms ProductSeries.shared_checked
+#print axioms tau_single
+#print axioms only_gate
+#print axioms ProductSeries.single_checked
+#print axioms shared_seen
+#print axioms single_seen
+end
+end RustMachine

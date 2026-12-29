@@ -1,0 +1,214 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustDeferred (Begin Gamma CallArgs gammaId gammaCall gammaName
+  transforms tslot layoutsName transformName evalsName)
+open HayateRustOrdinary (leaf full label)
+open HayateRustChain (decompose)
+open RustPack (stageList layouts tableValues)
+open support (Registry Data)
+variable {d f : C α} {reg : Registry} {j : Local (Item α)}
+    {data : Data} {u : State S} {t : Entries α}
+
+def hasTransform (reg : Registry) := reg.val.any (fun t => t.ntt_poly_size.isSome)
+def blockList (reg : Registry) : V α :=
+  .fields (reg.val.map fun t => RustPack.optional t.ntt_poly_size)
+def optionalBlocks (reg : Registry) : V α :=
+  if hasTransform reg then .variant 1 [blockList reg] else .variant 0 []
+
+theorem transformed (src : c.arg 1 = stageList reg)
+    (child : Child library model (fx codec id p w) (gammaId b) c j t (tslot b) x y) :
+    Quiet p w x y ∧ j (tslot b) = optionalBlocks reg := by
+  obtain ⟨e,_,⟨ret,_,args⟩,call⟩ := child
+  have lf : Leaf codec id p w transforms e x y := by cases b <;> exact (leaf call).1
+  have ok (ts) (e₀ : TranscriptCall codec id transforms e ts) :
+      (∃ s : Registry, e.arg 0 = stageList s ∧ e.out = optionalBlocks s) ∧ ts = [] := e₀
+  refine ⟨quiet lf fun _ h => (ok _ h).2,?_⟩
+  obtain ⟨_,ts,_,tr⟩ := lf
+  obtain ⟨s,input,out⟩ := (ok ts tr).1
+  have align : e.arg 0 = c.arg 1 := by cases b <;> exact args.1
+  have eq := RustPack.stageList_inj (input.symm.trans (align.trans src))
+  subst s
+  exact Eq.trans (by cases b <;> exact ret) out
+
+theorem Posts_before (src : c.arg 1 = stageList reg)
+    (trace : Record library model (gammaId b) c j t)
+    (order : ∀ q, HayateRustFlow.Follows q t →
+      Chain (Child library model (fx codec id p w) (gammaId b) c j t) q x y) :
+    j (tslot b) = optionalBlocks reg := by
+  cases b
+  · obtain ⟨_,call,_⟩ := (order _ (plainGamma.order (full trace.control))).next
+    exact (transformed (b := false) src call).2
+  · obtain ⟨_,_,_,call,_⟩ := (order _ (liftGamma.order (full trace.control))).until
+    exact (transformed (b := true) src call).2
+
+def Notices (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (b : Bool) (reg : Registry) (c : C α) (x y : State S) :=
+  ∃ m n o, (if b then Post (fx codec id p w) layoutsName (c.arg 3) x m else x = m) ∧
+    Quiet p w m n ∧
+    (if hasTransform reg then Post (fx codec id p w) transformName (blockList reg) n o
+      else n = o) ∧
+    (if b then Post (fx codec id p w) evalsName (c.arg 4) o y else o = y)
+
+def Toss (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (b : Bool) (reg : Registry) (c : C α) (x y : State S) :=
+  ∃ z phase, Notices codec id p w b reg c x z ∧
+    SexticRead p w z y (utf8 gammaName) c.out phase
+theorem gamma_end
+    (tail : Chain (Child library model (fx codec id p w) (gammaId b) c j t)
+      (HayateRustDeferred.path (if b then [4,6] else [2,4])) x y) :
+    ∃ phase, SexticRead p w x y (utf8 gammaName) c.out phase := by
+  apply flipped (codec := codec) (id := id)
+  cases b <;>
+    obtain ⟨v,⟨d,_,⟨out,_,arg⟩,draw⟩,tail⟩ := tail.next <;>
+    obtain ⟨_,⟨u,_,⟨_,_,res⟩,ret⟩,done⟩ := tail.next <;>
+    rw [← done.done] <;>
+    exact ⟨v,d,arg.1,Eq.trans (Eq.symm out) (Eq.symm res.1),leaf draw,u,leaf ret⟩
+
+theorem announced_blocks (src : c.arg 1 = stageList reg)
+    (extra : b = true → (c.arg 2).tag = 1)
+    (run : Run library model (fx codec id p w) (.body (gammaId b)) c x y) :
+    Toss codec id p w b reg c x y := by
+  obtain ⟨j,t,trace,order⟩ := decompose run
+  have result := Posts_before src trace order
+  have known : (j (tslot b)).tag = (hasTransform reg).toNat := by
+    rw [result,optionalBlocks]
+    cases hasTransform reg <;> rfl
+  obtain ⟨z,start,tail⟩ := (order _ (HayateRustDeferred.draw_order b true (hasTransform reg)
+    trace extra known)).split
+  obtain ⟨q,pass⟩ := gamma_end tail
+  refine ⟨z,q,?_,pass⟩
+  cases active : hasTransform reg <;> rw [active] at start
+  · cases b
+    · obtain ⟨v,call,done⟩ := start.next
+      rw [← done.done]
+      exact ⟨x,v,v,rfl,(transformed (b := false) src call).1,by rw [active];rfl,rfl⟩
+    · obtain ⟨m,⟨l,_,⟨_,_,args⟩,send⟩,rest⟩ := start.next
+      obtain ⟨n,call,rest⟩ := rest.next
+      obtain ⟨_,⟨e,_,⟨_,_,values⟩,post⟩,done⟩ := rest.next
+      rw [← done.done]
+      exact ⟨m,n,n,⟨l,args.1,args.2.1,leaf send⟩,(transformed (b := true) src call).1,
+        by rw [active];rfl,⟨e,values.1,values.2.1,leaf post⟩⟩
+  · have blocks : (j (tslot b)).get 0 = blockList reg := by
+      rw [result,optionalBlocks,active];rfl
+    cases b
+    · obtain ⟨v,call,rest⟩ := start.next
+      obtain ⟨_,⟨u,_,⟨_,_,args⟩,post⟩,done⟩ := rest.next
+      rw [← done.done]
+      refine ⟨x,v,_,rfl,(transformed (b := false) src call).1,?_,rfl⟩
+      rw [active]
+      exact ⟨u,args.1,Eq.trans args.2.1 blocks,leaf post⟩
+    · obtain ⟨m,⟨l,_,⟨_,_,args⟩,send⟩,rest⟩ := start.next
+      obtain ⟨n,call,rest⟩ := rest.next
+      obtain ⟨o,⟨u,_,⟨_,_,key⟩,block⟩,rest⟩ := rest.next
+      obtain ⟨_,⟨e,_,⟨_,_,values⟩,post⟩,done⟩ := rest.next
+      rw [← done.done]
+      refine ⟨m,n,o,⟨l,args.1,args.2.1,leaf send⟩,(transformed (b := true) src call).1,
+        ?_,⟨e,values.1,values.2.1,leaf post⟩⟩
+      rw [active]
+      exact ⟨u,key.1,Eq.trans key.2.1 blocks,leaf block⟩
+open HayateQuantumFold (scalar)
+open HayateLeaves (decode)
+open HayateProfiles (Tape)
+open HayateRustAccess (page)
+variable {init : S} {app : Slice U8} {tape : List Input}
+
+theorem maybe_post {flag : Bool}
+    (h : if flag then Post (fx codec id p w) name v x y else x = y) :
+    Steps p w x y ∧ y.inputs = x.inputs := by
+  cases flag
+  · have eq : x = y := h
+    subst y
+    exact ⟨.refl,rfl⟩
+  obtain ⟨_,_,pass⟩ := posted h
+  exact ⟨pass.progress,pass.inputs⟩
+
+theorem Notices.unread (h : Notices codec id p w b reg c x y) :
+    Steps p w x y ∧ y.inputs = x.inputs := by
+  obtain ⟨_,_,_,head,quiet,mid,tail⟩ := h
+  obtain ⟨p₁,e₁⟩ := maybe_post head
+  obtain ⟨p₂,e₂⟩ := maybe_post mid
+  obtain ⟨p₃,e₃⟩ := maybe_post tail
+  exact ⟨p₁.trans (quiet.progress.trans (p₂.trans p₃)),e₃.trans (e₂.trans (quiet.reads.trans e₁))⟩
+
+theorem Computation.toss (h : Computation b f j p w tape x z)
+    (args : CallArgs b d f r) (tag : (d.arg 4).tag = b.toNat)
+    (gamma : Gamma b d c r)
+    (run : Run library model (fx codec id p w) (.body (gammaId b)) c u x)
+    (start : Start w app id init first) (before : Steps p w first u)
+    (after : Steps p w x last) (safe : Covered w last.inputs) :
+    ∃ v phase, Notices codec id p w b h.weights.reg c u v ∧
+      SexticRead p w v x (utf8 gammaName) (RustRounds.scalar (α := α) h.weights.coin) phase ∧
+      tapeAt w x = tapeAt w u ++ [page w (sexticInput v (utf8 gammaName))] ∧
+      decode h.weights.coin = scalar (page w (sexticInput v (utf8 gammaName))) := by
+  have match' := (h.registered_args args).input
+  obtain ⟨v,q,posts,read⟩ := announced_blocks (gamma.stages.trans match')
+    (fun hb => by rw [(gamma.more hb).1,tag,hb];rfl) run
+  have eq : c.out = RustRounds.scalar h.weights.coin :=
+    gamma.output.trans (args.gamma.symm.trans h.weights.gamma)
+  rw [eq] at read
+  obtain ⟨step,same⟩ := posts.unread
+  have pre := before.trans step
+  refine ⟨v,q,posts,read,?_,?_⟩
+  · simp only [tapeAt,read.named start pre,List.map_append,List.map_cons,List.map_nil,same]
+  · have reply := RustPack.scalar_inj read.answer
+    rw [reply]
+    exact read.actual start pre after safe
+
+#print axioms transformed
+#print axioms Posts_before
+#print axioms gamma_end
+#print axioms announced_blocks
+#print axioms maybe_post
+#print axioms Notices.unread
+#print axioms Computation.toss
+end
+end RustMachine

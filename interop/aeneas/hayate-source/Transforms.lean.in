@@ -1,0 +1,1708 @@
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+def field : Field U64 :=
+  ⟨⟨{clone := ok}⟩,⟨wide.add⟩,⟨wide.sub⟩,⟨wide.mul⟩⟩
+
+def atWord (r : List U64) (j : ℕ) : Goldilocks :=
+  wide.val (r[j]?.getD 0#u64)
+
+theorem read_word (h : row.index_usize i = ok a) :
+    wide.val a = atWord row.val i.val := by
+  rw [atWord,indexed h]
+  rfl
+
+theorem change_word (h : row.update i a = ok tmp) :
+    tmp.val.length = row.val.length ∧
+    ∀ j, atWord tmp.val j = if i.val = j then wide.val a else atWord row.val j := by
+  unfold Slice.update at h
+  split at h
+  · contradiction
+  next x e =>
+    have lt := List.getElem?_eq_some_iff.mp e
+    rw [← Result.ok.inj h]
+    simp only [List.length_set,true_and,atWord,List.getElem?_set,ite_eq_left lt.1]
+    intro j
+    split <;> rfl
+
+theorem half_size (h : n / 2#usize = ok t) (size : n.val = 2^(d+1)) :
+    t.val = 2^d := by
+  obtain ⟨_,e,q⟩ := UScalar.div_spec n (y := 2#usize) (by decide)
+  rw [h] at e
+  rw [Result.ok.inj e,q,size,pow_succ]
+  simp
+
+def Block (row : Slice U64) (start count : ℕ) (x : Values) :=
+  ∀ j < count, atWord row.val (start+j) = x j
+
+structure Changed (row out : Slice U64) (start count : ℕ) (x : Values) : Prop where
+  size : out.val.length = row.val.length
+  inside : Block out start count x
+  outside : ∀ i, i < start ∨ start+count ≤ i → atWord out.val i = atWord row.val i
+
+theorem aside {start mid count : ℕ} (h : Changed row tmp start count x)
+    (same : start + count ≤ mid ∨ mid + count ≤ start) (b : Block row mid count y) :
+    Block tmp mid count y := by
+  intro i hi
+  rw [h.outside _ (by omega),b _ hi]
+
+theorem combine (h : Changed row tmp s.val (2^d) x)
+    (g : Changed tmp out m.val (2^d) y) (mid : m.val = s.val + 2^d) :
+    Changed row out s.val (2^(d+1)) (join d x y) := by
+  refine ⟨g.size.trans h.size,?_,?_⟩
+  · intro i hi
+    rw [pow_succ] at hi
+    by_cases hlt : i < 2^d
+    · rw [g.outside _ (by omega),h.inside i hlt,WhirBooleanRows.left hlt]
+    · rw [join,ite_eq_right hlt,show s.val + i = m.val + (i-2^d) by omega,g.inside _ (by omega)]
+  · intro i hi
+    rw [pow_succ] at hi
+    rw [g.outside _ (by omega),h.outside _ (by omega)]
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+theorem next_step {A B : Type} {f : A → Result (ControlFlow A B)}
+    {src : A} {dst : B} (h : loop f src = ok dst) :
+    ∃ r, f src = ok r ∧ (match r with | cont s => loop f s | done a => ok a) = ok dst := by
+  rw [loop] at h
+  cases eq : f src with
+  | div | fail => rw [eq] at h; contradiction
+  | ok r => exact ⟨r,rfl,by rw [eq] at h; exact h⟩
+
+theorem subtract_loop (mid : m.val = s.val + t.val) (lo : Block row s.val t.val x)
+    (hi : Block row m.val t.val (fun j => if j < i.val then (y-x) j else y j))
+    (run : coefficients_loop field row s t m i = ok out) :
+    Changed row out m.val t.val (y-x) := by
+  induction rem : t.val - i.val generalizing i row with
+  | zero =>
+    have stop : ¬i < t := by change ¬i.val < t.val; omega
+    obtain ⟨res,step,tail⟩ := next_step run
+    simp only [coefficients_loop.body,ite_eq_right stop] at step
+    cases step
+    cases tail
+    refine ⟨rfl,?_,fun _ _ => rfl⟩
+    intro j hj
+    simpa only [ite_eq_left (by omega : j < i.val)] using hi j hj
+  | succ k ih =>
+    have lt : i.val < t.val := by omega
+    have next : i < t := lt
+    obtain ⟨res,run,cont⟩ := next_step run
+    simp only [coefficients_loop.body,ite_eq_left next] at run
+    obtain ⟨pos,epos,run⟩ := advance run
+    obtain ⟨b,eb,run⟩ := advance run
+    obtain ⟨off,eoff,run⟩ := advance run
+    obtain ⟨a,ea,run⟩ := advance run
+    obtain ⟨c,ec,run⟩ := advance run
+    obtain ⟨tmp,etmp,run⟩ := advance run
+    obtain ⟨j,ej,run⟩ := advance run
+    have ep := added epos
+    have eo := added eoff
+    have inc := increment ej
+    have eq : wide.val c = (y-x) i.val := by
+      rw [wide.sub_value ec,read_word eb,read_word ea,ep,eo,lo _ lt,hi _ lt]
+      simp
+    obtain ⟨size,edited⟩ := change_word etmp
+    have low : Block tmp s.val t.val x := by
+      intro r hr
+      rw [edited,ite_eq_right (by omega),lo r hr]
+    have high : Block tmp m.val t.val (fun r => if r < j.val then (y-x) r else y r) := by
+      intro r hr
+      rw [edited,hi r hr,eq]
+      dsimp only
+      split
+      · next h =>
+        rw [show r = i.val by omega,ite_eq_left (by omega)]
+      · split <;> split <;> first | rfl | omega
+    cases run
+    have tail := ih low high cont (by omega)
+    refine ⟨tail.size.trans size,tail.inside,?_⟩
+    intro r hr
+    rw [tail.outside _ hr,edited,ite_eq_right (by omega)]
+
+theorem coefficients_verified (size : n.val = 2^d) (data : Block row s.val (2^d) x)
+    (run : coefficients field row s n = ok out) :
+    Changed row out s.val (2^d) (WhirBooleanRows.encode d x) := by
+  induction d generalizing row out s n x with
+  | zero =>
+    have stop : n ≤ 1#usize := by change n.val ≤ 1; omega
+    rw [coefficients,ite_eq_left stop] at run
+    cases run
+    exact ⟨rfl,data,fun _ _ => rfl⟩
+  | succ d ih =>
+    have pos : 0 < (2:ℕ)^d := Nat.two_pow_pos _
+    have next : ¬n ≤ 1#usize := by change ¬n.val ≤ 1; rw [pow_succ] at size; omega
+    rw [coefficients,ite_eq_right next] at run
+    obtain ⟨t,et,run⟩ := advance run
+    obtain ⟨m,em,run⟩ := advance run
+    obtain ⟨a,ea,run⟩ := advance run
+    obtain ⟨b,eb,run⟩ := advance run
+    have ht := half_size et size
+    have mid := added em
+    let u := WhirBooleanRows.encode d x
+    let v := WhirBooleanRows.encode d (fun i => x (2^d+i))
+    have lo : Changed row a s.val (2^d) u := ih ht (by
+      intro i hi
+      exact data i (by rw [pow_succ]; omega)) ea
+    have hi : Changed a b m.val (2^d) v := ih ht (aside lo (by omega) (by
+      intro i hi
+      rw [show m.val + i = s.val + (2^d+i) by omega,data _ (by rw [pow_succ];omega)])) eb
+    have h₁ : Block b s.val t.val u := ht.symm ▸ aside hi (by omega) lo.inside
+    have h₂ : Block b m.val t.val (fun j => if j < (0#usize).val then (v-u) j else v j) := by
+      simp only [ht,show (0#usize).val = 0 from rfl,Nat.not_lt_zero,ite_false]
+      exact hi.inside
+    have stage := subtract_loop mid h₁ h₂ run
+    rw [ht] at stage
+    refine combine lo ⟨stage.size.trans hi.size,stage.inside,?_⟩ (by omega)
+    intro r hr
+    rw [stage.outside _ hr,hi.outside _ hr]
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+def Powers (roots : Slice U64) (stride n : ℕ) (w : Goldilocks) :=
+  ∀ i, 2*i+1 < n → atWord roots.val (stride*i) = w^i
+
+theorem Powers.squared {stride : ℕ} (h : Powers roots stride (2^(d+1)) w) :
+    Powers roots (stride*2) (2^d) (w^2) := by
+  intro i hi
+  rw [Nat.mul_assoc,h _ (by rw [pow_succ];omega),pow_mul]
+
+def splice (k : ℕ) (x y : Values) : Values :=
+  fun r => if r < k then y r else x r
+
+theorem splice_step {pos base count : ℕ} {z : Goldilocks}
+    (next : j.val = i.val + 1) (whereAt : pos = base+i.val)
+    (step : ∀ r, atWord tmp.val r = if pos = r then z else atWord row.val r)
+    (value : z = y i.val) (data : Block row base count (splice i.val x y)) :
+    Block tmp base count (splice j.val x y) := by
+  intro r hr
+  rw [step,data r hr,value]
+  unfold splice
+  split
+  · next h => rw [show r = i.val by omega,ite_eq_left (by omega)]
+  · split <;> split <;> first | rfl | omega
+
+theorem butterfly_loop (ht : t.val = 2^d) (mid : m.val = s.val + t.val)
+    (pw : Powers roots k.val (2^(d+1)) w)
+    (lo : Block row s.val t.val (splice i.val x (low d x)))
+    (hi : Block row m.val t.val (splice i.val (fun r => x (2^d+r)) (highPart d w x)))
+    (run : transform_loop field row s k roots t m i = ok out) :
+    Changed row out s.val (2^(d+1)) (join d (low d x) (highPart d w x)) := by
+  induction rem : t.val - i.val generalizing i row with
+  | zero =>
+    have stop : ¬i < t := by change ¬i.val < t.val; omega
+    obtain ⟨res,step,tail⟩ := next_step run
+    simp only [transform_loop.body,ite_eq_right stop] at step
+    cases step
+    cases tail
+    refine combine (tmp := out) (m := m) ⟨rfl,?_,fun _ _ => rfl⟩ ⟨rfl,?_,fun _ _ => rfl⟩ (by omega)
+    · intro j hj
+      simpa only [splice,ite_eq_left (by omega : j < i.val)] using lo j (by omega)
+    · intro j hj
+      simpa only [splice,ite_eq_left (by omega : j < i.val)] using hi j (by omega)
+  | succ l ih =>
+    have lt : i.val < t.val := by omega
+    have next : i < t := lt
+    obtain ⟨res,run,cont⟩ := next_step run
+    simp only [transform_loop.body,ite_eq_left next] at run
+    obtain ⟨off,eoff,run⟩ := advance run
+    obtain ⟨a,ea,run⟩ := advance run
+    obtain ⟨pos,epos,run⟩ := advance run
+    obtain ⟨b,eb,run⟩ := advance run
+    obtain ⟨c,ec,run⟩ := advance run
+    obtain ⟨tmp,etmp,run⟩ := advance run
+    obtain ⟨delta,edelta,run⟩ := advance run
+    obtain ⟨idx,eidx,run⟩ := advance run
+    obtain ⟨root,eroot,run⟩ := advance run
+    obtain ⟨z,ez,run⟩ := advance run
+    obtain ⟨row2,erow2,run⟩ := advance run
+    obtain ⟨j,ej,run⟩ := advance run
+    have ep := added epos
+    have eo := added eoff
+    have inc := increment ej
+    have ha : wide.val a = x i.val := by
+      rw [read_word ea,eo,lo i.val lt,splice,ite_eq_right (lt_irrefl _)]
+    have hb : wide.val b = x (2^d + i.val) := by
+      rw [read_word eb,ep,hi i.val lt,splice,ite_eq_right (lt_irrefl _)]
+    have hc : wide.val c = low d x i.val := by
+      rw [wide.add_value ec,ha,hb]; rfl
+    have hz : wide.val z = highPart d w x i.val := by
+      rw [wide.mul_value ez,wide.sub_value edelta,ha,hb,read_word eroot,mult eidx,
+        pw _ (by rw [pow_succ];omega)]; rfl
+    obtain ⟨sz₁,edit₁⟩ := change_word etmp
+    obtain ⟨sz₂,edit₂⟩ := change_word erow2
+    have low₁ := splice_step inc eo edit₁ hc lo
+    have high₁ : Block tmp m.val t.val (splice i.val (fun r => x (2^d+r)) (highPart d w x)) := by
+      intro r hr
+      rw [edit₁,ite_eq_right (by omega),hi _ hr]
+    have low₂ : Block row2 s.val t.val (splice j.val x (low d x)) := by
+      intro r hr
+      rw [edit₂,ite_eq_right (by omega),low₁ _ hr]
+    have high₂ := splice_step inc ep edit₂ hz high₁
+    cases run
+    have tail := ih low₂ high₂ cont (by omega)
+    refine ⟨tail.size.trans (sz₂.trans sz₁),tail.inside,?_⟩
+    intro r hr
+    rw [tail.outside _ hr,edit₂,edit₁]
+    rw [pow_succ] at hr
+    rw [ite_eq_right (by omega),ite_eq_right (by omega)]
+theorem transform_verified (size : n.val = 2^d) (data : Block row s.val (2^d) x)
+    (pw : Powers roots k.val (2^d) w)
+    (run : transform field row s n k roots = ok out) :
+    Changed row out s.val (2^d) (dif d w x) := by
+  induction d generalizing row out s n k x w with
+  | zero =>
+    have stop : n ≤ 1#usize := by change n.val ≤ 1; omega
+    rw [transform,ite_eq_left stop] at run
+    cases run
+    exact ⟨rfl,data,fun _ _ => rfl⟩
+  | succ d ih =>
+    have pos : 0 < (2:ℕ)^d := Nat.two_pow_pos _
+    have next : ¬n ≤ 1#usize := by change ¬n.val ≤ 1; rw [pow_succ] at size; omega
+    rw [transform,ite_eq_right next] at run
+    obtain ⟨t,et,run⟩ := advance run
+    obtain ⟨m,em,run⟩ := advance run
+    obtain ⟨a,ea,run⟩ := advance run
+    obtain ⟨j,ej,run⟩ := advance run
+    obtain ⟨b,eb,run⟩ := advance run
+    have ht := half_size et size
+    have mid := added em
+    have initial := butterfly_loop (x := x) ht mid pw (by
+      intro i hi
+      rw [splice,show (0#usize).val = 0 from rfl,ite_eq_right (Nat.not_lt_zero _)]
+      exact data i (by rw [pow_succ];omega)) (by
+      intro i hi
+      rw [splice,show (0#usize).val = 0 from rfl,ite_eq_right (Nat.not_lt_zero _),show m.val + i = s.val + (2^d+i) by omega,
+        data _ (by rw [pow_succ];omega)]) ea
+    have low₁ : Block a s.val (2^d) (low d x) := by
+      intro i hi
+      rw [initial.inside i (by rw [pow_succ];omega),WhirBooleanRows.left hi]
+    have high₁ : Block a m.val (2^d) (highPart d w x) := by
+      intro i hi
+      rw [show m.val + i = s.val + (2^d+i) by omega,initial.inside _ (by rw [pow_succ];omega),
+        WhirBooleanRows.right]
+    have step : j.val = k.val * 2 := mult ej
+    have roots₂ : Powers roots j.val (2^d) (w^2) := step.symm ▸ pw.squared
+    have lo := ih ht low₁ roots₂ eb
+    have hi := ih ht (aside lo (by omega) high₁) roots₂ run
+    have pair := combine lo hi (by omega)
+    refine ⟨pair.size.trans initial.size,pair.inside,?_⟩
+    intro i h
+    rw [pair.outside _ h,initial.outside _ h]
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+theorem squared_root (limit : i.val ≤ 32)
+    (run : powers_loop0 field a i = ok b) :
+    wide.val b = wide.val a ^ (2^(32-i.val) : ℕ) := by
+  induction rem : 32 - i.val generalizing i a with
+  | zero =>
+    have stop : ¬i < 32#usize := by change ¬i.val < 32; omega
+    obtain ⟨res,step,tail⟩ := next_step run
+    simp only [powers_loop0.body,ite_eq_right stop] at step
+    cases step
+    cases tail
+    simp
+  | succ k ih =>
+    have next : i < 32#usize := by change i.val < 32; omega
+    obtain ⟨res,run,cont⟩ := next_step run
+    simp only [powers_loop0.body,ite_eq_left next] at run
+    obtain ⟨z,ez,run⟩ := advance run
+    obtain ⟨j,ej,run⟩ := advance run
+    cases run
+    have inc := increment ej
+    rw [ih (a := z) (i := j) (by omega) cont (by omega),wide.mul_value ez,
+      ← sq,pow_succ' (2:ℕ),pow_mul]
+
+theorem append_value {src dst : List U64} {a : U64}
+    (h : dst = src ++ [a]) (i : ℕ) (lt : i < dst.length) :
+    atWord dst i = if i = src.length then wide.val a else atWord src i := by
+  subst dst
+  by_cases e : i = src.length
+  · subst i; simp [atWord]
+  · simp only [List.length_append,List.length_singleton] at lt
+    rw [ite_eq_right e,atWord,List.getElem?_append_left (by omega)]
+    rfl
+
+theorem root_loop (bound : xs.val.length ≤ n.val)
+    (start : wide.val a = wide.val b ^ xs.val.length)
+    (data : ∀ i < xs.val.length, atWord xs.val i = wide.val b ^ i)
+    (run : powers_loop1 field b a n xs = ok ys) :
+    ys.val.length = n.val ∧ ∀ i < n.val, atWord ys.val i = wide.val b ^ i := by
+  induction rem : n.val - xs.val.length generalizing xs a with
+  | zero =>
+    have stop : ¬xs.len < n := by change ¬xs.val.length < n.val; omega
+    obtain ⟨res,step,tail⟩ := next_step run
+    simp only [powers_loop1.body,ite_eq_right stop] at step
+    cases step
+    cases tail
+    exact ⟨by omega,fun i h => data i (by omega)⟩
+  | succ k ih =>
+    have next : xs.len < n := by change xs.val.length < n.val; omega
+    obtain ⟨res,run,cont⟩ := next_step run
+    simp only [powers_loop1.body,ite_eq_left next] at run
+    obtain ⟨vs,evs,run⟩ := advance run
+    obtain ⟨c,ec,run⟩ := advance run
+    cases run
+    have e := pushed evs
+    have sz : vs.val.length = xs.val.length + 1 := by simp [e]
+    refine ih (a := c) (xs := vs) (by omega) ?_ ?_ cont (by omega)
+    · rw [wide.mul_value ec,start,sz,pow_succ]
+    · intro r hr
+      rw [append_value e r hr]
+      split
+      · next eq => rw [eq,start]
+      · exact data _ (by omega)
+
+structure Roots (roots : Slice U64) (b : ℕ) : Prop where
+  length : 2*roots.val.length = 2^b
+  values : Powers roots 1 (2^b) (generator b)
+
+theorem power_table (limit : i.val ≤ 32)
+    (unit : wide.val a = 1) (top : wide.val b = 1753635133440165772)
+    (run : powers field i b a = ok ys) :
+    Roots ys.deref i.val := by
+  unfold powers at run
+  obtain ⟨omega,h,run⟩ := advance run
+  obtain ⟨j,ej,run⟩ := advance run
+  obtain ⟨n,en,run⟩ := advance run
+  have val : wide.val omega = generator i.val := by rw [squared_root limit h,top]; rfl
+  have bits : i.val = j.val + 1 := subbed ej
+  have sz := progress.two_width en (by omega)
+  obtain ⟨length,table⟩ := root_loop (by change 0 ≤ n.val; omega)
+    (by change wide.val a = wide.val omega ^ (0:ℕ);simpa only [pow_zero] using unit)
+    (fun i h => by change i < 0 at h;omega) run
+  have cap : 2^i.val = 2*n.val := by rw [bits,sz,pow_succ']
+  refine ⟨?_,?_⟩
+  · change 2*ys.val.length = _
+    rw [length,cap]
+  · intro r hr
+    change atWord ys.val (1*r) = _
+    rw [cap] at hr
+    rw [one_mul,table r (by omega),val]
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+theorem padding (sz : 2^d ≤ xs.val.length) (small : xs.val.length ≤ n.val)
+    (zero : wide.val z = 0)
+    (data : ∀ i < xs.val.length, atWord xs.val i = HayateKeyEvaluation.pad d x i)
+    (run : encode_loop xs z n = ok ys) :
+    ys.val.length = n.val ∧ ∀ i < n.val, atWord ys.val i = HayateKeyEvaluation.pad d x i := by
+  induction rem : n.val - xs.val.length generalizing xs with
+  | zero =>
+    have stop : ¬xs.len < n := by change ¬xs.val.length < n.val; omega
+    obtain ⟨res,step,tail⟩ := next_step run
+    simp only [encode_loop.body,ite_eq_right stop] at step
+    cases step
+    cases tail
+    exact ⟨by omega,fun i h => data i (by omega)⟩
+  | succ k ih =>
+    have next : xs.len < n := by change xs.val.length < n.val; omega
+    obtain ⟨res,run,cont⟩ := next_step run
+    simp only [encode_loop.body,ite_eq_left next] at run
+    obtain ⟨vs,evs,run⟩ := advance run
+    cases run
+    have e := pushed evs
+    have size : vs.val.length = xs.val.length + 1 := by simp [e]
+    refine ih (xs := vs) (by omega) (by omega) ?_ cont (by omega)
+    intro r hr
+    rw [append_value e r hr]
+    split
+    · rw [zero,HayateKeyEvaluation.pad,ite_eq_right (by omega)]
+    · exact data _ (by omega)
+
+def Row (ys : Vec U64) (d : ℕ) (x : Values) :=
+  ys.val.length = 2^d ∧ ∀ i < 2^d, atWord ys.val i = x i
+
+theorem encoded (size : d ≤ l) (base : Row xs d x) (rt : Roots roots l)
+    (zero : wide.val z = 0) (run : encode field xs roots z = ok ys) :
+    Row ys l (dif l (generator l) (HayateKeyEvaluation.pad d (WhirBooleanRows.encode d x))) := by
+  simp only [encode,lift,bind_tc_ok,alloc.vec.Vec.deref_mut] at run
+  obtain ⟨r,er,run⟩ := advance run
+  obtain ⟨n,en,run⟩ := advance run
+  obtain ⟨vs,evs,run⟩ := advance run
+  obtain ⟨out,eout,run⟩ := advance run
+  have cdata : Block xs.deref (0#usize).val (2^d) x := by
+    intro i hi
+    rw [show (0#usize).val = 0 from rfl,zero_add]
+    exact base.2 _ hi
+  have c := coefficients_verified (n := xs.len) base.1 cdata er
+  have sz : r.val.length = 2^d := c.size.trans base.1
+  have target : n.val = 2^l := (mult en).trans rt.length
+  obtain ⟨len,eq⟩ := padding (x := WhirBooleanRows.encode d x)
+    (show 2^d ≤ r.val.length from le_of_eq sz.symm)
+    (show r.val.length ≤ n.val by rw [sz,target]; exact Nat.pow_le_pow_right (by decide) size)
+    zero (by
+      intro i hi
+      have lt : i < 2^d := hi.trans_eq sz
+      rw [HayateKeyEvaluation.pad,ite_eq_left lt]
+      simpa only [show (0#usize).val = 0 from rfl,zero_add] using c.inside _ lt) evs
+  have tr := transform_verified (k := 1#usize) (s := 0#usize)
+    (x := HayateKeyEvaluation.pad d (WhirBooleanRows.encode d x)) (row := vs.deref) target
+    (by
+      intro i hi
+      rw [show (0#usize).val = 0 from rfl,zero_add]
+      exact eq i (hi.trans_eq target.symm)) rt.values eout
+  rw [← Result.ok.inj run]
+  refine ⟨tr.size.trans (len.trans target),?_⟩
+  intro i hi
+  simpa only [show (0#usize).val = 0 from rfl,zero_add] using tr.inside i hi
+
+theorem codeword {m : ℕ} {rows : Rows m} {j : Fin m}
+    (size : d ≤ l) (width : l ≤ 32) (base : Row xs d (rows j)) (rt : Roots roots l)
+    (zero : wide.val z = 0) (run : encode field xs roots z = ok ys) :
+    ys.val.length = 2^l ∧ ∀ i < 2^l, raw (atWord ys.val i) = column l d rows i j := by
+  have e := encoded size base rt zero run
+  refine ⟨e.1,?_⟩
+  intro i hi
+  rw [← HayateKeyEvaluation.same l d rows size width i hi,e.2 i hi]
+  rfl
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+abbrev Address := Usize × Bool × Usize × Bool × Usize
+abbrev Getter := Address → Result U64
+
+def tableGet (src : Tables Raw) (lifted : Bool) : Getter := fun (r,c,d,b,i) =>
+  if hi : i.val < 1024 then
+    if lifted then
+      if h : r.val < 728 ∧ d.val < 8 then
+        ok (wide.word (src.rotation ⟨r.val,h.1⟩ c ⟨d.val,h.2⟩ b ⟨i.val,hi⟩))
+      else fail arrayOutOfBounds
+    else
+      if h : d.val < 13 then
+        ok (wide.word (src.switching ⟨d.val,h⟩ b ⟨i.val,hi⟩))
+      else fail arrayOutOfBounds
+  else fail arrayOutOfBounds
+
+def stored (src : Tables Raw) := HayateStoredKey.decode (HayateStoredKey.read src)
+
+def depth (lifted : Bool) := if lifted then 18 else 11
+def width (lifted : Bool) := if lifted then 96 else 13
+def slotsIn (lifted : Bool) := if lifted then 16 else 13
+
+def words (src : Tables Raw) : (b : Bool) → Rows (width b)
+  | true => HayatePackedBlindKey.words (stored src).blind
+  | false => HayatePackedSwitching.words (stored src).switching
+
+theorem rotation_at {j : Fin 96} {l : ℕ}
+    (hp : pos.val = l % 1024) (hr : round.val = 256*(j.val%3)+l/1024)
+    (hc : c = decide (j.val/6 ≥ 8)) (hd : digit.val = j.val/6%8)
+    (hb : bpick = decide (j.val%6 ≥ 3)) (okz : wide.val z = 0)
+    (run : (if round.val < 728 then tableGet src true (round,c,digit,bpick,pos)
+            else ok z) = ok a) :
+    wide.val a = words src true j l := by
+  let f := HayatePackedBlindKey.offset
+  obtain ⟨⟨t,b,g⟩,rfl⟩ := f.surjective j
+  obtain ⟨⟨q,e⟩,rfl⟩ := halves.surjective t
+  have n := HayatePackedBlindKey.offset_val (halves (q,e)) b g
+  have n₀ : (halves (q,e)).val = 8*side q+e.val := by
+    cases q
+    · simpa [side] using (halves_order e).1
+    · simpa [side] using (halves_order e).2
+  dsimp only [f] at hr hc hd hb
+  rw [n,n₀] at hr hc hd hb
+  have roundEq : round.val = 256*g.val+l/1024 := by omega
+  have sideEq : c = q := by
+    rw [hc]
+    cases q <;> cases b <;> simp [side] <;> omega
+  have pickEq : bpick = b := by
+    rw [hb]
+    cases q <;> cases b <;> simp [side] <;> omega
+  have digitEq : digit.val = e.val := by
+    have := HayateLocations.side_le b
+    omega
+  simp only [words,f,HayatePackedBlindKey.words,Equiv.symm_apply_apply]
+  by_cases lt : round.val < 728
+  · have h : round.val < 728 ∧ digit.val < 8 := ⟨lt,by omega⟩
+    have hpos : pos.val < 1024 := by omega
+    simp only [ite_eq_left lt,tableGet,dite_eq_left hpos,ite_true,dite_eq_left h] at run
+    rw [← Result.ok.inj run,dite_eq_left (by omega),sideEq,pickEq]
+    have eq := congrArg (fun k => k.rotation ⟨round.val,lt⟩ q e b ⟨pos.val,hpos⟩)
+      (store_decode (HayateStoredKey.read src))
+    rw [show (⟨digit.val,h.2⟩ : Fin 8) = e by exact Fin.ext digitEq]
+    rw [show (⟨256*g.val+l/1024,by omega⟩ : Fin 728) = ⟨round.val,lt⟩ by exact Fin.ext roundEq.symm,
+      show (⟨l%1024,by omega⟩ : Index) = ⟨pos.val,hpos⟩ by exact Fin.ext hp.symm]
+    exact eq.symm
+  · rw [ite_eq_right lt] at run
+    rw [← Result.ok.inj run,okz,dite_eq_right (by omega)]
+
+theorem switching_at {j : Fin 13} {l : ℕ} (lt : l < 2^11) (hp : pos.val = l%1024)
+    (hb : bpick = decide (l ≥ 1024)) (hd : digit.val = j.val)
+    (run : tableGet src false (0#usize,false,digit,bpick,pos) = ok a) :
+    wide.val a = words src false j l := by
+  have hpos : pos.val < 1024 := by omega
+  have h : digit.val < 13 := by omega
+  simp only [tableGet,dite_eq_left hpos,ite_false,Bool.false_eq_true,dite_eq_left h] at run
+  rw [← Result.ok.inj run,show (⟨digit.val,h⟩ : Fin 13) = j by exact Fin.ext hd]
+  let u : Index := ⟨pos.val,hpos⟩
+  have place : (coordinate bpick u).val = l := by
+    change 1024 * side bpick + pos.val = l
+    cases bpick <;> simp [side] at hb ⊢ <;> omega
+  rw [words,← place,HayatePackedSwitching.concatenated]
+  exact (congrArg (fun k => k.switching j bpick u) (store_decode (HayateStoredKey.read src))).symm
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+theorem quotient {u v t : Usize} (nz : v.val ≠ 0) (h : u / v = ok t) :
+    t.val = u.val / v.val := by
+  obtain ⟨_,e,q⟩ := UScalar.div_spec u nz
+  rw [Result.ok.inj (e.symm.trans h)] at q
+  exact q
+
+theorem remainder {u v t : Usize} (nz : v.val ≠ 0) (h : u % v = ok t) :
+    t.val = u.val % v.val := by
+  obtain ⟨_,e,q⟩ := WP.spec_imp_exists (UScalar.rem_spec u nz)
+  rw [Result.ok.inj (e.symm.trans h)] at q
+  exact q
+
+theorem read_row_loop {p : Fin (width lifted)}
+    (which : r.val = p.val) (length : n.val = 2^depth lifted)
+    (zero : wide.val z = 0) (step : xs.val.length = i.val)
+    (bound : i.val ≤ n.val)
+    (data : ∀ j < i.val, atWord xs.val j = words src lifted p j)
+    (run : key_row_loop (BuiltinFn _ _) lifted r z (tableGet src lifted) n xs i = ok ys) :
+    Row ys (depth lifted) (words src lifted p) := by
+  induction rem : n.val - i.val generalizing i xs with
+  | zero =>
+    have stop : ¬i < n := by change ¬i.val < n.val;omega
+    obtain ⟨res,h,tail⟩ := next_step run
+    simp only [key_row_loop.body,ite_eq_right stop] at h
+    cases h
+    cases tail
+    exact ⟨by omega,fun j hj => data j (by omega)⟩
+  | succ l ih =>
+    have next : i < n := by change i.val < n.val;omega
+    have lt : i.val < 2^depth lifted := by omega
+    obtain ⟨res,h,tail⟩ := next_step run
+    simp only [key_row_loop.body,ite_eq_left next] at h
+    let finish := fun v => do
+      let vs ← xs.push v
+      let j ← i + 1#usize
+      ok (ControlFlow.cont (vs,j) : ControlFlow (Vec U64 × Usize) (Vec U64))
+    have selected : ∃ a, wide.val a = words src lifted p i.val ∧ finish a = ok res := by
+      cases lifted with
+      | false =>
+        rw [ite_eq_right Bool.false_ne_true] at h
+        obtain ⟨pos,ep,h⟩ := advance h
+        obtain ⟨a,ea,h⟩ := advance h
+        exact ⟨a,switching_at lt (remainder (by decide) ep) rfl which ea,h⟩
+      | true =>
+        rw [ite_eq_left rfl] at h
+        obtain ⟨tab,etab,h⟩ := advance h
+        obtain ⟨g,eg,h⟩ := advance h
+        obtain ⟨lo,elo,h⟩ := advance h
+        obtain ⟨block,eblock,h⟩ := advance h
+        obtain ⟨round,eround,h⟩ := advance h
+        have et : tab.val = r.val/6 := quotient (by decide) etab
+        have hg : g.val = r.val%3 := remainder (by decide) eg
+        have hl : lo.val = 256*g.val := mult elo
+        have hb : block.val = i.val/1024 := quotient (by decide) eblock
+        have hr : round.val = 256*(p.val%3)+i.val/1024 := by
+          rw [added eround,hl,hg,hb,which]
+        split at h
+        · next small =>
+          obtain ⟨digit,edigit,h⟩ := advance h
+          obtain ⟨pick,epick,h⟩ := advance h
+          obtain ⟨pos,epos,h⟩ := advance h
+          obtain ⟨a,ea,h⟩ := advance h
+          have lt : round.val < 728 := small
+          have digitEq : digit.val = tab.val%8 := remainder (by decide) edigit
+          have pickEq : pick.val = r.val%6 := remainder (by decide) epick
+          refine ⟨a,rotation_at (c := decide (tab ≥ 8#usize))
+            (bpick := decide (pick ≥ 3#usize)) (remainder (by decide) epos) hr ?_
+            (digitEq.trans (by rw [et,which])) ?_ zero ?_,h⟩
+          · change decide (tab.val ≥ 8) = _; rw [et,which]
+          · change decide (pick.val ≥ 3) = _; rw [pickEq,which]
+          · rw [ite_eq_left lt]; exact ea
+        · next stop =>
+          have ge : ¬round.val < 728 := stop
+          refine ⟨z,?_,h⟩
+          have pad : ∀ (j : Fin 96), 728 ≤ 256*(j.val%3)+i.val/1024 →
+              HayatePackedBlindKey.words (stored src).blind j i.val = 0 := by
+            intro j
+            obtain ⟨⟨t,b,l⟩,rfl⟩ := HayatePackedBlindKey.offset.surjective j
+            rw [HayatePackedBlindKey.offset_val]
+            intro large
+            simp only [HayatePackedBlindKey.words,Equiv.symm_apply_apply]
+            rw [dite_eq_right (by omega)]
+          exact zero.trans (pad p (by omega)).symm
+    obtain ⟨a,value,h⟩ := selected
+    obtain ⟨vs,evs,h⟩ := advance h
+    obtain ⟨j,ej,h⟩ := advance h
+    cases h
+    have pushed := pushed evs
+    have len : vs.val.length = xs.val.length + 1 := by simp [pushed]
+    have inc := increment ej
+    refine ih (xs := vs) (i := j) (by omega) (by omega) ?_ tail (by omega)
+    intro r hr
+    rw [append_value pushed r (by omega)]
+    split
+    · rw [value,show r = i.val by omega]
+    · exact data _ (by omega)
+theorem read_row {p : Fin (width lifted)}
+    (which : r.val = p.val) (zero : wide.val z = 0)
+    (run : key_row field (BuiltinFn _ _) lifted r z (tableGet src lifted) = ok ys) :
+    Row ys (depth lifted) (words src lifted p) := by
+  cases lifted <;> simp only [key_row,ite_true,Bool.false_eq_true,ite_false,bind_tc_ok] at run
+  · exact read_row_loop which (by decide) zero rfl (Nat.zero_le _) (fun _ h => by
+      change _ < 0 at h;omega) run
+  · exact read_row_loop which (by decide) zero rfl (Nat.zero_le _) (fun _ h => by
+      change _ < 0 at h;omega) run
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+def HasRows (tbl : List (Vec U64)) (src : Tables Raw) (lifted : Bool) (l : ℕ) :=
+  ∀ j : Fin (width lifted), j.val < tbl.length →
+    ∃ v, tbl[j.val]? = some v ∧ v.val.length = 2^l ∧
+      ∀ i < 2^l, raw (atWord v.val i) = column l (depth lifted) (words src lifted) i j
+
+def Columns (tbl : List (Vec U64)) (src : Tables Raw) (lifted : Bool) (l : ℕ) :=
+  tbl.length = width lifted ∧ HasRows tbl src lifted l
+
+theorem columns_loop (size : depth lifted ≤ l) (lim : l ≤ 32)
+    (rt : Roots roots l) (zero : wide.val z = 0)
+    (count : n.val = width lifted)
+    (step : tbl.val.length = i.val) (bound : i.val ≤ n.val)
+    (data : HasRows tbl.val src lifted l)
+    (run : codewords_loop field (BuiltinFn _ _) lifted z roots (tableGet src lifted)
+      n tbl i = ok dst) :
+    Columns dst.val src lifted l := by
+  induction rem : n.val - i.val generalizing i tbl with
+  | zero =>
+    have stop : ¬i < n := by change ¬i.val < n.val;omega
+    obtain ⟨res,h,tail⟩ := next_step run
+    simp only [codewords_loop.body,ite_eq_right stop] at h
+    cases h
+    cases tail
+    exact ⟨by omega,data⟩
+  | succ k ih =>
+    have next : i < n := by change i.val < n.val;omega
+    obtain ⟨res,h,tail⟩ := next_step run
+    simp only [codewords_loop.body,ite_eq_left next] at h
+    obtain ⟨row,erow,h⟩ := advance h
+    obtain ⟨v,ev,h⟩ := advance h
+    obtain ⟨new,enew,h⟩ := advance h
+    obtain ⟨j,ej,h⟩ := advance h
+    cases h
+    have push := pushed enew
+    have len : new.val.length = tbl.val.length + 1 := by simp [push]
+    have inc := increment ej
+    refine ih (i := j) (tbl := new) (by omega) (by omega) ?_ tail (by omega)
+    intro p hp
+    by_cases lt : p.val < tbl.val.length
+    · rw [push,List.getElem?_append_left lt]
+      exact data p lt
+    · have slot : i.val = p.val := by omega
+      have eq := codeword size lim (read_row slot zero erow) rt zero ev
+      refine ⟨v,?_,eq⟩
+      rw [push,show p.val = tbl.val.length by omega]
+      simp
+
+theorem encoded_columns (size : depth lifted ≤ l) (lim : l ≤ 32)
+    (rt : Roots roots l) (zero : wide.val z = 0)
+    (run : codewords field (BuiltinFn _ _) lifted z roots (tableGet src lifted) = ok dst) :
+    Columns dst.val src lifted l := by
+  cases lifted <;> simp only [codewords,ite_true,Bool.false_eq_true,ite_false,bind_tc_ok] at run
+  · exact columns_loop size lim rt zero (by decide) rfl (Nat.zero_le _) (by
+      intro r h;change _ < 0 at h;omega) run
+  · exact columns_loop size lim rt zero (by decide) rfl (Nat.zero_le _) (by
+      intro r h;change _ < 0 at h;omega) run
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+def stamp (d : Digest) : stream.Block :=
+  ⟨(nodes.asSlice d).val,by rw [nodes.asSlice,List.length_map,List.length_ofFn]; rfl⟩
+
+theorem stamp_data (d : Digest) :
+    profileBytes (stamp d) = d := by
+  apply List.ofFn_injective
+  rw [← stream.profile_data]
+  exact nodes.bytes d
+
+def caller (world : World) : core.ops.function.FnMut (List Observation) (Slice U8) stream.Block where
+  FnOnceInst := ⟨fun _ x => do
+    let d ← RustMachine.Shake.absorb world x
+    ok (stamp d)⟩
+  call_mut log x := do
+    let d ← RustMachine.Shake.absorb world x
+    ok (stamp d,log ++ [call world (data x)])
+
+theorem called {x : Slice U8} (eq : data x = input)
+    (h : (caller world).call_mut log x = ok (res,log')) :
+    res = stamp (hash world input) ∧ log' = log ++ [call world input] := by
+  simp only [caller,RustMachine.Shake.absorbed,bind_tc_ok,eq,Result.ok.injEq,Prod.mk.injEq] at h
+  exact ⟨h.1.symm,h.2.symm⟩
+
+def bytesOf (buf : Vec U8) : Input := data buf.deref
+
+theorem extend {x : Slice U8}
+    (h : Vec.extend_from_slice core.clone.CloneU8 bytes x = ok buf) :
+    bytesOf buf = bytesOf bytes ++ data x := by
+  have step := curves.cloned_extension (fun _ => rfl) h
+  change buf.val.map _ = bytes.val.map _ ++ x.val.map _
+  rw [step,List.map_append]
+
+theorem push_byte {b : U8} (h : bytes.push b = ok buf) :
+    bytesOf buf = bytesOf bytes ++ [b.bv.toFin] := by
+  change buf.val.map _ = bytes.val.map _ ++ _
+  rw [pushed h,List.map_append,List.map_singleton]
+
+theorem empty (n : Usize) : bytesOf (Vec.with_capacity U8 n) = [] := rfl
+
+theorem canonical (run : wide.to_canonical_u64 a = ok b) :
+    b.val = (raw (wide.val a)).val := by
+  have lt := curves.canonical (a := a) (b := b) run
+  have eq := wide.reduced (x := a) (y := b) run
+  rw [eq]
+  change b.val = (b.val : Goldilocks).val
+  rw [ZMod.val_natCast,Nat.mod_eq_of_lt lt]
+
+theorem cast32 (i : Usize) (h : i.val < 2^32) :
+    (UScalar.cast .U32 i).val = i.val := by
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt h
+
+theorem cast8 (i : Usize) :
+    (UScalar.cast .U8 i).bv.toFin = (⟨i.val%256,by omega⟩ : InputIndexedOracle.Byte) := by
+  apply Fin.ext
+  change (UScalar.cast .U8 i).val = _
+  rw [UScalar.cast_val_eq]
+  rfl
+theorem parent_call (limit : i.val < 2^32)
+    (run : parent (caller world) k i t₀ t₁ log = ok (res,log')) :
+    let input := WhirMultiProof.node k.val i.val (profileBytes t₀,profileBytes t₁)
+    res = stamp (hash world input) ∧ log' = log ++ [call world input] := by
+  simp only [parent,lift,bind_tc_ok] at run
+  obtain ⟨b,eb,run⟩ := advance run
+  obtain ⟨c,ec,run⟩ := advance run
+  obtain ⟨d,ed,run⟩ := advance run
+  obtain ⟨e,ee,run⟩ := advance run
+  obtain ⟨f,ef,run⟩ := advance run
+  apply called _ run
+  change bytesOf f = _
+  rw [extend ef,extend ee,extend ed,push_byte ec,push_byte eb,empty,
+    nodes.le32,cast32 i limit,cast8,stream.profile_data,stream.profile_data]
+  simp only [WhirMultiProof.node,NativeRootMessage.payload,List.flatMap_cons,
+    List.flatMap_nil,List.nil_append,List.append_nil,List.append_assoc]
+  rfl
+theorem binding_call {r : ℕ} {j : Fin r} (fit : r < 2^32) (many : r ≠ 1)
+    (slot : i.val = j.val) (size : n.val = r)
+    (run : bind_root (caller world) lifted ctx t₀ i n log = ok (res,log')) :
+    let input := HayateKeyGroup.names lifted (profileBytes ctx) fit (profileBytes t₀) j
+    res = stamp (hash world input) ∧ log' = log ++ [call world input] := by
+  have small : i.val < 2^32 := by omega
+  have lim : n.val < 2^32 := by omega
+  cases lifted <;> simp only [bind_root,Bool.false_eq_true,ite_false,ite_true,lift,bind_tc_ok] at run
+  all_goals
+    obtain ⟨a,ea,run⟩ := advance run
+    obtain ⟨b,eb,run⟩ := advance run
+    obtain ⟨c,ec,run⟩ := advance run
+    obtain ⟨d,ed,run⟩ := advance run
+    obtain ⟨e,ee,run⟩ := advance run
+    obtain ⟨f,ef,run⟩ := advance run
+    apply called _ run
+    change bytesOf f = _
+    rw [extend ef,extend ee,extend ed,extend ec,extend eb,extend ea,empty,
+      stream.le64,stream.cast64,nodes.le32,nodes.le32,cast32 i small,cast32 n lim,
+      slot,size,stream.profile_data,stream.profile_data,List.nil_append]
+  · rfl
+  · have ne : ¬(⟨r,fit⟩ : Fin (2^32)) = 1 := by
+      intro h
+      exact many (congrArg Fin.val h)
+    simp only [HayateKeyGroup.names,HayateKeyGroup.desc,HayateRoots.header,ite_true,
+      WhirLiftCache.bound,ne,false_and,ite_false]
+    rfl
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+theorem leaf_words (data : Columns matrix.val src lifted l) (pos : i.val < 2^l)
+    (bound : r.val ≤ width lifted)
+    (run : leaf_loop (BuiltinFn _ _) matrix i wide.to_canonical_u64 bytes r = ok buf) :
+    bytesOf buf = bytesOf bytes ++
+      ((List.ofFn (column l (depth lifted) (words src lifted) i.val)).drop r.val).flatMap
+        WhirMultiProof.raw := by
+  have size : matrix.len.val = width lifted := data.1
+  let labels := column l (depth lifted) (words src lifted) i.val
+  induction rem : width lifted - r.val generalizing r bytes with
+  | zero =>
+    have stop : ¬r < matrix.len := by change ¬r.val < matrix.len.val;omega
+    obtain ⟨res,h,tail⟩ := next_step run
+    simp only [leaf_loop.body,ite_eq_right stop] at h
+    cases h
+    cases tail
+    rw [List.drop_eq_nil_of_le (by rw [List.length_ofFn];omega),List.flatMap_nil,List.append_nil]
+  | succ k ih =>
+    have lt : r.val < width lifted := by omega
+    have next : r < matrix.len := by change r.val < matrix.len.val;omega
+    obtain ⟨res,h,tail⟩ := next_step run
+    simp only [leaf_loop.body,ite_eq_left next,lift,bind_tc_ok] at h
+    obtain ⟨v,ev,h⟩ := advance h
+    obtain ⟨a,ea,h⟩ := advance h
+    obtain ⟨b,eb,h⟩ := advance h
+    obtain ⟨more,emore,h⟩ := advance h
+    obtain ⟨j,ej,h⟩ := advance h
+    cases h
+    have inc := increment ej
+    obtain ⟨other,cell,_,eq⟩ := data.2 ⟨r.val,lt⟩ (by rw [data.1];exact lt)
+    have same : other = v := Option.some.inj (cell.symm.trans (indexed ev))
+    subst other
+    have addr : (List.ofFn labels)[r.val]? = some (labels ⟨r.val,lt⟩) := by
+      rw [List.getElem?_ofFn,dite_eq_left lt]
+    have found : raw (wide.val a) = labels ⟨r.val,lt⟩ := by
+      have x := eq _ pos
+      rw [atWord,atVec ea] at x
+      exact x
+    rw [ih (r := j) (bytes := more) (by omega) tail (by omega),extend emore,stream.le64,
+      canonical eb,found,inc]
+    rw [List.drop_eq_getElem_cons (i := r.val) (by rw [List.length_ofFn];exact lt),List.flatMap_cons,
+      List.getElem_ofFn,List.append_assoc]
+    rfl
+
+theorem base_encoding {n : ℕ} (many : n ≠ 1) (lifted : Bool) (d : Digest) (i : ℕ)
+    (v : Fin n → Raw) :
+    (HayateBlocks.base lifted d n).encode i v =
+      (if lifted then utf8 "LWH1" else utf8 "WHG1") ++ List.ofFn d ++
+        littleEndian 8 i ++ littleEndian 8 n ++ (List.ofFn v).flatMap WhirMultiProof.raw := by
+  cases lifted
+  · change WhirMultiProof.plain d i (fun (j : Fin n) (_ : Fin 1) => v j) = _
+    simp only [WhirMultiProof.plain,many,ite_false,mul_one,WhirMultiProof.array,
+      Bool.false_eq_true,List.ofFn_comp' v (fun z => fun _ : Fin 1 => z),List.flatMap_map]
+    have eq : (fun z => (List.ofFn (fun _ : Fin 1 => z)).flatMap WhirMultiProof.raw) = WhirMultiProof.raw := by
+      funext z
+      simp [List.ofFn_succ]
+    rw [eq]
+  · rfl
+def leafInput (src : Tables Raw) (lifted : Bool) (ctx : stream.Block) (l i : ℕ) :=
+  (HayateBlocks.base lifted (profileBytes ctx) (width lifted)).encode i
+    (column l (depth lifted) (words src lifted) i)
+
+theorem leaf_call (cols : Columns matrix.val src lifted l) (pos : i.val < 2^l)
+    (run : leaf field (BuiltinFn _ _) (caller world) lifted ctx matrix i wide.to_canonical_u64
+      log = ok (res,log')) :
+    let input := leafInput src lifted ctx l i.val
+    res = stamp (hash world input) ∧ log' = log ++ [call world input] := by
+  have size : matrix.len.val = width lifted := cols.1
+  have many : width lifted ≠ 1 := by cases lifted <;> decide
+  have zero : (0#usize).val ≤ width lifted := Nat.zero_le _
+  cases lifted <;> simp only [leaf,Bool.false_eq_true,ite_false,ite_true,lift,bind_tc_ok] at run
+  all_goals
+    obtain ⟨n,en,run⟩ := advance run
+    obtain ⟨m,em,run⟩ := advance run
+    obtain ⟨a,ea,run⟩ := advance run
+    obtain ⟨b,eb,run⟩ := advance run
+    obtain ⟨c,ec,run⟩ := advance run
+    obtain ⟨d,ed,run⟩ := advance run
+    obtain ⟨e,ee,run⟩ := advance run
+    apply called _ run
+    change bytesOf e = _
+    rw [leaf_words cols pos zero ee,show (0#usize).val = 0 from rfl,List.drop_zero,
+      extend ed,extend ec,extend eb,extend ea,empty,List.nil_append,
+      stream.profile_data,stream.le64,stream.le64,stream.cast64,stream.cast64,size,
+      leafInput,base_encoding many]
+    rfl
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+open OracleProgram (Program)
+open WhirHonestRootProgram (up reduce)
+
+/-- `up` lifts one entire layer. The Rust call stack traverses the same hash
+program a branch at a time, including the left-to-right call order. -/
+def branch (f : ℕ → Program Digest) : ℕ → ℕ → Program Digest
+  | 0 => f
+  | d+1 => up (d+1) (branch f d)
+
+theorem branch_order (f : ℕ → Program Digest) (n h : ℕ) :
+    reduce n h (branch f h) = branch f (h+n) 0 := by
+  induction n generalizing h with
+  | zero => rw [reduce,Nat.add_zero]
+  | succ n ih =>
+    rw [reduce,← branch,ih,show h+1+n = h+(n+1) by omega]
+
+def leaves (src : Tables Raw) (lifted : Bool) (ctx : stream.Block) (l : ℕ) (j : ℕ) :=
+  WhirHonestRootProgram.hash (leafInput src lifted ctx l j)
+
+theorem subtree_call (cols : Columns matrix.val src lifted l) (lim : l ≤ 32)
+    (height : k.val = d) (depthOK : d ≤ l) (pos : i.val < 2^(l-d))
+    (run : subtree field (BuiltinFn _ _) (caller world) lifted ctx matrix k i
+      wide.to_canonical_u64 log = ok (res,log')) :
+    let program := branch (leaves src lifted ctx l) d i.val
+    res = stamp (value world program) ∧ log' = log ++ trace world program := by
+  induction d generalizing k i res log log' with
+  | zero =>
+    have stop : k = 0#usize := UScalar.eq_of_val_eq height
+    rw [subtree,ite_eq_left stop] at run
+    exact leaf_call cols (by simpa using pos) run
+  | succ d ih =>
+    have ne : ¬ k = 0#usize := by
+      intro h
+      rw [h,show (0#usize).val = 0 from rfl] at height
+      omega
+    rw [subtree,ite_eq_right ne] at run
+    obtain ⟨h,eh,run⟩ := advance run
+    obtain ⟨m,em,run⟩ := advance run
+    obtain ⟨⟨left,before⟩,el,run⟩ := advance run
+    obtain ⟨n,en,run⟩ := advance run
+    obtain ⟨⟨right,after⟩,er,run⟩ := advance run
+    have hk : k.val = h.val + 1 := subbed eh
+    have hm : m.val = 2*i.val := mult em
+    have hn : n.val = 2*i.val+1 := (increment en).trans (by rw [hm])
+    have split : 2^(l-d) = (2:ℕ)^(l-(d+1))*2 := by
+      rw [← pow_succ,show l-(d+1)+1 = l-d by omega]
+    have lp := ih (k := h) (i := m) (by omega) (by omega) (by omega) el
+    have rp := ih (k := h) (i := n) (by omega) (by omega) (by omega) er
+    have limit : i.val < 2^32 :=
+      pos.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
+    have hp := parent_call limit run
+    dsimp only at lp rp hp ⊢
+    rw [hm] at lp
+    rw [hn] at rp
+    rw [lp.1,rp.1,stamp_data,stamp_data,height,rp.2,lp.2] at hp
+    simp only [branch,up,bind_trace,bind_value,HayateLayerTrace.single,List.append_assoc] at hp ⊢
+    exact hp
+
+theorem tree_call (cols : Columns matrix.val src lifted l) (lim : l ≤ 32)
+    (height : k.val = l)
+    (run : subtree field (BuiltinFn _ _) (caller world) lifted ctx matrix k 0#usize
+      wide.to_canonical_u64 log = ok (res,log')) :
+    let program := HayateKeyGroup.root lifted (profileBytes ctx) l (depth lifted) (words src lifted)
+    res = stamp (value world program) ∧ log' = log ++ trace world program := by
+  have h := subtree_call cols lim height (le_refl _)
+    (by change 0 < 2^(l-l);simp) run
+  have eq : HayateKeyGroup.root lifted (profileBytes ctx) l (depth lifted) (words src lifted) =
+      branch (leaves src lifted ctx l) l 0 := by
+    have step := branch_order (leaves src lifted ctx l) l 0
+    rw [Nat.zero_add] at step
+    exact step
+  dsimp only
+  rw [eq]
+  exact h
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+open HayateKeyGroup (names)
+open HayateHashList (many)
+variable {vs₀ vs₁ : Vec stream.Block}
+
+def responses {count : ℕ} (v : Fin count → Digest) :=
+  List.ofFn (fun i => stamp (v i))
+
+theorem slots_at {count : ℕ} (fit : count < 2^32) (several : count ≠ 1)
+    (size : n.val = count) (bound : i.val ≤ count)
+    (h : slots_loop (caller world) lifted ctx t₀ log n vs₀ i = ok (vs₁,log')) :
+    let f := names lifted (profileBytes ctx) fit (profileBytes t₀)
+    vs₁.val = vs₀.val ++ (responses (value world (many f))).drop i.val ∧
+    log' = log ++ (trace world (many f)).drop i.val := by
+  dsimp only
+  rw [HayateHashList.result,HayateKeyLevels.many_trace]
+  induction rem : count - i.val generalizing i log vs₀ with
+  | zero =>
+    have stop : ¬i < n := by change ¬ i.val < n.val; omega
+    obtain ⟨res,h,tail⟩ := next_step h
+    simp only [slots_loop.body,ite_eq_right stop] at h
+    cases h
+    cases tail
+    unfold responses
+    rw [List.drop_eq_nil_of_le (by rw [List.length_ofFn];omega),List.append_nil,
+      List.drop_eq_nil_of_le (by rw [List.length_ofFn];omega),List.append_nil]
+    exact ⟨rfl,rfl⟩
+  | succ k ih =>
+    have lt : i.val < count := by omega
+    have next : i < n := by change i.val < n.val; omega
+    obtain ⟨res,h,tail⟩ := next_step h
+    simp only [slots_loop.body,ite_eq_left next] at h
+    obtain ⟨⟨a,mid⟩,ea,h⟩ := advance h
+    obtain ⟨vs,evs,h⟩ := advance h
+    obtain ⟨j,ej,h⟩ := advance h
+    cases h
+    have inc := increment ej
+    obtain ⟨out,issued⟩ := binding_call (j := ⟨i.val,lt⟩) fit several rfl size ea
+    obtain ⟨hs,hc⟩ := ih (i := j) (vs₀ := vs) (log := mid) (by omega) tail (by omega)
+    rw [hs,hc,pushed evs,out,issued,inc]
+    unfold responses
+    constructor
+    · rw [List.drop_eq_getElem_cons (i := i.val) (by rw [List.length_ofFn];exact lt),
+        List.getElem_ofFn,List.append_assoc,List.singleton_append]
+    · rw [List.drop_eq_getElem_cons (i := i.val) (by rw [List.length_ofFn];exact lt),
+        List.getElem_ofFn,List.append_assoc,List.singleton_append]
+
+theorem slot_limit (lifted : Bool) : slotsIn lifted < 2^32 := by cases lifted <;> decide
+
+theorem slots_call (run : slots (caller world) lifted ctx t₀ log = ok (vs₁,log')) :
+    let f := names lifted (profileBytes ctx) (slot_limit lifted) (profileBytes t₀)
+    vs₁.val = responses (value world (many f)) ∧ log' = log ++ trace world (many f) := by
+  cases lifted <;> simp only [slots,Bool.false_eq_true,ite_true,ite_false,bind_tc_ok] at run
+  · exact slots_at (slot_limit false) (by decide) rfl (Nat.zero_le _) run
+  · exact slots_at (slot_limit true) (by decide) rfl (Nat.zero_le _) run
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+abbrev constants : U64 × U64 × U64 :=
+  (0#u64,1#u64,1753635133440165772#u64)
+
+def staticProgram (src : Tables Raw) (lifted : Bool) (ctx : Digest) (extra : ℕ) :=
+  HayateKeyGroup.program lifted ctx (slot_limit lifted) (depth lifted+extra)
+    (depth lifted) (words src lifted)
+
+theorem group_call {out : Vec stream.Block} (limit : k.val ≤ 3)
+    (run : group field (BuiltinFn _ _) (BuiltinFn _ _) (caller world)
+      lifted ctx k constants (tableGet src lifted) wide.to_canonical_u64 log = ok (out,log')) :
+    let p := staticProgram src lifted (profileBytes ctx) k.val
+    out.val = responses (value world p) ∧ log' = log ++ trace world p := by
+  have zero : wide.val 0#u64 = 0 := by simp [wide.val]
+  have one : wide.val 1#u64 = 1 := by simp [wide.val]
+  have top : wide.val 1753635133440165772#u64 = 1753635133440165772 := by
+    change ((1753635133440165772 : ℕ) : Goldilocks) = _
+    norm_num
+  have bound : depth lifted+k.val ≤ 32 := by
+    cases lifted <;> simp [depth] <;> omega
+  have big : depth lifted ≤ depth lifted+k.val := Nat.le_add_right _ _
+  dsimp only
+  rw [staticProgram,HayateKeyGroup.program,bind_value,bind_trace]
+  cases lifted <;> simp only [group,Bool.false_eq_true,ite_false,ite_true] at run
+  all_goals
+    obtain ⟨bits,eq,run⟩ := advance run
+    obtain ⟨pows,roots,run⟩ := advance run
+    obtain ⟨rows,wordsOK,run⟩ := advance run
+    obtain ⟨⟨tree,mid⟩,treeOK,run⟩ := advance run
+    have bitsEq := added eq
+    first
+    | change bits.val = depth false + k.val at bitsEq
+    | change bits.val = depth true + k.val at bitsEq
+    have table := power_table (bitsEq.symm ▸ bound) one top roots
+    rw [bitsEq] at table
+    have cols := encoded_columns big bound table zero wordsOK
+    obtain ⟨e,h⟩ := tree_call cols bound bitsEq treeOK
+    have last := slots_call run
+    dsimp only at last
+    rw [e,stamp_data,h,List.append_assoc] at last
+    exact last
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+open Protocol16VirtualAndQromSecurity (Protocol16BlowupProfile)
+open HayateOracleSetup (Answers)
+open HayateEta (beta)
+abbrev Parameters := Array stream.Block 8#usize
+variable {prof : Protocol16BlowupProfile} {params : Parameters} {main key : Vec stream.Block}
+
+def asParameters (answers : Answers) : Parameters :=
+  ⟨[stamp answers.profile,stamp answers.rotation,stamp answers.rotationHelper,
+    stamp answers.switching,stamp answers.switchingHelper,stamp answers.inner,
+    stamp answers.lifted,stamp answers.plain],rfl⟩
+
+def build (src : Tables Raw) (params : Parameters) (k : Usize) (world : World)
+    (log : List Observation) :=
+  key_roots field (BuiltinFn _ _) (BuiltinFn _ _) (BuiltinFn _ _) (caller world)
+    params k constants (tableGet src true) (tableGet src false) wide.to_canonical_u64 log
+
+theorem pair {answers : Answers} (select : k.val = beta prof)
+    (run : build src (asParameters answers) k world log = ok ((main,key),log')) :
+    let roots := HayateKeyPair.roots prof (stored src) answers world
+    main.val = responses roots.1 ∧ key.val = responses roots.2 ∧
+    log' = log ++ trace world (HayateKeyPair.program prof (stored src) answers) := by
+  have limit : k.val ≤ 3 := by rw [select]; cases prof <;> decide +kernel
+  unfold build key_roots at run
+  obtain ⟨a,ea,run⟩ := advance run
+  obtain ⟨⟨m,mid⟩,em,run⟩ := advance run
+  obtain ⟨b,eb,run⟩ := advance run
+  obtain ⟨⟨n,fin⟩,en,run⟩ := advance run
+  cases run
+  have lift : a = stamp answers.lifted := by
+    rw [← Result.ok.inj ea]
+  have plain : b = stamp answers.plain := by
+    rw [← Result.ok.inj eb]
+  have hm := group_call limit em
+  have hk := group_call limit en
+  dsimp only at hm hk ⊢
+  rw [lift,stamp_data,select] at hm
+  rw [plain,stamp_data,select] at hk
+  refine ⟨hm.1,hk.1,?_⟩
+  rw [hk.2,hm.2,List.append_assoc,HayateKeyPair.program,bind_trace,bind_trace]
+  change _ = log ++ (_ ++ (_ ++ []))
+  rw [List.append_nil]
+  rfl
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+open Protocol16VirtualAndQromSecurity (Protocol16BlowupProfile)
+open HayateOracleSetup (Answers compute)
+open HayateEta (beta)
+open HayatePreprocess (request prepare)
+variable {prof : Protocol16BlowupProfile} {params : Parameters} {main key : Vec stream.Block}
+theorem expansion_ok (blow : i.val = HayateProfileBytes.blowup prof)
+    (run : expansion i = ok (some (k,n))) :
+    k.val = beta prof ∧ n.val = HayateProfileBytes.t prof := by
+  unfold expansion at run
+  rw [blow] at run
+  cases prof <;> cases run <;> exact ⟨rfl,rfl⟩
+
+abbrev Requests := Parameter → Result (Input × Digest)
+def Sent (w : World) (f : Requests) (p : Parameter) (x : Input) :=
+  ∀ {addr d}, f p = ok (addr,d) → addr = x ∧ d = hash w x
+
+structure Inventory (w : World) (p : Protocol16BlowupProfile) (f : Requests) : Prop where
+  profile : Sent w f .Profile (request p 0)
+  rotation : Sent w f (.Matrix 0#usize) (request p 1)
+  rotationHelper : Sent w f (.Matrix 1#usize) (request p 2)
+  switching : Sent w f (.Matrix 2#usize) (request p 3)
+  switchingHelper : Sent w f (.Matrix 3#usize) (request p 4)
+  inner : Sent w f (.Inner 0#usize) (request p 5)
+  lifted : Sent w f .Lifted (request p 6)
+  plain : Sent w f (.Inner 2#usize) (request p 7)
+
+def visitor (w : World) (f : Requests) :
+    core.ops.function.FnMut (List Observation) Parameter stream.Block where
+  FnOnceInst := ⟨fun _ p => do
+    let (_,d) ← f p
+    ok (stamp d)⟩
+  call_mut old p := do
+    let (x,d) ← f p
+    ok (stamp d,old ++ [call w x])
+
+theorem Sent.reply {f : Requests} {arg : Parameter} (sent : Sent world f arg input)
+    (run : (visitor world f).call_mut log arg = ok (res,log')) :
+    res = stamp (hash world input) ∧ log' = log ++ [call world input] := by
+  simp only [visitor] at run
+  obtain ⟨⟨x,d⟩,eq,run⟩ := advance run
+  cases run
+  obtain ⟨rfl,eqd⟩ := sent eq
+  rw [eqd]
+  exact ⟨rfl,rfl⟩
+end
+end transforms
+namespace transforms
+
+open alloc.vec (Vec)
+open NativeFields (Goldilocks)
+open HayateKeyCodewords (Values Rows raw column)
+open HayateKeyTransform (dif low highPart)
+open HayateProfiles (generator)
+open WhirBooleanRows (join)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 2000000
+set_option maxRecDepth 26000
+
+variable {a b u v z : U64} {i j n s m t k : Usize}
+    {row out tmp roots : Slice U64} {ys xs vs : Vec U64}
+    {d l : ℕ} {x y : Values} {w : Goldilocks}
+open HayateStoredKey (Tables store_decode)
+open HayateTransform (Index)
+open HayateProjection (halves halves_order)
+open WhirMultiProof (Raw baseValue)
+open HayateLocations (side coordinate)
+variable {src : Tables Raw} {lifted : Bool} {r digit round pos : Usize}
+    {c bpick : Bool} {nw : ℕ}
+    {tbl dst : Vec (Vec U64)}
+open InputIndexedOracle (World Input Byte)
+open TranscriptFrame (littleEndian)
+open NativeTranscript (Observation utf8)
+open NativeRootMessage (Digest)
+open HayateHashProgram (value trace bind_trace bind_value)
+open HayateLayerTrace (call)
+open HayateOracleSetup (hash)
+open stream (data profileBytes)
+open Aeneas.Std (Array)
+variable {world : World}
+    {log log' : List Observation} {res ctx t₀ t₁ : stream.Block}
+    {bytes buf : Vec U8} {input : Input} {matrix : Slice (Vec U64)}
+open Protocol16VirtualAndQromSecurity (Protocol16BlowupProfile)
+open HayateOracleSetup (Answers compute)
+open HayateEta (beta)
+open HayatePreprocess (request prepare)
+variable {prof : Protocol16BlowupProfile} {params : Parameters} {main key : Vec stream.Block}
+variable {f : Requests}
+
+def provisioned (src : Tables Raw) (world : World) (f : Requests) (k : Usize) :=
+  provision field (BuiltinFn _ _) (BuiltinFn _ _) (BuiltinFn _ _) (visitor world f)
+    (caller world) k constants (tableGet src true) (tableGet src false)
+      wide.to_canonical_u64 [] []
+
+structure Rebuilt (src : Tables Raw) (world : World) (prof : Protocol16BlowupProfile)
+    (params : Parameters) (main key : Vec stream.Block) (log log' : List Observation) : Prop where
+  descriptor : params = asParameters (compute world prof)
+  rotation : main.val = responses (prepare prof (stored src) world).2.1
+  switching : key.val = responses (prepare prof (stored src) world).2.2
+  queries : log ++ log' = trace world (HayatePreprocess.program prof (stored src))
+
+theorem rebuilt (inventory : Inventory world prof f) (select : k.val = beta prof)
+    (run : provisioned src world f k = ok ((params,main,key),log,log')) :
+    Rebuilt src world prof params main key log log' := by
+  unfold provisioned provision at run
+  obtain ⟨⟨a0,l0⟩,h0,run⟩ := advance run
+  obtain ⟨e0,p0⟩ := Sent.reply inventory.profile h0
+  obtain ⟨⟨a1,l1⟩,h1,run⟩ := advance run
+  obtain ⟨e1,p1⟩ := Sent.reply inventory.rotation h1
+  obtain ⟨⟨a2,l2⟩,h2,run⟩ := advance run
+  obtain ⟨e2,p2⟩ := Sent.reply inventory.rotationHelper h2
+  obtain ⟨⟨a3,l3⟩,h3,run⟩ := advance run
+  obtain ⟨e3,p3⟩ := Sent.reply inventory.switching h3
+  obtain ⟨⟨a4,l4⟩,h4,run⟩ := advance run
+  obtain ⟨e4,p4⟩ := Sent.reply inventory.switchingHelper h4
+  obtain ⟨⟨a5,l5⟩,h5,run⟩ := advance run
+  obtain ⟨e5,p5⟩ := Sent.reply inventory.inner h5
+  obtain ⟨⟨a6,l6⟩,h6,run⟩ := advance run
+  obtain ⟨e6,p6⟩ := Sent.reply inventory.lifted h6
+  obtain ⟨⟨a7,l7⟩,h7,run⟩ := advance run
+  obtain ⟨e7,p7⟩ := Sent.reply inventory.plain h7
+  obtain ⟨⟨⟨x,y⟩,after⟩,keys,run⟩ := advance run
+  have result := Result.ok.inj run
+  simp only [Prod.mk.injEq] at result
+  obtain ⟨⟨start,rfl,rfl⟩,rfl,rfl⟩ := result
+  have paramEq : params = asParameters (compute world prof) := by
+    rw [← start,e0,e1,e2,e3,e4,e5,e6,e7]
+    rfl
+  rw [start,paramEq] at keys
+  obtain ⟨rotation,switching,hashes⟩ := pair select keys
+  refine ⟨paramEq,rotation,switching,?_⟩
+  rw [HayatePreprocess.program,bind_trace,bind_trace,HayatePreprocess.parameters,
+    HayateKeyLevels.many_trace,hashes,p7,p6,p5,p4,p3,p2,p1,p0,List.nil_append]
+  change _ = _ ++ (_ ++ [])
+  rw [List.append_nil]
+  rfl
+
+theorem Rebuilt.count (r : Rebuilt src world prof params main key log log') :
+    log.length + log'.length = HayatePreprocess.cost prof := by
+  rw [← List.length_append,r.queries,HayatePreprocess.count]
+end
+end transforms
+#print axioms transforms.read_word
+#print axioms transforms.change_word
+#print axioms transforms.half_size
+#print axioms transforms.aside
+#print axioms transforms.combine
+#print axioms transforms.next_step
+#print axioms transforms.subtract_loop
+#print axioms transforms.coefficients_verified
+#print axioms transforms.Powers.squared
+#print axioms transforms.splice_step
+#print axioms transforms.butterfly_loop
+#print axioms transforms.transform_verified
+#print axioms transforms.squared_root
+#print axioms transforms.append_value
+#print axioms transforms.root_loop
+#print axioms transforms.power_table
+#print axioms transforms.padding
+#print axioms transforms.encoded
+#print axioms transforms.codeword
+#print axioms transforms.rotation_at
+#print axioms transforms.switching_at
+#print axioms transforms.quotient
+#print axioms transforms.remainder
+#print axioms transforms.read_row_loop
+#print axioms transforms.read_row
+#print axioms transforms.columns_loop
+#print axioms transforms.encoded_columns
+#print axioms transforms.stamp_data
+#print axioms transforms.called
+#print axioms transforms.extend
+#print axioms transforms.push_byte
+#print axioms transforms.empty
+#print axioms transforms.canonical
+#print axioms transforms.cast32
+#print axioms transforms.cast8
+#print axioms transforms.parent_call
+#print axioms transforms.binding_call
+#print axioms transforms.leaf_words
+#print axioms transforms.base_encoding
+#print axioms transforms.leaf_call
+#print axioms transforms.branch_order
+#print axioms transforms.subtree_call
+#print axioms transforms.tree_call
+#print axioms transforms.slots_at
+#print axioms transforms.slot_limit
+#print axioms transforms.slots_call
+#print axioms transforms.group_call
+#print axioms transforms.pair
+#print axioms transforms.expansion_ok
+#print axioms transforms.Sent.reply
+#print axioms transforms.rebuilt
+#print axioms transforms.Rebuilt.count

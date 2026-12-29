@@ -469,13 +469,18 @@ theorem sizes :
   refine ⟨?_,?_,?_,?_,?_⟩
   all_goals intro i; fin_cases i <;> decide +kernel
 
-theorem gold_extra (extra : Graph K → Finset K) (one : ∀ r, (extra r).card ≤ 1)
-    (c : Certificate n k agr) (xs : Fin n → K) (distinct : Function.Injective xs)
+/-- The line estimate needs the Goldilocks characteristic and enough
+    field elements for the exceptional sets. A larger extension works
+    with the very same certificates. -/
+theorem gold_extra_of_card [CharP F goldilocksModulus]
+    (card : WhirParameters.goldExt4Size ≤ Fintype.card F)
+    (extra : Graph F → Finset F) (one : ∀ r, (extra r).card ≤ 1)
+    (c : Certificate n k agr) (xs : Fin n → F) (distinct : Function.Injective xs)
     (small : WhirTaylor.small c) (size : WhirIncidence.fits c) (large : WhirFiber.large c)
-    (check : fits c = true) (f g : Fin n → K) :
-    ∃ exc : Finset K, exc.card < n^2*2^32 ∧ ∀ z ∉ exc, ∀ p : K[X], p.natDegree ≤ k-1 →
+    (check : fits c = true) (f g : Fin n → F) :
+    ∃ exc : Finset F, exc.card < n^2*2^32 ∧ ∀ z ∉ exc, ∀ p : F[X], p.natDegree ≤ k-1 →
       c.A ≤ (matchesAt xs (f + z • g) p).card → refined xs f g (k-1) extra (z,p) := by
-  let y : Fin n → K[X] := fun i => C (f i) + X * C (g i)
+  let y : Fin n → F[X] := fun i => C (f i) + X * C (g i)
   have deg (i : Fin n) : (y i).natDegree ≤ 1 := by unfold y; compute_degree!
   obtain ⟨q,hq,vanish⟩ := line_interpolant c.valid c.degree c.positive xs y distinct deg
   have nz (z) : Coeff q z ≠ 0 := (vanish z).1
@@ -488,22 +493,22 @@ theorem gold_extra (extra : Graph K → Finset K) (one : ∀ r, (extra r).card �
   have hl : k-1 < L := by have : k ≤ L := h.2.2.2.2.1; omega
   have la : L ≤ c.A := h.2.2.2.2.2
   simp only [fits,Bool.and_eq_true,List.all_eq_true,List.mem_range,decide_eq_true_eq] at check
-  have char (i : ℕ) (hi : 0 < i) (le : i ≤ c.J) : (i : K) ≠ 0 := by
+  have char (i : ℕ) (hi : 0 < i) (le : i ≤ c.J) : (i : F) ≠ 0 := by
     intro zero
     exact Nat.not_dvd_of_pos_of_lt hi (le.trans_lt check.1)
-      ((CharP.cast_eq_zero_iff K goldilocksModulus i).mp zero)
+      ((CharP.cast_eq_zero_iff F goldilocksModulus i).mp zero)
   have hdeg (z) : (headEq q d z).natDegree ≤ c.J :=
     ((WhirCounting.bounds (Coeff q z) (nz z)).2.2 d).trans (Nat.sub_le _ _)
   obtain ⟨pre,bp,ord⟩ := ordinary_extra extra one xs f g distinct (by omega) ha h.2.1 hj
     (fun i li => WhirTaylor.factorial _ (li.trans_lt small)) char q hq d hdeg bad sz nzHead
-    (by rw [WhirGoldFour.card]; exact size)
+    (lt_of_lt_of_le size card)
   obtain ⟨pts,rs,info,good,all⟩ := WhirFiber.partition xs f g (k-1) c.A L
     (fun p => ∃ i < d, WhirCounting.Regular (WhirCounting.jet (Coeff q p.1)) i p.2)
     (fun r => ∃ i < d, WhirFiber.branch q i r)
   have off := WhirJointGeometry.joint xs f g distinct q hq h.2.2.2.1 (by omega)
     (fun i li => WhirTaylor.factorial _ (li.trans_lt small)) hd hl la h.2.1 pts good
   have count := WhirFiber.graphs_count c xs f g distinct (WhirTaylor.gold_geometry c small)
-    (by rw [WhirGoldFour.card]; exact large.1) q hq nz hd h.2.2.2.2.1 (la.trans h.2.1) rs
+    (lt_of_lt_of_le large.1 card) q hq nz hd h.2.2.2.2.1 (la.trans h.2.1) rs
     (fun r hr => (info r).mp hr)
   refine ⟨pre ∪ pts.image Prod.fst ∪ rs.biUnion (fun r => errors xs f g r ∪ extra r),?_,?_⟩
   · refine lt_of_le_of_lt ?_ (check.2 d (Nat.lt_succ_of_le hd))
@@ -533,6 +538,28 @@ theorem gold_extra (extra : Graph K → Finset K) (one : ∀ r, (extra r).card �
   dsimp only
   rw [show p = _ from eq]
   exact exact_graph xs f g r z (fun hit => ok.2 ⟨r,hr,Or.inl hit⟩)
+
+theorem gold_line_of_card [CharP F goldilocksModulus]
+    (card : WhirParameters.goldExt4Size ≤ Fintype.card F)
+    (c : Certificate n k agr) (xs : Fin n → F) (distinct : Function.Injective xs)
+    (small : WhirTaylor.small c) (size : WhirIncidence.fits c) (large : WhirFiber.large c)
+    (check : fits c = true) :
+    Line (code xs (k-1) c.A) (n^2*2^32-1) := by
+  apply line_of_full
+  intro f g
+  obtain ⟨exc,b,ok⟩ := gold_extra_of_card card (fun _ => ∅) (by simp) c xs distinct
+    small size large check f g
+  refine ⟨exc,by omega,fun z hz p dp many => ?_⟩
+  obtain ⟨a,v,da,dv,e,m,_⟩ := ok z hz p dp many
+  exact ⟨a,v,da,dv,e,m⟩
+
+theorem gold_extra (extra : Graph K → Finset K) (one : ∀ r, (extra r).card ≤ 1)
+    (c : Certificate n k agr) (xs : Fin n → K) (distinct : Function.Injective xs)
+    (small : WhirTaylor.small c) (size : WhirIncidence.fits c) (large : WhirFiber.large c)
+    (check : fits c = true) (f g : Fin n → K) :
+    ∃ exc : Finset K, exc.card < n^2*2^32 ∧ ∀ z ∉ exc, ∀ p : K[X], p.natDegree ≤ k-1 →
+      c.A ≤ (matchesAt xs (f + z • g) p).card → refined xs f g (k-1) extra (z,p) :=
+  gold_extra_of_card WhirGoldFour.card.ge extra one c xs distinct small size large check f g
 
 theorem gold_full (c : Certificate n k agr) (xs : Fin n → K) (distinct : Function.Injective xs)
     (small : WhirTaylor.small c) (size : WhirIncidence.fits c) (large : WhirFiber.large c)

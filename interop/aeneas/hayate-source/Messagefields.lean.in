@@ -1,0 +1,193 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Messages
+open HayateRustSource.Messages
+open HayateRustWrites (Topic)
+open HayateRustRoles (singleGate)
+open HayateRustRoleOpening (prefixed)
+theorem root :
+    (visitCommitment (lang (α := α))).read = rootValue := by
+  funext v
+  simp only [visitCommitment,fields,positions,readDigest,List.append_nil,rootValue]
+
+theorem switch :
+    (visitExpectedKey (lang (α := α))).read = switchBytes := by
+  funext v
+  simp only [visitExpectedKey,visitSwitchConfig,switchBytes,commitsBytes,numbers,root,
+    List.flatMap_cons,List.flatMap_nil,fields,positions,many,readSize,readShort,
+    readDigest,List.append_nil,List.append_assoc]
+
+theorem setup :
+    (visitVerifierSetup (lang (α := α))).read = innerBytes := by
+  funext v
+  simp only [visitVerifierSetup,visitPbsConfig,visitPublicKey,opt,beq_iff_eq,switch,
+    innerBytes,commitsBytes,numbers,root,List.flatMap_cons,List.flatMap_nil,
+    fields,positions,many,readSize,readShort,
+    readDigest,List.append_nil,List.append_assoc]
+
+theorem gates {k : Entry} (h : HayateRustRoleOpening.prefixed k = false) :
+    (visitPublicStatement (lang (α := α))).read = gateValue k := by
+  funext v
+  simp only [visitPublicStatement,gateValue,h,Bool.false_eq_true,ite_false,wordRow,
+    fields,positions,many,readRaw,List.append_nil,List.append_assoc]
+
+theorem general :
+    (visitGeneralPbsStatement (lang (α := α))).read = gateValue .general17 := by
+  funext v
+  simp only [visitGeneralPbsStatement,gateValue,HayateRustRoleOpening.prefixed,ite_true,wordRow,
+    fields,positions,many,readRaw,List.append_nil,List.append_assoc]
+def topic : Topic → Tag
+  | .directMain => .directMain
+  | .fusedMain => .fusedMain
+  | .prefixMain => .prefixMain
+  | .directKey => .directKey
+  | .batchKey => .batchKey
+  | .pairRoots => .pairRoots
+  | .keyRoots => .keyRoots
+  | .oneProduct => .terminals
+  | .mainProduct => .mainProduct
+  | .prefixProduct => .prefixProduct
+  | .keyProduct => .keyProduct
+  | .oneInput => .oneInput
+  | .batchInput => .batchInput
+  | .mainEvals => .mainEvals
+  | .keyEvals => .keyEvals
+  | .cmux => .cmux
+  | .monomial => .monomial
+  | .prefixEvals => .prefixEvals
+
+theorem topic_name (t : Topic) : (topic t).label = t.name := by
+  cases t <;> rfl
+
+theorem emit (t : Topic) (v : V α) : output (topic t) v = allHeaders t v := by
+  cases t <;>
+    simp only [output,topic,format,fields,positions,many,readWord,readSize,readShort,readRaw,
+      readDigest,setup,switch,root,pair,gates (k := .direct16) rfl,general,allHeaders,
+      terminalEmit,headerEmit,mainBody,switchBody,gateNumber,columnsValue,startBytes,carryBytes,
+      singleGate,HayateRustRoleOpening.prefixed,ite_true,Bool.false_eq_true,ite_false,
+      commitsBytes,contextsBytes,wordGroups,wordGroup,wordRows,wordRow,List.append_nil,
+      List.nil_append,List.append_assoc]
+  all_goals rfl
+theorem matrix :
+    (visitMatrixPair (lang (α := α))).read = pairValue := by
+  funext v
+  simp only [visitMatrixPair,visitMatrix,fields,positions,many,readSize,readRaw,
+    List.append_nil,pairValue,matrixValue]
+
+theorem optionIndex : (lang.opt (lang (α := α)).usize).read = optionValue := by
+  funext v
+  rw [opt,readSize,optionValue]
+
+theorem optionWord : (lang.opt (lang (α := α)).word64).read = optionValue :=
+  optionIndex
+
+theorem layout :
+    (visitLiftRowLayout (lang (α := α))).read = rowMapValue := by
+  funext v
+  simp only [visitLiftRowLayout,fields,positions,many,optionIndex,readSize,
+    List.append_nil,rowMapValue]
+
+theorem table :
+    (visitTableConfig (lang (α := α))).read = configValue := by
+  funext v
+  simp only [visitTableConfig,fields,positions,many,readSize,readRaw,List.append_nil,configValue]
+
+theorem request :
+    (visitRequest (lang (α := α))).read = routeValue := by
+  funext v
+  simp only [visitRequest,fields,positions,many,readSize,table,List.append_nil,routeValue]
+
+theorem affine :
+    (lang.opt (visitVirtualLinear (lang (α := α)))).read = affineValue := by
+  funext v
+  simp only [opt,visitVirtualLinear,fields,positions,many,readSize,readRaw,
+    List.append_nil,affineValue]
+  rfl
+
+theorem claim (v : V α) : output .claim v = deferredValue v := by
+  simp only [output,format,fields,positions,many,matrix,readDigest,readSize,readRaw,
+    deferredValue,questionValue,physicalValue,List.append_nil,List.append_assoc]
+
+theorem backend (v : V α) : output .backend v = backendValue v := by
+  simp only [output,format,fields,positions,many,root,table,readDigest,readSize,
+    backendValue,List.append_nil]
+  rfl
+
+theorem lifted (v : V α) : output .lifted v = tupleValue true v := by
+  simp only [output,format,fields,positions,many,readDigest,readShort,readExtension,
+    tupleValue,ite_true,nestedValue,rowValue,List.append_nil,List.append_assoc]
+
+theorem plain (v : V α) : output .plain v = tupleValue false v := by
+  simp only [output,format,fields,positions,many,readDigest,readShort,readExtension,
+    tupleValue,Bool.false_eq_true,ite_false,rowValue,List.append_nil,List.append_assoc]
+end Messages
+
+#print axioms Messages.root
+#print axioms Messages.switch
+#print axioms Messages.setup
+#print axioms Messages.gates
+#print axioms Messages.general
+#print axioms Messages.topic_name
+#print axioms Messages.emit
+#print axioms Messages.matrix
+#print axioms Messages.optionIndex
+#print axioms Messages.optionWord
+#print axioms Messages.layout
+#print axioms Messages.table
+#print axioms Messages.request
+#print axioms Messages.affine
+#print axioms Messages.claim
+#print axioms Messages.backend
+#print axioms Messages.lifted
+#print axioms Messages.plain
+end
+end RustMachine

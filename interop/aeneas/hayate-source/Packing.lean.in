@@ -1,0 +1,320 @@
+namespace packing
+
+open NativeRootMessage (Digest)
+open HayateRustGroups
+open WhirTableSlots (Tables count slot)
+open alloc.vec (Vec)
+open scoped Classical
+noncomputable section
+
+abbrev Raw := Digest × Vec Usize
+abbrev ArrayOfGroups := Vec Raw
+
+def unpack (g : Raw) : Group := (g.1,g.2.val.map UScalar.val)
+def project (gs : ArrayOfGroups) : Packed := gs.val.map unpack
+
+variable {gs : Slice Raw} {root : Digest} {i j : Usize}
+
+def Match (g : Raw) (root : Digest) := 1 < g.2.val.length ∧ g.1 = root
+
+theorem seek_one {r : ControlFlow Usize Usize}
+    (bound : i.val ≤ gs.val.length)
+    (pass : lift_group_index_loop.body group.digestEq gs root i = ok r) :
+    (r = done gs.len ∧ i = gs.len) ∨
+    (r = done i ∧ ∃ g, gs.val[i.val]? = some g ∧ Match g root) ∨
+    (∃ j, r = cont j ∧ j.val = i.val + 1 ∧ i.val < gs.val.length ∧
+      ∀ g, gs.val[i.val]? = some g → ¬Match g root) := by
+  simp only [lift_group_index_loop.body] at pass
+  split at pass
+  next cond =>
+    obtain ⟨⟨d,v⟩,hit,pass⟩ := advance pass
+    have pos := indexed hit
+    dsimp only at pass
+    by_cases large : v.len > 1#usize
+    · rw [ite_eq_left large] at pass
+      have big : 1 < v.val.length := large
+      by_cases eq : d = root
+      · simp [group.digestEq,eq] at pass
+        exact .inr (.inl ⟨pass.symm,(d,v),pos,big,eq⟩)
+      simp [group.digestEq,eq] at pass
+      obtain ⟨k,inc,pass⟩ := advance pass
+      refine .inr (.inr ⟨k,(Result.ok.inj pass).symm,increment inc,cond,?_⟩)
+      intro g hg
+      rw [← Option.some.inj (pos.symm.trans hg)]
+      exact fun h => eq h.2
+    · rw [ite_eq_right large] at pass
+      obtain ⟨k,inc,pass⟩ := advance pass
+      refine .inr (.inr ⟨k,(Result.ok.inj pass).symm,increment inc,cond,?_⟩)
+      intro g hg
+      rw [← Option.some.inj (pos.symm.trans hg)]
+      exact fun h => large h.1
+  next cond =>
+    have eq : i = gs.len := by
+      apply UScalar.eq_of_val_eq
+      exact le_antisymm bound (not_lt.mp cond)
+    exact .inl ⟨(Result.ok.inj pass).symm.trans (congrArg done eq),eq⟩
+theorem seek (bound : i.val ≤ gs.val.length)
+    (pass : lift_group_index_loop group.digestEq gs root i = ok j) :
+    (j = gs.len ∧ ∀ k, i.val ≤ k → ∀ g, gs.val[k]? = some g → ¬Match g root) ∨
+    (j ≠ gs.len ∧ ∃ g, gs.val[j.val]? = some g ∧ Match g root) := by
+  induction dist : gs.val.length - i.val using Nat.strong_induction_on generalizing i with
+  | ind d ih =>
+    unfold lift_group_index_loop at pass
+    rw [loop.eq_1] at pass
+    cases step : lift_group_index_loop.body group.digestEq gs root i with
+    | fail | div => rw [step] at pass; contradiction
+    | ok r =>
+      rw [step] at pass
+      rcases seek_one bound step with ⟨rfl,rfl⟩|⟨rfl,g,hg,good⟩|⟨k,rfl,hk,lt,prior⟩
+      · change ok gs.len = ok j at pass
+        refine .inl ⟨(Result.ok.inj pass).symm,?_⟩
+        intro l hl x hx
+        have := (List.getElem?_eq_some_iff.mp hx).choose
+        exact (Nat.not_lt_of_le (show gs.val.length ≤ l from hl) this).elim
+      · change ok i = ok j at pass
+        rw [← Result.ok.inj pass]
+        refine .inr ⟨?_,g,hg,good⟩
+        intro eq
+        have := (List.getElem?_eq_some_iff.mp hg).choose
+        rw [eq] at this
+        exact (Nat.lt_irrefl gs.val.length) this
+      · rcases ih (gs.val.length - k.val) (by omega) (i := k) (by omega) pass rfl with
+          ⟨eq,none⟩|found
+        · refine .inl ⟨eq,?_⟩
+          intro l hl
+          by_cases le : l = i.val
+          · exact le.symm ▸ prior
+          exact none l (by omega)
+        exact .inr found
+
+theorem selected {size : Usize}
+    (pass : lift_group_index group.digestEq gs root size = ok i) :
+    (i = gs.len ∧ ∀ g ∈ gs.val, 1 < size.val → ¬Match g root) ∨
+    (i ≠ gs.len ∧ ∃ g, gs.val[i.val]? = some g ∧ Match g root) := by
+  unfold lift_group_index at pass
+  split at pass
+  next eq =>
+    subst size
+    exact .inl ⟨(Result.ok.inj pass).symm,fun _ _ h => by simp at h⟩
+  next =>
+    rcases seek (Nat.zero_le _) pass with ⟨eq,none⟩ | found
+    · refine .inl ⟨eq,?_⟩
+      intro g mem _
+      obtain ⟨k,hg⟩ := List.mem_iff_getElem?.mp mem
+      exact none k (Nat.zero_le _) g hg
+    exact .inr found
+theorem update {A : Type} {x : A} {v : Vec A} {back : A → Vec A}
+    (h : alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice A) v i =
+      ok (x,back)) :
+    v.val[i.val]? = some x ∧ ∀ a, (back a).val = v.val.set i.val a := by
+  change (alloc.vec.Vec.deref v).index_mut_usize i = ok (x,back) at h
+  unfold Slice.index_mut_usize at h
+  obtain ⟨y,hy,h⟩ := advance h
+  cases h
+  exact ⟨indexed hy,fun _ => rfl⟩
+
+theorem reserve {x y z : Usize} (h : reserve_lift_slots x y = ok (some z)) :
+    z.val + y.val = x.val := by
+  unfold reserve_lift_slots Usize.checked_sub core.num.checked_sub_UScalar at h
+  cases hs : x - y with
+  | fail | div => rw [hs] at h; cases h
+  | ok w =>
+    rw [hs] at h
+    cases h
+    exact (subbed hs).symm
+
+def write (v : ArrayOfGroups) (i size pos t n left : Usize) :
+    Result ((core.result.Result Usize Error) × ArrayOfGroups) := do
+  let ((d,slots),b) ← alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Raw) v i
+  if slots.len != size then return (.Err (), b (d,slots))
+  let z ← alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Usize) slots pos
+  if z != n then return (.Err (), b (d,slots))
+  let (_,back) ← alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Usize) slots pos
+  return (.Ok left, b (d,back t))
+
+variable {v out : ArrayOfGroups} {size pos t n left next : Usize}
+
+theorem written (h : write v i size pos t n left = ok (.Ok next,out)) :
+    next = left ∧ ∃ g : Raw, v.val[i.val]? = some g ∧
+      g.2.val.length = size.val ∧ g.2.val[pos.val]? = some n ∧
+      project out = (project v).set i.val (g.1,(unpack g).2.set pos.val t.val) := by
+  unfold write at h
+  obtain ⟨⟨⟨d,xs⟩,b⟩,hb,h⟩ := advance h
+  obtain ⟨hg,setGroup⟩ := update hb
+  dsimp only at h
+  split at h
+  · cases h
+  next width =>
+    obtain ⟨z,hz,h⟩ := advance h
+    split at h
+    · cases h
+    next vacant =>
+      obtain ⟨⟨_,f⟩,hf,h⟩ := advance h
+      obtain ⟨_,set⟩ := update hf
+      have sizeEq : xs.val.length = size.val := by simpa using width
+      have zn : z = n := by apply UScalar.eq_of_val_eq; simpa using vacant
+      cases h
+      refine ⟨rfl,(d,xs),hg,sizeEq,zn ▸ atVec hz,?_⟩
+      rw [project,setGroup,List.map_set]
+      simp [project,unpack,set,List.map_set]
+variable {copy : core.marker.Copy Digest}
+
+/-- The guard at the actual allocation site pays for every initialized cell.
+The inner mutable borrow writes one checked, previously unused slot. -/
+theorem insert (pass : insert_lift_table copy group.digestEq v root size pos t n left =
+    ok (.Ok next,out)) :
+    Step n.val t.val root size.val pos.val left.val (project v) next.val (project out) := by
+  unfold insert_lift_table at pass
+  split at pass
+  · cases pass
+  next small =>
+    have lt : pos.val < size.val := Nat.lt_of_not_ge small
+    obtain ⟨i,hi,pass⟩ := advance pass
+    dsimp only at pass
+    rcases selected hi with ⟨eq,empty⟩|⟨ne,g,hg,big,tree⟩
+    · change i = v.len at eq
+      rw [ite_eq_left eq] at pass
+      obtain ⟨o,ho,pass⟩ := advance pass
+      cases o with
+      | none => cases pass
+      | some rem =>
+        obtain ⟨xs,hxs,pass⟩ := advance pass
+        obtain ⟨a,ha,init,_⟩ := WP.spec_imp_exists
+          (alloc.vec.from_elem_spec core.clone.CloneUsize n size rfl)
+        rw [hxs] at ha
+        cases ha
+        obtain ⟨w,hw,pass⟩ := advance pass
+        obtain ⟨rfl,y,hy,_,_,result⟩ := written (v := w) (i := i) (size := size)
+          (pos := pos) (t := t) (n := n) (left := rem) pass
+        have idx : i.val = v.val.length := congrArg UScalar.val eq
+        rw [pushed hw,idx,List.getElem?_append_right (le_refl _)] at hy
+        simp only [Nat.sub_self,List.getElem?_cons_zero,Option.some.injEq] at hy
+        subst y
+        rw [result,project,project,pushed hw,List.map_append,List.map_singleton,idx,
+          List.set_append_right _ _ (by simp)]
+        simp only [unpack,init,List.map_replicate,List.length_map,Nat.sub_self,
+          List.set_cons_zero]
+        refine Step.fresh _ lt ?_ (reserve ho)
+        intro x hx large len
+        obtain ⟨y,mem,rfl⟩ := List.mem_map.mp hx
+        have h : 1 < y.2.val.length := by simpa [unpack] using len
+        exact fun tree => empty y mem large ⟨h,tree⟩
+    · change i ≠ v.len at ne
+      rw [ite_eq_right ne] at pass
+      obtain ⟨rfl,y,hy,width,cell,result⟩ := written (v := v) (i := i) (size := size)
+        (pos := pos) (t := t) (n := n) (left := left) pass
+      change v.val[i.val]? = some g at hg
+      have eq := Option.some.inj (hy.symm.trans hg)
+      subst y
+      rw [result]
+      refine Step.reuse i.val (unpack g) ?_ tree ?_ ?_ ?_
+      · simp [project,hg]
+      · simpa [unpack] using big
+      · simpa [unpack] using width
+      · simp [unpack,cell]
+theorem widen32 (x : U32) : (UScalar.cast .Usize x).val = x.val := by
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+  rw [UScalarTy.Usize_numBits_eq]
+  have h : x.val < 2^32 := x.hmax
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] <;> omega
+
+variable {roots : Slice Digest} {slots counts : Slice U32}
+
+theorem scan (a : Tables n.val)
+    (desc : ∀ i, a.desc i = group.descriptor roots slots counts i.val)
+    (le : t.val ≤ n.val) (p : Prefix a t.val left.val (project v))
+    (pass : resolve_lift_groups_loop copy group.digestEq roots slots counts n v left t =
+      ok (.Ok out)) :
+    ∃ rem, Prefix a n.val rem (project out) := by
+  induction dist : n.val - t.val using Nat.strong_induction_on generalizing t v left with
+  | ind d ih =>
+    unfold resolve_lift_groups_loop at pass
+    rw [loop.eq_1] at pass
+    cases b : resolve_lift_groups_loop.body copy group.digestEq roots slots counts n v left t with
+    | fail | div => simp only [b] at pass; contradiction
+    | ok r =>
+      simp only [b] at pass
+      unfold resolve_lift_groups_loop.body at b
+      split at b
+      next lt =>
+        change t.val < n.val at lt
+        obtain ⟨x,hx,b⟩ := advance b
+        obtain ⟨u,hu,b⟩ := advance b
+        obtain ⟨y,hy,b⟩ := advance b
+        obtain ⟨w,hw,b⟩ := advance b
+        obtain ⟨z,hz,b⟩ := advance b
+        obtain ⟨⟨res,vs⟩,hres,b⟩ := advance b
+        cases res with
+        | Err e =>
+          change ok (done (core.result.Result.Err e)) = _ at b
+          rw [← Result.ok.inj b] at pass
+          change ok (core.result.Result.Err e) = ok (core.result.Result.Ok out) at pass
+          cases pass
+        | Ok rem =>
+          simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at b
+          obtain ⟨next,hn,b⟩ := advance b
+          rw [← Result.ok.inj b] at pass
+          have inc := increment hn
+          have step := insert hres
+          have eu : u.val = x.val := by cases hu; exact widen32 x
+          have ew : w.val = y.val := by cases hw; exact widen32 y
+          let idx : Fin n.val := ⟨t.val,lt⟩
+          have hd : a.desc idx = ⟨z,group.u32 y,group.u32 x⟩ := by
+            simp [desc,idx,group.descriptor,indexed hx,indexed hy,indexed hz]
+          have ok : Prefix a (t.val + 1) rem.val (project vs) := by
+            refine Prefix.next (i := idx) p ?_
+            rw [count,slot,hd]
+            rw [eu,ew] at step
+            exact step
+          rw [← inc] at ok
+          exact ih (n.val - next.val) (by omega) (by omega) ok pass rfl
+      next stop =>
+        rw [← Result.ok.inj b] at pass
+        change ok (core.result.Result.Ok v) = ok (core.result.Result.Ok out) at pass
+        cases pass
+        have eq := le_antisymm le (Nat.le_of_not_gt stop)
+        exact ⟨_,eq ▸ p⟩
+theorem source (a : Tables roots.val.length)
+    (desc : ∀ i, a.desc i = group.descriptor roots slots counts i.val)
+    (pass : resolve_lift_groups copy group.digestEq roots slots counts = ok (.Ok out)) :
+    slots.val.length = roots.val.length ∧ counts.val.length = roots.val.length ∧
+      ∃ rem, Prefix a roots.val.length rem (project out) := by
+  simp only [resolve_lift_groups] at pass
+  split at pass
+  · cases pass
+  next h =>
+    split at pass
+    · cases pass
+    next w =>
+      refine ⟨by simpa using h,by simpa using w,?_⟩
+      exact scan (n := roots.len) (t := 0#usize) (left := roots.len) (v := Vec.new Raw)
+        a desc (Nat.zero_le _) (empty a) pass
+
+structure Resolved {n : Nat} (a : Tables n) (cap : Nat) (gs : Packed) : Prop where
+  valid : WhirTableSlots.Valid a cap
+  length : gs.length = (WhirTableSlots.order a).length
+  entries : ∀ i, gs[WhirTableSlots.index a i]? = some ((a.desc i).tree,
+    List.ofFn fun j => (WhirTableSlots.table a valid i j).val)
+
+/-- This covers every successful result, including singleton groups sharing a
+root, arbitrary permutations of slots, and untrusted counts. -/
+theorem resolved (a : Tables roots.val.length) {cap : Nat}
+    (desc : ∀ i, a.desc i = group.descriptor roots slots counts i.val)
+    (nonempty : 0 < roots.val.length) (heights : ∀ i, 0 < a.rows i ∧ a.rows i ≤ cap)
+    (pass : resolve_lift_groups copy group.digestEq roots slots counts = ok (.Ok out)) :
+    Resolved a cap (project out) := by
+  obtain ⟨_,_,_,p⟩ := source a desc pass
+  exact ⟨p.valid nonempty heights,p.size,p.packed _⟩
+end
+end packing
+#print axioms packing.seek_one
+#print axioms packing.seek
+#print axioms packing.selected
+#print axioms packing.update
+#print axioms packing.reserve
+#print axioms packing.written
+#print axioms packing.insert
+#print axioms packing.widen32
+#print axioms packing.scan
+#print axioms packing.source
+#print axioms packing.resolved

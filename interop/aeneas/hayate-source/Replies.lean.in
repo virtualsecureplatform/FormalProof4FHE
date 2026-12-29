@@ -1,0 +1,343 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirMultiProof (Raw Descriptor baseValue)
+open WhirTableSlots (table count index order at_slot own)
+open HayateTables (Layout)
+open HayateLeaves (decode)
+open HayateBase (up)
+open HayateGoldSix (K)
+open WhirAgreement (mix)
+open HayateRustQueries (roundInput roundTables maskSlot startSlot)
+
+variable {q : Layout n} {d : Fin n → Descriptor} {g : tablescan.Data} {cache : Cache}
+    {ids js : List Nat} {j k depth : Nat} {u : List Usize} {hs : List Digest}
+
+theorem requested {position : Nat}
+    (h : tablescan.Leaves cache g.context g.columns g.heights g.lifted 1 u position ids hs)
+    (asked : ids[j]? = some k) :
+    ∀ t ∈ u, tablescan.Sized g.columns g.heights g.lifted (position + j) 1 t := by
+  induction h generalizing j with
+  | nil => simp at asked
+  | @cons p i xs v vs sizes _ _ ih =>
+    cases j with
+    | zero => exact sizes
+    | succ j =>
+      rw [show p + (j+1) = p+1+j by omega]
+      exact ih asked
+
+theorem Physical.cells (h : Physical q g)
+    (resolved : packing.Resolved (q.bind d) q.cap (groupList g))
+    (checked : EveryGroup cache g ids depth)
+    (nd : ids.Nodup) (asked : ids[j]? = some k) (i : Fin n) :
+    units.block g.columns j i.val = List.ofFn (submittedValues q g ids i k) := by
+  obtain ⟨root,members,path,ds,tree⟩ :=
+    checked (index (q.bind d) i) ((WhirTableSlots.lt (q.bind d) i).trans_eq resolved.length.symm)
+  have bind := resolved.entries i
+  simp only [groupList,List.getElem?_map,tree.entry,Option.map_some,Option.some.injEq,
+    Prod.mk.injEq] at bind
+  have belongs : i.val ∈ members.val.map UScalar.val := by
+    rw [bind.2]
+    apply List.mem_ofFn.mpr
+    exact ⟨own _ _ i,congrArg Fin.val (at_slot _ _ i)⟩
+  obtain ⟨t,mem,atI⟩ := List.mem_map.mp belongs
+  have size := requested (g := g) tree.hashes asked t mem
+  rw [Nat.zero_add] at size
+  exact (congrArg (units.block g.columns j) atI.symm).trans (h.read nd asked atI size)
+def flatColumn (q : Layout n) (g : tablescan.Data) (ids : List Nat) (k : Nat)
+    (x : Fin q.size) : Raw :=
+  submittedValues q g ids (q.unpackRow x).1 k (q.unpackRow x).2
+
+theorem Physical.flattened (h : Physical q g)
+    (resolved : packing.Resolved (q.bind d) q.cap (groupList g))
+    (checked : EveryGroup cache g ids depth)
+    (width : g.columns.val.length = n)
+    (nd : ids.Nodup) (asked : ids[j]? = some k) :
+    units.seen g.columns j g.columns.val.length = List.ofFn (flatColumn q g ids k) := by
+  refine Eq.trans ?_ (WhirSlotFlatten.flatten q.rows
+    (fun i => submittedValues q g ids i k) (flatColumn q g ids k) ?_).symm
+  · rw [units.seen,width,List.flatMap_def,WhirSlotFlatten.joined]
+    apply congrArg List.flatten
+    apply List.ext_getElem (by simp)
+    intro i hi h'
+    rw [List.getElem_map,List.getElem_range,List.getElem_ofFn]
+    exact h.cells resolved checked nd asked ⟨i,by simpa using hi⟩
+  · intro i j
+    rw [flatColumn,Layout.unpackRow,Equiv.symm_apply_apply]
+
+def firstResponse (q : Layout n) (g : tablescan.Data) (ids : List Nat)
+    (coeff : Fin q.size → K) (k : Nat) :=
+  mix (F := K) (up ∘ baseValue ∘ flatColumn q g ids k) coeff
+
+theorem response_opened (valid : q.Good d) (old : Fin n → Cache) (mode : q.lift = b)
+    (coeff : Fin q.size → K) :
+    ((initialOpening q d valid prof b mode old g ids).linear coeff).opened k 0 =
+      firstResponse q g ids coeff k := rfl
+variable {par proof : V α} {t : Entries α} {ps : List (V α)} {u₀ l : State S}
+    {gs : HayateRustGroups.Packed} {rs : Slice Digest} {is ns : Slice U32}
+    {ctx : Digest} {cs : binding.Commitments}
+
+theorem WhirAt.primary
+    (h : WhirAt model (fx codec id p w)
+      p w first last cache prof b par proof a r t ps x u₀ l y)
+    (q : Grouping b a r rs is ns gs)
+    (roots : BoundRoots b a r cache rs is ns ctx cs)
+    (nd : ids.Nodup) (scan : Scanned cache prof b a r g ids) :
+    BaseRead cache prof b a r rs is ns ctx cs roots g ids ∧
+      g.columns.val.length = rs.val.length := by
+  let m := layout b a ctx cs roots.length
+  let d := descriptors rs is ns
+  have ok : packing.Resolved (m.bind d) m.cap gs := h.resolved q ctx m.commit
+  obtain ⟨eq,heights⟩ := h.matches q scan.sent
+  have phys : Physical m g :=
+    ⟨digest_injective (scan.sent.context.symm.trans roots.context),scan.sent.mode.symm,heights⟩
+  rw [eq] at ok
+  have width := h.sizes.columns.trans q.count.symm
+  rw [scan.sent.blocks] at width
+  exact ⟨⟨scan.sent,HayateRustOrdinary.unmasked h.ordinary h.tail h.control,phys,ok,
+    phys.verified nd ok scan.checked roots.links_at⟩,by simpa [columns,Value.len] using width⟩
+variable {vals : List Sextic}
+
+/-- Exact first-round dot products on the same columns used by the
+group multiproofs, with table heights determining the offsets. -/
+theorem first_replies (h : ReplyImpl c)
+    (sent : c.arg 0 = .word 1) (plain : (c.arg 2).tag ≠ 1)
+    (start : c.arg 8 = .fields [])
+    (query : c.arg 4 = words ids) (result : c.out = scalars vals)
+    (cols : (c.arg 1).get 3 = columns g.columns)
+    (physical : Physical q g)
+    (resolved : packing.Resolved (q.bind d) q.cap (groupList g))
+    (checked : EveryGroup cache g ids depth)
+    (width : g.columns.val.length = n) (nd : ids.Nodup)
+    {weights : List Sextic} {coeff : Fin q.size → K}
+    (given : c.arg 3 = scalars weights)
+    (mixing : weights.map decode = List.ofFn coeff) :
+    vals.map decode = ids.map (firstResponse q g ids coeff) := by
+  obtain ⟨ids',vs,queried,returned,len,initial,_⟩ := h
+  cases words_injective (queried.symm.trans query)
+  cases scalars_same (returned.symm.trans result)
+  obtain ⟨blocks,ws,hb,hw,each⟩ := initial sent plain start
+  cases columns_injective (hb.symm.trans cols)
+  have same := scalars_same (hw.symm.trans given)
+  apply List.ext_getElem (by simp [len])
+  intro j hj hj'
+  rw [List.length_map] at hj hj'
+  obtain ⟨pos,v,at_j,elem,run⟩ := each ⟨j,hj'⟩
+  rw [List.getElem?_eq_getElem hj,Option.some.injEq] at elem
+  rw [List.getElem_map,List.getElem_map,elem]
+  exact units.mixture (by rw [same,mixing]) (by
+    rw [at_j]
+    exact physical.flattened resolved checked width nd (List.getElem?_eq_getElem hj')) run
+open WhirClassicalRounds (indexBits factor)
+open WhirRankedQueries (leaf)
+open WhirCosetEvaluation (inverses)
+open HayateProfiles (root)
+
+def extensionResponse (depth k : Nat) (op : Nat → Fin (2^k) → Sextic)
+    (challenges : Fin k → K) (key : Nat) :=
+  WhirCosetFold.fold (inverses (root (depth+k)) k (leaf depth key)) k
+    (decode ∘ op key) challenges
+
+theorem details_blocks {xs ys : List (List Sextic)} {as bs : List Digest}
+    (h : details (α := α) xs as = details ys bs) : xs = ys := by
+  simp only [details,Value.fields.injEq,List.cons.injEq] at h
+  exact List.map_injective_iff.mpr (fun _ _ hx => scalars_same hx) h.1
+
+theorem later_replies {u : Scope α} {call : C α} {rt : Digest}
+    {op : Nat → Fin (2^k) → Sextic} {aux : List Digest} {prev : List Sextic}
+    {challenges : Fin k → K}
+    (h : ReplyImpl c)
+    (later : c.arg 0 ≠ .word 1) (query : c.arg 4 = words ids) (result : c.out = scalars vals)
+    (sent : c.arg 5 = u.opening)
+    (opened : Opened cache u call ids i depth k ctx rt op aux)
+    (width : c.arg 6 = .word (depth+k))
+    (small : depth+k ≤ 31)
+    (gen : up (c.arg 7).num = root (depth+k))
+    (previous : c.arg 8 = scalars prev)
+    (alphas : prev.map decode = List.ofFn challenges) :
+    vals.map decode = ids.map (extensionResponse depth k op challenges) := by
+  obtain ⟨ids',vs,queried,returned,len,_,next⟩ := h
+  cases words_injective (queried.symm.trans query)
+  cases scalars_same (returned.symm.trans result)
+  obtain ⟨blocks,ds,bits,w,ps,supplied,hb,hw,hp,each⟩ := next later
+  rw [sent,opened.supplied,opened.returned] at supplied
+  have values := details_blocks (List.singleton_inj.mp (Value.variant.inj supplied).2)
+  cases scalars_same (hp.symm.trans previous)
+  have n := Value.word.inj (hb.symm.trans width)
+  rw [hw] at gen
+  obtain ⟨_,_,checked⟩ := opened.authenticated
+  rw [WhirMultiProof.check,Bool.and_eq_true,decide_eq_true_eq] at checked
+  apply List.ext_getElem (by simp [len])
+  intro j hj hj'
+  rw [List.length_map] at hj hj'
+  obtain ⟨block,index,v,read,at_j,elem,run⟩ := each ⟨j,hj'⟩
+  rw [List.getElem?_eq_getElem hj,Option.some.injEq] at elem
+  rw [List.getElem_map,List.getElem_map,elem]
+  rw [← values,List.getElem?_map,List.getElem?_eq_getElem hj',Option.map_some,
+    Option.some.injEq] at read
+  have valid : index.val = (leaf depth ids[j]).val := by
+    rw [at_j,leaf]
+    exact (Nat.mod_eq_of_lt (checked.1.2.2.2.2 _ (List.getElem_mem hj'))).symm
+  apply _root_.progress.block_result small valid n gen _ alphas run
+  rw [← read,List.map_ofFn]
+open HayateRustOrdinary (replySite shiftSite nextSite sumSite)
+open HayateRustLayout (sizes scalar_shape)
+
+variable {ts : Entries α} {msg params' input acc : V α} {all : List (V α)}
+
+structure ReplyAt (s : WhirParameters.WhirSchedule) (i : Nat) (input prev v out : V α)
+    (ids : List Nat) (c : C α) : Prop where
+  code : ReplyImpl c
+  round : c.arg 0 = .word (i+1)
+  tables : c.arg 1 = input.get 0
+  mask : c.arg 2 = input.get 1
+  coeff : c.arg 3 = input.get 2
+  query : c.arg 4 = words ids
+  opening : c.arg 5 = v
+  domain : c.arg 6 = .word (indexBits s i + factor s i)
+  root_eq : up (c.arg 7).num = root (indexBits s i + factor s i)
+  prior : c.arg 8 = prev.get 1
+  result : out = c.out
+
+theorem domain_width (prof : Profile) (b : Bool) :
+    let s := params prof b
+    ∀ j : Fin s.numRounds, indexBits s j + factor s j ≤ 31 := by
+  cases prof <;> cases b <;> decide +kernel
+
+theorem observed_root {raw : V α}
+    (h : Matches prof b params') (valid : i < (params prof b).numRounds)
+    (gen : Generator params' i raw) :
+    up raw.num = root (indexBits (params prof b) i + factor (params prof b) i) := by
+  rw [h.generator_eq valid gen]
+  rfl
+
+theorem reply_at
+    (layout : Matches prof b params') (valid : i < (params prof b).numRounds)
+    (arg : a.arg 1 = .fields [.word (i+1),msg,.word k,.word 0,.fields all,params',input,acc])
+    (rank : r 6 = ranks ids js)
+    (child : Child library model (fx codec id p w) (stepId b) a r ts (replySite b) x y) :
+    Quiet p w x y ∧ ∃ call,
+      ReplyAt (params prof b) i input acc (fromStep a).opening (r (replySite b)) ids call := by
+  obtain ⟨c,_,⟨out,_,args⟩,run⟩ := child
+  have run' : Run library model (fx codec id p w) (.foreign replyMethod) c x y := by
+    cases b <;> exact run
+  have lf := (HayateRustOrdinary.leaf run').1
+  refine ⟨quiet lf (fun _ h => (show ReplyImpl c ∧ _ from h).2),c,?_⟩
+  obtain ⟨_,_,_,pass⟩ := lf
+  have bind : c.arg 0 = (a.arg 1).get 0 ∧
+      c.arg 1 = ((a.arg 1).get 6).get 0 ∧ c.arg 2 = ((a.arg 1).get 6).get 1 ∧
+      c.arg 3 = ((a.arg 1).get 6).get 2 ∧ c.arg 4 = (r 6).get 0 ∧
+      c.arg 5 = (fromStep a).opening ∧
+      c.arg 6 = .word (domainBits (fromStep a).params (fromStep a).round) ∧
+      Generator (fromStep a).params (fromStep a).round (c.arg 7) ∧
+      c.arg 8 = ((a.arg 1).get 7).get 1 ∧ True := by cases b <;> exact args
+  obtain ⟨zero,one,two,three,four,five,six,seven,eight,_⟩ := bind
+  have shape := joined layout valid arg
+  have par : (fromStep a).params = params' := by rw [fromStep,arg]; rfl
+  rw [par,shape.index] at six seven
+  rw [layout.bits_eq,(sizes prof b).2.2.2 ⟨i,valid⟩ |>.2.2.1,
+    ← ((scalar_shape prof b).2 ⟨i,valid⟩).2.1] at six
+  rw [arg] at zero one two three eight
+  rw [rank] at four
+  exact ⟨(show ReplyImpl c ∧ _ from pass).1,zero,one,two,three,four,five,six,
+    observed_root layout valid seven,eight,by cases b <;> exact out⟩
+variable {received prev val : V α}
+
+theorem ReplyAt.initial {weights : List Sextic}
+    {roots : BoundRoots b a r cache rs is ns ctx cs}
+    (h : ReplyAt (params prof b) 0 (roundInput b a r) prev v received ids c)
+    (result : received = scalars vals) (start : prev.get 1 = .fields [])
+    (tables : BaseRead cache prof b a r rs is ns ctx cs roots g ids)
+    (scan : Scanned cache prof b a r g ids)
+    (width : g.columns.val.length = rs.val.length) (nd : ids.Nodup)
+    (given : (roundInput b a r).get 2 = scalars weights)
+    {alpha : Fin (layout b a ctx cs roots.length).size → K}
+    (mixing : weights.map decode = List.ofFn alpha) :
+    vals.map decode = ids.map (firstResponse (layout b a ctx cs roots.length) g ids alpha) := by
+  apply first_replies h.code h.round (by rw [h.mask]; exact tables.mask)
+    (h.prior.trans start) h.query (h.result.symm.trans result) _ tables.measured
+    tables.groups scan.checked width nd (h.coeff.trans given) mixing
+  rw [h.tables]
+  exact tables.sent.blocks
+
+theorem ReplyAt.later {u : Scope α} {call : C α} {rt : Digest}
+    {op : Nat → Fin (2^factor (params prof b) i) → Sextic} {aux : List Digest}
+    {previous : List Sextic} {challenges : Fin (factor (params prof b) i) → K}
+    (h : ReplyAt (params prof b) i input prev u.opening received ids c)
+    (result : received = scalars vals) (nonzero : i ≠ 0)
+    (valid : i < (params prof b).numRounds)
+    (opened : Opened cache u call ids i (indexBits (params prof b) i)
+      (factor (params prof b) i) ctx rt op aux)
+    (last : prev.get 1 = scalars previous)
+    (alphas : previous.map decode = List.ofFn challenges) :
+    vals.map decode = ids.map (extensionResponse (indexBits (params prof b) i)
+      (factor (params prof b) i) op challenges) := by
+  have later : c.arg 0 ≠ .word 1 := by
+    rw [h.round]
+    exact fun e => nonzero (Nat.succ.inj (Value.word.inj e))
+  exact later_replies h.code later h.query (h.result.symm.trans result) h.opening
+    opened h.domain (domain_width prof b ⟨i,valid⟩) h.root_eq (h.prior.trans last) alphas
+
+#print axioms requested
+#print axioms Physical.cells
+#print axioms Physical.flattened
+#print axioms response_opened
+#print axioms WhirAt.primary
+#print axioms first_replies
+#print axioms details_blocks
+#print axioms later_replies
+#print axioms domain_width
+#print axioms observed_root
+#print axioms reply_at
+#print axioms ReplyAt.initial
+#print axioms ReplyAt.later
+end
+end RustMachine

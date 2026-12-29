@@ -1,0 +1,182 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Frames
+open RustRounds (scalar)
+open HayateRustReported (Output)
+
+variable {ts : List Token}
+
+def lastChecks (b ret : Bool) (c : C α) :=
+  ∃ (acc : StepState) (poly weights : Slice Sextic) (vars : Usize),
+    c.arg 0 = roundValue acc ∧ c.arg 1 = scalars poly.val ∧
+    c.arg 2 = .word vars.val ∧ c.arg 3 = scalars weights.val ∧
+    if b then
+      ∃ (a g d h : Sextic) (n : Usize) (e f : Slice Sextic),
+        c.arg 4 = scalar a ∧ c.arg 5 = scalar g ∧ c.arg 6 = scalar d ∧ c.arg 7 = scalar h ∧
+        c.arg 8 = .word n.val ∧ c.arg 9 = scalars e.val ∧ c.arg 10 = scalars f.val ∧
+        _root_.progress.whir_lift_total _root_.progress.scalar acc poly vars weights
+          a g d h n e f = ok ret
+    else
+      _root_.progress.whir_plain_total _root_.progress.scalar acc poly vars weights = ok ret
+
+theorem total (call : lastChecks b true c) : TotalsImpl b c := by
+  obtain ⟨acc,poly,weights,vars,h₀,h₁,h₂,h₃,m⟩ := call
+  intro zero
+  refine ⟨acc,poly,weights,vars,h₀,h₁,h₂,h₃,?_⟩
+  cases b
+  · exact m
+  · obtain ⟨a,g,d,h,n,e,f,h₄,h₅,h₆,h₇,h₈,_,_,q⟩ := m
+    have zero' : n = 0#usize := UScalar.eq_of_val_eq (Value.word.inj (h₈.symm.trans (zero rfl)))
+    subst n
+    exact ⟨a,g,d,h,e,f,h₄,h₅,h₆,h₇,q⟩
+def emitted (w : World) (id : Block) (name : String) (c : C α) (ts : List Token) :=
+  if name = cosetMethod then ∃ r, CosetResult r c ∧ report c r ∧ ts = []
+  else if name = plainTotal then ∃ r, lastChecks false r c ∧ report c r ∧ ts = []
+  else if name = liftTotal then ∃ r, lastChecks true r c ∧ report c r ∧ ts = []
+  else Hooks.issued w id name c ts
+
+theorem issued (check : Output name c) (call : emitted w id name c ts) :
+    Hooks.issued w id name c ts := by
+  unfold emitted at call
+  split at call
+  next e =>
+    subst name
+    obtain ⟨r,h,out,eq⟩ := call
+    rw [reported check (b := true) rfl out] at h
+    exact ⟨h,eq⟩
+  split at call
+  next e =>
+    subst name
+    obtain ⟨r,h,out,eq⟩ := call
+    rw [reported check (b := true) rfl out] at h
+    exact ⟨total h,eq⟩
+  split at call
+  next e =>
+    subst name
+    obtain ⟨r,h,out,eq⟩ := call
+    rw [reported check (b := true) rfl out] at h
+    exact ⟨total h,eq⟩
+  exact call
+variable {ctx : Contexts α} {s : Surface} {exampleCall : Bool}
+    {cmp : HayateRustComparators.Operations (Item α)}
+
+structure External (p : S → Op S) (w : World) (id : Block) (ctx : Contexts α)
+    (name : String) (c : C α) (x y : State S) : Prop where
+  steps : Steps p w x y
+  effect : ∃ ts, y.events = x.events ++ ts ∧ emitted w id name c ts
+  applied : Functions nativeConfig name c
+  totals : name = HayateRustGkr.totals → CounterCheck c
+  copy : name = HayateRustGkr.canonical → CopiedRequests c
+  closing : ClosingMethod name c
+  gate : GateMethods name c
+  digit : name = digitMethod → DigitMethod c
+  extra : (checkedFx ctx).leaf name c x y
+
+def operations (p : S → Op S) (w : World) (id : Block) (ctx : Contexts α) : Rules α S where
+  region := Methods ctx w
+  leaf := External p w id ctx
+
+def symbols (g : String → V α) : M α where
+  named n := if n = HayateRustEntry.fromNand then .atom .mapper else literal (empty g) n
+  primitive _ _ := True
+
+abbrev rules (p : S → Op S) (w : World) (id : Block) (ctx : Contexts α) :=
+  HayateRustPrepared.checked (operations p w id ctx) window
+
+abbrev recovered (p : S → Op S) (w : World) (id : Block) (ctx : Contexts α) :=
+  HayateRustSeparation.separated (HayateRustReported.reading (rules p w id ctx))
+
+theorem External.observed (pass : External p w id ctx name c x y)
+    (unbound : ¬linked name) (out : Output name c) :
+    (observe (Hooks.issued w) (checkedFx ctx) ctx id p w).leaf name c x y := by
+  obtain ⟨ts,seen,call⟩ := pass.effect
+  refine ⟨pass.steps,⟨ts,seen,issued out call⟩,⟨?_,?_,unbound,?_⟩,
+    pass.totals,pass.copy,pass.closing,pass.gate,pass.digit,
+    fun b e => configuration (pass.applied.rotated b e),pass.extra⟩
+  · exact fun e => unbound ⟨quadraticSteps.id,e.symm⟩
+  · exact fun e => unbound ⟨variablePoint.id,e.symm⟩
+  · intro b e
+    apply unbound
+    rw [e]
+    cases b <;> first | exact ⟨helper85.id,rfl⟩ | exact ⟨helper86.id,rfl⟩
+/-- All per-method return contracts used in the proof are recovered here.
+    There is no required postcondition on a call in the symbol environment.
+    The same block path and leaf computations supply the evidence. -/
+theorem checked_run (typed : HayateRustComparators.Reflects cmp)
+    (h : HayateRustExecution.Accepts cmp (symbols globals) (rules p w id ctx)
+      (.body (HayateRustPrepared.entry s exampleCall)) c x y) :
+    HayateRustControl.Accepts (source nativeConfig bundle w globals)
+      (HayateRustPrepared.checked
+        (observe (Hooks.issued w) (checkedFx ctx) ctx id p w) window)
+      (.body (HayateRustPrepared.entry s exampleCall)) c x y := by
+  have run := HayateRustSeparation.checked_calls (show HayateRustImports.covered
+      (.body (HayateRustPrepared.entry s exampleCall)) = true from rfl)
+    (HayateRustExecution.control typed (HayateRustReported.prepared h))
+  refine HayateRustModelChange.refine (model := symbols globals)
+    (target := source nativeConfig bundle w globals) (fx := recovered p w id ctx) rfl ?_ ?_ run
+  · rintro n d u v ⟨unlinked,out,ext,size⟩
+    have ex : External p w id ctx n d u v := ext
+    exact ⟨ex.applied.applied out unlinked,ex.observed unlinked out,size⟩
+  · rintro i d u v es ⟨localCall,out,sem⟩ body
+    have frame : Methods ctx w (library i) d u v es := sem
+    refine ⟨frame.returned (rules := recovered p w id ctx) ?_ body,frame.semantics localCall out⟩
+    rintro a s t ⟨_,_,call,_⟩
+    have ext : External p w id ctx HayateRustMaterials.keyColumns a s t := call
+    exact ext.extra.1.2 rfl
+end Frames
+
+#print axioms Frames.total
+#print axioms Frames.issued
+#print axioms Frames.External.observed
+#print axioms Frames.checked_run
+end
+end RustMachine

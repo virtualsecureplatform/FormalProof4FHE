@@ -1,0 +1,294 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+abbrev halfTag := "HasteBoots v17 final_acc half q"
+abbrev finalTag := "HasteBoots v17 final_acc poly q"
+abbrev drawVec := "helper::transcript::impl::get_vec_challenge"
+abbrev makePair := "sumcheck::packed::challenge_pair"
+
+theorem prime_words {xs : List ℕ} {coins : Vec Raw}
+    (eq : arrayVec (α := α) residue coins = .fields (xs.map Value.word)) :
+    coins.val = xs.map HayateRustPrime.gold := by
+  have same : coins.val.map (residue (α := α)) = xs.map Value.word := Value.fields.inj eq
+  have back : ∀ a : Raw, HayateRustPrime.gold (residue (α := α) a).num = a := by
+    intro a
+    apply Fin.ext
+    change a.val % 2^64 = a.val
+    exact Nat.mod_eq_of_lt a.isLt
+  have h := congrArg (List.map (fun v : V α => HayateRustPrime.gold v.num)) same
+  rw [List.map_map,List.map_map,show (fun v : V α => HayateRustPrime.gold v.num) ∘
+    residue = (_root_.id : Raw → Raw) from funext back,List.map_id] at h
+  exact h
+
+theorem half_read (incl : Includes extra pointFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.foreign drawVec) c x u)
+    (arg : c.arg 1 = octets (utf8 halfTag)) (size : c.arg 2 = .word 8)
+    (build : Run library model (enhanced extra ctx codec id p w) (.foreign makePair) f u y)
+    (input : f.arg 0 = c.out) :
+    ∃ q, f.out = curvePair q ∧ CoordinateReads p w x y halfTag 1 [q]
+      [primeInput x (utf8 halfTag) 8] := by
+  obtain ⟨step,ts,events,h⟩ := stack_leaf (leaf (without_role (project_left run)))
+  obtain ⟨a,n,xs,e₁,e₂,res,evt⟩ := (show ∃ a n xs, c.arg 1 = octets a ∧
+    c.arg 2 = .word n ∧ c.out = .fields (xs.map Value.word) ∧
+    ts = primeTokens a n xs from h)
+  obtain rfl := octets_injective (arg.symm.trans e₁)
+  obtain rfl := Value.word.inj (size.symm.trans e₂)
+  obtain ⟨_,read⟩ := prime_read step (events.trans (congrArg (x.events ++ ·) evt))
+    (by decide +kernel)
+  obtain ⟨coins,q,ec,out,formed⟩ := incl.foreign build rfl
+  have eq := prime_words (ec.symm.trans (input.trans res))
+  have silent := quiet (stack_leaf (leaf (without_role (project_left build))))
+    (fun ts h => (show _ ∧ _ ∧ ts = [] from h).2.2)
+  refine ⟨q,out,?_,rfl,?_⟩
+  · exact (read.reported false).join silent.reported
+  intro app id init first last start before after safe
+  refine .cons (curves.pair (vs := Vec.deref _) ?_ formed) .nil
+  exact (congrArg (List.map baseValue) eq).trans
+    (read.actual start before (silent.progress.trans after) safe (by decide))
+abbrev prefixLengths := "snarks::packed_monomial::canonical::prefix::checked_groups"
+
+def CountedPrefix (model : M α) (extra : Rules α S) (c : C α) :=
+  ∃ (d : C α) (x y : State S), d.arg 0 = c.arg 6 ∧ d.arg 1 = c.arg 7 ∧
+    d.arg 2 = c.arg 4 ∧ d.arg 4 = (c.arg 3).get 1 ∧
+    Run library model extra (.foreign prefixLengths) d x y
+
+abbrev prefixFactors := "snarks::packed_monomial::canonical::prefix::terminal"
+
+def PrefixCall (model : M α) (extra : Rules α S) (c : C α) (point values : V α) :=
+  CountedPrefix model extra c ∧ ∃ (d : C α) (x y : State S),
+    d.arg 0 = c.arg 1 ∧ d.arg 1 = c.arg 2 ∧ d.arg 2 = c.arg 3 ∧ d.arg 3 = c.arg 5 ∧
+    d.arg 4 = point ∧ d.arg 5 = c.arg 6 ∧ d.arg 6 = c.arg 7 ∧
+    values = d.out.get 0 ∧ c.out = d.out.get 1 ∧
+    Run library model extra (.foreign prefixFactors) d x y
+
+theorem prefix_test (incl : Includes extra zeroFx)
+    (run : Run library model (enhanced extra ctx codec id p w) (.body prefixMono.id) c x y)
+    (par : PackedParameters true (c.arg 3))
+    (count : c.arg 7 = .word g) (cap : g ≤ 1024)
+    {proofMsg : V α} (msg : c.arg 6 = proofMsg) :
+    ∃ test : UnitAt p w x y (17 + stackPower g) (proofMsg.get 0),
+      PrefixCall model (enhanced extra ctx codec id p w) c (curvePoint test.test.sub.query)
+        (rowValues test.test.vs) := by
+  obtain ⟨r,t,tr,seq⟩ := decompose run
+  have ord := seq _ (prefixMono.order (active tr))
+  change Chain _ ((path [1] ++ [⟨[2],[8]⟩] ++ path [3,9]) ++ path [4,5,6,7,10]) _ _ at ord
+  obtain ⟨u,lead,next⟩ := ord.split
+  have pre := (gap_chain (chain_left lead) (by decide +kernel))
+  obtain ⟨time,⟨counted,_,⟨_,_,checkArgs⟩,shapeCall⟩,lead⟩ := lead.next
+  obtain ⟨_,_,_,_,front⟩ := lead.until
+  obtain ⟨_,_,front⟩ := front.next
+  obtain ⟨_,⟨f,_,⟨ret,_,fs⟩,build⟩,_⟩ := front.next
+  have depth : stackPower g ≤ 10 := Nat.clog_le_of_le_pow cap
+  have rows : f.arg 0 = .word (17 + stackPower g + 1) := by
+    have hf : f.arg 0 = .word ((((c.arg 3).get 0).num +
+        (rounded (c.arg 7).num).log2) % 2^64) := fs.1
+    rw [hf,par.scale,count]
+    change Value.word ((18 + (rounded g).log2) % 2^64) = _
+    rw [(gate_rounding cap).2]
+    apply congrArg Value.word
+    unfold stackPower at *
+    rw [Nat.mod_eq_of_lt] <;> omega
+  obtain ⟨sh,form,geo⟩ := unit_creator (.inr rfl) incl build rows (fs.2.1.trans par.width)
+  obtain ⟨v,⟨d,_,⟨rd,_,ds⟩,draw⟩,next⟩ := next.next
+  obtain ⟨s,recon,next⟩ := next.next
+  have mid := (gap_child (child_left recon) (by decide +kernel))
+  obtain ⟨z,⟨q,_,⟨_,_,qs⟩,check⟩,tail⟩ := next.next
+  have proof : d.arg 2 = proofMsg.get 0 := ds.2.1.trans (congrArg (fun msg => msg.get 0) msg)
+  obtain ⟨silent,⟨test⟩⟩ := examined incl form geo (by decide) (by omega)
+    draw (ds.1.trans ret) proof check (qs.1.trans rd) (qs.2.1.trans ret) rfl
+  refine ⟨⟨_,_,_,v,u,pre,test,mid.trans (silent.gap.trans
+    (gap_chain (chain_left tail) (by decide +kernel)))⟩,?_⟩
+  obtain ⟨a,_,⟨ra,_,asrc⟩,call⟩ := recon
+  obtain ⟨_,_,next⟩ := tail.next
+  obtain ⟨_,⟨_,_,⟨_,_,exit⟩,_⟩,_⟩ := next.next
+  have sub : r 4 = zeroOutput test.sub := rd.trans test.actual
+  have query : a.arg 4 = (r 4).get 0 := asrc.2.2.2.2.1
+  have factors : q.arg 2 = (r 5).get 0 := qs.2.2.1
+  have result : c.out = (r 5).get 1 := exit.1
+  rw [sub] at query
+  rw [ra] at factors result
+  exact ⟨⟨counted,x,time,checkArgs.1,checkArgs.2.1,checkArgs.2.2.1,checkArgs.2.2.2.1,shapeCall⟩,
+    a,v,s,asrc.1,asrc.2.1,asrc.2.2.1,asrc.2.2.2.1,query,asrc.2.2.2.2.2.1,
+    asrc.2.2.2.2.2.2.1,
+    test.received.symm.trans factors,result,call⟩
+structure PrefixChecks (model : M α) (extra : Rules α S) (p : S → Op S) (w : World) (a : C α) (r : Local (Item α))
+    (x y : State S) where
+  polynomials : State S
+  half : State S
+  stop : State S
+  block : UnitAt p w x polynomials (17 + stackPower (gates true .general17 a))
+    (((packet true a).get 6).get 0)
+  action : C α
+  plans : action.arg 1 = (r 5).get 0
+  initial : action.arg 2 = (r 5).get 1
+  config : action.arg 3 = (params true a).get 0
+  digits : action.arg 4 = r 26
+  radix : action.arg 5 = r 33
+  message : action.arg 6 = (packet true a).get 6
+  count : action.arg 7 = .word (gates true .general17 a)
+  returned : r 13 = action.out
+  collected : PrefixCall model extra action (curvePoint block.test.sub.query) (rowValues block.test.vs)
+  query : MVec
+  coins : List Input
+  lastPair : MatrixPair Raw
+  projected : r 14 = curvePoint query
+  finalRow : r 15 = curvePair lastPair
+  read : CoordinateReads p w polynomials half finalTag 7 query.val coins
+  lane : CoordinateReads p w half stop halfTag 1 [lastPair]
+    [primeInput half (utf8 halfTag) 8]
+  tail : Gap p w stop y
+
+theorem PrefixChecks.bill (h : PrefixChecks model extra p w a r x y) :
+    Billed p w x y (HayateDrawPlan.prefixed (stackPower (gates true .general17 a))) :=
+  h.block.bill.join (h.read.sent.bill.join (h.lane.sent.bill.finish h.tail.paid))
+
+theorem prefixed_rotation (incl : Includes extra protocolFx)
+    (profile : RoleProfile true .general17 a) (ps : RotationParams a)
+    (run : Chain (At model (enhanced extra ctx codec id p w) true .general17 a r t)
+      (beforeOpening true .general17) x y) :
+    Nonempty (PrefixChecks model (enhanced extra ctx codec id p w) p w a r x y) := by
+  obtain ⟨u,⟨f,_,⟨rf,_,fs⟩,test⟩,next⟩ := run.next
+  have par : f.arg 3 = (params true a).get 0 := fs.2.2.1.trans ps.mono
+  have count : f.arg 7 = .word (gates true .general17 a) := fs.2.2.2.2.2.2.1
+  have msg : f.arg 6 = (packet true a).get 6 := fs.2.2.2.2.2.1
+  obtain ⟨h,collected⟩ := prefix_test incl.zero test (by rw [par];exact profile.packed) count profile.cap msg
+  obtain ⟨v,⟨e,_,⟨er,_,es⟩,draw⟩,next⟩ := next.next
+  have dimensions : e.arg 1 = .word 7 := by
+    have h₀ : e.arg 1 = .word ((((HayateRustVerifiers.setup true a).get 0).get 0).num /
+        (((params true a).get 0).get 1).num).log2 := es.1
+    rw [h₀,profile.ring,profile.packed.width]
+    apply congrArg Value.word
+    change Nat.log2 (1024 / 8) = 7
+    decide +kernel
+  obtain ⟨q,ds,out,poly⟩ := matrix_draw (name := finalTag) incl.point draw dimensions
+    (es.2.1.trans profile.packed.width) es.2.2.1 (by decide +kernel)
+  obtain ⟨l,⟨c,_,⟨cr,_,cs⟩,request⟩,next⟩ := next.next
+  obtain ⟨z,⟨d,_,⟨dr,_,ds'⟩,pair⟩,tail⟩ := next.next
+  obtain ⟨j,half,read⟩ := half_read incl.point request cs.1
+    (cs.2.1.trans profile.packed.width) pair (ds'.1.trans cr)
+  exact ⟨⟨u,v,z,h,f,fs.1,fs.2.1,par,fs.2.2.2.1,fs.2.2.2.2.1,msg,count,rf,collected,
+    q,ds,j,er.trans out,dr.trans half,poly,read,
+    (gap_chain (chain_left tail) (by decide +kernel))⟩⟩
+
+#print axioms prime_words
+#print axioms half_read
+#print axioms prefix_test
+#print axioms PrefixChecks.bill
+#print axioms prefixed_rotation
+end
+end RustMachine

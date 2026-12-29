@@ -74,8 +74,13 @@ theorem recover :
   have clean := good u (fun h => outside (.inl h)) pre post _ done Fin.elim0 (fun i => Fin.elim0 i)
   dsimp only [bad] at clean
   rw [same] at clean
+  have avoid := single C (vertices (inverses (root 3) (lanesLog 3))
+    (word (.extension 3 ctx (tree prev pre)) (cache step start q u))) α clean
+  have source : y.blocks = word (.extension 3 ctx (tree prev pre)) (cache step start q u) := by
+    dsimp only [y,data,claim]
+  rw [← source] at avoid
   have h := WhirFoldTransfer.extract two (dimensions 3).2.1 (dimensions 3).1 (half 3)
-    (WhirFoldTransfer.needed lo) y.blocks y.challenge (single C (vertices (inverses (root 3) (lanesLog 3)) y.blocks) α clean) y.target
+    (WhirFoldTransfer.needed lo) y.blocks y.challenge avoid y.target
     (by rw [sample_eq]; exact many)
   obtain ⟨a,yes,ag⟩ := h
   rw [sample_eq] at ag

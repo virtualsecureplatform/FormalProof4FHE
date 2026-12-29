@@ -1,0 +1,250 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustGkr (multiplicities expanded childName childContext requests backend linearName)
+open HayateRustFrames (values Quoted Suspended CleanLabel)
+open HayateCallList (Logged effective)
+open NativeTranscript (Transcript)
+open WhirMultiProof (Collision)
+
+variable {app : Slice U8} {init : S} {cache : Cache} {root : Transcript} {xs ys : Input}
+
+def forkTokens (tag ctx : Input) : List Token :=
+  [.fork tag ctx,.snapshot true] ++ extension ++ [.field HayateFlow.identity 0 []]
+
+theorem Link.start (link : Link p w (forkTokens xs ys) x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    let s := x.live.view.current
+    x.live.view.parent = none ∧ (∃ events, Suspended w cache s xs ys events) ∧
+      Quoted w s xs ys y.live.view.current ∧
+      ∀ name, CleanLabel name → values name y.live.view.current = [] := by
+  have valid := before.valid start free (link.1.prefix_log log)
+  obtain ⟨_,_,inputs,tr,eq⟩ := link
+  obtain ⟨t,ys,zs,event,rest,split⟩ := tr.first
+  cases event with
+  | fork _ _ fit len root _ =>
+    refine ⟨root,?_,?_⟩
+    · apply HayateRustFrames.suspension valid root fit len
+      apply log _ _ (HayateDomains.seed valid.input fit len)
+      rw [eq,split]
+      simp
+    have pass : ∀ t ∈ Token.snapshot true :: extension ++
+        [.field HayateFlow.identity 0 []], HayateRustFrames.SmallMessages t := by
+      intro t ht
+      simp only [extension,List.cons_append,List.nil_append,List.mem_cons,List.not_mem_nil,
+        or_false] at ht
+      rcases ht with rfl|rfl|rfl|rfl
+      · trivial
+      · exact fun _ h => h.2.2.2.2.1
+      · exact fun _ h => h.2.2.2.2.2
+      · trivial
+    obtain ⟨header,empty⟩ := HayateRustFrames.initialized fit len w x.live.view.current
+    obtain ⟨q,messages⟩ := HayateRustFrames.untouched rest pass header
+    exact ⟨q,fun name clean => (messages _ clean).trans (empty _ clean)⟩
+theorem Link.bill {ts : List Token} (h : Link p w ts x y) (ok : ∀ e ∈ ts, passive e) :
+    Billed p w x y [] := by
+  obtain ⟨step,_,_,tr,_⟩ := h
+  exact ⟨step,fun start before =>
+    HayateRustRequests.empty (step.still start before (passive_trace tr ok))⟩
+
+theorem Link.start_bill (h : Link p w (forkTokens xs ys) x y) : Billed p w x y [] :=
+  h.bill (by simp [forkTokens,extension,message,passive])
+
+theorem Link.stop_bill (h : Link p w childFinish x y) : Billed p w x y [] :=
+  h.bill (by simp [childFinish,passive])
+
+theorem Finish.bill (h : Finish p w x y) : Billed p w x y [] := by
+  obtain ⟨_,_,pre,main,post⟩ := h
+  exact pre.bill.finish (main.stop_bill.finish post.bill)
+
+theorem posted_fields (post : Posted p w x y xs ys)
+    (start : Start w app id init first) (before : Steps p w first x) (tag : String) :
+    values tag y.live.view.current =
+      values tag x.live.view.current ++ (if xs = utf8 tag then [ys] else []) := by
+  obtain ⟨_,_,d⟩ := start.framed before
+  rw [post.cursor]
+  exact HayateRustFrames.values_append (HayateParent.decoded.of d).1 post.size post.bound tag
+
+theorem link_from_fork {f : C α} {tag ctx : String}
+    (h : (fx codec id p w).leaf "helper::transcript::impl::fork_classical_extension" f x y)
+    (k : f.arg 1 = HayateRustOrdinary.label tag)
+    (n : f.arg 2 = HayateRustOrdinary.label ctx) :
+    Link p w (forkTokens (utf8 tag) (utf8 ctx)) x y := by
+  obtain ⟨go,ts,log,pass⟩ := h.1
+  change ∃ a ctx, f.arg 1 = octets a ∧ f.arg 2 = octets ctx ∧
+    ts = [.fork a ctx,.snapshot true] ++ extension ++ [.field HayateFlow.identity 0 []] at pass
+  obtain ⟨s,ctx',lab,arg,rfl⟩ := pass
+  rw [label_octets] at k n
+  cases octets_injective (k.symm.trans lab)
+  cases octets_injective (n.symm.trans arg)
+  exact ⟨go,log,go.traced log⟩
+def MultFork (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (v : V α) (x y : State S) :=
+  ∃ u z a b msg, Post (fx codec id p w) multiplicities v x u ∧
+    Posted p w u z (utf8 expanded) msg ∧ Quiet p w z a ∧
+    Link p w (forkTokens (utf8 childName) (utf8 childContext)) a b ∧ Quiet p w b y
+
+theorem mult_start
+    (run : Run library model (productFx codec id p w) (.body multChild.id) a x y) :
+    MultFork codec id p w (a.arg 1) x y := by
+  obtain ⟨u,z,c,ret,h,op,rr⟩ := HayateRustGkr.initial classical_mode (ordinary_run run)
+  obtain ⟨l,s,e,test,ret',flat,check,⟨fork,lf,k,n⟩,ff⟩ := op
+  obtain ⟨msg,_,pub⟩ := posted flat
+  exact ⟨u,l,s,e,msg,h,pub,quiet_observer check.1,link_from_fork lf k n,
+    (returned ⟨ret',ff⟩).trans (returned ⟨ret,rr⟩)⟩
+
+theorem mult_stop
+    (run : Run library model (productFx codec id p w) (.body lookupFinish.id) a x y) :
+    Finish p w x y := by
+  obtain ⟨u,z,test,link,ret,check,lf,exit⟩ :=
+    HayateRustGkr.ended classical_mode (ordinary_run run)
+  refine ⟨u,z,quiet_observer check.1,?_,returned ⟨ret,exit⟩⟩
+  obtain ⟨step,ts,log,pass⟩ := lf.1
+  have eq : ts = childFinish := pass
+  rw [eq] at log
+  exact ⟨step,log,step.traced log⟩
+
+theorem MultFork.bill (h : MultFork codec id p w v x y) : Billed p w x y [] := by
+  obtain ⟨_,_,_,_,_,pre,post,idle,link,exit⟩ := h
+  obtain ⟨_,_,go⟩ := posted pre
+  exact go.bill.finish (post.bill.finish (idle.bill.finish (link.start_bill.finish exit.bill)))
+
+def OpenCounter (w : World) (cache : Cache) (x y : State S) (root : Transcript) (msg : Input) :=
+  (∃ events, Suspended w cache root (utf8 childName) (utf8 childContext) events) ∧
+  Quoted w root (utf8 childName) (utf8 childContext) y.live.view.current ∧
+  (∀ tag, CleanLabel tag → values tag y.live.view.current = []) ∧
+  values multiplicities root = values multiplicities x.live.view.current ++ [msg] ∧
+  values requests root = values requests x.live.view.current ∧
+  values linearName root = values linearName x.live.view.current ∧
+  values backend root = values backend x.live.view.current
+
+theorem MultFork.counted {I : Type} {j d l : Nat} {rs ms} {spec : Fin (j+1) → HayateLookupRequests.Spec d}
+    {fit : j+1 < 2^64} {sources : HayateLookupRequests.Sources d I} {cs}
+    (ok : RegisteredJobs rs ms spec l n fit sources cs)
+    (h : MultFork (lookupWire codec) id p w (counters ms) x y)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    ∃ root, OpenCounter w cache x y root ((HayateMultiplicity.codec fit).encode cs) := by
+  obtain ⟨u,z,a,b,msg,pre,post,idle,link,exit⟩ := h
+  have counts := printed_counts ok pre
+  have left := before.trans counts.progress
+  obtain ⟨_,seen,head,empty⟩ := link.start start
+    (left.trans (post.progress.trans idle.progress)) free (exit.progress.prefix_log log)
+  refine ⟨a.live.view.current,seen,?_,?_,?_,?_,?_,?_⟩
+  · rw [exit.cursor]; exact head
+  · rw [exit.cursor]; exact empty
+  all_goals
+    rw [idle.cursor,posted_fields post start left,posted_fields counts start before]
+    try rw [ite_eq_left rfl]
+    repeat' rw [ite_eq_right (by decide +kernel)]
+    simp
+open HayateLookupRead (Manifest bound)
+open HayateLookupRequests (Spec Sources)
+open HayateMultiplicity (Counts)
+open WhirMultiProof (Raw)
+open HayateGkr (Data)
+
+variable {I : Type} {j d slot offset : Nat} {rs : Slice (tuples.Request Raw)}
+    {mults : Slice (Vec U32)} {spec : Fin (j+1) → Spec d}
+    {width : j+1 < 2^64} {logical : Nat} {sources : Sources d I} {cs : Counts (j+1)}
+    {top : Slice tuples.Pair} {coins : Vec tuples.Ticket} {pt cur : Vec Sextic} {g : Data I j n}
+
+structure BeforeLookup (s : Transcript) (spec : Fin (j+1) → Spec d)
+    (fit : j+1 < 2^64) (logical slot offset : Nat) : Prop where
+  fits : logical < 2^64
+  request : (values requests s)[slot]? = some (HayateLookupWire.requests spec fit logical)
+  linear : values linearName s = [HayateLookupRead.linearBytes]
+  sources : ∃ m : Manifest d, ∀ i, (values backend s)[offset+i.val]? =
+    some (HayateLookupWire.backend.encode (bound m (spec i) logical))
+  counts : (values multiplicities s).length = slot
+
+theorem OpenCounter.register (h : OpenCounter w cache x y root ((HayateMultiplicity.codec width).encode cs))
+    (prep : BeforeLookup x.live.view.current spec width logical slot offset) :
+    LookupParent root spec width logical slot offset cs := by
+  obtain ⟨_,_,_,cnt,rq,lin,src⟩ := h
+  refine ⟨prep.fits,?_,lin.trans prep.linear,?_,?_⟩
+  · exact (congrArg (fun v : List Input => v[slot]?) rq).trans prep.request
+  · obtain ⟨m,bound⟩ := prep.sources
+    exact ⟨m,fun i => (congrArg (fun v : List Input => v[offset+i.val]?) src).trans (bound i)⟩
+  · change (values multiplicities root)[slot]? = _
+    rw [cnt,List.getElem?_append_right prep.counts.le,prep.counts,Nat.sub_self]
+    rfl
+
+theorem MultFork.parsed (h : MultFork (lookupWire codec) id p w (counters mults) x y)
+    (prep : BeforeLookup x.live.view.current spec width logical slot offset)
+    (ok : RegisteredJobs rs mults spec logical (n+1) width sources cs)
+    (work : Calculated p w y z g coins top pt cur width)
+    (start : Start w app id init first) (before : Steps p w first x)
+    (free : ¬ Collision cache) (log : Logged w cache y.inputs) :
+    ∃ root ds, LookupParent root spec width logical slot offset cs ∧
+      GkrTape p w cache root y z g coins top pt cur width ds := by
+  obtain ⟨root,state⟩ := h.counted ok start before free log
+  have header := state.register prep
+  obtain ⟨⟨events,suspended⟩,q,empty,_⟩ := state
+  obtain ⟨ds,tape⟩ := work.read start (before.trans h.bill.progress) suspended q empty free
+  exact ⟨root,ds,header,tape⟩
+
+#print axioms Link.start
+#print axioms Link.bill
+#print axioms Link.start_bill
+#print axioms Link.stop_bill
+#print axioms Finish.bill
+#print axioms posted_fields
+#print axioms link_from_fork
+#print axioms mult_start
+#print axioms mult_stop
+#print axioms MultFork.bill
+#print axioms MultFork.counted
+#print axioms OpenCounter.register
+#print axioms MultFork.parsed
+end
+end RustMachine

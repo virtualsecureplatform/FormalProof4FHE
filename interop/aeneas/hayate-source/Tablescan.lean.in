@@ -1,0 +1,406 @@
+namespace tablescan
+
+open alloc.vec (Vec)
+open core.result.Result (Ok Err)
+open WhirMultiProof (Raw)
+open NativeRootMessage (Digest)
+noncomputable section
+
+abbrev Columns := Slice (Vec (Vec Raw))
+
+def copier : core.marker.Copy Raw where
+  cloneInst := { clone := fun x => ok x }
+
+def Counted (cs : Columns) (n : Nat) (ms : List Usize) :=
+  ∀ t ∈ ms, ∃ xs, cs.val[t.val]? = some xs ∧ xs.val.length = n
+
+variable {cs : Columns} {hs ms ids : Slice Usize} {n k j p w i : Usize} {b : Bool}
+  {v v' out : Vec Raw} {as' : Vec (Vec Raw)}
+
+theorem checkedMul (h : Usize.checked_mul n k = some j) :
+    j.val = n.val * k.val := by
+  unfold Usize.checked_mul core.num.checked_mul_UScalar at h
+  cases e : UScalar.mul n k with
+  | fail | div => rw [e] at h; cases h
+  | ok z => rw [e] at h; cases h; exact mult e
+theorem extended (h : Vec.extend_from_slice copier.cloneInst v v'.deref = ok out) :
+    out.val = v.val ++ v'.val := by
+  have eq : Slice.clone copier.cloneInst.clone v'.deref = ok v'.deref := by
+    have hc := Slice.clone_spec (clone := copier.cloneInst.clone) (s := v'.deref)
+      (fun _ _ => rfl)
+    cases he : Slice.clone copier.cloneInst.clone v'.deref with
+    | fail | div => rw [he] at hc; contradiction
+    | ok z => rw [he] at hc; exact congrArg ok (Eq.symm hc)
+  simp only [Vec.extend_from_slice] at h
+  split at h
+  · split at h
+    next x ex =>
+      rw [eq] at ex
+      cases ex
+      cases h
+      rfl
+    · contradiction
+    · contradiction
+  · contradiction
+
+theorem counts (h : check_table_counts_loop cs ms n j = ok (Ok ())) :
+    Counted cs n.val (ms.val.drop j.val) := by
+  induction dist : ms.val.length - j.val using Nat.strong_induction_on generalizing j with
+  | ind l ih =>
+    unfold check_table_counts_loop at h
+    rw [loop.eq_1] at h
+    cases e : check_table_counts_loop.body cs ms n j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok r =>
+      simp only [e] at h
+      simp only [check_table_counts_loop.body] at e
+      split at e
+      next lt =>
+        change j.val < ms.val.length at lt
+        obtain ⟨t,ht,e⟩ := advance e
+        obtain ⟨xs,hx,e⟩ := advance e
+        split at e
+        · rw [← Result.ok.inj e] at h; cases h
+        next eq =>
+          obtain ⟨k,hk,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have inc := increment hk
+          have tail := ih _ (by omega :
+            ms.val.length - k.val < l) h rfl
+          rw [List.drop_eq_getElem_cons lt, (List.getElem?_eq_some_iff.mp (indexed ht)).choose_spec,← inc]
+          intro u hu
+          rcases List.mem_cons.mp hu with rfl | rest
+          · exact ⟨xs,indexed hx,by simpa using eq⟩
+          exact tail u rest
+      next stop =>
+        have le : ms.val.length ≤ j.val := Nat.le_of_not_gt stop
+        simp [List.drop_eq_nil_of_le le,Counted]
+def block (cs : Columns) (p t : Nat) : List Raw :=
+  (((cs.val[t]?.bind fun xs => xs.val[p]?).map fun x => x.val)).getD []
+
+def Sized (cs : Columns) (hs : Slice Usize) (b : Bool) (p w : Nat) (t : Usize) :=
+  ∃ xs v, cs.val[t.val]? = some xs ∧ xs.val[p]? = some v ∧
+    if b then ∃ n, hs.val[t.val]? = some n ∧ v.val.length = n.val * w
+    else v.val.length = w
+
+def row (cs : Columns) (p : Nat) (ts : List Usize) :=
+  ts.flatMap fun t => block cs p t.val
+
+structure Joined (cs : Columns) (hs : Slice Usize) (b : Bool) (p w : Nat)
+    (ts : List Usize) (before after : List Raw) : Prop where
+  size : ∀ t ∈ ts, Sized cs hs b p w t
+  data : after = before ++ row cs p ts
+
+theorem longer {t : Usize} {xs : Vec (Vec Raw)} {z : Vec Raw}
+    (ht : ms.index_usize j = ok t) (hx : cs.index_usize t = ok xs)
+    (hz : Vec.index (core.slice.index.SliceIndexUsizeSlice (Vec Raw)) xs p = ok z)
+    (width : if b then ∃ n, hs.val[t.val]? = some n ∧ z.val.length = n.val * w.val
+      else z.val.length = w.val)
+    (inc : j + 1#usize = ok k)
+    (step : Vec.extend_from_slice copier.cloneInst v z.deref = ok v')
+    (tail : Joined cs hs b p.val w.val (ms.val.drop k.val) v'.val out.val) :
+    Joined cs hs b p.val w.val (ms.val.drop j.val) v.val out.val := by
+  obtain ⟨lt,eq⟩ := List.getElem?_eq_some_iff.mp (indexed ht)
+  rw [List.drop_eq_getElem_cons lt,eq,← increment inc]
+  constructor
+  · intro u mem
+    rcases List.mem_cons.mp mem with rfl|rest
+    · exact ⟨xs,z,indexed hx,atVec hz,width⟩
+    exact tail.size u rest
+  rw [tail.data,extended step]
+  simp [row,block,indexed hx,atVec hz,List.append_assoc]
+
+theorem join_loop
+    (h : join_table_blocks_loop copier cs hs b ms p w v j = ok (Ok out)) :
+    Joined cs hs b p.val w.val (ms.val.drop j.val) v.val out.val := by
+  induction dist : ms.val.length - j.val using Nat.strong_induction_on generalizing j v with
+  | ind l ih =>
+    unfold join_table_blocks_loop at h
+    rw [loop.eq_1] at h
+    cases e : join_table_blocks_loop.body copier cs hs ms p w b v j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok r =>
+      simp only [e] at h
+      simp only [join_table_blocks_loop.body] at e
+      split at e
+      next lt =>
+        change j.val < ms.val.length at lt
+        have reject : r ≠ done (Err ()) := by rintro rfl; cases h
+        obtain ⟨t,ht,e⟩ := advance e
+        obtain ⟨xs,hx,e⟩ := advance e
+        obtain ⟨z,hz,e⟩ := advance e
+        cases b
+        · simp only [Bool.false_eq_true,ite_false] at e
+          split at e
+          · exact (reject (Result.ok.inj e).symm).elim
+          next eq =>
+            obtain ⟨vs,hvs,e⟩ := advance e
+            obtain ⟨k,hk,e⟩ := advance e
+            rw [← Result.ok.inj e] at h
+            have inc := increment hk
+            exact longer ht hx hz (by simpa using eq) hk hvs
+              (ih (ms.val.length - k.val) (by omega) h rfl)
+        · simp only [ite_true] at e
+          obtain ⟨n,hn,e⟩ := advance e
+          obtain ⟨q,hq,e⟩ := advance e
+          cases q with
+          | none => exact (reject (Result.ok.inj e).symm).elim
+          | some u =>
+            dsimp only at e
+            split at e
+            · exact (reject (Result.ok.inj e).symm).elim
+            next eq =>
+              obtain ⟨vs,hvs,e⟩ := advance e
+              obtain ⟨k,hk,e⟩ := advance e
+              rw [← Result.ok.inj e] at h
+              have inc := increment hk
+              have sz : u.val = z.val.length := by simpa using eq
+              exact longer ht hx hz ⟨n,indexed hn,sz.symm.trans (checkedMul (Result.ok.inj hq))⟩
+                hk hvs (ih (ms.val.length - k.val) (by omega) h rfl)
+      next stop =>
+        have le : ms.val.length ≤ j.val := Nat.le_of_not_gt stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [List.drop_eq_nil_of_le le]
+        exact ⟨by simp,by simp [row]⟩
+
+theorem joined
+    (h : join_table_blocks copier cs hs b ms p w v = ok (Ok out)) :
+    Joined cs hs b p.val w.val ms.val [] out.val :=
+  join_loop (j := 0#usize) (v := Vec.new Raw) h
+open Aeneas.Std (Array)
+open NativeTranscript (utf8)
+open TranscriptFrame (littleEndian)
+open InputIndexedOracle (Input)
+open WhirMultiProof (header raw Cache check)
+open branches (keys)
+
+abbrev BaseInput := Array U8 4#usize × Digest × U32 × U64 × Slice Raw
+abbrev ColumnInput := Array U8 4#usize × Digest × U64 × Slice Raw
+
+def encodeBase (z : BaseInput) : Input :=
+  header ((Array.to_slice z.1).val.map fun x => x.bv.toFin)
+    z.2.1 z.2.2.1.val z.2.2.2.1.val z.2.2.2.2.val.length ++ z.2.2.2.2.val.flatMap raw
+
+def encodeColumn (z : ColumnInput) : Input :=
+  (Array.to_slice z.1).val.map (fun x => x.bv.toFin) ++ List.ofFn z.2.1 ++
+    littleEndian 8 z.2.2.1.val ++ littleEndian 8 z.2.2.2.val.length ++ z.2.2.2.val.flatMap raw
+
+def address (b : Bool) (ctx : Digest) (m i : Nat) (vs : List Raw) : Input :=
+  let head := if b then
+      utf8 "LWH1" ++ List.ofFn ctx ++ littleEndian 8 i ++ littleEndian 8 vs.length
+    else if m = 1 then header (utf8 "WHB1") ctx 0 i vs.length
+    else utf8 "WHG1" ++ List.ofFn ctx ++ littleEndian 8 i ++ littleEndian 8 vs.length
+  head ++ vs.flatMap raw
+
+variable {H : Type} {f : Hash H Raw Digest} {ctx root d : Digest} {cache : Cache}
+  {u : Slice Raw} {leaves ds : Vec Digest}
+
+structure Compatible (f : Hash H Raw Digest) (cache : Cache) : Prop where
+  base : ∀ a d, f.encode_base a = ok d → cache (encodeBase a) = some d
+  column : ∀ a d, f.encode_column a = ok d → cache (encodeColumn a) = some d
+  path : ∀ r b js ds p, f.check_multi r b js ds p = ok true →
+    check cache r b.val (keys js) ds.val p.aux_hashes.val = true
+
+theorem hashed (good : Compatible f cache)
+    (h : hash_table_block f b ctx i n u = ok d) :
+    cache (address b ctx n.val i.val u.val) = some d := by
+  have ht := stream.cast64 i
+  cases b
+  · simp only [hash_table_block, Bool.false_eq_true,ite_false] at h
+    split at h
+    next eq =>
+      subst n
+      simp only [hash_base_block,lift,bind_tc_ok] at h
+      have r := good.base _ _ h
+      simp only [encodeBase,ht,UScalar.cast_val_eq] at r
+      exact r
+    next ne =>
+      simp only [lift,bind_tc_ok] at h
+      have r := good.column _ _ h
+      simp only [encodeColumn,ht] at r
+      have many : n.val ≠ 1 := fun eq => ne (UScalar.eq_of_val_eq eq)
+      simp only [address,Bool.false_eq_true,ite_false,many]
+      exact r
+  · simp only [hash_table_block,ite_true,hash_lift_column_leaf,lift,bind_tc_ok] at h
+    have r := good.column _ _ h
+    simp only [encodeColumn,ht] at r
+    exact r
+
+theorem sized {m a j : Nat} (len : b = false → m = a)
+    (v : Fin a → Raw) :
+    address b ctx m j (List.ofFn v) = (HayateBlocks.base b ctx a).encode j v := by
+  cases b
+  · have eq := len rfl
+    subst m
+    have one (x : Raw) : WhirMultiProof.array raw (fun _ : Fin 1 => x) = raw x := by
+      simp [WhirMultiProof.array,List.ofFn_succ]
+    simp only [address,HayateBlocks.base,HayateLeaves.switching,WhirMultiProof.plain,
+      Bool.false_eq_true,ite_false,List.length_ofFn,Nat.mul_one]
+    have cells : WhirMultiProof.array (WhirMultiProof.array raw)
+        (fun (i : Fin a) (_ : Fin 1) => v i) = WhirMultiProof.array raw v := by
+      change (List.ofFn ((fun (x : Raw) (_ : Fin 1) => x) ∘ v)).flatMap
+        (WhirMultiProof.array raw) = (List.ofFn v).flatMap raw
+      rw [← List.map_ofFn,List.flatMap_map]
+      simp only [one]
+    rw [cells]
+    by_cases h : a = 1
+    · subst a; rfl
+    simp [h,WhirMultiProof.array]
+  · rw [address,List.length_ofFn]; rfl
+inductive Leaves (cache : Cache) (ctx : Digest) (cs : Columns) (hs : Slice Usize)
+    (b : Bool) (w : Nat) (members : List Usize) : Nat → List Nat → List Digest → Prop where
+  | nil {p : Nat} : Leaves cache ctx cs hs b w members p [] []
+  | cons {p i : Nat} {is : List Nat} {d : Digest} {ds : List Digest}
+      (sizes : ∀ t ∈ members, Sized cs hs b p w t)
+      (hash : cache (address b ctx members.length i (row cs p members)) = some d)
+      (tail : Leaves cache ctx cs hs b w members (p+1) is ds) :
+      Leaves cache ctx cs hs b w members p (i::is) (d::ds)
+
+theorem gathered (good : Compatible f cache)
+    (h : table_hashes_loop copier f ctx cs hs b ids w ms leaves v j = ok (Ok ds)) :
+    ∃ xs, ds.val = leaves.val ++ xs ∧
+      Leaves cache ctx cs hs b w.val ms.val j.val ((keys ids).drop j.val) xs := by
+  induction dist : ids.val.length - j.val using Nat.strong_induction_on generalizing j leaves v with
+  | ind l ih =>
+    rw [table_hashes_loop,loop.eq_1] at h
+    cases e : table_hashes_loop.body copier f ctx cs hs b ids w ms leaves v j with
+    | fail | div => simp only [e] at h; contradiction
+    | ok r =>
+      simp only [e] at h
+      simp only [table_hashes_loop.body] at e
+      split at e
+      next lt =>
+        change j.val < ids.val.length at lt
+        obtain ⟨s,flat,e⟩ := advance e
+        cases s with
+        | Err error =>
+          cases error
+          have eq : r = done (Err ()) := (Result.ok.inj e).symm
+          rw [eq] at h
+          cases h
+        | Ok z =>
+          obtain ⟨_,cf,e⟩ := advance e
+          have cont := Result.ok.inj cf
+          change core.ops.control_flow.ControlFlow.Continue z = _ at cont
+          rw [← cont] at e
+          dsimp only at e
+          obtain ⟨i,hi,e⟩ := advance e
+          obtain ⟨d,hd,e⟩ := advance e
+          obtain ⟨ns,hns,e⟩ := advance e
+          obtain ⟨k,hk,e⟩ := advance e
+          rw [← Result.ok.inj e] at h
+          have inc := increment hk
+          obtain ⟨xs,fin,tail⟩ := ih (ids.val.length - k.val) (by omega) h rfl
+          refine ⟨d::xs,by rw [fin,pushed hns]; simp,?_⟩
+          have first : (keys ids)[j.val]? = some i.val := by simp [keys,indexed hi]
+          obtain ⟨atj,eq⟩ := List.getElem?_eq_some_iff.mp first
+          rw [List.drop_eq_getElem_cons atj,eq]
+          rw [inc] at tail
+          have block := joined flat
+          have eq : z.deref.val = row cs j.val ms.val := block.data
+          have hh := hashed good hd
+          rw [eq] at hh
+          exact .cons block.size hh tail
+      next stop =>
+        have le : ids.val.length ≤ j.val := Nat.le_of_not_gt stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        have len : (keys ids).length ≤ j.val := by simpa [keys] using le
+        rw [List.drop_eq_nil_of_le len]
+        exact ⟨[],by simp,.nil⟩
+abbrev Data := RoundTables Raw Digest
+
+structure Checked (cache : Cache) (tables : Data) (is : List Nat)
+    (depth width group : Nat) (root : Digest) (members : Vec Usize)
+    (path : MerkleMultiProof Digest) (digests : Vec Digest) : Prop where
+  entry : tables.groups.val[group]? = some (root,members)
+  proof : tables.paths.val[group]? = some path
+  count : Counted tables.columns is.length members.val
+  hashes : Leaves cache tables.context tables.columns tables.heights tables.lifted
+    width members.val 0 is digests.val
+  accepted : check cache root depth is digests.val path.aux_hashes.val = true
+
+theorem computed (good : Compatible f cache)
+    (h : table_hashes copier f ctx cs hs b ids w ms = ok (Ok ds)) :
+    Counted cs (keys ids).length ms.val ∧
+      Leaves cache ctx cs hs b w.val ms.val 0 (keys ids) ds.val := by
+  simp only [table_hashes] at h
+  obtain ⟨r,test,h⟩ := advance h
+  cases r with
+  | Err u => cases u; cases h
+  | Ok u =>
+    cases u
+    have size : Counted cs ids.len.val ms.val := counts (j := 0#usize) test
+    have pass : table_hashes_loop copier f ctx cs hs b ids w ms
+        (Vec.with_capacity Digest ids.len) (Vec.new Raw) 0#usize = ok (Ok ds) := h
+    obtain ⟨xs,hxs,leaves⟩ := gathered good pass
+    have eq : ds.val = xs := hxs
+    rw [eq]
+    exact ⟨by simpa [keys] using size,leaves⟩
+
+theorem source {tables : Data} {depth g : Usize}
+    (good : Compatible f cache)
+    (h : verify_table_group copier f tables ids depth w g = ok (Ok ())) :
+    ∃ root members proof ds, Checked cache tables (keys ids) depth.val w.val g.val
+      root members proof ds := by
+  simp only [verify_table_group] at h
+  obtain ⟨⟨root,members⟩,entry,h⟩ := advance h
+  obtain ⟨r,hashes,h⟩ := advance h
+  cases r with
+  | Err u => cases u; cases h
+  | Ok ds =>
+    obtain ⟨_,cf,h⟩ := advance h
+    have cont := Result.ok.inj cf
+    change core.ops.control_flow.ControlFlow.Continue ds = _ at cont
+    rw [← cont] at h
+    dsimp only at h
+    obtain ⟨proof,path,h⟩ := advance h
+    obtain ⟨pass,auth,h⟩ := advance h
+    cases pass
+    · cases h
+    have hx := computed good hashes
+    exact ⟨_,_,_,_,indexed entry,indexed path,hx.1,hx.2,good.path _ _ _ _ _ auth⟩
+variable {us : List Usize} {position depth width group m : Nat}
+  {is : List Nat} {hashes : List Digest} {tables : Data}
+  {members : Vec Usize} {path : MerkleMultiProof Digest}
+
+theorem Leaves.hashed
+    (h : Leaves cache ctx cs hs b width us position is hashes) (op : Nat → Fin m → Raw)
+    (len : b = false → us.length = m)
+    (eq : ∀ j i, is[j]? = some i → (∀ t ∈ us, Sized cs hs b (position+j) width t) →
+      row cs (position+j) us = List.ofFn (op i)) :
+    WhirMultiProof.hashLeaves (HayateBlocks.base b ctx m).encode op cache is = some hashes := by
+  induction h with
+  | nil => rfl
+  | @cons p i is d ds sizes hash _ ih =>
+    have cell : row cs p us = List.ofFn (op i) := eq 0 i rfl sizes
+    rw [cell,sized len] at hash
+    rw [WhirMultiProof.hashLeaves]
+    have tail := ih (by
+      intro j a ha
+      rw [show p+1+j = p+(j+1) by omega]
+      exact eq (j+1) a ha)
+    simp [hash,tail]
+
+theorem Checked.verified
+    (h : Checked cache tables is depth width group root members path ds)
+    (op : Nat → Fin m → Raw)
+    (len : tables.lifted = false → members.val.length = m)
+    (eq : ∀ j i, is[j]? = some i →
+      (∀ t ∈ members.val, Sized tables.columns tables.heights tables.lifted j width t) →
+      row tables.columns j members.val = List.ofFn (op i)) :
+    WhirMultiProof.Verified (HayateBlocks.base tables.lifted tables.context m).encode
+      op cache root depth is path.aux_hashes.val :=
+  ⟨_,h.hashes.hashed op len (by simpa only [Nat.zero_add] using eq),h.accepted⟩
+
+end
+end tablescan
+#print axioms tablescan.counts
+#print axioms tablescan.extended
+#print axioms tablescan.joined
+#print axioms tablescan.hashed
+#print axioms tablescan.sized
+#print axioms tablescan.computed
+#print axioms tablescan.source
+#print axioms tablescan.Checked.verified

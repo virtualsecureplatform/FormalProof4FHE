@@ -1,0 +1,163 @@
+namespace opening
+open WhirMultiProof (Cache Verified hashLeaves check)
+open NativeRootMessage (Digest)
+open HayateLeaves (Sextic extension)
+open alloc.vec (Vec)
+open branches (keys)
+open Aeneas.Std.core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+set_option maxRecDepth 25000
+set_option maxHeartbeats 2500000
+
+abbrev Data := LiftExtMultiOpening Sextic Digest
+abbrev Values := Vec (Vec Sextic)
+def rows (v : Values) := v.val.map fun x => x.val
+
+inductive Leaves (cache : Cache) (ctx : Digest) (round size : Nat) :
+    List Nat → List (List Sextic) → List Digest → Prop
+  | nil : Leaves cache ctx round size [] [] []
+  | cons {i is v vs d ds} (len : v.length = size)
+      (hash : cache (leaf.address ctx round i v) = some d)
+      (tail : Leaves cache ctx round size is vs ds) :
+      Leaves cache ctx round size (i::is) (v::vs) (d::ds)
+
+variable {H : Type} {f : Hash H Sextic Digest} {ctx root : Digest} {r k i depth : Usize}
+    {ids : Slice Usize} {v : Values} {leaves out : Vec Digest} {cache : Cache}
+
+def Compatible (f : Hash H Sextic Digest) (cache : Cache) :=
+  (∀ ctx r i v d, f.hash_ext_block ctx r i v = ok d →
+    cache (leaf.address ctx r.val i.val v.val) = some d) ∧
+  (∀ root b js ds p, f.check_multi root b js ds p = ok true →
+    check cache root b.val (keys js) ds.val p.aux_hashes.val = true)
+
+theorem collected (okHash : Compatible f cache) (eq : v.val.length = ids.val.length)
+    (pass : verify_ext_opening_loop f ctx r k ids v leaves i = ok (out,ids.len)) :
+    ∃ ds, out.val = leaves.val ++ ds ∧
+      Leaves cache ctx r.val k.val ((keys ids).drop i.val) ((rows v).drop i.val) ds := by
+  induction rem : ids.val.length - i.val using Nat.strong_induction_on generalizing i leaves with
+  | ind n ih =>
+    rw [verify_ext_opening_loop,loop.eq_1] at pass
+    dsimp only at pass
+    cases hb : verify_ext_opening_loop.body f ctx r k ids v leaves i with
+    | fail | div => rw [hb] at pass; contradiction
+    | ok val =>
+      rw [hb] at pass
+      simp only [verify_ext_opening_loop.body] at hb
+      split at hb
+      next lt =>
+        change i.val < ids.val.length at lt
+        obtain ⟨block,pick,hb⟩ := advance hb
+        split at hb
+        next =>
+          cases hb
+          have e := (Prod.mk.inj (Result.ok.inj pass)).2
+          exact (Nat.ne_of_lt lt (congrArg UScalar.val e)).elim
+        next size =>
+          have len : block.len = k := by simpa only [bne_iff_ne,not_not] using size
+          obtain ⟨idx,hidx,hb⟩ := advance hb
+          obtain ⟨d,hash,hb⟩ := advance hb
+          obtain ⟨next,push,hb⟩ := advance hb
+          obtain ⟨j,add,hb⟩ := advance hb
+          cases hb
+          have step := increment add
+          obtain ⟨ds,heq,more⟩ := ih (ids.val.length - j.val) (by omega)
+            (i := j) (leaves := next) pass rfl
+          refine ⟨d::ds,by rw [heq,pushed push,List.append_assoc]; rfl,?_⟩
+          have a : (keys ids)[i.val]? = some idx.val := by rw [keys,List.getElem?_map,indexed hidx]; rfl
+          have b : (rows v)[i.val]? = some block.val := by rw [rows,List.getElem?_map,atVec pick]; rfl
+          rw [branches.drop_at a,branches.drop_at b]
+          rw [step] at more
+          exact .cons (congrArg UScalar.val len) (okHash.1 _ _ _ _ _ hash) more
+      next ge =>
+        cases hb
+        have h := (Prod.mk.inj (Result.ok.inj pass)).1
+        change ¬ i.val < ids.val.length at ge
+        refine ⟨[],by simp [h],?_⟩
+        have a : (keys ids).length ≤ i.val := by simp [keys,le_of_not_gt ge]
+        have b : (rows v).length ≤ i.val := by simp [rows,eq,le_of_not_gt ge]
+        rw [List.drop_eq_nil_of_le a,List.drop_eq_nil_of_le b]
+        exact .nil
+
+structure Checked (cache : Cache) (ctx root : Digest) (r depth size : Nat) (is : List Nat)
+    (vs : List (List Sextic)) (path ds : List Digest) : Prop where
+  count : vs.length = is.length
+  hashes : Leaves cache ctx r size is vs ds
+  accepted : check cache root depth is ds path = true
+
+theorem source {sent : Option Data} {op : Data} {errors}
+    (okHash : Compatible f cache)
+    (pass : verify_ext_opening f ctx r root depth k ids sent errors = ok (Ok op)) :
+    sent = some op ∧ ∃ ds, Checked cache ctx root r.val depth.val k.val (keys ids)
+      (rows op.blocks) op.multiproof.aux_hashes.val ds := by
+  rcases errors with ⟨a,b,c,d⟩
+  cases sent with
+  | none => cases pass
+  | some msg =>
+    simp only [verify_ext_opening] at pass
+    split at pass
+    · cases pass
+    next count =>
+      have eq : msg.blocks.len = ids.len := by simpa only [bne_iff_ne,not_not] using count
+      obtain ⟨⟨ds,j⟩,loop,pass⟩ := advance pass
+      split at pass
+      · cases pass
+      next all =>
+        have endIndex : j = ids.len := by simpa only [bne_iff_ne,not_not] using all
+        subst j
+        obtain ⟨result,check,pass⟩ := advance pass
+        cases result
+        · cases pass
+        cases pass
+        have len : op.blocks.val.length = ids.val.length := congrArg UScalar.val eq
+        have ⟨ls,elems,h⟩ := collected okHash len loop
+        have he : ds.val = ls := elems
+        rw [← he] at h
+        refine ⟨rfl,ds.val,by simp [rows,keys,len],h,okHash.2 _ _ _ _ _ check⟩
+
+variable {indices : List Nat} {vs : List (List Sextic)} {ds path : List Digest}
+    {round b n : Nat}
+
+theorem Leaves.blocks (hs : Leaves cache ctx round (2^n) indices vs ds) (nd : indices.Nodup) :
+    ∃ op : Nat → Fin (2^n) → Sextic, vs = indices.map fun i => List.ofFn (op i) := by
+  induction hs with
+  | nil => exact ⟨0,rfl⟩
+  | @cons j js v vs d ds len hash tail ih =>
+    have notin := (List.nodup_cons.mp nd).1
+    obtain ⟨f,hf⟩ := ih (List.nodup_cons.mp nd).2
+    let u : Fin (2^n) → Sextic := fun i => v[i.val]'(len.symm ▸ i.isLt)
+    have vu : v = List.ofFn u := List.ext_getElem (by simp [len]) (by simp [u])
+    refine ⟨fun i => if i = j then u else f i,?_⟩
+    simp only [List.map_cons,ite_true,←vu,hf]
+    congr 1
+    exact List.map_congr_left (fun i hi => by simp [show i ≠ j by rintro rfl; exact notin hi])
+
+theorem Leaves.hashed (hs : Leaves cache ctx round (2^n) indices vs ds)
+    (small : round < 2^32) (op : Nat → Fin (2^n) → Sextic)
+    (values : vs = indices.map fun i => List.ofFn (op i)) :
+    hashLeaves (extension ctx round n).encode op cache indices = some ds := by
+  induction hs with
+  | nil => rfl
+  | @cons j js v vs d ds len hash tail ih =>
+    simp only [List.map_cons,List.cons.injEq] at values
+    rw [values.1,leaf.sized small] at hash
+    simp [hashLeaves,hash,ih values.2]
+
+theorem Checked.verified (h : Checked cache ctx root round b (2^n) indices vs path ds)
+    (small : round < 2^32) :
+    ∃ op : Nat → Fin (2^n) → Sextic,
+      vs = (indices.map fun i => List.ofFn (op i)) ∧
+      Verified (extension ctx round n).encode op cache root b indices path := by
+  have ok := h.accepted
+  rw [check,Bool.and_eq_true,decide_eq_true_eq] at ok
+  have nd : indices.Nodup := ok.1.2.2.2.1.imp (fun h => Nat.ne_of_lt h)
+  obtain ⟨op,values⟩ := h.hashes.blocks nd
+  exact ⟨op,values,ds,h.hashes.hashed small op values,h.accepted⟩
+
+end
+end opening
+#print axioms opening.collected
+#print axioms opening.source
+#print axioms opening.Leaves.blocks
+#print axioms opening.Leaves.hashed
+#print axioms opening.Checked.verified

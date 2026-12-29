@@ -11,10 +11,11 @@ noncomputable section
 variable {Cfg Input Digest A B : Type} {ι : Type} {base : OracleSpec ι}
 
 def query : QueryImpl (CheckpointExecution.Spec base Cfg Input Digest)
-    (OracleComp (CheckpointExecution.Spec base Cfg Input Digest))
-  | .inl request => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query (.inl request))
-  | .inr (.inl request) => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query (.inr (.inl request)))
-  | .inr (.inr _) => pure ()
+    (OracleComp (CheckpointExecution.Spec base Cfg Input Digest)) where
+  toFun
+    | .inl request => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query (.inl request))
+    | .inr (.inl request) => liftM ((CheckpointExecution.Spec base Cfg Input Digest).query (.inr (.inl request)))
+    | .inr (.inr _) => pure ()
 
 def erase (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) A) :=
   simulateQ query program

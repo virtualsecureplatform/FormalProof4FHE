@@ -1,0 +1,165 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Borrowed
+open Aeneas.Std.core.result.Result (Ok Err)
+open HayateOracleSetup (hash)
+open HayateRustPaths (fixedIds)
+variable {T : Type} {s : fixed.Serialize T} {v₀ : T} {bytes : Input}
+    {read : nodes.Read} {d : Digest}
+    {ctx : Contexts α} {es : Lines α (State S)}
+
+/-- Return the serialized bytes from the update performed by the
+    extracted routine. The digest is computed separately on its MIR local. -/
+abbrev buffer : fixed.Hash Input Input := fixed.channel ok
+
+theorem fixed_encoded (encoded : fixed.hash_value_fixed buffer s v₀ = ok bytes)
+    (gets : read bytes = ok d) : fixed.hash_value_fixed (fixed.crypto read) s v₀ = ok d := by
+  simp only [fixed.hash_value_fixed,buffer,fixed.channel,lift,bind_tc_ok] at encoded
+  obtain ⟨⟨branch,xs⟩,out,encoded⟩ := advance encoded
+  cases branch with
+  | Ok used =>
+    dsimp only at encoded
+    obtain ⟨b,slice,encoded⟩ := advance encoded
+    cases encoded
+    simp only [fixed.hash_value_fixed,show fixed.crypto read = fixed.channel read from rfl,fixed.channel,lift,bind_tc_ok,out,slice,gets]
+    rfl
+  | Err err =>
+    dsimp only at encoded
+    obtain ⟨ys,heap,encoded⟩ := advance encoded
+    cases encoded
+    simp only [fixed.hash_value_fixed,show fixed.crypto read = fixed.channel read from rfl,fixed.channel,lift,bind_tc_ok,out,heap,gets]
+    rfl
+theorem matrix_encoded (encoded : fixed.matrix_digest buffer s v₀ = ok bytes)
+    (gets : read bytes = ok d) : fixed.matrix_digest (fixed.crypto read) s v₀ = ok d := by
+  simp only [fixed.matrix_digest,buffer,fixed.channel,bind_tc_ok] at encoded
+  obtain ⟨xs,out,encoded⟩ := advance encoded
+  cases encoded
+  simp only [fixed.matrix_digest,show fixed.crypto read = fixed.channel read from rfl,fixed.channel,bind_tc_ok,out,gets]
+  rfl
+
+theorem profile_encoded {v : fixed.Descriptor T}
+    (encoded : fixed.Descriptor.id s buffer v = ok (some bytes))
+    (gets : read bytes = ok d) :
+    fixed.Descriptor.id s (fixed.crypto read) v = ok (some d) := by
+  rw [fixed.Descriptor.id] at encoded ⊢
+  simp only [buffer,fixed.channel,bind_tc_ok] at encoded
+  obtain ⟨xs,out,encoded⟩ := advance encoded
+  obtain ⟨suite,h,encoded⟩ := advance encoded
+  cases suite <;> cases encoded <;>
+    simp only [show fixed.crypto read = fixed.channel read from rfl,fixed.channel,bind_tc_ok,h,out,gets] <;> rfl
+def Written (calls : Args α) (encoded : Result Input) :=
+  ∀ u, calls updateHash u → ∃ bytes, encoded = ok bytes ∧ u.arg 1 = octets bytes
+
+def DescriptorWritten (c : C α) (calls : Args α) :=
+  ∀ q, c.arg 0 = profileValue q →
+    ∀ u, calls updateHash u → ∃ bytes,
+      fixed.Descriptor.id (Binary.serde Binary.descriptor) buffer ⟨q.merkle_suite,q⟩ =
+        ok (some bytes) ∧ u.arg 1 = octets bytes
+
+theorem EffectsAt.profile_id (h : EffectsAt ctx p w id profileHash.id es)
+    (trace : traceOf profileHash.id es) (direct : Direct profileHash.id c es)
+    (encoded : DescriptorWritten c (child (library profileHash.id) es)) :
+    ProfileIo c (child (library profileHash.id) es) := by
+  intro q eq
+  obtain ⟨a,⟨u,hu,bytes⟩,reset⟩ := h.descriptor trace
+  obtain ⟨addr,sent,word⟩ := encoded q eq u hu
+  cases octets_injective (word.symm.trans bytes)
+  have dest : directAt profileHash.id es :=
+    writes_result (h.profile trace) (by decide +kernel)
+  exact ⟨_,profile_encoded sent (h.read reset),direct.exact dest reset⟩
+theorem EffectsAt.parameters (h : EffectsAt ctx p w id i es)
+    (shape : Hashed w (child (library i) es)) (b : Bool) (s : fixed.Serialize (V α))
+    (passed : Written (child (library i) es)
+      ((if b then fixed.matrix_digest else fixed.hash_value_fixed) buffer s (c.arg 0))) :
+    ParameterIo b s c (child (library i) es) := by
+  obtain ⟨a,⟨u,hx,bytes⟩,reset⟩ := shape
+  obtain ⟨addr,sent,word⟩ := passed u hx
+  cases octets_injective (word.symm.trans bytes)
+  cases b
+  · exact ⟨_,fixed_encoded sent (h.read reset)⟩
+  · exact ⟨_,matrix_encoded sent (h.read reset)⟩
+
+def PieceWritten (c : C α) (calls : Args α) :=
+  ∀ t, c.arg 0 = piece t →
+    Written calls (fixed.hash_value_fixed buffer (Binary.serde Binary.extension) t)
+
+theorem EffectsAt.extension (h : EffectsAt ctx p w id extensionFixed.id es)
+    (trace : traceOf extensionFixed.id es)
+    (direct : Direct extensionFixed.id c es)
+    (encoded : PieceWritten c (child (library extensionFixed.id) es)) :
+    FixedImpl (child (library extensionFixed.id) es) c := by
+  intro t d args out
+  have which : extensionFixed.id ∈ fixedIds := by decide
+  obtain ⟨a,⟨u,hu,bytes⟩,reset⟩ := h.fixed which trace
+  obtain ⟨addr,sent,word⟩ := encoded t args u hu
+  cases octets_injective (word.symm.trans bytes)
+  have back : c.out = dig (hash w a) := direct.exact (fixed_output which trace) reset
+  have same := digest_injective (out.symm.trans back)
+  subst d
+  refine ⟨readParameter _,fixed_encoded sent (h.read reset),?_⟩
+  intro x y ok
+  unfold readParameter at ok
+  split at ok
+  next yes =>
+    cases ok
+    exact Classical.choose_spec yes
+  cases ok
+end Borrowed
+
+#print axioms Borrowed.fixed_encoded
+#print axioms Borrowed.matrix_encoded
+#print axioms Borrowed.profile_encoded
+#print axioms Borrowed.EffectsAt.profile_id
+#print axioms Borrowed.EffectsAt.parameters
+#print axioms Borrowed.EffectsAt.extension
+end
+end RustMachine

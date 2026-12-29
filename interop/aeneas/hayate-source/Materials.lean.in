@@ -1,0 +1,221 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open HayateRustVerifiers (opening params)
+open HayateLocations (Version)
+open HayateRustStation (MainLayout KeyLayout)
+
+variable {ver : Version} {par proof : V α} {n₁ : Nat}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+def KeyColumns (c : C α) :=
+  ∃ (ds : Slice Digest) (out : Vec (CanonicalVerifierOracle Digest (V α))),
+    c.arg 1 = arrayOf RustPack.commitment ds.val ∧ c.out = arrayVec keyOracle out ∧
+    support.key_columns (plainCopy _) (plainCopy _) (c.arg 0) ds = ok out
+
+def ContextVisit (ctx : Contexts α) (calls : Args α) (v : V α) :=
+  ∃ a, calls (library matrixContext.id).name a ∧ a.arg 0 = v ∧ a.out = dig (ctx false v)
+
+def ManifestValues (ctx : Contexts α) (c : C α) (calls : Args α) :=
+  ∃ (vs : Slice (V α)) (out : Vec Digest),
+    c.arg 0 = .fields vs.val ∧ c.out = arrayVec dig out ∧
+    tuples.parameter_contexts (tuples.shared Digest)
+      (tuples.checkedContexts (ctx false) (ContextVisit ctx calls)) vs = ok (Ok out)
+
+def materialOps (ctx : Contexts α) : Rules α S where
+  region fn c _ _ es := fn.name = (library paramContexts.id).name →
+    ManifestValues ctx c (child fn es)
+  leaf name c _ _ := name = keyColumns → KeyColumns c
+
+def materialFx (ctx : Contexts α) : Rules α S := bothFx prefixFx (materialOps ctx)
+
+theorem Includes.prefix (incl : Includes extra (materialFx ctx)) : Includes extra prefixFx :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).1,fun _ _ _ _ h => (incl.2 _ _ _ _ h).1⟩
+
+theorem Includes.material (incl : Includes extra (materialFx ctx)) : Includes extra (materialOps ctx) :=
+  ⟨fun _ _ _ _ _ h => (incl.1 _ _ _ _ _ h).2,fun _ _ _ _ h => (incl.2 _ _ _ _ h).2⟩
+
+theorem keyOracle_inj : Function.Injective (keyOracle (α := α)) := by
+  rintro ⟨p,d⟩ ⟨q,e⟩ h
+  obtain ⟨rfl,tail⟩ := List.cons.inj (Value.fields.inj h)
+  have eq := commit_inj (List.cons.inj tail).1
+  cases eq
+  rfl
+theorem Detailed.key_roots {ks : Slice (CanonicalVerifierOracle Digest (V α))}
+    (incl : Includes extra (materialFx ctx)) (detail : Detailed extra rr)
+    (seen : rr.r (keyListId b k) = arrayOf keyOracle ks.val) :
+    rootList b a = arrayOf RustPack.commitment (ks.val.map (·.commitment)) := by
+  obtain ⟨_,_,c,_,args,out,run⟩ := key_call detail.pre
+  obtain ⟨ds,os,hd,ho,test⟩ := incl.material.foreign run rfl
+  have eq := array_injective keyOracle_inj (seen.symm.trans (out.trans ho))
+  rw [← args,hd,eq,support.columns_list test,List.map_map]
+  change _ = arrayOf RustPack.commitment (ds.val.map _root_.id)
+  rw [List.map_id]
+theorem detailed_steps : MeasuredSteps (enhanced extra ctx codec id p w) p w :=
+  fun h => h.1.1.1.1.1.1.1.1
+
+theorem parameter_call {g : List (V α)}
+    (incl : Includes extra (materialFx ctx))
+    (h : Run library model (enhanced extra ctx codec id p w) (.body paramContexts.id) c x y)
+    (args : c.arg 0 = .fields g) :
+    c.out = arrayOf dig (g.map (ctx false)) := by
+  obtain ⟨_,ok⟩ := incl.material.region h
+  obtain ⟨vs,os,hs,ho,test⟩ := ok rfl
+  have eq := Value.fields.inj (args.symm.trans hs)
+  rw [ho,eq,← (tuples.parameter_list test).1]
+  rfl
+
+theorem Detailed.main_contexts
+    {rr : ScriptRole cfg bundle globals ctx emit codec id p w true k a x y}
+    (incl : Includes extra (materialFx ctx)) (detail : Detailed extra rr) :
+    rr.r (manifestIndex k) = arrayOf dig ((mainParams (a.arg 0)).map (ctx false)) := by
+  obtain ⟨_,_,_,args,ret,run,_⟩ := HayateRustMaterials.main_call (R := Steps p w) detail.pre
+    (fun _ => .refl) Steps.trans detailed_steps
+  exact ret.trans (parameter_call incl run args)
+
+theorem Detailed.batch_contexts
+    {rr : ScriptRole cfg bundle globals ctx emit codec id p w false k a x y}
+    (incl : Includes extra (materialFx ctx)) (detail : Detailed extra rr)
+    (many : singleGate k = false) :
+    rr.r 16 = arrayOf dig ((switchParams (a.arg 1)).map (ctx false)) := by
+  obtain ⟨_,_,_,args,ret,run⟩ := HayateRustMaterials.batch_call many detail.pre
+  exact ret.trans (parameter_call incl run args)
+theorem detailed_run {target : Target}
+    (run : Run library model (enhanced extra ctx codec id p w) target c x y) :
+    Run library model (fx codec id p w) target c x y :=
+  ordinary_run (without_registry (without_terminal (without_gates (without_stack
+    (without_role (project_left run))))))
+
+theorem parameter_visit {g : List (V α)} {cache : Cache}
+    (incl : Includes extra (materialFx ctx))
+    (h : Run library model (enhanced extra ctx codec id p w) (.body paramContexts.id) c x y)
+    (args : c.arg 0 = .fields g) (after : Steps p w y last)
+    (log : HayateCallList.Logged w cache last.inputs) {v : V α} (mem : v ∈ g) :
+    InBook w cache (dig (α := α) (ctx false v)) (HayateRustParameters.matrixHash v) := by
+  obtain ⟨_,es,frame⟩ := framed_run detailed_steps h
+  have ok := incl.material.1 _ _ _ _ _ frame.states.2
+  obtain ⟨vs,os,hs,_,test⟩ := ok rfl
+  rw [Value.fields.inj (args.symm.trans hs)] at mem
+  obtain ⟨a,seen,arg,ret⟩ := (tuples.parameter_list test).2 v mem
+  obtain ⟨j,_,_,eq,_,_,tail,run⟩ := frame.callback seen
+  have slot : j = 1 := by
+    rcases j with _|_|_|k <;> first | rfl | contradiction |
+      exact False.elim ((by decide : "" ≠ (library matrixContext.id).name) eq)
+  subst j
+  have receipt := context_book (fmt := .matrix) (detailed_run run) (tail.trans after) log
+  rw [arg,ret] at receipt
+  exact receipt
+
+theorem Detailed.manifest {cache : Cache}
+    {rr : ScriptRole cfg bundle globals ctx emit codec id p w true k a x y}
+    (incl : Includes extra (materialFx ctx)) (detail : Detailed extra rr)
+    (after : Steps p w rr.beginLookup last)
+    (log : HayateCallList.Logged w cache last.inputs) {v : V α} (mem : v ∈ mainParams (a.arg 0)) :
+    InBook w cache (dig (α := α) (ctx false v)) (HayateRustParameters.matrixHash v) := by
+  obtain ⟨_,_,_,args,_,run,post⟩ := HayateRustMaterials.main_call (R := Steps p w) detail.pre
+    (fun _ => .refl) Steps.trans detailed_steps
+  exact parameter_visit incl run args (post.trans after) log mem
+
+#print axioms Includes.prefix
+#print axioms Includes.material
+#print axioms keyOracle_inj
+#print axioms Detailed.key_roots
+#print axioms parameter_call
+#print axioms Detailed.main_contexts
+#print axioms Detailed.batch_contexts
+
+#print axioms detailed_steps
+#print axioms detailed_run
+#print axioms parameter_visit
+#print axioms Detailed.manifest
+end
+end RustMachine

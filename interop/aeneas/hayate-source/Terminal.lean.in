@@ -1,0 +1,250 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open WhirClassicalRounds (indexBits factor)
+open WhirParameters (WhirSchedule)
+open HayateRustOrdinary (FinalChecks cosetSite cubeSite totalSite)
+open HayateRustLayout (sizes scalar_shape)
+open HayateProfiles (root)
+open HayateBase (up)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open RustRounds (scalar)
+open WhirCosetEvaluation (inverses value)
+
+variable {ts : Entries α} {cache : Cache} {st : StepState}
+    {f : Fin 64 → Sextic} {ids order : List Nat}
+    {t u v' l : State S}
+
+theorem final_size (prof : Profile) (b : Bool) :
+    let s := params prof b
+    s.finalVars = 6 ∧ lastIndex s < s.numRounds := by
+  cases prof <;> cases b <;> decide +kernel
+
+def LastFold (n k : Nat) (st : StepState) (poly : List Sextic)
+    (ids : List Nat) (op : Nat → Fin (2^k) → Sextic) :=
+  ∀ C : Fin k → K, st.previous.val.map decode = List.ofFn C →
+    ∀ i : Fin (2^n), i.val ∈ ids →
+      value 6 (claims.value poly)
+          (_root_.progress.positions (root (n+k)^(2^k)) n i.val) =
+        WhirCosetFold.fold (inverses (root (n+k)) k i) k (decode ∘ op i.val) C
+
+def LastChecked (cache : Cache) (s : WhirSchedule) (b : Bool)
+    (a : C α) (r : Local (Item α)) (st : StepState) (f : Fin 64 → Sextic) (ids : List Nat) :=
+  let i := lastIndex s
+  ∃ (d : C α), ∃ ctx rt op aux, r 7 = d.out ∧ Opened cache (fromFinal b a r) d ids i
+      (indexBits s i) (factor s i) ctx rt op aux ∧
+    LastFold (indexBits s i) (factor s i) st (List.ofFn f) ids op
+theorem cosets_at {x₀ y₀ : State S}
+    (layout : Matches prof b (base b (a.arg 0)))
+    (endState : r 3 = roundValue st)
+    (h : FinalAt p w cache prof b a r x y f ids order t u v' l z)
+    (child : Child library model (fx codec id p w) (whir b) a r ts (cosetSite b) x₀ y₀) :
+    LastChecked cache (params prof b) b a r st f ids := by
+  obtain ⟨d,ret,ctx,rt,op,aux,opened⟩ := h.opened
+  refine ⟨d,ctx,rt,op,aux,ret,opened,?_⟩
+  obtain ⟨c,_,⟨_,_,args⟩,run⟩ := child
+  have run' : Run library model (fx codec id p w) (.foreign cosetMethod) c x₀ y₀ := by
+    cases b <;> exact run
+  obtain ⟨_,_,_,pass⟩ := (HayateRustOrdinary.leaf run').1
+  obtain ⟨blocks,qs,bits,k,g,ps,poly,vars,h₁,h₂,h₃,h₄,h₅,h₆,h₇,h₈,ok⟩ :=
+    (show CosetImpl c ∧ _ from pass).1
+  have bind : c.arg 0 = (r 7).get 0 ∧ c.arg 1 = (r 6).get 0 ∧
+      c.arg 2 = .word (domainBits (fromFinal b a r).params (fromFinal b a r).round) ∧
+      c.arg 3 = ((fromFinal b a r).params.get 2).get (fromFinal b a r).round ∧
+      Generator (fromFinal b a r).params (fromFinal b a r).round (c.arg 4) ∧
+      c.arg 5 = (r 3).get 1 ∧ c.arg 6 = (a.arg 4).get (polySlot b) ∧
+      c.arg 7 = (base b (a.arg 0)).get 5 ∧ True := by cases b <;> exact args
+  obtain ⟨e₁,e₂,e₃,e₄,e₅,e₆,e₇,e₈,_⟩ := bind
+  rw [ret,opened.returned] at e₁
+  rw [h.ranking.2.2.1] at e₂
+  rw [endState] at e₆
+  rw [h.polynomial] at e₇
+  rw [layout.remaining,(final_size prof b).1] at e₈
+  let s := params prof b
+  let i := lastIndex s
+  have valid : i < s.numRounds := (final_size prof b).2
+  have par : (fromFinal b a r).params = base b (a.arg 0) := rfl
+  rw [par,h.sized.index] at e₃ e₅
+  rw [layout.bits_eq,(sizes prof b).2.2.2 ⟨i,valid⟩ |>.2.2.1,
+    ← ((scalar_shape prof b).2 ⟨i,valid⟩).2.1] at e₃
+  have width := Value.word.inj (h₃.symm.trans e₃)
+  have layers : k.val = factor s i := (congrArg Value.num (h₄.symm.trans e₄)).trans h.sized.fold
+  have gen := observed_root layout valid e₅
+  rw [h₅] at gen
+  have eq₁ : blocks.val.map (fun b => b.val) = ids.map fun j => List.ofFn (op j) := by
+    have eq := Value.fields.inj (h₁.symm.trans e₁)
+    have h : (blocks.val.map fun b => b.val).map (scalars (α := α)) =
+        (ids.map fun j => List.ofFn (op j)).map scalars := by rw [List.map_map]; exact eq
+    exact List.map_injective_iff.mpr (fun _ _ he => scalars_same he) h
+  have eq₂ : qs.val.map UScalar.val = ids := words_injective (h₂.symm.trans e₂)
+  have eq₆ : ps.val = st.previous.val := scalars_same (h₆.symm.trans e₆)
+  have eq₇ := scalars_same (h₇.symm.trans e₇)
+  have eq₈ := Value.word.inj (h₈.symm.trans e₈)
+  intro C eq
+  have done := _root_.progress.cosets (op := op) (C := C) (by rw [eq₇,eq₈]; simp)
+    ((domain_width prof b) ⟨i,valid⟩) width layers gen (by rw [eq₆,eq])
+    (by rw [eq₂,eq₁]) ok
+  rw [eq₂,eq₇,eq₈] at done
+  exact done
+variable {proof : V α} {pt : List Sextic} {weights : Vec Sextic}
+
+def WeightsAt (st : StepState) (pt : List Sextic) (weights : Vec Sextic) :=
+  st.alphas.val.length + 6 = pt.length ∧ _root_.progress.Filled weights 64
+    (HayateOpening.restrict (st.alphas.val.map decode) (HayateOpening.weights (pt.map decode)))
+
+theorem weights_at
+    (layout : Matches prof b (base b (a.arg 0)))
+    (bound : PointBound w last.inputs b a proof) (endState : r 3 = roundValue st)
+    (child : Child library model (fx codec id p w) (whir b) a r ts (cubeSite b) x y) :
+    ∃ pt weights, PointAt w last.inputs b proof ((a.arg (cubeSlot b)).get 0) pt ∧
+      r (cubeSite b) = scalars weights.val ∧ WeightsAt st pt weights := by
+  obtain ⟨_,d,⟨point',xs,vars,ws,hp,hx,hv,hw,call⟩,ep,ex,ev,ew⟩ := callback_at child
+  obtain ⟨env,pt,input,read⟩ := bound
+  rw [env,layout.remaining,(final_size prof b).1] at ev
+  rw [endState] at ex
+  have ps := scalars_same (hp.symm.trans (ep.trans input))
+  have al : xs.val = st.alphas.val := scalars_same (hx.symm.trans ex)
+  have final := _root_.progress.final_weights call
+  rw [Value.word.inj (hv.symm.trans ev),al,ps] at final
+  exact ⟨pt,ws,read,ew.trans hw,final⟩
+
+def Equation (b : Bool) (r : Local (Item α)) (st : StepState) (f : Fin 64 → Sextic)
+    (weights : Vec Sextic) :=
+  (b = false → _root_.progress.total 6 (List.ofFn f) weights.val st = decode st.sigma) ∧
+    (b = true → ∀ a g d h, r 13 = scalar a → r 23 = scalar g → r 15 = scalar d → r 24 = scalar h →
+      _root_.progress.liftTotal 6 (List.ofFn f) weights.val st (decode a) (decode g)
+        (decode d) (decode h) = decode st.sigma)
+theorem totals_at
+    (layout : Matches prof b (base b (a.arg 0)))
+    (endState : r 3 = roundValue st)
+    (submitted : (a.arg 4).get (polySlot b) = scalars (List.ofFn f))
+    (built : r (cubeSite b) = scalars weights.val)
+    (child : Child library model (fx codec id p w) (whir b) a r ts (totalSite b) x y) :
+    Equation b r st f weights := by
+  obtain ⟨d,_,⟨_,_,args⟩,run⟩ := child
+  have bind : d.arg 0 = r 3 ∧ d.arg 1 = (a.arg 4).get (polySlot b) ∧
+      d.arg 2 = (base b (a.arg 0)).get 5 ∧ d.arg 3 = r (cubeSite b) := by
+    cases b <;> exact ⟨args.1,args.2.1,args.2.2.1,args.2.2.2.1⟩
+  obtain ⟨e₁,e₂,e₃,e₄⟩ := bind
+  rw [endState] at e₁
+  rw [submitted] at e₂
+  rw [layout.remaining,(final_size prof b).1] at e₃
+  rw [built] at e₄
+  have ok : TotalsImpl b d := by
+    cases b
+    · have run' : Run library model (fx codec id p w) (.foreign plainTotal) d x y := run
+      obtain ⟨_,_,_,code⟩ := (HayateRustOrdinary.leaf run').1
+      exact (show TotalsImpl false d ∧ _ from code).1
+    · have run' : Run library model (fx codec id p w) (.foreign liftTotal) d x y := run
+      obtain ⟨_,_,_,code⟩ := (HayateRustOrdinary.leaf run').1
+      exact (show TotalsImpl true d ∧ _ from code).1
+  have extra : b = true → d.arg 8 = .word 0 := by
+    rintro rfl
+    have h : d.arg 8 = .word (((base true (a.arg 0)).get 8).num - 2) :=
+      args.2.2.2.2.2.2.2.2.1
+    rw [layout.beep] at h
+    exact h
+  obtain ⟨st',poly,ws,vars,v₁,v₂,v₃,v₄,call⟩ := ok extra
+  have size : poly.val.length = 2^vars.val := by
+    rw [scalars_same (v₂.symm.trans e₂),Value.word.inj (v₃.symm.trans e₃)]
+    simp
+  cases b
+  · simp only [Bool.false_eq_true,↓reduceIte] at call
+    have eq := (_root_.progress.plain_total size call).2
+    rw [round_same (v₁.symm.trans e₁),scalars_same (v₂.symm.trans e₂),
+      Value.word.inj (v₃.symm.trans e₃),scalars_same (v₄.symm.trans e₄)] at eq
+    exact ⟨fun _ => eq,by simp⟩
+  · simp only [↓reduceIte] at call
+    obtain ⟨a₀,g₀,d₀,h₀,us,vs,s₁,s₂,s₃,s₄,call⟩ := call
+    have eq := (_root_.progress.lift_total size call).2
+    rw [round_same (v₁.symm.trans e₁),scalars_same (v₂.symm.trans e₂),
+      Value.word.inj (v₃.symm.trans e₃),scalars_same (v₄.symm.trans e₄)] at eq
+    refine ⟨by simp,?_⟩
+    intro _ a' g' d' h' ea eg ed eh
+    have r₁ : d.arg 4 = r 13 := args.2.2.2.2.1
+    have r₂ : d.arg 5 = r 23 := args.2.2.2.2.2.1
+    have r₃ : d.arg 6 = r 15 := args.2.2.2.2.2.2.1
+    have r₄ : d.arg 7 = r 24 := args.2.2.2.2.2.2.2.1
+    rw [scalar_same (s₁.symm.trans (r₁.trans ea)),scalar_same (s₂.symm.trans (r₂.trans eg)),
+      scalar_same (s₃.symm.trans (r₃.trans ed)),scalar_same (s₄.symm.trans (r₄.trans eh))] at eq
+    exact eq
+structure Terminated (p : S → Op S) (w : World) (tape : List Input) (cache : Cache)
+    (prof : Profile) (b : Bool) (a : C α) (r : Local (Item α)) (proof : V α)
+    (x y : State S) (st : StepState)
+    (f : Fin 64 → Sextic) (ids order : List Nat) (t u v l z : State S)
+    (pt : List Sextic) (ws : Vec Sextic) : Prop where
+  publication : FinalAt p w cache prof b a r x y f ids order t u v l z
+  checked : LastChecked cache (params prof b) b a r st f ids
+  point : PointAt w tape b proof ((a.arg (cubeSlot b)).get 0) pt
+  weights : WeightsAt st pt ws
+  sum : Equation b r st f ws
+
+theorem WhirAt.terminated {par : V α} {ps : List (V α)} {j d : State S}
+    (h : WhirAt model (fx codec id p w)
+      p w first last cache prof b par proof a r ts ps x j d y)
+    (layout : Matches prof b par) (state : r 3 = roundValue st) :
+    ∃ f ids order t u v l z pt ws, Terminated p w last.inputs cache prof b a r proof
+      d y st f ids order t u v l z pt ws := by
+  rw [← h.parameters] at layout
+  obtain ⟨f,ids,order,t,u,v,l,z,pub⟩ := h.terminal
+  obtain ⟨_,_,_,_,cosets,cube,total,_⟩ := h.checks
+  obtain ⟨pt,ws,point,output,weight⟩ := weights_at layout h.captured state cube
+  exact ⟨f,ids,order,t,u,v,l,z,pt,ws,pub,cosets_at layout state pub cosets,point,
+    weight,totals_at layout state pub.polynomial output total⟩
+
+#print axioms final_size
+#print axioms cosets_at
+#print axioms weights_at
+#print axioms totals_at
+#print axioms WhirAt.terminated
+end
+end RustMachine

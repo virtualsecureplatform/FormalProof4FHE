@@ -1,0 +1,108 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Shake
+open sponges (Shake256Hash)
+open stream (profileBytes)
+open HayateOracleSetup (hash)
+variable {ts : List Token}
+
+def New (w : World) (c : C α) (ts : List Token) :=
+  ∃ x, Shake256Hash.new (primitive w) = ok x ∧ c.out = octets x.inner ∧ ts = []
+
+def Update (w : World) (c : C α) (ts : List Token) :=
+  ∃ (x y : Engine) (b : Slice U8),
+    c.arg 0 = octets x.inner ∧ c.arg 1 = octets (data b) ∧
+    Shake256Hash.update_hash_value (primitive w) x b = ok y ∧ ts = []
+
+def Output (w : World) (c : C α) (ts : List Token) :=
+  ∃ (x y : Engine) (d : Block),
+    c.arg 0 = octets x.inner ∧ Shake256Hash.output_reset (primitive w) x = ok (d,y) ∧
+    c.out = dig (profileBytes d) ∧ ts = [.hash x.inner (List.ofFn (profileBytes d))]
+
+theorem New.record (h : New w c ts) :
+    TranscriptCall Messages.append id newHash c ts := by
+  obtain ⟨x,eq,h,h'⟩ := h
+  rw [empty] at eq
+  cases eq
+  exact ⟨h,h'⟩
+
+theorem Update.record (h : Update w c ts) :
+    TranscriptCall Messages.append id updateHash c ts := by
+  obtain ⟨x,y,b,old,bytes,_,h⟩ := h
+  exact ⟨x.inner,data b,old,bytes,h⟩
+theorem reset_issued {x y : Engine} {d : Block}
+    (h : Shake256Hash.output_reset (primitive w) x = ok (d,y)) :
+    profileBytes d = hash w x.inner ∧ y.inner = [] := by
+  have eq := reset_eq w x.inner
+  rw [reset,show (⟨x.inner⟩ : Engine) = x from rfl,h,bind_tc_ok] at eq
+  exact Prod.mk.inj (Result.ok.inj eq)
+
+theorem Output.verified (h : Output w c ts) :
+    ∃ x, c.arg 0 = octets x ∧ c.out = dig (hash w x) ∧
+      ts = [.hash x (List.ofFn (hash w x))] := by
+  obtain ⟨x,y,d,addr,run,out,h⟩ := h
+  rw [(reset_issued run).1] at out h
+  exact ⟨_,addr,out,h⟩
+
+theorem Output.record (h : Output w c ts) :
+    TranscriptCall Messages.append id resetHash c ts := by
+  obtain ⟨x,addr,out,tokens⟩ := h.verified
+  exact ⟨x,hash w x,addr,out,tokens⟩
+end Shake
+
+#print axioms Shake.New.record
+#print axioms Shake.Update.record
+#print axioms Shake.reset_issued
+#print axioms Shake.Output.verified
+#print axioms Shake.Output.record
+end
+end RustMachine

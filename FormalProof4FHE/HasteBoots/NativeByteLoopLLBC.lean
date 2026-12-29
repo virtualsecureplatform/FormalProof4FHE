@@ -659,7 +659,7 @@ theorem loopRuns_deterministic (body after : Code) (frame : Frame) (left right :
   induction first generalizing right with
   | stop frame next flow evaluated returned =>
     cases second <;> simp_all [settle, Flow.terminal]
-    all_goals cases right <;> simp_all
+    cases right <;> simp_all
   | next frame changed flow evaluated later ih =>
     cases second <;> simp_all [settle, Flow.terminal]
     all_goals first | exact ih _ (by assumption) | (cases right <;> simp_all)
@@ -668,7 +668,7 @@ theorem loopRuns_deterministic (body after : Code) (frame : Frame) (left right :
     all_goals first | exact ih _ (by assumption) | (cases right <;> simp_all)
   | terminal frame flow evaluated stopped =>
     cases second <;> simp_all [settle, Flow.terminal]
-    all_goals cases flow <;> simp_all
+    cases flow <;> simp_all
 
 theorem initial_world (function : Function) (world : State) (slice : Slice) (frame : Frame)
     (initialized : initial function world slice = some frame) : frame.world = world := by

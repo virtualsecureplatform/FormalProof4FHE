@@ -1,0 +1,75 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Release
+
+/-- The release MIR reads the same constants for every world and proof.
+    Only the optional fixed writer's discriminant is observed. -/
+def env : M α := ⟨Literals.load .mapper,fun _ _ => True⟩
+
+theorem resolves : env (α := α) = Frames.symbols (Literals.load .mapper) := by
+  have eq : Literals.load (Item.mapper (α := α)) =
+      (Frames.symbols (Literals.load .mapper)).named := by
+    funext name
+    simp only [Frames.symbols,RustKernels.literal,empty]
+    split_ifs
+    all_goals try subst name
+    all_goals
+      first
+      | rfl
+      | rw [show profile.PROTOCOL_VERSION_GKR_PREFIX.val = 17 by decide +kernel]; rfl
+      | rw [show profile.PROTOCOL_VERSION_GKR_VIRTUAL.val = 16 by decide +kernel]; rfl
+  exact congrArg (fun f => Model.mk f (fun _ _ => True)) eq
+end Release
+
+#print axioms Release.resolves
+end
+end RustMachine

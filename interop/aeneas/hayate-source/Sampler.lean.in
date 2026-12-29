@@ -1,0 +1,58 @@
+
+namespace RustSample
+
+open sampler HasteBootsSamplerDiagnostic
+open InputIndexedOracle (Input World)
+open NativeTranscript (Transcript FieldPhase)
+open NativeFieldVector (State)
+open HayateCollector (prime)
+open HayateFieldRequest (phase tape record)
+
+noncomputable section
+
+theorem source (w : World) (parent : Transcript) (label : Input) (count : Nat)
+    (sam : CanonicalSampler)
+    (constructed : CanonicalSampler.new 18446744069414584321#u128 = ok sam)
+    (values : List U128) (final : FieldPhase)
+    (success : sampleCoefficients sam (phaseCallback w 8 (by decide)) count
+      (phase parent label count) = ok (values, final)) :
+    ∃ r : State, HayateStreamField.read w parent label count = some r ∧
+      r.values = values.map UScalar.val ∧ r.phase = final ∧
+      (HayateTape.read count (tape w parent label count) ≠ none →
+        final.consumed = InputIndexedOracle.bytes w (HayateFieldRequest.address parent label count)
+          0 final.consumed.length ∧ final.consumed.length ≤ 4608 ∧
+          final.consumed.length < 2^128) := by
+  obtain ⟨sampler,ctor,p,mask,width,fits⟩ := goldilocks_sampler_configuration
+  cases Result.ok.inj (ctor.symm.trans constructed)
+  let start := phase parent label count
+  obtain ⟨fuels,len,completed⟩ :=
+    (phase_callback_coefficients_iff sam w prime p mask width fits count start final values).mp success
+  let init := NativeFieldVector.initial start count
+  obtain ⟨fuel,done,ordered,ending,_⟩ :=
+    completed_coefficients_vector prime w fuels init (values.map UScalar.val) final len.symm completed
+  let r := (NativeFieldVector.execute prime fuel init w).1
+  change r.remaining = 0 at done
+  change r.values = [] ++ values.map UScalar.val at ordered
+  change r.phase = final at ending
+  have read : HayateStreamField.read w parent label count = some r := by
+    apply (HayateStreamField.complete _ _ _ _).mpr
+    refine ⟨fuel,?_⟩
+    simp only [record,NativeFieldVector.run_request,NativeFieldVector.driveExecute,
+      NativeFieldVector.finishExecute]
+    split
+    · rfl
+    · rename_i h
+      exact (h done).elim
+  refine ⟨r,read,ordered,ending,?_⟩
+  intro fitsTape
+  have eq := Option.some.inj (read.symm.trans (HayateStreamField.on_tape _ _ _ _ fitsTape))
+  rw [← ending,eq]
+  exact HayateFieldRequest.consumed _ _ _ _
+
+#print axioms source
+
+end
+end RustSample
+
+#print axioms HasteBootsSamplerDiagnostic.diagnostic_field_request
+#print axioms HasteBootsSamplerDiagnostic.goldilocks_sampler_configuration

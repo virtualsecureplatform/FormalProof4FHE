@@ -1,0 +1,178 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open Runtime.Packets (writers packet success node row leafInput)
+open HayateRustParameters (ordinaryHash liftedHash matrixHash contents)
+open HayateRustHeaderSites (check Writer)
+variable {e : Visit α} {l : Nat} {parent : C α} {results₀ : Local (Item α)}
+theorem listed (i : Nat) (ref : SiteRef) :
+    target i ref = ((library i).sites ref.letter).target := by
+  rw [target,(HayateRustSource.compiled_methods i).table]
+
+/-- Combine the argument equations from the graph with the actual
+invocation at this program counter. The projected call differs only
+at the private transcript slot of two worker methods. -/
+structure Located (w : World) (id : Block) (b : Point T) (nested : Nested α)
+    (i : Nat) (a : C α) (e : Visit α) : Prop where
+  top : i < 183
+  call : Occurs w id nested i a e
+  checked : HayateRustHeaderSites.check i e.ref.letter = true
+  assigned : ∃ out r, Bound env {a with out := out} r ((library i).sites e.ref.letter)
+    e.ref.letter (returned w id b e)
+
+theorem Path.located (top : i < 183)
+    (path : Path w id machine nested i a fuel 1 (machine.start i a) p₀ t vs xs p₁)
+    (result : HayateRustReturnValues.finish vs (machine.value i a t) = some val)
+    (flow : Segment w id nested i a p₀ (fun _ => none) xs vs p₁ t.memory)
+    (member : e ∈ xs) : Located w id base nested i a e := by
+  have facts := path.facts (base := base) (a := a) (parent := {a with out := val})
+    (fun _ _ => rfl) (HayateRustReturnValues.finished result)
+  obtain ⟨r,bound⟩ := facts.bound
+  have here := List.mem_map_of_mem (f := line w id base) member
+  exact ⟨top,flow.occurs member,HayateRustHeaderSites.checked top facts.order here,
+    val,r,bound _ here⟩
+
+theorem Located.same (h : Located w id base nested i a e) (fn : target i e.ref = .body j)
+    (visible : ¬ HayateRustIsolation.detached j) :
+    e.arg.arg = (returned w id base e).arg := by
+  rw [returned,h.call.1,fn]
+  exact (kept _ _ _ _ visible).symm
+theorem Located.plain (h : Located w id base nested i a e)
+    (fn : target i e.ref = .body plainDigest.id) :
+    (e.arg.arg 0).get 0 = octets (parameterTag false) := by
+  rw [h.same fn (by unfold HayateRustIsolation.detached; decide)]
+  rw [listed] at fn
+  obtain ⟨rfl,l⟩ := HayateRustHeaderSites.plainDigestFrom h.checked fn
+  obtain ⟨out,r,bound⟩ := h.assigned
+  rw [l] at bound
+  rw [bound.2.2.1]
+  rfl
+
+theorem Located.lift (h : Located w id base nested i a e)
+    (fn : target i e.ref = .body liftDigest.id) :
+    (e.arg.arg 0).get 0 = octets (parameterTag true) := by
+  rw [h.same fn (by unfold HayateRustIsolation.detached; decide)]
+  rw [listed] at fn
+  obtain ⟨rfl,l⟩ := HayateRustHeaderSites.liftDigestFrom h.checked fn
+  obtain ⟨out,r,bound⟩ := h.assigned
+  rw [l] at bound
+  rw [bound.2.2.1]
+  rfl
+
+theorem Located.row (h : Located w id base nested i a e)
+    (fn : target i e.ref = .body extensionFixed.id) :
+    ∃ ctx r idx values, e.arg.arg 0 = piece (leafInput ctx r idx values) := by
+  obtain ⟨t,formed,given⟩ := h.call.row h.top fn
+  obtain ⟨ctx,r,idx,values,_,_,_,_,rfl⟩ := Runtime.Packets.row_formed formed
+  exact ⟨_,_,_,_,given⟩
+theorem Located.literal (h : Located w id base nested i a e)
+    (site : i = stackDigest.id ∧ e.ref.letter = 3 ∨ i = slotDigests.id ∧ e.ref.letter = 2 ∨
+      i = proofOfWork.id ∧ e.ref.letter = 3) : Tagged (e.arg.arg 1) := by
+  obtain ⟨out,r,bound⟩ := h.assigned
+  rw [returned_arg e w id base 1 (by decide)]
+  rcases site with ⟨rfl,l⟩|⟨rfl,l⟩|⟨rfl,l⟩ <;> rw [l] at bound <;> rw [bound.2.2.1]
+  · change Tagged (octets (α := α) (utf8 "HasteBoots StackedVirtualPcs ctx v16"))
+    exact tagged_byte (byte := 72) rfl (by decide)
+  · change Tagged (octets (α := α) (utf8 "HasteBoots StackedVirtualPcs slot v16"))
+    exact tagged_byte (byte := 72) rfl (by decide)
+  · change Tagged (octets (α := α) (utf8 "WHIR-POW-v2"))
+    exact tagged_byte (byte := 87) rfl (by decide)
+
+theorem Occurs.message (h : Occurs w id nested i a e)
+    (known : i ∈ writers)
+    (write : ((library i).sites e.ref.letter).target = .foreign updateHash) :
+    ∃ bs, packet i a e.ref.letter = some bs ∧ e.arg.arg 1 = octets bs := by
+  obtain ⟨_,_,block,site,_,_,_,_,_,_,_,enter⟩ := h
+  exact enter.written known block site ((listed i e.ref).trans write)
+end Native
+
+#print axioms Native.listed
+#print axioms Native.Path.located
+#print axioms Native.Located.same
+#print axioms Native.Located.plain
+#print axioms Native.Located.lift
+#print axioms Native.Located.row
+#print axioms Native.Located.literal
+#print axioms Native.Occurs.message
+end
+end RustMachine

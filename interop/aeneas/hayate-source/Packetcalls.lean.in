@@ -1,0 +1,113 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+namespace Packets
+open Borrowed (internals buffer)
+open HayateRustMir (SiteRef)
+open HayateRustReturnValues (target)
+open HayateRustCells (Bank)
+open ProjectedRun (powers)
+variable {T : Type} {ref : SiteRef} {bs : List Input} {l : U8} {j : U32} {d e : Digest}
+    {arg : V α} {free : C α} {bank : Bank (Item α)}
+open HayateRustReturnValues (source)
+open HayateRustPrivacy (places)
+open HayateRustAssignments (readArgs)
+variable {bb : HayateRustMir.Block} {k : Nat} {vs : List (V α)}
+abbrev writers := HayateRustHashReceivers.writers
+
+theorem opaque_pair (known : i ∈ writers)
+    (present : bb ∈ (methods i).blocks) (used : ref ∈ places bb)
+    (update : target i ref = .foreign updateHash) :
+    HayateRustReturnValues.source env i a bank ref = [.hole,.hole] :=
+  HayateRustHashReceivers.opaque_pair known present used update
+/-- The Aeneas encoders consume the actual argument of this frame.
+For a node the update site selects the header, left or right digest. -/
+def packet (i : Nat) (a : C α) (k : Nat) : Option Input :=
+  if i = internalNode.id then (node a).bind fun xs => xs[k-2]?
+  else if i = extensionFixed.id then extension (a.arg 0)
+  else if i = profileHash.id then descriptor (a.arg 0)
+  else if i = matrixDigest.id then
+    complete (fixed.matrix_digest buffer (Binary.serde Binary.matrix) (a.arg 0))
+  else if i = plainDigest.id then
+    complete (fixed.hash_value_fixed buffer (Binary.serde Binary.ordinary) (a.arg 0))
+  else if i = liftDigest.id then
+    complete (fixed.hash_value_fixed buffer (Binary.serde Binary.lifted) (a.arg 0))
+  else if i = helper97.id ∨ i = helper112.id then
+    fixedBytes columnValue Binary.column (a.arg 0)
+  else if i = helper116.id then fixedBytes baseValue Binary.base (a.arg 0)
+  else if i = helper117.id then fixedBytes singleValue Binary.single (a.arg 0)
+  else if i = helper106.id then fixedBytes groupValue Binary.group (a.arg 0)
+  else if i = helper104.id then bulk a
+  else none
+
+def write (i : Nat) (a : C α) (ref : SiteRef) (free : C α) : Option (C α) :=
+  if i ∈ writers ∧ target i ref = .foreign updateHash then
+    (packet i a ref.letter).map (fun xs => HayateRustMarshal.store free 1 (octets xs))
+  else if i = extensionHash.id ∧ target i ref = .body extensionFixed.id then
+    (row a).map (fun t => HayateRustMarshal.store free 0 (piece t))
+  else match HayateRustHashReceivers.tuplePosition i ref.letter with
+    | some n => some (HayateRustMarshal.store free n (tuple i a ref.letter))
+    | none => phase i a ref.letter free
+
+theorem written (known : i ∈ writers) (update : target i ref = .foreign updateHash)
+    (h : write i a ref free = some c) :
+    ∃ xs, packet i a ref.letter = some xs ∧ c.arg 1 = octets xs := by
+  rw [write,ite_eq_left (And.intro known update)] at h
+  obtain ⟨xs,encoded,rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨xs,encoded,rfl⟩
+end Packets
+end Runtime
+
+#print axioms Runtime.Packets.opaque_pair
+#print axioms Runtime.Packets.written
+end
+end RustMachine

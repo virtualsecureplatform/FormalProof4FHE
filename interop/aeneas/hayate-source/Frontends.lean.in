@@ -1,0 +1,271 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+
+open HayateRustFrames (outer)
+open HayatePackedMessages (Offset)
+open HayateRustPrime (firstTag roundTag)
+open HayateReadProducts (afterMain)
+open HayateHistory (Page)
+open HayateRustFilter (packedLabels)
+variable {src : Sources (slotCount b) I} {e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+
+open HayateRustMessages (printed select)
+open HayateRustSeries (shift_add shift_zero Each grouped)
+open HayatePayload (parent)
+open HayateAtomic (F)
+open HayateReadProducts (Tables Maps Final)
+open HayateNative (Product FusedGate Prefix accTrack)
+open HayateMatrix (Source)
+open HayateEquality (Track)
+open HayateComponent (Component)
+open HayateHadamard (shape)
+open HayateSingle (Plain)
+open HayatePositions (bind map)
+open HayateBundles (Tuple)
+variable {sv mv rv fv : V α} {num : ℕ} {ds : List Input} {o : Offset} {bs : List Bool}
+    {J X Y Z : Type}
+
+open HayateSingle (part)
+open HayateMessageRead (both)
+open HayateCollect (calls)
+open HayateRustSeries (absent)
+variable {known : KnownRows w cache g}
+
+open HayateRustScript (phases Sizes MainRead KeyRead)
+open HayateRustDeferred (gammaName)
+open HayateLocations (keyCount)
+open HayateStage (mainBill keyBill)
+open HayateAuthenticated (Main Key)
+variable {mr : MatchedRegion rr first last cache prof nG} {look : LookupAt rr cache nG}
+    {ps₁ pv₁ : V α} {ver : Version} {log : List Input}
+    {page₀ : Page} {gate : Nat} {tr : List Input} {small : gate ≤ 1024}
+
+open HayateNative (Batch)
+open HayateReadProducts (start)
+open curves (Row)
+variable {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input} {batch : Batch} {k₀ : Nat}
+
+open HayateByteDomain (D left)
+open HayateRetries (Break)
+open HayateCalls (tape)
+variable {m : Nat} {compiled : Bool}
+theorem Rotations.origin (trials : Rotations model extra p w k a r x y)
+    (ord : hasPrefix k = false) (lt : i < gates true k a) :
+    ∃ u v, Origin model extra k a r i u v := by
+  obtain ⟨_,_,_,⟨_,acc,_,result⟩,_⟩ := trials.trials.indexed
+    (p := p) (w := w) (fun _ h => (Rotated.bill h).progress) ⟨i,lt⟩ (Nat.zero_le _)
+  obtain ⟨d,_,_,_,_,_,args,_⟩ := result
+  exact ⟨d.arg 1,acc.action.arg 2,args.origin ord⟩
+
+theorem LastChecks.origin (done : LastChecks model extra p w k a r x y)
+    (lt : i < gates true k a) : ∃ u v, Origin model extra k a r i u v := by
+  cases k
+  · exact Rotations.origin (Classical.choice done) rfl lt
+  · exact Rotations.origin (Classical.choice done) rfl lt
+  exact ⟨((r 5).get 0).get i,((r 5).get 1).get i,rfl,rfl⟩
+
+structure WithFrontend (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (extra : Rules α S) (prof : Profile)
+    (cache : Cache) (requests : List (D m)) (pk : HayateStatementWords.Key)
+    extends Assigned inv extra prof cache requests pk where
+  publicInputs : PublicRotation ground extra
+  supplied : ∀ i : Fin (gateCount s stmt), ∃ u v,
+    InputOrigin inv extra i.val u v ∧ Nonempty (GateInputs (ground.claim.statement.gate i) u v)
+
+theorem Assigned.frontend {requests : List (D m)} {pk : HayateStatementWords.Key}
+    (assigned : Assigned inv extra prof cache requests pk) (incl : Includes extra frontendFx)
+    (detail : CompleteRun extra inv) (profile : VirtualProfile prof cfg bundle setup) :
+    Nonempty (WithFrontend inv extra prof cache requests pk) := by
+  obtain ⟨start⟩ := assigned.ground.frontend incl detail profile
+  refine ⟨assigned,start,?_⟩
+  intro i
+  obtain ⟨u,v,origin⟩ := assigned.trace.metered.phases.checks.late.origin
+    (i := i.val) (by rw [inv.mainCount];exact i.isLt)
+  exact ⟨u,v,origin,start.inputs i _ _ origin⟩
+def FrontendKeys (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (extra : Rules α S) (prof : Profile)
+    (app : Slice U8) (init : S) (m : Nat) :=
+  let reqs := tape (program m p) w (begin app id init) last.clock
+  let cache := RustCommands.cache m p w app id init last.clock
+  HayateRustSegments.Marked w (Costs prof s stmt true) (Costs prof s stmt false) reqs ∨
+    Collision cache ∨ ∀ pk, Nonempty (WithFrontend inv extra prof cache reqs pk)
+theorem source_frontend (incl : Includes extra frontendFx)
+    (start : Start w app id init first)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (input : API s bundle setup stmt obj c)
+    (run : Run library (source cfg bundle w globals) (enhanced extra ctx (lookupWire (endWire codec)) id p w)
+      (.body (rootId s compiled)) c first last)
+    (fit : Within m last.inputs) :
+    ∃ (inner : C α) (h : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+        bundle globals s setup stmt obj),
+      Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧ CompleteRun extra h ∧ FrontendKeys h extra prof app init m := by
+  obtain ⟨inner,h,v,detail,sc⟩ :=
+    source_assigned (compiled := compiled) incl.transfers start profile range input run fit
+  refine ⟨inner,h,v,detail,?_⟩
+  rcases sc with br | free | jobs
+  · exact Or.inl br
+  · exact Or.inr (Or.inl free)
+  refine Or.inr (Or.inr (fun pk => ?_))
+  obtain ⟨job⟩ := jobs pk
+  exact job.frontend incl detail profile
+
+/-- Arbitrary proof objects admitted by the four monomorphized verifier entry points.
+    The frontend and handoff use the same submitted gates. The public key
+    parameter here is for the claim and still needs the setup and key receipt. -/
+theorem compiled_frontend {B : Type} {parse : B → Proof α s → Prop} {bytes : B}
+    (start : Start w app id init first)
+    (profile : VirtualProfile prof cfg bundle setup)
+    (range : InRange s stmt)
+    (accept : ∃ c obj, parse bytes obj ∧ API s bundle setup stmt obj c ∧
+      Run library (source cfg bundle w globals)
+        (enhanced frontendFx ctx (lookupWire (endWire codec)) id p w)
+        (.body s.compiled) c first last) :
+    ∃ (obj : Proof α s) (inner : C α) (h : Invoked ctx (lookupWire (endWire codec)) id p w first last
+        cfg bundle globals s setup stmt obj),
+      parse bytes obj ∧
+      Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle globals
+        s setup stmt obj inner ∧ CompleteRun frontendFx h ∧
+      FrontendKeys h frontendFx prof app init (widthOf last.inputs) := by
+  obtain ⟨c,obj,parsed,input,run⟩ := accept
+  obtain ⟨inner,h,v,details,out⟩ := source_frontend (compiled := true) (Includes.same frontendFx)
+    start profile range input run (within_width _)
+  exact ⟨obj,inner,h,parsed,v,details,out⟩
+
+#print axioms Rotations.origin
+#print axioms LastChecks.origin
+#print axioms Assigned.frontend
+#print axioms source_frontend
+#print axioms compiled_frontend
+end
+end RustMachine

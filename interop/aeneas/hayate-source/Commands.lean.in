@@ -1,0 +1,509 @@
+
+namespace RustCommands
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8 requestInput)
+open HayateFlow (Cursor identity)
+open HayateCommands (Command Driver)
+open HayateRustReplay (Reached)
+open HayateAncestry (seedInput finishInput)
+open TranscriptFrame (lengthLimit)
+open stream (CT Block state data profileBytes ideal)
+open scoped Classical
+
+set_option maxRecDepth 25000
+set_option maxHeartbeats 2000000
+
+noncomputable section
+
+theorem fits (n : Usize) : n.val < lengthLimit := by
+  have h := n.hmax
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rw [TranscriptFrame.lengthLimit_eq]
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;> omega
+
+theorem short (xs : Slice U8) : xs.val.length < lengthLimit := by
+  simpa only [Slice.len,Usize.ofNatCore_val_eq] using fits (Slice.len xs)
+
+theorem sized (xs : Slice U8) : (data xs).length < lengthLimit := by
+  unfold data
+  rw [List.length_map]
+  exact short _
+
+/-- Verifier state besides the local continuation. Only one parked parent
+is needed for the comparison and opening calls in the selected protocol. -/
+structure Live where
+  here : CT
+  parked : Option (CT × Slice U8)
+  children : Nat
+  draws : Nat
+
+def Live.view (c : Live) : Cursor :=
+  ⟨state c.here,c.parked.map (fun (t,a) => (state t,data a)),c.children,c.draws⟩
+
+def Live.change (c : Live) (t : CT) (inc : Nat) : Live :=
+  ⟨t,c.parked,c.children,c.draws + inc⟩
+
+def Live.split (c : Live) (t u : CT) (a : Slice U8) : Live :=
+  ⟨u,some (t,a),c.children,c.draws⟩
+
+def Live.join (c : Live) (t : CT) : Live :=
+  ⟨t,none,c.children+1,c.draws⟩
+
+/-- Local state may contain a submitted proof, setup and arbitrary Rust
+temporaries. Replies are the bytes or canonical values returned to the caller.
+No operation receives the oracle or a history as a parameter. -/
+inductive Op (S : Type) where
+  | reject
+  | localStep (t : S)
+  | hash (addr : Input) (digest : ¬ HayateDomains.challenge addr) (f : Input → S)
+  | snapshot (f : Input → S)
+  | parent (f : Input → S)
+  | append (a x : Slice U8) (t : S)
+  | bytes (a buf : Slice U8) (ordinary : data a ≠ HayateSeeds.label ∧
+      data a ≠ utf8 "classical child finish") (f : Input → S)
+  | field (a : Slice U8) (n : Usize) (small : n.val ≤ 548) (typed : data a = identity → n.val = 0)
+      (f : List Nat → S)
+  | fork (a ctx : Slice U8) (t : S)
+  | finish (t : S)
+
+variable {S : Type}
+
+def encode (c : Cursor) : Op S → Command S
+  | .reject => .reject
+  | .localStep t => .next t
+  | .hash a other f => .hash a 64 other f
+  | .snapshot f => HayateRustReplay.checkpoint c f
+  | .parent f => HayateRustReplay.parentCheckpoint c f
+  | .append a x t => .append (data a) (data x) (sized a) (sized x) t
+  | .bytes a buf flag f => .bytes (data a) buf.val.length (sized a) (short buf) flag f
+  | .field a n bound typed f => .field (data a) n.val (sized a) bound typed (fun r => f r.values)
+  | .fork a ctx t => .fork (data a) (data ctx) (sized a) (sized ctx) t
+  | .finish t => .finish t
+
+def driver (p : S → Op S) : Driver S := fun _ c s => encode c (p s)
+
+def ticks : Op S → Nat
+  | .field .. => 2
+  | _ => 1
+
+/-- Normal returns of extracted Rust methods, recording the actual reader
+inputs. In particular, receipt hashing uses the returned accumulator. -/
+inductive Move (w : World) (c : Live) : Op S → List Input → Live → S → Prop
+  | localStep (t : S) : Move w c (.localStep t) [] c t
+  | hash (a : Input) (other f) :
+      Move w c (.hash a other f) [a] c (f (InputIndexedOracle.bytes w a 0 64))
+  | snapshot (f) (out : Block) (h : stream.ClassicalTranscript.checkpoint (ideal w) c.here = ok out) :
+      Move w c (.snapshot f) [(stream.step c.here 8 (utf8 "parent checkpoint") []).state]
+        c (f (data (Array.to_slice out)))
+  | parent (f) (p : CT) (a : Slice U8) (out : Block) (linked : c.parked = some (p,a))
+      (h : stream.ClassicalTranscript.checkpoint (ideal w) p = ok out) :
+      Move w c (.parent f) [(stream.step p 8 (utf8 "parent checkpoint") []).state]
+        c (f (data (Array.to_slice out)))
+  | append (a x : Slice U8) (t : S) (u : CT)
+      (h : stream.ClassicalTranscript.append_bytes (ideal w) c.here a x = ok u) :
+      Move w c (.append a x t) [] (c.change u 0) t
+  | bytes (a buf : Slice U8) (ord f) (u : CT) (out : Slice U8)
+      (h : stream.ClassicalTranscript.challenge_bytes (ideal w) c.here a buf = ok (u,out)) :
+      Move w c (.bytes a buf ord f) [(stream.request c.here (data a) buf.val.length).state]
+        (c.change u 1) (f (data out))
+  | field (a : Slice U8) (n : Usize) (bound typed f)
+      (xs : List U128) (t : CT) (r z : stream.Reader)
+      (h : stream.build w c.here a n = ok (xs,t,r,z)) :
+      Move w c (.field a n bound typed f) [r.1.1,z.2.1]
+        (c.change t (if data a = identity then 0 else 1)) (f (xs.map UScalar.val))
+  | fork (a ctx : Slice U8) (t : S) (u v : CT) (empty : c.parked = none)
+      (space : c.children < 4)
+      (h : stream.ClassicalTranscript.fork_child (ideal w) c.here a ctx = ok (v,u)) :
+      Move w c (.fork a ctx t) [seedInput (state c.here) (data a) (data ctx)]
+        (c.split u v a) t
+  | finish (t : S) (p : CT) (a : Slice U8) (u v : CT) (linked : c.parked = some (p,a))
+      (h : stream.ClassicalTranscript.finish_linked_child (ideal w) p a c.here = ok (u,v)) :
+      Move w c (.finish t) [finishInput (state c.here)] (c.join u) t
+
+inductive Execution (p : S → Op S) (w : World) (app : Slice U8) (id : Block) (init : S) :
+    Nat → List Input → Live → S → Prop
+  | start (u : CT) (h : stream.ClassicalTranscript.new (ideal w) app id = ok u) :
+      Execution p w app id init 0 [] ⟨u,none,0,0⟩ init
+  | next {i xs c s ys d t} (past : Execution p w app id init i xs c s)
+      (move : Move w c (p s) ys d t) :
+      Execution p w app id init (i+ticks (p s)) (xs ++ ys) d t
+
+variable {p : S → Op S} {w : World} {app : Slice U8} {id : Block}
+    {init : S} {op : Op S} {i m : Nat} {xs ys : List Input} {c d : Live} {s t : S}
+
+def Within (m : Nat) (l : List Input) := ∀ x ∈ l, x.length ≤ m
+
+def Ready (m : Nat) (p : S → Op S) (w : World) (app : Slice U8) (id : Block)
+    (init : S) (i : Nat) (xs : List Input) (c : Live) (s : S) :=
+  Reached m (driver p) (data app) w (profileBytes id,init) i xs c.view s
+
+theorem Move.simulate (move : Move w c op ys d t) (main : data app ≠ HayateChildren.app)
+    (past : Ready m p w app id init i xs c s) (current : p s = op) (limit : Within m ys) :
+    Ready m p w app id init (i + ticks op) (xs ++ ys) d t := by
+  have source : driver p i c.view s = encode c.view op := by rw [driver,current]
+  unfold Ready at past ⊢
+  cases move with
+  | localStep t => rw [List.append_nil]; exact past.localStep source
+  | hash a other f => exact past.hash source (limit _ (by simp))
+  | snapshot f out h =>
+    obtain ⟨out',ok',eq⟩ := stream.checkpoint w c.here
+    cases Result.ok.inj (ok'.symm.trans h)
+    rw [eq]
+    exact past.checkpoint (sized app) main source (limit _ (List.mem_singleton_self _))
+  | parent f parent a out linked h =>
+    obtain ⟨out',ok',eq⟩ := stream.checkpoint w parent
+    cases Result.ok.inj (ok'.symm.trans h)
+    have active : c.view.parent = some (state parent,data a) := by simp [Live.view,linked]
+    rw [eq]
+    exact past.parentCheckpoint (sized app) main active source (limit _ (List.mem_singleton_self _))
+  | append a x t u h =>
+    obtain ⟨u',ok',eq,_⟩ := stream.append w c.here a x
+    cases Result.ok.inj (ok'.symm.trans h)
+    have ev : (c.change u 0).view = HayateFlow.message c.view (data a) (data x) := by
+      simp only [Live.change,Live.view,HayateFlow.message,eq,Nat.add_zero]
+    rw [ev,List.append_nil]
+    exact past.append source
+  | bytes a buf ord f u out h =>
+    obtain ⟨u',out',ok',eq,_,_⟩ := stream.challenge w c.here a buf
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj (h.symm.trans ok'))
+    have ran := past.draw (a := data a) (n := buf.val.length) (fit := sized a)
+      (len := short buf) (regular := ord) (f := f) source (limit _ (List.mem_singleton_self _))
+    change (data out,state u) = (NativeTranscript.challengeBytes w c.view.current
+      (data a) buf.val.length).run.1 at eq
+    rw [←eq] at ran
+    exact ran
+  | field a n bound typed f values u first last h =>
+    obtain ⟨r,read,ret,rfl,rfl,endEq,_⟩ := stream.field _ _ _ _ h
+    have ran := past.field (f := fun r => f r.values) (fit := sized a) (len := bound)
+      (typed := typed) source read (limit _ (.head _)) (limit _ (.tail _ (.head _)))
+    rw [←endEq,ret] at ran
+    exact ran
+  | fork a ctx t u v empty space h =>
+    obtain ⟨u',v',ok',eq,_,_⟩ := stream.fork w c.here a ctx
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj (h.symm.trans ok'))
+    have root : c.view.parent = none := by simp [Live.view,empty]
+    have ran := past.fork (t := t) (fit := sized a) (len := sized ctx) source
+      (limit _ (List.mem_singleton_self _)) root space
+    change (state u,state v) =
+      (NativeTranscript.forkChild w c.view.current (data a) (data ctx)).run.1 at eq
+    rw [←eq] at ran
+    exact ran
+  | finish t parent a u v linked h =>
+    obtain ⟨u',v',ok',eq⟩ := stream.finish w parent c.here a
+    obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj (h.symm.trans ok'))
+    have active : c.view.parent = some (state parent,data a) := by simp [Live.view,linked]
+    have ran := past.finish (t := t) source (limit _ (List.mem_singleton_self _)) active
+    change (state u,state v) =
+      (NativeTranscript.finishLinkedChild w (state parent) c.view.current (data a)).run.1 at eq
+    rw [←eq] at ran
+    exact ran
+
+theorem Execution.simulate (exec : Execution p w app id init i xs c s)
+    (main : data app ≠ HayateChildren.app) (limit : Within m xs) :
+    Ready m p w app id init i xs c s := by
+  induction exec with
+  | start u returned =>
+    obtain ⟨u',ok',eq,_⟩ := stream.initial w app id
+    cases Result.ok.inj (ok'.symm.trans returned)
+    unfold Ready Live.view
+    rw [eq]
+    exact HayateRustReplay.init
+  | next _ move ih =>
+    apply move.simulate main (ih (fun x hx => limit x (List.mem_append.mpr (.inl hx)))) rfl
+    exact fun x hx => limit x (List.mem_append.mpr (.inr hx))
+
+theorem Execution.finite (exec : Execution p w app id init i xs c s)
+    (main : data app ≠ HayateChildren.app) (limit : Within m xs) :
+    ∃ l, ∀ y k, l ≤ k → HayateFiniteRead.takeBytes m k y = HayateFiniteRead.takeBytes m k w →
+      Ready m p y app id init i xs c s :=
+  Reached.finite (exec.simulate main limit)
+
+def cache (m : Nat) (p : S → Op S) (w : World) (app : Slice U8) (id : Block)
+    (init : S) (i : Nat) :=
+  HayateXofReader.old (HayateCommands.verifier m (driver p)) w
+    (HayateCommandRun.begin (data app) (profileBytes id,init)) i
+
+theorem Execution.ordered (exec : Execution p w app id init i xs c s)
+    (main : data app ≠ HayateChildren.app) (limit : Within m xs)
+    (free : ¬ WhirMultiProof.Collision (cache m p w app id init i)) :
+    (HayateCallList.effective xs).length = c.draws ∧
+    HayateChronology.Seen (cache m p w app id init i) (HayateCallList.effective xs) :=
+  Reached.chronology (exec.simulate main limit) (sized app) main free
+
+theorem Execution.walk (exec : Execution p w app id init i xs c s)
+    (main : data app ≠ HayateChildren.app) : HayateFlow.Walk w xs c.view := by
+  have enough : Within (xs.map List.length).sum xs :=
+    fun _ h => List.single_le_sum (fun _ _ => Nat.zero_le _) _ (List.mem_map_of_mem h)
+  exact HayateRustReplay.legal (exec.simulate main enough) (sized app) main
+
+#print axioms Move.simulate
+#print axioms Execution.simulate
+#print axioms Execution.finite
+#print axioms Execution.ordered
+#print axioms Execution.walk
+
+open HayateCommands (Mode program command collect)
+open HayateFieldRequest (address)
+open HayateFlow (receipt)
+open HayateXofReader (run)
+open HayateCommandRun (begin)
+
+variable {u v : Mode S}
+
+theorem delivered {addr : Input} {n : Nat} {f : Input → Mode S}
+    (h : (HayateCommands.get m addr n f).execute w = some u) :
+    addr.length ≤ m ∧ u = f (InputIndexedOracle.bytes w addr 0 n) := by
+  by_cases e : addr.length ≤ m
+  · rw [(HayateRustReplay.fixed addr e n f).1] at h
+    exact ⟨e,(Option.some.inj h).symm⟩
+  unfold HayateCommands.get at h
+  rw [dite_eq_right e] at h
+  change none = some u at h
+  contradiction
+
+theorem collected {a : Input} {n : Nat} {f : NativeFieldVector.State → S} {b : Cursor}
+    (h : (collect m b a n f).execute w = some u) :
+    (address b.current a n).length ≤ m ∧
+    ∃ r, HayateStreamField.read w b.current a n = some r ∧ u = .pending b a n r (f r) := by
+  rw [collect] at h
+  split at h
+  next size =>
+    rw [HayateReaderProgram.field] at h
+    cases e : HayateStreamField.read w b.current a n with
+    | none => simp [e] at h
+    | some r =>
+      rw [e,Option.bind_some] at h
+      exact ⟨size,r,rfl,(Option.some.inj h).symm⟩
+  change none = some u at h
+  contradiction
+
+def Done (m : Nat) (p : S → Op S) (w : World) (app : Slice U8) (id : Block)
+    (init : S) (i : Nat) (u : Mode S) :=
+  ∃ xs c s, Execution p w app id init i xs c s ∧ Within m xs ∧ u = .ready c.view s
+
+inductive Real (m : Nat) (p : S → Op S) (w : World) (app : Slice U8) (id : Block)
+    (init : S) (i : Nat) : Mode S → Prop
+  | done {u : Mode S} (ok : Done m p w app id init i u) : Real m p w app id init i u
+  | owed {b a n r} {s : S} (ready : ∀ u, (program m (driver p) i (.pending b a n r s)).execute w = some u →
+        Done m p w app id init (i+1) u) :
+      Real m p w app id init i (.pending b a n r s)
+
+theorem Execution.returned (exec : Execution p w app id init i xs c s) (limit : Within m xs)
+    (curr : p s = op) (one : Move w c op ys d t) (fits : Within m ys)
+    {k : Nat} (cost : ticks op = k) :
+    Done m p w app id init (i+k) (.ready d.view t) := by
+  subst op k
+  refine ⟨_,_,_,exec.next one,?_,rfl⟩
+  intro x hx
+  exact (List.mem_append.mp hx).elim (limit x) (fits x)
+
+theorem small {a : Input} (h : a.length ≤ m) : Within m [a] := by
+  intro y hy
+  rwa [List.mem_singleton.mp hy]
+
+theorem go (exec : Execution p w app id init i xs c s) (limit : Within m xs)
+    (curr : p s = op) (returned : (command m c.view (encode c.view op)).execute w = some u) :
+    Real m p w app id init (i+1) u := by
+  cases op with
+  | reject =>
+    change none = some u at returned
+    contradiction
+  | localStep t =>
+    change some (Mode.ready c.view t) = some u at returned
+    cases Option.some.inj returned
+    exact .done (exec.returned limit curr (.localStep _) (by simp [Within]) rfl)
+  | hash a other f =>
+    rw [encode,command] at returned
+    obtain ⟨h,rfl⟩ := delivered returned
+    exact .done (exec.returned limit curr (.hash _ _ _) (small h) rfl)
+  | snapshot f =>
+    rw [encode,HayateRustReplay.checkpoint] at returned
+    split at returned
+    · rw [command] at returned
+      obtain ⟨h,rfl⟩ := delivered returned
+      obtain ⟨out,hout,eq⟩ := stream.checkpoint w c.here
+      have ans := exec.returned limit curr (.snapshot f out hout) (small h) (k := 1) rfl
+      rw [eq] at ans
+      exact .done ans
+    change none = some u at returned
+    contradiction
+  | parent f =>
+    cases linked : c.parked with
+    | none =>
+      have no : c.view.parent = none := by simp [Live.view,linked]
+      rw [encode,HayateRustReplay.parentCheckpoint,no] at returned
+      change none = some u at returned
+      contradiction
+    | some pair =>
+      obtain ⟨parent,a⟩ := pair
+      have yes : c.view.parent = some (state parent,data a) := by simp [Live.view,linked]
+      simp only [encode,HayateRustReplay.parentCheckpoint,yes,HayateRustReplay.checkpoint] at returned
+      split at returned
+      · rw [command] at returned
+        obtain ⟨h,rfl⟩ := delivered returned
+        obtain ⟨out,hout,eq⟩ := stream.checkpoint w parent
+        have ans := exec.returned limit curr (.parent f parent a out linked hout) (small h) (k := 1) rfl
+        rw [eq] at ans
+        exact .done ans
+      change none = some u at returned
+      contradiction
+  | append a x t =>
+    change some (Mode.ready (HayateFlow.message c.view (data a) (data x)) t) = some u at returned
+    cases Option.some.inj returned
+    obtain ⟨d,hd,eq,_⟩ := stream.append w c.here a x
+    have ev : (c.change d 0).view = HayateFlow.message c.view (data a) (data x) := by
+      simp only [Live.change,Live.view,HayateFlow.message,eq,Nat.add_zero]
+    rw [←ev]
+    exact .done (exec.returned limit curr (.append _ _ _ d hd) (by simp [Within]) rfl)
+  | bytes a buf ord f =>
+    rw [encode,command] at returned
+    obtain ⟨h,rfl⟩ := delivered returned
+    obtain ⟨d,out,hd,eq,_,_⟩ := stream.challenge w c.here a buf
+    have ans := exec.returned limit curr (.bytes _ _ _ _ d out hd) (small h) (k := 1) rfl
+    change Done _ _ _ _ _ _ _ (.ready (HayateFlow.drawn c.view (state d) 1) (f (data out))) at ans
+    rw [(Prod.mk.inj eq).1,(Prod.mk.inj eq).2] at ans
+    exact .done ans
+  | field a n bound typed f =>
+    rw [encode,command] at returned
+    obtain ⟨first,r,read,rfl⟩ := collected returned
+    apply Real.owed
+    intro out hout
+    rw [program] at hout
+    obtain ⟨second,rfl⟩ := delivered hout
+    obtain ⟨values,t,start,last,call,eq,a1,a2,endEq⟩ := stream.realized w c.here a n read
+    have fit : Within m [start.1.1,last.2.1] := by
+      rw [a1,a2]
+      intro x hx
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at hx
+      rcases hx with rfl|rfl
+      · exact first
+      exact second
+    have ans := exec.returned limit curr (.field a n bound typed f values t start last call) fit (k := 2) rfl
+    change Done _ _ _ _ _ _ _ (.ready (HayateFlow.drawn c.view (state t) _)
+      (f (values.map UScalar.val))) at ans
+    rw [eq,endEq] at ans
+    exact ans
+  | fork a ctx t =>
+    rw [encode,command] at returned
+    split at returned
+    next guard =>
+      obtain ⟨h,rfl⟩ := delivered returned
+      have empty : c.parked = none := by simpa [Live.view] using guard.1
+      obtain ⟨b,d,hd,eq,_,_⟩ := stream.fork w c.here a ctx
+      have ans := exec.returned limit curr (.fork a ctx t b d empty guard.2 hd) (small h) (k := 1) rfl
+      change Done _ _ _ _ _ _ _
+        (.ready (HayateFlow.split c.view (data a) (state b,state d)) t) at ans
+      rw [eq] at ans
+      exact .done ans
+    change none = some u at returned
+    contradiction
+  | finish t =>
+    cases linked : c.parked with
+    | none =>
+      have no : c.view.parent = none := by simp [Live.view,linked]
+      rw [encode,command,no] at returned
+      change none = some u at returned
+      contradiction
+    | some pair =>
+      obtain ⟨parent,a⟩ := pair
+      have yes : c.view.parent = some (state parent,data a) := by simp [Live.view,linked]
+      simp only [encode,command,yes] at returned
+      obtain ⟨h,rfl⟩ := delivered returned
+      obtain ⟨b,d,hd,eq⟩ := stream.finish w parent c.here a
+      have ans := exec.returned limit curr (.finish t parent a b d linked hd) (small h) (k := 1) rfl
+      change Done _ _ _ _ _ _ _ (.ready (HayateFlow.join c.view (state b)) t) at ans
+      rw [(Prod.mk.inj eq).1] at ans
+      exact .done ans
+
+def outcome (m : Nat) (p : S → Op S) (w : World) (app : Slice U8) (id : Block)
+    (init : S) (i : Nat) := run (HayateCommands.verifier m (driver p)) w
+      (begin (data app) (profileBytes id,init)) i
+
+theorem backward (h : outcome m p w app id init i = some u) :
+    Real m p w app id init i u := by
+  induction i generalizing u with
+  | zero =>
+    obtain ⟨a,ok,eq,_⟩ := stream.initial w app id
+    change some (Mode.ready (HayateFlow.start (data app) (profileBytes id)) init) = some u at h
+    cases Option.some.inj h
+    refine .done ⟨_,_,_,.start a ok,by simp [Within],?_⟩
+    unfold Live.view
+    rw [eq]
+    rfl
+  | succ i ih =>
+    change (HayateReaderProgram.atStep (program m (driver p)) i
+      (outcome m p w app id init i)).execute w = some u at h
+    cases past : outcome m p w app id init i with
+    | none =>
+      rw [past] at h
+      change none = some u at h
+      contradiction
+    | some v =>
+      rw [past] at h
+      cases ih past with
+      | done ok =>
+        obtain ⟨_,_,_,exec,fit,rfl⟩ := ok
+        exact go exec fit rfl h
+      | owed ready => exact .done (ready u h)
+
+/-- Exact equality on complete command returns, including the order of
+all XOF addresses. The suspended state awaiting a receipt is excluded. -/
+theorem exact_run (main : data app ≠ HayateChildren.app) {b : Cursor} :
+    Reached m (driver p) (data app) w (profileBytes id,init) i xs b s ↔
+      ∃ c, Execution p w app id init i xs c s ∧ Within m xs ∧ c.view = b := by
+  constructor
+  · intro h
+    have ret : outcome m p w app id init i = some (.ready b s) := h.ran
+    cases backward ret with
+    | done ok =>
+      obtain ⟨ys,d,t,exec,fit,eq⟩ := ok
+      cases eq
+      have same := (show Ready m p w app id init i ys d s from exec.simulate main fit)
+      have logs := h.history.symm.trans (Reached.history same)
+      cases logs
+      exact ⟨d,exec,fit,rfl⟩
+  rintro ⟨d,h,f,rfl⟩
+  exact h.simulate main f
+
+theorem Execution.stable (exec : Execution p w app id init i xs c s)
+    (main : data app ≠ HayateChildren.app) (limit : Within m xs) :
+    ∃ l, ∀ y k, l ≤ k → HayateFiniteRead.takeBytes m k y = HayateFiniteRead.takeBytes m k w →
+      ∃ d, Execution p y app id init i xs d s ∧ d.view = c.view := by
+  obtain ⟨l,f⟩ := exec.finite main limit
+  refine ⟨l,?_⟩
+  intro y k le eq
+  obtain ⟨d,h,_,same⟩ := (exact_run main).mp (f y k le eq)
+  exact ⟨d,h,same⟩
+
+theorem accepts (main : data app ≠ HayateChildren.app) (n : Nat) (check : S → Prop) :
+    HayateCommands.accept n check (outcome m p w app id init i) ↔
+      ∃ xs c s, Execution p w app id init i xs c s ∧ Within m xs ∧ c.draws = n ∧ check s := by
+  constructor
+  · cases ret : outcome m p w app id init i with
+    | none => intro h; contradiction
+    | some u =>
+      cases u with
+      | pending => intro h; contradiction
+      | ready b s =>
+        intro pass
+        cases backward ret with
+        | done ok =>
+          obtain ⟨xs,d,t,exec,fit,eq⟩ := ok
+          cases eq
+          exact ⟨_,_,_,exec,fit,pass⟩
+  rintro ⟨xs,c,s,h,f,pass⟩
+  have ret : outcome m p w app id init i = some (.ready c.view s) :=
+    Reached.ran (h.simulate main f)
+  rw [ret]
+  exact pass
+
+#print axioms backward
+#print axioms exact_run
+#print axioms Execution.stable
+#print axioms accepts
+
+end
+end RustCommands

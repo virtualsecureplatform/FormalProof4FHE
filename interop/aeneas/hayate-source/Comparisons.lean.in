@@ -1,0 +1,283 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupRequests (Spec Sources Affine plan)
+open HayateLookupWire (transform route index_of_lt)
+open HayateGoldSix (K)
+open HayateMultiplicity (fill)
+open HayateLeaves (decode)
+open WhirMultiProof (Raw)
+open RustPack (arrayOf arrayVec residue array_injective residue_inj)
+open tuples (Forms VirtualLinear)
+open HayateTerminalLeaf (value)
+open WhirAuxLinear (combine)
+
+variable {I : Type} {d j l : Nat} {rs : Slice (tuples.Request Raw)}
+    {spec : Fin (j+1) → Spec d} {fit : j+1 < 2^64} {sources : Sources d I}
+    {forms : Forms} {linear : Bool} {m : HayateLookupRead.Manifest d}
+    {f : VirtualLinear Raw} {u : Affine d} {req : tuples.Request Raw}
+    {h : Algorithm codec id p w x z a r rs linear spec fit l m n}
+
+def rawLinear (f : VirtualLinear Raw) : HayateLookupWire.Linear :=
+  (f.«constant»,packedList (fun v => (v.1,localIndex v.2)) f.terms)
+
+def submittedForms (fs : Forms) : V α := arrayOf (fun v => affineItem (v.map rawLinear)) fs.val
+
+theorem terms_inj : Function.Injective (termItem (α := α)) := by
+  rintro ⟨c,i⟩ ⟨d,j⟩ e
+  have ⟨eq,rest⟩ := List.cons.inj (Value.fields.inj e)
+  exact Prod.ext (residue_inj eq) (Fin.ext (Value.word.inj (List.cons.inj rest).1))
+
+theorem linear_inj : Function.Injective (affineItem (α := α)) := by
+  rintro (_|⟨u,l⟩) (_|⟨v,k⟩) h
+  · rfl
+  · cases h
+  · cases h
+  have vals := (List.cons.inj (Value.variant.inj h).2).1
+  have ⟨x,y⟩ := List.cons.inj (Value.fields.inj vals)
+  exact congrArg some (Prod.ext (residue_inj x)
+    (Subtype.ext (array_injective terms_inj (List.cons.inj y).1)))
+
+theorem actual_form (small : d < 2^64)
+    (read : rawLinear f = transform u) : tuples.Form f u := by
+  have eq := congrArg (fun q : HayateLookupWire.Linear =>
+    q.2.val.map (fun v => (v.1,v.2.val))) read
+  refine ⟨congrArg Prod.fst read,?_⟩
+  have index (i : Fin d) := index_of_lt (i.isLt.trans small)
+  simp only [rawLinear,packedList,transform,List.map_map,Function.comp_def,localIndex,
+    index] at eq
+  exact eq
+
+def UsesLinear (linear : Bool) (spec : Fin (j+1) → Spec d) :=
+  if linear then ∀ {α : Type}, virtualClaims (α := α) true = linearList spec
+  else ∀ i, (spec i).linear = none
+
+theorem uses_main : UsesLinear true HayateLookupRequests.main := by
+  simp only [UsesLinear,↓reduceIte]
+  intro
+  rfl
+
+theorem uses_key : UsesLinear false HayateLookupRequests.key := by
+  intro i
+  unfold HayateLookupRequests.key
+  split
+  · rfl
+  split <;> rfl
+
+theorem forms_match (small : d < 2^64) (use : UsesLinear linear spec)
+    (eq : submittedForms (α := α) forms = virtualClaims linear) (i : Fin (j+1)) :
+    tuples.Matches (forms.val[i.val]?.getD none) (spec i) := by
+  cases linear
+  · have empty : forms.val = [] := List.map_eq_nil_iff.mp (Value.fields.inj eq)
+    rw [empty,List.getElem?_nil,Option.getD_none]
+    exact use i
+  · have header : virtualClaims (α := α) true = linearList spec := use
+    have list : forms.val.map (fun f => f.map rawLinear) =
+        List.ofFn fun j => (spec j).linear.map transform := by
+      apply array_injective (linear_inj (α := α))
+      rw [arrayOf,List.map_map]
+      exact eq.trans header
+    have eq' := congrArg (fun v : List (Option HayateLookupWire.Linear) => v[i.val]?) list
+    simp only [List.getElem?_map,List.getElem?_ofFn,i.isLt,↓reduceDIte,Fin.eta] at eq'
+    cases loc : forms.val[i.val]? <;> rw [loc] at eq'
+    · contradiction
+    rename_i o
+    have data := Option.some.inj eq'
+    change tuples.Matches o (spec i)
+    cases e : (spec i).linear <;> rw [e] at data <;> cases o
+    · exact e
+    · contradiction
+    · contradiction
+    exact ⟨_,e,actual_form small (Option.some.inj data)⟩
+theorem Uniform.slots_at (q : Uniform rs spec l) (small : d < 2^64) (i : Fin (j+1)) :
+    ∃ req, rs.val[i.val]? = some req ∧ tuples.Slots req.source_slots (spec i) := by
+  have good : i.val < rs.val.length := i.isLt.trans_eq q.length.symm
+  have hit := List.getElem?_eq_getElem good
+  have entered := transitions.get q hit i.isLt
+  exact ⟨_,hit,slot_list small entered⟩
+
+theorem Played.degree (proof : Played h sources) (i : Fin (j+1)) :
+    (proof.packet.tasks i).degree = (spec i).table.degree := by
+  rw [proof.tasks]
+  rfl
+
+variable {scalars : Slice Sextic} {vs : Fin d → K}
+
+def LeavesChecked (h : Algorithm codec id p w x z a r rs linear spec fit l m n)
+    (forms : Forms) (scalars : Slice Sextic) :=
+  submittedForms (α := α) forms = virtualClaims linear ∧
+    tuples.terminal tuples.datum tuples.field tuples.letters rs forms h.coins h.cur scalars = ok true
+
+theorem Played.compared (proof : Played h sources)
+    (small : d < 2^64) (use : UsesLinear linear spec)
+    (last' : LeavesChecked h forms scalars) (data : scalars.val.map decode = List.ofFn vs)
+    (outcome : HayateGkr.Output j n)
+    (layer : transitions.At outcome.tree.point outcome.tree.values h.pt h.cur)
+    (products : ∀ i, BothProducts h.top h.coins (proof.packet.tasks i) i.val (outcome.coins i))
+    (i : Fin (j+1)) :
+    outcome.tree.values i =
+      (outcome.coins i).2 + combine (value (spec i) vs) (outcome.coins i).1 := by
+  obtain ⟨pr,le,ri,idx,ticket,_,_,_,hit,order,powers,denom,_⟩ := products i
+  obtain ⟨req,get,slots⟩ := proof.registered.requests.slots_at small i
+  have form := forms_match small use last'.1 i
+  rw [proof.degree] at powers
+  rw [← order] at get form
+  have checked := tuples.checked_leaf (ch := h.coins.deref) (ys := h.cur.deref)
+    hit get slots form powers data last'.2
+  rw [tuples.named_value (xs := h.cur.deref) (src := outcome.tree.values) layer.2,denom] at checked
+  exact checked
+open HayateTerminalAnswers (Column rows)
+open HayateHistory (Page)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateRustGkr (sourceName)
+
+
+abbrev RawColumns := Slice (Vec Raw)
+
+def submittedColumn (vs : RawColumns) : Column :=
+  ⟨vs.val.map (packedList _root_.id),by rw [List.length_map];exact fits vs⟩
+
+def sourceValues (vs : RawColumns) : V α :=
+  arrayOf (arrayVec residue) vs.val
+
+structure Projection (data : RawColumns) (scalars : Slice Sextic)
+    (vs : Fin d → K) : Prop where
+  rows : List.Forall₂ tuples.IsValue data.val scalars.val
+  values : scalars.val.map decode = List.ofFn vs
+
+variable {data : RawColumns} {pg : Page} {lift : Bool}
+
+theorem project_values {result : Vec Sextic}
+    (width : data.val.length = d)
+    (run : tuples.project_sources tuples.datum tuples.field tuples.letters 8#usize data =
+      ok (.Ok result)) :
+    ∃ vs : Fin d → K, Projection data result.deref vs := by
+  have rows := tuples.projected_rows run
+  obtain ⟨vs,eq⟩ := transitions.vector (l := result.val.map decode) (k := d)
+    (by rw [List.length_map,← rows.length_eq,width])
+  exact ⟨vs,rows,eq⟩
+
+theorem Projection.entries (h : Projection data scalars vs) :
+    (submittedColumn data).val.length = d ∧ ∀ j : Fin d, ∃ row,
+      (submittedColumn data).val[j.val]? = some row ∧ row.val.length = 8 ∧
+      HayateTerminalAnswers.field row = HayateScalarMatrix.vector (vs j) := by
+  have size : scalars.val.length = d := by simpa using congrArg List.length h.values
+  refine ⟨by rw [submittedColumn,List.length_map,h.rows.length_eq,size],?_⟩
+  intro j
+  have le : j.val < scalars.val.length := j.isLt.trans_eq size.symm
+  obtain ⟨row,hit,len,check⟩ := forall_pairs h.rows j.val le
+  have eq := tuples.named_value (xs := scalars) h.values j
+  rw [claims.value,List.getElem?_eq_getElem le,Option.getD_some] at eq
+  refine ⟨packedList _root_.id row,?_,by simp [packedList,len],?_⟩
+  · rw [submittedColumn,List.getElem?_map,hit]
+    rfl
+  rw [← eq]
+  funext i
+  simpa only [HayateTerminalAnswers.field,HayateDeferredLayout.item,packedList,List.map_id]
+    using check i
+
+theorem Projection.sent (h : Projection data scalars vs)
+    (posted : atSlot (finished pg lift) sourceName 0 = some (HayateTerminalAnswers.rows.encode (submittedColumn data))) :
+    HayateProjectedSources.Sent pg lift vs := by
+  refine ⟨submittedColumn data,posted,h.entries.1,?_⟩
+  intro j
+  obtain ⟨row,pick,size,entry⟩ := h.entries.2 j
+  exact ⟨row,pick,size,by rw [entry];exact HayateScalarMatrix.pad _,by rw [entry];exact HayateScalarMatrix.read _⟩
+
+theorem Played.leaves (proof : Played h sources)
+    (small : d < 2^64) (use : UsesLinear linear spec)
+    (last' : LeavesChecked h forms scalars) (words : Projection data scalars vs)
+    (posted : atSlot (finished pg lift) sourceName 0 = some (HayateTerminalAnswers.rows.encode (submittedColumn data)))
+    (outcome : HayateGkr.Output j n)
+    (layer : transitions.At outcome.tree.point outcome.tree.values h.pt h.cur)
+    (products : ∀ i, BothProducts h.top h.coins (proof.packet.tasks i) i.val (outcome.coins i)) :
+    HayateTerminalLeaf.Check spec pg lift outcome :=
+  ⟨vs,words.sent posted,proof.compared small use last' words.values outcome layer products⟩
+def endWire (rest : Codec α) : Codec α := fun tag v msg =>
+  if tag = utf8 sourceName then msg = listValue (listValue rawValue) v
+  else rest tag v msg
+
+theorem column_bytes (data : RawColumns) :
+    listValue (listValue rawValue) (sourceValues (α := α) data) =
+      HayateTerminalAnswers.rows.encode (submittedColumn data) := by
+  refine list_value (α := α) (arrayVec residue) (listValue rawValue)
+    (packedList _root_.id) HayateTerminalAnswers.row data ?_
+  intro v _
+  exact list_value (α := α) residue rawValue _root_.id WhirProofBytes.word v.deref
+    (fun x _ => raw_value x)
+
+theorem printed_sources
+    (post : Post (fx (lookupWire (endWire codec)) id p w) sourceName (sourceValues data) x y) :
+    Posted p w x y (utf8 sourceName) (HayateTerminalAnswers.rows.encode (submittedColumn data)) := by
+  obtain ⟨msg,enc,sent⟩ := posted post
+  unfold lookupWire ordinaryWire whirWire initialWire deferredWire registryWire endWire at enc
+  iterate 14 rw [ite_eq_right (by decide +kernel)] at enc
+  rw [ite_eq_left rfl,column_bytes] at enc
+  exact enc ▸ sent
+
+#print axioms terms_inj
+#print axioms linear_inj
+#print axioms actual_form
+#print axioms uses_main
+#print axioms uses_key
+#print axioms forms_match
+#print axioms Uniform.slots_at
+#print axioms Played.degree
+#print axioms Played.compared
+#print axioms project_values
+#print axioms Projection.entries
+#print axioms Projection.sent
+#print axioms Played.leaves
+#print axioms column_bytes
+#print axioms printed_sources
+end
+end RustMachine

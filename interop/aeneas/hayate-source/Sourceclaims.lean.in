@@ -1,0 +1,161 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open wiring (Goldilocks)
+open wiring.Concrete (io cipher operands raw)
+open HayateFrameCheck (GateIO)
+open HayateStatementWords (value Key sent)
+open HayateRustSchedule (branch)
+open HayateTransform (Pair)
+open HayateLocations (Version)
+open HayateRustRoles (singleGate)
+open HayateCircuit (Claim)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open WhirMultiProof (Raw)
+open RustPack (residue arrayVec)
+variable {k : Entry} {s : Surface} {stmt : Public s} {obj : Proof α s}
+  {key : Key} {handoff : Fin (gateCount s stmt) → Pair}
+  {g : HayateStatementWords.Gate (branch k)} {nG : Nat}
+
+
+variable {ctx : Contexts α} {setup : V α} {pk : Key}
+  {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj}
+  {left right : Claim (gateCount s stmt)}
+open HayateExtractor (recover issue)
+open HayateSecurity (fails)
+open HayateKnowledge (Witness relation)
+
+/-- A public extraction result for exactly the outputs and handoffs
+    in the submitted typed objects. There is no oracle in this predicate. -/
+def SourceCorrect (pk : Key) (s : Surface) (stmt : Public s) (obj : Proof α s) :=
+  ∃ c : Claim (gateCount s stmt), PostedClaim pk s stmt obj c ∧ c = issue c.statement
+
+theorem PostedClaim.success (posted : PostedClaim pk s stmt obj left)
+    (ok : ¬ fails left) : SourceCorrect pk s stmt obj := by
+  exact ⟨left,posted,(HayateExtractor.iff_issued left).mp
+    (by by_contra bad; exact ok (.inr (.inr bad)))⟩
+
+theorem SourceCorrect.valid (h : SourceCorrect pk s stmt obj)
+    (posted : PostedClaim pk s stmt obj left) :
+    left.correct ∧ left.extracted ∧ left.faithful := by
+  obtain ⟨base,linked,issued⟩ := h
+  have same := posted.unique linked
+  subst base
+  have ok := (HayateExtractor.iff_issued left).mpr issued
+  exact ⟨(left.result ok).1,(left.result ok).2,ok⟩
+
+theorem SourceCorrect.uniqueTrace (h : SourceCorrect pk s stmt obj) :
+    ∃ c, PostedClaim pk s stmt obj c ∧
+      ∃ trace : Witness (gateCount s stmt), recover c = some trace ∧ relation c trace ∧
+        ∀ z w, PostedClaim pk s stmt obj z → relation z w → z = c ∧ w = trace := by
+  obtain ⟨c,posted,_⟩ := id h
+  obtain ⟨trace,yes⟩ := (HayateExtractor.success_iff c).mpr (h.valid posted).2.2
+  have ok := (HayateExtractor.sound c trace).mp yes
+  refine ⟨c,posted,trace,yes,ok,?_⟩
+  intro z w read given
+  obtain rfl := posted.unique read
+  exact ⟨rfl,HayateExtractor.unique _ _ _ given ok⟩
+theorem SubmittedClaim.samePublic {other : Fin (gateCount s stmt) → Pair}
+    (a : SubmittedClaim pk s stmt obj handoff left)
+    (b : SubmittedClaim pk s stmt obj other right) :
+    left.statement = right.statement ∧ left.outputs = right.outputs := by
+  cases s
+  · rw [a,b];exact ⟨rfl,rfl⟩
+  · rw [a,b];exact ⟨rfl,rfl⟩
+  · rw [a,b];exact ⟨rfl,rfl⟩
+  obtain ⟨_,_,_,_,_,rfl⟩ := a
+  obtain ⟨_,_,_,_,_,rfl⟩ := b
+  exact ⟨rfl,rfl⟩
+
+theorem SourceCorrect.public (h : SourceCorrect pk s stmt obj)
+    (record : SubmittedClaim pk s stmt obj handoff left) :
+    left.correct ∧ left.extracted := by
+  obtain ⟨_,posted,_⟩ := id h
+  obtain ⟨a,b,_⟩ := h.valid posted
+  obtain ⟨hs,ho⟩ := record.samePublic posted.submitted
+  unfold Claim.correct Claim.extracted
+  rw [hs,ho]
+  exact ⟨a,b⟩
+/-- The wiring conclusion covers the entire gate vector and every
+    declared external output, including repeated output references. -/
+theorem SourceCorrect.wired {q : Public .wired17} {obj : Proof α .wired17}
+    (h : SourceCorrect pk .wired17 q obj) :
+    ∃ count : q.output_gates.val.length = q.outputs.val.length,
+    ∃ len : obj.1.val.length = q.gates.val.length,
+    ∃ valid : (wiring.Concrete.program q count).Valid,
+    ∃ ho : Fin q.gates.val.length → Pair,
+      let prog := wiring.Concrete.program q count
+      let wires := wiring.Concrete.wires q obj.1 len
+      let sub := prog.submit valid pk wires ho
+      prog.check wires = true ∧ sub.matched ∧ sub.wires = sub.statement.dag.evalWire sub.statement.inputs ∧
+        sub.outputs = sub.canonical ∧ sub.batch.faithful := by
+  obtain ⟨c,posted,_⟩ := id h
+  obtain ⟨count,len,valid,yes,matched,eq⟩ := posted.submitted
+  have ok := h.valid posted
+  rw [eq] at ok
+  let sub := (wiring.Concrete.program q count).submit valid pk
+    (wiring.Concrete.wires q obj.1 len) c.handoff
+  have right : ¬ sub.wrong := by
+    intro wrong
+    exact (sub.failure matched wrong).elim (fun a => a ok.1)
+      (fun b => b.elim (fun x => x ok.2.1) (fun x => x ok.2.2))
+  exact ⟨count,len,valid,c.handoff,yes,matched,
+    Classical.byContradiction fun e => right (.inl e),Classical.byContradiction fun e => right (.inr e),ok.2.2⟩
+
+#print axioms PostedClaim.success
+#print axioms SourceCorrect.valid
+#print axioms SourceCorrect.uniqueTrace
+#print axioms SubmittedClaim.samePublic
+#print axioms SourceCorrect.public
+#print axioms SourceCorrect.wired
+end
+end RustMachine

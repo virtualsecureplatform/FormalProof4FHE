@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Re-extract the release verifier's normal control paths and check the Lean projections."""
+import argparse
+import difflib
+import hashlib
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+from hayate_rust.concrete import EXAMPLE, extract
+from hayate_rust.generate import assemble
+from hayate_rust.plans import ROOTS
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS = ROOT / "build/aeneas-release"
+GENERATED = ROOT / "FormalProof4FHE/HasteBoots/HayateRustSource"
+
+# Roots and transparent callees are explicit. All other calls are external
+# to a body. In particular the branch analysis assigns no truth value to
+# a protocol-specific function just because it has a familiar name.
+TRANSPARENT = ("snarks", "sumcheck", "pcs", "helper")
+
+
+# HayateRustRayon formalizes the indexed usize bridge, try_for_each,
+# and TryReduce's shared cancellation flag for this dependency pair.
+RAYON = {
+    "rayon": ("1.12.0", "fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d"),
+    "rayon-core": ("1.13.0", "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"),
+}
+
+
+def check_rayon(rust):
+    import tomllib
+
+    lock = tomllib.loads((rust / "Cargo.lock").read_text())
+    for name, (version, digest) in RAYON.items():
+        packages = [p for p in lock["package"] if p["name"] == name]
+        if len(packages) != 1 or packages[0]["version"] != version or packages[0].get("checksum") != digest:
+            raise RuntimeError(f"review the indexed iterator proof for changed {name}")
+
+
+def check_tools():
+    for name, expected in runpy.run_path(str(ROOT / "scripts/extract-hasteboots-sampler"))["TOOLS"].items():
+        if hashlib.sha256((TOOLS / name).read_bytes()).hexdigest() != expected:
+            raise RuntimeError("unexpected extraction tool " + name)
+
+
+def build(rust, folder, target):
+    flags = ["--ullbc", "--monomorphize", "--sysroot", "default"]
+    # Cargo also builds the vfhe library for this example. Only the example
+    # contains these roots. extract() requires all four in the final crate.
+    for key in ROOTS:
+        flags.extend(["--start-from-if-exists", "crate::" + key])
+        flags.extend(["--start-from-if-exists", "crate::prepared_" + key])
+    for package in TRANSPARENT:
+        flags.extend(["--include", package])
+    out = folder / "release.ullbc"
+    log = folder / "release.log"
+    command = [TOOLS / "charon", "cargo", *flags, "--dest-file", out, "--",
+               "--release", "--locked", "--offline", "-p", "vfhe", "--example", EXAMPLE]
+    with log.open("w") as stream:
+        subprocess.run(command, cwd=rust, check=True, stdout=stream, stderr=subprocess.STDOUT,
+                       env={**os.environ, "CARGO_TARGET_DIR": str(target), "RUST_MIN_STACK": "67108864"})
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rust-root", type=Path, default=ROOT.parent / "HasteBoots")
+    parser.add_argument("--target-dir", type=Path, default=ROOT / "build/hayate-source-target")
+    parser.add_argument("--write", action="store_true",
+                        help="replace generated modules for review after an intentional Rust change")
+    args = parser.parse_args()
+    check_tools()
+    folder = Path(tempfile.mkdtemp(prefix="hayate-source-", dir=ROOT / "build"))
+    print(f"Extraction logs in {folder}", flush=True)
+    rust = args.rust_root.resolve()
+    check_rayon(rust)
+    modules = extract(build(rust, folder, args.target_dir.resolve()), rust)
+    outputs = {}
+    for name, source in assemble(modules).items():
+        path = GENERATED / (name + ".lean")
+        (folder / path.name).write_text(source)
+        outputs[path] = source
+    if args.write:
+        GENERATED.mkdir(exist_ok=True)
+        for path, source in outputs.items():
+            path.write_text(source)
+    else:
+        for path, source in outputs.items():
+            actual = path.read_text()
+            if actual != source:
+                diff = difflib.unified_diff(actual.splitlines(), source.splitlines(),
+                                            fromfile=str(path), tofile=str(folder / path.name))
+                print("\n".join(line[:180] for _, line in zip(range(15), diff)))
+                raise RuntimeError(f"stale verifier extraction {path.name}")
+    targets = ["FormalProof4FHE.HasteBoots.HayateRustSource." + p.stem for p in outputs]
+    targets.extend(["FormalProof4FHE.HasteBoots.HayateRustAccepted",
+                    "FormalProof4FHE.HasteBoots.HayateRustRounds",
+                    "FormalProof4FHE.HasteBoots.HayateRustLayout",
+                    "FormalProof4FHE.HasteBoots.HayateRustOrdinary",
+                    "FormalProof4FHE.HasteBoots.HayateRustIdentity",
+                    "FormalProof4FHE.HasteBoots.HayateRustFold",
+                    "FormalProof4FHE.HasteBoots.HayateRustScope",
+                    "FormalProof4FHE.HasteBoots.HayateRustSegments",
+                    "FormalProof4FHE.HasteBoots.HayateRustOffsets",
+                    "FormalProof4FHE.HasteBoots.HayateRustSchedule",
+                    "FormalProof4FHE.HasteBoots.HayateRustGkr",
+                    "FormalProof4FHE.HasteBoots.HayateRustVirtual",
+                    "FormalProof4FHE.HasteBoots.HayateRustVerifiers",
+                    "FormalProof4FHE.HasteBoots.HayateRustLaunch",
+                    "FormalProof4FHE.HasteBoots.HayateRustRoleOpening",
+                    "FormalProof4FHE.HasteBoots.HayateRustFilter",
+                    "FormalProof4FHE.HasteBoots.HayateRustPrime",
+                    "FormalProof4FHE.HasteBoots.HayateRustSeries",
+                    "FormalProof4FHE.HasteBoots.HayateRustProductCalls",
+                    "FormalProof4FHE.HasteBoots.HayateRustArchive",
+                    "FormalProof4FHE.HasteBoots.HayateRustScript",
+                    "FormalProof4FHE.HasteBoots.HayateRustAssembly",
+                    "FormalProof4FHE.HasteBoots.HayateRustCertificate",
+                    "FormalProof4FHE.HasteBoots.HayateRustLanes",
+                    "FormalProof4FHE.HasteBoots.HayateRustFactor",
+                    "FormalProof4FHE.HasteBoots.HayateRustFactorTables",
+                    "FormalProof4FHE.HasteBoots.HayateRustSwitching",
+                    "FormalProof4FHE.HasteBoots.HayateRustParts",
+                    "FormalProof4FHE.HasteBoots.HayateRustCyclic",
+                    "FormalProof4FHE.HasteBoots.HayateRustMonomial",
+                    "FormalProof4FHE.HasteBoots.HayateRustDigit",
+                    "FormalProof4FHE.HasteBoots.HayateRustGreater",
+                    "FormalProof4FHE.HasteBoots.HayateRustPrefix",
+                    "FormalProof4FHE.HasteBoots.HayateRustGateFold",
+                    "FormalProof4FHE.HasteBoots.HayateRustReader",
+                    "FormalProof4FHE.HasteBoots.HayateRustContext",
+                    "FormalProof4FHE.HasteBoots.HayateRustDecoders",
+                    "FormalProof4FHE.HasteBoots.HayateRustPairing",
+                    "FormalProof4FHE.HasteBoots.HayateRustInspection",
+                    "FormalProof4FHE.HasteBoots.HayateRustWrites",
+                    "FormalProof4FHE.HasteBoots.HayateRustInterval",
+                    "FormalProof4FHE.HasteBoots.HayateRustOrderRead",
+                    "FormalProof4FHE.HasteBoots.HayateRustOuter",
+                    "FormalProof4FHE.HasteBoots.HayateRustInstanceRead",
+                    "FormalProof4FHE.HasteBoots.HayateRustStation",
+                    "FormalProof4FHE.HasteBoots.HayateRustMaterials",
+                    "FormalProof4FHE.HasteBoots.HayateRustBootstrap",
+                    "FormalProof4FHE.HasteBoots.HayateRustParameters",
+                    "FormalProof4FHE.HasteBoots.HayateRustEnvelope",
+                    "FormalProof4FHE.HasteBoots.HayateRustBreach",
+                    "FormalProof4FHE.HasteBoots.HayateRustSoundness",
+                    "FormalProof4FHE.HasteBoots.HayateRustPublicRun",
+                    "FormalProof4FHE.HasteBoots.HayateRustMir",
+                    "FormalProof4FHE.HasteBoots.HayateRustSimulation",
+                    "FormalProof4FHE.HasteBoots.HayateRustOperands",
+                    "FormalProof4FHE.HasteBoots.HayateRustInterpreter",
+                    "FormalProof4FHE.HasteBoots.HayateRustDataFlow",
+                    "FormalProof4FHE.HasteBoots.HayateRustAvailable",
+                    "FormalProof4FHE.HasteBoots.HayateRustEvaluation",
+                    "FormalProof4FHE.HasteBoots.HayateRustLocals",
+                    "FormalProof4FHE.HasteBoots.HayateRustLocalSteps",
+                    "FormalProof4FHE.HasteBoots.HayateRustControl",
+                    "FormalProof4FHE.HasteBoots.HayateRustRepresentation",
+                    "FormalProof4FHE.HasteBoots.HayateRustRayon",
+                    "FormalProof4FHE.HasteBoots.HayateRustInvocation",
+                    "FormalProof4FHE.HasteBoots.HayateRustPrepared",
+                    "FormalProof4FHE.HasteBoots.HayateRustIncreasing",
+                    "FormalProof4FHE.HasteBoots.HayateRustStop",
+                    "FormalProof4FHE.HasteBoots.HayateRustUnion",
+                    "FormalProof4FHE.HasteBoots.HayateRustSelector",
+                    "FormalProof4FHE.HasteBoots.HayateRustPanel",
+                    "FormalProof4FHE.HasteBoots.HayateRustPrices",
+                    "FormalProof4FHE.HasteBoots.HayateRustScreen",
+                    "FormalProof4FHE.HasteBoots.HayateRustAdaptive",
+                    "FormalProof4FHE.HasteBoots.HayateRustJudge",
+                    "FormalProof4FHE.HasteBoots.HayateRustRecognized",
+                    "FormalProof4FHE.HasteBoots.HayateRustMenu",
+                    "FormalProof4FHE.HasteBoots.HayateRustFixedCalls",
+                    "FormalProof4FHE.HasteBoots.HayateRustChoice",
+                    "FormalProof4FHE.HasteBoots.HayateRustAlarm",
+                    "FormalProof4FHE.HasteBoots.HayateRustRoutes",
+                    "FormalProof4FHE.HasteBoots.HayateRustAdaptiveStop",
+                    "FormalProof4FHE.HasteBoots.HayateRustHeaderTag",
+                    "FormalProof4FHE.HasteBoots.HayateRustCausal",
+                    "FormalProof4FHE.HasteBoots.HayateRustAssignments",
+                    "FormalProof4FHE.HasteBoots.HayateRustProvenance",
+                    "FormalProof4FHE.HasteBoots.HayateRustBranches",
+                    "FormalProof4FHE.HasteBoots.HayateRustRegisterReads",
+                    "FormalProof4FHE.HasteBoots.HayateRustRegisterBlocks",
+                    "FormalProof4FHE.HasteBoots.HayateRustStores",
+                    "FormalProof4FHE.HasteBoots.HayateRustDefined",
+                    "FormalProof4FHE.HasteBoots.HayateRustInitialization",
+                    "FormalProof4FHE.HasteBoots.HayateRustSafeReads",
+                    "FormalProof4FHE.HasteBoots.HayateRustActiveRegisters",
+                    "FormalProof4FHE.HasteBoots.HayateRustSnapshots",
+                    "FormalProof4FHE.HasteBoots.HayateRustCells",
+                    "FormalProof4FHE.HasteBoots.HayateRustFrozen",
+                    "FormalProof4FHE.HasteBoots.HayateRustValueReads",
+                    "FormalProof4FHE.HasteBoots.HayateRustValueBlocks",
+                    "FormalProof4FHE.HasteBoots.HayateRustStack",
+                    "FormalProof4FHE.HasteBoots.HayateRustReturnPlace",
+                    "FormalProof4FHE.HasteBoots.HayateRustSwitches",
+                    "FormalProof4FHE.HasteBoots.HayateRustControlValues",
+                    "FormalProof4FHE.HasteBoots.HayateRustJumps",
+                    "FormalProof4FHE.HasteBoots.HayateRustRegisterPath",
+                    "FormalProof4FHE.HasteBoots.HayateRustRuntime",
+                    "FormalProof4FHE.HasteBoots.HayateRustRegisterView",
+                    "FormalProof4FHE.HasteBoots.HayateRustProjectTags",
+                    "FormalProof4FHE.HasteBoots.HayateRustOutcomes",
+                    "FormalProof4FHE.HasteBoots.HayateRustInstructions",
+                    "FormalProof4FHE.HasteBoots.HayateRustMachinePath",
+                    "FormalProof4FHE.HasteBoots.HayateRustExecution",
+                    "FormalProof4FHE.HasteBoots.HayateRustComparators",
+                    "FormalProof4FHE.HasteBoots.HayateRustModelChange",
+                    "FormalProof4FHE.HasteBoots.HayateRustBoolean",
+                    "FormalProof4FHE.HasteBoots.HayateRustReported",
+                    "FormalProof4FHE.HasteBoots.HayateRustImports",
+                    "FormalProof4FHE.HasteBoots.HayateRustSeparation",
+                    "FormalProof4FHE.HasteBoots.HayateRustAtFrame",
+                    "FormalProof4FHE.HasteBoots.HayateRustSource.Receivers",
+                    "FormalProof4FHE.HasteBoots.HayateRustPaths",
+                    "FormalProof4FHE.HasteBoots.HayateRustFrameResults",
+                    "FormalProof4FHE.HasteBoots.HayateRustMarshal",
+                    "FormalProof4FHE.HasteBoots.HayateRustSupply",
+                    "FormalProof4FHE.HasteBoots.HayateRustLeave",
+                    "FormalProof4FHE.HasteBoots.HayateRustOperate",
+                    "FormalProof4FHE.HasteBoots.HayateRustEntrypoint",
+                    "FormalProof4FHE.HasteBoots.HayateRustAddresses",
+                    "FormalProof4FHE.HasteBoots.HayateRustOffers",
+                    "FormalProof4FHE.HasteBoots.HayateRustCallLists",
+                    "FormalProof4FHE.HasteBoots.HayateRustStepChoices",
+                    "FormalProof4FHE.HasteBoots.HayateRustBlockChoices",
+                    "FormalProof4FHE.HasteBoots.HayateRustRebuild",
+                    "FormalProof4FHE.HasteBoots.HayateRustClassical",
+                    "FormalProof4FHE.HasteBoots.HayateRustLoans",
+                    "FormalProof4FHE.HasteBoots.HayateRustSource.Transcripts",
+                    "FormalProof4FHE.HasteBoots.HayateRustSuccessors",
+                    "FormalProof4FHE.HasteBoots.HayateRustOrigin",
+                    "FormalProof4FHE.HasteBoots.HayateRustCreated",
+                    "FormalProof4FHE.HasteBoots.HayateRustVersion",
+                    "FormalProof4FHE.HasteBoots.HayateRustTransport",
+                    "FormalProof4FHE.HasteBoots.HayateRustIsolation",
+                    "FormalProof4FHE.HasteBoots.HayateRustReturnValues",
+                    "FormalProof4FHE.HasteBoots.HayateRustPrivacy",
+                    "FormalProof4FHE.HasteBoots.HayateRustForks",
+                    "FormalProof4FHE.HasteBoots.HayateRustForkWalk",
+                    "FormalProof4FHE.HasteBoots.HayateRustHashReceivers",
+                    "FormalProof4FHE.HasteBoots.HayateRustReservedLabels",
+                    "FormalProof4FHE.HasteBoots.HayateRustHashOrder",
+                    "FormalProof4FHE.HasteBoots.HayateRustHeaderSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustDrawSites",
+                    "FormalProof4FHE.HasteBoots.HayateRustWidths",
+                    "FormalProof4FHE.HasteBoots.HayateRustDominance",
+                    "FormalProof4FHE.HasteBoots.HayateRustUnmarked",
+                    "FormalProof4FHE.HasteBoots.HayateRustLoopOrder"])
+    subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
+
+
+if __name__ == "__main__":
+    main()

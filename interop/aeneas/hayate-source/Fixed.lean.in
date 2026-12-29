@@ -1,0 +1,122 @@
+namespace fixed
+open NativeRootMessage (Digest)
+open Aeneas.Std (Array)
+open InputIndexedOracle (Input)
+open Aeneas.Std.core.result.Result (Ok Err)
+open stream (data)
+open alloc.vec (Vec)
+noncomputable section
+
+structure Codec {T : Type} (enc : T → Input) (s : Serialize T) : Prop where
+  stack : ∀ t a n v, s.encode_into_slice t a = ok (Ok n,v) →
+    v.val.length = a.val.length ∧ (data v).take n.val = enc t
+  allocated : ∀ t v, s.encode_to_vec t = ok v → data (Vec.deref v) = enc t
+theorem prefix_bytes {n k : Usize} {a : Array U8 n} {v b : Slice U8}
+    (len : v.val.length = (Array.to_slice a).val.length)
+    (h : core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice U8)) (Array.from_slice a v) ⟨k⟩ = ok b) :
+    data b = (data v).take k.val := by
+  have sz : v.val.length = n.val := len.trans a.property
+  change core.slice.index.SliceIndexRangeToUsizeSlice.index ⟨k⟩
+    (Array.to_slice (Array.from_slice a v)) = ok b at h
+  have restore : Array.to_slice (Array.from_slice a v) = v :=
+    Subtype.ext (Array.from_slice_val a v sz)
+  rw [restore,core.slice.index.SliceIndexRangeToUsizeSlice.index] at h
+  split at h
+  · cases h
+    simp [data,List.slice,List.map_take]
+  · cases h
+def shakeString : Str := ⟨[115#u8,104#u8,97#u8,107#u8,101#u8,50#u8,53#u8,54#u8,45#u8,53#u8,49#u8,50#u8,45#u8,118#u8,49#u8], by rcases Usize.bounds_eq with h | h <;> rw [h] <;> (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide⟩
+
+theorem suite_is_shake {T : Type} (s : Serialize T) (v : Descriptor T)
+    (suite : data v.merkle_suite = data shakeString) :
+    Descriptor.hash_suite s v = ok HashSuite.Shake256 := by
+  have eq : Str.Insts.CoreCmpPartialEqStr.eq v.merkle_suite shakeString =
+      ok true := by
+    change ok (decide (data v.merkle_suite = data shakeString)) = _
+    rw [decide_eq_true suite]
+  erw [Descriptor.hash_suite,eq]
+  rfl
+def channel {D : Type} (read : Input → Result D) : Hash Input D where
+  new := ok []
+  update_hash_value s bytes := ok (s ++ data bytes)
+  output_reset s := do return (← read s,[])
+theorem channel_source {T D : Type} {enc : T → Input} {s : Serialize T} {x : T} {read : Input → Result D}
+    (rules : Codec enc s) {d : D}
+    (pass : hash_value_fixed (channel read) s x = ok d) : read (enc x) = ok d := by
+  simp only [hash_value_fixed,channel,lift,bind_tc_ok] at pass
+  obtain ⟨⟨out,v⟩,call,pass⟩ := advance pass
+  cases out with
+  | Ok used =>
+    dsimp only at pass
+    obtain ⟨b,hb,pass⟩ := advance pass
+    obtain ⟨len,bytes⟩ := rules.stack _ _ _ _ call
+    have eq := (prefix_bytes (a := Array.repeat 2048#usize 0#u8) (k := used) len hb).trans bytes
+    simp only [List.nil_append,eq] at pass
+    obtain ⟨z,hz,pass⟩ := advance pass
+    obtain ⟨d,hd,hz⟩ := advance hz
+    cases hz
+    cases pass
+    exact hd
+  | Err err =>
+    dsimp only at pass
+    obtain ⟨v,hv,pass⟩ := advance pass
+    simp only [List.nil_append,rules.allocated _ _ hv] at pass
+    obtain ⟨z,hz,pass⟩ := advance pass
+    obtain ⟨d,hd,hz⟩ := advance hz
+    cases hz
+    cases pass
+    exact hd
+theorem channel_matrix_source {T D : Type} {enc : T → Input} {s : Serialize T} {x : T} {read : Input → Result D}
+    (rules : Codec enc s) {d : D}
+    (pass : matrix_digest (channel read) s x = ok d) : read (enc x) = ok d := by
+  simp only [matrix_digest,channel,bind_tc_ok] at pass
+  obtain ⟨v,hv,pass⟩ := advance pass
+  simp only [List.nil_append,rules.allocated _ _ hv] at pass
+  obtain ⟨z,hz,pass⟩ := advance pass
+  obtain ⟨d,hd,hz⟩ := advance hz
+  cases hz
+  cases pass
+  exact hd
+theorem channel_descriptor_source {T D : Type} {enc : T → Input} {s : Serialize T}
+    {v : Descriptor T} {read : Input → Result D} {d : D}
+    (suite : data v.merkle_suite = data shakeString)
+    (rules : Codec enc s)
+    (pass : Descriptor.id s (channel read) v = ok (some d)) :
+    read (enc v.value) = ok d := by
+  rw [Descriptor.id] at pass
+  simp only [suite_is_shake s v suite,channel,bind_tc_ok] at pass
+  obtain ⟨xs,hv,pass⟩ := advance pass
+  simp only [List.nil_append,rules.allocated _ _ hv] at pass
+  obtain ⟨z,hz,pass⟩ := advance pass
+  obtain ⟨d,hd,hz⟩ := advance hz
+  cases hz
+  cases pass
+  exact hd
+abbrev crypto (read : nodes.Read) := channel read
+theorem source {T : Type} {enc : T → Input} {s : Serialize T} {x : T} {read : nodes.Read}
+    (rules : Codec enc s) {d : Digest}
+    (pass : hash_value_fixed (crypto read) s x = ok d) : read (enc x) = ok d :=
+  channel_source rules pass
+theorem matrix_source {T : Type} {enc : T → Input} {s : Serialize T} {x : T} {read : nodes.Read}
+    (rules : Codec enc s) {d : Digest}
+    (pass : matrix_digest (crypto read) s x = ok d) : read (enc x) = ok d :=
+  channel_matrix_source rules pass
+theorem descriptor_source {T : Type} {enc : T → Input} {s : Serialize T}
+    {v : Descriptor T} {read : nodes.Read} {d : Digest}
+    (suite : data v.merkle_suite = data shakeString)
+    (rules : Codec enc s)
+    (pass : Descriptor.id s (crypto read) v = ok (some d)) :
+    read (enc v.value) = ok d :=
+  channel_descriptor_source suite rules pass
+
+end
+end fixed
+#print axioms fixed.channel_source
+#print axioms fixed.channel_matrix_source
+#print axioms fixed.channel_descriptor_source
+#print axioms fixed.suite_is_shake
+#print axioms fixed.descriptor_source
+#print axioms fixed.matrix_source
+#print axioms fixed.source
+#print axioms fixed.prefix_bytes

@@ -1,0 +1,129 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace DrawKeys
+open WhirRankedQueries (Entry)
+open ranking (query_keys query_keys_loop)
+open Aeneas.Std.core.slice.iter (Iter)
+open Aeneas.Std.core.iter.adapters.enumerate (Enumerate)
+
+variable {K G W : Type} {q : Slice Usize} {i : Usize}
+    {f : core.ops.function.Fn G (Usize × Usize) K} {g : G}
+    {acc keys : Vec K} {project : K → W} {encode : WhirRankedQueries.Entry → W}
+
+def cursor (q : Slice Usize) (i : Usize) : Enumerate (Iter Usize) := ⟨⟨q,i.val⟩,i⟩
+
+abbrev advanceIndex := core.iter.adapters.enumerate.IteratorEnumerate.next
+  (core.iter.traits.iterator.IteratorSliceIter Usize)
+
+theorem enumerated (hi : i.val < q.val.length) :
+    ∃ j : Usize, j.val = i.val + 1 ∧
+      advanceIndex (cursor q i) = ok (some (i,q.val[i.val]),cursor q j) := by
+  have room := q.property
+  obtain ⟨j,e,inc⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 1#usize) (by change i.val + 1 ≤ _;omega))
+  have step : j.val = i.val + 1 := inc
+  refine ⟨j,step,?_⟩
+  simp only [cursor,advanceIndex,core.iter.adapters.enumerate.IteratorEnumerate.next,
+    next hi,bind_tc_ok,e,step]
+
+theorem exhausted (hi : q.val.length ≤ i.val) :
+    advanceIndex (cursor q i) = ok (none,cursor q i) := by
+  simp only [cursor,advanceIndex,core.iter.adapters.enumerate.IteratorEnumerate.next,
+    stop hi,bind_tc_ok]
+
+def Encodes (f : core.ops.function.Fn G (Usize × Usize) K) (g : G) (p : K → W)
+    (e : WhirRankedQueries.Entry → W) :=
+  ∀ (x i : Usize) (y : K), f.call g (x,i) = ok y → p y = e (x.val,i.val)
+theorem copied (what : Encodes f g project encode)
+    (run : query_keys_loop f (cursor q i) g acc = ok keys) :
+    keys.val.map project =
+      acc.val.map project ++ (((words q).drop i.val).zipIdx i.val).map encode := by
+  induction n : q.val.length - i.val using Nat.strong_induction_on generalizing i acc with
+  | ind n ih =>
+    rw [query_keys_loop,loop.eq_1] at run
+    dsimp only at run
+    by_cases hi : i.val < q.val.length
+    · obtain ⟨j,inc,eq⟩ := enumerated hi
+      unfold advanceIndex at eq
+      cases e : query_keys_loop.body f g (cursor q i) acc with
+      | fail | div => rw [e] at run;cases run
+      | ok res =>
+        rw [e] at run
+        simp only [query_keys_loop.body,eq,bind_tc_ok] at e
+        obtain ⟨k,ek,e⟩ := advance e
+        obtain ⟨u,eu,e⟩ := advance e
+        cases e
+        have after := ih _ (by omega) (acc := u) (i := j) run rfl
+        rw [after,pushed eu,List.map_append,List.map_singleton,what _ _ _ ek,
+          List.append_assoc,inc,words,← List.map_drop,← List.map_drop,
+          List.drop_eq_getElem_cons hi,List.map_cons,List.zipIdx_cons,List.map_cons]
+        rfl
+    · have done := exhausted (q := q) (i := i) (Nat.le_of_not_lt hi)
+      unfold advanceIndex at done
+      have last : query_keys_loop.body f g (cursor q i) acc = ok (ControlFlow.done acc) := by
+        simp only [query_keys_loop.body,done,bind_tc_ok]
+      rw [last] at run
+      cases run
+      simp [words,Nat.le_of_not_lt hi]
+theorem sequence (what : Encodes f g project encode)
+    (run : query_keys f q g = ok keys) :
+    keys.val.map project = (words q).zipIdx.map encode := by
+  change query_keys_loop f (cursor q 0#usize) g (Vec.new K) = ok keys at run
+  exact copied what run
+end DrawKeys
+
+#print axioms DrawKeys.enumerated
+#print axioms DrawKeys.exhausted
+#print axioms DrawKeys.copied
+#print axioms DrawKeys.sequence
+end
+end RustMachine

@@ -1,0 +1,368 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustBatchPath (Path Draw Header Statement Point Factors Terminal Equal Passed
+  bits pairs rowName)
+open HayateRustFold (gammaIndex rhoIndex coeffIndex)
+open HayateRustOpening (compare challenge endpoint statement)
+open HayateRustDispatch (foldId)
+open HayateRustOrdinary (leaf)
+open RustRounds (scalar)
+open RustFold (dimension result proofPairs)
+open HayateLeaves (decode)
+open HayateRustChain (decompose)
+variable {f : C α} {x₁ x₂ x₃ x₄ x₅ x₆ : RustMachine.State S}
+
+theorem weight_call (run : Run library model (fx codec id p w)
+    (.body stageWeights.id) c x y) :
+    RustPack.Factors c ∧ Quiet p w x y := by
+  constructor
+  · cases run with
+    | frame _ _ _ region => exact region.2.2.2.2.2.2.weights rfl
+  obtain ⟨_,_,h,follows⟩ := decompose run
+  have path := follows stageWeights.plan h.order
+  obtain ⟨v,z,more,⟨t,_,_,endCall⟩,done⟩ := path.until
+  have same : Quiet p w x v := by
+    apply more.maintain (inv := Quiet p w x) ⟨.refl,rfl,rfl⟩
+    rintro l hl lft rgt prior ⟨d,_,_,call⟩
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hl
+    have body : Leaf codec id p w cubeMethod d lft rgt := by
+      rcases hl with rfl|rfl <;> exact (leaf call).1
+    exact prior.trans (quiet body fun _ h => And.right
+      (show CubeImpl d ∧ _ from h))
+  rw [← done.done]
+  exact same.trans (returned ⟨_,leaf endCall⟩)
+
+theorem point_call (run : Run library (source cfg bundle w globals) (fx codec id p w)
+    (.body variablePoint.id) c x y) :
+    RustFold.CallPoint w c ∧ Attached point c x y ∧ Only x y ∧ Steps p w x y := by
+  refine ⟨?_,?_,?_,progress run⟩
+  · have call := run.returns.primitive_call
+    exact call.2.2.2.2.1 rfl
+  · cases run with | frame _ _ _ region => exact region.1
+  · exact run.closed (fx := fx codec id p w) HayateRustScope.closed Only.refl Only.trans
+      (fun scope _ leaf => restricted leaf.1 scope) (by decide +kernel)
+
+def SizesChecked (b : Bool) (f : C α) :=
+  b = true → ∃ c, RustPack.Dimensions c ∧ c.arg 0 = HayateRustBatchPath.rows true f ∧
+    c.arg 1 = f.arg 5
+
+theorem header_check (h : HayateRustBatchPath.Header (fx codec id p w) b f x y) :
+    Quiet p w x y ∧ Value.word (pairs b f).len = HayateRustBatchPath.degree b f ∧
+    (HayateRustBatchPath.rows b f).len = (f.arg (HayateRustFold.tablesIndex b)).len ∧
+    SizesChecked b f := by
+  obtain ⟨v,u,c,d,xv,vu,sizes,size,num⟩ := h
+  have both := (quiet xv.1 (fun ts e => And.right (And.right
+    (show _ ∧ _ ∧ ts = [] from e)))).trans
+    (quiet vu.1 fun ts e => And.right (And.right (show _ ∧ _ ∧ ts = [] from e)))
+  cases b
+  · have eq : u = y := sizes
+    exact ⟨eq ▸ both,size,num,by simp [SizesChecked]⟩
+  obtain ⟨c,lf,rows,ls⟩ := sizes
+  have check : ∀ ts, TranscriptCall codec id HayateRustBatchPath.sizesMethod c ts →
+      RustPack.Dimensions c ∧ ts = [] := fun _ h => h
+  obtain ⟨_,ts,_,e⟩ := lf.1
+  exact ⟨both.trans (quiet lf.1 fun _ h => (check _ h).2),size,num,fun _ =>
+    ⟨c,(check ts e).1,rows,ls⟩⟩
+
+theorem draw_check (h : Draw (fx codec id p w) b r x y) :
+    ∃ q, SexticRead p w x y (utf8 (rowName b)) (r 3) q := by
+  obtain ⟨c,lf,lab,eq⟩ := h
+  rw [eq]
+  rw [label_octets] at lab
+  exact directRead lf.1 lab
+
+theorem equal_check (h : Equal (source cfg bundle w globals) (fx codec id p w) r x y) :
+    Quiet p w x y ∧ ∃ c, RustFold.Equal c ∧ c.arg 0 = r 7 ∧ c.arg 1 = (r 5).get 1 := by
+  obtain ⟨c,run,left,right⟩ := h
+  refine ⟨quiet (leaf run).1 (fun ts e => And.right
+    (And.right (show _ ∧ _ ∧ ts = [] from e))),c,?_,left,right⟩
+  exact run.returns.primitive_call.2.2.2.2.2.1 rfl
+def ClaimBuilt (b : Bool) (f : C α) (r : Local (Item α)) (reg : support.Registry)
+    (ls : support.Layouts) (cs : support.Values) (width : Usize)
+    (γ ρ init : Sextic) (terms : support.Terms) :=
+  f.arg 4 = RustPack.stageList reg ∧ (b = true → f.arg 5 = RustPack.layouts ls) ∧
+  f.arg (if b then 6 else 5) = RustPack.tableValues cs ∧
+  (f.arg 0).get 1 = RustPack.sizes width ∧
+  f.arg (gammaIndex b) = scalar γ ∧ r 3 = scalar ρ ∧
+  r 4 = .fields [RustPack.sparse terms,scalar init] ∧
+  support.sparse_support support.gold support.field reg
+    (if b then ls else support.noLayout) cs width γ ρ b = ok (terms,init)
+
+theorem statement_check (h : Statement (fx codec id p w) b f r x y) :
+    Quiet p w x y ∧ ∃ reg ls cs width γ ρ init terms, ClaimBuilt b f r reg ls cs width γ ρ init terms := by
+  obtain ⟨c,lf,out,registry,ls,cells,width,gamma,rho⟩ := h
+  have body : ∀ ts, TranscriptCall codec id (statement b) c ts →
+      RustPack.Statement b c ∧ ts = [] := by
+    cases b <;> exact fun _ h => h
+  obtain ⟨_,ts,_,e⟩ := lf.1
+  obtain ⟨reg,layouts,cs,w,γ,ρ,init,terms,tableMaps,lay,csEq,wEq,gEq,rEq,ans,pass⟩ := (body ts e).1
+  refine ⟨quiet lf.1 (fun _ h => (body _ h).2),reg,layouts,cs,w,γ,ρ,init,terms,
+    registry.symm.trans tableMaps,fun yes => (ls yes).symm.trans (lay yes),
+    cells.symm.trans csEq,width.symm.trans wEq,gamma.symm.trans gEq,
+    rho.symm.trans rEq,out.trans ans,?_⟩
+  cases b <;> exact pass
+
+def Sides (b : Bool) (f : C α) (r : Local (Item α))
+    (terms : support.Terms) (weights : Slice Sextic) (u : Slice (Vec Sextic))
+    (v : Slice Sextic) (fin : Sextic) :=
+  (r 4).get 0 = RustPack.sparse terms ∧ r 6 = scalars weights.val ∧
+  HayateRustBatchPath.rows b f = (if b then rows u else scalars v.val) ∧
+  r 7 = scalar fin ∧ support.sparse_terminal support.scalar terms.deref weights b u v = ok fin
+
+theorem terminal_check (h : Terminal (fx codec id p w) b f r x y) :
+    Quiet p w x y ∧ ∃ terms weights us vs fin, Sides b f r terms weights us vs fin := by
+  obtain ⟨c,lf,out,left,right,flag,vals,_⟩ := h
+  have body : ∀ ts, TranscriptCall codec id HayateRustBatchPath.terminalMethod c ts →
+      RustPack.Terminal c ∧ ts = [] := fun _ h => h
+  obtain ⟨_,ts,_,e⟩ := lf.1
+  obtain ⟨terms,ws,kind,us,vs,z,s,t,bl,a,d,ans,pass⟩ := (body ts e).1
+  cases Value.flag.inj (bl.symm.trans flag)
+  refine ⟨quiet lf.1 (fun _ h => (body _ h).2),terms,ws,us,vs,z,
+    left.symm.trans s,right.symm.trans t,?_,out.trans ans,pass⟩
+  cases b
+  · exact vals.symm.trans d
+  · exact vals.symm.trans a
+structure FactorRun (b : Bool) (f : C α) (r : Local (Item α)) where
+  cfg : support.Parameters
+  task : support.Choice
+  reg : support.Registry
+  all : support.Queries
+  coin : Sextic
+  xs : Slice Sextic
+  k : Usize
+  d : Usize
+  ws : Vec Sextic
+  args : RustPack.Parameters (f.arg 0) cfg
+  registry : f.arg 4 = RustPack.stageList reg
+  queries : f.arg (HayateRustBatchPath.canon b) = RustPack.questions all
+  gamma : f.arg (gammaIndex b) = scalar coin
+  point : (r 5).get 0 = scalars xs.val
+  low : bits b f = RustPack.sizes k
+  size : HayateRustBatchPath.degree b f = RustPack.sizes d
+  weights : r 6 = scalars ws.val
+  execution : support.sparse_weights support.gold support.field support.service
+    cfg task reg all coin xs k d = ok (.Ok ws)
+
+theorem factor_check (h : Factors model (fx codec id p w) b f r x y) :
+    Quiet p w x y ∧ Nonempty (FactorRun b f r) := by
+  obtain ⟨c,run,out,arg,reg,qs,coin,pt,low,degree⟩ := h
+  obtain ⟨⟨cfg,task,st,q,γ,xs,k,d,ws,par,s,q',g,r',kl,dl,ans,exec⟩,idle⟩ := weight_call run
+  rw [arg] at par
+  exact ⟨idle,⟨⟨cfg,task,st,q,γ,xs,k,d,ws,par,reg.symm.trans s,qs.symm.trans q',
+    coin.symm.trans g,pt.symm.trans r',low.symm.trans kl,degree.symm.trans dl,
+    out.trans ans,exec⟩⟩⟩
+
+structure VerifiedPoint (b : Bool) (f : C α) (r : Local (Item α)) (p : S → Op S)
+    (w : World) (x y : State S) where
+  start : Sextic
+  total : Sextic
+  last : Sextic
+  pt : List Sextic
+  ps : List sparse.Pair
+  polys : Fin (dimension b) → HayateRustBatch.Pair
+  readers : List Reader
+  initial : (r 4).get 1 = scalar start
+  supplied : pairs b f = proofPairs ps
+  result : r 5 = RustFold.result pt last
+  compared : r 7 = scalar total
+  passed : decode total = decode last
+  verified : sparse.Verified w x.trail y.trail start last ps pt polys readers
+  linear : Only x y
+  progress : Steps p w x y
+
+theorem point_check
+    (count : (pairs b f).len = dimension b)
+    (h : Point (source cfg bundle w globals) (fx codec id p w) b f r x y)
+    (test : ∃ c, RustFold.Equal c ∧ c.arg 0 = r 7 ∧ c.arg 1 = (r 5).get 1) :
+    Nonempty (VerifiedPoint b f r p w x y) := by
+  obtain ⟨c,run,out,start,submitted⟩ := h
+  obtain ⟨step,attach,linear,progress⟩ := point_call run
+  obtain ⟨t,eq,left,right⟩ := test
+  rw [out] at right
+  obtain ⟨u,z,ps,σ,fin,t',pt,v,xs,fromProof,s,tr,begin',stop,answer,check,same⟩ :=
+    RustFold.reduced step eq start submitted right count
+  obtain ⟨l,r'⟩ := attach.2 rfl
+  have lhs := Item.trail.inj (Value.atom.inj (l.symm.trans begin'))
+  have rhs := Item.trail.inj (r'.symm.trans stop)
+  subst u z
+  exact ⟨⟨σ,t',fin,pt,ps,v,xs,s,fromProof,out.trans answer,left.symm.trans tr,same,
+    check,linear,progress⟩⟩
+open HayateRustOpening (claimsField)
+open HayateRustRounds (publicParams)
+open HayateGoldSix (K)
+open HayateReadRows (Plan)
+open HayateDeferredBytes (Evaluations)
+open HayateDeferredStages (Valid stages)
+open RustPack (stageList tableValues questions)
+variable {app : Slice U8} {init : S} {proof trusted : V α}
+
+structure Computation (b : Bool) (f : C α) (r : Local (Item α))
+    (p : S → Op S) (w : World) (tape : List Input) (x z : State S) where
+  atRow : State S
+  afterRow : State S
+  atPoint : State S
+  afterPoint : State S
+  phase : NativeFieldVector.State
+  weights : FactorRun b f r
+  ls : support.Layouts
+  cells : support.Values
+  width : Usize
+  rho : Sextic
+  terms : support.Terms
+  lifted : Slice (Vec Sextic)
+  flat : Slice Sextic
+  point : VerifiedPoint b f r p w atPoint afterPoint
+  heights : SizesChecked b f
+  prelude : Quiet p w x atRow
+  read : SexticRead p w atRow afterRow (utf8 (rowName b)) (r 3) phase
+  claimed : ClaimBuilt b f r weights.reg ls cells width weights.coin rho point.start terms
+  enter : Quiet p w afterRow atPoint
+  leave : Quiet p w afterPoint z
+  terminal : Sides b f r terms weights.ws.deref lifted flat point.total
+  ordered : OnTape tape atPoint.trail point.readers
+
+variable {tape : List Input}
+
+def Computation.data (h : Computation b f r p w tape x z) : support.Data :=
+  ⟨h.weights.reg,h.weights.all,h.ls,h.cells⟩
+
+theorem Computation.progress (h : Computation b f r p w tape x z) : Steps p w x z :=
+  h.prelude.progress.trans (h.read.progress.trans
+    (h.enter.progress.trans (h.point.progress.trans h.leave.progress)))
+
+theorem Computation.same_point (h : Computation b f r p w tape x z) :
+    h.weights.xs.val = h.point.pt := by
+  have eq := h.weights.point.symm
+  rw [h.point.result] at eq
+  exact RustPack.array_injective RustPack.scalar_inj eq
+
+theorem Computation.row (h : Computation b f r p w tape x z) :
+    h.rho = HayateRustChannel.reply h.phase.values :=
+  RustPack.scalar_inj (h.claimed.2.2.2.2.2.1.symm.trans h.read.answer)
+
+theorem Computation.accounts (h : Computation b f r p w tape x z) :
+    z.inputs = x.inputs ++ [sexticInput h.atRow (utf8 (rowName b)),HayateFlow.receipt h.phase] ++
+      h.point.readers.flatMap reads := by
+  obtain ⟨rs,log,ins,_⟩ := h.point.linear
+  have eq := List.append_cancel_left (log.symm.trans h.point.verified.log)
+  rw [h.leave.reads,ins,eq,h.enter.reads,h.read.inputs,h.prelude.reads]
+theorem computation
+    (start : Start w app id init first) (before : Steps p w first x)
+    (after : Steps p w y last)
+    (size : HayateRustBatchPath.degree b f = .word (dimension b))
+    (arg : f.arg (endpoint b) = proof.get 0)
+    (path : Path (source cfg bundle w globals) (fx codec id p w) b f r x z y a) :
+    Nonempty (Computation b f r p w last.inputs x z) ∧ PointBound w last.inputs b a proof ∧
+      Passed b f a r ∧ Run library (source cfg bundle w globals) (fx codec id p w)
+        (.body (whir b)) a z y := by
+  obtain ⟨v₁,v₂,v₃,v₄,v₅,v₆,header,draw,st,pt,weight,fin,cmp,passed,run⟩ := path
+  obtain ⟨pre,length,_,sizes⟩ := header_check header
+  obtain ⟨phase,read⟩ := draw_check draw
+  obtain ⟨enter,reg,ls,cs,width,γ,ρ,val,terms,claim⟩ := statement_check st
+  obtain ⟨check,⟨ws⟩⟩ := factor_check weight
+  obtain ⟨eval,terms',weights',us,vs,total,termsPass⟩ := terminal_check fin
+  obtain ⟨end',tc⟩ := equal_check cmp
+  have leave := check.trans (eval.trans end')
+  obtain ⟨point⟩ := point_check (Value.word.inj (length.trans size)) pt tc
+  have log := consecutive start
+    (before.trans (pre.progress.trans (read.progress.trans enter.progress)))
+    (leave.progress.trans ((progress run).trans after)) point.linear rfl rfl
+    point.verified.log point.verified.batch HayateRustSegments.sparse
+  refine ⟨?_,?_,passed,run⟩
+  · have term := claim.2.2.2.2.2.2.1
+    have er : reg = ws.reg := RustPack.stageList_inj (claim.1.symm.trans ws.registry)
+    have eg : γ = ws.coin := RustPack.scalar_inj (claim.2.2.2.2.1.symm.trans ws.gamma)
+    have ev : val = point.start := RustPack.scalar_inj
+      ((congrArg (fun v => Value.get v 1) term).symm.trans point.initial)
+    have et : terms' = terms := RustPack.sparse_inj
+      (termsPass.1.symm.trans (congrArg (fun v => Value.get v 0) term))
+    have ew : weights' = ws.ws.deref :=
+      Subtype.ext (RustPack.array_injective RustPack.scalar_inj
+        (termsPass.2.1.symm.trans ws.weights))
+    have ey : total = point.total :=
+      RustPack.scalar_inj (termsPass.2.2.2.1.symm.trans point.compared)
+    rw [er,eg,ev] at claim
+    rw [et,ew,ey] at termsPass
+    exact ⟨⟨v₁,v₂,v₃,v₄,phase,ws,ls,cs,width,ρ,terms,us,vs,point,sizes,pre,read,claim,
+      enter,leave,termsPass,log⟩⟩
+  · obtain ⟨coin,_,_,out⟩ := draw
+    obtain ⟨s,_,sout,_,_,_,_,_,rho⟩ := st
+    obtain ⟨c,_,result,_,_⟩ := pt
+    obtain ⟨test,_,testArg,_⟩ := cmp
+    have env : a.arg (cubeSlot b) = .fields [(r 5).get 0,f.arg 1] := passed.closure
+    dsimp only [PointBound]
+    rw [env]
+    refine ⟨passed.parameters.symm,point.pt,?_,coin,s,c,test,v₃.trail,v₄.trail,point.ps,
+      point.start,point.last,point.total,point.polys,point.readers,?_,rho.trans out,
+      ?_,result.symm.trans point.result,testArg.trans point.compared,?_,point.verified,
+      point.passed,log⟩
+    · rw [point.result]; rfl
+    · rw [← arg]; exact point.supplied
+    · rw [← sout]; exact point.initial
+    · rw [result]; rfl
+
+#print axioms weight_call
+#print axioms point_call
+#print axioms header_check
+#print axioms draw_check
+#print axioms equal_check
+#print axioms statement_check
+#print axioms terminal_check
+#print axioms factor_check
+#print axioms point_check
+#print axioms Computation.progress
+#print axioms Computation.same_point
+#print axioms Computation.row
+#print axioms Computation.accounts
+#print axioms computation
+end
+end RustMachine

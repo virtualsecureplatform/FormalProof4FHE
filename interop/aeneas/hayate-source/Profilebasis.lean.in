@@ -1,0 +1,210 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Rates
+open _root_.inventory
+open transforms (quotient remainder next_step)
+open HayateProfileBytes (products)
+open HayateParameterBytes (geometry)
+open HayateRustParameters (matrixParams scheduleValue liftValue)
+open HayateRustCalls (Value)
+open HayateRustLayout (Profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirParameters (WhirSchedule)
+set_option maxRecDepth 30000
+set_option maxHeartbeats 2800000
+
+abbrev Matrix := inventory.Parameters inventory.Goldilocks Unit
+abbrev InputBundle := inventory.ProfileParameters Matrix
+abbrev Spec := inventory.whir.Parameters inventory.Goldilocks Unit
+
+variable {i j k n : Usize} {a b : U64} {r : Rate} {p₀ : Spec}
+    {words₀ : Slice U128} {xs : Slice U64}
+def coefficient (n : ℕ) : ℕ :=
+  let d := n / 36 + n / 6 % 6
+  if d % 6 ≠ n % 6 then 0 else if d < 6 then 1 else 7
+
+theorem coefficients : HayateProfileBytes.products = (List.range 216).map coefficient := by
+  decide +kernel
+
+theorem coefficient_at (h : basis_entry i = ok a) : a.val = coefficient i.val := by
+  unfold basis_entry at h
+  obtain ⟨u,eu,h⟩ := advance h
+  obtain ⟨v,ev,h⟩ := advance h
+  obtain ⟨t,et,h⟩ := advance h
+  obtain ⟨d,ed,h⟩ := advance h
+  obtain ⟨q,eq,h⟩ := advance h
+  obtain ⟨z,ez,h⟩ := advance h
+  have deg := added ed
+  have ev' := quotient (by decide) ev
+  have et' := remainder (by decide) et
+  have eu' := quotient (by decide) eu
+  have eq' := remainder (by decide) eq
+  have ez' := remainder (by decide) ez
+  change v.val = i.val / 6 at ev'
+  change t.val = v.val % 6 at et'
+  change u.val = i.val / 36 at eu'
+  change q.val = d.val % 6 at eq'
+  change z.val = i.val % 6 at ez'
+  simp only [coefficient,← eu',← ev',← et',← deg,← eq',← ez']
+  split at h
+  next different =>
+    have ne : q.val ≠ z.val := fun e => (bne_iff_ne.mp different) (UScalar.eq_of_val_eq e)
+    rw [ite_eq_left ne]
+    cases h
+    rfl
+  next same =>
+    have eq : q = z := UScalar.eq_of_val_eq (by simpa using same)
+    rw [eq,ite_eq_right (not_not.mpr rfl)]
+    split at h
+    next small =>
+      rw [ite_eq_left (show d.val < 6 from small)]
+      cases h
+      rfl
+    next large =>
+      rw [ite_eq_right (show ¬ d.val < 6 from large)]
+      cases h
+      rfl
+theorem canonical {g : inventory.Goldilocks}
+    (ok₀ : inventory.Goldilocks.is_canonical g = ok true)
+    (ok₁ : inventory.Goldilocks.value g = ok a) : g = a := by
+  have small : (g : U64) < inventory.P := of_decide_eq_true (Result.ok.inj ok₀)
+  rw [inventory.Goldilocks.value,to_canonical_u64,ite_eq_right (not_le.mpr small)] at ok₁
+  exact Result.ok.inj ok₁
+
+theorem basis_map {T : Type} {ys : List T} {f : T → Nat}
+    (len : ys.length = 216)
+    (each : ∀ i < 216, ∃ y, ys[i]? = some y ∧ f y = coefficient i) :
+    ys.map f = HayateProfileBytes.products := by
+  rw [coefficients]
+  apply List.ext_getElem
+  · simp [len]
+  intro j hj hk
+  have hi : j < 216 := by simpa [len] using hj
+  obtain ⟨v,hv,eq⟩ := each j hi
+  rw [List.getElem?_eq_getElem (by omega)] at hv
+  rw [List.getElem_map,List.getElem_map,List.getElem_range,Option.some.inj hv,eq]
+theorem narrow_table (ok₀ : schedule.products xs = ok true) :
+    xs.val.map UScalar.val = HayateProfileBytes.products := by
+  unfold schedule.products at ok₀
+  simp only at ok₀
+  split at ok₀
+  · cases ok₀
+  next len =>
+    have size : xs.val.length = 216 := by simpa using len
+    obtain ⟨n,run,eq⟩ := advance ok₀
+    have stop : n.val = 216 := congrArg UScalar.val (of_decide_eq_true (Result.ok.inj eq) : n = 216#usize)
+    apply basis_map size
+    refine fun j hj => HayateExtract.checked (P := fun k =>
+      ∃ x, xs.val[k]? = some x ∧ x.val = coefficient k)
+      (step := schedule.products_loop.body xs) ?_ run j (by simp) (by omega)
+    intro i z step
+    unfold schedule.products_loop.body at step
+    split at step
+    next =>
+      obtain ⟨g,atg,step⟩ := advance step
+      obtain ⟨b,can,step⟩ := advance step
+      split at step
+      next yes =>
+        obtain ⟨v,hv,step⟩ := advance step
+        obtain ⟨w,hw,step⟩ := advance step
+        split at step
+        · exact .inl (Result.ok.inj step).symm
+        next same =>
+          obtain ⟨k,hk,step⟩ := advance step
+          have eq := canonical (can.trans (congrArg Result.ok yes)) hv
+          refine .inr ⟨k,(Result.ok.inj step).symm,increment hk,g,indexed atg,?_⟩
+          rw [eq,← coefficient_at hw]
+          simpa using same
+      · exact .inl (Result.ok.inj step).symm
+    · exact .inl (Result.ok.inj step).symm
+theorem profile_table (ok₀ : inventory.products words₀ = ok true) :
+    words₀.val.map UScalar.val = HayateProfileBytes.products := by
+  unfold inventory.products at ok₀
+  simp only at ok₀
+  split at ok₀
+  · cases ok₀
+  next len =>
+    have size : words₀.val.length = 216 := by simpa using len
+    obtain ⟨n,run,eq⟩ := advance ok₀
+    have stop : n.val = 216 := congrArg UScalar.val (of_decide_eq_true (Result.ok.inj eq) : n = 216#usize)
+    apply basis_map size
+    refine fun j hj => HayateExtract.checked (P := fun k =>
+      ∃ x, words₀.val[k]? = some x ∧ x.val = coefficient k)
+      (step := products_loop.body words₀) ?_ run j (by simp) (by omega)
+    intro i z step
+    unfold products_loop.body at step
+    split at step
+    next =>
+      obtain ⟨u,atU,step⟩ := advance step
+      obtain ⟨x,hx,step⟩ := advance step
+      obtain ⟨v,hv,step⟩ := advance step
+      cases hv
+      split at step
+      · exact .inl (Result.ok.inj step).symm
+      next same =>
+        obtain ⟨k,hk,step⟩ := advance step
+        refine .inr ⟨k,(Result.ok.inj step).symm,increment hk,u,indexed atU,?_⟩
+        have eq : u.val = (UScalar.cast .U128 x).val := by simpa using same
+        rw [eq,UScalar.cast_val_eq,Nat.mod_eq_of_lt,coefficient_at hx]
+        have lt : x.val < 2^64 := x.hmax
+        exact lt.trans (by decide)
+    · exact .inl (Result.ok.inj step).symm
+end Rates
+
+#print axioms Rates.coefficients
+#print axioms Rates.coefficient_at
+#print axioms Rates.canonical
+#print axioms Rates.basis_map
+#print axioms Rates.narrow_table
+#print axioms Rates.profile_table
+end
+end RustMachine

@@ -1,0 +1,133 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Sequential
+open Interaction (Answer Action Log change)
+open HayateRustCausal (Causal Admits current Language program)
+open Running (evaluate Advances)
+open Release (Driver)
+variable {T A B G H : Type}
+
+variable {u v z : Point T} {q : Action} {reply : Answer}
+    {r₁ : A} {g₁ : G} {r₂ : B} {g₂ : H}
+variable {setup : SetupFields} {key : T} {qs : Log}
+
+open HayateRustAtFrame (Facts Rule ReturnsWith)
+open HayateRustFrameResults (Post ensures refineWith)
+open HayateRustSuccessors (descend)
+open Borrowed (Buffers EffectsUsing)
+open SourceHashes (contexts)
+variable {code : Program T A G} {ls : Lines α (Point T)}
+    {cmp : HayateRustComparators.Operations (Item α)}
+    {g : HayateRustInstructions.OperandRule (Item α)}
+/-- The foreign boundary uses individual returned operations.
+No scheduler or finality judgment occurs in the frame. -/
+def localEffects (w : World) (id : Block) : Rule (Item α) (Point T) :=
+  fun i c x y es =>
+    EffectsUsing (contexts w) (Reads w) w id i es ∧
+    Buffers i c es ∧ SourceHashes.Body w i c x y es
+
+def nested (w : World) (id : Block) : Rule (Item α) (Point T) :=
+  fun i c x y es =>
+    localEffects w id i c x y es ∧ Across x es y ∧
+      ∀ e ∈ es, Reads w e.data.start e.data.stop
+
+def visited (w : World) : Post (Item α) (Point T) := fun _ _ => Reads w
+
+theorem visit (facts : Facts model (ensures (visited w)) i c u v ls)
+    (run : localEffects w id i c u v ls) :
+    nested w id i c u v ls ∧ Reads w u v := by
+  have all : ∀ e ∈ ls, Reads w e.data.start e.data.stop := by
+    intro e he
+    cases hit : ((library i).sites e.letter).target with
+    | foreign n => exact (run.1.external e he n hit).1
+    | body j =>
+      have child := facts.calls e he
+      rw [hit] at child
+      exact child
+  exact ⟨⟨run,facts.thread,all⟩,facts.thread.fold (fun _ => .nil) Reads.join all⟩
+
+theorem earlier (thread : Across u ls v) (all : ∀ e ∈ ls, Reads w e.data.start e.data.stop)
+    (last : Before v z) : ∀ e ∈ ls, Before e.data.stop z := by
+  induction thread with
+  | nil => intro e he; cases he
+  | @cons s t r es l flag a rest ih =>
+    have more : ∀ e ∈ es, Reads w e.data.start e.data.stop :=
+      fun e he => all e (List.mem_cons_of_mem _ he)
+    intro e he
+    rcases List.mem_cons.mp he with rfl|he
+    · exact Before.trans (rest.fold (R := Reads w) (fun _ => .nil) Reads.join more).extendsLog last
+    exact ih more last e he
+theorem compile_frames (reflect : HayateRustComparators.Reflects cmp)
+    (run : ReturnsWith g cmp model (localEffects w id) i c u v)
+    (done : Completion code setup v.loc) :
+    ReturnsWith g cmp model (Running.rule (compile code) setup w id) i c u v := by
+  have packed := refineWith (target := nested w id) (post := visited w) reflect
+    (fun facts => visit facts) run
+  apply descend (pre := fun _ _ _ t => Before t v) _ packed.1 (Before.refl v)
+  intro j a x y es frame finished
+  obtain ⟨⟨effects,buffers,body⟩,thread,all⟩ := frame
+  have tails := earlier thread all finished
+  refine ⟨⟨⟨effects.localState,?_⟩,buffers,body⟩,?_⟩
+  · intro e he n hit
+    obtain ⟨steps,more⟩ := effects.external e he n hit
+    exact ⟨steps.advances (tails e he) done,more⟩
+  intro e he
+  cases ((library j).sites e.letter).target with
+  | foreign n => trivial
+  | body k => exact tails e he
+end Sequential
+
+#print axioms Sequential.visit
+#print axioms Sequential.earlier
+#print axioms Sequential.compile_frames
+end
+end RustMachine

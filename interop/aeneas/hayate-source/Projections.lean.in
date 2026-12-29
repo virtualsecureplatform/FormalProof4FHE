@@ -1,0 +1,211 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVirtual (Batch Tests gates proof exponent cut slots verify splitPoint batchTail)
+open HayateRustGkr (pull)
+open HayateRustOrdinary (leaf)
+open HayateLeaves (decode)
+open HayateGoldSix (K)
+open RustPack (arrayVec sizes sizes_inj scalar_inj vec_injective)
+open tuples (GateData)
+
+variable {ctx : Contexts α} {t : List (HayateRustFlow.Event (C α))}
+  {sc gs pt : Vec Sextic} {q : Pull} {k d e : Nat} {data : GateData}
+  {rows : RawColumns} {l : List K}
+
+def batchLayout (b : Bool) (e : Nat) := HayateLookupPoint.layout b e
+
+theorem separated_point (method : Coordinates c) (xs : c.arg 0 = arrayVec RustRounds.scalar pt)
+    (split : c.arg 1 = .word (batchLayout b e).split) (bits : c.arg 2 = .word e)
+    (result : v = c.out) :
+    ∃ sc gs : Vec Sextic, v = .fields [arrayVec RustRounds.scalar sc,arrayVec RustRounds.scalar gs] ∧
+    sc.val.map decode = (batchLayout b e).point (pt.val.map decode) ∧
+    gs.val.map decode = (batchLayout b e).index (pt.val.map decode) := by
+  obtain ⟨point,m,u,sc,gs,arg,a1,a2,output,run⟩ := method
+  obtain rfl := vec_injective scalar_inj (arg.symm.trans xs)
+  have split' := Value.word.inj (a1.symm.trans split)
+  have bits' := Value.word.inj (a2.symm.trans bits)
+  refine ⟨sc,gs,result.trans output,?_⟩
+  have same : (⟨m.val,u.val⟩ : HayateStack.Layout) = batchLayout b e := by
+    rw [split',bits'];cases b <;> rfl
+  rw [← same]
+  exact tuples.separated run
+
+theorem gate_scalar (method : MatrixComputed c)
+    (width : c.arg 1 = .word 8) (xs : c.arg 2 = arrayVec RustRounds.scalar sc)
+    (bound : 4 ≤ sc.val.length) (result : v = c.out) :
+    ∃ q, v = questionWire q ∧ dense.Correct q (sc.val.map decode) := by
+  obtain ⟨n,m,xs',q,_,hw,hs,hq,run⟩ := method
+  obtain rfl := vec_injective scalar_inj (hs.symm.trans xs)
+  have we : m = 8#usize := sizes_inj (α := α) (hw.symm.trans width)
+  subst m
+  exact ⟨q,result.trans hq,dense.source bound run⟩
+
+def Combined (k d : Nat) (data : GateData) (rows : RawColumns) (l : List K) :=
+  data.val.length = k ∧ ∀ j < d,
+    tuples.ReadAt data j k ∧ ∃ row, rows.val[j]? = some row ∧ tuples.Complete row ∧
+      tuples.readValue row = HayateGateProjection.weighted l
+        (fun g : Fin k => tuples.gateValue data j g.val)
+
+theorem gate_sum (method : Aggregated c) (query : c.arg 0 = questionWire q)
+    (plain : q.post_matrix = none)
+    (width : c.arg 1 = .word 8) (number : c.arg 2 = .word d)
+    (xp : c.arg 3 = arrayVec RustRounds.scalar gs)
+    (perGate : c.arg 4 = v) (count : v.len = k) (fit : k ≤ 2^gs.val.length)
+    (values : c.arg 5 = sourceValues rows)
+    (tested : c.out.tag = 1) :
+    ∃ data, v = gateValues data ∧ Combined k d data rows (gs.val.map decode) := by
+  obtain ⟨ex,m,s,point,data,claimed,b,w',s',p',a',r',result,pass⟩ :=
+    method (by rw [query,questionWire,plain];rfl)
+  have we : m = 8#usize := sizes_inj (α := α) (w'.symm.trans width)
+  subst m
+  obtain rfl := vec_injective scalar_inj (p'.symm.trans xp)
+  obtain rfl := sourceValues_inj (r'.symm.trans values)
+  have len := gateValues_length (α := α) data
+  rw [← a',perGate,count] at len
+  have valid : b = true := by
+    rw [result] at tested
+    cases b
+    · contradiction
+    · rfl
+  subst b
+  have sz : s.val = d := Value.word.inj (s'.symm.trans number)
+  have entries := tuples.check_slots (Q := ⟨none,()⟩) (data := data) (gs := point)
+    rfl (len ▸ fit) pass
+  refine ⟨data,perGate.symm.trans a',len.symm,?_⟩
+  intro j hj
+  obtain ⟨read,row,atRow,pad,weight⟩ := entries j (by omega)
+  exact ⟨len.symm ▸ read,row,atRow,pad,weight.trans (tuples.weighted_total point data len.symm j)⟩
+def evalLabel (b : Bool) := utf8 (HayateRustVirtual.values b)
+
+structure CheckedGates (p : S → Op S) (w : World) (x y : State S) (b : Bool)
+    (k d e : Nat) (a : C α) (pt : Vec Sextic) (rows : RawColumns) where
+  q : Pull
+  data : GateData
+  query : dense.Correct q ((batchLayout b e).point (pt.val.map decode))
+  supplied : (proof b a).get 2 = gateValues data
+  returned : a.out = arrayVec matrixWire q.query
+  projection : Combined k d data rows ((batchLayout b e).index (pt.val.map decode))
+  stop : State S
+  sent : State S
+  words : Input
+  work : Quiet p w x stop
+  publication : Posted p w stop sent (evalLabel b) words
+  endStep : Quiet p w sent y
+
+theorem CheckedGates.billed (c : CheckedGates p w x y b k d e a pt rows) :
+    Billed p w x y [] := c.work.bill.join (c.publication.bill.join c.endStep.bill)
+
+theorem gate_lengths
+    (size : pt.val.length = HayateLookupPoint.depth b e + 1)
+    (split : sc.val.map decode = (batchLayout b e).point (pt.val.map decode))
+    (bits : gs.val.map decode = (batchLayout b e).index (pt.val.map decode)) :
+    4 ≤ sc.val.length ∧ gs.val.length = e := by
+  have a := congrArg List.length split
+  have c := congrArg List.length bits
+  cases b <;> simp only [batchLayout,HayateLookupPoint.layout,HayateLookupPoint.depth,
+    HayateStack.switching,HayateStack.roundOuter,HayateStack.Layout.point,HayateStack.Layout.index,
+    List.length_append,List.length_map,List.length_take,List.length_drop,
+    Bool.false_eq_true,↓reduceIte] at a c size <;> omega
+
+theorem project_batch
+    (h : Chain (Batch model (gateFx ctx codec id p w) b a r t) batchTail x y)
+    (tests : Tests b a r) (depth : pt.val.length = HayateLookupPoint.depth b e + 1)
+    (number : HayateRustVirtual.slots b r = d) (count : (gates b a).num = k) (fit : k ≤ 2^e)
+    (width : (a.arg 2).get 1 = .word 8) (cutAt : cut b a = (batchLayout b e).split)
+    (exp : exponent b a = e)
+    (point : r 2 = arrayVec RustRounds.scalar pt)
+    (values : ((proof b a).get 1).get 3 = sourceValues rows) :
+    Nonempty (CheckedGates p w x y b k d e a pt rows) := by
+  obtain ⟨u,split,next⟩ := h.next
+  obtain ⟨v,mat,next⟩ := next.next
+  obtain ⟨z,weight,next⟩ := next.next
+  obtain ⟨v',published,next⟩ := next.next
+  obtain ⟨_,exit,done⟩ := next.next
+  obtain ⟨c,h0,h1,h2,res,sp⟩ := Batch.separate split
+  rw [cutAt] at h1
+  rw [exp] at h2
+  obtain ⟨sc,gs,sp',scalar,idx⟩ :=
+    separated_point (b := b) ((gate_entry sp).coords rfl) (h0.trans point) h1 h2 res
+  obtain ⟨le,len⟩ := gate_lengths depth scalar idx
+  obtain ⟨c',_,bits,pre,result,denseRun⟩ := Batch.query mat
+  rw [width] at bits
+  rw [sp'] at pre
+  obtain ⟨q,pull,correct⟩ := gate_scalar (sc := sc)
+    ((leaf denseRun).1.2.dense rfl) bits pre le result
+  obtain ⟨c'',qp,w8,num,g,posted',vs,res',call⟩ := Batch.verified weight
+  rw [width] at w8
+  rw [number] at num
+  rw [sp'] at g
+  obtain ⟨data,provided,matched⟩ := gate_sum (gs := gs) ((gate_entry call).check rfl)
+    (qp.trans pull) correct.1 w8 num g posted' (tests.evals.trans count) (len.symm ▸ fit)
+    (vs.trans values) (by rw [← res'];exact tests.verified)
+  obtain ⟨c3,tag,msg,_,post⟩ := Batch.published published
+  obtain ⟨words,_,sent⟩ := posted (v := (proof b a).get 2) (name := HayateRustVirtual.values b)
+    (codec := codec) (id := id) (p := p) (w := w) (x := z) (y := v')
+    ⟨c3,tag,msg,leaf (underlying (without_gates post))⟩
+  obtain ⟨c4,ret,last⟩ := Batch.returned exit
+  rw [pull] at ret
+  rw [← done.done]
+  rw [scalar] at correct
+  rw [idx] at matched
+  exact ⟨⟨q,data,correct,provided,ret,matched,z,v',words,
+    (gate_quiet sp (by decide +kernel)).trans ((gate_quiet denseRun (by decide +kernel)).trans
+      (gate_quiet call (by decide +kernel))),sent,gate_quiet last (by decide +kernel)⟩⟩
+
+#print axioms separated_point
+#print axioms gate_scalar
+#print axioms gate_sum
+#print axioms CheckedGates.billed
+#print axioms gate_lengths
+#print axioms project_batch
+end
+end RustMachine

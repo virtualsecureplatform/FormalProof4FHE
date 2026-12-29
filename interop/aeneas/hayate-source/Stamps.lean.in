@@ -1,0 +1,450 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+
+open HayateRustFrames (outer)
+open HayatePackedMessages (Offset)
+open HayateRustPrime (firstTag roundTag)
+open HayateReadProducts (afterMain)
+open HayateHistory (Page)
+open HayateRustFilter (packedLabels)
+variable {src : Sources (slotCount b) I} {e : Nat}
+    {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w b k a x y}
+
+open HayateRustMessages (printed select)
+open HayateRustSeries (shift_add shift_zero)
+open HayatePayload (parent)
+variable {sv mv rv fv : V α} {num : ℕ} {ds : List Input}
+
+theorem Gap.names (h : Gap p w x y)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    effective y.inputs = effective x.inputs := by
+  obtain ⟨ls,eq,rel⟩ := h.paid.measure start before
+  cases rel
+  exact eq.trans (List.append_nil _)
+
+theorem Gap.stamp (h : Gap p w x y)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    positionOf y = positionOf x := h.keeps start before
+
+theorem position_top (top : x.live.view.parent = none) :
+    positionOf x = offset x.live.view.current := by
+  simp [positionOf,outer,top]
+
+theorem blank (tag : String) (n : ℕ) :
+    printed tag (List.replicate n none) = [] := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.replicate_succ]
+    exact ih
+
+theorem CoordinateReads.stamp (h : CoordinateReads p w x y name n ps'₀ ds)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = positionOf x ∧ Read cache ds (fun _ _ => True) := by
+  have recd := h.sent.record start seg.prior seg.free (seg.later.prefix_log seg.log) seg.before
+  constructor
+  · rw [position_top seg.before,position_top seg.after]
+    unfold offset
+    rw [recd.changes firstTag (.inl rfl),recd.changes roundTag (.inr rfl),
+      blank,blank,List.append_nil,List.append_nil]
+  intro i a eq
+  obtain ⟨z,read,active,_⟩ := recd.read eq
+  exact ⟨z,read,active,trivial⟩
+
+theorem PointRead.observed (h : PointRead p w x y name n v)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = positionOf x ∧ effective y.inputs = effective x.inputs ++ h.inputs ∧
+    Read cache h.inputs (fun _ _ => True) ∧ List.Forall₂ (encodes w) h.query.val h.inputs := by
+  have mid := h.sent.sent.bill.progress
+  have part := seg.segment start h.prior.paid.progress mid h.post.paid.progress
+  have endp := part.prior.trans mid
+  obtain ⟨loc,read⟩ := h.sent.stamp start part
+  refine ⟨?_,?_,read,h.sent.returns start part.prior part.later seg.safe⟩
+  · rw [h.post.stamp start endp,loc,h.prior.stamp start seg.prior]
+  rw [h.post.names start endp,h.sent.sent.names start part.prior,h.prior.names start seg.prior]
+
+theorem ZeroAt.observed (h : ZeroAt p w x y n d proof sub)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift n 1 ∧
+    Read cache h.inputs (Present (positionOf x) (h.packet.proof d h.limit)) := by
+  rw [position_top seg.before,position_top seg.after]
+  exact h.read start seg.prior seg.free (seg.later.prefix_log seg.log) seg.before
+
+theorem ProductSeries.position
+    (h : ProductSeries p w x y n sh product weights count i num queries)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift n num := by
+  rw [position_top seg.before,position_top seg.after]
+  exact (h.stamp start seg.prior seg.free (seg.later.prefix_log seg.log) seg.before).1
+
+theorem UnitAt.observed (h : UnitAt p w x y n v)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift n 1 ∧
+    effective y.inputs = effective x.inputs ++ h.test.step.inputs ∧
+    Read cache h.test.step.inputs (Present (positionOf x) (h.test.step.packet.proof 1 h.test.step.limit)) := by
+  have mid := h.test.step.progress.bill.progress
+  have part := seg.segment start h.before.paid.progress mid h.after.paid.progress
+  obtain ⟨loc,seen⟩ := h.test.step.observed start part
+  rw [h.after.stamp start (part.prior.trans mid),loc,← h.before.stamp start seg.prior,
+    h.after.names start (part.prior.trans mid),h.test.step.progress.names start part.prior,
+    h.before.names start seg.prior]
+  exact ⟨rfl,rfl,seen⟩
+
+theorem DirectProduct.position (h : DirectProduct p w x y n d sv mv rv)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift n 1 := by
+  have mid := h.test.step.progress.bill.progress
+  have part := seg.segment start h.pre.paid.progress mid h.post.paid.progress
+  rw [h.post.stamp start (part.prior.trans mid),(h.test.step.observed start part).1,
+    h.pre.stamp start seg.prior]
+
+theorem ProductsDone.position (h : ProductsDone p w b k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift (relationN b) (if gates b k a = 1 then 1 else 6) := by
+  rcases h with ⟨rfl,⟨h⟩⟩ | ⟨_,⟨run⟩⟩
+  · have eq : gates b .direct16 a = 1 := by cases b <;> rfl
+    rw [eq,ite_eq_left rfl]
+    exact h.position start seg
+  rcases run.split with ⟨eq,q,_,⟨s⟩⟩ | ⟨big,⟨_,t⟩,⟨s⟩⟩
+  · rw [ite_eq_left eq,s.position start (seg.segment start q.progress s.reported.bill.progress .refl),
+      q.gap.stamp start seg.prior]
+  have l := seg.segment start .refl t.sent.bill.progress s.reported.bill.progress
+  have h := (t.seen start l.prior l.free (l.later.prefix_log l.log) l.before).1
+  rw [ite_eq_right (by omega),s.position start (seg.segment start t.sent.bill.progress
+    s.reported.bill.progress .refl),position_top l.after,h,position_top l.before]
+
+theorem Accumulation.position (h : Accumulation model extra p w x y v)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = positionOf x := by
+  have mid := h.point.bill.progress
+  rw [h.post.stamp start (seg.prior.trans mid)]
+  exact (h.point.observed start (seg.segment start .refl mid h.post.paid.progress)).1
+
+theorem Rotated.position (h : Rotated model extra p w k a r i x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift 17 1 := by
+  obtain ⟨_,acc,mono,_⟩ := h
+  have l := acc.bill.progress
+  have t := mono.bill.progress
+  rw [(mono.observed start (seg.segment start l t .refl)).1,
+    acc.position start (seg.segment start .refl l t)]
+
+namespace Gates
+
+variable {R : ℕ → State S → State S → Prop} {cost : List Draw}
+
+def Situated (R : ℕ → State S → State S → Prop) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (j : ℕ) (o : Offset) (ls : List Input) :=
+  ∃ u v, R j u v ∧ ParentSegment p w first last cache u v ∧ positionOf u = o ∧
+    effective v.inputs = effective u.inputs ++ ls
+
+theorem collect_from (path : Gates R i n x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (bill : ∀ {j : ℕ} {u v}, j < n → R j u v → Billed p w u v cost)
+    (stamp : ∀ {j : ℕ} {u v}, j < n → R j u v → ParentSegment p w first last cache u v →
+      positionOf v = (positionOf u).shift d num)
+    (k : ℕ) (count : n = i + k) :
+    positionOf y = (positionOf x).shift d (k*num) ∧
+    ∃ f : Fin k → List Input, effective y.inputs = effective x.inputs ++ flatten f ∧
+      (∀ j, (f j).length = cost.length) ∧
+      ∀ j : Fin k, Situated R p w first last cache (i+j.val)
+        ((positionOf x).shift d (j.val*num)) (f j) := by
+  induction path generalizing k with
+  | nil =>
+    have eq : k = 0 := by omega
+    subst k
+    exact ⟨by rw [Nat.zero_mul,shift_zero],fun _ => [],by simp [flatten],Fin.elim0,
+      fun j => Fin.elim0 j⟩
+  | @cons i n x u y lt h t ih =>
+    cases k with
+    | zero => omega
+    | succ k =>
+      have charge := bill lt h
+      have trail := t.walk (fun l run => (bill l run).progress)
+      have localSeg := seg.segment start .refl charge.progress trail
+      have further := seg.segment start charge.progress trail .refl
+      obtain ⟨shift,f,eq,sizes,each⟩ := ih further bill stamp k (by omega)
+      obtain ⟨xs,inputs,same⟩ := charge.measure start seg.prior
+      have here := stamp lt h localSeg
+      refine ⟨?_,Fin.cons xs f,?_,?_,?_⟩
+      · rw [shift,here,shift_add,Nat.succ_mul,Nat.add_comm num]
+      · rw [eq,inputs,HayateRustSeries.append,List.append_assoc]
+      · intro j
+        cases j using Fin.cases with
+        | zero => exact same.length_eq.symm
+        | succ j => exact sizes j
+      intro j
+      cases j using Fin.cases with
+      | zero =>
+        rw [Fin.val_zero,Nat.zero_mul,shift_zero]
+        exact ⟨x,u,h,localSeg,rfl,inputs⟩
+      | succ j =>
+        have atGate := each j
+        rw [here,shift_add] at atGate
+        rw [Fin.val_succ,Fin.cons_succ,Nat.succ_mul,Nat.add_comm _ num,
+          show i + (j.val + 1) = i + 1 + j.val by omega]
+        exact atGate
+
+theorem collect (path : Gates R 0 n x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y)
+    (bill : ∀ {j : ℕ} {u v}, j < n → R j u v → Billed p w u v cost)
+    (stamp : ∀ {j : ℕ} {u v}, j < n → R j u v → ParentSegment p w first last cache u v →
+      positionOf v = (positionOf u).shift d num) :
+    positionOf y = (positionOf x).shift d (n*num) ∧
+    ∃ f : Fin n → List Input, effective y.inputs = effective x.inputs ++ flatten f ∧
+      (∀ j, (f j).length = cost.length) ∧
+      ∀ j : Fin n, Situated R p w first last cache j.val
+        ((positionOf x).shift d (j.val*num)) (f j) := by
+  simpa only [Nat.zero_add] using path.collect_from start seg bill stamp n (Nat.zero_add n).symm
+
+end Gates
+
+theorem KnownAt.bill {out : V α} (h : KnownAt p w out i x y) :
+    Billed p w x y (coordinates knownTag 8) := by
+  obtain ⟨_,_,⟨h⟩⟩ := h
+  exact h.bill
+
+theorem KnownAt.position {out : V α} (h : KnownAt p w out i x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift 0 0 := by
+  obtain ⟨_,_,⟨h⟩⟩ := h
+  rw [shift_zero]
+  exact (h.observed start seg).1
+
+theorem Early.parts (h : Early p w b k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf h.start = positionOf x ∧
+    ParentSegment p w first last cache h.start h.stop ∧
+    ParentSegment p w first last cache h.first h.last := by
+  have l := h.prior.paid.progress
+  have s := h.inputs.walk (fun _ hit => (KnownAt.bill hit).progress)
+  have m := h.above.paid.progress
+  have t := h.products.bill.progress
+  have e := h.tail.paid.progress
+  have left := seg.segment start l s (m.trans (t.trans e))
+  refine ⟨?_,seg.segment start (l.trans (s.trans m)) t e,left⟩
+  have eq := (h.inputs.collect start left (fun _ h => KnownAt.bill h)
+    (fun _ h seg => KnownAt.position h start seg)).1
+  rw [h.above.stamp start (left.prior.trans s),eq,Nat.mul_zero,shift_zero,
+    h.prior.stamp start seg.prior]
+
+theorem Early.position (h : Early p w b k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift (relationN b) (if gates b k a = 1 then 1 else 6) := by
+  obtain ⟨loc,right,_⟩ := h.parts start seg
+  rw [h.tail.stamp start (right.prior.trans h.products.bill.progress),
+    h.products.position start right,loc]
+
+theorem Rotations.position (h : Rotations model extra p w k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift 17 (gates true k a) := by
+  have s := h.trials.walk (fun _ hit => (Rotated.bill hit).progress)
+  have left := seg.segment start .refl s h.post.paid.progress
+  have eq := (h.trials.collect start left (fun _ hit => Rotated.bill hit)
+    (fun _ hit seg => Rotated.position hit start seg)).1
+  rw [h.post.stamp start (seg.prior.trans s),eq,Nat.mul_one]
+
+theorem PrefixChecks.position (h : PrefixChecks model extra p w a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = (positionOf x).shift (17+stackPower (gates true .general17 a)) 1 := by
+  have l := h.block.bill.progress
+  have s := h.read.sent.bill.progress
+  have t := h.lane.sent.bill.progress
+  have e := h.tail.paid.progress
+  rw [h.tail.stamp start (seg.prior.trans (l.trans (s.trans t))),
+    (h.lane.stamp start (seg.segment start (l.trans s) t e)).1,
+    (h.read.stamp start (seg.segment start l s (t.trans e))).1,
+    (h.block.observed start (seg.segment start .refl l (s.trans (t.trans e)))).1]
+
+def throughMain (o : Offset) (pre : Bool) (g : ℕ) :=
+  if pre then o.shift (17+stackPower g) 1 else o.shift 17 g
+
+theorem LastChecks.position (h : LastChecks model extra p w k a r x y)
+    (start : Start w app id init first) (seg : ParentSegment p w first last cache x y) :
+    positionOf y = throughMain (positionOf x) (hasPrefix k) (gates true k a) := by
+  cases k
+  · exact Rotations.position (Classical.choice h) start seg
+  · exact Rotations.position (Classical.choice h) start seg
+  exact PrefixChecks.position (Classical.choice h) start seg
+
+def trialsFor (g : ℕ) := if g = 1 then 1 else 6
+def afterRotation (k : Entry) (g : ℕ) := afterMain (hasPrefix k) g (stackPower g)
+
+structure Stamps (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg
+    bundle globals s setup stmt obj) (cache : Cache) : Prop where
+  main : ParentParts inv.rotation first last cache
+  key : ParentParts inv.switching first last cache
+  begin : positionOf inv.start = HayateReadProducts.start
+  late : positionOf inv.rotation.endLookup =
+    HayateReadProducts.start.shift 17 (trialsFor (gateCount s stmt))
+  handoff : positionOf inv.rotation.endPcs = afterRotation s.kind (gateCount s stmt)
+  finish : positionOf inv.switching.endLookup =
+    (afterRotation s.kind (gateCount s stmt)).shift 7 (trialsFor (gateCount s stmt))
+
+theorem FullSchedule.stamps (h : FullSchedule inv prof cache extra)
+    (start : Start w app id init first) (free : ¬ Collision cache)
+    (log : Logged w cache last.inputs) (safe : Covered w last.inputs) :
+    Stamps inv cache := by
+  obtain ⟨main,key,eq⟩ := h.parent_parts start free log safe
+  have early := h.checks.early.position start main.head
+  have late := LastChecks.position h.checks.late start main.tail
+  have known := h.checks.keyEarly.position start key.head
+  rw [inv.mainCount,eq] at early
+  rw [main.lookup,early,inv.mainCount] at late
+  have pos : positionOf inv.rotation.endPcs = afterRotation s.kind (gateCount s stmt) :=
+    main.opening.trans late
+  rw [inv.keyCount,pos] at known
+  exact ⟨main,key,eq,main.lookup.trans early,pos,key.lookup.trans known⟩
+
+#print axioms Gap.names
+#print axioms Gap.stamp
+#print axioms position_top
+#print axioms blank
+#print axioms CoordinateReads.stamp
+#print axioms PointRead.observed
+#print axioms ZeroAt.observed
+#print axioms ProductSeries.position
+#print axioms UnitAt.observed
+#print axioms DirectProduct.position
+#print axioms ProductsDone.position
+#print axioms Accumulation.position
+#print axioms Rotated.position
+#print axioms Gates.collect_from
+#print axioms Gates.collect
+#print axioms KnownAt.bill
+#print axioms KnownAt.position
+#print axioms Early.parts
+#print axioms Early.position
+#print axioms Rotations.position
+#print axioms PrefixChecks.position
+#print axioms LastChecks.position
+#print axioms FullSchedule.stamps
+end
+end RustMachine

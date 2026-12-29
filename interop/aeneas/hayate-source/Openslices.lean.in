@@ -1,0 +1,168 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {e : Visit α} {prior later : List (V α)} {l : Nat}
+    {P : List (V α) → Visit α → Prop}
+open SourceHashes (Stacked writing recorder)
+open Runtime.Packets (read complete success decoded)
+open RustPack (sizes)
+open TranscriptFrame (littleEndian)
+variable {pc₀ : stacklog.StackedVirtualPcs (V α)} {digest : Digest} {message : Input}
+open HayateRustReturnValues (source)
+open HayateRustCells (Cell)
+variable {rule : Supply α}
+theorem Foreign.wrote (h : Foreign w id name c mem slot left dst mem' right)
+    (fn : name = updateHash) : ∃ bs, c.arg 1 = octets bs := by
+  cases h with
+  | transcript op => exact (op.names.2.2.1 fn).elim
+  | compute off code =>
+    rw [fn] at off
+    cases off.2
+  | hash actual =>
+    cases actual with
+    | new | reset => contradiction
+    | write _ _ _ _ _ arg _ => exact ⟨_,arg⟩
+
+theorem Enter.input_bytes (h : Enter w id nested i a bank ref free p₀ mem val p₁ mem' c vs)
+    (write : target i ref = .foreign updateHash) : ∃ bs, c.arg 1 = octets bs := by
+  cases h.invoked with
+  | definition hit => rw [write] at hit;cases hit
+  | primitive hit step => exact step.wrote (Target.foreign.inj (hit.symm.trans write))
+
+theorem Enter.open_arg (h : Enter w id nested i a bank ref free p₀ mem val p₁ mem' c vs)
+    (bypass : Runtime.Packets.write i a ref free = some free)
+    (clear : (HayateRustReturnValues.source env i a bank ref)[n]? = some .hole)
+    (pos : n ≠ 0) : c.arg n = free.arg n := by
+  obtain ⟨raw,prepared,_⟩ := h.prepared
+  obtain ⟨typed,equ,filled⟩ := Option.bind_eq_some_iff.mp prepared
+  cases Option.some.inj (equ.symm.trans bypass)
+  dsimp only [HayateRustReturnValues.prepare] at filled
+  split at filled
+  · obtain ⟨child,done,eq⟩ := Option.map_eq_some_iff.mp filled
+    cases eq
+    have same := fill_slot clear done
+    rw [Nat.zero_add,supplied_arg _ _ _ _ pos] at same
+    exact same
+  cases filled
+open HayateRustHashReceivers (localSlice)
+
+theorem slice_clear (block : bb ∈ (methods i).blocks) (site : ref ∈ places bb)
+    (used : localSlice i ref.letter = true) :
+    (HayateRustReturnValues.source env i a bank ref)[1]? = some .hole :=
+  HayateRustHashReceivers.slice_clear block site used
+theorem ReadAt.slice {data : Option Input} (h : ReadAt w id machine nested i a prior e)
+    (main : machine.feeds i rule) (used : localSlice i e.ref.letter = true)
+    (made : ∀ c, rule i a prior c = sendBytes c data) :
+    ∃ bs, data = some bs ∧ e.arg.arg 1 = octets bs := by
+  have one : i = stackDigest.id ∨ i = slotDigests.id := by
+    unfold localSlice at used
+    split at used
+    · exact .inl (by assumption)
+    exact .inr (beq_iff_eq.mp (Bool.and_eq_true_iff.mp used).1)
+  obtain ⟨_,block,site,bank,free,p,mem,q,mem',vs,call,how⟩ := h
+  have normal : ordinary i = true := by rcases one with rfl|rfl <;> decide +kernel
+  obtain ⟨j,k,s,os,rfl,rfl⟩ := how.resolve_left (ordinary.direct normal)
+  have eq := call.open_arg (by rcases one with rfl|rfl <;> rfl) (slice_clear block site used) (by decide)
+  obtain ⟨raw,fed⟩ := main a j k s os
+  have fn : target i e.ref = .foreign updateHash := by
+    rw [listed]
+    rcases one with rfl|rfl
+    · change decide (e.ref.letter ∈ [4,5,6]) = true at used
+      simp only [decide_eq_true_eq,List.mem_cons,List.not_mem_nil,or_false] at used
+      rcases used with l|l|l <;> rw [l] <;> rfl
+    · change (e.ref.letter == 3 || e.ref.letter == 4) = true at used
+      rcases Bool.or_eq_true_iff.mp used with l|l <;> rw [beq_iff_eq.mp l] <;> rfl
+  obtain ⟨bs,encoded⟩ := call.input_bytes fn
+  rw [eq,fed,made] at encoded ⊢
+  cases data with
+  | none => cases encoded
+  | some v => exact ⟨v,rfl,rfl⟩
+end Native
+
+#print axioms Native.Foreign.wrote
+#print axioms Native.Enter.input_bytes
+#print axioms Native.Enter.open_arg
+#print axioms Native.slice_clear
+#print axioms Native.ReadAt.slice
+end
+end RustMachine

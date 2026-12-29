@@ -1,0 +1,122 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Release
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open transforms (stored)
+open HayateHashProgram (trace)
+open Assembly (Ready fields)
+
+abbrev Driver (S : Type) := SetupFields → S → Option (Op S)
+
+/-- After returning, the machine makes no more queries. -/
+def resume (next : Driver S) (setup : SetupFields) (loc : S) : Op S :=
+  (next setup loc).getD (.localStep loc)
+
+theorem stopped {next : Driver S} {setup : SetupFields} {loc : S}
+    (h : next setup loc = none) :
+    resume next setup loc = .localStep loc := by
+  rw [resume,h]
+  rfl
+/-- Success of the projected Rust constructor and entry on a typed proof.
+    The setup and setup history come from the single constructor result.
+    The driver reads published setup fields and the local machine state. -/
+structure ReturnsOk (wrapper : Bool) (A : Type)
+    (next : Driver S) (v : InputBundle) (keys : Keys)
+    (world : World) (init : S) (s : Surface) (stmt : Public s) (obj : Typed.Object s)
+    (r : Ready) (app : Slice U8) (id : Block) (last : State S) : Prop where
+  constructed : preparation.Prepared.new
+    (Assembly.configure keys world (PublicCodecs.bincode (α := A))) v = ok (.Ok r)
+  invoked : ∃ (first : State S) (c : C A), Start world app id init first ∧
+    c.arg 0 = Assembly.value r ∧ c.arg 1 = RustKernels.argument s stmt ∧
+    c.arg 2 = (Typed.encoder s).emit obj ∧
+    HayateRustAtFrame.Returns Operators.apply env
+      (SourceHashes.frame (resume next (fields r.setup)) world id)
+      (HayateRustPrepared.entry s wrapper) c first last
+  returned : next (fields r.setup) last.loc = none
+
+variable {wrapper : Bool} {next : Driver S} {v₀ : InputBundle}
+    {keys : Keys} {init : S} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+    {r₀ : Ready} {app : Slice U8}
+
+theorem ReturnsOk.built
+    (h : ReturnsOk wrapper α next v₀ keys w init s stmt obj r₀ app id last) :
+    ∃ first, BuiltAccepts wrapper (SourceHashes.contexts (α := α) w) id (resume next (fields r₀.setup)) w app init v₀
+      (Literals.load .mapper) keys (fields r₀.setup) r₀.setup.history s stmt obj first last := by
+  obtain ⟨first,c,start,params,msg,proof,accept⟩ := h.invoked
+  rw [resolves] at accept
+  exact ⟨first,r₀,h.constructed,rfl,rfl,start,c,params,msg,proof,
+    SourceHashes.execution Operators.same accept⟩
+theorem ReturnsOk.checked {m : Nat} (domain : 34 ≤ m) (fit : Within m last.inputs)
+    (h : ReturnsOk wrapper α next v₀ keys w init s stmt obj r₀ app id last) :
+    InRange s stmt ∧ KeyData.Sized keys ∧ Typed.Header s stmt obj id ∧
+    fields r₀.setup = reifySetup
+      (HayatePreprocess.prepare (chosenRate v₀) (stored (KeyData.tables keys)) w) ∧
+    r₀.setup.history = trace w
+      (HayatePreprocess.program (chosenRate v₀) (stored (KeyData.tables keys))) ∧
+    r₀.setup.history.length = HayatePreprocess.cost (chosenRate v₀) := by
+  obtain ⟨_,built⟩ := h.built
+  obtain ⟨range,sized,_,res⟩ := built.checked domain fit
+  exact ⟨range,sized,res⟩
+
+/-- The budget counts the actual constructor requests and the entire
+    successful invocation. Local steps have no common time bound. -/
+structure Fits (m calls : Nat) (r : Ready) (last : State S) : Prop where
+  width : Within m last.inputs
+  count : r.setup.history.length + last.inputs.length ≤ calls
+end Release
+
+#print axioms Release.stopped
+#print axioms Release.ReturnsOk.built
+#print axioms Release.ReturnsOk.checked
+end
+end RustMachine

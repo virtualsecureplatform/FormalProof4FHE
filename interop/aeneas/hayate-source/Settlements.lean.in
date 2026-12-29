@@ -1,0 +1,225 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateGateProjection (Values Encoded PostedSum target)
+open HayateScalarMatrix (vector)
+open HayateTerminalAnswers (rows each_iff)
+open HayatePayload (atSlot)
+open HayateProfiles (Tape)
+open HayateGoldSix (K)
+open HayateRustAccess (page)
+open HayateRustScript (phases)
+open HayateLookupPoint (early full coords time jobs depth)
+open HayateLeaves (decode)
+open tuples (GateData gateValue readValue)
+open HayateBundles (Tuple)
+variable {xs : List Input} {l : List Tape} {pg : Page} {e : Nat}
+open HayateProjectionGuard (Guard)
+open HayateRustScript (AtPoint rotation_view switch_view)
+open HayateParcel (Parcel)
+open HayateLocations (keyCount)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj} {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input} {m : Nat} {compiled : Bool}
+open HayateDeferredStages (Valid stages)
+open HayateDeferredParser (readEntry dimension)
+open HayateRustLanes (Served)
+open HayateRustFactorTables (Provided)
+open HayateMatrix (Point Certificate)
+open HayateGeometryPlans (maps)
+variable {n r d : Nat} {ct : Digest} {charge : HayateReadOpening.Entry cols}
+abbrev attachedSource (h : MatchedRegion rr first last cache prof nG)
+    (out : HayateReadRows.Plan cols) :=
+  support.registered h.region.work.data out b h.region.tops
+
+structure Settlement (h : MatchedRegion rr first last cache prof nG)
+    (out : HayateReadRows.Plan cols) (charge : HayateReadOpening.Entry cols) : Prop where
+  ok : Valid (attachedSource h out) b
+  same : (stages _ ok).entry (dimension b) = charge
+  layout : b = true → (attachedSource h out).layout = some (maps (branch k) nG out)
+  lane : ∀ {n : Nat} {x t} {pt : Point n} {v}, Served (parentData h) h.region.receipt.checked x t pt v →
+      Served _ ok x t pt v
+
+theorem Settlement.provided (h : Settlement mr plan charge)
+    {g : Nat} {j : HayateHadamard.Input d g} {pt : Point n} {v : HayateAtomic.V}
+    (used : Provided mr.region.receipt.checked (branch k) pt j v) :
+    Provided h.ok (branch k) pt j v := by
+  rcases j with (⟨j,i⟩|j)
+  · exact h.lane used
+  · exact h.lane used
+
+abbrev planSize (_ : HayateReadRows.Plan r) := r
+
+theorem settle_at {out : HayateReadRows.Plan cols}
+    (fit : planSize (tablePlan mr.region.bound) = cols)
+    (same : HEq out (tablePlan mr.region.bound))
+    (seen : readEntry (tablePlan mr.region.bound) ct b nG pg =
+      some ((stages _ mr.region.receipt.checked).entry (dimension b)))
+    (taken : readEntry out ct b nG pg = some charge) :
+    Settlement mr out charge := by
+  subst cols
+  cases eq_of_heq same
+  have data := Option.some.inj (seen.symm.trans taken)
+  refine ⟨mr.region.receipt.checked,data,?_,fun h => h⟩
+  intro on
+  unfold attachedSource support.registered support.Data.source
+  simp only [on,ite_true]
+  exact congrArg some (funext (mr.region.ordered.slots on))
+theorem MatchedRegion.settled (mr : MatchedRegion rr first last cache prof nG)
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (free : ¬ Collision cache) (pos : 0 < nG)
+    (offset : claimIndex mr.region.start = if b then 0 else 1)
+    (issued : mr.region.r 24 = dig ct)
+    (atPage : AtPage mr pg)
+    (fit : planSize (tablePlan mr.region.bound) = cols)
+    (same : HEq plan (tablePlan mr.region.bound))
+    (taken : readEntry plan ct b nG pg = some charge) :
+    Settlement mr plan charge := by
+  obtain ⟨z,c,eq,ep,_,_,sent,_⟩ := mr.region.stated start log free rr.geometry.packed pos offset
+  have sc := digest_injective (eq.symm.trans issued)
+  subst c
+  have sp := Option.some.inj (ep.symm.trans atPage)
+  subst z
+  exact settle_at fit same sent taken
+structure Settlements (h : FullSchedule inv prof cache extra)
+    (pair : SourcesPair h.joint) : Prop where
+  main : Settlement h.joint.rotation pair.rotation ⟨pair.left.size,pair.left.batch.req⟩
+  key : Settlement h.joint.switching pair.switching ⟨pair.right.size,pair.right.batch.req⟩
+
+theorem Cuts.settled (cuts : Cuts h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (range : InRange s stmt)
+    (free : ¬ Collision cache) (log : Logged w cache last.inputs)
+    {mainPast keyPast mainSaved keySaved}
+    (matchesPair : pair.Matches h.joint.rotation.region h.joint.switching.region
+      mainPast keyPast mainSaved keySaved) : Settlements h pair := by
+  obtain ⟨pl,pr,_,_,_,_,one,two,_⟩ := matchesPair
+  obtain ⟨i,j⟩ := pair.sizes
+  have a₀ := List.getElem?_eq_getElem i
+  have b₀ := List.getElem?_eq_getElem j
+  obtain ⟨z,read,_,_,entry,_⟩ := pair.main.2.2 a₀
+  obtain ⟨_,readAll⟩ := pair.key.2.2
+  obtain ⟨z',read',_,_,entry',_⟩ := readAll b₀
+  exact ⟨h.joint.rotation.settled start log free range.positive h.joint.zero one
+      ((cuts.mainZero z).mp ⟨_,a₀,read⟩)
+      (HayateGeometry.Rotation.size h.joint.rotation.region.ordered.geometry) pl entry,
+    h.joint.switching.settled start log free range.positive h.joint.one two
+      ((cuts.keyZero z').mp ⟨_,b₀,read'⟩)
+      (HayateGeometry.Switching.size h.joint.switching.region.ordered.geometry) pr entry'⟩
+
+#print axioms Settlement.provided
+#print axioms settle_at
+#print axioms MatchedRegion.settled
+#print axioms Cuts.settled
+end
+end RustMachine

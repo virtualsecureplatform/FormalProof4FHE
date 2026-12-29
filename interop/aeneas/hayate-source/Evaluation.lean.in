@@ -1,0 +1,131 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateLookupRequests (Spec Sources)
+open HayateRustChecks (lookupId)
+open HayateRustPairs (Safe)
+open HayateCallList (effective)
+open HayateLookupRead (Manifest)
+open WhirMultiProof (Raw)
+open RustPack (arrayVec)
+
+variable {I : Type} {d j l limit : Nat} {spec : Fin (j+1) → Spec d} {fit : j+1 < 2^64}
+    {sources : Sources d I} {batch linear : Bool} {m : Manifest d}
+    {ctx : Contexts α} {par : V α} {roots : Fin d → Digest}
+    {app : Slice U8} {init : S} {rs : Slice (tuples.Request Raw)}
+
+structure LookupInputs (batch linear : Bool) (a : C α)
+    (spec : Fin (j+1) → Spec d) (l n : Nat) (par : V α) (roots : Fin d → Digest) where
+  rs : Slice (tuples.Request Raw)
+  flags : a.arg 4 = virtualClaims linear
+  tasks : a.arg 3 = jobRequests rs
+  catalogued : a.arg 2 = catalog par roots
+  mode : (a.arg 6).tag = 0
+  geometry : LookupGeometry batch par (n+1)
+  scheme : Uniform rs spec l
+  columns : d < 2^64
+  small : j+1 ≤ 18
+  lower : 4 ≤ n+1
+  upper : n+1 ≤ 31
+  forms : UsesLinear linear spec
+  cover : Inspects spec
+  normal : Ordinary spec
+
+structure Evaluated (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (x y : State S) (a : C α) (linear : Bool)
+    (spec : Fin (j+1) → Spec d) (fit : j+1 < 2^64) (l n : Nat) (m : Manifest d)
+    (roots : Fin d → Digest) (sources : Sources d I) where
+  z : State S
+  r : Local (Item α)
+  rs : Slice (tuples.Request Raw)
+  algorithm : Algorithm (endWire codec) id p w x z a r rs linear spec fit l m n
+  proof : Played algorithm sources
+  finish : Finalized algorithm roots y
+
+theorem Evaluated.bill
+    (h : Evaluated codec id p w x y a linear spec fit l n m roots sources) :
+    Billed p w x y (HayateDrawPlan.lookup (j+1) n) :=
+  h.proof.bill.finish h.finish.order.bill
+theorem evaluate_lookup (args : LookupInputs batch linear a spec l n par roots)
+    (fit : j+1 < 2^64) (sources : Sources d I)
+    (run : Run library (source cfg bundle w globals)
+      (terminalFx ctx (lookupWire (endWire codec)) id p w)
+      (.body (lookupId batch)) a x y)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length + (HayateDrawPlan.lookup (j+1) n).length ≤ limit) :
+    Nonempty (Evaluated codec id p w x y a linear spec fit l n
+      (manifest (ctx batch) par (a.arg 1) roots) roots sources) := by
+  have size : (a.arg 4).len = if linear then 18 else 0 := by
+    rw [args.flags]
+    cases linear <;> rfl
+  obtain ⟨r,t,u,v,shape,lead,phase,tail⟩ := HayateRustGkr.sequence args.mode size run
+  obtain ⟨h⟩ := algorithm (ctx := ctx) (codec := endWire codec)
+    (map_chain lead (fun k _ _ step => supersede k step))
+    (map_chain phase (fun k _ _ step => supersede k step))
+    shape args.flags args.tasks args.catalogued args.geometry args.scheme fit args.columns
+  have ends : Steps p w v y := by
+    apply Chain.fold (fun _ => .refl) Steps.trans _ tail
+    rintro _ _ _ ⟨_,_,_,child⟩
+    exact progress (underlying child)
+  obtain ⟨proof⟩ := h.play shape args.normal args.scheme args.small args.upper sources
+    start before (ends.trans after) safe early
+  obtain ⟨_,check,_⟩ := phase.next
+  obtain ⟨mask,bits,used⟩ :=
+    h.marked args.flags args.scheme args.columns args.forms args.cover check
+  obtain ⟨final'⟩ := complete_terminal h args.mode args.flags args.catalogued
+    (by rw [proof.point_length]; exact args.lower) shape bits used tail
+  exact ⟨⟨v,r,args.rs,h,proof,final'⟩⟩
+
+#print axioms Evaluated.bill
+#print axioms evaluate_lookup
+end
+end RustMachine

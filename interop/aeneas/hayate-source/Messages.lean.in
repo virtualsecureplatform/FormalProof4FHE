@@ -1,0 +1,243 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Messages
+open HayateRustSource.Messages
+open HayateRustDeferred (claimName layoutsName evalsName transformName)
+open HayateRustGkr (requests multiplicities linearName sourceName)
+open HayateRustWrites (Topic)
+
+variable {tag : Tag} {msg : Input}
+theorem component {fs : List (Writer α)} (ok : (lang.tuple fs).accepts v)
+    (h : i < fs.length) : fs[i].accepts (v.get i) := by
+  obtain ⟨xs,rfl,hs⟩ := ok
+  have hi : i < xs.length := h.trans_eq hs.length_eq
+  simpa only [Value.get,List.getElem?_eq_getElem hi,Option.getD_some,List.get_eq_getElem]
+    using hs.get h hi
+
+theorem tuple2 {f g : Writer α} (ok : (lang.tuple [f,g]).accepts v) :
+    ∃ x y, v = .fields [x,y] ∧ f.accepts x ∧ g.accepts y := by
+  obtain ⟨xs,rfl,hs⟩ := ok
+  cases hs with | cons a h =>
+    cases h with | cons b j =>
+      cases j
+      exact ⟨_,_,rfl,a,b⟩
+
+theorem readVector (ok : (lang.list lang.ext).accepts v) :
+    ∃ xs : Slice Sextic, v = scalars xs.val := by
+  obtain ⟨xs,rfl,lim,hs⟩ := ok
+  have back : ∃ seq, xs = List.map (RustRounds.scalar (α := α)) seq := by
+    clear lim
+    induction xs with
+    | nil => exact ⟨[],rfl⟩
+    | cons x xs ih =>
+      obtain ⟨s,rfl⟩ := hs x (by simp)
+      obtain ⟨seq,rfl⟩ := ih (fun y mem => hs y (List.mem_cons_of_mem _ mem))
+      exact ⟨s::seq,rfl⟩
+  obtain ⟨seq,rfl⟩ := back
+  exact ⟨⟨seq,by simpa using lim⟩,rfl⟩
+
+theorem rootPost (ok : (format lang .roundRoot).accepts v) :
+    ∃ i d, v = .fields [.word i,dig d] ∧ output .roundRoot v = (rootBytes i).encode d := by
+  obtain ⟨x,y,rfl,hx,hy⟩ := tuple2 (f := lang.word64) (g := lang.digest) ok
+  obtain ⟨i,rfl,_⟩ := hx
+  obtain ⟨d,rfl⟩ := hy
+  refine ⟨i,d,rfl,?_⟩
+  simp only [output,format,fields,positions,readWord,readDigest,List.append_nil]
+  rfl
+
+theorem evalPost (ok : (format lang .ood).accepts v) :
+    ∃ i s, v = .fields [.word i,RustRounds.scalar s] ∧
+      output .ood v = (evalBytes i).encode s := by
+  obtain ⟨x,y,rfl,hx,hy⟩ := tuple2 (f := lang.word64) (g := lang.ext) ok
+  obtain ⟨i,rfl,_⟩ := hx
+  obtain ⟨s,rfl⟩ := hy
+  refine ⟨i,s,rfl,?_⟩
+  simp only [output,format,fields,positions,readWord,readExtension,List.append_nil]
+  rfl
+
+theorem polyPost (ok : (format lang .finalPoly).accepts v) :
+    ∃ xs : NativePrefixCodec.Vector Sextic, v = scalars xs.val ∧
+      output .finalPoly v = polynomial.encode xs := by
+  obtain ⟨xs,rfl⟩ := readVector ok
+  refine ⟨⟨xs.val,fits xs⟩,rfl,?_⟩
+  simp only [output,format,many,readExtension]
+  exact scalarValue ⟨xs.val,fits xs⟩
+
+theorem unitPost (ok : (format lang .plain).accepts v) :
+    ∃ xs : Slice Sextic, v.get 5 = scalars xs.val := by
+  rw [format] at ok
+  exact readVector (component ok (i := 5) (by simp))
+
+theorem claimed (ok : (format lang .claim).accepts v) :
+    ∃ ctx, v.get 0 = dig ctx := by
+  rw [format] at ok
+  exact component ok (i := 0) (by simp)
+theorem same {k : Tag} (e : utf8 tag.label = utf8 k.label) : tag = k :=
+  HayateRustSource.Messages.unique (HayateIdentify.utf8_injective e)
+
+/-- The remaining labels still have concrete writers. Their content is
+    unconstrained in the more abstract security interface. -/
+def unrestricted : Codec α := fun _ _ _ => True
+
+theorem parent (ok : (format lang tag).accepts v) :
+    writeWire allHeaders (profileWire unrestricted) (utf8 tag.label) v (output tag v) := by
+  unfold writeWire
+  split
+  next t e =>
+    unfold topicOf at e
+    have test := List.find?_some e
+    have eq : utf8 t.name = utf8 tag.label := beq_iff_eq.mp test
+    rw [← topic_name] at eq
+    rw [same eq.symm,emit]
+  next =>
+    unfold profileWire
+    split
+    next e =>
+      have eq : tag = .trusted := same e
+      subst tag
+      exact profile_bytes ok
+    exact True.intro
+
+theorem registry (ok : (format lang tag).accepts v) :
+    registryWire (endWire (writeWire allHeaders (profileWire unrestricted)))
+      (utf8 tag.label) v (output tag v) := by
+  unfold registryWire
+  split
+  next e =>
+    rw [same (k := .requests) e,output,format,many,request]
+  split
+  next e =>
+    rw [same (k := .backend) e,backend]
+  split
+  next e =>
+    rw [same (k := .linear) e,output,format,many,affine]
+  split
+  next e =>
+    rw [same (k := .multiplicities) e,output,format,many,many,readShort]
+  unfold endWire
+  split
+  next e =>
+    rw [same (k := .sources) e,output,format,many,many,readRaw]
+  exact parent ok
+
+theorem deferred (ok : (format lang tag).accepts v) :
+    deferredWire (registryWire (endWire (writeWire allHeaders (profileWire unrestricted))))
+      (utf8 tag.label) v (output tag v) := by
+  unfold deferredWire
+  split
+  next e =>
+    have eq : tag = .claim := same (k := .claim) e
+    subst tag
+    exact ⟨claim _,claimed ok⟩
+  split
+  next e =>
+    rw [same (k := .rowLayouts) e,output,format,many,layout]
+  split
+  next e =>
+    rw [same (k := .transform) e,output,format,many,optionWord]
+  split
+  next e =>
+    rw [same (k := .rowValues) e,output,format,many,many,many,many,readRaw]
+    rfl
+  exact registry ok
+
+theorem serializes (h : append addr v msg) : verifiedWire unrestricted addr v msg := by
+  obtain ⟨k,rfl,hk,rfl⟩ := recorded h
+  unfold verifiedWire parentWire lookupWire ordinaryWire whirWire
+  split
+  next e =>
+    have eq := same (k := .roundRoot) e
+    subst k
+    exact rootPost hk
+  split
+  next e =>
+    have eq := same (k := .ood) e
+    subst k
+    exact evalPost hk
+  split
+  next e =>
+    have eq := same (k := .finalPoly) e
+    subst k
+    exact polyPost hk
+  unfold initialWire
+  split
+  next e => rw [same (k := .lifted) e,lifted]
+  split
+  next e =>
+    have eq := same (k := .plain) e
+    subst k
+    exact ⟨plain _,unitPost hk⟩
+  split
+  next h =>
+    rcases h with e | e
+    · rw [same (k := .liftFirst) e,output,format,many,many,readExtension]
+      rfl
+    · rw [same (k := .liftSecond) e,output,format,many,many,readExtension]
+      rfl
+  exact deferred hk
+end Messages
+
+#print axioms Messages.component
+#print axioms Messages.tuple2
+#print axioms Messages.readVector
+#print axioms Messages.rootPost
+#print axioms Messages.evalPost
+#print axioms Messages.polyPost
+#print axioms Messages.unitPost
+#print axioms Messages.claimed
+#print axioms Messages.same
+#print axioms Messages.parent
+#print axioms Messages.registry
+#print axioms Messages.deferred
+#print axioms Messages.serializes
+end
+end RustMachine

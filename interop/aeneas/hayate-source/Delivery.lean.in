@@ -1,0 +1,190 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustPairs (Safe)
+open HayateCallList (effective)
+open HayateDrawPlan (Draw copies)
+open HayateRustAccess (page)
+open HayateRustMessages (Note Journal)
+open HayateLeaves (decode)
+open HayateQuantumFold (scalar)
+open HayateLookup (Rows rejected)
+open HayateGoldSix (K)
+open WhirMultiProof (Raw)
+open HayateTypedInput (matchesDraw)
+
+variable {app : Slice U8} {init : S} {ts us vs : List Token}
+    {ds es : List Draw} {ms ns : List Note} {ks ls : List K}
+    {t : NativeFieldVector.State} {u : Sextic} {limit : Nat}
+
+structure Delivery (p : S → Op S) (w : World) (x y : State S)
+    (ds : List Draw) (ms : List Note) (ks : List K) : Prop where
+  cost : Billed p w x y ds
+  detail : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x →
+    ∃ xs, effective y.inputs = effective x.inputs ++ xs ∧
+      Journal w x.live.view.current y.live.view.current ms xs ∧
+      xs.map (scalar ∘ page w) = ks
+
+theorem Delivery.measured (h : Delivery p w x y ds ms ks)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    ∃ xs, effective y.inputs = effective x.inputs ++ xs ∧
+      List.Forall₂ matchesDraw ds xs ∧ Journal w x.live.view.current y.live.view.current ms xs ∧
+      xs.map (scalar ∘ page w) = ks := by
+  obtain ⟨xs,e,j,k⟩ := h.detail start before
+  obtain ⟨as,q,r⟩ := h.cost.measure start before
+  rw [e] at q
+  cases List.append_cancel_left q
+  exact ⟨_,e,r,j,k⟩
+
+theorem Delivery.join (h : Delivery p w x y ds ms ks) (l : Delivery p w y z es ns ls) :
+    Delivery p w x z (ds ++ es) (ms ++ ns) (ks ++ ls) := by
+  refine ⟨h.cost.join l.cost,?_⟩
+  intro app id init first start before
+  obtain ⟨xs,a,j,k⟩ := h.detail start before
+  obtain ⟨ys,c,m,n⟩ := l.detail start (before.trans h.cost.progress)
+  exact ⟨xs ++ ys,by rw [c,a,List.append_assoc],j.join m,by rw [List.map_append,k,n]⟩
+
+theorem Delivery.prepend (post : Posted p w x y addr out)
+    (h : Delivery p w y z ds (none::ms) ks) :
+    Delivery p w x z ds (some (addr,out)::ms) ks := by
+  refine ⟨post.bill.join h.cost,?_⟩
+  intro app id init first start before
+  obtain ⟨xs,a,j,k⟩ := h.detail start (before.trans post.progress)
+  rw [post.inputs] at a
+  rw [post.cursor] at j
+  exact ⟨xs,a,Journal.before post.size post.bound j,k⟩
+
+theorem Quiet.delivery (h : Quiet p w x y) : Delivery p w x y [] [] [] := by
+  refine ⟨h.bill,?_⟩
+  intro _ _ _ _ _ _
+  exact ⟨[],by rw [h.reads,List.append_nil],by rw [h.cursor];exact HayateRustMessages.quiet _ _,rfl⟩
+
+theorem SexticRead.delivery
+    (h : SexticRead p w x y (utf8 name) (RustRounds.scalar (α := α) u) t)
+    (out : decode u = scalar (page w (sexticInput x (utf8 name)))) (heavy := false) :
+    Delivery p w x y [HayateDrawPlan.scalar name heavy] [none] [decode u] := by
+  refine ⟨h.bill heavy,?_⟩
+  intro app id init first start before
+  refine ⟨_,h.named start before,?_,congrArg (fun v => [v]) out.symm⟩
+  rw [h.cursor]
+  exact HayateRustMessages.field (s := x.live.view.current) h.fit h.read
+
+theorem Billed.length (h : Billed p w x y ds)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    (effective y.inputs).length = (effective x.inputs).length + ds.length := by
+  obtain ⟨_,e,r⟩ := h.measure start before
+  rw [e,List.length_append,r.length_eq]
+
+theorem SexticRead.charged
+    (h : SexticRead p w x y (utf8 name) (RustRounds.scalar (α := α) u) t)
+    (start : Start w app id init first) (before : Steps p w first x) (after : Steps p w y last)
+    (safe : Safe w limit (effective last.inputs))
+    (early : (effective x.inputs).length < limit) (heavy := false) :
+    Delivery p w x y [HayateDrawPlan.scalar name heavy] [none] [decode u] := by
+  obtain ⟨next,shape⟩ := after.more_inputs
+  rw [h.named start before,List.append_assoc] at shape
+  refine h.delivery (h.output (safe.enough early ?_)) heavy
+  rw [shape,List.getElem?_append_right (le_refl _),Nat.sub_self]
+  rfl
+def consumeMessage (ts : List Token) (label value : Input) : Result (List Token) :=
+  match ts with
+  | .append l v :: rest => if l = label ∧ v = value then ok rest else fail .panic
+  | _ => fail .panic
+
+theorem consumed (h : consumeMessage ts addr out = ok us) :
+    ts = .append addr out :: us := by
+  unfold consumeMessage at h
+  split at h
+  · split at h
+    next both => obtain ⟨rfl,rfl⟩ := both; cases h; rfl
+    contradiction
+  contradiction
+
+theorem During.post (h : During p w x y ts us) (eq : ts = .append addr out :: us) :
+    Posted p w x y addr out := by
+  obtain ⟨steps,here,spent,events⟩ := h
+  have tail : here = [.append addr out] := List.append_cancel_right (spent.symm.trans eq)
+  rw [tail] at events
+  obtain ⟨xs,trace,log⟩ := steps.traced events
+  obtain ⟨cursor,rfl,size,bound⟩ := post_trace trace
+  exact ⟨steps,cursor,by simpa only [List.append_nil] using log,size,bound⟩
+
+def ticketPost : tuples.Post (List Token) :=
+  ⟨fun ts label i => consumeMessage ts (data label) (ordinal i.val)⟩
+
+theorem ticket {j : Usize} (h : tuples.Announce ticketPost ts j us) :
+    ts = .append tuples.requestLabel (ordinal j.val) :: us := by
+  obtain ⟨label,eq,post⟩ := h
+  rw [← eq]
+  exact consumed post
+
+theorem TupleRead.delivery {d m : Nat} {T : Rows K m d} {pw tbl : Vec Sextic} {v : Sextic}
+    (h : TupleRead p w x z y T pw tbl u v) :
+    Delivery p w x y tupleBill [none,none] [decode u, decode v] := by
+  obtain ⟨_,a⟩ := h.first
+  obtain ⟨_,b⟩ := h.second
+  exact (a.delivery (name := "extension tuple hash challenge") h.hash).join
+    (b.delivery (name := "extension tuple reciprocal challenge") h.denom)
+
+#print axioms Delivery.measured
+#print axioms Delivery.join
+#print axioms Delivery.prepend
+#print axioms Quiet.delivery
+#print axioms SexticRead.delivery
+#print axioms Billed.length
+#print axioms SexticRead.charged
+#print axioms consumed
+#print axioms During.post
+#print axioms ticket
+#print axioms TupleRead.delivery
+end
+end RustMachine

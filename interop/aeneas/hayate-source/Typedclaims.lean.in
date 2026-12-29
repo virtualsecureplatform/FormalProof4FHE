@@ -1,0 +1,162 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Typed
+open RustPack (arrayOf residue arrayVec)
+open HayateRustRoles (singleGate)
+open HayateRustSource.Proofs
+open HayateCircuit (Claim)
+open HayateStatementWords (Key)
+open HayateTransform (Pair)
+open WhirMultiProof (Raw)
+open wiring.Concrete (raw io)
+open HayateExtractor (issue recover)
+open HayateKnowledge (Witness relation)
+variable {s : Surface} {stmt : Public s} {obj : Object s} {pk : Key}
+    {setup : V α} {inner : C α} {z₀ : Claim (gateCount s stmt)}
+
+set_option maxHeartbeats 3000000
+open HayateLocations (coordinate)
+open HayateFrameCheck (GateIO)
+
+def words (s : Surface) (obj : Object s) (i : Nat) : List Raw :=
+  match (accumulators s obj)[i]? with
+  | none => []
+  | some v => v.val.map raw
+
+def handoff (s : Surface) (stmt : Public s) (obj : Object s) (i : Fin (gateCount s stmt)) :
+    Pair := fun b j => curves.wordAt (words s obj i.val) (coordinate b j).val
+
+theorem read_accumulators (hdr : Header s stmt obj id)
+    (h : PostedClaim pk s stmt (argument (α := α) s obj) z₀) :
+    (∀ i : Fin (gateCount s stmt), (words s obj i.val).length = 2048) ∧
+      handoff s stmt obj = z₀.handoff := by
+  have read (i : Fin (gateCount s stmt)) : (words s obj i.val).length = 2048 ∧
+      curves.AccWords (words s obj i.val) (z₀.handoff i) := by
+    obtain ⟨size,ok⟩ := row_words h hdr.rows i
+    have hi : i.val < (accumulators s obj).length := by rw [hdr.rows];exact i.isLt
+    rw [words,List.getElem?_eq_getElem hi]
+    exact ⟨(List.length_map raw).trans size,ok⟩
+  exact ⟨fun i => (read i).1,funext fun i => funext fun b => funext fun j => (read i).2 b j⟩
+
+/-- One trace, unique for the given inputs and outputs, with the actual
+two halves of each submitted polynomial as its intermediate accumulator. -/
+structure Evaluation {k : Nat} (c : Claim k) : Prop where
+  issued : c = issue c.statement
+  correct : c.correct
+  extracted : c.extracted
+  faithful : c.faithful
+  witness : ∃ tr : Witness k, recover c = some tr ∧ relation c tr ∧
+    ∀ z, relation c z → z = tr
+
+theorem evaluation {k : Nat} {c : Claim k} (issued : c = issue c.statement) :
+    Evaluation c := by
+  have ok := (HayateExtractor.iff_issued c).mpr issued
+  obtain ⟨tr,yes⟩ := (HayateExtractor.success_iff c).mpr ok
+  have rel := (HayateExtractor.sound c tr).mp yes
+  exact ⟨issued,(c.result ok).1,(c.result ok).2,ok,tr,yes,rel,
+    fun z h => HayateExtractor.unique c z tr h rel⟩
+/-- A conclusion formulated solely in terms of the supplied Rust statement,
+the four possible concrete proof records and the stored evaluation key. -/
+def Output (pk : Key) : (s : Surface) → Public s → Object s → Prop
+  | .direct16, t, obj =>
+    Evaluation (submittedClaim pk (handoff .direct16 t obj) (fun _ => io t))
+  | .batch16, ts, obj =>
+    Evaluation (submittedClaim pk (handoff .batch16 ts obj) (givenIO ts))
+  | .nand17, ts, obj =>
+    Evaluation (submittedClaim pk (handoff .nand17 ts obj) (givenIO ts))
+  | .wired17, q, obj =>
+    ∃ count : q.output_gates.val.length = q.outputs.val.length,
+    ∃ len : obj.gate_outputs.val.length = q.gates.val.length,
+    ∃ valid : (wiring.Concrete.program q count).Valid,
+      let prog := wiring.Concrete.program q count
+      let wires := wiring.Concrete.wires q obj.gate_outputs.deref len
+      let sub := prog.submit valid pk wires (handoff .wired17 q obj)
+      prog.check wires = true ∧ sub.matched ∧
+      sub.wires = sub.statement.dag.evalWire sub.statement.inputs ∧
+      sub.outputs = sub.canonical ∧ Evaluation sub.batch
+
+structure Correct (pk : Key) (s : Surface) (stmt : Public s) (obj : Object s) : Prop where
+  count : (accumulators s obj).length = gateCount s stmt
+  sizes : ∀ i : Fin (gateCount s stmt), (words s obj i.val).length = 2048
+  output : Output pk s stmt obj
+theorem correct (hdr : Header s stmt obj id)
+    (ok : SourceCorrect pk s stmt (argument (α := α) s obj)) : Correct pk s stmt obj := by
+  obtain ⟨c,h,issued⟩ := ok
+  obtain ⟨sizes,eq⟩ := read_accumulators hdr h
+  have valid := evaluation issued
+  have submission := h.submitted
+  rw [← eq] at submission
+  refine ⟨hdr.rows,sizes,?_⟩
+  cases s
+  · rw [submission] at valid
+    exact valid
+  · rw [submission] at valid
+    exact valid
+  · rw [submission] at valid
+    exact valid
+  obtain ⟨count,len,legal,checked,matched,same⟩ := submission
+  rw [same] at valid
+  let sub := (wiring.Concrete.program stmt count).submit legal pk
+    (wiring.Concrete.wires stmt obj.gate_outputs.deref len) (handoff .wired17 stmt obj)
+  have good : ¬ sub.wrong := by
+    intro wrong
+    exact (sub.failure matched wrong).elim (fun a => a valid.correct)
+      (fun b => b.elim (fun a => a valid.extracted) (fun a => a valid.faithful))
+  exact ⟨count,len,legal,checked,matched,Classical.byContradiction fun e => good (.inl e),
+    Classical.byContradiction fun e => good (.inr e),valid⟩
+end Typed
+
+#print axioms Typed.read_accumulators
+#print axioms Typed.evaluation
+#print axioms Typed.correct
+end
+end RustMachine

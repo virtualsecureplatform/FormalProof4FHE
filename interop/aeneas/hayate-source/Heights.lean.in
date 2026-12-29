@@ -1,0 +1,136 @@
+namespace heights
+open alloc.vec (Vec)
+open core.result.Result (Ok Err)
+noncomputable section
+
+abbrev Sizes := Vec Usize
+abbrev Claims (E : Type) := Slice (Vec E)
+
+def values (v : Sizes) := v.val.map UScalar.val
+def sizes {E : Type} (cs : Claims E) := cs.val.map fun v => v.val.length
+
+structure Valid {E : Type} (claims deep second : Claims E) (cap : Nat)
+    (hs off : Sizes) (total t : Nat) : Prop where
+  len : hs.val.length = t
+  lenOff : off.val.length = t
+  sum : (values hs).sum = total
+  claims_eq : values hs = (sizes claims).take t
+  deep_eq : values hs = (sizes deep).take t
+  second_eq : values hs = (sizes second).take t
+  small : ∀ h ∈ values hs, 0 < h ∧ h ≤ cap
+  offsets : ∀ i, i < t → (values off)[i]? = some (((values hs).take i).sum)
+
+variable {E : Type} {cs d s : Claims E} {cap t k n m : Usize} {hs off hs' off' : Sizes}
+
+theorem snoc {c : Claims E} {v : Vec E} {xs : List Nat} (eq : xs = (sizes c).take t.val)
+    (here : c.index_usize t = ok v) (inc : k.val = t.val + 1) :
+    xs ++ [v.val.length] = (sizes c).take k.val := by
+  rw [eq,inc,List.take_add_one]
+  simp [sizes,indexed here]
+
+theorem checkedAdd (n h next : Usize) (eq : Usize.checked_add n h = some next) :
+    next.val = n.val + h.val := by
+  unfold Usize.checked_add core.num.checked_add_UScalar at eq
+  cases e : n + h with
+  | fail | div => rw [e] at eq; cases eq
+  | ok z => rw [e] at eq; cases eq; exact added e
+
+theorem extend (p : Valid cs d s cap.val hs off n.val t.val) {x y z : Vec E}
+    (h : cs.index_usize t = ok x) (i : d.index_usize t = ok y) (j : s.index_usize t = ok z)
+    (pos : 0 < x.val.length) (bound : x.val.length ≤ cap.val)
+    (u : y.val.length = x.val.length) (v : z.val.length = x.val.length)
+    (addOff : off.push n = ok off') (addHeight : hs.push x.len = ok hs')
+    (plus : m.val = n.val + x.val.length) (inc : k.val = t.val + 1) :
+    Valid cs d s cap.val hs' off' m.val k.val := by
+  have eq : values hs' = values hs ++ [x.val.length] := by
+    simp [values,pushed addHeight]
+  have eq' : values off' = values off ++ [n.val] := by
+    simp [values,pushed addOff]
+  refine ⟨by simp [pushed addHeight,p.len,inc],by simp [pushed addOff,p.lenOff,inc],
+    by simp [eq,p.sum,plus],?_,?_,?_,?_,?_⟩
+  · exact eq.trans (snoc p.claims_eq h inc)
+  · exact eq.trans (by rw [← u]; exact snoc p.deep_eq i inc)
+  · exact eq.trans (by rw [← v]; exact snoc p.second_eq j inc)
+  · intro a ha
+    rw [eq] at ha
+    rcases List.mem_append.mp ha with old | last
+    · exact p.small _ old
+    rwa [List.mem_singleton.mp last,and_iff_right pos]
+  · intro a ha
+    rw [eq,eq']
+    have lh : (values hs).length = t.val := by simp [values,p.len]
+    have lo : (values off).length = t.val := by simp [values,p.lenOff]
+    rw [List.take_append_of_le_length (by omega)]
+    by_cases old : a < t.val
+    · rw [List.getElem?_append_left (by omega)]
+      exact p.offsets a old
+    · have same : a = t.val := by omega
+      rw [same,List.getElem?_append_right (by omega),lo,Nat.sub_self,
+        List.take_of_length_le (le_of_eq lh),p.sum]
+      rfl
+theorem scan (p : Valid cs d s cap.val hs off n.val t.val)
+    (le : t.val ≤ cs.val.length)
+    (h : lift_row_layout_loop cs d s cap hs off n t = ok (Ok (hs',off',m))) :
+    Valid cs d s cap.val hs' off' m.val cs.val.length := by
+  induction dist : cs.val.length - t.val using Nat.strong_induction_on generalizing t hs off n with
+  | ind l ih =>
+    unfold lift_row_layout_loop at h
+    rw [loop.eq_1] at h
+    cases b : lift_row_layout_loop.body cs d s cap hs off n t with
+    | fail | div => simp only [b] at h; contradiction
+    | ok r =>
+      simp only [b] at h
+      simp only [lift_row_layout_loop.body] at b
+      split at b
+      next lt =>
+        change t.val < cs.val.length at lt
+        have reject : r ≠ done (Err ()) := by
+          rintro rfl
+          cases h
+        obtain ⟨x,hx,b⟩ := advance b
+        split at b
+        · exact (reject (Result.ok.inj b).symm).elim
+        next nz =>
+          split at b
+          · exact (reject (Result.ok.inj b).symm).elim
+          next ok =>
+            obtain ⟨y,hy,b⟩ := advance b
+            split at b
+            · exact (reject (Result.ok.inj b).symm).elim
+            next eq =>
+              obtain ⟨z,hz,b⟩ := advance b
+              split at b
+              · exact (reject (Result.ok.inj b).symm).elim
+              next eq' =>
+                obtain ⟨os,hO,b⟩ := advance b
+                obtain ⟨us,hU,b⟩ := advance b
+                obtain ⟨sum,hsum,b⟩ := advance b
+                cases sum with
+                | none => exact (reject (Result.ok.inj b).symm).elim
+                | some total =>
+                  obtain ⟨k,hk,b⟩ := advance b
+                  rw [← Result.ok.inj b] at h
+                  have inc := increment hk
+                  have valid := extend (m := total) p hx hy hz
+                    (Nat.pos_of_ne_zero (fun e => nz (UScalar.eq_of_val_eq e)))
+                    (Nat.le_of_not_gt ok) (by simpa using eq) (by simpa using eq') hO hU
+                    (checkedAdd n x.len total (Result.ok.inj hsum)) inc
+                  exact ih (cs.val.length - k.val) (by omega) valid (by omega) h rfl
+      next stop =>
+        rw [← Result.ok.inj b] at h
+        cases h
+        have eq := le_antisymm le (Nat.le_of_not_gt stop)
+        exact eq ▸ p
+
+theorem source (h : lift_row_layout cs d s cap = ok (Ok (hs,off,n))) :
+    Valid cs d s cap.val hs off n.val cs.val.length := by
+  apply scan (hs := Vec.new Usize) (off := Vec.new Usize) (n := 0#usize) (t := 0#usize)
+    _ (Nat.zero_le _) h
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,by simp [values],fun i hi => by simp at hi⟩
+end
+end heights
+#print axioms heights.snoc
+#print axioms heights.checkedAdd
+#print axioms heights.extend
+#print axioms heights.scan
+#print axioms heights.source

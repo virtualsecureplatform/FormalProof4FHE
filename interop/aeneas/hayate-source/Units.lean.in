@@ -1,0 +1,225 @@
+namespace wide
+
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (basis)
+open HayateBase (up)
+noncomputable section
+set_option maxHeartbeats 1600000
+set_option maxRecDepth 18000
+
+abbrev scaleBlock :=
+  BinomialExtensionField.Insts.CoreOpsArithMulFBinomialExtensionField.mul baseOps params
+
+abbrev scaleEntry :=
+  MulBinomialExtensionFieldFBinomialExtensionField.mul.closure.Insts.CoreOpsFunctionFnMutTupleFF
+    baseOps params
+
+theorem mapped {xs ys : List U64} {s : U64} (h : mapArrayItems scaleEntry xs s = ok ys) :
+    ys.map val = xs.map (fun x => val x * val s) := by
+  induction xs generalizing ys with
+  | nil => rw [mapArrayItems] at h; cases h; rfl
+  | cons x xs ih =>
+    rw [mapArrayItems] at h
+    obtain ⟨⟨z,t⟩,step,h⟩ := advance h
+    obtain ⟨us,tail,h⟩ := advance h
+    change (do let w ← mul x s; ok (w,s)) = ok (z,t) at step
+    obtain ⟨q,p,step⟩ := advance step
+    cases h
+    cases step
+    rw [List.map_cons,List.map_cons,mul_value p,ih tail]
+
+theorem scaled {x y : Element} {s : U64}
+    (h : scaleBlock x s = ok y) : read y = read x * up (val s) := by
+  unfold scaleBlock BinomialExtensionField.Insts.CoreOpsArithMulFBinomialExtensionField.mul at h
+  obtain ⟨a,applied,h⟩ := advance h
+  cases h
+  unfold core.array.Array.map at applied
+  obtain ⟨ys,body,applied⟩ := advance applied
+  split at applied
+  next len =>
+    cases applied
+    have shape := mapped (s := s) body
+    rw [mul_comm,HayateBase.up,← Algebra.smul_def]
+    apply basis.equivFun.injective
+    funext i
+    rw [read,read,map_smul,Pi.smul_apply,smul_eq_mul,
+      HayateLeaves.coordinates,HayateLeaves.coordinates]
+    have atIndex := congrArg (fun l : List F => l[i.val]?) shape
+    have i1 : i.val < ys.length := by rw [len]; exact i.isLt
+    have i2 : i.val < x.value.val.length := by rw [Array.length_eq]; exact i.isLt
+    simp only [List.getElem?_map,List.getElem?_eq_getElem i1,
+      List.getElem?_eq_getElem i2,Option.map_some,Option.some.injEq] at atIndex
+    rw [mul_comm]
+    exact atIndex
+  · contradiction
+
+def scale (x : Sextic) (s : Raw) : Result Sextic := do
+  let y ← scaleBlock (into x) (word s)
+  ok (sextic y.value)
+
+theorem scale_value {x y : Sextic} {s : Raw} (h : scale x s = ok y) :
+    decode y = decode x * up (baseValue s) := by
+  unfold scale at h
+  obtain ⟨v,scaled',h⟩ := advance h
+  rw [← Result.ok.inj h,← read_into x]
+  change read v = read (into x) * up (val (word s))
+  exact scaled scaled'
+
+end
+end wide
+
+namespace units
+open WhirMultiProof (Raw baseValue)
+open HayateLeaves (Sextic decode)
+open HayateGoldSix (K)
+open HayateBase (up)
+open alloc.vec (Vec)
+open scoped Classical
+noncomputable section
+set_option maxHeartbeats 1600000
+set_option maxRecDepth 18000
+
+def field : Field Raw where
+  coremarkerCopyInst := {cloneInst := {clone := fun x => ok x}}
+
+def scalar : AbstractExtensionField Sextic Raw where
+  coremarkerCopyInst := {cloneInst := {clone := fun x => ok x}}
+  coreopsarithAddInst := ⟨wide.apply2 wide.plus⟩
+  coreopsarithMulInst := ⟨wide.scale⟩
+  zero := ok (claims.base 0)
+
+def dot (weights : List Sextic) (xs : List Raw) :=
+  ∑ i ∈ Finset.range xs.length, claims.value weights i * up (baseValue (xs[i]?.getD 0))
+
+theorem dot_one (weights : List Sextic) (xs : List Raw) (x : Raw) :
+    dot weights (xs ++ [x]) =
+      dot weights xs + claims.value weights xs.length * up (baseValue x) := by
+  rw [dot,List.length_append,List.length_singleton,Finset.sum_range_succ,
+    List.getElem?_append_right le_rfl,Nat.sub_self]
+  refine congrArg (· + _) (Finset.sum_congr rfl ?_)
+  intro i hi
+  rw [List.getElem?_append_left (Finset.mem_range.mp hi)]
+
+abbrev Columns := Slice (Vec (Vec Raw))
+
+def block (cs : Columns) (p t : Nat) : List Raw :=
+  ((cs.val[t]?.bind fun xs => xs.val[p]?).map fun x => x.val).getD []
+
+def seen (cs : Columns) (p t : Nat) := (List.range t).flatMap (block cs p)
+
+variable {weights : Slice Sextic} {cells : Vec Raw} {row i p last : Usize} {cs : Columns}
+  {x y : Sextic} {xs : List Raw}
+
+theorem inner_loop
+    (bound : i.val ≤ cells.val.length)
+    (len : row.val = xs.length + i.val)
+    (sum : decode x = dot weights.val (xs ++ cells.val.take i.val))
+    (h : unit_response_loop0_loop0 scalar weights x row cells i = ok (y,last)) :
+    last.val = xs.length + cells.val.length ∧
+      decode y = dot weights.val (xs ++ cells.val) := by
+  induction dist : cells.val.length - i.val using Nat.strong_induction_on
+      generalizing x row i with
+  | ind n ih =>
+    rw [unit_response_loop0_loop0,loop.eq_1] at h
+    cases e : unit_response_loop0_loop0.body scalar weights cells x row i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [unit_response_loop0_loop0.body] at e
+      split at e
+      next lt =>
+        change i.val < cells.val.length at lt
+        obtain ⟨coef,read,e⟩ := advance e
+        obtain ⟨v,elem,e⟩ := advance e
+        obtain ⟨term,prod,e⟩ := advance e
+        obtain ⟨u,total,e⟩ := advance e
+        obtain ⟨s,inc,e⟩ := advance e
+        obtain ⟨j,nxt,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have offset := increment inc
+        have step := increment nxt
+        apply ih (cells.val.length - j.val) (by omega) (by omega) (by omega) _ h rfl
+        rw [claims.add total,wide.scale_value prod,sum,step,List.take_add_one,atVec elem,
+          ← List.append_assoc]
+        change _ = dot weights.val ((xs ++ cells.val.take i.val) ++ [v])
+        rw [dot_one,List.length_append,List.length_take,Nat.min_eq_left bound,← len,
+          claims.value,indexed read]
+        rfl
+      next stop =>
+        change ¬ i.val < cells.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [show i.val = cells.val.length by omega,List.take_length] at sum
+        exact ⟨by omega,sum⟩
+theorem outer_loop
+    (bound : i.val ≤ cs.val.length)
+    (len : row.val = (seen cs p.val i.val).length)
+    (sum : decode x = dot weights.val (seen cs p.val i.val))
+    (h : unit_response_loop0 scalar cs weights p x row i = ok y) :
+    decode y = dot weights.val (seen cs p.val cs.val.length) := by
+  induction dist : cs.val.length - i.val using Nat.strong_induction_on
+      generalizing x row i with
+  | ind n ih =>
+    rw [unit_response_loop0,loop.eq_1] at h
+    cases e : unit_response_loop0.body scalar cs weights p x row i with
+    | fail | div => simp only [e] at h; contradiction
+    | ok result =>
+      simp only [e] at h
+      dsimp only [unit_response_loop0.body] at e
+      split at e
+      next lt =>
+        change i.val < cs.val.length at lt
+        obtain ⟨vs,table,e⟩ := advance e
+        obtain ⟨cells,col,e⟩ := advance e
+        obtain ⟨⟨s,u⟩,inside,e⟩ := advance e
+        obtain ⟨j,inc,e⟩ := advance e
+        rw [← Result.ok.inj e] at h
+        have step := increment inc
+        have next : seen cs p.val j.val = seen cs p.val i.val ++ cells.val := by
+          rw [seen,step,List.range_succ,List.flatMap_append,List.flatMap_singleton,seen]
+          simp only [block,indexed table,atVec col,Option.bind_some,Option.map_some,Option.getD_some]
+        obtain ⟨nr,total⟩ := inner_loop (xs := seen cs p.val i.val) (Nat.zero_le _) len
+          (by rw [sum,show (0#usize).val = 0 from rfl,List.take_zero,List.append_nil]) inside
+        exact ih (cs.val.length - j.val) (by omega) (by omega)
+          (by rw [next,List.length_append,nr]) (by rw [next,total]) h rfl
+      next stop =>
+        change ¬ i.val < cs.val.length at stop
+        rw [← Result.ok.inj e] at h
+        cases h
+        rw [← show i.val = cs.val.length by omega]
+        exact sum
+
+theorem source (h : unit_response field scalar cs weights p = ok y) :
+    decode y = dot weights.val (seen cs p.val cs.val.length) := by
+  apply outer_loop (x := claims.base 0) (row := 0#usize) (i := 0#usize) (Nat.zero_le _)
+    rfl _ h
+  simp [claims.base_zero,dot,seen]
+theorem mixture {t : Nat} {alpha : Fin t → K} {vals : Fin t → Raw}
+    (length : weights.val.map decode = List.ofFn alpha)
+    (sent : seen cs p.val cs.val.length = List.ofFn vals)
+    (h : unit_response field scalar cs weights p = ok y) :
+    decode y = WhirAgreement.mix (F := K) (up ∘ baseValue ∘ vals) alpha := by
+  rw [source h,sent,dot,List.length_ofFn,← Fin.sum_univ_eq_sum_range]
+  change _ = ∑ j, alpha j * up (baseValue (vals j))
+  apply Finset.sum_congr rfl
+  intro j _
+  have f := congrArg (fun l : List K => l[j.val]?) length
+  simp only [List.getElem?_map,List.getElem?_ofFn,j.isLt,↓reduceDIte,Fin.eta] at f
+  simp only [claims.value,List.getElem?_ofFn,j.isLt,↓reduceDIte,Fin.eta,Option.getD_some]
+  cases e : weights.val[j.val]? with
+  | none => rw [e] at f; contradiction
+  | some x =>
+    rw [e] at f
+    rw [← Option.some.inj f]
+    rfl
+end
+end units
+#print axioms wide.mapped
+#print axioms wide.scaled
+#print axioms wide.scale_value
+#print axioms units.dot_one
+#print axioms units.inner_loop
+#print axioms units.outer_loop
+#print axioms units.source
+#print axioms units.mixture

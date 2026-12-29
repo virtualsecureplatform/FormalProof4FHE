@@ -1,0 +1,305 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustSchedule (branch)
+open HayateRustAccess (page)
+open HayateRustContext (past)
+open HayateLookupPoint (early)
+open HayateRustVerifiers (gates)
+open HayatePayload (atSlot)
+open HayateTerminalMessages (finished)
+open HayateProjectionGuard (Guard)
+open HayateDeferredLayout (readSource)
+open HayateRustGkr (sourceName)
+variable {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    {f h l m : List Input} {nG : Nat}
+    {look : LookupAt rr cache nG} {mr : MatchedRegion rr first last cache prof nG}
+open RustPack (arrayOf arrayVec array_injective)
+open HayateRustMaterials (keyColumns rootList key_call mainParams switchParams manifestIndex)
+open support (CanonicalVerifierOracle)
+open coordinates (plainCopy)
+open HayateRustAssembly (keyListId)
+open Aeneas.Std.core.result.Result (Ok)
+set_option maxHeartbeats 900000
+open HayateSetupBytes (Roots)
+open HayateParentRoots (flatten)
+open HayateParentBytes (initialCount carryCount)
+open HayateRustAssembly (coeffRoots accumulators)
+open HayateRustRoleOpening (prefixed)
+open HayateRustVerifiers (comparisons params)
+open HayateRustCalls (Value)
+open HayateFirstSource (count)
+open HayateLocations (Version)
+open support (Rectangular atGate RootShape)
+variable {d m₁ m₂ : Nat}
+set_option maxHeartbeats 1300000
+def rootWords (xs : Roots d) : V α :=
+  arrayOf RustPack.commitment (List.ofFn xs)
+
+def gateColumns (f : Fin d → V α) : V α := .fields (List.ofFn f)
+
+def oneColumn (f : Fin d → V α) : V α := (List.ofFn f).headD (.fields [])
+
+def perColumn (k : Entry) (f : Fin d → V α) := if singleGate k then oneColumn f else gateColumns f
+
+def inputsCount (b : Bool) (k : Entry) (n : Nat) :=
+  if b then initialCount (branch k) n else 0
+
+structure RootData (b : Bool) (k : Entry) (n : Nat) where
+  cs : Fin n → Roots (relationD b + 1)
+  inputs : Roots (inputsCount b k n)
+  bs : Fin n → Roots (borrowSize b)
+
+def RootData.middle (q : RootData b k n) (i : Fin n) :=
+  if h : i.val < inputsCount b k n then [q.inputs ⟨i.val,h⟩] else []
+
+def RootData.row (q : RootData b k n) (i : Fin n) :=
+  List.ofFn (q.cs i) ++ q.middle i ++ (if singleGate k then [] else List.ofFn (q.bs i))
+
+def RootData.listed (q : RootData b k n) (key : Roots (relationD b)) :=
+  flatten q.row ++ List.ofFn key ++
+    (if singleGate k then flatten (fun i => List.ofFn (q.bs i)) else [])
+
+structure Filed (mr : MatchedRegion rr first last cache prof nG)
+    (key : Roots (relationD b)) (q : RootData b k nG) : Prop where
+  coefficients : coeffRoots b k a = perColumn k (fun i => rootWords (q.cs i))
+  extra : (b && !prefixed k) = true → (packet b a).get 2 =
+    if singleGate k then oneColumn (fun i => RustPack.commitment (q.inputs i))
+    else rootWords q.inputs
+  borrowed : (comparisons b a).get 0 = perColumn k (fun i => rootWords (q.bs i))
+  issued : List.ofFn (tablePlan mr.region.bound).layout.commit = q.listed key
+theorem fixed_rows {cs : Slice (Vec Digest)} (shape : Rectangular cs n d) :
+    ∃ xs : Fin n → Roots d,
+      (∀ i, cs.val[i.val]?.map Subtype.val = some (List.ofFn (xs i))) ∧
+      arrayOf (arrayVec (RustPack.commitment (α := α))) cs.val =
+        gateColumns (fun i => rootWords (xs i)) := by
+  have read : ∀ i : Fin n, ∃ xs : Roots d,
+      cs.val[i.val]?.map Subtype.val = some (List.ofFn xs) := by
+    intro i
+    have lt : i.val < cs.val.length := by rw [shape.size]; exact i.isLt
+    let v := cs.val[i.val]
+    have h : cs.val[i.val]? = some v := List.getElem?_eq_getElem lt
+    exact ⟨HayateParentRoots.array v.val (shape.width _ _ h),by rw [HayateParentRoots.values,h];rfl⟩
+  choose xs rows using read
+  refine ⟨xs,rows,?_⟩
+  unfold gateColumns arrayOf
+  apply congrArg Value.fields
+  apply List.ext_getElem (by simp [shape.size])
+  intro i u v
+  rw [List.getElem_map,List.getElem_ofFn]
+  have bound : i < cs.val.length := by simpa using u
+  have hit := rows ⟨i,by rw [← shape.size];exact bound⟩
+  rw [List.getElem?_eq_getElem bound] at hit
+  exact congrArg (arrayOf RustPack.commitment) (Option.some.inj hit)
+
+theorem at_gates {f : Nat → List Digest} {rows : Fin n → List Digest}
+    (eq : ∀ i, f i.val = rows i) :
+    (List.range n).flatMap f = flatten rows := by
+  rw [show List.range n = List.ofFn (fun i : Fin n => i.val) from by
+    apply List.ext_getElem (by simp)
+    intro j h k
+    simp]
+  rw [List.flatMap_def,List.map_ofFn]
+  exact congrArg List.flatten (congrArg List.ofFn (funext eq))
+def hasInput (b : Bool) (k : Entry) := b && !prefixed k
+
+theorem inputs_count (b : Bool) (k : Entry) (g : Nat) :
+    inputsCount b k g = if hasInput b k then g else 0 := by
+  cases b <;> cases k <;> rfl
+
+theorem batch_inputs (issued : BatchListed mr) :
+    ∃ xs : Roots (inputsCount b k nG),
+      (hasInput b k = true → (packet b a).get 2 = rootWords (α := α) xs) ∧
+      ∀ i : Fin nG, (issued.acc.bind (fun vs => vs.val[i.val]?)).toList =
+        if h : i.val < inputsCount b k nG then [xs ⟨i.val,h⟩] else [] := by
+  have mid := issued.middle
+  change (if hasInput b k then _ else _) = _ at mid
+  rw [inputs_count]
+  by_cases yes : hasInput b k = true
+  · rw [ite_eq_left yes] at mid ⊢
+    generalize eq : issued.acc = ys at mid ⊢
+    cases ys with
+    | none => cases mid
+    | some arr =>
+      have len := issued.shape.inputsSize arr eq
+      let xs := HayateParentRoots.array arr.val len
+      have equal : List.ofFn xs = arr.val := HayateParentRoots.values _ _
+      refine ⟨xs,fun _ => ?_,fun i => ?_⟩
+      · rw [rootWords,equal]
+        exact (List.cons.inj (Value.variant.inj mid).2).1
+      simp only [Option.bind_some,dite_eq_left i.isLt,← equal,List.getElem?_ofFn]
+      rfl
+  rw [ite_eq_right yes] at mid ⊢
+  generalize issued.acc = ys at mid ⊢
+  cases ys with
+  | some => cases mid
+  | none =>
+    exact ⟨0,fun h => (yes h).elim,fun i => by simp⟩
+
+theorem batch_middle {xs : Roots (inputsCount b k n)} (i : Fin n) :
+    (if h : i.val < inputsCount b k n then [xs ⟨i.val,h⟩] else []).length =
+      (hasInput b k).toNat := by
+  have count := inputs_count b k n
+  cases e : hasInput b k
+  · rw [e,ite_eq_right Bool.false_ne_true] at count
+    rw [dite_eq_right (by omega)]
+    rfl
+  rw [e,ite_eq_left rfl] at count
+  rw [dite_eq_left (by omega)]
+  rfl
+theorem role_size (mr : MatchedRegion rr first last cache prof nG) :
+    (tablePlan mr.region.bound).count =
+      (relationD b + 1 + (hasInput b k).toNat + borrowSize b)*nG + relationD b := by
+  have size := mr.region.ordered.geometry
+  cases b
+  · exact HayateGeometry.Switching.count size
+  have eq := HayateGeometry.Rotation.count size
+  cases k <;> exact eq
+
+theorem all_lengths (n : Nat) (f : Nat → List Digest) (s : Nat)
+    (sz : ∀ i : Fin n, (f i.val).length = s) :
+    ((List.range n).flatMap f).length = s*n := by
+  rw [at_gates (rows := fun i : Fin n => f i.val) (fun i => rfl)]
+  exact HayateParentRoots.length _ s sz
+
+theorem width_at {cs : Slice (Vec Digest)} (shape : Rectangular cs n d)
+    (i : Fin n) : ((cs.val[i.val]?.map Subtype.val).getD []).length = d := by
+  have inside : i.val < cs.val.length := by rw [shape.size]; exact i.isLt
+  rw [List.getElem?_eq_getElem inside]
+  exact shape.width i.val _ (List.getElem?_eq_getElem inside)
+
+theorem BatchListed.carries (issued : BatchListed mr) (pos : 0 < nG)
+    (keys : issued.keys.val.length = relationD b) :
+    Rectangular issued.bs nG (borrowSize b) := by
+  obtain ⟨len,rows⟩ := issued.shape.extras
+  obtain ⟨xs,_,place⟩ := batch_inputs issued
+  have coeffs := issued.shape.coefficients
+  rw [keys] at coeffs
+  have total := congrArg List.length issued.listed
+  rw [List.length_ofFn,List.length_append,List.length_map,keys,role_size mr,
+      all_lengths nG _ (relationD b + 1 + (hasInput b k).toNat + len) (fun i => by
+        rw [atGate,List.length_append,List.length_append,width_at coeffs i,width_at rows i,
+          place i,batch_middle])] at total
+  have same := Nat.eq_of_mul_eq_mul_right pos (Nat.add_right_cancel total)
+  cases Nat.add_left_cancel same
+  exact rows
+theorem listed_key {keys : Slice (CanonicalVerifierOracle Digest (V α))}
+    {key : Roots (relationD b)}
+    (incl : Includes extra (materialFx ctx)) (detail : Detailed extra rr)
+    (visible : rootList b a = rootWords key)
+    (called : rr.r (keyListId b k) = arrayOf keyOracle keys.val) :
+    keys.val.map (·.commitment) = List.ofFn key ∧ keys.val.length = relationD b := by
+  have eq := array_injective commit_inj ((detail.key_roots incl called).symm.trans visible)
+  exact ⟨eq,by simpa using congrArg List.length eq⟩
+
+theorem BatchListed.filed (issued : BatchListed mr) (pos : 0 < nG) (many : singleGate k = false)
+    {key : Roots (relationD b)}
+    (incl : Includes extra (materialFx ctx)) (detail : Detailed extra rr)
+    (visible : rootList b a = rootWords key) :
+    ∃ q, Filed mr key q := by
+  obtain ⟨keys,len⟩ := listed_key incl detail visible issued.publicKeys
+  have coefficients := issued.shape.coefficients
+  rw [len] at coefficients
+  obtain ⟨cs,cr,cc⟩ := fixed_rows (α := α) coefficients
+  obtain ⟨bs,br,bc⟩ := fixed_rows (α := α) (issued.carries pos len)
+  obtain ⟨xs,ms,mid⟩ := batch_inputs issued
+  let q : RootData b k nG := ⟨cs,xs,bs⟩
+  refine ⟨q,?_,?_,?_,?_⟩
+  · rw [perColumn,many,ite_eq_right Bool.false_ne_true]
+    exact issued.firstEq.trans cc
+  · intro eq
+    rw [many,ite_eq_right Bool.false_ne_true]
+    exact ms eq
+  · rw [perColumn,many,ite_eq_right Bool.false_ne_true]
+    exact issued.borrows.trans bc
+  rw [issued.listed,keys,RootData.listed,many,ite_eq_right Bool.false_ne_true,List.append_nil]
+  apply congrArg (· ++ List.ofFn key)
+  refine at_gates ?_
+  intro i
+  erw [atGate,cr i,br i,mid i,RootData.row,many,ite_eq_right Bool.false_ne_true]
+  rfl
+
+#print axioms fixed_rows
+#print axioms at_gates
+#print axioms inputs_count
+#print axioms batch_inputs
+#print axioms batch_middle
+#print axioms role_size
+#print axioms all_lengths
+#print axioms width_at
+#print axioms BatchListed.carries
+#print axioms listed_key
+#print axioms BatchListed.filed
+end
+end RustMachine

@@ -1,0 +1,101 @@
+namespace sexticbytes
+
+open Aeneas.Std (Array)
+open Aeneas.Std.alloc.vec (Vec)
+open BinomialExtensionField
+open WhirMultiProof (Raw)
+open HayateLeaves (Sextic)
+open InputIndexedOracle (Input)
+open RustMachine.Binary (integer64 raw raw_bytes)
+noncomputable section
+theorem collect (src : Slice U64) (n : Nat)
+    (j : Nat) (v : Sequence) (size : v.values.val.length = j)
+    (left : n = src.val.length - j) :
+    ∃ ys : Vec U64, serialize_loop ⟨src,j⟩ v = ok (.Ok (v.length,ys)) ∧
+      ys.val = v.values.val ++ src.val.drop j := by
+  induction n using Nat.strong_induction_on generalizing j v with
+  | ind n ih =>
+    rw [serialize_loop,loop.eq_1]
+    by_cases h : j < src.val.length
+    · let ys : Vec U64 := ⟨v.values.val ++ [src.val[j]],by
+        have lim := src.property
+        rw [List.length_append,List.length_singleton,size]
+        omega⟩
+      have push : v.values.push src.val[j] = ok ys := by
+        have lim : v.values.val.length + 1 ≤ Usize.max := by
+          rw [size]
+          exact (Nat.succ_le_of_lt h).trans src.property
+        simp only [Vec.push,lim,decide_true,Bool.or_true,dite_true]
+        apply congrArg Result.ok
+        exact Subtype.ext List.concat_eq_append
+      let next : Sequence := {v with values := ys}
+      have count : next.values.val.length = j + 1 := by
+        dsimp [next,ys]
+        simp only [List.length_append,List.length_singleton,size]
+      obtain ⟨out,run,eq⟩ := ih (src.val.length-(j+1)) (by omega) (j+1) next count rfl
+      have step : serialize_loop.body ⟨src,j⟩ v = ok (cont (⟨src,j+1⟩,next)) := by
+        dsimp only [serialize_loop.body,core.slice.iter.IteratorSliceIter.next]
+        rw [dite_eq_left (show j < src.len from h),bind_tc_ok]
+        have send : Sequence.serialize_element v src.val[j] = ok (.Ok (),next) := by
+          rw [Sequence.serialize_element,push,bind_tc_ok]
+        dsimp only
+        erw [send]
+        rfl
+      refine ⟨out,?_,?_⟩
+      · simp only [step]
+        exact run
+      · rw [eq,List.drop_eq_getElem_cons h]
+        dsimp only [next,ys]
+        rw [List.append_assoc,List.singleton_append]
+    · have step : serialize_loop.body ⟨src,j⟩ v = ok (done (.Ok (v.length,v.values))) := by
+        dsimp only [serialize_loop.body,core.slice.iter.IteratorSliceIter.next]
+        rw [dite_eq_right (show ¬j < src.len from h),bind_tc_ok]
+        rfl
+      refine ⟨v.values,?_,by rw [List.drop_eq_nil_of_le (le_of_not_gt h),List.append_nil]⟩
+      simp only [step]
+theorem serialized {D : Usize} (x : BinomialExtensionField D) :
+    ∃ ys : Vec U64, x.serialize () = ok (.Ok (D,ys)) ∧ ys.val = x.value.val := by
+  obtain ⟨v,h,q⟩ := collect (Array.to_slice x.value) D.val 0 ⟨D,Vec.new U64⟩ rfl
+    (by rw [Nat.sub_zero];exact x.value.property.symm)
+  exact ⟨v,h,q⟩
+
+def image (x : Sextic) : BinomialExtensionField 6#usize :=
+  ⟨⟨(List.ofFn x).map (fun j => integer64 j.val),by rw [List.length_map,List.length_ofFn];rfl⟩⟩
+
+def coordinates (x : Sextic) : Nat × List U64 :=
+  match (image x).serialize () with
+  | .ok (.Ok (d,xs)) => (d.val,xs.val)
+  | _ => (0,[])
+
+theorem order (x : Sextic) :
+    coordinates x = (6,(List.ofFn x).map fun j => integer64 j.val) := by
+  obtain ⟨ys,visit,values⟩ := serialized (image x)
+  rw [coordinates,visit]
+  simp only [values]
+  rfl
+
+def field (fixed : Bool) (x : Sextic) : List Input :=
+  let (n,vals) := coordinates x
+  RustMachine.Binary.put fixed n :: vals.map (fun j => raw j.val)
+
+theorem entry (x : Raw) : raw (integer64 x.val).val = WhirMultiProof.raw x := by
+  rw [raw_bytes]
+  exact congrArg (TranscriptFrame.littleEndian 8) (Nat.mod_eq_of_lt x.isLt)
+
+theorem field_order (fixed : Bool) (x : Sextic) :
+    (field fixed x).flatten = HayateParameterBytes.integer fixed 6 ++
+      WhirMultiProof.array WhirMultiProof.raw x := by
+  simp only [field,order,RustMachine.Binary.put_bytes,List.flatten_cons,List.map_map,
+    Function.comp_def,entry,WhirMultiProof.array,List.flatMap_def]
+
+theorem extension (x : Sextic) : (field true x).flatten = HayateLeaves.element x :=
+  field_order true x
+end
+end sexticbytes
+
+#print axioms sexticbytes.collect
+#print axioms sexticbytes.serialized
+#print axioms sexticbytes.order
+#print axioms sexticbytes.entry
+#print axioms sexticbytes.field_order
+#print axioms sexticbytes.extension

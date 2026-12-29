@@ -1,0 +1,927 @@
+
+namespace wiring
+
+open alloc.vec (Vec)
+open core.result.Result (Ok Err)
+abbrev CT (F : Type) := Vec F × F
+
+variable {F : Type}
+
+def Width (vs : List (CT F)) (lwe : Nat) :=
+  ∀ i, i < vs.length → ∃ x, vs[i]? = some x ∧ x.1.val.length = lwe
+
+theorem dimensions (xs : Slice (CT F)) (lwe : Usize)
+    (h : wire_dimensions xs lwe = ok true) : Width xs.val lwe.val := by
+  unfold wire_dimensions at h
+  obtain ⟨n,hn,h⟩ := advance h
+  have e : n = xs.len := of_decide_eq_true (Result.ok.inj h)
+  subst n
+  let P := fun j : Nat => ∃ x : CT F, xs.val[j]? = some x ∧ x.1.val.length = lwe.val
+  intro i hi
+  refine checked (P := P) (step := wire_dimensions_loop.body xs lwe)
+    ?_ hn i (by simp) hi
+  intro j r pass
+  simp only [wire_dimensions_loop.body] at pass
+  split at pass
+  · obtain ⟨⟨v,t⟩,hx,pass⟩ := advance pass
+    split at pass
+    · exact .inl (Result.ok.inj pass).symm
+    next size =>
+      obtain ⟨z,hz,pass⟩ := advance pass
+      refine .inr ⟨z,(Result.ok.inj pass).symm,increment hz,(v,t),indexed hx,?_⟩
+      simp at size
+      exact size
+  · exact .inl (Result.ok.inj pass).symm
+
+variable (eq : core.cmp.PartialEq F F)
+
+def Same (x y : CT F) :=
+  x.1.val.length = y.1.val.length ∧ eq.eq x.2 y.2 = ok true ∧
+  ∀ j, j < x.1.val.length → ∃ a b,
+    x.1.val[j]? = some a ∧ y.1.val[j]? = some b ∧ eq.eq a b = ok true
+
+theorem equal (x y : CT F) (h : wire_equal eq x y = ok true) : Same eq x y := by
+  obtain ⟨v,x⟩ := x
+  obtain ⟨w,y⟩ := y
+  simp only [wire_equal] at h
+  split at h
+  · cases h
+  next len =>
+    obtain ⟨b,hb,h⟩ := advance h
+    split at h
+    next good =>
+      obtain ⟨n,hn,h⟩ := advance h
+      have e : n = v.len := of_decide_eq_true (Result.ok.inj h)
+      subst n
+      simp at len
+      refine ⟨len,hb.trans (congrArg ok good),?_⟩
+      intro i hi
+      refine checked (P := fun j => ∃ a b, v.val[j]? = some a ∧ w.val[j]? = some b ∧
+          eq.eq a b = ok true)
+        (step := wire_equal_loop.body eq v w) ?_ hn i (by simp) hi
+      intro j r pass
+      simp only [wire_equal_loop.body] at pass
+      split at pass
+      · obtain ⟨a,ha,pass⟩ := advance pass
+        obtain ⟨c,hc,pass⟩ := advance pass
+        obtain ⟨q,hq,pass⟩ := advance pass
+        split at pass
+        next okq =>
+          obtain ⟨z,hz,pass⟩ := advance pass
+          exact .inr ⟨z,(Result.ok.inj pass).symm,increment hz,a,c,
+            atVec ha,atVec hc,hq.trans (congrArg ok okq)⟩
+        · exact .inl (Result.ok.inj pass).symm
+      · exact .inl (Result.ok.inj pass).symm
+    · cases h
+
+section Collect
+
+variable {R T : Type} (inst : WireReader R T) (reader : R)
+
+def Produced (xs : Vec T) :=
+  ∀ i, i < xs.val.length → ∃ g : Usize, ∃ t,
+    g.val = i ∧ xs.val[i]? = some t ∧ inst.at reader g = ok (Ok t)
+
+theorem collect_loop (k : Usize) (out xs : Vec T) (i : Usize)
+    (acc : xs.val.length = i.val) (inv : Produced inst reader xs) (le : i.val ≤ k.val)
+    (h : collect_gates_loop inst k reader xs i = ok (Ok out)) :
+    out.val.length = k.val ∧ Produced inst reader out := by
+  induction hh : k.val - i.val using Nat.strong_induction_on generalizing i xs with
+  | ind n ih =>
+    unfold collect_gates_loop at h
+    rw [loop.eq_1] at h
+    cases b : collect_gates_loop.body inst k reader xs i with
+    | fail | div => simp only [b] at h; contradiction
+    | ok result =>
+      simp only [b] at h
+      unfold collect_gates_loop.body at b
+      split at b
+      next lt =>
+        change i.val < k.val at lt
+        obtain ⟨r,hr,b⟩ := advance b
+        cases r with
+        | Err e =>
+          change ok (done (Err e)) = _ at b
+          rw [← Result.ok.inj b] at h
+          change ok (Err e) = ok (Ok out) at h
+          cases h
+        | Ok t =>
+          simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at b
+          obtain ⟨ys,hy,b⟩ := advance b
+          obtain ⟨g,hg,b⟩ := advance b
+          rw [← Result.ok.inj b] at h
+          have step := increment hg
+          have snoc := pushed hy
+          have len : ys.val.length = g.val := by simp [snoc,step,acc]
+          apply ih (k.val - g.val) (by omega) ys g len _ (by omega) h rfl
+          intro j hj
+          rcases Nat.lt_or_ge j i.val with before | after
+          · obtain ⟨u,v,e,hv,pass⟩ := inv j (by omega)
+            rw [snoc,List.getElem?_append_left (by omega)]
+            exact ⟨u,v,e,hv,pass⟩
+          · have pos : j = i.val := by omega
+            refine ⟨i,t,pos.symm,?_,hr⟩
+            rw [snoc,List.getElem?_append_right (by omega),acc,pos,Nat.sub_self]
+            rfl
+      next ge =>
+        change ¬ i.val < k.val at ge
+        rw [← Result.ok.inj b] at h
+        change ok (Ok xs) = ok (Ok out) at h
+        cases h
+        exact ⟨by omega,inv⟩
+
+theorem collect (k : Usize) (out : Vec T)
+    (h : collect_gates inst k reader = ok (Ok out)) :
+    out.val.length = k.val ∧ Produced inst reader out :=
+  collect_loop inst reader k out (alloc.vec.Vec.new T) 0#usize (by simp)
+    (by intro i hi; simp at hi) (by simp) h
+
+end Collect
+
+variable (p : WiredProgram F) (outputs : Slice (CT F))
+
+def Selected (u : Nat) :=
+  ∃ j : Usize, ∃ x y, p.output_gates.val[u]? = some j ∧ j.val < p.gates.val.length ∧
+    outputs.val[j.val]? = some x ∧ p.outputs.val[u]? = some y ∧ Same eq x y
+
+theorem select_all
+    (h : wire_public_loop eq p.output_gates p.outputs outputs p.gates.len 0#usize =
+      ok p.outputs.len) :
+    ∀ u, u < p.outputs.val.length → Selected eq p outputs u := by
+  intro i hi
+  refine checked (P := Selected eq p outputs)
+    (step := wire_public_loop.body eq p.output_gates p.outputs outputs p.gates.len)
+    ?_ h i (by simp) hi
+  intro j r pass
+  simp only [wire_public_loop.body] at pass
+  split at pass
+  · obtain ⟨idx,hidx,pass⟩ := advance pass
+    split at pass
+    · exact .inl (Result.ok.inj pass).symm
+    next lo =>
+      obtain ⟨x,hx,pass⟩ := advance pass
+      obtain ⟨y,hy,pass⟩ := advance pass
+      obtain ⟨b,hb,pass⟩ := advance pass
+      split at pass
+      next good =>
+        obtain ⟨z,hz,pass⟩ := advance pass
+        refine .inr ⟨z,(Result.ok.inj pass).symm,increment hz,idx,x,y,atVec hidx,
+          ?_,indexed hx,atVec hy,equal eq x y (hb.trans (congrArg ok good))⟩
+        exact lt_of_not_ge lo
+      · exact .inl (Result.ok.inj pass).symm
+  · exact .inl (Result.ok.inj pass).symm
+
+structure Checked (width : Nat) : Prop where
+  nonempty : 0 < p.gates.val.length
+  length : outputs.val.length = p.gates.val.length
+  count : p.output_gates.val.length = p.outputs.val.length
+  inputs : Width p.inputs.val width
+  gates : Width outputs.val width
+  out : Width p.outputs.val width
+  selected : ∀ u, u < p.outputs.val.length → Selected eq p outputs u
+
+theorem check_public (lwe : Usize)
+    (h : wire_public eq p outputs lwe = ok (Ok ())) : Checked eq p outputs lwe.val := by
+  simp only [wire_public] at h
+  split at h
+  · cases h
+  rename_i nonzero
+  split at h
+  · cases h
+  rename_i size
+  split at h
+  · cases h
+  rename_i count
+  obtain ⟨a,ha,h⟩ := advance h
+  cases a with
+  | false => cases h
+  | true =>
+    obtain ⟨b,hb,h⟩ := advance h
+    cases b with
+    | false => cases h
+    | true =>
+      obtain ⟨c,hc,h⟩ := advance h
+      cases c with
+      | false => cases h
+      | true =>
+        obtain ⟨j,hj,h⟩ := advance h
+        split at h
+        · cases h
+        next stop =>
+          have e : j = p.outputs.len := by apply UScalar.val_eq_imp; simpa using stop
+          subst j
+          simp at count size
+          refine ⟨?_,size,count,dimensions _ _ ha,dimensions _ _ hb,dimensions _ _ hc,
+            select_all eq p outputs hj⟩
+          apply Nat.pos_of_ne_zero
+          intro zero
+          apply nonzero
+          apply UScalar.val_eq_imp
+          simpa using zero
+
+def lookup (gate : Nat) (r : WireRef) (x : CT F) : Prop :=
+  match r with
+  | .ProgramInput i => i.val < p.inputs.val.length ∧ p.inputs.val[i.val]? = some x
+  | .GateOutput i => i.val < gate ∧ outputs.val[i.val]? = some x
+
+theorem lookup_ok (g : Usize) (r : WireRef) (x : CT F)
+    (h : wire_value p.inputs.deref outputs g r = ok (Ok x)) : lookup p outputs g.val r x := by
+  cases r <;> simp only [wire_value,lookup] at *
+  all_goals
+    split at h
+    next lt =>
+      obtain ⟨v,hv,h⟩ := advance h
+      cases h
+      exact ⟨lt,indexed hv⟩
+    · cases h
+
+def make (x y z : CT F) : Statement F :=
+  ⟨x.1.deref,x.2,y.1.deref,y.2,z.1.deref,z.2⟩
+
+def Resolved (i : Nat) (s : Statement F) :=
+  ∃ l r x y z, p.gates.val[i]? = some (l,r) ∧ lookup p outputs i l x ∧
+    lookup p outputs i r y ∧ outputs.val[i]? = some z ∧ s = make x y z
+
+variable (copy : core.marker.Copy F)
+
+theorem resolve (g : Usize) (s : Statement F)
+    (h : wire_statement copy p outputs g = ok (Ok s)) : Resolved p outputs g.val s := by
+  unfold wire_statement at h
+  obtain ⟨⟨l,r⟩,he,h⟩ := advance h
+  obtain ⟨left,hl,h⟩ := advance h
+  cases left with
+  | Err e => cases h
+  | Ok x =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at h
+    obtain ⟨right,hr,h⟩ := advance h
+    cases right with
+    | Err e => cases h
+    | Ok y =>
+      simp only [bind_tc_ok] at h
+      obtain ⟨z,hz,h⟩ := advance h
+      refine ⟨l,r,x,y,z,atVec he,lookup_ok p outputs g l x hl,lookup_ok p outputs g r y hr,
+        indexed hz,?_⟩
+      exact (core.result.Result.Ok.inj (Result.ok.inj h)).symm
+
+theorem validation (lwe : Usize) (statements : Vec (Statement F))
+    (pass : validate_and_resolve_wired_statements copy eq p outputs lwe = ok (Ok statements)) :
+    Checked eq p outputs lwe.val ∧ statements.val.length = p.gates.val.length ∧
+      ∀ i, i < p.gates.val.length → ∃ s,
+        statements.val[i]? = some s ∧ Resolved p outputs i s := by
+  unfold validate_and_resolve_wired_statements at pass
+  obtain ⟨r,hr,pass⟩ := advance pass
+  cases r with
+  | Err e => cases pass
+  | Ok u =>
+    cases u
+    have collect_ok := collect (Wires.Insts.WiringWireReaderStatement copy)
+      ⟨p,outputs⟩ p.gates.len statements pass
+    have len : statements.val.length = p.gates.val.length := collect_ok.1
+    refine ⟨check_public eq p outputs lwe hr,len,?_⟩
+    intro i hi
+    obtain ⟨g,t,ig,ht,read⟩ := collect_ok.2 i (len.symm ▸ hi)
+    subst i
+    exact ⟨t,ht,resolve p outputs copy g t read⟩
+
+namespace Concrete
+
+open WhirMultiProof (Raw baseValue)
+open HayateStatementWords (Cipher C value Key)
+open HayateFrameCheck (GateIO)
+open HayateWireSelectors (Program Ref legal select)
+open HayateTransform (Pair)
+
+noncomputable section
+
+def raw (x : Goldilocks) : Raw := ⟨x.val,by simpa using x.hmax⟩
+
+theorem reduced (x y : Goldilocks) (h : Goldilocks.as_canonical_u64 x = ok y) :
+    baseValue (raw x) = baseValue (raw y) := by
+  unfold Goldilocks.as_canonical_u64 at h
+  split at h
+  · have e := UScalar.sub_equiv x modulus.goldilocks.P
+    rw [h] at e
+    have hv : x.val = y.val + NativeFields.goldilocksModulus := by
+      have hmod : modulus.goldilocks.P.val = NativeFields.goldilocksModulus := by
+        unfold modulus.goldilocks.P
+        rfl
+      rw [← hmod]
+      exact e.2.1
+    change (x.val : ZMod NativeFields.goldilocksModulus) = (y.val : ZMod _)
+    rw [hv,Nat.cast_add,ZMod.natCast_self,add_zero]
+  · rw [Result.ok.inj h]
+
+abbrev goldEq := Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+
+theorem gold_eq (x y : Goldilocks) (pass : goldEq.eq x y = ok true) :
+    baseValue (raw x) = baseValue (raw y) := by
+  change Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq x y = _ at pass
+  unfold Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq at pass
+  obtain ⟨i,hi,pass⟩ := advance pass
+  obtain ⟨j,hj,pass⟩ := advance pass
+  have e : i = j := of_decide_eq_true (Result.ok.inj pass)
+  rw [reduced x i hi,reduced y j hj,e]
+
+def cipher (vs : List Goldilocks) (b : Goldilocks) : Cipher :=
+  (fun i => raw (vs[i.val]?.getD b),raw b)
+
+def ct (x : CT Goldilocks) : Cipher := cipher x.1.val x.2
+
+theorem semantic_eq (x y : CT Goldilocks) (width : x.1.val.length = 728)
+    (h : Same goldEq x y) : value (ct x) = value (ct y) := by
+  unfold value
+  congr 1
+  · funext i
+    obtain ⟨a,b,ha,hb,pass⟩ := h.2.2 i.val (by rw [width]; exact i.isLt)
+    simpa only [Function.comp_apply,ct,cipher,ha,hb,Option.getD_some] using gold_eq a b pass
+  · exact gold_eq _ _ h.2.1
+
+def index (s : Usize) : NativeUsizeMessage.Usize := ⟨s.val,by
+  have h := s.hmax
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;> omega⟩
+
+def ref (r : WireRef) : Ref :=
+  match r with
+  | .ProgramInput j => (false,index j)
+  | .GateOutput j => (true,index j)
+
+theorem present {α : Type} {xs : List α} {i : Nat} {v : α}
+    (h : xs[i]? = some v) (hi : i < xs.length) : xs[i] = v :=
+  Option.some.inj ((List.getElem?_eq_getElem hi).symm.trans h)
+
+theorem width_at {vs : List (CT Goldilocks)} {x : CT Goldilocks} {i : Nat}
+    (all : Width vs 728) (at_i : vs[i]? = some x) : x.1.val.length = 728 := by
+  have hi := List.getElem?_eq_some_iff.mp at_i
+  obtain ⟨y,hy,yw⟩ := all i hi.choose
+  have eq := Option.some.inj (at_i.symm.trans hy)
+  exact eq.symm ▸ yw
+
+variable (q : WiredProgram Goldilocks) (zs : Slice (CT Goldilocks))
+
+abbrev Gate := Fin q.gates.val.length
+
+def program (count : q.output_gates.val.length = q.outputs.val.length) :
+    Program q.inputs.val.length q.gates.val.length q.outputs.val.length where
+  inputs i := ct q.inputs.val[i.val]
+  gates g := (ref q.gates.val[g.val].1,ref q.gates.val[g.val].2)
+  indices j := index (q.output_gates.val[j.val]'(by rw [count]; exact j.isLt))
+  outputs j := ct q.outputs.val[j.val]
+
+def wires (len : zs.val.length = q.gates.val.length) : Gate q → Cipher :=
+  fun j => ct (zs.val[j.val]'(by rw [len]; exact j.isLt))
+
+def io (s : Statement Goldilocks) : GateIO :=
+  ((value (cipher s.left_a.val s.left_b),value (cipher s.right_a.val s.right_b)),
+    value (cipher s.output_a.val s.output_b))
+
+def Sized (s : Statement Goldilocks) :=
+  s.left_a.val.length = 728 ∧ s.right_a.val.length = 728 ∧ s.output_a.val.length = 728
+
+variable (valid : Checked goldEq q zs 728)
+include valid
+
+theorem one_wire (g : Gate q) (r : WireRef) (x : CT Goldilocks)
+    (h : lookup q zs g.val r x) :
+    legal q.inputs.val.length g.val (ref r) ∧ x.1.val.length = 728 ∧
+      select (program q valid.count) (wires q zs valid.length) g (ref r) = some (value (ct x)) := by
+  cases r with
+  | ProgramInput i =>
+    obtain ⟨lo,where_x⟩ := h
+    refine ⟨lo,width_at valid.inputs where_x,?_⟩
+    simp only [ref,index,select,program,lo,present where_x lo]
+    rfl
+  | GateOutput i =>
+    obtain ⟨lo,where_x⟩ := h
+    refine ⟨lo,width_at valid.gates where_x,?_⟩
+    have hi : i.val < zs.val.length := by rw [valid.length]; exact lo.trans g.isLt
+    simp only [ref,index,select,wires,↓reduceIte,lo,present where_x hi]
+    rfl
+
+theorem one_gate (g : Gate q) (s : Statement Goldilocks)
+    (h : Resolved q zs g.val s) :
+    let pg := program q valid.count
+    legal q.inputs.val.length g.val (pg.gates g).1 ∧
+    legal q.inputs.val.length g.val (pg.gates g).2 ∧ Sized s ∧
+    pg.reference (wires q zs valid.length) g = some (io s) := by
+  intro pg
+  obtain ⟨l,r,x,y,z,hg,hl,hr,hz,rfl⟩ := h
+  have left := one_wire q zs valid g l x hl
+  have right := one_wire q zs valid g r y hr
+  have gg : pg.gates g = (ref l,ref r) := by
+    simp only [pg,program,present hg g.isLt]
+  have out : wires q zs valid.length g = ct z :=
+    congrArg ct (present hz (by rw [valid.length]; exact g.isLt))
+  rw [Program.reference,gg]
+  refine ⟨left.1,right.1,⟨left.2.1,right.2.1,width_at valid.gates hz⟩,?_⟩
+  simp only [pg,left.2.2,right.2.2,out]
+  rfl
+
+theorem one_output (u : Fin q.outputs.val.length) :
+    let pg := program q valid.count
+    ∃ h : (pg.indices u).val < q.gates.val.length,
+      value (pg.outputs u) = value (wires q zs valid.length ⟨_,h⟩) := by
+  intro pg
+  obtain ⟨j,x,y,hj,lo,hx,hy,pass⟩ := valid.selected u.val u.isLt
+  have eq : (pg.indices u).val = j.val := by
+    have pos : u.val < q.output_gates.val.length := by rw [valid.count]; exact u.isLt
+    simp only [pg,program,present hj pos,index]
+  have sz := width_at valid.gates hx
+  have he := semantic_eq x y sz pass
+  have hi : j.val < zs.val.length := by rw [valid.length]; exact lo
+  refine ⟨by rw [eq]; exact lo,?_⟩
+  have a : pg.outputs u = ct y := congrArg ct (present hy u.isLt)
+  have b : ∀ h : (pg.indices u).val < q.gates.val.length,
+      wires q zs valid.length ⟨_,h⟩ = ct x := by
+    intro h
+    apply congrArg ct
+    apply present
+    rw [eq]
+    exact hx
+  rw [a,b,he]
+
+omit valid in
+theorem matched (copy : core.marker.Copy Goldilocks) (lwe : Usize)
+    (width : lwe.val = 728) (statements : Vec (Statement Goldilocks))
+    (pass : validate_and_resolve_wired_statements copy goldEq q zs lwe = ok (Ok statements))
+    (key : Key) (handoff : Gate q → Pair) :
+    statements.val.length = q.gates.val.length ∧
+    ∃ count : q.output_gates.val.length = q.outputs.val.length,
+    ∃ len : zs.val.length = q.gates.val.length,
+    ∃ h : (program q count).Valid,
+      (program q count).check (wires q zs len) = true ∧
+      ((program q count).submit h key (wires q zs len) handoff).matched ∧
+      ∀ g : Gate q, ∃ s, statements.val[g.val]? = some s ∧ Sized s ∧
+        let c := ((program q count).submit h key (wires q zs len) handoff).batch
+        io s = (c.statement.inputs g,c.outputs g) := by
+  obtain ⟨ok,sz,all⟩ := validation goldEq q zs copy lwe statements pass
+  rw [width] at ok
+  let pg := program q ok.count
+  let ws := wires q zs ok.length
+  have checks : pg.Valid := by
+    refine ⟨ok.nonempty,?_,fun u => (one_output q zs ok u).choose⟩
+    intro g
+    obtain ⟨s,_,h⟩ := all g.val g.isLt
+    have good := one_gate q zs ok g s h
+    exact ⟨good.1,good.2.1⟩
+  have pass_check : pg.check ws = true := by
+    rw [Program.check,dite_eq_left checks,decide_eq_true_eq]
+    intro u
+    exact (one_output q zs ok u).choose_spec
+  obtain ⟨h,match_all⟩ := (Program.matched pg key ws handoff).mp pass_check
+  refine ⟨sz,ok.count,ok.length,h,pass_check,match_all,?_⟩
+  intro g
+  obtain ⟨s,hs,resolved⟩ := all g.val g.isLt
+  have good := (one_gate q zs ok g s resolved).2.2
+  exact ⟨s,hs,good.1,Option.some.inj (good.2.symm.trans
+    (Program.resolved pg h key ws handoff g))⟩
+
+#print axioms validation
+#print axioms gold_eq
+#print axioms matched
+
+end
+end Concrete
+end wiring
+
+namespace wiring
+open HayateExtract
+open alloc.vec (Vec)
+open core.result.Result (Ok Err)
+open WhirMultiProof (Raw baseValue)
+open HayateStatementWords (Cipher C value Key)
+open HayateFrameCheck (GateIO)
+noncomputable section
+namespace Concrete
+
+abbrev goldAdd := Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks
+
+theorem epsilon : EPSILON = ok 4294967295#u64 := by
+  unfold EPSILON
+  rfl
+
+theorem wrap (x y : U64) :
+    let p := core.num.U64.overflowing_add x y
+    p.1.val + (if p.2 then 2^64 else 0) = x.val + y.val := by
+  have h := core.num.U64.overflowing_add_eq x y
+  dsimp only at *
+  split at h
+  · rw [h.2]
+    have sz : UScalar.size .U64 = 2^64 := by simp [U64.size,U64.numBits]
+    rw [sz] at h
+    exact h.1
+  · rw [h.2]
+    exact h.1
+
+
+theorem plus {v k z : U64} (h : v + k = ok z) : z.val = v.val + k.val := by
+  have eq := UScalar.add_equiv v k
+  rw [h] at eq
+  exact eq.2.1
+
+theorem reduced_sum (x y z : U64)
+    (pass : U64.Insts.WiringAddReduceGoldilocksModulusU64U64.add_reduce x y () = ok z) :
+    ∃ k, x.val + y.val = z.val + k * NativeFields.goldilocksModulus := by
+  unfold U64.Insts.WiringAddReduceGoldilocksModulusU64U64.add_reduce at pass
+  have hw := wrap x y
+  cases hr : core.num.U64.overflowing_add x y with
+  | mk a b =>
+    rw [hr] at hw
+    simp only [hr,lift,bind_tc_ok,epsilon] at pass
+    obtain ⟨u,hu,pass⟩ := advance pass
+    have e := UScalar.mul_equiv (UScalar.cast_fromBool .U64 b) 4294967295#u64
+    change UScalar.mul _ _ = ok u at hu
+    rw [hu] at e
+    have c : u.val = if b then 4294967295 else 0 := by
+      rw [e.2.1]
+      cases b <;> rfl
+    have hw' := wrap a u
+    cases hv : core.num.U64.overflowing_add a u with
+    | mk v d =>
+      rw [hv] at hw' pass
+      have hm : NativeFields.goldilocksModulus = 18446744069414584321 := rfl
+      refine ⟨b.toNat + d.toNat,?_⟩
+      rw [hm]
+      clear hu e hr hv
+      cases d
+      · change ok v = ok z at pass
+        cases pass
+        cases b <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,
+          ↓reduceIte] at * <;> omega
+      · change v + 4294967295#u64 = ok z at pass
+        have plusval := plus pass
+        have vv : (4294967295#u64).val = 4294967295 := rfl
+        rw [vv] at plusval
+        cases b <;> simp only [Bool.toNat_true,Bool.toNat_false,reduceCtorEq,
+          ↓reduceIte] at * <;> omega
+
+theorem gold_add (x y z : Goldilocks) (pass : goldAdd.add x y = ok z) :
+    baseValue (raw z) = baseValue (raw x) + baseValue (raw y) := by
+  change Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add x y = _ at pass
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add at pass
+  obtain ⟨u,hu,h⟩ := advance pass
+  obtain ⟨k,hk⟩ := reduced_sum x y u hu
+  rw [← Result.ok.inj h]
+  change (u.val : ZMod NativeFields.goldilocksModulus) =
+    (x.val : ZMod _) + (y.val : ZMod _)
+  rw [← Nat.cast_add,hk,Nat.cast_add,Nat.cast_mul,ZMod.natCast_self,mul_zero,add_zero]
+
+section Builder
+
+variable {T B : Type}
+
+def Built (P : Nat → T → Prop) (xs : Vec T) : Prop :=
+  ∀ j, j < xs.val.length → ∃ x, xs.val[j]? = some x ∧ P j x
+
+theorem build_loop (P : Nat → T → Prop)
+    (step : Vec T × Usize → Result (ControlFlow (Vec T × Usize) B))
+    (k : Nat) (out : Vec T) (last : B)
+    (body : ∀ xs i r, step (xs,i) = ok r →
+      (∃ ys : Vec T, ∃ g : Usize, ∃ t, r = cont (ys,g) ∧ i.val < k ∧
+        ys.val = xs.val ++ [t] ∧ g.val = i.val + 1 ∧ P i.val t) ∨
+      (∃ z, r = done z ∧ (z = last → k ≤ i.val ∧ out = xs)))
+    (xs : Vec T) (i : Usize)
+    (acc : xs.val.length = i.val) (inv : Built P xs) (le : i.val ≤ k)
+    (h : loop step (xs,i) = ok last) : out.val.length = k ∧ Built P out := by
+  induction hh : k - i.val using Nat.strong_induction_on generalizing i xs with
+  | ind n ih =>
+    rw [loop.eq_1] at h
+    cases b : step (xs,i) with
+    | fail | div => rw [b] at h; contradiction
+    | ok r =>
+      rw [b] at h
+      rcases body xs i r b with ⟨ys,g,t,rfl,lt,snoc,inc,pass⟩ | ⟨z,rfl,close⟩
+      · have len : ys.val.length = g.val := by simp [snoc,inc,acc]
+        apply ih (k - g.val) (by omega) ys g len _ (by omega) h rfl
+        intro j hj
+        rcases Nat.lt_or_ge j i.val with before | after
+        · obtain ⟨u,hu,good⟩ := inv j (by omega)
+          rw [snoc,List.getElem?_append_left (by omega)]
+          exact ⟨u,hu,good⟩
+        · have pos : j = i.val := by omega
+          rw [pos]
+          refine ⟨t,?_,pass⟩
+          rw [snoc,List.getElem?_append_right (by omega),acc,Nat.sub_self]
+          rfl
+      · obtain ⟨ge,rfl⟩ := close (Result.ok.inj h)
+        exact ⟨by omega,inv⟩
+
+end Builder
+
+def SumAt (xs ys : Slice Goldilocks) (i : Nat) (z : Goldilocks) :=
+  ∃ a b, xs.val[i]? = some a ∧ ys.val[i]? = some b ∧
+    baseValue (raw z) = baseValue (raw a) + baseValue (raw b)
+
+abbrev goldCopy := Goldilocks.Insts.CoreMarkerCopy
+
+theorem masks (xs ys : Slice Goldilocks) (out : Vec Goldilocks)
+    (pass : add_masks goldCopy goldAdd xs ys = ok out) :
+    out.val.length = xs.val.length ∧ Built (SumAt xs ys) out := by
+  refine build_loop (SumAt xs ys)
+    (fun p => add_masks_loop.body goldAdd xs ys p.1 p.2)
+    xs.val.length out out ?_ (alloc.vec.Vec.new Goldilocks) 0#usize (by simp)
+    (by intro j hj; simp at hj) (by simp) pass
+  intro input j r h
+  dsimp only at h
+  unfold add_masks_loop.body at h
+  dsimp only at h
+  split at h
+  next lt =>
+    obtain ⟨a,ha,h⟩ := advance h
+    obtain ⟨b,hb,h⟩ := advance h
+    obtain ⟨z,hz,h⟩ := advance h
+    obtain ⟨zs,hzs,h⟩ := advance h
+    obtain ⟨g,hg,h⟩ := advance h
+    exact Or.inl ⟨zs,g,z,(Result.ok.inj h).symm,lt,pushed hzs,increment hg,
+      a,b,indexed ha,indexed hb,gold_add a b z hz⟩
+  next ge =>
+    exact Or.inr ⟨input,(Result.ok.inj h).symm,fun eq => ⟨Nat.le_of_not_lt ge,eq.symm⟩⟩
+
+section Conversions
+
+variable {Cfg S T E Map : Type}
+  (f : core.ops.function.Fn Map (Cfg × S) (core.result.Result T E))
+  (cfg : Cfg) (ss : Slice S) (mapper : Map)
+
+theorem collected (ts : Vec T)
+    (pass : nand_statements f cfg ss mapper = ok (Ok ts)) :
+    ts.val.length = ss.val.length ∧
+    Built (fun j t => ∃ s, ss.val[j]? = some s ∧ f.call mapper (cfg,s) = ok (Ok t)) ts := by
+  refine build_loop _
+    (fun p => nand_statements_loop.body f cfg ss mapper p.1 p.2)
+    ss.val.length ts (Ok ts) ?_ (alloc.vec.Vec.new T) 0#usize (by simp)
+    (by intro j hj; simp at hj) (by simp) pass
+  intro xs i r h
+  dsimp only at h
+  unfold nand_statements_loop.body at h
+  dsimp only at h
+  split at h
+  next lt =>
+    obtain ⟨s,hs,h⟩ := advance h
+    obtain ⟨x,hx,h⟩ := advance h
+    cases x with
+    | Err err =>
+      change ok (done (Err err)) = _ at h
+      exact Or.inr ⟨Err err,(Result.ok.inj h).symm,by intro eq; cases eq⟩
+    | Ok t =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at h
+      obtain ⟨ys,hy,h⟩ := advance h
+      obtain ⟨g,hg,h⟩ := advance h
+      exact Or.inl ⟨ys,g,t,(Result.ok.inj h).symm,lt,pushed hy,increment hg,
+        s,indexed hs,hx⟩
+  next ge =>
+    exact Or.inr ⟨Ok xs,(Result.ok.inj h).symm,
+      fun eq => ⟨Nat.le_of_not_lt ge,(core.result.Result.Ok.inj eq).symm⟩⟩
+
+end Conversions
+
+def operands (t : GeneralPbsStatement Goldilocks) : HayateStatementWords.Operands .prefixed :=
+  (cipher t.input_a.val t.input_b, fun i => raw (t.lut.val[i.val]?.getD t.input_b))
+
+def Table (xs : Vec Goldilocks) : Prop :=
+  xs.val.length = 1024 ∧ ∀ i : Fin 1024, ∃ x, xs.val[i.val]? = some x ∧
+    baseValue (raw x) = NativePublic.nandLut 1 i
+
+structure Converted (s : Statement Goldilocks) (t : GeneralPbsStatement Goldilocks) : Prop where
+  sized : Sized s
+  input : t.input_a.val.length = 728
+  lut : t.lut.val.length = 1024
+  outputs : t.output_a.val = s.output_a.val ∧ t.output_b = s.output_b
+  sent : HayateStatementWords.sent .prefixed (operands t) (io s).1
+  output : value (cipher t.output_a.val t.output_b) = (io s).2
+
+theorem gate {E L D : Type}
+    (lut : core.ops.function.FnOnce L Unit (core.result.Result (Vec Goldilocks) E))
+    (err : core.ops.function.FnOnce D Unit E) (l : L) (d : D) (lwe : Usize)
+    (s : Statement Goldilocks) (t : GeneralPbsStatement Goldilocks)
+    (width : lwe.val = 728) (known : ∀ xs, lut.call_once l () = ok (Ok xs) → Table xs)
+    (h : nand_gate goldCopy goldAdd lut err lwe s l d = ok (Ok t)) :
+    Converted s t := by
+  simp only [nand_gate] at h
+  split at h
+  · obtain ⟨_,_,h⟩ := advance h
+    cases h
+  next left =>
+    split at h
+    · obtain ⟨_,_,h⟩ := advance h
+      cases h
+    next right =>
+      split at h
+      · obtain ⟨_,_,h⟩ := advance h
+        cases h
+      next out =>
+        obtain ⟨u,hu,h⟩ := advance h
+        obtain ⟨r,hr,h⟩ := advance h
+        cases r with
+        | Err e => cases h
+        | Ok xs =>
+          simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at h
+          obtain ⟨b,hb,h⟩ := advance h
+          obtain ⟨v,hv,h⟩ := advance h
+          obtain ⟨w,hw,copy⟩ := WP.spec_imp_exists
+            (alloc.slice.Slice.to_vec_spec goldCopy.cloneInst s.output_a (by intros; rfl))
+          rw [hv] at hw
+          cases hw
+          subst v
+          cases h
+          obtain ⟨ulen,adds⟩ := masks _ _ _ hu
+          simp at left right out
+          have input : u.val.length = 728 := ulen.trans (left.trans width)
+          obtain ⟨len,tab⟩ := known xs hr
+          refine ⟨⟨left.trans width,right.trans width,out.trans width⟩,input,
+            len,⟨rfl,rfl⟩,⟨?_,?_⟩,rfl⟩
+          · simp only [operands,value,io,NativePublic.add]
+            congr 1
+            · funext i
+              obtain ⟨z,hz,a,c,ha,hc,plus⟩ := adds i.val (by rw [input]; exact i.isLt)
+              simpa only [Function.comp_apply,cipher,hz,ha,hc,Option.getD_some,
+                Pi.add_apply] using plus
+            · exact gold_add _ _ _ hb
+          · intro i
+            obtain ⟨x,hx,hp⟩ := tab i
+            simpa only [operands,hx,Option.getD_some] using hp
+
+abbrev goldNeg := Goldilocks.Insts.CoreOpsArithNegGoldilocks
+
+theorem gold_neg (x z : Goldilocks) (pass : goldNeg.neg x = ok z) :
+    baseValue (raw z) = -baseValue (raw x) := by
+  change Goldilocks.Insts.CoreOpsArithNegGoldilocks.neg x = _ at pass
+  unfold Goldilocks.Insts.CoreOpsArithNegGoldilocks.neg at pass
+  obtain ⟨u,hu,pass⟩ := advance pass
+  rw [← Result.ok.inj pass]
+  unfold U64.Insts.WiringNegReduceGoldilocksModulusU64.neg_reduce at hu
+  obtain ⟨v,hv,hu⟩ := advance hu
+  rw [reduced x v hv]
+  split at hu
+  next h =>
+    subst v
+    rw [← Result.ok.inj hu]
+    change ((0 : Nat) : ZMod NativeFields.goldilocksModulus) = -((0 : Nat) : ZMod _)
+    simp
+  next =>
+    have e := UScalar.sub_equiv modulus.goldilocks.P v
+    rw [hu] at e
+    have p : NativeFields.goldilocksModulus = u.val + v.val := by
+      have m : modulus.goldilocks.P.val = NativeFields.goldilocksModulus := by
+        unfold modulus.goldilocks.P; rfl
+      rw [← m]
+      exact e.2.1
+    change (u.val : ZMod NativeFields.goldilocksModulus) = -(v.val : ZMod _)
+    apply eq_neg_of_add_eq_zero_left
+    rw [← Nat.cast_add,← p,ZMod.natCast_self]
+
+theorem shr_value {x z : Usize} {n : I32} (h : x >>> n = ok z)
+    (lo : 0 ≤ n.val) (hi : n.val ≤ 2) : z.val = x.val >>> n.toNat := by
+  have okShift : n.val < (UScalarTy.Usize.numBits : Int) := by
+    rw [UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with e | e <;> rw [e] <;> omega
+  obtain ⟨v,hv,eq,_⟩ := WP.spec_imp_exists
+    (UScalar.ShiftRight_IScalar_spec x n lo okShift)
+  rw [h] at hv
+  cases hv
+  exact eq
+
+
+abbrev goldPrime := Goldilocks.Insts.WiringPrimeFieldU64
+
+theorem dense (n : Usize) (xs : Vec Goldilocks) (size : n.val = 1024)
+    (h : dense_nand_lut goldPrime n = ok xs) : Table xs := by
+  unfold dense_nand_lut at h
+  obtain ⟨m,hm,h⟩ := advance h
+  obtain ⟨q,hq,h⟩ := advance h
+  obtain ⟨low,hl,h⟩ := advance h
+  have p : low.val = NativeFields.goldilocksModulus / 8 := by
+    change ok Goldilocks.Insts.WiringPrimeFieldU64.MODULUS_VALUE = ok m at hm
+    cases hm
+    have shrink : goldPrime.coreopsbitShrSelf_ValueU32Self_ValueInst.shr
+        Goldilocks.Insts.WiringPrimeFieldU64.MODULUS_VALUE 3#u32 =
+        ok 2305843008676823040#u64 := by
+      unfold Goldilocks.Insts.WiringPrimeFieldU64.MODULUS_VALUE modulus.goldilocks.P
+      rfl
+    rw [shrink] at hq
+    cases hq
+    change ok 2305843008676823040#u64 = ok low at hl
+    cases hl
+    rfl
+  obtain ⟨x,hx,h⟩ := advance h
+  obtain ⟨y,hy,h⟩ := advance h
+  obtain ⟨mid,hm,h⟩ := advance h
+  obtain ⟨high,hh,h⟩ := advance h
+  have cut : mid.val = 768 := by
+    rw [added hm,shr_value hx (by decide) (by decide),shr_value hy (by decide) (by decide),size]
+    rfl
+  have made : xs.val.length = n.val ∧
+      Built (fun i z => z = if i < mid.val then low else high) xs := by
+    refine build_loop _
+      (fun p => dense_nand_lut_loop.body n low mid high p.1 p.2)
+      n.val xs xs ?_ (alloc.vec.Vec.new Goldilocks) 0#usize (by simp)
+      (by intro j hj; simp at hj) (by simp) h
+    intro ys i r b
+    simp only [dense_nand_lut_loop.body] at b
+    split at b
+    next lt =>
+      split at b
+      next bef =>
+        obtain ⟨vs,hs,b⟩ := advance b
+        obtain ⟨g,hg,b⟩ := advance b
+        exact Or.inl ⟨vs,g,low,(Result.ok.inj b).symm,lt,pushed hs,increment hg,
+          (ite_eq_left bef).symm⟩
+      next after =>
+        obtain ⟨vs,hs,b⟩ := advance b
+        obtain ⟨g,hg,b⟩ := advance b
+        exact Or.inl ⟨vs,g,high,(Result.ok.inj b).symm,lt,pushed hs,increment hg,
+          (ite_eq_right after).symm⟩
+    next ge =>
+      exact Or.inr ⟨ys,(Result.ok.inj b).symm,fun eq => ⟨Nat.le_of_not_lt ge,eq.symm⟩⟩
+  have len := made.1.trans size
+  refine ⟨len,?_⟩
+  intro i
+  obtain ⟨z,hz,eq⟩ := made.2 i.val (by rw [len]; exact i.isLt)
+  refine ⟨z,hz,?_⟩
+  have hlow : baseValue (raw low) =
+      ((HayateRadix.p/8 : Nat) : HayateRadix.F) :=
+    congrArg (fun x : Nat => (x : HayateRadix.F)) p
+  rw [eq,cut,HayateStatementWords.nand]
+  split <;> simp only [gold_neg low high hh,hlow]
+
+/-- Specialization of the two source adapters checked by the extractor.
+    Errors are erased to unit. Outside the dense profile there is no
+    successful call in this specialization. -/
+def makeLut (cfg : Config) : Unit → Result (core.result.Result (Vec Goldilocks) Unit) :=
+  fun _ => do
+    if cfg.n.val = 1024 ∧ cfg.lut_step.val = 1 then
+      let t ← dense_nand_lut goldPrime cfg.n
+      ok (Ok t)
+    else ok (Err ())
+
+abbrev S := Statement Goldilocks
+abbrev G := GeneralPbsStatement Goldilocks
+
+def fromNand (p : Config × S) : Result (core.result.Result G Unit) :=
+  nand_gate goldCopy goldAdd (BuiltinFnOnce _ _) (BuiltinFnOnce _ _)
+    p.1.lwe p.2 (makeLut p.1) (fun _ => ok ())
+
+def convert (cfg : Config) (statements : Slice S) :=
+  nand_statements (BuiltinFn _ _) cfg statements fromNand
+
+theorem nand (cfg : Config) (ss : Slice S) (ts : Vec G) (width : cfg.lwe.val = 728)
+    (h : convert cfg ss = ok (Ok ts)) :
+    ts.val.length = ss.val.length ∧
+    ∀ i, i < ss.val.length → ∃ s t,
+      ss.val[i]? = some s ∧ ts.val[i]? = some t ∧ Converted s t := by
+  obtain ⟨len,all⟩ := collected (BuiltinFn _ _) cfg ss fromNand ts h
+  refine ⟨len,?_⟩
+  intro i hi
+  obtain ⟨t,ht,s,hs,hst⟩ := all i (by rw [len]; exact hi)
+  refine ⟨s,t,hs,ht,gate (BuiltinFnOnce _ _) (BuiltinFnOnce _ _)
+    (makeLut cfg) (fun _ => ok ()) cfg.lwe s t width ?_ hst⟩
+  intro xs hl
+  change makeLut cfg () = _ at hl
+  unfold makeLut at hl
+  split at hl
+  next valid =>
+    obtain ⟨ys,hy,hl⟩ := advance hl
+    cases hl
+    exact dense cfg.n _ valid.1 hy
+  next => cases hl
+
+open HayateTransform (Pair)
+
+theorem program_nand (q : WiredProgram Goldilocks) (zs : Slice (CT Goldilocks))
+    (cfg : Config) (ss : Vec S) (ts : Vec G) (width : cfg.lwe.val = 728)
+    (valid : validate_and_resolve_wired_statements goldCopy goldEq q zs cfg.lwe = ok (Ok ss))
+    (pass : convert cfg ss = ok (Ok ts)) (key : Key) (handoff : Gate q → Pair) :
+    ts.val.length = q.gates.val.length ∧
+    ∃ count : q.output_gates.val.length = q.outputs.val.length,
+    ∃ len : zs.val.length = q.gates.val.length,
+    ∃ h : (program q count).Valid,
+      (program q count).check (wires q zs len) = true ∧
+      ((program q count).submit h key (wires q zs len) handoff).matched ∧
+      ∀ g : Gate q, ∃ s t, ss.val[g.val]? = some s ∧ ts.val[g.val]? = some t ∧
+        Converted s t ∧
+        let c := ((program q count).submit h key (wires q zs len) handoff).batch
+        HayateStatementWords.sent .prefixed (operands t) (c.statement.inputs g) ∧
+        value (cipher t.output_a.val t.output_b) = c.outputs g := by
+  obtain ⟨ns,count,len,valid,check,hm,each⟩ :=
+    matched q zs goldCopy cfg.lwe width ss valid key handoff
+  obtain ⟨nt,ok⟩ := nand cfg ss ts width pass
+  refine ⟨nt.trans ns,count,len,valid,check,hm,?_⟩
+  intro g
+  obtain ⟨s,hs,_,he⟩ := each g
+  obtain ⟨s',t,hs',ht,cv⟩ := ok g.val (by rw [ns]; exact g.isLt)
+  cases Option.some.inj (hs.symm.trans hs')
+  have left := congrArg Prod.fst he
+  have right := congrArg Prod.snd he
+  have sent := cv.sent
+  rw [left] at sent
+  exact ⟨s,t,hs,ht,cv,sent,cv.output.trans right⟩
+
+#print axioms gold_add
+#print axioms gold_neg
+#print axioms dense
+#print axioms nand
+#print axioms program_nand
+
+end Concrete
+end
+end wiring

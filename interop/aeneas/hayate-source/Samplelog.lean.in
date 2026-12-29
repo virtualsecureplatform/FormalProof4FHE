@@ -1,0 +1,141 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Coefficients
+open HayateCollector (prime)
+open Hooks (Log values inspect calls fresh)
+open Monomial (Response)
+variable {n : Usize} {xs : List U128}
+
+/-- The response size and canonical range follow from Steps itself.
+    No extra postcondition on a challenge method is imposed on the execution. -/
+def Observed (ts : List Token) : Prop :=
+  ∀ {a n xs}, Token.field a n xs ∈ ts → xs.length = n ∧ ∀ x ∈ xs, x < prime
+
+theorem observed (w : World) (l : Live) (op : Op S) : Observed (emitted w l op) := by
+  intro a n xs e
+  cases op <;> simp only [emitted] at e
+  all_goals try simp at e
+  · split at e <;> simp at e
+  split at e
+  next ys t r u run =>
+    simp only [List.mem_singleton,Token.field.injEq] at e
+    obtain ⟨rfl,rfl,rfl⟩ := e
+    obtain ⟨len,small⟩ := valid run
+    refine ⟨by rw [List.length_map,len],?_⟩
+    intro x hx
+    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+    exact small v hv
+  cases e
+
+theorem traced {ts : List Token} (walk : Steps p w x y)
+    (ev : y.events = x.events ++ ts) : Observed ts := by
+  induction walk generalizing ts with
+  | refl =>
+    have h := List.append_cancel_left (ev.symm.trans (List.append_nil _).symm)
+    subst ts
+    intro _ _ _ mem;cases mem
+  | @next z ys d t prev _ ih =>
+    obtain ⟨_,_,old,_,_,hist,_⟩ := prev.segment
+    change z.events ++ emitted _ _ _ = _ at ev
+    rw [hist,List.append_assoc] at ev
+    cases List.append_cancel_left ev
+    intro a n xs h
+    rcases List.mem_append.mp h with h | h
+    · exact ih hist h
+    · exact observed w z.live (p z.loc) h
+
+theorem Observed.samples {ts : List Token} (ok : Observed ts) {a : Input}
+    (h : Token.field a n.val (xs.map UScalar.val) ∈ ts) : Valid n xs := by
+  obtain ⟨size,small⟩ := ok h
+  rw [List.length_map] at size
+  exact ⟨size,fun x hx => small _ (List.mem_map_of_mem hx)⟩
+open hooks (classical_extension challenge_extension)
+variable {rep : Response} {d s : Block} {a : Slice U8} {t : Hooks.Wrapper}
+
+theorem scalar_member {v : wide.Six}
+    (run : hooks.Transcript.get_challenge (engine rep xs) (fresh d s true) a = ok (v,t)) :
+    Token.field (data a) 6 (xs.map UScalar.val) ∈ calls t := by
+  simp only [hooks.Transcript.get_challenge,fresh,lift,bind_tc_ok,massert,ite_true,
+    classical_extension,challenge_extension,Hooks.mul 1#usize 6#usize rfl,
+    engine,Monomial.agrees,Hooks.recorder,show 6#usize ≠ 0#usize from by decide,
+    ite_false,hooks.core.option.Option.ok_or,core.result.Result.Insts.CoreOpsTry.branch,
+    recover 1#usize 6#usize rfl] at run
+  cases e : callbacks.extension source 1#usize xs with
+  | fail err => rw [e] at run;cases run
+  | div => rw [e] at run;cases run
+  | ok v =>
+    simp only [e,bind_tc_ok] at run
+    obtain ⟨_,_,run⟩ := advance run
+    cases run
+    simp [calls,Log.emit]
+
+theorem vector_member {v : Vec U64}
+    (run : hooks.Transcript.get_vec_challenge (engine rep xs) (fresh d s false) a n = ok (v,t)) :
+    Token.field (data a) n.val (xs.map UScalar.val) ∈ calls t := by
+  simp only [hooks.Transcript.get_vec_challenge,fresh,lift,bind_tc_ok,massert,ite_true,
+    hooks.classical_prime,hooks.challenge_prime,engine] at run
+  cases e : callbacks.prime source n xs with
+  | fail err => rw [e] at run;cases run
+  | div => rw [e] at run;cases run
+  | ok v =>
+    simp only [e,bind_tc_ok,Monomial.agrees,Hooks.recorder] at run
+    cases run
+    simp [calls,Log.emit]
+end Coefficients
+
+#print axioms Coefficients.observed
+#print axioms Coefficients.traced
+#print axioms Coefficients.Observed.samples
+#print axioms Coefficients.scalar_member
+#print axioms Coefficients.vector_member
+end
+end RustMachine

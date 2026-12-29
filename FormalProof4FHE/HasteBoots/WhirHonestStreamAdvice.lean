@@ -51,7 +51,7 @@ theorem fixedGenerator (x : K) : law (failures bad x) ≤ ε := by
 include same risk in
 theorem adaptive : law {w | ∃ a, w ∈ bad a} ≤ 2^16 * ε := by
   let p : K[X] := X ^ (2^16 : ℕ) - C (-1)
-  have deg : p.natDegree = 2^16 := natDegree_X_pow_sub_C
+  have deg : p.natDegree = 2^16 := natDegree_X_pow_sub_C (-1 : K)
   have nz : p ≠ 0 := fun h => by rw [h,natDegree_zero] at deg; exact (by decide : 0 ≠ (2:ℕ)^16) deg
   have mem (a : Advice) : a.generator ∈ p.roots.toFinset := by
     rw [Multiset.mem_toFinset,mem_roots nz,IsRoot.def]

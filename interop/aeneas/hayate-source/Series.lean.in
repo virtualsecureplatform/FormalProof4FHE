@@ -1,0 +1,219 @@
+namespace RustRounds
+
+open HayateRustCalls HayateRustEntry HayateRustRoles HayateRustAccepted
+open HayateRustOpening (Checked whirProof roundField)
+open HayateRustRounds
+open InputIndexedOracle (World)
+open HayateLeaves (Sextic)
+open HayateRustWhir (Poly Reader)
+open RustKernels
+open quadratic (Trail SumcheckPoly coeffs)
+open Aeneas.Std.alloc.vec (Vec)
+open Aeneas.Std.core.result.Result (Ok)
+open scoped Classical
+noncomputable section
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 24000
+
+variable {α : Type} {m : M α} {w : World} {lifted : Bool}
+
+abbrev Message := SumcheckPoly Sextic
+
+def scalar (x : Sextic) : V α := .atom (.scalar x)
+def line (p : Message) : V α := .fields [scalar p.c0,scalar p.c1,scalar p.c2]
+def polys (xs : List Message) : V α := .fields (xs.map line)
+
+def Execution (w : World) (c : C α) :=
+  ∃ (s t : Trail) (ps : Slice Message) (x y : Sextic) (n r : Usize) (as : Vec Sextic),
+    c.arg 0 = .atom (.trail s) ∧ c.arg 1 = polys ps.val ∧
+    c.arg 2 = scalar x ∧ c.arg 3 = .word n.val ∧ c.arg 4 = .word r.val ∧
+    quadratic.verify_sumcheck_rounds wide.field (quadratic.driver w) s ps x n r =
+      ok (Ok (as,y),t) ∧ c.out = .fields [.fields (as.val.map scalar),scalar y] ∧ c.info = .endState t y
+
+def leaf (w : World) (m : M α) : M α :=
+  { m with primitive := fun name c =>
+      (name = HayateRustOpening.rounds → Execution w c) ∧ m.primitive name c }
+
+def tuple (r : Usize) (x : V α) (k bee : Usize) (xs : List (V α)) (params ctx accum : V α) : V α :=
+  .fields [.word r.val,x,.word k.val,.word bee.val,.fields xs,params,ctx,accum]
+
+/-- When the extracted FnMut returns successfully, the concrete method
+    selected by the release compiler has returned on that argument tuple.
+    Preserve the state passed from one callback to the next. -/
+def Visitor (m : M α) (b : Bool) (c : C α) :=
+  ∃ (S F : Type) (f : visit.Visitor (V α) F S (V α) (V α) (V α)) (s final : S) (err : F)
+      (ps : Slice (V α)) (ks : Slice Usize) (bee : Usize),
+    c.arg 0 = .fields ps.val ∧ c.arg 1 = .fields (ks.val.map fun i => .word i.val) ∧
+    c.arg 2 = .word bee.val ∧
+    visit.visit_whir_rounds f ps ks bee (c.arg 3) (c.arg 4) s (c.arg 6) err = ok (Ok c.out,final) ∧
+    ∀ u r x k z t h g, f.call_mut u (r,x,k,z,ps,c.arg 3,c.arg 4,h) = ok (Ok g,t) →
+      ∃ a, a.arg 1 = tuple r x k z ps.val (c.arg 3) (c.arg 4) h ∧ a.out = g ∧ Accepted m (stepId b) a
+
+def series (w : World) (m : M α) : M α :=
+  { leaf w m with primitive := fun name c =>
+    (∀ b, name = HayateRustRounds.visit b → Visitor (leaf w m) b c) ∧
+    (leaf w m).primitive name c }
+
+structure CheckedBatch (w : World) (c : C α) (ps : V α) (r n : Nat)
+    (s t : Trail) (x y : Sextic) (submitted : List Message) (as : List Sextic)
+    (v : Fin n → Poly) (reads : List Reader) : Prop where
+  messages : ps = polys submitted
+  length : submitted.length = n
+  start : c.arg 0 = .atom (.trail s)
+  sigma : c.arg 2 = scalar x
+  challenges : c.out = .fields [.fields (as.map scalar),scalar y]
+  finish : c.info = .endState t y
+  verified : quadratic.Verified w s t r n submitted x y as v reads
+
+def Valid (w : World) (c : C α) (ps : V α) (r n : Nat) :=
+  ∃ s t x y submitted as v reads,
+    CheckedBatch w c ps r n s t x y submitted as v reads
+
+theorem checked {c : C α} {ps : V α} {r n : Nat}
+    (ok : Execution w c)
+    (messages : c.arg 1 = ps) (steps : c.arg 3 = .word n) (index : c.arg 4 = .word r) :
+    Valid w c ps r n := by
+  obtain ⟨s,t,xs,x,y,k,i,as,hs,hp,hx,hk,hi,pass,ha,ht⟩ := ok
+  cases Value.word.inj (steps.symm.trans hk)
+  cases Value.word.inj (index.symm.trans hi)
+  obtain ⟨v,reads,h⟩ := quadratic.verified wide.arithmetic pass
+  have count := congrArg List.length h.submitted
+  simp only [List.length_map,List.length_ofFn] at count
+  exact ⟨s,t,x,y,xs.val,as.val,v,reads,messages.symm.trans hp,count,hs,hx,ha,ht,h⟩
+def Success (w : World) (m : M α) (b : Bool) (p : V α) (i n : Nat)
+    (ps : List (V α)) (params ctx : V α) :=
+  (p.get 3).len = 0 ∧
+    ∃ a c, Accepted (leaf w m) (stepId b) a ∧
+      (a.arg 1).get 0 = .word i ∧ (a.arg 1).get 1 = p ∧
+      (a.arg 1).get 2 = .word n ∧ (a.arg 1).get 3 = .word 0 ∧
+      (a.arg 1).get 4 = .fields ps ∧ (a.arg 1).get 5 = params ∧ (a.arg 1).get 6 = ctx ∧
+      (leaf w m).primitive HayateRustOpening.rounds c ∧
+      Valid w c (p.get 5) i n
+
+theorem one {r k bee : Usize} {p : V α} {a : C α} (off : bee.val = 0)
+    {ps : List (V α)} {params ctx accum : V α}
+    (args : a.arg 1 = tuple r p k bee ps params ctx accum) (pass : Accepted (leaf w m) (stepId lifted) a) :
+    Success w m lifted p r.val k.val ps params ctx := by
+  have off' : (a.arg 1).get 3 = .word 0 := by
+    rw [args]; exact congrArg Value.word off
+  have h := HayateRustRounds.step off' pass
+  rw [args] at h
+  obtain ⟨z,⟨c,hc,hp,hk,hr⟩,_⟩ := h
+  refine ⟨z,a,c,pass,?_,?_,?_,off',?_,?_,?_,hc,checked (hc.1 rfl) hp hk hr⟩ <;> rw [args] <;> rfl
+
+def words (ks : List Nat) : V α := .fields (ks.map Value.word)
+
+def Every (w : World) (m : M α) (b : Bool) (p : V α) (ks : List Nat) (params ctx : V α) :=
+  ∃ ps : List (V α), p = .fields ps ∧ ks.length = ps.length+1 ∧
+    ∀ (i : Nat) (hi : i < ps.length), ∃ k, ks[i+1]? = some k ∧
+      Success w m b ps[i] (i+1) k ps params ctx
+
+theorem every {c : C α} {p : V α} {ks : List Nat}
+    (call : Visitor (leaf w m) lifted c)
+    (rounds : c.arg 0 = p) (factors : c.arg 1 = words ks) (off : c.arg 2 = .word 0) :
+    Every w m lifted p ks (c.arg 3) (c.arg 4) := by
+  obtain ⟨S,F,f,s,_,err,ps,ds,bee,hp,hd,hb,pass,apply⟩ := call
+  have hz := Value.word.inj (hb.symm.trans off)
+  have heq : ks = ds.val.map UScalar.val := by
+    have h := Value.fields.inj (factors.symm.trans hd)
+    have inj : Function.Injective (@Value.word (Item α)) := fun _ _ => Value.word.inj
+    apply List.map_injective_iff.mpr inj
+    rw [List.map_map]
+    exact h
+  obtain ⟨len,h⟩ := visit.all_rounds pass
+  refine ⟨ps.val,rounds.symm.trans hp,by rw [heq,List.length_map,len],?_⟩
+  intro i hi
+  obtain ⟨r,k,u,t,h,g,hr,hk,step⟩ := h.atIndex i (List.getElem?_eq_getElem hi)
+  obtain ⟨a,ha,_,hpass⟩ := apply _ _ _ _ _ _ _ _ step
+  rw [Nat.zero_add] at hr
+  refine ⟨k.val,?_,hr ▸ one hz ha hpass⟩
+  rw [heq,←hr,List.getElem?_map,hk]
+  rfl
+def later (b : Bool) := if b then [4,4,4] else [3,2]
+def factors (b : Bool) := 0 :: later b
+
+def Geometry (b : Bool) (p : V α) :=
+  (publicParams b p).get 2 = words (factors b) ∧
+    (publicParams b p).get 8 = .word 0
+
+structure Schedule (b : Bundle α) : Prop where
+  main : ∀ p, b.roles.val[0]? = some p → Geometry true p
+  key : ∀ p, b.roles.val[2]? = some p → Geometry false p
+
+def All (w : World) (m : M α) (b : Bool) (proof : V α) :=
+  let p := whirProof b proof
+  p.get (roundField b) = .fields [] ∧
+  (∃ c, (leaf w m).primitive HayateRustOpening.rounds c ∧
+    Valid w c (p.get (roundField b)) 0 0) ∧
+  ∃ params ctx, Every w m b (p.get (roundList b)) (factors b) params ctx
+
+variable {cfg : wiring.Config} {b : Bundle α}
+
+abbrev verifier (p : wiring.Config) (b : Bundle α) (w : World) (m : M α) :=
+  release p b (series w m)
+
+theorem opening {params stages proof : V α}
+    (layout : Geometry lifted params)
+    (ok : Checked (verifier cfg b w m) lifted params stages proof) :
+    All w m lifted proof := by
+  obtain ⟨⟨a,ha,aps,ak,ar⟩,c,hc,ps,ks,z⟩ := from_opening ok
+  have h : (publicCalls b (series w m)).primitive HayateRustOpening.rounds a := ha.2
+  have v : (publicCalls b (series w m)).primitive (HayateRustRounds.visit lifted) c := by
+    cases lifted <;> exact hc.2
+  have hx := h.2.2.2
+  have first := checked (hx.1 rfl) aps (n := 0) (by rw [ak,layout.1]; rfl) ar
+  have pass := v.2.2.1 lifted rfl
+  refine ⟨?_,⟨a,hx,first⟩,_,_,every pass ps (ks.trans layout.1) (z.trans layout.2)⟩
+  obtain ⟨_,_,_,_,xs,_,_,_,ok⟩ := first
+  rw [ok.messages,List.eq_nil_of_length_eq_zero ok.length]
+  rfl
+variable {s : Surface} {setup : V α} {x : Public s} {proof : Proof α s}
+
+structure Verified (cfg : wiring.Config) (b : Bundle α) (w : World) (m : M α)
+    (s : Surface) (setup : V α) (x : Public s) (proof : Proof α s) (inner : C α) : Prop where
+  source : RustKernels.Verified (verifier cfg b w m) s b setup x proof inner
+  rotation : All w m true (((original s proof).get 1).get (mainSlot s.kind))
+  switching : All w m false ((((original s proof).get 1).get (keySlot s.kind)).get 5)
+
+theorem both {inner : C α} (schedule : Schedule b)
+    (h : RustKernels.Verified (verifier cfg b w m) s b setup x proof inner) :
+    Verified cfg b w m s setup x proof inner := by
+  obtain ⟨p,hp,r⟩ := h.parameters
+  obtain ⟨_,_,left,right⟩ := h.openings
+  rw [r] at left right
+  exact ⟨h,opening (schedule.main _ hp.main) left,opening (schedule.key _ hp.key) right⟩
+
+theorem any_proof {call : C α} (scope : PublicSetup cfg b setup) (schedule : Schedule b)
+    (input : API s b setup x proof call)
+    (pass : Accepted (verifier cfg b w m) s.id call) :
+    ∃ inner, Verified cfg b w m s setup x proof inner := by
+  obtain ⟨c,h⟩ := RustKernels.any_proof scope input pass
+  exact ⟨c,both schedule h⟩
+
+theorem any_instance {call : C α} (scope : PublicSetup cfg b setup) (schedule : Schedule b)
+    (input : API s b setup x proof call)
+    (pass : Accepted (verifier cfg b w m) s.compiled call) :
+    ∃ inner, Verified cfg b w m s setup x proof inner := by
+  obtain ⟨c,h⟩ := RustKernels.any_instance scope input pass
+  exact ⟨c,both schedule h⟩
+
+theorem decoded_instance {B : Type} {decode : B → Proof α s → Prop} {bytes : B}
+    (scope : PublicSetup cfg b setup) (schedule : Schedule b)
+    (ok : ∃ call proof, decode bytes proof ∧ API s b setup x proof call ∧
+      Accepted (verifier cfg b w m) s.compiled call) :
+    ∃ proof inner, decode bytes proof ∧ Verified cfg b w m s setup x proof inner := by
+  obtain ⟨call,proof,read,input,pass⟩ := ok
+  obtain ⟨c,h⟩ := any_instance scope schedule input pass
+  exact ⟨proof,c,read,h⟩
+
+#print axioms checked
+#print axioms one
+#print axioms every
+#print axioms opening
+#print axioms both
+#print axioms any_proof
+#print axioms any_instance
+#print axioms decoded_instance
+end
+end RustRounds

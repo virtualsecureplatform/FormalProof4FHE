@@ -1,0 +1,134 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustBatchPath (Passed)
+open HayateRustDispatch (foldId)
+open HayateRustRounds (publicParams)
+open HayateRustOpening (endpoint claimsField)
+open HayateCallList (Logged)
+variable {app : Slice U8} {init : S} {f : C α} {proof trusted : V α}
+    {cache : Cache} {l : Local (Item α)}
+    {v₀ v₁ : State S} {t : Entries α} {ps : List (V α)}
+    {pt : List Sextic}
+
+theorem WhirAt.receipts
+    (h : WhirAt (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      p w first last cache prof b (publicParams b trusted) proof a l t ps z v₀ v₁ y)
+    (fit : Matches prof b (publicParams b trusted))
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs)
+    (prelude : Computation b f r p w last.inputs x z)
+    (passed : Passed b f a r) :
+    ∃ rs is ns gs ctx cs, ∃ k : BoundRoots b a l cache rs is ns ctx cs,
+    ∃ alpha sigma claim st target poly,
+      Grouping b a l rs is ns gs ∧ HeaderAt p w z v₀ prelude.point.pt b k alpha claim ∧
+      Replay p w last.inputs prof b a l k alpha proof ps v₀ v₁ y prelude.point.pt sigma claim st target poly ∧
+      ∀ past saved, AcceptedOpening prof w z y prelude.point.pt b k past saved := by
+  obtain ⟨rs,is,ns,gs,q⟩ := h.grouping
+  have auth : ∃ ctx cs, ∃ k : BoundRoots b a l cache rs is ns ctx cs, Header p w z v₀ b k := by
+    cases b
+    · exact h.plain_header fit q log
+    · exact h.lift_header fit q log
+  obtain ⟨_,_,k,header⟩ := auth
+  obtain ⟨_,pt,env,point⟩ := h.captured
+  have eq := prelude.point_eq passed point
+  subst pt
+  obtain ⟨alpha,sigma,c,header',ready,seed,out,weight⟩ := header.atPoint q h prelude.point.pt
+  obtain ⟨st,target,poly,path⟩ := h.replay fit log safe ready env seed out weight
+  refine ⟨rs,is,ns,gs,_,_,k,alpha,sigma,c,st,target,poly,q,header',path,?_⟩
+  cases b
+  · exact path.key_opening h header' start safe
+  · exact path.main_opening h header' start safe
+
+def FoldAt (codec : Codec α) (id : Block) (p : S → Op S) (w : World)
+    (first last : State S) (cache : Cache) (prof : Profile) (b : Bool) (trusted proof : V α)
+    (f : C α) (x y : State S) :=
+  ∃ cfg bundle globals a r l t ps z u v,
+    ∃ h : Computation b f r p w last.inputs x z,
+    ∃ rs is ns gs ctx cs, ∃ k : BoundRoots b a l cache rs is ns ctx cs,
+    ∃ alpha sigma claim st target poly,
+      BatchGeometry b f ∧ Steps p w first x ∧ Steps p w z y ∧ Passed b f a r ∧
+      WhirAt (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+        p w first last cache prof b (publicParams b trusted) proof a l t ps z u v y ∧
+      Grouping b a l rs is ns gs ∧ HeaderAt p w z u h.point.pt b k alpha claim ∧
+      Replay p w last.inputs prof b a l k alpha proof ps u v y h.point.pt sigma claim st target poly ∧
+      ∀ past saved, AcceptedOpening prof w z y h.point.pt b k past saved
+
+theorem fold_openings
+    (start : Start w app id init first) (log : Logged w cache last.inputs)
+    (safe : Covered w last.inputs)
+    (fit : Matches prof b (publicParams b trusted))
+    (params : PackedParameters b trusted)
+    (tail : b = true → ((trusted.get 7).get 0).get 4 = .word 0)
+    (args : f.arg 0 = trusted) (inner : f.arg 1 = (trusted.get 7).get 0)
+    (packet : f.arg (endpoint b) = proof.get 0)
+    (before : Steps p w first x) (after : Steps p w y last)
+    (run : Run library (source cfg bundle w globals) (fx (ordinaryWire codec) id p w)
+      (.body (foldId b)) f x y) :
+    FoldAt codec id p w first last cache prof b trusted proof f x y := by
+  obtain ⟨r,z,a,path⟩ := HayateRustBatchPath.path run
+  have geom := geometry params fit args inner
+  obtain ⟨⟨h⟩,cap,pass,wh⟩ := computation start before after geom.degree packet path
+  have par : base b (a.arg 0) = publicParams b trusted := by rw [pass.parameters,inner];rfl
+  obtain ⟨l,t,ps,u,v,verified⟩ := at_run (codec := initialWire codec)
+    start log fit par pass.noMask cap (by rw [pass.parameters,inner];exact tail)
+    (by rw [pass.values,HayateRustBatchPath.rows,packet])
+    (by rw [pass.proof,HayateRustBatchPath.polynomial,packet];rfl)
+    (before.trans h.progress) after wh
+  obtain ⟨rs,is,ns,gs,ctx,cs,k,alpha,sigma,claim,st,target,poly,q,header,history,ok⟩ :=
+    verified.receipts fit start log safe h pass
+  exact ⟨_,_,_,a,r,l,t,ps,z,u,v,h,rs,is,ns,gs,ctx,cs,k,alpha,sigma,claim,st,target,poly,
+    geom,before,progress wh,pass,verified,q,header,history,ok⟩
+
+#print axioms WhirAt.receipts
+#print axioms fold_openings
+end
+end RustMachine

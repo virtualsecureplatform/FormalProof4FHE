@@ -1,0 +1,195 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic Avoid Clear)
+open HayateRustFrames (outer values held misses)
+open HayateRustFlow (Plan)
+variable {ts : List Token} {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {es : List (HayateRustFlow.Event (C α))} {ps : Plan} {topic : Topic}
+set_option maxHeartbeats 4000000
+open HayateRustVerifiers (head beforeOpening role packet)
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (productProof)
+variable {emit : Emit α} {ms ns : Letters α}
+open HayateRustInterval (AtCursor)
+open HayateHistory (Page)
+open HayateCallList (effective Logged)
+open HayatePayload (fields parent)
+open WhirMultiProof (Collision)
+variable {cache : Cache} {ds xs : List Input} {pg : Page} {u : State S}
+open HayateRustLaunch (Adapts Front)
+open HayateRustRoles (singleGate)
+open HayateRustScript (phases At)
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {stored : V α}
+set_option maxHeartbeats 360000
+open HayateRustVerifiers (gates comparisons)
+open HayateRustSchedule (branch)
+open HayatePayload (atSlot)
+variable {ma ka : C α} {mr kr : Local (Item α)} {st₁ st₂ : V α}
+set_option maxHeartbeats 420000
+def roleMessages (model : M α) (a : C α) (r : Local (Item α)) (stored : V α)
+    (b : Bool) (k : Entry) : Letters α :=
+  earlyLetters model a r stored b k ++ [compareLetter b k a] ++ lateLetters a b k
+
+def FramesAt (emit : Emit α) (pg : Page) (ms : Letters α) :=
+  ∀ t : Topic, fields t.name (parent pg) = letters emit t ms
+
+def AtMessage (emit : Emit α) (pg : Page) (t : Topic) (i : Nat) (v : V α) :=
+  atSlot (parent pg) t.name i = some (emit t v)
+
+theorem FramesAt.at_message (h : FramesAt emit pg ms) {t : Topic}
+    (slot : (letters emit t ms)[i]? = some (emit t v)) :
+    AtMessage emit pg t i v := by rw [AtMessage,atSlot,h t,slot]
+
+def evalTopic (b : Bool) : Topic := if b then .mainEvals else .keyEvals
+
+structure SentValues (emit : Emit α) (b : Bool) (k : Entry) (a : C α) (pg : Page) : Prop where
+  simple : singleGate k = true →
+    AtMessage emit pg .oneProduct (if b then 0 else 1) ((productProof b a).get 1)
+  many : singleGate k = false →
+    AtMessage emit pg (sharedTopic b (branch k)) 0 (sharedMessage (productProof b a)) ∧
+    AtMessage emit pg (evalTopic b) 0 ((comparisons b a).get 2)
+  input : b = false → AtMessage emit pg (if singleGate k then .oneInput else .batchInput)
+    0 ((packet false a).get 1)
+  gates : b = true → hasPrefix k = false → ∀ i < gates true k a,
+    AtMessage emit pg .cmux i (cmuxMessage (componentProof k a i 6)) ∧
+    AtMessage emit pg .monomial i (monoMessage (componentProof k a i 7))
+  earlier : b = true → hasPrefix k = true →
+    AtMessage emit pg .prefixEvals 0 (monoMessage ((packet true a).get 6))
+
+theorem gate_letters (emit : Emit α) (t : Topic) (k : Entry) (a : C α) (xs : List Nat) :
+    letters emit t (xs.flatMap (perGate k a)) =
+    if t = .cmux then xs.map (fun i => emit .cmux (cmuxMessage (componentProof k a i 6)))
+    else if t = .monomial then xs.map (fun i => emit .monomial (monoMessage (componentProof k a i 7)))
+    else [] := by
+  induction xs with
+  | nil => simp [letters]
+  | cons j js ih =>
+    rw [List.flatMap_cons,letters_append,ih]
+    cases t <;> simp [letters,perGate]
+theorem letters_nil : letters emit topic [] = [] := rfl
+
+theorem FramesAt.main_values (h : FramesAt emit pg (roleMessages model ma mr st₁ true k)) :
+    SentValues emit true k ma pg := by
+  constructor
+  · intro one
+    apply h.at_message
+    cases k <;> first | rfl | cases one
+  · intro many
+    constructor <;> apply h.at_message <;> cases k
+    all_goals first | contradiction | rfl
+  · intro e;cases e
+  · intro _ mode j hj
+    cases k
+    case general17 => contradiction
+    case direct16 =>
+      have small : j < 1 := hj
+      have zero : j = 0 := by omega
+      subst j
+      exact ⟨h.at_message rfl,h.at_message rfl⟩
+    case batch =>
+      constructor <;> apply h.at_message <;>
+        simp [roleMessages,earlyLetters,lateLetters,compareLetter,compareLabel,singleGate,
+          headerLetter,letters_cons,gate_letters,hj]
+  intro _ mode
+  cases k <;> first | contradiction | exact h.at_message rfl
+
+theorem FramesAt.key_values (h : FramesAt emit pg
+    (roleMessages model ma mr st₁ true k ++ roleMessages model ka kr st₂ false k)) :
+    SentValues emit false k ka pg := by
+  constructor
+  · intro one
+    apply h.at_message
+    cases k <;> first | rfl | cases one
+  · intro many
+    constructor <;> apply h.at_message <;> cases k
+    all_goals first | contradiction | rfl |
+      simp [roleMessages,earlyLetters,lateLetters,compareLetter,compareLabel,singleGate,
+        headerLetter,sharedTopic,evalTopic,letters_append,letters_cons,gate_letters,letters_nil]
+  · intro _
+    apply h.at_message
+    cases k <;> first | rfl |
+      simp [roleMessages,earlyLetters,lateLetters,compareLetter,compareLabel,singleGate,
+        headerLetter,letters_append,letters_cons,gate_letters,letters_nil,packet]
+  · intro e;cases e
+  intro e;cases e
+variable {inv : Invoked ctx (parentWire emit codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+theorem Transcribed.main_messages (t : Transcribed h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (atPage : At cache pair.first i pg) :
+    FramesAt emit pg (roleMessages (source cfg bundle w globals)
+      inv.mainCall inv.rotation.r t.storedMain true s.kind) := by
+  intro tag
+  rw [t.main.final_frames start t.rotation atPage]
+  rfl
+
+theorem Transcribed.key_messages (t : Transcribed h pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first) (atPage : At cache pair.second i pg) :
+    FramesAt emit pg (roleMessages (source cfg bundle w globals)
+      inv.mainCall inv.rotation.r t.storedMain true s.kind ++ roleMessages (source cfg bundle w globals)
+      inv.keyCall inv.switching.r t.storedKey false s.kind) := by
+  intro tag
+  rw [t.key.final_frames start t.switching atPage]
+  simp only [allLetters,comparedLetters,List.nil_append,roleMessages,List.append_assoc]
+
+#print axioms FramesAt.at_message
+#print axioms gate_letters
+#print axioms letters_nil
+#print axioms FramesAt.main_values
+#print axioms FramesAt.key_values
+#print axioms Transcribed.main_messages
+#print axioms Transcribed.key_messages
+end
+end RustMachine

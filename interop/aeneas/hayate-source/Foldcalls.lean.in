@@ -1,0 +1,324 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+open HayateRustFrames (outer)
+
+structure Gap (p : S → Op S) (w : World) (x y : State S) : Prop where
+  paid : Billed p w x y []
+  keeps : ∀ {app : Slice U8} {id : Block} {init : S} {first : State S},
+    Start w app id init first → Steps p w first x →
+      offset (outer y.live.view) = offset (outer x.live.view)
+
+theorem Unaffected.offset_eq (h : Unaffected .packed p w x y)
+    (start : Start w app id init first) (before : Steps p w first x) :
+    offset (outer y.live.view) = offset (outer x.live.view) := by
+  have records := h.keep start before
+  have lhs := records HayateRustPrime.firstTag (.head _)
+  have rhs := records HayateRustPrime.roundTag (.tail _ (.head _))
+  rw [offset,offset,lhs,rhs]
+
+theorem Gap.refl : Gap p w x x := ⟨Billed.idle .refl rfl,fun _ _ => rfl⟩
+
+theorem Gap.trans (h : Gap p w x y) (l : Gap p w y z) : Gap p w x z :=
+  ⟨h.paid.finish l.paid,fun start before =>
+    (l.keeps start (before.trans h.paid.progress)).trans (h.keeps start before)⟩
+
+theorem Quiet.gap (h : Quiet p w x y) : Gap p w x y :=
+  ⟨h.bill,fun _ _ => by rw [h.cursor]⟩
+
+def gapPlan (i : Nat) (ps : Plan) :=
+  HayateRustFilter.safe .draws i ps && HayateRustFilter.safe .packed i ps
+
+def gapSite (i l : Nat) :=
+  HayateRustFilter.approve .draws i l && HayateRustFilter.approve .packed i l
+
+theorem gap_chain
+    (run : Chain (Child library model (roleFx ctx codec id p w) i a r t) ps x y)
+    (ok : gapPlan i ps = true) : Gap p w x y :=
+  ⟨(unaffected_chain run (Bool.and_eq_true_iff.mp ok).1).bill,
+    fun s h => (unaffected_chain run (Bool.and_eq_true_iff.mp ok).2).offset_eq s h⟩
+
+theorem gap_child
+    (run : Child library model (roleFx ctx codec id p w) i a r t l x y)
+    (ok : gapSite i l = true) : Gap p w x y :=
+  ⟨(unaffected_child run (Bool.and_eq_true_iff.mp ok).1).bill,
+    fun s h => (unaffected_child run (Bool.and_eq_true_iff.mp ok).2).offset_eq s h⟩
+def relationN (b : Bool) := if b then 17 else 7
+def relationD (b : Bool) := if b then 16 else 13
+
+theorem relation_degree (result : SetupAt b k r) :
+    HayateRustProductCalls.degree b k r = .word (relationD b) := by
+  unfold HayateRustProductCalls.degree
+  rw [result.digits]
+  cases b <;> rfl
+
+theorem validations_quiet (run : Many
+    (At model (enhanced extra ctx codec id p w) b k a r t) [4] x y) :
+    Quiet p w x y := by
+  induction run with
+  | nil => exact ⟨.refl,rfl,rfl⟩
+  | cons mem call _ ih =>
+    obtain rfl := List.mem_singleton.mp mem
+    obtain ⟨c,exec⟩ := HayateRustProductCalls.validated call
+    exact (quiet (stack_leaf (leaf (without_role (project_left exec)))) (fun ts h => (show _ ∧ _ ∧ ts = [] from h).2.2)).trans ih
+
+theorem Taus.keep (h : Taus p w x y b g weights address) (rest : Quiet p w y z) :
+    Taus p w x z b g weights address := by
+  refine ⟨h.sent.join rest.reported,h.len,?_⟩
+  exact fun start before after safe => h.powers start before (rest.1.trans after) safe
+
+theorem form_compute (incl : Includes extra packedFx)
+    (profile : RoleProfile b k a) (result : SetupAt b k r)
+    (paramsEq : (params b a).get 1 = (params b a).get 0)
+    (arg : Built b k a c r)
+    (run : Run library model (enhanced extra ctx codec id p w)
+      (.foreign (shapeName b)) c x y) :
+    Quiet p w x y ∧ ∃ sh, r (formId b k) = packedShape sh ∧ Geometry sh (relationN b) (relationD b) := by
+  have rows : c.arg 0 = .word (relationN b + 1) := by
+    rw [arg.rows,paramsEq,profile.packed.scale]
+    cases b <;> rfl
+  obtain ⟨sh,eq,geo⟩ := packed_builder incl run rows (arg.width.trans profile.packed.width)
+    (arg.count.trans (relation_degree result))
+  refine ⟨quiet (stack_leaf (leaf (without_role (project_left run)))) ?_,sh,arg.result.trans eq,geo⟩
+  cases b <;> exact fun ts h => (show _ ∧ _ ∧ ts = [] from h).2.2
+
+theorem series_compute (incl : Includes extra packedFx)
+    (result : SetupAt b k r)
+    (arg : Checked b k a c r)
+    (run : Run library model (enhanced extra ctx codec id p w) (.body checks.id) c x y)
+    (form : r (formId b k) = packedShape sh) (geo : Geometry sh (relationN b) (relationD b))
+    (sent : r (tauId b k) = packedRows weights) (len : weights.val.length = n) :
+    ∃ product count out, productProof b a = sharedWords product ∧
+      r (answerId b k) = arrayVec curvePoint out ∧ count.val = relationD b ∧
+      Nonempty (ProductSeries p w x y (relationN b) sh product weights count 0 n out.val) := by
+  obtain ⟨u,d,v,eq,ret,num,series⟩ := packed_results incl run (arg.shape.trans form)
+    geo (arg.powers.trans sent) (arg.count.trans (relation_degree result))
+    (by cases b <;> decide) (by cases b <;> decide) len
+  exact ⟨u,d,v,arg.proofs.symm.trans eq,arg.result.trans ret,num,series⟩
+inductive WeightCall (p : S → Op S) (w : World) (b : Bool) (g : ℕ)
+    (weights : WordsList) (x y : State S) : ℕ → Prop where
+  | one (solo : g = 1) (silent : Quiet p w x y)
+      (powers : Weighted weights 1 (fun _ : Fin 1 => 1)) : WeightCall p w b g weights x y 1
+  | six (big : 1 < g) {a : Input} (sent : Taus p w x y b g weights a) :
+      WeightCall p w b g weights x y 6
+
+theorem WeightCall.size (h : WeightCall p w b g weights x y n) :
+    weights.val.length = n := by
+  cases h with
+  | one _ _ powers => exact powers.size
+  | six _ sent => exact sent.len
+
+theorem weighting (incl : Includes extra packedFx)
+    (pos : 0 < gates b k a) (arg : Folded (source cfg bundle w globals) b k a c r)
+    (run : Run library (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+      (.body taus.id) c x y)
+    (rest : Quiet p w y z) :
+    ∃ weights n, r (tauId b k) = packedRows weights ∧
+      WeightCall p w b (gates b k a) weights x z n := by
+  obtain ⟨ws,eq,one,six⟩ := packed_powers incl run arg.count arg.dimension arg.flag
+  by_cases solo : gates b k a = 1
+  · obtain ⟨silent,powers⟩ := one solo
+    exact ⟨ws,1,arg.result.trans eq,.one solo (silent.trans rest) powers⟩
+  have big : 1 < gates b k a := by omega
+  obtain ⟨addr,tau⟩ := six big
+  exact ⟨ws,6,arg.result.trans eq,.six big (tau.keep rest)⟩
+
+structure ProductRun (p : S → Op S) (w : World) (b : Bool) (k : Entry) (a : C α)
+    (r : Local (Item α)) (x y : State S) where
+  shape : curves.PackedShape Raw
+  product : SharedData
+  weights : WordsList
+  count : Usize
+  num : ℕ
+  out : curves.Subs
+  mid : State S
+  geometry : Geometry shape (relationN b) (relationD b)
+  input : productProof b a = sharedWords product
+  formed : r (formId b k) = packedShape shape
+  sent : r (tauId b k) = packedRows weights
+  returned : r (answerId b k) = arrayVec curvePoint out
+  degree : count.val = relationD b
+  power : WeightCall p w b (gates b k a) weights x mid num
+  turns : ProductSeries p w mid y (relationN b) shape product weights count 0 num out.val
+
+theorem product_run (incl : Includes extra packedFx)
+    (batch : singleGate k = false)
+    (profile : RoleProfile b k a)
+    (paramsEq : (params b a).get 1 = (params b a).get 0)
+    (path : Chain (At (source cfg bundle w globals) (enhanced extra ctx codec id p w) b k a r t)
+      (head b k) x y) :
+    ∃ u v z, Chain (At (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+        b k a r t) (prior b k) x u ∧
+      Chain (At (source cfg bundle w globals) (enhanced extra ctx codec id p w)
+        b k a r t) (cyclePlan b) u v ∧
+      Nonempty (ProductRun p w b k a r v z) ∧
+      At (source cfg bundle w globals) (enhanced extra ctx codec id p w) b k a r t
+        (postId b k) z y := by
+  have digits := profile.at_call (chain_left path)
+  obtain ⟨u,v,l,j,s,z,d,f,e,left,loops,powers,rd,vals,built,rf,checked,re,last⟩ :=
+    HayateRustProductCalls.batched batch path
+  obtain ⟨silent,sh,form,geo⟩ := form_compute incl profile digits paramsEq built rf
+  obtain ⟨ws,n,ret,rule⟩ :=
+    weighting incl profile.pos powers rd ((validations_quiet vals).trans silent)
+  obtain ⟨product,count,out,given,results,deg,turns⟩ :=
+    series_compute incl digits checked re form geo ret rule.size
+  exact ⟨u,v,z,left,loops,⟨sh,product,ws,count,n,out,s,geo,given,form,ret,results,deg,
+    rule,turns.some⟩,last⟩
+def relationDraws (b : Bool) (g : ℕ) :=
+  HayateDrawPlan.shared (tauTag b) (relationN b) (decide (1 < g))
+
+namespace ProductRun
+
+variable (sr : ProductRun p w b k a r x y)
+
+theorem split :
+    (gates b k a = 1 ∧ Quiet p w x sr.mid ∧ Weighted sr.weights 1 (fun _ : Fin 1 => 1) ∧
+      Nonempty (ProductSeries p w sr.mid y (relationN b) sr.shape sr.product sr.weights
+        sr.count 0 1 sr.out.val)) ∨
+    (1 < gates b k a ∧ (∃ addr, Taus p w x sr.mid b (gates b k a) sr.weights addr) ∧
+      Nonempty (ProductSeries p w sr.mid y (relationN b) sr.shape sr.product sr.weights
+        sr.count 0 6 sr.out.val)) := by
+  obtain ⟨sh,product,weights,count,num,out,mid,geo,input,formed,sent,returned,deg,power,turns⟩ := sr
+  cases power with
+  | one eq silent pw => exact .inl ⟨eq,silent,pw,⟨turns⟩⟩
+  | six big sent => exact .inr ⟨big,⟨_,sent⟩,⟨turns⟩⟩
+
+include sr in
+theorem bill : Billed p w x y (relationDraws b (gates b k a)) := by
+  rcases sr.split with ⟨eq,silent,_,⟨turns⟩⟩ | ⟨big,⟨_,h⟩,⟨turns⟩⟩
+  · have paid := silent.bill.join turns.reported.bill
+    simpa [relationDraws,HayateDrawPlan.shared,HayateDrawPlan.copies,eq] using paid
+  simp only [relationDraws,HayateDrawPlan.shared,decide_eq_true big,ite_true]
+  exact h.sent.bill.join turns.reported.bill
+
+end ProductRun
+
+theorem posted_products {z : State S} (batch : singleGate k = false)
+    (call : At model (enhanced extra ctx codec id p w) b k a r t (postId b k) x z) :
+    Gap p w x z := by
+  apply gap_child (child_left call)
+  cases k
+  · cases batch
+  all_goals cases b <;> decide +kernel
+
+theorem before_products (batch : singleGate k = false)
+    (calls : Chain (At model (enhanced extra ctx codec id p w) b k a r t) (prior b k) x y) :
+    Gap p w x y := by
+  apply gap_chain (chain_left calls)
+  cases k
+  · cases batch
+  all_goals cases b <;> decide +kernel
+
+#print axioms relation_degree
+#print axioms validations_quiet
+#print axioms Taus.keep
+#print axioms form_compute
+#print axioms series_compute
+#print axioms WeightCall.size
+#print axioms weighting
+#print axioms product_run
+#print axioms ProductRun.split
+#print axioms ProductRun.bill
+#print axioms posted_products
+#print axioms before_products
+
+#print axioms Unaffected.offset_eq
+#print axioms Gap.refl
+#print axioms Gap.trans
+#print axioms Quiet.gap
+#print axioms gap_chain
+#print axioms gap_child
+end
+end RustMachine

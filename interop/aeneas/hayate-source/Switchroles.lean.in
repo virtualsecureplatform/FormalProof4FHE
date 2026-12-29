@@ -1,0 +1,260 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open support (Claim Claims Registry PolyQuery Answers PackedRows ProductRows Retained
+  AccRows MonoRows DirectRows Created)
+open HayateRustProductCalls (productProof degree answerId)
+open HayateRustVerifiers (comparisons)
+open HayateRustSchedule (branch)
+open HayateRustRoleOpening (stageId)
+open HayateRustDirect (rotStage keyStage)
+open RustPack (pair_inj stageList stageList_inj)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustRoleOpening (prefixed)
+variable {nG : Nat}
+  {rr : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+    id p w b k a x y}
+  {mr : MatchedRegion rr first last cache prof nG}
+open support (Data Written ParentAt Receipts Parents Prompts CopiedQueries CopiedQuery Registered
+  registered question words)
+open HayateDeferredStages (Slot Pos queries original tables ntt)
+open HayateDeferredLayout (Source readSource sub)
+open HayateDeferredBytes (Question)
+open HayateTerminalAnswers (field useAt recorded)
+open HayateReadRows (Plan)
+open WhirMultiProof (baseValue)
+variable {cols : Nat} {plan : HayateReadRows.Plan cols} {data : Data} {tops : support.Receipts}
+    {claim : Claim} {gate : Nat}
+open HayateStageOrder (direct rotation switching across parts keyParts selected)
+open HayateLocations (Version)
+open HayateTerminalMessages (start finished)
+open HayateStageView (equal)
+open HayateFirstSource (count ids table kept pos)
+open HayateGateProjection (Query Checked Local Values whereAt)
+open HayateHistory (Page)
+variable {ver : Version} {look : LookupAt rr cache nG}
+open HayateDeferredStages (Valid stages)
+open HayateStageOrder (grouped block shared Request)
+open HayateRustFactorTables (Provided spacing coefficient publicRow termIndex termIndex_le)
+open HayateRustLanes (Served)
+open HayateMatrix (Point)
+open curves (MVec)
+variable {index rowIndex number sample : Nat} {req : Request}
+    {columnRows : Answers} {packed : PolyQuery} {n : Nat} {pt : Point n}
+open HayateRustAssembly (key_inputs key_outputs)
+open curves (Matches)
+variable {ev : MVec} {qs : V α} {cell : Vec Raw}
+    {keyRun : RoleRun (source cfg bundle w globals) ctx (lookupWire (endWire codec))
+      id p w false k a x y}
+    {keyRegion : MatchedRegion keyRun first last cache prof nG}
+open HayateRustAssembly (makeEndpoint makeBatch checkOne checkBatch)
+open curves.endpoints (Config View PackedTable)
+open curves (gold readCell AccWords OutputWords)
+open Protocol13NoPowSecurity (GoldPbsOutput)
+open HayateRustSwitching (offset power)
+variable {keyCfg : Config} {view : View} {input : PackedTable Raw} {bits : U32}
+    {acc : HayateTransform.Pair} {output : GoldPbsOutput} {bdy : Raw} {m : Vec Raw}
+open HayateHadamard (Factor)
+open HayatePackedMessages (Offset)
+open HayateLocations (keyCount)
+open HayateMatrix (Certificate)
+open HayatePackedExtraction (tables)
+open HayatePackedSwitching (input)
+open HayateProfiles (Tape)
+open HayateRustAccess (page)
+open HayateGeometry (Switching)
+open HayateStage (Stage)
+open HayateViewRows (entry)
+open HayateCubic (Pool)
+open HayateBundles (Tuple)
+open HayatePacked (nodes)
+variable {ds : List Input} {o : Offset} {point : Point 8}
+open HayateEquality (Track)
+open HayateComponent (Component)
+open HayateGeometry (Switching)
+variable {out : HayateReadRows.Plan (keyCount nG)} {bs : List Bool}
+    {gateId : Fin nG} {stage : Stage 11 (keyCount nG) bs}
+    {charge : HayateReadOpening.Entry (keyCount nG)}
+open HayateNative (Batch)
+open HayateRustSeries (flatten)
+open HayateSingle (part)
+open HayateStage (keyBill)
+open HayatePackedSwitching (product)
+open HayateRustScript (AtPoint)
+open HayatePackedMessages (Offset)
+variable {g : Nat} {batch : Batch} {ys : List Bool} {X : Type}
+open HayateRustScript (Played Established Sizes)
+open HayateHistory (Page)
+open HayateLookupRequests (key)
+open HayateNative (KeyOut keyRole)
+open HayateSingle (keyX keyY)
+open HayateSchedule (keyEarly keyLate)
+variable {rCount cost e : ℕ} {h l m : List Input} {post : Offset}
+    {atOpening : Page → Prop}
+    {pool : Pool (Tuple rCount)} {keyStage : Stage 11 rCount keyBill}
+    {pkt : HayateGkr.Data (Tuple rCount) 12 (10+e)}
+variable {solo : MatchedRegion keyRun first last cache prof 1}
+    {multi : MatchedRegion keyRun first last cache prof (g+1)}
+    {singleStage : Stage 11 (keyCount 1) bs} {multiStage : Stage 11 (keyCount (g+1)) bs}
+    {oneClaim : HayateCircuit.Claim 1} {family : HayateCircuit.Claim (g+1)}
+abbrev KeyPath (w : World) (pool : Pool (Tuple rCount)) (t : Stage 11 rCount keyBill)
+    (cost e : Nat) (packet : HayateGkr.Data (Tuple rCount) 12 (10+e))
+    (h l m : List Input) :=
+  AtPoint pool t cost (HayateStack.switching e) w packet h l m
+
+structure KeyMiddle (w : World) (packet : HayateGkr.Data (Tuple rCount) 12 (10+e))
+    (h m : List Input) (atOpening : Page → Prop) : Prop where
+  played : HayateRustScript.Played w HayateLookupRequests.key false packet h atOpening
+  counted : h.length = (HayateGkr.calls 12 (10+e)).length
+  length : m.length = (HayateStage.calls 11 keyBill).length
+
+theorem KeyMiddle.solo_sizes {pkt : HayateGkr.Data (Tuple rCount) 12 (10+0)}
+    (mid : KeyMiddle w pkt h m atOpening)
+    (phase : SoloPhase w cache o false k a r x y)
+    (tests : KeyRows extra p w cache post k a r z u 1) :
+    Sizes phase.requests h (flatten tests.blocks) m 11 12 (10+0) keyBill
+      HayateSingle.keyEarly HayateSingle.keyLate :=
+  ⟨phase.keySize,mid.counted,by rw [flatten_one];exact tests.size 0,mid.length⟩
+
+theorem KeyMiddle.batch_sizes (mid : KeyMiddle w pkt h m atOpening)
+    (phase : BatchPhase w cache o false k a r x y g)
+    (tests : KeyRows extra p w cache post k a r z u (g+1)) :
+    Sizes phase.requests h (flatten tests.blocks) m 11 12 (10+e) keyBill
+      (keyEarly (g+1)) (keyLate (g+1)) := by
+  refine ⟨?_,mid.counted,?_,mid.length⟩
+  · rw [phase.keySize,keyEarly,List.length_append,(HayateCollect.counts _ _).1];rfl
+  rw [HayateRustSeries.length tests.size,keyLate,(HayateCollect.counts _ _).1];rfl
+variable {pool₁ : Pool (Tuple 39)} {stage₁ : Stage 11 39 keyBill}
+    {pkt₁ : HayateGkr.Data (Tuple 39) 12 (10+0)}
+
+def soloSwitch (claim : HayateCircuit.Claim 1)
+    (phase : SoloPhase w cache o false k a r x y)
+    (tests : KeyRows extra p w cache post k a r z u 1)
+    (path : KeyPath w pool₁ stage₁ cost 0 pkt₁ h l m) : HayateSingle.Switching cost :=
+  ⟨pool₁,HayatePackedSwitching.input (0 : Fin 1) (claim.handoff 0),
+    phase.body.proofData (product (branch k) (k := 0) (by decide)),
+    tests.data (extractionTables claim) 0,path.backend keyX keyY⟩
+
+theorem SwitchBound.single (evidence : SwitchBound solo extra stage₁ oneClaim)
+    (phase : SoloPhase w cache o false k a keyRun.r x keyRun.beginLookup)
+    (tests : KeyRows extra p w cache post k a keyRun.r z u 1)
+    (path : KeyPath w pool₁ stage₁ cost 0 pkt₁ h (flatten tests.blocks) m)
+    (mid : KeyMiddle w pkt₁ h m atOpening) :
+    Established w HayateLookupRequests.key false pkt₁ atOpening phase.requests h (flatten tests.blocks) m stage₁
+      (HayateSingle.switching (soloSwitch oneClaim phase tests path)) :=
+  path.established (a := soloInputs oneClaim pool₁ keyBill phase)
+    (c := (tests.data (extractionTables oneClaim) 0).part pool₁)
+    (mid.solo_sizes phase tests) (evidence.solo_inputs pool₁ phase)
+    mid.played (evidence.solo_output pool₁ tests)
+variable {pool₂ : Pool (Tuple batch.keyRows)} {stage₂ : Stage 11 batch.keyRows keyBill}
+    {pkt₂ : HayateGkr.Data (Tuple batch.keyRows) 12 (10+batch.bits)}
+    {batchClaim : HayateCircuit.Claim batch.gates}
+    {many : MatchedRegion keyRun first last cache prof batch.gates}
+
+def batchSwitch (claim : HayateCircuit.Claim batch.gates)
+    (phase : BatchPhase w cache o false k a r x y batch.pred)
+    (tests : KeyRows extra p w cache post k a r z u batch.gates)
+    (path : KeyPath w pool₂ stage₂ cost batch.bits pkt₂ h l m) :
+    HayateNative.Switching batch cost :=
+  ⟨pool₂,fun i => HayatePackedSwitching.input i (claim.handoff i),
+    phase.body.proofData (product (branch k) batch.size),
+    tests.data (extractionTables claim),
+    path.backend (KeyOut batch.gates) (Fin batch.gates → HayateZero.Result 7)⟩
+
+theorem SwitchBound.batched (evidence : SwitchBound many extra stage₂ batchClaim)
+    (phase : BatchPhase w cache o false k a keyRun.r x keyRun.beginLookup batch.pred)
+    (tests : KeyRows extra p w cache post k a keyRun.r z u batch.gates)
+    (path : KeyPath w pool₂ stage₂ cost batch.bits pkt₂ h (flatten tests.blocks) m)
+    (mid : KeyMiddle w pkt₂ h m atOpening) :
+    Established w HayateLookupRequests.key false pkt₂ atOpening phase.requests h (flatten tests.blocks)
+      m stage₂ (keyRole batch (batchSwitch (batch := batch) batchClaim phase tests path)) :=
+  path.established (a := batchInputs batchClaim batch.size pool₂ keyBill phase)
+    (c := Component.array fun j => (tests.data (extractionTables batchClaim) j).part pool₂)
+    (mid.batch_sizes phase tests) (evidence.batch_inputs batch.size pool₂ phase)
+    mid.played (evidence.batch_output pool₂ tests)
+
+#print axioms KeyMiddle.solo_sizes
+#print axioms KeyMiddle.batch_sizes
+#print axioms SwitchBound.single
+#print axioms SwitchBound.batched
+end
+end RustMachine

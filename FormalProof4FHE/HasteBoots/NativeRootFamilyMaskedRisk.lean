@@ -116,7 +116,7 @@ theorem maskedCharge_le_log {A : Type} (program : OracleProgram.Program A) (dumm
         apply Nat.cast_le.mpr
         exact Nat.add_le_add (Nat.mul_le_mul_left 3 small.1.le)
           (Nat.mul_le_mul (Nat.mul_le_mul_left 256 small.2.le) small.2.le)
-      all_goals exact zero_le
+      exact zero_le
     next => exact zero_le
   · intro packet absent
     have request : CausalSeedExposure.request OracleProgramMachine.step packet.1 =

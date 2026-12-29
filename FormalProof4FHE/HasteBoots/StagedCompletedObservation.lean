@@ -116,7 +116,7 @@ theorem source_event (enc : MerkleOracle.Encoding Input Digest Payload) (dummy :
     apply mul_eq_zero.mpr
     right
     rw [prEvent_bind_eq_tsum]
-    apply ENNReal.tsum_eq_zero.mpr
+    apply tsum_eq_zero_iff.mpr
     intro second
     simp [prEvent_norm, complete, present]
 

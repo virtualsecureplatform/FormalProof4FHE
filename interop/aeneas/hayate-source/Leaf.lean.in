@@ -1,0 +1,40 @@
+namespace leaf
+
+open NativeRootMessage (Digest)
+open NativeTranscript (utf8)
+open HayateLeaves (Sextic element)
+open WhirMultiProof (header)
+open Aeneas.Std (Array)
+open InputIndexedOracle (Input)
+noncomputable section
+
+abbrev Piece := Array U8 4#usize × Digest × U32 × U64 × Slice Sextic
+
+/-- The fixed-int bincode tuple, with the raw coefficient representatives. -/
+def encode (z : Piece) : Input :=
+  header ((Array.to_slice z.1).val.map fun x => x.bv.toFin)
+    z.2.1 z.2.2.1.val z.2.2.2.1.val z.2.2.2.2.val.length ++ z.2.2.2.2.val.flatMap element
+
+def address (ctx : Digest) (r i : Nat) (v : List Sextic) : Input :=
+  header (utf8 "WHE1") ctx (r % 2^32) i v.length ++ v.flatMap element
+
+theorem source {H : Type} {f : Hash H Sextic Digest} {ctx d : Digest}
+    {r i : Usize} {v : Slice Sextic}
+    (pass : hash_ext_block f ctx r i v = ok d) :
+    ∃ t, f.hash_value_fixed t = ok d ∧ encode t = address ctx r.val i.val v.val := by
+  simp only [hash_ext_block,lift,bind_tc_ok] at pass
+  refine ⟨_,pass,?_⟩
+  have ht : (UScalar.cast .U64 i).val = i.val := stream.cast64 i
+  simp only [encode,ht,UScalar.cast_val_eq]
+  rfl
+
+theorem sized {ctx : Digest} {r i k : Nat} (small : r < 2^32)
+    (v : Fin (2^k) → Sextic) : address ctx r i (List.ofFn v) =
+      (HayateLeaves.extension ctx r k).encode i v := by
+  rw [address,Nat.mod_eq_of_lt small,List.length_ofFn]
+  rfl
+
+end
+end leaf
+#print axioms leaf.source
+#print axioms leaf.sized

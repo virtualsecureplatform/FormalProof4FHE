@@ -1,0 +1,265 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustVerifiers (role params packet gates head countId configId compareId
+  refId firstRoots comparisons openId beforeOpening finish)
+open HayateRustRoles (singleGate)
+open HayateRustDirect (decomp keyDigits)
+open HayateRustChecks (digits)
+open HayateRustVirtual (rounded)
+open HayateRustOrdinary (leaf)
+open HayateRustFlow (Plan)
+open HayateLookupRequests (Sources)
+open HayateRustPairs (Safe)
+open HayateCallList (effective Logged)
+open RustPack (arrayVec)
+
+variable {ctx : Contexts α} {target : Target} {k : Entry}
+    {t : List (HayateRustFlow.Event (C α))} {u : State S}
+    {app : Slice U8} {init : S} {limit : Nat} {I : Type}
+    {sources : Sources (slotCount b) I} {cache : Cache} {ps : Plan}
+
+open HayateRustLaunch (Adapts Front AtFront Passed)
+open HayateRustDispatch (Configured)
+open HayateRustRoles (keySlot)
+
+variable {s : Surface} {stmt : Public s} {obj : Proof α s} {inner : C α}
+    {setup : V α} {ps' : profile.Parameters (V α)}
+
+open HayateRustChain (Child)
+open HayateRustLaunch (prefixPlan)
+open HayateRustVerifiers (At)
+variable {extra more : Effects (Item α) (State S)} {l : Nat}
+open RustPack (arrayOf sizes sizes_inj residue residue_inj array_injective vec_injective)
+open WhirMultiProof (Raw baseValue Collision)
+open curves (SharedData ProductCheck MVec SharedPath Weighted WordsList Geometry)
+open HayateRustPrime (offset)
+open HayateRustSeries (flatten Read Present)
+open HayateRustAccess (page)
+variable {d g N : Nat} {sh : curves.PackedShape Raw} {product : SharedData}
+  {weights : WordsList} {count : Usize} {out : curves.Subs}
+  {ts us : List Token} {queries : List MVec}
+
+open HayateRustProductCalls (productProof prior postId tauId formId answerId cyclePlan
+  degree Folded Checked Built)
+open HayateRustFilter (Policy)
+open curves (tauTag)
+variable {u' v' z' : State S} {f e : C α} {address : Input}
+
+open HayateRustChecks (subclaim)
+open HayateHadamard (Factor Data)
+open HayateBundles (Tuple)
+open HayateProfiles (Tape)
+open HayateCubic (Pool)
+open curves (Messages Row)
+variable {sub : ProductCheck} {proof : curves.ZeroProof Raw} {vs : Messages}
+    {dim rCount : ℕ}
+
+open HayateCoins (vector)
+open curves (EncodedPair paired MatrixPair)
+variable {label : Slice U8} {vars width : Usize} {qs : MVec} {ps'₀ : List (MatrixPair Raw)}
+    {a₀ : Input}
+
+open Aeneas.Std.core.result.Result (Ok)
+variable {lines trail : Lines α (State S)} {par arg : V α} {j : Usize}
+    {ev : Line (Item α) (State S)}
+
+open HayateRustDeferred (active path)
+open HayateRustChain (decompose)
+open HayateRustProductCalls (initial directForm)
+open HayateDrawPlan (Draw copies)
+
+
+open HayateRustRequests (Interval)
+open HayateRustSchedule (branch)
+open HayateLookupPoint (jobs depth)
+open HayateDrawPlan (queries)
+open HayateLocations (Version)
+open HayateTypedInput (matchesDraw)
+variable {inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+  s setup stmt obj} {nG : Nat} {xs : List Input}
+open HayateByteDomain (D left)
+open HayateRetries (Break)
+open HayateScheduleCheck (plan)
+variable {m : Nat} {compiled : Bool} {ds : List (D m)} {rates : List Draw}
+  {main key : List Bool}
+
+
+open HayateByteDomain (X)
+open HayateClean (Work)
+open HayateRustArchive (Split)
+open HayateArchive (book)
+open HayateXofReader (run)
+open HayateCalls (tape)
+open HayateCommands (Mode accept)
+open RustCommands (driver)
+open HayateCommandRun (setup)
+variable {B : Type} {goal : S → Prop}
+def fees (prof : Profile) (b : Bool) (k : Entry) (n : Nat) :=
+  (fullDraws prof b k n).map Draw.heavy
+
+theorem fees_eq (prof : Profile) (k : Entry) (n : Nat) :
+    HayateDrawCharges.charges (HayateDrawPlan.requests (hasPrefix k) n prof) =
+      fees prof true k n ++ fees prof false k n := by
+  change (plan prof (hasPrefix k) n).map Draw.heavy = _
+  rw [match_draws,List.map_append]
+  rfl
+
+theorem exact_allowance (prof : Profile) (k : Entry) (n : Nat) :
+    (plan prof (hasPrefix k) n).length = (fees prof true k n).length +
+      (fees prof false k n).length := by
+  rw [match_draws,List.length_append,fees,fees,List.length_map,List.length_map]
+
+abbrev chargedBook (m : Nat) (p : S → Op S) (w : World) (app : Slice U8) (id : Block)
+    (init : S) (k : Nat) := book (program m p) w (begin app id init) k
+
+abbrev ExecutionAt (inv : Invoked ctx (lookupWire (endWire codec)) id p w first last cfg bundle globals
+    s setup stmt obj) (extra : Rules α S) (prof : Profile) (app : Slice U8) (init : S) (m : Nat) :=
+  MeteredExecution inv extra prof (RustCommands.cache m p w app id init last.clock)
+    (tape (program m p) w (begin app id init) last.clock)
+
+theorem ExecutionAt.inspected (h : ExecutionAt inv extra prof app init m) :
+    HayateScheduleCheck.scheduled prof (hasPrefix s.kind) (gateCount s stmt)
+      (chargedBook m p w app id init last.clock) := by
+  rw [HayateScheduleCheck.scheduled,chargedBook,HayateArchive.list]
+  exact h.paid
+
+variable {ys : List Input}
+
+theorem ExecutionAt.split (h : ExecutionAt inv extra prof app init m)
+    (start : Start w app id init first) :
+    ∃ ys, Split (program m p) w (begin app id init) last.clock
+      (fees prof true s.kind (gateCount s stmt))
+      (fees prof false s.kind (gateCount s stmt))
+      (effective inv.rotation.endPcs.inputs) ys := by
+  obtain ⟨a,b⟩ := h.phases.intervals start
+  have front : Interval [] inv.rotation.endPcs.inputs
+      (fullDraws prof true s.kind (gateCount s stmt)) := by
+    have eq : first.inputs = [] := by obtain ⟨_,_,_,rfl⟩ := start;rfl
+    rwa [eq] at a
+  have widths := b
+  obtain ⟨tail,sep,_⟩ := widths
+  exact ⟨tail,HayateRustArchive.split h.history front b
+    (by simp [fees]) (by simp [fees]) sep⟩
+/-- A completed source trace reaches the command verifier's ordinary accepting state. -/
+theorem ExecutionAt.accepted (h : ExecutionAt inv extra prof app init m)
+    (verified : Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle
+      globals s setup stmt obj inner)
+    (fit : Within m last.inputs) (yes : goal last.loc) :
+    accept ((fees prof true s.kind (gateCount s stmt)).length +
+      (fees prof false s.kind (gateCount s stmt)).length) goal
+      (run (program m p) w (begin app id init) last.clock) := by
+  have eq := h.paid.length_eq
+  rw [exact_allowance,h.length] at eq
+  refine (RustCommands.accepts verified.beginState.main _ goal).mpr ?_
+  exact ⟨_,_,_,verified.run,fit,eq.symm,yes⟩
+abbrev Costs (prof : Profile) (s : Surface) (stmt : Public s) (b : Bool) :=
+  fees prof b s.kind (gateCount s stmt)
+
+def ReadyProgram (m : Nat) (p : S → Op S) (app : Slice U8) (ticks : Nat)
+    (initial : Work (D m) (X m) B → Digest × S)
+    (goal : S → Prop) (main key : List Bool) :=
+  let v := program m p
+  let enter := HayateCommandRun.setup (data app) initial
+  let check := accept (main.length + key.length) goal
+  (∀ (A : Type) (out : Option (Mode S) → A),
+    HayateFiniteRead.Finishes v ticks enter check out) ∧
+  HayateActual.Ordered main key v ticks enter check
+
+theorem Start.program (h : Start w app id init first)
+    (steps : Nat) (initial : Work (D m) (X m) B → Digest × S)
+    (goal : S → Prop) (main key : List Bool) :
+    ReadyProgram m p app steps initial goal main key := by
+  constructor
+  · intro A out
+    exact HayateReaderProgram.finishes _ _ _ _ (fun h => h) out
+  have size : (data app).length < TranscriptFrame.lengthLimit := by
+    rw [h.1];decide +kernel
+  exact HayateCommandRun.ordered m (driver p) (data app) size h.main steps main key initial goal
+
+variable {initial : Work (D m) (X m) B → Digest × S} {input : Work (D m) (X m) B}
+
+theorem ExecutionAt.actual (h : ExecutionAt inv extra prof app init m)
+    (verified : Verified (lookupWire (endWire codec)) p w app id init first last cfg bundle
+      globals s setup stmt obj inner)
+    (fit : Within m last.inputs) (yes : goal last.loc)
+    (entry : initial input = (stream.profileBytes id,init))
+    (regular : ¬ Break w (Costs prof s stmt true) (Costs prof s stmt false)
+      (tape (program m p) w (begin app id init) last.clock))
+    (free : ¬ Collision (RustCommands.cache m p w app id init last.clock)) :
+    ∃ t : HayateActual.Good (Costs prof s stmt true) (Costs prof s stmt false)
+        (program m p) last.clock (HayateCommandRun.setup (data app) initial)
+        (accept ((Costs prof s stmt true).length + (Costs prof s stmt false).length) goal),
+      t.world = w ∧ t.z = input := by
+  refine ⟨⟨w,input,?_,?_,?_⟩,rfl,rfl⟩
+  · rw [HayateCommandRun.setup,entry]
+    exact h.accepted verified fit yes
+  · rw [HayateCommandRun.setup,entry]
+    exact free
+  rw [HayateCommandRun.setup,entry]
+  exact regular
+theorem WithinPlan.execution (h : WithinPlan inv extra prof app init m)
+    (regular : ¬ HayateRustSegments.Marked w (Costs prof s stmt true) (Costs prof s stmt false)
+      (tape (program m p) w (begin app id init) last.clock))
+    (free : ¬ Collision (RustCommands.cache m p w app id init last.clock)) :
+    Nonempty (ExecutionAt inv extra prof app init m) :=
+  ((h _ _ (exact_allowance _ _ _).le).resolve_left regular).resolve_left free
+
+#print axioms fees_eq
+#print axioms exact_allowance
+#print axioms ExecutionAt.inspected
+#print axioms ExecutionAt.split
+#print axioms ExecutionAt.accepted
+#print axioms Start.program
+#print axioms ExecutionAt.actual
+#print axioms WithinPlan.execution
+end
+end RustMachine
