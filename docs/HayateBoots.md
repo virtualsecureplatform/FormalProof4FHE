@@ -350,8 +350,8 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Erased.any_return`, in
-`Erasedbounds.lean.in`. The input is a successful prepared key
+The main result is `RustMachine.Native.Indexed.any_return`, in
+`Indexedbounds.lean.in`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 The execution carries the transcript receiver, hash memory, registers,
 local call results and return writes. The caller supplies the local
@@ -402,6 +402,10 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Control.trees_iff` | For the same normalized operand calculations the two partial implementations agree at every stack depth and fuel bound. |
 | `Native.Erased.projection` and `.project` | A normalized return is equivalent to an ordinary acceptance for some service. Projection preserves the replay point and usage. |
 | `Native.Erased.union_eq` | For fixed normalized operand calculations, allowing arbitrary entry registers, services and return functions gives the same measured failure event. |
+| `Native.Indexed.legal` and `.record_iff` | The chosen round counts exclude the other parallel call sites. Replacing unused callback inputs preserves and reflects recorded acceptance. |
+| `Native.Indexed.returns_iff` and `.determined` | An indexed return is equivalent to an ordinary return for some implementing machine and service. Any two successes agree on the setup, replay point and usage. |
+| `Native.Indexed.Code.Returns.records` | The group indices read from actual table worker calls form a permutation of the input range without duplicates. |
+| `Native.Indexed.union_eq` | The failure event over all implementing machines and services equals the event for one fixed implementation. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -481,8 +485,21 @@ To share one exceptional event, the machines must agree on this
 adapted calculation. `Native.Erased.record_operands` proves that a
 calculation written for snapshots is independent of the initial tags.
 
-The quantity `Native.Erased.Returns.usage` is determined by the
-replay. `Native.Erased.Returns.records` connects its verifier
+The configured lifted and plain WHIR roles have four and three
+rounds respectively. `HayateRustWorkerSites` checks the locations
+of parallel calls in the extracted graph. The one-round branch
+and two other parallel sites cannot run on an accepting path.
+For `tablePaths`, `Native.Indexed.Code.table` supplies a proposed
+order and worker operands indexed by group. `HayateRustJobIndex`
+uses that order if it permutes the range and otherwise uses the
+range in order. It installs the group argument in each job.
+`Native.Indexed.recover_all` handles existing machines, including
+their fallback for malformed schedules. `Native.Indexed.Implements`
+compares the normalized calculations and the resulting ordered
+table jobs. The proof allows the order to depend on the frame.
+
+The quantity `Native.Indexed.Code.Returns.usage` is determined by the
+replay. `Native.Indexed.Code.Returns.records` connects its verifier
 component to the sum of `Native.methodInputs` over the reconstructed
 calls, including callbacks. A hash reset or byte read contributes one
 input. A scalar or prime vector draw contributes two, including the
@@ -548,28 +565,29 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Erased.any_return` gives one exceptional event covering all
-finite accepting executions with fixed normalized operand calculations
-and submission selector. It covers all register initializations, return
-functions, transform caches and fallbacks. Outside that event the
-statement is in range, the key has the required dimensions and the
-proof header is bound. The typed correctness
+`Native.Indexed.any_return` gives one exceptional event covering all
+finite accepting executions with the same effective local calculations,
+table jobs and submission selector. It covers all register initializations,
+return functions, transform caches, fallbacks and unused callback lists.
+Outside that event the statement is in range, the key has the required
+dimensions and the proof header is bound. The typed correctness
 conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Erased.any_concrete` gives the bound as a function of both query
-budgets. `Native.Erased.any_pq128` bounds the event of an incorrect,
+`Native.Indexed.any_concrete` gives the bound as a function of both query
+budgets. `Native.Indexed.any_pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The normalized interface is `Native.Erased.Returns`. It requires
+The normalized interface is `Native.Indexed.Code.Returns`. It requires
 a successful extracted constructor and a finite call tree using the
 installed procedures. For an unwritten result, the selected local
 computation must produce a value. The theorem derives all the local
 frame obligations from that execution. The projection still uses
-`Native.Erased.data` for the erased word, callback inputs and free
-operands. It uses `Native.Ordinary.Arithmetic` for the contracts of
-silent external calls and models a linearization of Rayon callbacks.
+`Native.Indexed.Code.localData` for the erased word and free operands,
+and `.table` for the worker calculations. It uses
+`Native.Ordinary.Arithmetic` for the contracts of silent external calls
+and models a linearization of Rayon callbacks.
 Applying the result to an arbitrary return of a compiled verifier requires
 faithfulness of these choices, the projection and the compiler.
 The theorem gives no concrete SHAKE reduction, decryption error
