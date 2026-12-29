@@ -3125,6 +3125,9 @@ import FormalProof4FHE.LWE.GSWOneCircularFirstSampleRestore
 import FormalProof4FHE.LWE.GSWOneCircularFirstSampleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularDigitEraseAlternation
 import FormalProof4FHE.LWE.GSWOneCircularDigitEraseSecurity
+import FormalProof4FHE.LWE.GSWOneCircularResponseOrderAverages
+import FormalProof4FHE.LWE.GSWOneCircularResponseOrderRoutes
+import FormalProof4FHE.LWE.GSWOneCircularResponseOrderSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22207,6 +22210,41 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.residue
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DigitErase.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.lift_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.lift_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.at_column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.commute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.step_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.public_kept
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.level
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.divisible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.cost_start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.cost_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.later
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.stronger
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.limit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.wash_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.ranked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.compress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.interactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.by_code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.by_protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.always
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.budget_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.protocol
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

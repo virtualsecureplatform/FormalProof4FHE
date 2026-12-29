@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Ordering the response digits before comparison](GSWOneCircular.md#ordering-the-response-digits-before-comparison)
+gives a statistical comparison along any suitable
+order of the response digits.
+
 [Alternating changes to the stored responses](GSWOneCircular.md#alternating-changes-to-the-stored-responses)
 bounds alternating response tests for arbitrary noise
 with no computational assumption.

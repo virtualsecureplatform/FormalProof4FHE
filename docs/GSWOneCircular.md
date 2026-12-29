@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Ordering the response digits before comparison](#ordering-the-response-digits-before-comparison)
+allows a different order of response digits for each
+observer and tests just the change at each step.
+
 [Alternating changes to the stored responses](#alternating-changes-to-the-stored-responses)
 gives a statistical comparison for signed sums of tests
 that change sign on adding one power of two to a response.
@@ -21238,6 +21242,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Ordering the response digits before comparison
+
+[ResponseOrder.rank](../FormalProof4FHE/LWE/GSWOneCircularResponseOrderSecurity.lean)
+gives a statistical guarantee for any noise law of the
+stored game. Put n = dimension k and h = width (FreeSet.index k).
+Start with the complete mask and response. Keep all same-key
+public responses throughout. In any gadget response at level l
+erase digits from highest to lowest, stopping after digit l
+has been erased. The lowest l digits remain. Interleave the
+columns in any order.
+
+Erasing means averaging acceptance over fresh independent
+high bits. At one step take the function before averaging
+the next bit minus the function afterwards. Check the
+[mean rank condition](#alternating-changes-to-the-stored-responses)
+at this bit on this difference alone. The original acceptance
+function need not obey that bound. The final average is fixed
+by addition of every genuine signal by
+[Theorem complete](../FormalProof4FHE/LWE/GSWOneCircularResponseOrderAverages.lean).
+The resulting bound is twice the number of response bits
+times 2^(−h). No computational assumption is used.
+
+[Theorem path](../FormalProof4FHE/LWE/GSWOneCircularResponseOrderRoutes.lean)
+allows checking that some valid step exists at every
+intermediate vector of widths. Theorems code and protocol
+give other tests. Fix all mask bits outside the current
+column and digit. To reproduce the signed change with all
+responses available, it suffices to summarize the n varied
+bits by n−2h bits, or to use this communication budget
+between those bits and the responses. The summary or
+protocol may change at every step. No such order for
+general polynomial observers has been established.
 
 ### Alternating changes to the stored responses
 
