@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Avoidance tests on most uniform inputs](#avoidance-tests-on-most-uniform-inputs)
+requires only inverse polynomial success
+for a stable family of tests with bounded matrix rank.
+
 [A joint mask estimate across different readers](#a-joint-mask-estimate-across-different-readers)
 allows a circuit for every sampled set with
 a bound on their joint variation along a single mask column.
@@ -21514,6 +21518,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Avoidance tests on most uniform inputs
+
+[PanelRecords.secure](../FormalProof4FHE/LWE/GSWOneCircularPanelRecordsSecurity.lean)
+uses one polynomial test E_A for each m-subset A. Require
+the matrix rank bound from PanelFamily for these tests.
+Across a positive shift on A, suppose either both
+endpoints give E_A probability zero, or the original
+decision probability and every E_T probability agree.
+On uniform inputs outside a negligible exception, the
+mean of E_A over A must be at least the inverse of
+a fixed polynomial. These hypotheses suffice for the
+original stored game under the same binary LWE assumption.
+
+[The rank argument](../FormalProof4FHE/LWE/GSWOneCircularPanelRecordsRank.lean)
+allows any common efficient decision to multiply all
+E_A. This scales columns of the matrix and hence keeps
+its rank bound. In particular one can require failure
+of fixed previous tests and apply CleanTrials. Stability
+moves the successful trial from the shifted key to the
+original. Only the average probability of success on
+uniform inputs enters the number of repetitions.
+
+Theorem small_image gives a sufficient condition for
+rank. The E_A probabilities can be arbitrary functions
+of a common record, if each single mask column and
+digit yields at most (k+1)^m different records as the
+binary increment varies. No such restriction applies
+to the common reader.
 
 ### A joint mask estimate across different readers
 

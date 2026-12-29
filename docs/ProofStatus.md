@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Avoidance tests on most uniform inputs](GSWOneCircular.md#avoidance-tests-on-most-uniform-inputs)
+charges the matrix rank to the record tests
+without charging for the reader on each input.
+
 [A joint mask estimate across different readers](GSWOneCircular.md#a-joint-mask-estimate-across-different-readers)
 charges joint Walsh energy over the sampled sets,
 with real matrix rank as a sufficient bound.

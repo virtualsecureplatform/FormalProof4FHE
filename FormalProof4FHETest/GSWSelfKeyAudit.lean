@@ -3272,6 +3272,8 @@ import FormalProof4FHE.LWE.GSWOneCircularStableVerticesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPanelFamilyEnergy
 import FormalProof4FHE.LWE.GSWOneCircularPanelFamilyOverlap
 import FormalProof4FHE.LWE.GSWOneCircularPanelFamilySecurity
+import FormalProof4FHE.LWE.GSWOneCircularPanelRecordsRank
+import FormalProof4FHE.LWE.GSWOneCircularPanelRecordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23832,6 +23834,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.original_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelFamily.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.product_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.small_image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.always
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.priced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PanelRecords.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
