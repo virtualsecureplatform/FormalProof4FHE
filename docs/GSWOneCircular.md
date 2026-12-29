@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The dyadic comparison using a uniform record](#the-dyadic-comparison-using-a-uniform-record)
+bounds the guarded translated comparison by
+an average on uniform observations.
+
 [Comparing the projected charge to uniform](#comparing-the-projected-charge-to-uniform)
 compares a product of discounted membership tests
 to its mean on uniform observations.
@@ -21606,6 +21610,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The dyadic comparison using a uniform record
+
+[DiscGroups.comparison](../FormalProof4FHE/LWE/GSWOneCircularDiscGroupsComparison.lean)
+chooses Q = 2^(r+1) phases with the common θ from
+DyadicProbe. Set β = 2/a + (1−θ)/Q and require
+β + θ ≤ 1. Let T contain at most n−m groups.
+The cost for the translated comparison of PhaseGroups
+is at most
+
+    2^r FourProbe.cost(k, overhead(k,ε) + K P).
+
+Here P is the mean of ∏_{i ∈ T} (β + θ gᵢ) on
+uniform inputs and independent selections. The
+overhead is ε + K(ε + IntervalFifteen.price(k,ε))
++ 3 · 2^(−w). The common projection error ε must
+apply to both the gated reader and circuits of size
+n(b+2) for the b-gate membership tests.
+
+[The pointwise estimate](../FormalProof4FHE/LWE/GSWOneCircularDiscGroupsSelection.lean)
+factors each character into individual phases at the
+flipped positions and one common phase. The disc
+estimate charges the retained positions. Discarding
+factors outside T and applying DiscChecks.projected
+moves that mean cost to a uniform input. The absolute
+value is taken after averaging over the selected
+positions. The layout is still fixed here.
 
 ### Comparing the projected charge to uniform
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The dyadic comparison using a uniform record](GSWOneCircular.md#the-dyadic-comparison-using-a-uniform-record)
+moves the remaining product of membership
+weights to uniform inputs.
+
 [Comparing the projected charge to uniform](GSWOneCircular.md#comparing-the-projected-charge-to-uniform)
 compares partial membership checks on projected
 samples to their uniform counterparts.

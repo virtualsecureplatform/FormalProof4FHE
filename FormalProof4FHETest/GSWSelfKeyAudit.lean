@@ -3321,6 +3321,8 @@ import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeDescent
 import FormalProof4FHE.LWE.GSWOneCircularDyadicProbeMasks
 import FormalProof4FHE.LWE.GSWOneCircularDiscChecksCharge
 import FormalProof4FHE.LWE.GSWOneCircularDiscChecksPositions
+import FormalProof4FHE.LWE.GSWOneCircularDiscGroupsComparison
+import FormalProof4FHE.LWE.GSWOneCircularDiscGroupsSelection
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24274,6 +24276,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.decompose
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscChecks.partial_check
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.overhead_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.price_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.sign_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.flip_product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.unpack
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.marginal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.exact_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.size_entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscGroups.point
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
