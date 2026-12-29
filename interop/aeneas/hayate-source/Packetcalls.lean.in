@@ -96,7 +96,7 @@ def write (i : Nat) (a : C α) (ref : SiteRef) (free : C α) : Option (C α) :=
     (row a).map (fun t => HayateRustMarshal.store free 0 (piece t))
   else match HayateRustHashReceivers.tuplePosition i ref.letter with
     | some n => some (HayateRustMarshal.store free n (tuple i a ref.letter))
-    | none => some free
+    | none => phase i a ref.letter free
 
 theorem written (known : i ∈ writers) (update : target i ref = .foreign updateHash)
     (h : write i a ref free = some c) :

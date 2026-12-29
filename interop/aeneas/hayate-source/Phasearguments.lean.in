@@ -1,0 +1,123 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Runtime
+namespace Packets
+open Borrowed (internals buffer)
+open HayateRustMir (SiteRef)
+open HayateRustReturnValues (target)
+open HayateRustCells (Bank)
+open ProjectedRun (powers)
+variable {T : Type} {ref : SiteRef} {bs : List Input} {l : U8} {j : U32} {d e : Digest}
+    {arg : V α} {free : C α} {bank : Bank (Item α)}
+open WhirMultiProof (Raw)
+open HayateRustDrawSites (Kind operand)
+open HayateRustMarshal (store)
+variable {shape other : curves.PackedShape Raw} {k : Kind} {p : Nat}
+def phaseWord (k : Kind) (a free : C α) : Option (V α) :=
+  match k with
+  | .taus => some (.word (if 6 ≤ (a.arg 2).num then 6 else 3))
+  | .equality => some (.word (((a.arg 1).get 1).num * (((a.arg 1).get 0).num - 1)))
+  | .independent => some (.word (((a.arg 1).get 0).num - 1))
+  | .firstRound =>
+    let n := (a.arg 1).num
+    some (.word (n*n+n))
+  | .reduce => do
+    let q ← read packedShape (a.arg 1)
+    let q' ← complete (curves.reduced_shape curves.gold q)
+    return packedShape q'
+  | .callback => some (gateTuple ((free.arg 1).get 0).num (a.arg 1) (a.arg 2))
+
+def phase (i : Nat) (a : C α) (l : Nat) (free : C α) : Option (C α) :=
+  match operand i l with
+  | none => some free
+  | some k => (phaseWord k a free).map (store free k.index)
+
+theorem phase_set (site : operand i p = some k) (ok : phase i a p free = some c) :
+    phaseWord k a free = some (c.arg k.index) := by
+  rw [phase,site] at ok
+  obtain ⟨v,actual,rfl⟩ := Option.map_eq_some_iff.mp ok
+  simpa only [store,ite_true] using actual
+theorem reduced (h : phaseWord .reduce a free = some v) :
+    ∃ sh next, a.arg 1 = packedShape sh ∧ v = packedShape next ∧
+      curves.reduced_shape curves.gold sh = ok next ∧ next.width = sh.width := by
+  rw [phaseWord] at h
+  obtain ⟨q,hq,h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨next,done,h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  have actual := success done
+  refine ⟨_,_,decoded hq,rfl,actual,?_⟩
+  unfold curves.reduced_shape at actual
+  obtain ⟨_,_,actual⟩ := advance actual
+  obtain ⟨_,_,actual⟩ := advance actual
+  obtain ⟨_,_,actual⟩ := advance actual
+  cases actual
+  rfl
+
+theorem reduced_width (h : phaseWord .reduce a free = some v) :
+    v.get 1 = (a.arg 1).get 1 := by
+  obtain ⟨sh,next,old,rfl,_,same⟩ := reduced h
+  rw [old]
+  exact congrArg RustPack.sizes same
+
+theorem callback_tuple (k : Usize) (pos : (free.arg 1).get 0 = .word k.val) :
+    phaseWord .callback a free = some (gateTuple k.val (a.arg 1) (a.arg 2)) := by
+  rw [phaseWord,pos]
+  rfl
+end Packets
+end Runtime
+
+#print axioms Runtime.Packets.phase_set
+#print axioms Runtime.Packets.reduced
+#print axioms Runtime.Packets.reduced_width
+#print axioms Runtime.Packets.callback_tuple
+end
+end RustMachine
