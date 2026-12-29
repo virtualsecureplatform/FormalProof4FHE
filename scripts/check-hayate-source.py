@@ -279,7 +279,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustAssertSites",
                     "FormalProof4FHE.HasteBoots.HayateRustWordSites",
                     "FormalProof4FHE.HasteBoots.HayateRustWordEval",
-                    "FormalProof4FHE.HasteBoots.HayateRustWordFlow"])
+                    "FormalProof4FHE.HasteBoots.HayateRustWordFlow",
+                    "FormalProof4FHE.HasteBoots.HayateRustWordOrigins"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
