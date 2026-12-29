@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Additional full additive observations of the stored responses](#additional-full-additive-observations-of-the-stored-responses)
+allows additional complete modular measurements of
+all responses at both explicit level counts.
+
 [Explicit depth for the parity comparison on a local block](#explicit-depth-for-the-parity-comparison-on-a-local-block)
 proves explicit growing numbers of complete top levels
 with all mask words, for polynomial observers of any degree.
@@ -21173,6 +21177,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Additional full additive observations of the stored responses
+
+[SeedMeasurements.whole and local_block](../FormalProof4FHE/LWE/GSWOneCircularSeedMeasurementsSecurity.lean)
+keep the same truncated and relative observations. The
+circuit may also use 64r² extra complete words, with
+r = floor(log₂ L). Choose an arbitrary fixed additive map
+on the entire vector of responses to compute those words.
+It can include any individual responses or dense modular
+sums. The number of input masks and the degree of the
+polynomial gate bound are unrestricted. The assumption is
+still OuterLWE.Secure FreeSet.index FreeSet.aux.
+
+For arbitrary parameters, theorem `general` charges each
+extra word at most max(band(k) − a − 1, 0) bits, where
+band(k) = (floor(log₂ k)+1)². Multiplying the correction
+by two to this power kills it in the ring. The same holds
+after any additive map. The proof encodes the resulting
+residue by an integer quotient and checks recovery. The
+entire measured word is available to the observer.
+
+[The underlying criterion](../FormalProof4FHE/LWE/GSWOneCircularSeedMeasurementsAction.lean)
+allows an arbitrary extra observation if the changes
+it sees can be represented with a bounded label for
+each parity grid. Choose one representative per label.
+The observation must have identical values on adding
+either the correction or its representative to any
+input. Only this finite family of fixed translations
+enters the seed estimate. Arbitrary access to every
+remaining response is still open.
 
 ### Explicit depth for the parity comparison on a local block
 

@@ -3091,6 +3091,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSecretFilterSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSeedBudgetParameters
 import FormalProof4FHE.LWE.GSWOneCircularSeedBudgetProjection
 import FormalProof4FHE.LWE.GSWOneCircularSeedBudgetSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSeedMeasurementsAction
+import FormalProof4FHE.LWE.GSWOneCircularSeedMeasurementsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21808,6 +21810,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.raw
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedBudget.global
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.share
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.observation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.digit_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.annihilate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.additive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.apply_extra
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.general
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.local_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedMeasurements.whole
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

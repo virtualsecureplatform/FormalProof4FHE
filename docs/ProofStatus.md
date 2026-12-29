@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Additional full additive observations of the stored responses](GSWOneCircular.md#additional-full-additive-observations-of-the-stored-responses)
+allows 64r² extra modular measurements involving
+arbitrary positions at both explicit parity depths.
+
 [Explicit depth for the parity comparison on a local block](GSWOneCircular.md#explicit-depth-for-the-parity-comparison-on-a-local-block)
 gives two explicit growing level counts for arbitrary
 polynomial degree on the interval family.
