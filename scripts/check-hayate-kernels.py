@@ -404,7 +404,9 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcCallbackChild",
             "HayateRustUllbcTableGroups",
             "HayateRustUllbcUnitSites",
-            "HayateRustUllbcCallbackBank")]
+            "HayateRustUllbcCallbackBank",
+            "HayateRustUllbcGroupSlice",
+            "HayateRustUllbcGroupBound")]
 
 
 def run(command, log, cwd=ROOT):

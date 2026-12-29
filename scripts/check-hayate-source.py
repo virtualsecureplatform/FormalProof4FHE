@@ -416,7 +416,9 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCallbackChild",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcTableGroups",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcUnitSites",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallbackBank"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallbackBank",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupSlice",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupBound"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
