@@ -125,10 +125,12 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
   if i = commitRoots.id then some {compute := rootsCode, supply := supplyRoot} else
   if i = helper92.id then some {compute := plainCode, guardAt := rootGuards} else
   if i = helper105.id then some {compute := relayCode, guardAt := rootGuards} else
+  if i = tableLeaves.id then some {compute := leavesCode, supply := supplyLeaves} else
+  if i = tableWorker.id then some {compute := workerCode, supply := supplyWorker} else
   none
 
 def outstanding : List Routine :=
-  [.quadratic,.evaluation,.worker,.top,
+  [.quadratic,.evaluation,.top,
     .levels,.checks,.zero]
 
 def verifierSource (machine : Machine α) (svc : Services α) :=
@@ -156,6 +158,7 @@ theorem source_coverage (machine : Machine α) (svc : Services α) :
   | tree => exact Procedures.tree rfl
   | ext => exact Procedures.ext rfl rfl
   | roots => exact Procedures.roots rfl rfl rfl
+  | worker => exact Procedures.table_worker rfl rfl
   | _ => exfalso; apply missing; decide
 
 theorem Source.Accepts.outstanding_iff
