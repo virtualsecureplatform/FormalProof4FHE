@@ -223,7 +223,7 @@ def System.support (system : System G) (w : World) (id : Block) : Handler G :=
   HayateRustUllbcDigestSites.separate (system.hashes w) (system.other w id)
 
 def System.helpers (system : System G) :=
-  HayateRustUllbcVectors.install system.auxiliary
+  HayateRustUllbcTableServices.helpers Tables.eval system.auxiliary
 
 def System.localCalls (system : System G) :=
   HayateRustUllbcWorkerInputs.producing system.helpers
@@ -252,6 +252,15 @@ theorem vector_reply {decl target unwind : Nat} {op : HayateRustSource.VecOp}
     system.engine.handler w id fuel depth i raw.number state after req =
       (HayateRustUllbcVectors.eval after op req.values).map (fun r => (r,state)) :=
   HayateRustUllbcVectors.run top hit term sel moved
+
+theorem table_reply {decl target unwind : Nat} {op : HayateRustUllbcTableServices.Op}
+    (top : i < HayateRustSource.count) (hit : raw ∈ (HayateRustSource.sourceBody i).blocks)
+    (term : raw.exit = .call inv target unwind)
+    (sel : HayateRustUllbcTableServices.raw inv.func = some (decl,op))
+    (moved : prepare heap inv = some (req,after)) :
+    system.engine.handler w id fuel depth i raw.number state after req =
+      (Tables.eval after op req.values).map (fun r => (r,state)) :=
+  HayateRustUllbcTableServices.run top hit term sel moved
 
 abbrev Monitor (system : System G) (w : World) (id : Block) (fuel depth i : Nat) :=
   @Spot α G (system.engine.handler w id fuel depth) system.cleanup i
@@ -318,5 +327,7 @@ end Native
 
 #print axioms Native.StackRun.hash_reply
 #print axioms Native.StackRun.shake_reset
+
+#print axioms Native.StackRun.table_reply
 end
 end RustMachine
