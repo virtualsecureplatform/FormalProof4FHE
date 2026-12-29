@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Checking whole systems of parity equations](#checking-whole-systems-of-parity-equations)
+allows adaptive tests for satisfaction of entire
+systems of pairwise parity equations.
+
 [Adaptive XORs of local predicates across the whole key](#adaptive-xors-of-local-predicates-across-the-whole-key)
 allows up to floor(N/65) adaptive parity questions,
 each involving arbitrarily many pairs.
@@ -21638,6 +21642,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Checking whole systems of parity equations
+
+[ParitySystems.family](../FormalProof4FHE/LWE/GSWOneCircularParitySystemsSecurity.lean)
+covers polynomial readers of the fresh stored GSW view
+under OuterLWE.Secure FreeSet.index FreeSet.aux with the
+same reusable interval family. It permits floor(N/104)
+adaptive rounds. Each round may check an entire finite
+collection of the preceding pair parity questions
+against specified Boolean answers and branch according
+to whether all match. Theorem any gives the analogous
+test for at least one positive answer.
+
+[Dual norm rules](../FormalProof4FHE/LWE/GSWOneCircularParitySystemsRules.lean).
+Restricting to the simultaneous solutions of degree r
+binary equations preserves the dual bound by repeated
+application of the single equation lemma. Thus a
+branch that chooses F on solutions and G elsewhere has
+bound A + (B+A), where B and A bound F and G. An
+adaptive tree of depth b costs at most 3^b. The depth
+estimate uses 3^17 ≤ 2^27 and the previous binary
+query budget. No approximation is needed.
+
+Theorem expansion also permits signed sums of system
+indicators, charging the sum of the absolute values
+of the coefficients. Coefficients may use the masks,
+residuals and all pairs meeting the exterior of a
+chosen block. Theorem secure includes this case
+through the more general dual criterion Covered.
+
+The result retains the polynomial size requirement
+on the stored observer. The number of equations per
+test does not enter the dual bound.
 
 ### Adaptive XORs of local predicates across the whole key
 
