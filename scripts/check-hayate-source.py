@@ -393,7 +393,13 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerLibrary",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerReturn",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerEvent",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerExamples"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcWorkerExamples",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableInput",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableRange",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableClosure",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableSize",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableExecution",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableJobs"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
