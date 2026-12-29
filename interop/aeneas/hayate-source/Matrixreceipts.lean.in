@@ -118,16 +118,26 @@ variable {l : Line (Item α) (Point T)} {u₀ u₁ u₂ : Point T} {tokens : Lis
     {startLog endLog : List Token}
 variable {exit : Visit α} {label : Slice U8} {procs : Procedures α}
     {num width : Usize}
-theorem before_return (path : Across u₀ (xs.map (line w id base)) u₁)
+theorem before_return {allowed : List Nat} {lastSite : Nat}
+     (path : Across u₀ (xs.map (line w id base)) u₁)
     (moves : Movements w id i mem mem' (xs.map (line w id base)))
-    (word : HayateRustFlow.Follows [⟨[1],[2]⟩] (xs.map (line w id base)))
-    (finish : ((library i).sites 2).target = .foreign "mir::return")
-    (f : V α → List Token)
-    (each : ∀ e ∈ xs, e.ref.letter = 1 → let l := line w id base e
+    (word : HayateRustFlow.Follows [⟨allowed,[lastSite]⟩] (xs.map (line w id base)))
+    (finish : ((library i).sites lastSite).target = .foreign "mir::return")
+    (absent : lastSite ∉ allowed) (f : V α → List Token)
+    (each : ∀ e ∈ xs, e.ref.letter ∈ allowed → let l := line w id base e
       l.data.stop.events = l.data.start.events ++ f e.ret) :
     u₁.events = u₀.events ++ (xs.map Visit.ret).dropLast.flatMap f := by
-  obtain ⟨body,exit,rfl,early,tag⟩ := split_one word
-  have read := collect_calls path (fun j v => if j = 1 then f v else []) (by
+  obtain ⟨before,l,x,after,eq,seen,endLetter,rest⟩ := word.first
+  cases rest
+  obtain ⟨body,tail,rfl,pre,suffix⟩ := List.map_eq_append_iff.mp eq
+  obtain ⟨exit,rest,rfl,head,nil⟩ := List.map_eq_cons_iff.mp suffix
+  cases List.map_eq_nil_iff.mp nil
+  have tag : exit.ref.letter = lastSite := (congrArg HayateRustFlow.Event.letter head).trans
+    (List.mem_singleton.mp endLetter)
+  rw [← pre] at seen
+  have early : ∀ e ∈ body, e.ref.letter ∈ allowed :=
+    fun e h => (seen _ (List.mem_map_of_mem h)).1
+  have read := collect_calls path (fun j v => if j ∈ allowed then f v else []) (by
     intro e member
     rcases List.mem_append.mp member with h|h
     · have one := early _ h
@@ -135,11 +145,11 @@ theorem before_return (path : Across u₀ (xs.map (line w id base)) u₁)
       exact each _ member one
     cases List.mem_singleton.mp h
     have last := moves.receive (l := line w id base exit) (List.mem_map_of_mem member)
-      (name := "mir::return") (by rw [show (line w id base exit).letter = 2 from tag,finish])
+      (name := "mir::return") (by rw [show (line w id base exit).letter = lastSite from tag,finish])
       (by decide +kernel)
-    rw [tag]
+    rw [tag,ite_eq_right absent]
     exact last.done.trans (List.append_nil _).symm)
-  have part : body.flatMap (fun e => if e.ref.letter = 1 then f e.ret else []) =
+  have part : body.flatMap (fun e => if e.ref.letter ∈ allowed then f e.ret else []) =
       (body.map Visit.ret).flatMap f := by
     rw [List.flatMap_map,List.flatMap_def,List.flatMap_def]
     apply congrArg List.flatten
@@ -147,7 +157,7 @@ theorem before_return (path : Across u₀ (xs.map (line w id base)) u₁)
     intro e h
     exact ite_eq_left (early _ h)
   rw [read,List.flatMap_append,part]
-  simp [tag]
+  simp [tag,absent]
 theorem Source.matrix (code : src.code matrixPoint.id = some matrixCode) :
     Acts src w id base .matrix := by
   intro nested fuel i a p t vs xs q val _ _ path result _ evaluated moves name
@@ -159,10 +169,10 @@ theorem Source.matrix (code : src.code matrixPoint.id = some matrixCode) :
   have pathInfo := path.facts (base := base) (a := a) (parent := {a with out := val})
     (fun _ _ => rfl) (HayateRustReturnValues.finished result)
   obtain ⟨_,bound⟩ := pathInfo.bound
-  have trace := before_return pathInfo.thread steps pathInfo.order rfl
+  have trace := before_return pathInfo.thread steps (allowed := [1]) (lastSite := 2) pathInfo.order rfl (by decide)
     (primeTokens (data label) width.val) (by
       intro e member one
-      have l1 : (line w id base e).letter = 1 := one
+      have l1 : (line w id base e).letter = 1 := List.mem_singleton.mp one
       have here := List.mem_map_of_mem (f := line w id base) member
       have args := bound _ here
       have recv := steps.receive here (name := RustMachine.vector) (by rw [l1];rfl)

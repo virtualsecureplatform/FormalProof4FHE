@@ -111,11 +111,12 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
   if i = stageWeights.id then some {compute := weightCode svc} else
   if i = indices.id then some {compute := sampleCode, supply := sampleSupply} else
   if i = matrixPoint.id then some {compute := matrixCode} else
+  if i = taus.id then some {compute := tauCode} else
   none
 
 def outstanding : List Routine :=
   [.quadratic,.evaluation,.tree,.ext,.roots,.worker,.top,.seed,
-    .levels,.probed,.selected,.closed,.taus,.checks,.zero,.manifest]
+    .levels,.probed,.selected,.closed,.checks,.zero,.manifest]
 
 def verifierSource (machine : Machine α) (svc : Services α) :=
   Procedures.build (procedureTable svc) machine
@@ -133,6 +134,7 @@ theorem source_coverage (machine : Machine α) (svc : Services α) :
   | weights => exact Procedures.weights rfl
   | samples => exact Procedures.samples rfl
   | matrix => exact Procedures.matrix rfl
+  | taus => exact Procedures.taus rfl
   | _ => exfalso; apply missing; decide
 
 theorem Source.Accepts.outstanding_iff
