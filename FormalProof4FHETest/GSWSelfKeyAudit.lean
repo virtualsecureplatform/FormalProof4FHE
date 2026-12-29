@@ -3185,6 +3185,7 @@ import FormalProof4FHE.LWE.GSWOneCircularTapeAffineSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBoxTangentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBoxInteractionExpansion
 import FormalProof4FHE.LWE.GSWOneCircularBoxInteractionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBoxChangesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22940,6 +22941,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.stored_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxInteraction.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.adaptive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BoxChanges.reaches
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

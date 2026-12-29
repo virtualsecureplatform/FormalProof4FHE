@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Changing coordinates after seeing the entire box vector](#changing-coordinates-after-seeing-the-entire-box-vector)
+allows arbitrary changes to a growing set of coordinates
+selected after the secret, errors and auxiliary vector.
+
 [Removing low-order terms on the integer box](#removing-low-order-terms-on-the-integer-box)
 controls all interactions up to a growing order with no
 bound on the number or coefficients of the summands.
@@ -21362,6 +21366,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Changing coordinates after seeing the entire box vector
+
+[BoxChanges.secure](../FormalProof4FHE/LWE/GSWOneCircularBoxChangesSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Start with
+the perturbation of BoxTangent at any fixed center. After
+seeing the whole vector, the secret and all error values,
+change at most BoxInteraction.orderAt a k coordinates of
+the vector to arbitrary values in the box. The conditional
+absolute gap from uniform remains negligible for every
+polynomial test. The proof counts possible originals by
+their set of changed coordinates and applies the box
+volume estimate. The map need not be efficient.
+
+Theorem stored applies when the compiled test satisfies
+Reaches. For every secret, error tape and vector in the box,
+some allowed change makes the absolute gap from uniform,
+averaged across all masks, at least the gap of the genuine
+table at the same secret and errors. A sufficient condition
+in theorem reaches fixes just a small set of coordinates to
+zero in the centered box to reproduce genuine acceptance.
+This set can depend on the secret and error tape. The
+criterion for arbitrary tests still needs proof.
 
 ### Removing low-order terms on the integer box
 
