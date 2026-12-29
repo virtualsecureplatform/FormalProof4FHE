@@ -899,6 +899,14 @@ It needs no validation record for a wrapper or prepared method.
 and `.pq128` cover all public layouts together for each platform
 and selector, with the resource limits below.
 
+`HayateRustLibraryScope.closed` checks every monitored body target,
+including worker and conditional calls, in the 175 internal methods.
+`PublicRun.library_iff` proves that disabling entry into the eight
+public methods leaves each internal call unchanged. In particular,
+`PublicRun.accepted_iff` uses the original platform for the verifier.
+It requires exactly successful preparation, the range check and a
+validated return of the verifier on the four typed arguments.
+
 The inner call is a relational interpretation of the verifier
 declaration. It checks the forwarded memory values against the
 public encoding and uses the original typed arguments for the
