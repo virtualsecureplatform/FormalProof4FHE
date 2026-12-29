@@ -3264,6 +3264,9 @@ import FormalProof4FHE.LWE.GSWOneCircularStablePairsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExposedGroupsCoordinates
 import FormalProof4FHE.LWE.GSWOneCircularExposedGroupsProducts
 import FormalProof4FHE.LWE.GSWOneCircularExposedGroupsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCleanTrialsComparison
+import FormalProof4FHE.LWE.GSWOneCircularCleanTrialsSampling
+import FormalProof4FHE.LWE.GSWOneCircularCleanTrialsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23771,6 +23774,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.unchanged
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.layout
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExposedGroups.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.repeated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.interval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.ratio
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.count_clear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.fraction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.rate_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.quiet
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.extend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.always
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanTrials.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

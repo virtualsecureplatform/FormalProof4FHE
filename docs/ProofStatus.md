@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Removing the disjointness condition by independent trials](GSWOneCircular.md#removing-the-disjointness-condition-by-independent-trials)
+bounds the finite score gap without imposing
+a size condition on the record for real inputs.
+
 [Disclosing positions outside one hidden block](GSWOneCircular.md#disclosing-positions-outside-one-hidden-block)
 bounds the mean absolute gap when the test
 is restricted to samples disjoint from a stable record.

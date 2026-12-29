@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Removing the disjointness condition by independent trials](#removing-the-disjointness-condition-by-independent-trials)
+uses repeated sampling to bound the gap
+on all inputs from a uniform record size estimate.
+
 [Disclosing positions outside one hidden block](#disclosing-positions-outside-one-hidden-block)
 compares stable tests on the event that
 a larger sample of positions avoids the record.
@@ -21502,6 +21506,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Removing the disjointness condition by independent trials
+
+[CleanTrials.finite](../FormalProof4FHE/LWE/GSWOneCircularCleanTrialsSecurity.lean)
+starts with the stable vertex test of ExposedGroups.
+On a uniform raw transcript suppose the record exceeds
+pN vertices with probability ρ. Take m ≤ n ≤ k+1 and
+q ≥ 0 with n ≤ (1−q−p)N. A uniform n-subset avoids
+any record of size at most pN with probability at
+least q^n, by counting subsets without replacement.
+
+Let t be the number of independent trials on the same
+input and choose any d with 0 < d ≤ t q^n. The absolute
+gap between the real and uniform scores is at most
+
+    2t (4^n δ + 2(2n)^m) / 2^n + 1/d + ρ.
+
+Here δ is the GroupOffsets comparison at circuit size
+b + t(n(b+2)+2), where b bounds the original reader
+and each membership test.
+[The circuit proof](../FormalProof4FHE/LWE/GSWOneCircularCleanTrialsSampling.lean)
+checks all past failures using the same stable record.
+
+[The repetition argument](../FormalProof4FHE/LWE/GSWOneCircularCleanTrialsComparison.lean)
+compares acceptance up to the first successful trial.
+Applying the same calculation to the constant test
+bounds the mass missed on real keys by the mass missed
+on uniform inputs plus the comparison error. Thus the
+record size condition is only needed on uniform inputs.
 
 ### Disclosing positions outside one hidden block
 
