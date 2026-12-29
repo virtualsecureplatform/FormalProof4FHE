@@ -51,6 +51,7 @@ def required (i : Nat) : Callee → Option (List String)
 def request (i : Nat) (bb : Block) : Option (Nat × List String) :=
   match bb.endOp with
   | .invoke _ fn _ => (required i fn).map (bb.number,·)
+  | .drop _ => some (bb.number,[])
   | _ => none
 
 def accepts (names : List String) (r : Route) :=

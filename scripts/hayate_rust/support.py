@@ -8,7 +8,7 @@ from collections import defaultdict
 import json
 
 from . import dispatch, effects
-from .project import path, require
+from .project import path, reachable, require
 
 # Monitored sites with separate transcript, hash or worker semantics.
 SPECIAL = (effects.HASH_OPS | {effects.ALT_DIGEST, effects.PARALLEL} |
@@ -17,6 +17,10 @@ SPECIAL = (effects.HASH_OPS | {effects.ALT_DIGEST, effects.PARALLEL} |
 PASSIVE = {
     effects.TRANSCRIPT + n for n in ("new", "new_direct", "uses_atomic_zerocheck")
 } | {effects.HASH + "impl::" + n for n in ("as_ref", "eq", "clone")}
+
+
+def is_cleanup(name):
+    return name.endswith("::impl::drop_glue") or name == "core::ptr::drop_glue"
 
 
 def closure_targets(c, impls, item):
@@ -129,6 +133,11 @@ def inventory(c, modules, instances, calls):
         todo.extend(extra)
         return symbol(j), sorted({symbol(k) for k in extra})
 
+    def clean(decl, b):
+        j = dispatch.cleanup(c, decl, b)
+        todo.append(j)
+        return symbol(j)
+
     for group in modules.values():
         for f, _, _, selected, *_ in group:
             entries = {}
@@ -137,6 +146,10 @@ def inventory(c, modules, instances, calls):
                     if b not in modules.external[f.key] or symbol(j) in SPECIAL:
                         continue
                 entries[b] = edges(instances[f.key], b, j)
+            for b in reachable(f):
+                if "Drop" in f.blocks[b]["terminator"]["kind"]:
+                    require(b not in entries, f.key, b, "overlapping drop")
+                    entries[b] = clean(instances[f.key], b), []
             sites[f.key] = entries
     while todo:
         j = todo.pop()
@@ -145,7 +158,7 @@ def inventory(c, modules, instances, calls):
         seen.add(j)
         s = symbol(j)
         names[s].add(j)
-        require(s != effects.ALT_DIGEST and (s in PASSIVE or
+        require(s != effects.ALT_DIGEST and (s in PASSIVE or is_cleanup(s) or
                 not s.startswith((effects.HASH, effects.TRANSCRIPT))),
                 "unaccounted verifier effect", s)
         if j is None or c.functions[j]["body"] == "Opaque":
@@ -154,10 +167,16 @@ def inventory(c, modules, instances, calls):
         d = c.functions[j]
         require("Unstructured" in d["body"], "missing helper body", s)
         out = rows[s]  # Keep functions with no calls distinct from imports.
-        for b, _, _ in effects.source_calls(c, impls, d):
-            target, extra = edges(d, b, dispatch.resolve(c, impls, d, b))
-            out.add(target)
-            out.update(extra)
+        for b, block in enumerate(d["body"]["Unstructured"]["body"]):
+            term = block["terminator"]["kind"]
+            if "Call" in term:
+                target, extra = edges(d, b, dispatch.resolve(c, impls, d, b))
+                out.add(target)
+                out.update(extra)
+            if "Drop" in term:
+                out.add(clean(d, b))
+        require(not is_cleanup(s) or all(is_cleanup(n) for n in out),
+                "non-cleanup call in destructor", s)
     require(not (set(rows) & leaves), "ambiguous import", set(rows) & leaves)
     nodes = {s: (len(ids), None if s in leaves else sorted(rows[s]))
              for s, ids in sorted(names.items())}
@@ -167,7 +186,7 @@ def inventory(c, modules, instances, calls):
 def generate(data, parts):
     nodes, sites = data
     # Put the frequent Result tag tests first for kernel evaluation.
-    ordered = sorted(nodes, key=lambda s: (not s.startswith(dispatch.RESULT), s))
+    ordered = sorted(nodes, key=lambda s: (is_cleanup(s), not s.startswith(dispatch.RESULT), s))
     numbers = {s: i for i, s in enumerate(ordered)}
 
     def indices(names):
@@ -202,6 +221,12 @@ def generate(data, parts):
             rows.append(f"⟨{json.dumps(s)},{n},{links}⟩")
         out += [f"def {name} : List Node :=", "  [" + ",\n   ".join(rows) + "]", ""]
     out += ["def graph : List Node :=", "  [" + ",".join(chunks) + "].flatten", ""]
+    split = sum(not is_cleanup(s) for s in ordered)
+    suffix = "::drop_glue"
+    require(all(s.endswith(suffix) for s in ordered[split:]), "cleanup name")
+    stems = [json.dumps(s[:-len(suffix)]) for s in ordered[split:]]
+    out += [f"def cleanupStart : Nat := {split}", "",
+            "def cleanupBases : List String :=", "  [" + ",\n   ".join(stems) + "]", ""]
     cases = []
     for i, (f, *_) in enumerate(parts):
         entries = sites[f.key]

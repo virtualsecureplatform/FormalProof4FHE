@@ -80,9 +80,40 @@ def resolve(c, impls, decl, b):
     target = c.functions[j]
     require(target["def_id"] == j, *tag, "declaration index")
     sig = target["signature"]
-    require(not sig["is_unsafe"] or path(target) == "core::fmt::impl::new", *tag, "unsafe call")
+    forward = path(decl).endswith("::impl::drop_glue") and path(target) == "core::ptr::drop_glue"
+    require(not sig["is_unsafe"] or forward or path(target) == "core::fmt::impl::new",
+            *tag, "unsafe call")
     check_signature(c, tag, sig, inputs, out)
     return j
+
+
+def cleanup(c, decl, b):
+    """Resolve precise destruction against the type of the dropped place."""
+    body = decl["body"]["Unstructured"]
+    drop = body["body"][b]["terminator"]["kind"]["Drop"]
+    tag = path(decl), b
+    require(drop["kind"] == "Precise", *tag, "imprecise drop")
+    ty = place_type(c, body["locals"]["locals"], drop["place"], tag)
+    ident = drop["fn_ptr"]["kind"]["Fun"]["Regular"]
+    d = c.functions[ident]
+    require(d["def_id"] == ident and path(d).endswith("::impl::drop_glue"),
+            *tag, "cleanup target")
+    origin = d["src"]["TraitImpl"]
+    trait = origin["trait_ref"]
+    impl = c.mod["trait_impls"][origin["impl_ref"]["id"]]["impl_trait"]
+    require(origin["item_id"] == {"Method": 0} and not origin["reuses_default"] and
+            path(c.mod["trait_decls"][trait["id"]]) == "core::marker::Destruct" and
+            type_key(c, trait) == type_key(c, impl), *tag, "destructor implementation")
+    self_ty, = trait["generics"]["types"]
+    sig = d["signature"]
+    receiver, = sig["inputs"]
+    _, item, mode = c.resolve(receiver)["Ref"]
+    result, unit, _ = payload(c, tag, sig["output"])
+    require(mode == "Mut" and type_key(c, ty) == type_key(c, self_ty) == type_key(c, item),
+            *tag, "cleanup receiver")
+    require(sig["is_unsafe"] and sig["abi"] == "Rust" and not sig["is_variadic"] and
+            not result and unit, *tag, "cleanup signature")
+    return ident
 
 
 def result_types(c, ty, tag):

@@ -115,5 +115,55 @@ class DispatchTest(unittest.TestCase):
             self.check()
 
 
+class CleanupTest(unittest.TestCase):
+    def setUp(self):
+        self.slot = {"Adt": {"id": {"Adt": 3}}}
+        self.ptr = {"kind": {"Fun": {"Regular": 0}}}
+        self.drop = {"kind": "Precise", "fn_ptr": self.ptr,
+                     "place": {"kind": {"Local": 1}, "ty": self.slot}}
+        body = {"body": [{"terminator": {"kind": {"Drop": self.drop}}}],
+                "locals": {"locals": [None, {"index": 1, "ty": self.slot}]}}
+        self.decl = dict(meta("fixture::caller"), body={"Unstructured": body})
+        self.trait = {"id": 0, "generics": {"types": [self.slot]}}
+        item = {"impl_ref": {"id": 0}, "trait_ref": self.trait, "item_id": {"Method": 0},
+                "reuses_default": False}
+        self.sig = {"is_unsafe": True, "abi": "Rust", "is_variadic": False,
+                    "inputs": [{"Ref": ["Erased", self.slot, "Mut"]}],
+                    "output": {"Adt": {"id": "Tuple", "generics": {
+                        "regions": [], "types": [], "const_generics": [], "trait_refs": []}}}}
+        d = dict(meta("fixture::Value::impl::drop_glue"), signature=self.sig,
+                 def_id=0, src={"TraitImpl": item})
+        self.c = object.__new__(Crate)
+        self.c.functions = [d]
+        self.c.mod = {"trait_decls": [meta("core::marker::Destruct")],
+                      "trait_impls": [{"impl_trait": deepcopy(self.trait)}]}
+
+    def check(self):
+        return dispatch.cleanup(self.c, self.decl, 0)
+
+    def test_precise(self):
+        self.assertEqual(self.check(), 0)
+
+    def test_imprecise(self):
+        self.drop["kind"] = "Unknown"
+        with self.assertRaisesRegex(ValueError, "imprecise drop"):
+            self.check()
+
+    def test_receiver(self):
+        self.sig["inputs"][0]["Ref"][2] = "Shared"
+        with self.assertRaisesRegex(ValueError, "cleanup receiver"):
+            self.check()
+
+    def test_implementation(self):
+        self.trait["generics"]["types"] = [BOOL]
+        with self.assertRaisesRegex(ValueError, "destructor implementation"):
+            self.check()
+
+    def test_return_type(self):
+        self.sig["output"] = BOOL
+        with self.assertRaisesRegex(ValueError, "cleanup signature"):
+            self.check()
+
+
 if __name__ == "__main__":
     unittest.main()

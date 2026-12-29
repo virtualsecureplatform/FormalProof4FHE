@@ -249,7 +249,32 @@ def imports : List (String × Nat) :=
    ("rayon::range::impl::into_par_iter",1),
    ("rayon::slice::ParallelSlice::par_chunks_exact",1),
    ("rayon::slice::ParallelSliceMut::par_chunks_exact_mut",1),
-   ("std::collections::hash::set::impl::len",1)]
+   ("std::collections::hash::set::impl::len",1),
+   ("algebra::error::AlgebraError::impl::drop_glue",1),
+   ("algebra::goldilocks::Goldilocks::impl::drop_glue",1),
+   ("algebra::matrix_weighted::BroadcastQuery::impl::drop_glue",1),
+   ("algebra::matrix_weighted::Matrix::impl::drop_glue",1),
+   ("algebra::matrix_weighted::MatrixPair::impl::drop_glue",1),
+   ("algebra::matrix_weighted::PackedTable::impl::drop_glue",1),
+   ("algebra::matrix_weighted::ShapeError::impl::drop_glue",1),
+   ("algebra::transformation::concrete::prime64::ConcreteTable::impl::drop_glue",1),
+   ("alloc::borrow::Cow::impl::drop_glue",1),
+   ("alloc::boxed::Box::impl::drop_glue",4),
+   ("alloc::string::String::impl::drop_glue",1),
+   ("alloc::sync::Arc::impl::drop_glue",1),
+   ("alloc::vec::Vec::impl::drop_glue",46),
+   ("alloc::vec::into_iter::IntoIter::impl::drop_glue",7),
+   ("blake3::Hasher::impl::drop_glue",1),
+   ("core::array::iter::IntoIter::impl::drop_glue",5),
+   ("core::iter::adapters::chain::Chain::impl::drop_glue",1),
+   ("core::iter::adapters::enumerate::Enumerate::impl::drop_glue",1),
+   ("core::iter::adapters::zip::Zip::impl::drop_glue",1),
+   ("core::num::error::ParseIntError::impl::drop_glue",1),
+   ("core::num::error::TryFromIntError::impl::drop_glue",1),
+   ("core::option::Option::impl::drop_glue",6),
+   ("core::result::Result::impl::drop_glue",1),
+   ("merlin::transcript::Transcript::impl::drop_glue",1),
+   ("std::collections::hash::set::HashSet::impl::drop_glue",1)]
 
 def inGraph (k : Nat) := decide (k < graph.length)
 

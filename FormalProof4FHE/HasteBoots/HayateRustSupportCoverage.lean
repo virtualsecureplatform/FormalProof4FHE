@@ -69,8 +69,9 @@ theorem covered (top : i < count) (member : bb ∈ (methods i).blocks)
 
 theorem actual (top : i < count) (site : r ∈ roots i) :
     ∃ bb ∈ (methods i).blocks, bb.number = r.number ∧
-      ∃ j fn k names, bb.endOp = .invoke j fn k ∧ required i fn = some names ∧
-        Suitable r names := by
+      ∃ names, Suitable r names ∧
+        ((∃ j fn k, bb.endOp = .invoke j fn k ∧ required i fn = some names) ∨
+          (names = [] ∧ ∃ k, bb.endOp = .drop k)) := by
   obtain ⟨ns,entry,good⟩ := (aligned (method top)).2 _ site
   obtain ⟨block,mem,req⟩ := List.mem_filterMap.mp entry
   unfold request at req
@@ -80,7 +81,10 @@ theorem actual (top : i < count) (site : r ∈ roots i) :
     | none => rw [choices] at req; cases req
     | some names =>
       simp only [choices,Option.map_some,Option.some.injEq,Prod.mk.injEq] at req
-      exact ⟨block,mem,req.1,dst,op,next,ns,endOp,req.2 ▸ choices,good⟩
+      exact ⟨block,mem,req.1,ns,good,.inl ⟨dst,op,next,endOp,req.2 ▸ choices⟩⟩
+  · rename_i k endOp
+    simp only [Option.some.injEq,Prod.mk.injEq] at req
+    exact ⟨block,mem,req.1,ns,good,.inr ⟨req.2.symm,k,endOp⟩⟩
   · cases req
 
 /-- Start at either the immediate call or one of the higher-order
@@ -91,7 +95,7 @@ def Reaches (r : Route) (d : Node) :=
 theorem safe (top : i < count) (site : r ∈ roots i) (path : Reaches r d) :
     d.symbol ∉ reserved ∧ 0 < d.instances ∧
       (d.children = none → (d.symbol,d.instances) ∈ imports) := by
-  obtain ⟨_,_,_,_,_,_,_,_,_,good⟩ := actual top site
+  obtain ⟨_,_,_,_,good,_⟩ := actual top site
   obtain ⟨x,start,y,walk,loc⟩ := path
   have bound : x < graph.length := by
     rcases List.mem_cons.mp start with rfl|other
