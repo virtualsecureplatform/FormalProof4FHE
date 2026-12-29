@@ -309,7 +309,9 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcWriter",
             "HayateRustSource.ProofMemory",
             "HayateRustUllbcStatic",
-            "HayateRustUllbcStaticUse")]
+            "HayateRustUllbcStaticUse",
+            "HayateRustUllbcReadOnly",
+            "HayateRustUllbcImmutable")]
 
 
 def run(command, log, cwd=ROOT):
