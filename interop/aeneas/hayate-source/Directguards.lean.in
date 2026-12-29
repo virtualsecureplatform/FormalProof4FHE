@@ -1,0 +1,213 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Direct
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open HayateRustWhirProfile (Roles Role Main safe)
+open HayateRustAtFrame (Facts)
+open Weights (fixed)
+open Indexed (enabled permitted split_calls)
+/-- The visitor drivers and four helper bodies install their own
+    guard words. Such writes need no local input, even for a put. -/
+def driven (i j : Nat) :=
+  if roundDriver i then j = 22 else visiting i ∧ j = visitGuard i
+
+def guarded (i j : Nat) :=
+  (i = helper92.id ∨ i = helper105.id) ∧ (j = 0 ∨ j = 1) ∨
+  (i = helper39.id ∨ i = helper54.id) ∧ j = 0
+
+def demand (i j k : Nat) :=
+  if access i j k = .word ∧ (driven i j ∨ guarded i j) then Need.none else access i j k
+
+theorem word_iff :
+    demand i j k = .word ↔ access i j k = .word ∧ ¬driven i j ∧ ¬guarded i j := by
+  unfold demand
+  split
+  · rename_i h
+    exact ⟨(fun g => nomatch g), fun bad => False.elim (h.2.elim bad.2.1 bad.2.2)⟩
+  · rename_i h
+    exact ⟨fun g => ⟨g,fun d => h ⟨g,.inl d⟩,fun d => h ⟨g,.inr d⟩⟩,And.left⟩
+
+theorem args_iff : demand i j k = .args ↔ access i j k = .args := by
+  unfold demand
+  split
+  · rename_i h
+    simp [h.1]
+  · exact Iff.rfl
+
+theorem table_iff : demand i j k = .table ↔ access i j k = .table := by
+  unfold demand
+  split
+  · rename_i h
+    simp [h.1]
+  · exact Iff.rfl
+theorem parallel_word (eq : ¬driven i j →
+    (machine.operands i a j k s).word = (other.operands i a j k s).word) :
+    (machine.parallel.operands i a j k s).word =
+      (other.parallel.operands i a j k s).word := by
+  have cut : ∀ (m : Machine α),
+      (m.parallel.operands i a j k s).word = (m.whir.operands i a j k s).word := by
+    intro m
+    simp only [Machine.parallel]
+    split <;> rfl
+  rw [cut,cut]
+  unfold driven at eq
+  simp only [Machine.whir,Machine.visitors,Machine.supply]
+  split
+  · rename_i h
+    rw [ite_eq_left h] at eq
+    split
+    · rfl
+    · exact eq (by assumption)
+  · rename_i h
+    rw [ite_eq_right h] at eq
+    split
+    · rfl
+    · exact eq (by assumption)
+
+theorem word (eq : ¬driven i j → ¬guarded i j →
+    (machine.operands i a j k s).word = (other.operands i a j k s).word) :
+    ((verifierSource machine svc).lower.operands i a j k s).word =
+      ((verifierSource other svc).lower.operands i a j k s).word := by
+  by_cases given : guarded i j
+  · rcases given with ⟨rfl|rfl,rfl|rfl⟩|⟨rfl|rfl,rfl⟩ <;> rfl
+  have base := parallel_word (machine := machine.fixedResults)
+    (other := other.fixedResults) (i := i) (a := a) (j := j) (k := k) (s := s) (fun h => eq h given)
+  simp only [verifierSource,Procedures.build,Source.lower,Procedures.operand]
+  split
+  · exact base
+  · split
+    · exact base
+    · rfl
+theorem args (eq : (machine.operands i a j k s).free vs =
+    (other.operands i a j k s).free vs) :
+    ((verifierSource machine svc).lower.operands i a j k s).free vs =
+      ((verifierSource other svc).lower.operands i a j k s).free vs := by
+  have cut : ∀ (m : Machine α),
+      (m.fixedResults.parallel.operands i a j k s).free vs =
+        (m.whir.operands i a j k s).free vs := by
+    intro m
+    simp only [Machine.parallel]
+    split <;> rfl
+  have base : (machine.fixedResults.parallel.operands i a j k s).free vs =
+      (other.fixedResults.parallel.operands i a j k s).free vs := by
+    rw [cut,cut]
+    simp only [Machine.whir,Machine.visitors,Machine.supply]
+    split <;> split <;> simp only [eq]
+  simp only [verifierSource,Procedures.build,Source.lower,Procedures.operand]
+  split
+  · exact base
+  · split <;> simp only [Machine.supply,base]
+theorem table (machine : Machine α) (svc : Services α) :
+    (verifierSource machine svc).lower.operands tablePaths.id a j k s =
+      Indexed.normalize tablePaths.id a (machine.operands tablePaths.id a j k s) := by
+  unfold verifierSource
+  rw [(Procedures.off (machine := machine.fixedResults)
+    (procedure_table (svc := svc) _ (.inr (.inr rfl)))).1]
+  exact Indexed.normalized_table machine.fixedResults a j k s
+end Direct
+end Native
+
+#print axioms Native.Direct.word_iff
+#print axioms Native.Direct.args_iff
+#print axioms Native.Direct.table_iff
+#print axioms Native.Direct.parallel_word
+#print axioms Native.Direct.word
+#print axioms Native.Direct.args
+#print axioms Native.Direct.table
+end
+end RustMachine
