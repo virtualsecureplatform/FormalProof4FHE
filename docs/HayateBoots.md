@@ -801,6 +801,56 @@ the original list in order. These are properties of the frame model.
 They do not establish Rust alias safety or the behavior of external
 calls.
 
+### Heap-backed execution
+
+`Native.Fallible.Computer` permits initialization, a query, an instruction
+or an exit to fail. A failure has no successful continuation in
+`Fallible.Blocks`. The projection theorem works for every choice of
+default response in the total machine used for the security proof.
+It only transfers runs whose operations succeeded.
+
+`Native.HeapRun.computer` uses the frame memory for this private state.
+The initial image supplies allocations, globals and non-word arguments.
+`HayateRustUllbcFrame.live_word` pins each live entry word to the
+corresponding 64-bit argument. Return and temporary slots start vacant.
+String literals carry immutable UTF-8 data and a byte length.
+Calls resolve the target and take the operands in order. The returned
+changes can allocate vacant cells or write through references reached
+from the original arguments. `HayateRustUllbcEffects.global` and
+`.local_unchanged` protect globals and unreachable frame slots.
+Checking the authority to mutate a reachable reference still relies
+on Rust's ownership and library contracts.
+
+All 4,793 call destinations are direct slots. Across all calls,
+386 use the local built-ins and 4,407 use the service interface.
+Those counts include dead destinations and monitored calls. The
+live subset is counted above. `HayateRustUllbcPhases.unique` shows
+that a visit or unwrap followed by a write executes the Rust call
+exactly once. `HayateRustUllbcLiveSlots.covers` identifies the same
+direct destination in the source and the verifier at every live word
+request. `Native.HeapRun.agreement` proves equality of the written
+bits or variant tag and the new raw register at such a request.
+
+`Native.HeapRun.replay` derives an evaluation of the original list of
+statements followed by its terminator. Its inputs are the initial
+heap and the new visible replies grouped by block. This evaluator
+computes its own branch destinations. It needs no instruction offsets,
+registers or intermediate heaps in the replay data. `HeapRun.entry`
+gives this execution and a successful Result variant at slot zero for
+each accepting prepared method or wrapper. `HeapRun.records` also
+gives the final receiver and usage. `HeapRun.any_return` and
+`.pq128` use the same exceptional event bounds as the monitored
+verifier.
+
+The direction matters. `HeapRun.Accepted` executes the monitored
+actions and checks the memory transitions. `HeapRun.Returned` on its
+own only describes the frame replay. An arbitrary list of replies is
+insufficient evidence of a monitored run. Applying the proof to a
+Rust execution requires the argument layout, library calls and drop
+glue, marshalling of protocol values, callback ordering and visible
+replies to follow the model. The compiler and extraction boundary
+also remains.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
@@ -906,8 +956,10 @@ in-budget acceptance by $2^{-128}$ using a finite-read cover.
 The checked interface requires a successful extracted constructor and
 a finite call tree using the installed procedures. For an unwritten
 result, the selected local computation must produce a value.
-The projection still relies on frame-local code for live scalar
-inputs, free operands and table calculations. A proof that a value
+The live-code projection relies on frame-local code for live scalar
+inputs, free operands and table calculations. The heap-backed model
+computes the live scalar inputs and passes the corresponding source
+values to the marshaller and worker interface. A proof that a value
 is dead concerns the reads in this projection. An erased calculation
 in Rust can still use it internally. The projection uses
 `Native.Ordinary.Arithmetic` for the contracts of silent external calls
