@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Blocks chosen after the base responses are fixed](#blocks-chosen-after-the-base-responses-are-fixed)
+charges the mean rank and any missing
+weight when a response base selects several candidate blocks.
+
 [Ordinary LWE on one block of the interval key](#ordinary-lwe-on-one-block-of-the-interval-key)
 allows a polynomial list of mask functions
 inside a block with only FreeSet.aux k free secret bits.
@@ -21538,6 +21542,47 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Blocks chosen after the base responses are fixed
+
+[BlockDiagonal.secure](../FormalProof4FHE/LWE/GSWOneCircularBlockDiagonalSecurity.lean)
+allows arbitrary nonnegative weights u(b,T) on blocks
+of at least d = FreeSet.aux k positions. Choose them at
+the response base b. Let H(T,s) be the internal product
+signal at levels at least W − w, with w the auxiliary
+width. At a display y and key s compute
+
+    mass(y,s) = ∑_T u(y − H(T,s),T).
+
+Only the mean of max(1 − mass,0) over independent uniform
+y,s must be negligible. There is no upper restriction on
+mass at a particular pair. The weights need
+no circuit.
+
+[The conditional matrix](../FormalProof4FHE/LWE/GSWOneCircularBlockDiagonalTable.lean)
+at b,T has rows t and columns s. Display b + H(T,t).
+Condition the ordinary masks on b minus the part of
+the signal outside the internal products of T, under
+key s. Evaluate the centered mask test on this law.
+Set the zero-secret column to zero. With r(b,T) the
+real rank of this matrix, require a polynomial bound on
+
+    E_b ∑_T u(b,T) (1 + r(b,T)).
+
+Theorem by_masks also allows the dimension of the span
+of the centered mask functions at these displays. Only
+their fixed-response circuit cost is needed. Each row
+has small mean absolute bias by the conditional block
+bound. The maximum-volume basis estimate then controls
+the diagonal at a cost linear in the rank. Restoring the
+low product levels costs one interval estimate per unit
+of weight. Translation by H(T,s) accounts for the mass.
+
+The proof uses OuterLWE.Secure FreeSet.index FreeSet.aux
+and compares the original real and zero interval keys.
+Theorem priced permits any block dimension with the
+corresponding conditional bound. Finding weights meeting
+both conditions for every polynomial reader remains open.
 
 ### Ordinary LWE on one block of the interval key
 
