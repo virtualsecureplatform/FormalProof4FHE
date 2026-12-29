@@ -25,11 +25,12 @@ actual calls in accepting runs. For a verifier that computes its own
 public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
-For the four projected Rust entry points, start with
-[`RustMachine.Native.Checked.any_return`](#what-an-ordinary-verifier-return-establishes).
-It derives the execution obligations for accepted typed proofs.
-The source checker, ideal oracle and explicit resource limits define
-the scope of this result.
+For the raw Rust evaluator, start with
+[`RustMachine.Native.SourceRun.any_return`](#from-the-ordinary-rust-evaluator-to-the-security-bound).
+It covers arbitrary typed submissions subject to the local simulation
+contract, the ideal oracle and the resource limits below.
+[`Native.Checked.any_return`](#what-an-ordinary-verifier-return-establishes)
+is the corresponding result for the projected entry points.
 
 For a general verifier the four layout theorems require
 `HayateConformance.Conforms`. It says that acceptance and the claim
@@ -1030,6 +1031,51 @@ and final heap, even for external calls and drop glue. Its statement
 does not require protocol validation. `StaticRun.execution` gives
 this invariant and the input identities for an accepted call.
 The bounds in `KeyMemory` specialize to this installation.
+
+### From the ordinary Rust evaluator to the security bound
+
+Use `RustMachine.Native.SourceRun.Accepted` for a submission to
+one of the four prepared methods, with or without its wrapper.
+It requires the extracted constructor to succeed and the evaluator
+to return Rust's `Ok(())`. The evaluator reads the raw blocks, moves
+operands and runs the stateful handler for external functions.
+A Rust `Err` can be passed back to a caller. Exhausting the block
+budget or reaching a panic cannot produce acceptance. The block
+budgets and nesting depth can be any finite values.
+
+`Accepted.inputs` identifies the five values in the public heaps
+without assumptions about the handler. The security proof also needs
+`SourceRun.Implements`. It is a uniform simulation contract for a
+fixed handler, platform and private calling convention across the
+experiment. Its two parts cover prepared verifier entries and nested
+calls. Both provide a frame invariant and an invariant between
+instructions, subject to the following obligations.
+
+| Local rule | Evidence needed from the implementation |
+| --- | --- |
+| Assignment | A live destination contains bits or a discriminant. The computed local update preserves the invariant. |
+| Unwrap | A completed Rust `unwrap` or `expect` has the successful tag in the projected register. |
+| Visit or call | Marshalling the evaluated operands produces the protocol call. The primitive or ordinary child execution, comparisons, callback order and updates agree. |
+| Block boundary | The register being read agrees with the heap. The library reproduces the actual external reply from visible results. The invariant is preserved across the exit and any trailer operation. |
+| Private entry and return | The private argument image agrees with the entered heap. Reading the result gives the callee's payload and final receiver. |
+
+`HayateRustUllbcEvent.observed` derives the operands from the
+executed operation. It covers the inspection just before a call,
+including the moves made when that call executes. The suffix in
+`CanReturn` is a run of the ordinary evaluator. This allows a
+local proof to exclude error cases that force rejection later
+in the current frame.
+
+`Implements.recover` constructs the replies and validation record
+for the **same final heap and block budget**. It uses induction over
+instructions, blocks and nesting depth. No validation record is
+an input to the contract. `Accepted.unique` and `Accepted.calls`
+identify the usage with the requests of the recovered execution.
+`SourceRun.any_return` and `.pq128` give the bounds below for this
+acceptance predicate. These are conditional on the local rules.
+There is no proof here yet that all library implementations and
+private frames of the release satisfy them. The request counts
+belong to the recovered protocol execution.
 
 ### Local expressions and compiler assertions
 
