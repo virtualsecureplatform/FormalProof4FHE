@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Overlapping subset sums chosen from all low bits](GSWOneCircular.md#overlapping-subset-sums-chosen-from-all-low-bits)
+covers arbitrary overlaps among sums chosen using all
+low words via one common list of high response translations.
+
 [Dense sums chosen after part of the table is visible](GSWOneCircular.md#dense-sums-chosen-after-part-of-the-table-is-visible)
 lets the chosen dense sums depend on all low data and
 complete masks outside a reserved set.

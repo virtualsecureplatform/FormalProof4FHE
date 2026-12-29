@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Overlapping subset sums chosen from all low bits](#overlapping-subset-sums-chosen-from-all-low-bits)
+removes the unique-position requirement for sums selected
+using the low mask and response bits.
+
 [Dense sums chosen after part of the table is visible](#dense-sums-chosen-after-part-of-the-table-is-visible)
 allows a data-dependent family of sums using selected
 positions in a reserved set of columns.
@@ -21342,6 +21346,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Overlapping subset sums chosen from all low bits
+
+[ShiftCover.stored_sums](../FormalProof4FHE/LWE/GSWOneCircularShiftCoverSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. A reader of
+the short table may choose up to ExactFamily.limit b k
+binary subsets after seeing the low bits of every mask
+and response. The subsets can overlap or repeat without
+restriction. The reader can then use all masks, the low
+responses and the full selected sums. The stored observer
+is required to satisfy this condition after compilation.
+Theorem projected gives the mean absolute comparison for
+such readers. Neither theorem bounds the number of distinct
+subsets across inputs.
+
+[ShiftCover.simultaneous](../FormalProof4FHE/LWE/GSWOneCircularShiftCoverList.lean)
+supplies a common list of differences. For n columns, label
+vectors in {0,…,2n}^n by their subset sums. Each component
+of the label has fewer than (n+1)^3 possible values. If
+x,y have the same label, y−x changes none of the sums. In
+a box with one more position per coordinate take the
+difference y−(x+z), where z is the binary vector of secret
+products. The volume ratio is at most two. With L labels,
+pairs from a largest fiber therefore supply at least a
+1/(2L)^2 fraction of all pairs in the larger box. A list of
+(2L)^2 times one more than the combined input bit length
+of a secret and a table suffices simultaneously.
+
+Theorems realizes and stored apply more generally if each
+secret and preserved view admit a short label for which
+equal labels guarantee unchanged acceptance after adding
+the scaled difference to the genuine table. This condition
+on the test is still needed. A short final output alone
+does not establish the difference condition.
 
 ### Dense sums chosen after part of the table is visible
 

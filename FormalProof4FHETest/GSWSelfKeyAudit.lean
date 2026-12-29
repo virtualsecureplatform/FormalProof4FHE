@@ -3178,6 +3178,8 @@ import FormalProof4FHE.LWE.GSWOneCircularIncidentTagsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularColumnVarianceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveTranslateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSumsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularShiftCoverList
+import FormalProof4FHE.LWE.GSWOneCircularShiftCoverSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22851,6 +22853,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.cost
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSums.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.grow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.half
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.exists_list
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.loss
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.box_nonempty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.simultaneous
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.binary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.realizes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.labels
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.sums
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.charge
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftCover.stored_sums
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
