@@ -430,7 +430,9 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcHashState",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcHashCall",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcTableServices",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcDigestReturns"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcDigestReturns",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSlotEffects",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcReadOnlyCalls"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
