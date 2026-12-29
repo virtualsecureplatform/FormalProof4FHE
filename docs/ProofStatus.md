@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Average rank on one mask and error draw](GSWOneCircular.md#average-rank-on-one-mask-and-error-draw)
+gives a sufficient mean rank bound on the paired
+evaluations of a circuit.
+
 [The independent-set test is necessary and sufficient](GSWOneCircular.md#the-independent-set-test-is-necessary-and-sufficient)
 gives two exact criteria using a public set chosen
 independently of the key.

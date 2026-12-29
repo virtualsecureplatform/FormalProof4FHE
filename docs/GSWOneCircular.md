@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Average rank on one mask and error draw](#average-rank-on-one-mask-and-error-draw)
+charges a normalized rank and squared approximation
+error on a shared draw of the entire key.
+
 [The independent-set test is necessary and sufficient](#the-independent-set-test-is-necessary-and-sufficient)
 identifies a single mean square equivalent to the
 fresh-key game.
@@ -21258,6 +21262,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Average rank on one mask and error draw
+
+[SharedMoment.measured](../FormalProof4FHE/LWE/GSWOneCircularSharedMomentSecurity.lean)
+draws one set A as above, a matrix B of uniform masks and
+an independent full error vector e. For each potential
+secret s form the genuine table using the same B and e.
+The matrix entry at row s and column x is the acceptance
+of the public subset test on this table minus 1/2.
+With N secret bits the mean square in IntervalMoment
+is exactly the mean over A,B,e of the sum of squared
+diagonal Walsh coefficients divided by 2ᴺ.
+
+[Theorem threshold](../FormalProof4FHE/LWE/GSWOneCircularSharedMomentSecurity.lean)
+proves the fresh-key comparison for a polynomial circuit
+under OuterLWE.Secure FreeSet.index FreeSet.aux if
+the mean real rank is at most 2^(N−w), where
+w = width (FreeSet.index k). More generally it suffices
+for rank divided by 2ᴺ to have negligible mean.
+
+[The approximation bound](../FormalProof4FHE/LWE/GSWOneCircularSharedMomentPanel.lean)
+allows a bounded real matrix chosen separately for each
+A,B,e. Charge twice its normalized rank plus twice its
+mean squared entry error. For an interactive approximation
+using b bits with public coins, 2ᵇ can replace rank, and b
+may also depend on A,B,e. These are sufficient conditions
+on the observer. No such rank estimate is assumed in
+the equivalences above.
 
 ### The independent-set test is necessary and sufficient
 

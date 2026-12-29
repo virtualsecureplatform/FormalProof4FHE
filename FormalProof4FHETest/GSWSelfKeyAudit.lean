@@ -3137,6 +3137,8 @@ import FormalProof4FHE.LWE.GSWOneCircularTableMomentSecond
 import FormalProof4FHE.LWE.GSWOneCircularTableMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalMomentStored
+import FormalProof4FHE.LWE.GSWOneCircularSharedMomentPanel
+import FormalProof4FHE.LWE.GSWOneCircularSharedMomentSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22364,6 +22366,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.cost_of_guess
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.positive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalMoment.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.seed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.residual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.bill
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.measured
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.le_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.by_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.interactive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.rank_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedMoment.protocol_security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
