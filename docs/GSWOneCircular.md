@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exceptional diagonal scores at fixed responses](#exceptional-diagonal-scores-at-fixed-responses)
+reduces the full comparison to rows in which fewer than
+2^u response shifts retain half the diagonal magnitude.
+
 [Selecting mask tests with nearly n bits of response information](#selecting-mask-tests-with-nearly-n-bits-of-response-information)
 proves security of the genuine game for arbitrary response
 summaries leaving a polylogarithmic reserve, with all masks visible.
@@ -21378,6 +21382,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exceptional diagonal scores at fixed responses
+
+[ResponseQuantile.full_iff](../FormalProof4FHE/LWE/GSWOneCircularResponseQuantileSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Let u
+be the reserve from BodyLabels and m = 2^u. Draw a base
+response b and a secret s independently and uniformly.
+Form a matrix J at b, with rows s and columns t.
+
+For nonzero s, draw the ordinary masks conditioned on
+the ordinary responses being b under s. Compute the
+acceptance at these masks and displayed responses
+b + Q(t). Subtract the acceptance on uniform masks at
+those same displayed responses. Let J(s,t) be the
+resulting difference of means. The zero row is defined
+to be zero. Theorem game recovers the actual advantage
+from the difference of the diagonal and the column with
+zero shift. It includes the same-key public samples.
+
+Keep J(s,s) only when fewer than m columns t have
+|J(s,t)| ≥ |J(s,s)| / 2. Otherwise replace it by zero.
+Full is equivalent to negligibility of the absolute
+value of this signed mean over b and s for every
+polynomial observer. The retained contribution is open.
+
+[Theorem selected](../FormalProof4FHE/LWE/GSWOneCircularResponseQuantileBounds.lean)
+bounds the mean of the m-th largest magnitude in each
+row uniformly in b. It also allows arbitrary responses
+and fixed affine translations indexed by t. For each
+column the mean over every m distinct secrets is small
+by the ordinary LWE projection. Thus the total excess
+above this bound is at most m times the bound. Summing
+by rows gives the claim without an exponential factor
+in the LWE error.
+
+Theorem secure permits a tolerance r(b,s) ≥ 0. Count
+the shifts t giving centered mask tests within r(b,s)
+of the true test pointwise on masks. Charge 1 if this
+count is below m and 2r(b,s) otherwise. Negligible mean
+charge suffices for the original fresh sampler with
+interval noise. The nearby tests can differ for every
+row. There is no global bound on the number of distinct
+tests and no gate requirement on finding the shifts.
 
 ### Selecting mask tests with nearly n bits of response information
 

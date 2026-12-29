@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Exceptional diagonal scores at fixed responses](GSWOneCircular.md#exceptional-diagonal-scores-at-fixed-responses)
+allows approximate agreement with different sets of
+responses for each secret, with a negligible average penalty.
+
 [Selecting mask tests with nearly n bits of response information](GSWOneCircular.md#selecting-mask-tests-with-nearly-n-bits-of-response-information)
 allows labels of up to the block size minus a polylogarithmic
 reserve in the response-conditioned comparison.

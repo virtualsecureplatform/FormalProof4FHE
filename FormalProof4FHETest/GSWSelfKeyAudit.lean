@@ -3192,6 +3192,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSparseSignsProjection
 import FormalProof4FHE.LWE.GSWOneCircularSparseSignsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBodyLabelsEnergy
 import FormalProof4FHE.LWE.GSWOneCircularBodyLabelsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularResponseQuantileBounds
+import FormalProof4FHE.LWE.GSWOneCircularResponseQuantileSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23014,6 +23016,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.few
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.disclosed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BodyLabels.almost_all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.excess
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.quantile
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.scores
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.cell_unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.cell_flat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.typical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.blank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseQuantile.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
