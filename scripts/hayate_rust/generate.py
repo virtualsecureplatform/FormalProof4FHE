@@ -680,6 +680,7 @@ def assemble(modules):
     files["Transcripts"] = loans.generate(modules.loans, parts, packed)
     files.update(mir.generate(modules, parts))
     files.update(ullbc.generate(modules, parts))
+    files["UllbcGlobals"] = modules.ullbc_globals
     files["BlockDepth"] = block_depth.generate(parts)
     files.update(dataflow.generate(modules, parts, packed))
     files.update(values.generate(modules, parts))

@@ -7,7 +7,7 @@ same printed path. Resolve regular calls by their ULLBC definition IDs.
 from collections import defaultdict
 from pathlib import Path
 
-from . import assertions, assignments, dispatch, entry_abi, foreign, indexing, initialized, literals, loans, messages, mir, proof_memory, proofs, return_types, support, switches, tag_reads, ullbc, values as registers, words
+from . import assertions, assignments, dispatch, entry_abi, foreign, indexing, initialized, literals, loans, messages, mir, proof_memory, proofs, return_types, static_data, support, switches, tag_reads, ullbc, values as registers, words
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
@@ -291,6 +291,7 @@ def concrete(c, rust):
             todo.extend(targets[key])
     require(seen == set(bodies), "disconnected functions", sorted(set(bodies) - seen))
     modules.ullbc_coercions = ullbc.layouts(c, modules)
+    modules.ullbc_globals = static_data.generate(c, rust, modules)
     modules.external = foreign.inventory(c, rust, modules, source)
     calls = dispatch.projected(c, modules, instances)
     modules.support = support.inventory(c, modules, instances, calls)
