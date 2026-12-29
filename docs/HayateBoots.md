@@ -1372,11 +1372,39 @@ digests and contributes no leaf.
 
 `StackRun.leaf_rules` discharges `table_hashes` in
 `StackRun.Laws.for_call`. Together with the two dispatchers and
-the group worker, this removes four methods from `Laws.methods`.
-The body rules for `hash_table_block`, the rest of `check_multi`
-and other outstanding methods remain assumptions. Identifying
-the five arguments does not yet prove the byte string absorbed
-by each hash implementation.
+the group worker, it establishes the table execution up to the
+calls that hash the rows and verify the Merkle proof.
+
+### Digest calls from the table and root helpers
+
+`HayateRustUllbcForwardSites.verified` locates the eight private calls in
+`hash_table_block`, `hash_lift_column_leaf`, `hash_base_block`,
+`hash_ext_block` and the two root binding `Fn::call` adapters.
+`ForwardRun.agrees` checks the mode and width tests against the
+projected registers. The width comparison uses the Rust 64-bit
+operation. The other five routines have no conditional branch.
+
+`HayateRustUllbcForwardArguments.at_call` recovers the Rust statements
+and argument moves at each call. The two slice reborrows preserve
+the context and row. The column and round tuples borrow four-byte
+arrays with labels `WHG1`, `LWH1`, `WHB1` and `WHE1`. The block
+index is a 64-bit word. The round is truncated to 32 bits. The
+two adapters move the inner tuple from their singleton argument
+and retain its borrowed byte slice and digest references.
+
+`ForwardRun.every_call` proves that the typed child packet represents
+these values for any fallback packet. `Tables.FixedInput` records
+the corresponding relations for the five fixed serializer instances.
+`ForwardRun.calls` identifies the digest received from the actual
+child frame, and `ForwardRun.edges` keeps that digest in slot zero
+through cleanup. The six routines use no external argument packets.
+
+`StackRun.forward_rules` discharges these six methods in
+`StackRun.Laws.for_call`. Together with the two dispatchers, group
+worker and leaf loop this removes ten methods from `Laws.methods`.
+The five serializers still need proofs that they absorb the bytes
+of those tuples. The remaining Merkle computation and other
+undischarged method rules are also assumptions.
 
 ### Receiver state during digest computation
 
