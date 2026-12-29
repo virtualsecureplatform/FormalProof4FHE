@@ -496,7 +496,12 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardSites",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardTransfer",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardFrames",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardControl"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardControl",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardArguments",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardBorrows",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardColumns",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardBlocks",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardAdapters"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
