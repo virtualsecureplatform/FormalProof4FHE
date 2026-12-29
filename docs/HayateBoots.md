@@ -26,7 +26,7 @@ public setup and checks the budget, use **`HayateBudgetSecurity`**
 or **`HayateBudgetProgram`** as described below.
 
 For the four projected Rust entry points, start with
-[`RustMachine.Native.Erased.any_return`](#what-an-ordinary-verifier-return-establishes).
+[`RustMachine.Native.Direct.any_return`](#what-an-ordinary-verifier-return-establishes).
 It derives the execution obligations for accepted typed proofs.
 The source checker, ideal oracle and explicit resource limits define
 the scope of this result.
@@ -350,8 +350,8 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Indexed.any_return`, in
-`Indexedbounds.lean.in`. The input is a successful prepared key
+The main result is `RustMachine.Native.Direct.any_return`, in
+`Directbounds.lean.in`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
 The execution carries the transcript receiver, hash memory, registers,
 local call results and return writes. The caller supplies the local
@@ -406,6 +406,12 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Indexed.returns_iff` and `.determined` | An indexed return is equivalent to an ordinary return for some implementing machine and service. Any two successes agree on the setup, replay point and usage. |
 | `Native.Indexed.Code.Returns.records` | The group indices read from actual table worker calls form a permutation of the input range without duplicates. |
 | `Native.Indexed.union_eq` | The failure event over all implementing machines and services equals the event for one fixed implementation. |
+| `Native.Direct.actual_replies` | A completed parallel dispatch produces exactly one unit payload per group. |
+| `Native.Direct.table_site_iff` | The only position needing table workers is block 4, instruction 10 of `tablePaths`. |
+| `Native.Direct.record_iff` | Agreement on the inputs at each instruction preserves the complete recorded acceptance in both directions. |
+| `Native.Direct.recover_all` and `.returns_iff` | Every machine has an implementation with position-specific inputs, and every return in this interface has an ordinary execution. |
+| `Native.Direct.project` and `.determined` | Projection preserves the replay point and usage, and the setup, replay point and usage agree on all successes. |
+| `Native.Direct.union_eq` | All machines with the same required local operands share the fixed implementation's measured failure event. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -498,8 +504,25 @@ their fallback for malformed schedules. `Native.Indexed.Implements`
 compares the normalized calculations and the resulting ordered
 table jobs. The proof allows the order to depend on the frame.
 
-The quantity `Native.Indexed.Code.Returns.usage` is determined by the
-replay. `Native.Indexed.Code.Returns.records` connects its verifier
+The last step inspects the block and instruction ordinal, including
+the position after the final instruction for a branch hook.
+`Native.Direct.demand` determines the result type of
+`Native.Direct.Code.run` from those indices. It can require a word
+for an untracked assignment, a single bundle of call operands, or
+the table operands and indexed workers at the parallel site. All
+other positions use the unit type. In particular, an assignment
+that reads a register, computes a comparison or uses an installed
+loop guard requires no word from the caller.
+
+The Rust callback at the table site has a unit success payload.
+The proof derives the list of replies from the input group count,
+even for the empty range. The local operation has no argument for
+a proposed list of callback results. It can still use earlier child
+returns in its frame. `Native.Direct.Implements` compares only the
+inputs selected by the instruction, after schedule normalization.
+
+The quantity `Native.Direct.Code.Returns.usage` is determined by the
+replay. `Native.Direct.Code.Returns.records` connects its verifier
 component to the sum of `Native.methodInputs` over the reconstructed
 calls, including callbacks. A hash reset or byte read contributes one
 input. A scalar or prime vector draw contributes two, including the
@@ -565,7 +588,7 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Indexed.any_return` gives one exceptional event covering all
+`Native.Direct.any_return` gives one exceptional event covering all
 finite accepting executions with the same effective local calculations,
 table jobs and submission selector. It covers all register initializations,
 return functions, transform caches, fallbacks and unused callback lists.
@@ -575,17 +598,17 @@ conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Indexed.any_concrete` gives the bound as a function of both query
-budgets. `Native.Indexed.any_pq128` bounds the event of an incorrect,
+`Native.Direct.any_concrete` gives the bound as a function of both query
+budgets. `Native.Direct.any_pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The normalized interface is `Native.Indexed.Code.Returns`. It requires
+The normalized interface is `Native.Direct.Code.Returns`. It requires
 a successful extracted constructor and a finite call tree using the
 installed procedures. For an unwritten result, the selected local
 computation must produce a value. The theorem derives all the local
 frame obligations from that execution. The projection still uses
-`Native.Indexed.Code.localData` for the erased word and free operands,
-and `.table` for the worker calculations. It uses
+`Native.Direct.Code.run` for the erased words, free operands and
+table calculations at the required positions. It uses
 `Native.Ordinary.Arithmetic` for the contracts of silent external calls
 and models a linearization of Rayon callbacks.
 Applying the result to an arbitrary return of a compiled verifier requires
