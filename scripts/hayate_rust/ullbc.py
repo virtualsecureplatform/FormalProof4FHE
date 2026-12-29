@@ -1,0 +1,389 @@
+"""Read normal ULLBC bodies before projecting the monitored instructions.
+
+Keep the numbers of the original Charon types, declarations, locals,
+blocks and unwind targets. The kernel projection uses the syntax and
+the site labels separately. Region arguments and spans are omitted.
+"""
+
+import json
+
+from . import mir
+from .project import local, path, reachable, require
+
+
+def single(obj):
+    require(isinstance(obj, dict) and len(obj) == 1, "ULLBC constructor", obj)
+    return next(iter(obj.items()))
+
+
+def nat(x):
+    require(type(x) is int and x >= 0, "natural number", x)
+    return str(x)
+
+
+def flag(b):
+    require(type(b) is bool, "Boolean", b)
+    return str(b).lower()
+
+
+def variant(x):
+    return "none" if x is None else f"(some {nat(x)})"
+
+
+def ty(t):
+    tag, x = single(t)
+    require(tag in ("HashConsedValue", "Deduplicated"), "type reference", tag)
+    return nat(x[0] if tag == "HashConsedValue" else x)
+
+
+def uint(bits):
+    require(bits in ("U8", "U32", "U64", "U128", "Usize"), "integer width", bits)
+    return "." + bits.lower()
+
+
+def decimal(raw, width):
+    require(type(raw) is str and raw.isascii() and raw.isdecimal(), "integer literal", raw)
+    n = int(raw)
+    require(n < 2**width and raw == str(n), "literal out of range or noncanonical", raw)
+    return raw
+
+
+def natural(x):
+    raw = x["kind"]["Literal"]["Scalar"]
+    size, n = raw["Unsigned"]
+    require(size == "Usize", "usize literal", x)
+    return decimal(n, 64)
+
+
+def function(fn):
+    return nat(fn["kind"]["Fun"]["Regular"])
+
+
+def literal(c):
+    tag, v = single(c["kind"])
+    if tag == "Literal":
+        name, data = single(v)
+        if name == "Bool":
+            return ".bool " + flag(data)
+        if name == "Str":
+            require(isinstance(data, str), "string", v)
+            return ".text " + json.dumps(data, ensure_ascii=False)
+        require(name == "Scalar" and set(data) == {"Unsigned"}, "unsigned literal", v)
+        size, n = data["Unsigned"]
+        suffix = uint(size)
+        bits = 64 if size == "Usize" else int(size[1:])
+        return f".uint {suffix} {decimal(n, bits)}"
+    if tag == "FnDef":
+        return ".function " + function(v)
+    require(tag == "Adt" and v == [None, []], "unit literal", c)
+    return ".unit"
+
+
+def index(obj):
+    require(obj["from_end"] is False, "reversed ULLBC index")
+    tag, x = single(obj["offset"])
+    if tag == "Const":
+        return f".fixed {natural(x)} {ty(x['ty'])}"
+    require(tag == "Copy" and set(x["kind"]) == {"Local"}, "index operand", obj)
+    return f".copy {nat(local(x))} {ty(x['ty'])}"
+
+
+def place(p):
+    t = ty(p["ty"])
+    tag, x = single(p["kind"])
+    if tag == "Local":
+        return f"(.slot {nat(x)} {t})"
+    if tag == "Global":
+        return f"(.global {nat(x['id'])} {t})"
+    require(tag == "Projection", "place", tag)
+    root, projection = x
+    base = place(root)
+    if projection == "Deref":
+        return f"(.deref {base} {t})"
+    if projection == "PtrMetadata":
+        return f"(.metadata {base} {t})"
+    proj, data = single(projection)
+    if proj == "Index":
+        return f"(.index {base} ({index(data)}) {t})"
+    require(proj == "Field", "projection", projection)
+    layout, slot = data
+    key, form = single(layout)
+    if key == "Tuple":
+        kind = ".tuple " + nat(form)
+    else:
+        require(key == "Adt", "field shape", layout)
+        decl, case = form
+        kind = f".adt {nat(decl)} {variant(case)}"
+    return f"(.field {base} ({kind}) {nat(slot)} {t})"
+
+
+def operand(x):
+    tag, v = single(x)
+    if tag == "Const":
+        return f"(.lit ({literal(v)}) {ty(v['ty'])})"
+    require(tag in ("Copy", "Move"), "operand", x)
+    return f"(.{tag.lower()} {place(v)})"
+
+
+def operands(xs):
+    return "[" + ",".join(map(operand, xs)) + "]"
+
+
+BORROW = {"Shared": "shared", "Mut": "exclusive", "TwoPhaseMut": "twoPhase",
+          "UniqueImmutable": "uniqueImmutable"}
+BINARY = {"BitOr": "bitOr", "BitAnd": "bitAnd", "Eq": "eq", "Ne": "ne",
+          "Lt": "lt", "Le": "le", "Gt": "gt", "Ge": "ge"}
+
+
+def binary(op):
+    if isinstance(op, str):
+        require(op in BINARY, "binary operator", op)
+        return "." + BINARY[op]
+    key, how = single(op)
+    if key in ("Div", "Rem"):
+        require(how == "UB", "division mode", op)
+        return "." + key.lower()
+    require(how == "Wrap" and key in ("Add", "Sub", "Mul", "Shl"), "overflow mode", op)
+    return ".wrap" + key
+
+
+def cast(op):
+    tag, data = single(op)
+    require(tag == "Cast", "unary operator", op)
+    kind, xs = single(data)
+    if kind == "Scalar":
+        return f".scalar {uint(xs[0]['UInt'])} {uint(xs[1]['UInt'])}"
+    if kind == "Unsize":
+        return f".unsize {ty(xs[0])} {ty(xs[1])} {natural(xs[2]['Length'])}"
+    require(kind == "Transmute", "cast", op)
+    return f".transmute {ty(xs[0])} {ty(xs[1])}"
+
+
+def aggregate(obj):
+    tag, x = single(obj)
+    if tag == "Array":
+        return f".array {ty(x[0])} {natural(x[1])}"
+    require(tag == "Adt" and x[2] is None, "aggregate", obj)
+    ident = x[0]["id"]
+    if ident == "Tuple":
+        require(x[1] is None, "tuple with variant", obj)
+        return ".tuple"
+    return f".data {nat(ident['Adt'])} {variant(x[1])}"
+
+
+def value(obj):
+    tag, x = single(obj)
+    if tag == "Use":
+        require(x[1] in ("Yes", "No"), "use flag", obj)
+        return f".use {operand(x[0])} {flag(x[1] == 'Yes')}"
+    if tag in ("Ref", "RawPtr"):
+        args = place(x["place"]) + " " + operand(x["ptr_metadata"])
+        if tag == "Ref":
+            require(x["kind"] in BORROW, "borrow kind", obj)
+            return ".ref ." + BORROW[x["kind"]] + " " + args
+        require(x["kind"] == "Shared", "raw pointer", obj)
+        return ".rawShared " + args
+    if tag == "Discriminant":
+        return ".discriminant " + place(x)
+    if tag == "BinaryOp":
+        return f".binary {binary(x[0])} {operand(x[1])} {operand(x[2])}"
+    if tag == "UnaryOp":
+        return f".cast ({cast(x[0])}) {operand(x[1])}"
+    if tag == "Repeat":
+        return f".repeatValue {operand(x[0])} {ty(x[1])} {natural(x[2])}"
+    require(tag == "Aggregate", "rvalue", tag)
+    return f".aggregate ({aggregate(x[0])}) {operands(x[1])}"
+
+
+def step(st):
+    tag, x = single(st["kind"])
+    if tag == "StorageLive":
+        return ".live " + nat(x)
+    if tag == "StorageDead":
+        return ".dead " + nat(x)
+    if tag == "PlaceMention":
+        return ".mention " + place(x)
+    require(tag == "Assign", "statement", st)
+    return f".assign {place(x[0])} ({value(x[1])})"
+
+
+def target(c, call):
+    tag, x = single(call["func"])
+    if tag == "Dynamic":
+        return ".indirect " + operand(x)
+    require(tag == "Regular", "target", tag)
+    name = json.dumps(c.callee(call), ensure_ascii=False)
+    if "Trait" in x["kind"]:
+        ref, i = x["kind"]["Trait"]
+        decl = c.resolve(ref)["trait_decl_ref"]["skip_binder"]["id"]
+        return f".trait {nat(decl)} {nat(i)} {name}"
+    return f".direct {function(x)} {name}"
+
+
+def check(test):
+    tag, x = single(test)
+    if tag == "BoundsCheck":
+        return f".bounds {operand(x['len'])} {operand(x['index'])}"
+    require(tag in ("DivisionByZero", "RemainderByZero"), "assertion", tag)
+    return (".division " if tag == "DivisionByZero" else ".remainder ") + operand(x)
+
+
+def end(c, term):
+    if term == "Return":
+        return ".ret"
+    tag, x = single(term)
+    if tag == "Abort":
+        require(x == "UndefinedBehavior" or isinstance(x, dict) and "Panic" in x, "abort", x)
+        return ".abort " + flag(x != "UndefinedBehavior")
+    if tag == "Switch":
+        cond = operand(x["discr"])
+        kind, arms = single(x["targets"])
+        if kind == "If":
+            require(len(arms) == 2, "Boolean branches", arms)
+            return f".bool {cond} {nat(arms[0])} {nat(arms[1])}"
+        require(kind == "SwitchInt" and len(arms) == 3 and arms[0] == {"Int": "Isize"}, "switch type", arms[0])
+        branches = []
+        for value0, dest in arms[1]:
+            size, n = value0["Scalar"]["Signed"]
+            require(size == "Isize", "switch discriminant", value0)
+            branches.append(f"({decimal(n, 63)},{nat(dest)})")
+        return f".switchInt {cond} [{','.join(branches)}] {nat(arms[2])}"
+    if tag == "Goto":
+        return ".jump " + nat(x["target"])
+    cont = nat(x["target"]) + " " + nat(x["on_unwind"])
+    if tag == "Drop":
+        require(x["kind"] == "Precise", "drop", x)
+        return f".drop {place(x['place'])} {function(x['fn_ptr'])} {cont}"
+    if tag == "Assert":
+        a = x["assert"]
+        test = operand(a["cond"]) + " " + flag(a["expected"])
+        return f".check {test} ({check(a['check_kind'])}) {cont}"
+    require(tag == "Call", "terminator", tag)
+    call = x["call"]
+    inv = f"⟨{place(call['dest'])},({target(c, call)}),{operands(call['args'])}⟩"
+    return f".call {inv} {cont}"
+
+
+def block(c, f, j):
+    bb = f.blocks[j]
+    lines = ",".join(map(step, bb["statements"]))
+    ending = end(c, bb["terminator"]["kind"])
+    return f"⟨{nat(j)},[{lines}],{ending}⟩"
+
+
+def body(c, f, decl):
+    slots = []
+    for d, v in enumerate(f.locals):
+        require(v["index"] == d, f.key, "local renumbering", d)
+        slots.append(ty(v["ty"]))
+    blocks = [block(c, f, j) for j in reachable(f)]
+    return (f"⟨{nat(decl['def_id'])},{nat(f.arity)},[{','.join(slots)}],\n"
+            "  [" + ",\n   ".join(blocks) + "]⟩")
+
+
+def labels(f, sites, arg_forms):
+    refs = mir.site_forms(sites, arg_forms)
+    lines = []
+    for i, (action, _, name, _) in sorted(sites.items()):
+        if i < 0:
+            require(-i-1 in sites, f.key, "worker without caller", i)
+            continue
+        if name in ("mir::dimension", "mir::version"):
+            action = "comparison"
+        elif name == "mir::return":
+            action = "result"
+        elif name == "mir::empty_trailer":
+            action = "trailer"
+        else:
+            require(not name.startswith("mir::") and action in ("visit", "call", "predicate"),
+                    f.key, "site label", i, action, name)
+        if -i-1 in refs:
+            require(action == "call", f.key, "worker label", i)
+            action = "worker"
+        payload = refs[i] + (" " + refs[-i-1] if action == "worker" else "")
+        lines.append(f"  | {i} => .{action} {payload}")
+    if not lines:
+        return "fun _ => .off"
+    return "fun\n" + "\n".join(lines) + "\n  | _ => .off"
+
+
+def module(imports, content):
+    return "\n".join([
+        "module",
+        "public import FormalProof4FHE.HasteBoots.HayateRustUllbcValidation",
+        *("public import " + mir.NS + "." + imp for imp in imports),
+        "", "@[expose] public section",
+        "-- Generated from release ULLBC by scripts/check-hayate-source.py.",
+        "namespace " + mir.NS, "",
+        "open HayateRustUllbc HayateRustUllbcProjection",
+        "set_option maxRecDepth 62000",
+        "set_option maxHeartbeats 38000000", "",
+        *content, "", "end " + mir.NS, "",
+    ])
+
+
+def primitive(c, kind):
+    ids = [k for k, v in c.ids.items() if v == {"Literal": kind}]
+    require(len(ids) == 1, "ambiguous primitive type", kind, ids)
+    return nat(ids[0])
+
+
+def layout(c):
+    result = "core::result::Result"
+    decls = [i for i, item in enumerate(c.types) if item and path(item) == result]
+    ids = [k for k, v in c.ids.items() if isinstance(v, dict) and "Adt" in v and
+           isinstance(v["Adt"], dict) and "id" in v["Adt"] and
+           isinstance(v["Adt"]["id"], dict) and v["Adt"]["id"].get("Adt") in decls]
+    require(decls and ids, "missing Rust Result type")
+    return module([], [
+        "def releaseLayout : Layout where",
+        f"  resultDecl d := {decls}.contains d",
+        f"  resultType t := {sorted(ids)}.contains t",
+        "  boolean := " + primitive(c, "Bool"),
+        "  isize := " + primitive(c, {"Int": "Isize"}),
+        "  unsigned",
+        *(f"    | {uint(s)} => {primitive(c, {'UInt': s})}"
+          for s in ("U8", "U32", "U64", "U128", "Usize")),
+    ])
+
+
+def section(f, ir, sites, arg_forms):
+    return "\n".join([
+        "namespace " + f.key,
+        "def ullbc : Body :=", "  " + ir, "",
+        "def labels : Nat → Hook := " + labels(f, sites, arg_forms), "",
+        "theorem projected :",
+        "    ullbc.blocks.map (compile releaseLayout labels) = blocks.blocks.map view := by",
+        "  rfl",
+        "theorem sourceOK : HayateRustUllbcValidation.valid releaseLayout labels ullbc = true := by",
+        "  decide +kernel",
+        "end " + f.key, "",
+    ])
+
+
+def generate(modules, parts):
+    files = {"UllbcLayout": modules.ullbc_layout}
+    for name, group in modules.items():
+        label = name.capitalize()
+        files["Ullbc" + label] = module(["UllbcLayout", "Blocks" + label], [
+            section(f, modules.ullbc[f.key], sites, args)
+            for f, _, _, sites, _, args, _ in group])
+    keys = [f.key for f, *_ in parts]
+    require(keys[0] == "v16", "default ULLBC method")
+    lines = []
+    for header, field in (("sourceBody : Nat → Body", "ullbc"),
+                          ("siteHooks : Nat → Nat → Hook", "labels")):
+        lines.append(f"def {header}")
+        lines.extend(f"  | {i} => {key}.{field}" for i, key in enumerate(keys))
+        lines.extend([f"  | _ => v16.{field}", ""])
+    for prop, proof in (
+        ("(sourceBody i).blocks.map (compile releaseLayout (siteHooks i)) =\n"
+         "      (methods i).blocks.map view", "projected"),
+        ("HayateRustUllbcValidation.valid releaseLayout (siteHooks i) (sourceBody i) = true",
+         "sourceOK"),
+    ):
+        lines.extend([f"theorem {proof} (i : Nat) :", f"    {prop} := by", "  match i with"])
+        lines.extend(f"  | {i} => exact {key}.{proof}" for i, key in enumerate(keys))
+        lines.extend([f"  | _+{len(keys)} => exact v16.{proof}", ""])
+    files["Ullbc"] = module(["Blocks", *files], lines)
+    return files

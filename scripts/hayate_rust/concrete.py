@@ -7,7 +7,7 @@ same printed path. Resolve regular calls by their ULLBC definition IDs.
 from collections import defaultdict
 from pathlib import Path
 
-from . import assertions, assignments, dispatch, foreign, indexing, initialized, literals, loans, messages, mir, proofs, return_types, support, switches, tag_reads, values as registers, words
+from . import assertions, assignments, dispatch, foreign, indexing, initialized, literals, loans, messages, mir, proofs, return_types, support, switches, tag_reads, ullbc, values as registers, words
 from .arguments import Operands
 from .effects import ALT_DIGEST, HASH_OPS, PARALLEL, extend, hash_instance, monitor, parallel_trace
 from .plans import PLANS, ROOTS
@@ -177,6 +177,8 @@ def concrete(c, rust):
     extra, trace = extend(c, rust, bodies, keys, start, source, visitor)
     instances = {key: c.functions[i] for i, key in keys.items()}
     modules, targets = mir.Modules(), defaultdict(set)
+    modules.ullbc_layout = ullbc.layout(c)
+    modules.ullbc = {}
     modules.tag_reads = {}
     modules.assertions = {}
     modules.indexing = {}
@@ -255,6 +257,7 @@ def concrete(c, rust):
                     require(name not in regular_names, key, i, name, "unresolved concrete callee")
             modules.assertions[key] = assertions.inventory(c, f)
             modules.indexing[key] = indexing.inventory(c, f, modules.assertions[key])
+            modules.ullbc[key] = ullbc.body(c, f, instances[key])
             modules.blocks[key] = mir.rows(c, f, selected, args, sinks, hints, returns_result)
             item = (f, edges, plan, selected, names, args, guards)
             eqs = registers.Equations(c, item)

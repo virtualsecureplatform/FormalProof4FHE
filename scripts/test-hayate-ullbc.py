@@ -1,0 +1,98 @@
+"""Reader checks for the typed release ULLBC projection."""
+import sys
+from types import SimpleNamespace
+import unittest
+
+sys.dont_write_bytecode = True
+from hayate_rust import ullbc as ir
+
+
+def slot(i, t=24):
+    return {"kind": {"Local": i}, "ty": {"Deduplicated": t}}
+
+
+def literal(n, width="Usize"):
+    return {"kind": {"Literal": {"Scalar": {"Unsigned": [width, n]}}},
+            "ty": {"HashConsedValue": [24, {}]}}
+
+
+def projection(p):
+    return {"kind": {"Projection": [slot(1), p]}, "ty": {"Deduplicated": 25}}
+
+
+class Reader(unittest.TestCase):
+    def test_type_identity(self):
+        self.assertEqual(ir.ty({"HashConsedValue": [19, {}]}), ir.ty({"Deduplicated": 19}))
+        self.assertRaises(ValueError, ir.ty, {"Deduplicated": False})
+        self.assertRaises(ValueError, ir.ty, {"Other": 19})
+        self.assertRaises(ValueError, ir.ty, {"Deduplicated": 19, "Other": 1})
+
+    def test_widths(self):
+        for w, bits in [("U8", 8), ("U32", 32), ("U64", 64), ("U128", 128), ("Usize", 64)]:
+            n = str(2**bits - 1)
+            self.assertEqual(ir.literal(literal(n, w)), f".uint .{w.lower()} {n}")
+            self.assertRaises(ValueError, ir.literal, literal(str(2**bits), w))
+        for n in ["-1", "+7", "05", " 1", 1, 1.5, True, "２"]:
+            self.assertRaises(ValueError, ir.literal, literal(n))
+
+    def test_assign(self):
+        rhs = {"BinaryOp": [{"Add": "Wrap"}, {"Move": slot(3)}, {"Const": literal("7")}]}
+        self.assertEqual(ir.step({"kind": {"Assign": [slot(1), rhs]}}),
+                         ".assign (.slot 1 24) (.binary .wrapAdd (.move (.slot 3 24)) "
+                         "(.lit (.uint .usize 7) 24))")
+        self.assertRaises(ValueError, ir.value, {"Use": [{"Copy": slot(1)}, "unknown"]})
+        self.assertRaises(ValueError, ir.value, {"UnaryOp": [{"Not": {}}, {"Move": slot(1)}]})
+
+    def test_arithmetic_modes(self):
+        for op in [{"Add": "Checked"}, {"Div": "Wrap"}, {"Shr": "Wrap"}, "Missing"]:
+            self.assertRaises(ValueError, ir.binary, op)
+        self.assertEqual(ir.binary({"Rem": "UB"}), ".rem")
+        self.assertEqual(ir.binary({"Shl": "Wrap"}), ".wrapShl")
+
+    def test_index_projections(self):
+        offset = {"offset": {"Copy": slot(4)}, "from_end": False}
+        self.assertEqual(ir.place(projection({"Index": offset})),
+                         "(.index (.slot 1 24) (.copy 4 24) 25)")
+        for edit in [{"from_end": True}, {"offset": {"Move": slot(4)}},
+                     {"offset": {"Const": literal("2", "U32")}}]:
+            self.assertRaises(ValueError, ir.place, projection({"Index": dict(offset, **edit)}))
+        self.assertRaises(ValueError, ir.place, projection({"Subslice": {}}))
+
+    def test_storage(self):
+        self.assertEqual(ir.step({"kind": {"StorageLive": 4}}), ".live 4")
+        self.assertEqual(ir.step({"kind": {"StorageDead": 4}}), ".dead 4")
+        self.assertEqual(ir.step({"kind": {"PlaceMention": slot(1)}}), ".mention (.slot 1 24)")
+        self.assertRaises(ValueError, ir.step, {"kind": {"Unknown": 0}})
+
+    def test_panic_payload_is_separate(self):
+        check = {"cond": {"Move": slot(2, 10)}, "expected": False,
+                 "check_kind": {"DivisionByZero": {"Copy": slot(7)}}}
+        term = {"Assert": {"assert": check, "target": 12, "on_unwind": 35}}
+        self.assertEqual(ir.end(None, term),
+                         ".check (.move (.slot 2 10)) false (.division (.copy (.slot 7 24))) 12 35")
+        check["expected"] = 0
+        self.assertRaises(ValueError, ir.end, None, term)
+
+    def test_switch(self):
+        value = {"Scalar": {"Signed": ["Isize", "4"]}}
+        targets = [{"Int": "Isize"}, [(value, 6)], 1]
+        cond = {"Copy": slot(3)}
+        term = {"Switch": {"discr": cond, "targets": {"SwitchInt": targets}}}
+        self.assertEqual(ir.end(None, term), ".switchInt (.copy (.slot 3 24)) [(4,6)] 1")
+        for n in ["-1", str(2**63)]:
+            value["Scalar"]["Signed"][1] = n
+            self.assertRaises(ValueError, ir.end, None, term)
+        term["Switch"]["targets"] = {"If": [2, 4, 6]}
+        self.assertRaises(ValueError, ir.end, None, term)
+
+    def test_hook_labels(self):
+        f = SimpleNamespace(key="test")
+        site = ("call", 2, "name", None)
+        args = {0: ([], 0), -1: ([], 0)}
+        self.assertIn(".worker ⟨2,0,0⟩ ⟨2,0,1⟩", ir.labels(f, {0: site, -1: site}, args))
+        self.assertRaises(ValueError, ir.labels, f, {-1: site}, args)
+        self.assertRaises(ValueError, ir.labels, f, {0: ("call", 1, "mir::new", None)}, args)
+
+
+if __name__ == "__main__":
+    unittest.main()
