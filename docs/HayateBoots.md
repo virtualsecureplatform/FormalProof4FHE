@@ -386,11 +386,19 @@ by an accepted computation. `Native.tree_available` and
 with a defined reader admit finite replays. These existence proofs
 use classical choice and give no complexity guarantee.
 
+For commitment roots and table groups, `Native.Inside.fixed_read`
+recovers the bytes submitted to the hash from the nested writer and
+reset. `Native.Source.bound_roots` covers lifted commitments, plain
+commitments and the plain singleton that returns the original root.
+`Native.Inside.table_block` distinguishes the three block encodings.
+`Native.Source.table_worker` ties the selected members, indices and
+flattened blocks to their digests and follows the resulting vector
+into the Merkle check with the selected root and path.
+
 The definition `Native.outstanding` in `Sourcecoverage.lean.in`
 lists the remaining equations. They cover sumcheck rounds
-(`quadratic`), the evaluation point (`evaluation`), root binding and
-table workers (`roots`, `worker`), product-tree checks (`top`, `levels`)
-and packed zero checks (`checks`, `zero`). The proof of `source_coverage`
+(`quadratic`), the evaluation point (`evaluation`), product-tree checks
+(`top`, `levels`) and packed zero checks (`checks`, `zero`). The proof of `source_coverage`
 checks the case split against the full list of requirements. The
 source model still abstracts erased operands and local arithmetic
 through `Machine` and `Services`, and uses a linearization of Rayon
