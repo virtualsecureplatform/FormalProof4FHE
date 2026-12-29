@@ -20,7 +20,16 @@ all circuits and inputs at once. For the full stored key,
 `Operational.native_family` and `Operational.interval_family` give
 security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
+[`IntervalFifteen.family`](GSWOneCircular.md#reusable-security-through-degree-fifteen)
+gives degree 15 for the interval law under the separate assumption
+`OuterLWE.Secure FreeSet.index FreeSet.aux`. In that setting
+[`SecretFilter.one_iff`](GSWOneCircular.md#one-high-response-in-the-genuine-interval-key)
+reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
+
+[Choosing measurements with the exterior mask rows visible](GSWOneCircular.md#choosing-measurements-with-the-exterior-mask-rows-visible)
+adds the exterior mask rows of every affected column
+to the initial observation on the interval key.
 
 [Selecting the measurements after seeing all unaffected columns](GSWOneCircular.md#selecting-the-measurements-after-seeing-all-unaffected-columns)
 allows the extra measurements to depend on every

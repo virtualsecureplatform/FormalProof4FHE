@@ -3097,6 +3097,9 @@ import FormalProof4FHE.LWE.GSWOneCircularLabeledProjectionCommon
 import FormalProof4FHE.LWE.GSWOneCircularLabeledProjectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedProject
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedMasks
+import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
@@ -21868,6 +21871,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.restored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.label_budget
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveSeed.seen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.condition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.admissible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.general
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.local_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.whole
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.supports
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.trim
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.affine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.conditional
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

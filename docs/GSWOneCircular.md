@@ -18,6 +18,15 @@ degree limits only the polynomial that bounds the observer's gate count.
 | [`cubic_family`](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean) | `fresh` | `Hard cubic` | 13 |
 | [`twoWidths_family`](../FormalProof4FHE/LWE/GSWOneCircularPrecisionGatesDegree.lean) | `fresh` | `Hard PrecisionGates.twoWidths` | 14 |
 | [`interval_family`](../FormalProof4FHE/LWE/GSWOneCircularOperationalSecurity.lean) | `IntervalCover.noise` | `Hard dimension` | 14 |
+| [`IntervalFifteen.family`](../FormalProof4FHE/LWE/GSWOneCircularIntervalFifteenSecurity.lean) | `IntervalCover.noise` | `OuterLWE.Secure FreeSet.index FreeSet.aux` | 15 |
+
+The [degree-fifteen assumption](#reusable-security-through-degree-fifteen)
+bounds circuits in the outer parameter k, with an auxiliary dimension
+`FreeSet.aux k` and width `width (FreeSet.index k)`. It is a separate
+binary LWE hypothesis. Under this hypothesis,
+[`SecretFilter.one_iff`](#one-high-response-in-the-genuine-interval-key)
+equates all-degrees security for the interval key with hiding one
+public addition to a high product response. This step remains open.
 
 The [target](../FormalProof4FHE/LWE/GSWOneCircularStoredParityCircuit.lean)
 is `StoredParity.Circuit.Circular`. By `Operational.all_degrees`, it
@@ -25,6 +34,10 @@ requires the bound for **every** degree on the original fresh family.
 [One fresh sample after preparing the other hints](#one-fresh-sample-after-preparing-the-other-hints)
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
+
+[Choosing measurements with the exterior mask rows visible](#choosing-measurements-with-the-exterior-mask-rows-visible)
+allows inspection of the exterior mask entries even on
+affected columns before the extra measurements are chosen.
 
 [Selecting the measurements after seeing all unaffected columns](#selecting-the-measurements-after-seeing-all-unaffected-columns)
 allows complete access to unaffected columns before
@@ -21185,6 +21198,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing measurements with the exterior mask rows visible
+
+[ExteriorSeed.local_block and whole](../FormalProof4FHE/LWE/GSWOneCircularExteriorSeedSecurity.lean)
+let polynomial observers use every mask entry outside
+the varying rows to select their extra measurements.
+The local version allows all rows outside a subpolynomial
+block. The full version allows all rows outside the image
+of the parity layout. Both retain the previous level counts,
+the 64r² additional words and all the unaffected columns.
+The assumption is OuterLWE.Secure FreeSet.index FreeSet.aux.
+
+[Fixing the exterior entries](../FormalProof4FHE/LWE/GSWOneCircularExteriorSeedMasks.lean)
+uses only wires and constants in the stored circuit.
+The exterior part of the secret stays fixed as the seed
+varies. After clearing those coordinates in the projected
+secret, a fixed additive vector restores the missing
+contribution to all the responses. Averaging over the
+exterior entries gives exactly the original law.
+
+[The conditional estimate](../FormalProof4FHE/LWE/GSWOneCircularExteriorSeedTransfer.lean)
+allows the label of the projected secret to differ from
+the label used to compute the correction. Both use the
+same seed. This avoids assuming that the chosen affine
+models coincide after changing the exterior bits.
+The choice of measurements still has restrictions on
+its use of the interior masks in the affected columns.
 
 ### Selecting the measurements after seeing all unaffected columns
 
