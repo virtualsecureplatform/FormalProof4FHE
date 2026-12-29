@@ -3330,6 +3330,8 @@ import FormalProof4FHE.LWE.GSWOneCircularTrimRecordLimited
 import FormalProof4FHE.LWE.GSWOneCircularDiscTrialsCriterion
 import FormalProof4FHE.LWE.GSWOneCircularDiscVerticesParameters
 import FormalProof4FHE.LWE.GSWOneCircularDiscVerticesSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCubeProbeMoment
+import FormalProof4FHE.LWE.GSWOneCircularCubeProbeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24338,6 +24340,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.feasible
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.size_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.DiscVertices.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.reduce_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.balanced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.phase_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.test_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.component
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.gated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.blank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.absolute_split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CubeProbe.absolute
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

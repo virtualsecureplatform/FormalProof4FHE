@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A labeled cube bound for interval samples](GSWOneCircular.md#a-labeled-cube-bound-for-interval-samples)
+bounds the mean absolute interval gap for low degree tests
+that can depend on a short key label.
+
 [Stable records at every fixed vertex fraction below one](GSWOneCircular.md#stable-records-at-every-fixed-vertex-fraction-below-one)
 proves security for any fixed p < 1 with stable,
 efficiently reported vertex records and no rank condition.

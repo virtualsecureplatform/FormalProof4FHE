@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A labeled cube bound for interval samples](#a-labeled-cube-bound-for-interval-samples)
+gives an average absolute bound for a family of tests
+with bounded dual norm after fixing a side label.
+
 [Stable records at every fixed vertex fraction below one](#stable-records-at-every-fixed-vertex-fraction-below-one)
 proves security for stable records of any fixed
 fraction below one, with no rank condition.
@@ -21626,6 +21630,44 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A labeled cube bound for interval samples
+
+[CubeProbe.absolute](../FormalProof4FHE/LWE/GSWOneCircularCubeProbeSecurity.lean)
+compares the interval experiment at a fixed translation
+with a uniform view. It bounds the average of the
+absolute differences over n free secret bits. The key
+map must allow every subset sum in those bits to be
+written as a subset sum on the key plus a constant,
+over the group of order 2^(r+2). The identity map works.
+
+The observer can depend on the free bits. At each fixed
+raw observation its acceptance probabilities must have
+dual norm at most 2^b for the Gowers norm of order r+1,
+after fixing an arbitrary a-bit label of the free bits.
+Each fixed-key observer must satisfy the common projection
+estimate with error ε. Ordinary outer-parameter binary LWE
+supplies this estimate for polynomial size.
+
+Choose l with (N+1)^d ≤ 2^l for d = FreeSet.aux k.
+The finite bound assumes
+
+    4^(r+1) (r+2+b+a+1+l+t+1) ≤ n.
+
+It gives 2 · 2^(r+1) · FourProbe.cost k (ε + 2·2^(−t)).
+One extra label bit selects the sign of the difference.
+
+[Moment proof](../FormalProof4FHE/LWE/GSWOneCircularCubeProbeMoment.lean).
+Each component of a dyadic phase has mean zero under
+shifts by multiples of 2^(r+1). The cube estimate
+therefore applies to the mask rotations at every
+sufficiently high response bit. The moment at offset
+zero is bounded using nonnegativity and the mean over
+offsets. The charge for this step depends on r, even
+when the ciphertext modulus is much larger.
+
+This is a criterion for a family of translated tests.
+It still requires the dual norm bound.
 
 ### Stable records at every fixed vertex fraction below one
 
