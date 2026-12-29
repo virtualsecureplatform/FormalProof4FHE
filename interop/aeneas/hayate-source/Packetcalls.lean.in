@@ -86,6 +86,8 @@ def packet (i : Nat) (a : C α) (k : Nat) : Option Input :=
 def write (i : Nat) (a : C α) (ref : SiteRef) (free : C α) : Option (C α) :=
   if i ∈ writers ∧ target i ref = .foreign updateHash then
     (packet i a ref.letter).map (fun xs => HayateRustMarshal.store free 1 (octets xs))
+  else if i = extensionHash.id ∧ target i ref = .body extensionFixed.id then
+    (row a).map (fun t => HayateRustMarshal.store free 0 (piece t))
   else some free
 
 theorem written (known : i ∈ writers) (update : target i ref = .foreign updateHash)

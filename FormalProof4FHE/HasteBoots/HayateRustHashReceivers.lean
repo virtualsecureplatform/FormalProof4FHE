@@ -111,5 +111,30 @@ theorem opaque_pair (known : i ∈ writers)
     rw [eq]
     rfl
   cases raw
+def extensionSite (i : Nat) (r : SiteRef) :=
+  match target i r with
+  | .body j => j != extensionFixed.id ||
+      (i == extensionHash.id && r.letter == 1 && r.point == 0)
+  | .foreign _ => true
+
+set_option maxHeartbeats 65000000 in
+set_option maxRecDepth 65000 in
+private theorem extension_sites : (List.range 183).all (fun i =>
+    (methods i).blocks.all fun b => (places b).all (extensionSite i)) = true := by decide +kernel
+
+/-- The extension tuple is consumed only by the extracted block
+wrapper. Its input slot in the projected call is otherwise erased. -/
+theorem extension (top : i < 183)
+    (present : bb ∈ (methods i).blocks) (used : ref ∈ places bb)
+    (fn : target i ref = .body extensionFixed.id) :
+    i = extensionHash.id ∧ ref.letter = 1 ∧ source model i a bank ref = [.hole] := by
+  have hit := List.all_eq_true.mp (List.all_eq_true.mp
+    (List.all_eq_true.mp extension_sites i (List.mem_range.mpr top)) _ present) ref used
+  simp only [extensionSite,fn,bne_self_eq_false,Bool.false_or,Bool.and_eq_true_iff,
+    beq_iff_eq] at hit
+  obtain ⟨⟨rfl,label⟩,pos⟩ := hit
+  refine ⟨rfl,label,?_⟩
+  rw [source,readArgs,pos]
+  rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustHashReceivers

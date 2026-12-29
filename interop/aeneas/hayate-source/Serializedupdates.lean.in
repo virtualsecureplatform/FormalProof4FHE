@@ -146,7 +146,7 @@ def Return.writes (w : World) (id : Block) (b : Point T) (r : Return α) : Prop 
     (events (timeline w id b r.calls))
 
 theorem written : FrameProperty w id machine (Return.writes w id base) := by
-  intro nested fuel i a p t vs xs q val _ path result segment
+  intro nested fuel i a p t vs xs q val _ _ path result segment
   have info := path.facts (base := base) (a := a) (parent := {a with out := val})
     (fun _ _ => rfl) (HayateRustReturnValues.finished result)
   refine bytes_exact (es := events (log₀ xs)) ?_ (fun hit => segment.encoded hit) _ _ _

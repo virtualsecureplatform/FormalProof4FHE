@@ -83,14 +83,13 @@ theorem local_context (h : ResultAt p w i c x y) (b : Bool)
   · exact h.plain (location (by decide) (by decide) eq)
   · exact h.stacked (location (by decide) (by decide) eq)
 
-structure Body (w : World) (i : Nat) (c : C α) (x y : State S)
+structure Routines (w : World) (i : Nat) (c : C α) (x y : State S)
     (es : Lines α (State S)) : Prop where
   quadratic : (library i).name = rounds → quadraticStep w c x y
   pointAt : (library i).name = point → evaluationPoint w c x y
   tree : (library i).name = multi → ∃ result,
     Callbacks.tree result (library i) es c ∧ c.out = .flag result
   samples : (library i).name = request → Callbacks.samples (library i) es c
-  block : (library i).name = blockMethod → Callbacks.block (library i) es c
   ext : (library i).name = extMethod → Callbacks.opened (library i) es c
   iterate : ∀ b, (library i).name = HayateRustRounds.visit b → Iterate (library i) c es b
   rows : (library i).name = drawMethod → RowDraws c es
@@ -106,6 +105,10 @@ structure Body (w : World) (i : Nat) (c : C α) (x y : State S)
   context : i = stackDigest.id → Stacked c es
   slots : i = slotDigests.id → SlotsWritten c es
   extra : (materialFx (contexts w)).region (library i) c x y es
+
+structure Body (w : World) (i : Nat) (c : C α) (x y : State S)
+    (es : Lines α (State S)) : Prop extends Routines w i c x y es where
+  block : (library i).name = blockMethod → Callbacks.block (library i) es c
 theorem Body.bindings (b : Body w i c x y es) :
     ∃ result, Remaining result (library i).name c (child (library i) es) ∧
       ((library i).name = multi → c.out = .flag result) := by

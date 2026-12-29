@@ -97,10 +97,14 @@ theorem Segment.destinations
       exact List.mem_append_left _ (by rw [Runtime.writes,ite_eq_left dest]; exact List.mem_cons_self)
     exact List.mem_append_right _ (ih _ tail dest)
 
+/-- Each child is an actual finite invocation of the same verifier. -/
+def Below (w : World) (id : Block) (machine : Machine α) (nested : Nested α) :=
+  ∀ {i a s v t}, nested i a s v t → Call w id machine i a s v t
+
 /-- Local contract on each completed normal return, with the
 preceding calls visible and actual stack memory tracked. -/
 def FrameProperty (w : World) (id : Block) (machine : Machine α) (Q : Return α → Prop) :=
-  ∀ {nested fuel i a p t vs xs q val}, i < 183 →
+  ∀ {nested fuel i a p t vs xs q val}, Below w id machine nested → i < 183 →
     Path w id machine nested i a fuel 1 (machine.start i a) p t vs xs q →
     HayateRustReturnValues.finish vs (machine.value i a t) = some val →
     Segment w id nested i a p (fun _ => none) xs vs q t.memory →
@@ -120,14 +124,14 @@ theorem Segment.preserves (children : Preserves Q nested)
     | definition _ sub => exact children sub prior
 
 theorem Frame.preserves (point : Point T) (localOk : FrameProperty w id machine Q)
-    (children : Preserves Q nested) :
+    (below : Below w id machine nested) (children : Preserves Q nested) :
     Preserves Q (Frame w id machine nested fuel) := by
   rintro i a p out _ ⟨t,ws,xs,q,top,path,result,rfl⟩ prior r member
   have flow := path.segment (path.passed point result)
   rcases List.mem_append.mp member with old|here
   · exact flow.preserves children prior r old
   cases List.mem_singleton.mp here
-  exact localOk top path result flow
+  exact localOk below top path result flow
 
 theorem tree.preserves (point : Point T) (localOk : FrameProperty w id machine Q)
     (fuel depth : Nat) : Preserves Q (tree w id machine fuel depth) := by
@@ -138,7 +142,7 @@ theorem tree.preserves (point : Point T) (localOk : FrameProperty w id machine Q
     exact False.elim h
   | succ d ih =>
     rw [tree]
-    exact Frame.preserves point localOk ih
+    exact Frame.preserves point localOk (fun h => ⟨fuel,d,h⟩) ih
 
 theorem Call.records (point : Point T) (localOk : FrameProperty w id machine Q)
     (h : Call w id machine i a Store.initial val p₁) : recordsMeet Q p₁ := by

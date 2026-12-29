@@ -94,7 +94,7 @@ def Return.assigned (r : Return α) :=
     r.ret = Borrowed.returned r.method e.ret
 
 theorem destinations : FrameProperty w id machine Return.assigned := by
-  intro _ _ _ a _ _ _ _ _ val _ _ result segment e he checked
+  intro _ _ _ a _ _ _ _ _ val _ _ _ result segment e he checked
   exact HayateRustReturnValues.finished (c := {a with out := val}) result _
     (segment.destinations e he checked)
 

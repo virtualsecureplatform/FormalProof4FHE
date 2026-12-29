@@ -1,0 +1,142 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {e : Visit α}
+open HayateRustMir (events)
+open Runtime.Packets (row leafInput)
+open HayateRustPaths (fixed_paths)
+/-- An actual immediate callee together with its Rust location,
+argument registers and receiver memory on both sides. -/
+def Occurs (w : World) (id : Block) (nested : Nested α) (i : Nat) (a : C α)
+    (e : Visit α) :=
+  e.fn = target i e.ref ∧ ∃ bb ∈ (methods i).blocks, e.ref ∈ places bb ∧
+  ∃ bank free s mem t mem' vs, Enter w id nested i a bank e.ref free s mem e.ret t mem' e.arg vs
+
+theorem Segment.occurs
+    (h : Segment w id nested i a p₀ mem xs vs p₁ mem') (member : e ∈ xs) :
+    Occurs w id nested i a e := by
+  induction h with
+  | nil => cases member
+  | step block site call _ ih =>
+    rcases List.mem_cons.mp member with rfl|rest
+    · exact ⟨rfl,_,block,site,_,_,_,_,_,_,_,call⟩
+    exact ih rest
+
+theorem Occurs.called (below : Below w id machine nested)
+    (occurs : Occurs w id nested i a e) (fn : target i e.ref = .body j) :
+    ∃ p t, Call w id machine j e.arg p e.ret t := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,h⟩ := occurs
+  generalize e.ret = value at h ⊢
+  cases h.invoked with
+  | definition hit run =>
+    rw [fn] at hit
+    cases hit
+    exact ⟨_,_,below run⟩
+  | primitive hit => rw [fn] at hit;cases hit
+theorem Foreign.digest (h : Foreign w id name c mem slot left dst mem' right)
+    (fn : name = resetHash) : ∃ d, dst.out = dig d := by
+  cases h with
+  | transcript op => exact (op.names.2.2.2 fn).elim
+  | compute off code =>
+    rw [fn] at off
+    cases off.2
+  | hash actual =>
+    cases actual with
+    | new | write => contradiction
+    | reset => exact ⟨_,rfl⟩
+
+theorem Occurs.reset (occurs : Occurs w id nested i a e)
+    (fn : target i e.ref = .foreign resetHash) : ∃ d, e.ret = dig d := by
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,h⟩ := occurs
+  generalize e.ret = value at h ⊢
+  cases h.invoked with
+  | definition hit => rw [fn] at hit; cases hit
+  | primitive hit step => exact step.digest (Target.foreign.inj (hit.symm.trans fn))
+end Native
+
+#print axioms Native.Segment.occurs
+#print axioms Native.Occurs.called
+#print axioms Native.Foreign.digest
+#print axioms Native.Occurs.reset
+end
+end RustMachine
