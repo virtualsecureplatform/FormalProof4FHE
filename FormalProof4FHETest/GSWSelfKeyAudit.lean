@@ -3338,6 +3338,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPairQueriesReader
 import FormalProof4FHE.LWE.GSWOneCircularPairQueriesSecurity
 import FormalProof4FHE.LWE.GSWOneCircularParitySystemsRules
 import FormalProof4FHE.LWE.GSWOneCircularParitySystemsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalAC0Security
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24427,6 +24428,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParitySystems.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParitySystems.pairs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ParitySystems.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.combined
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.all_columns
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.advantage_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.local_secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.informed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalAC0.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Unconditional bounded depth security for the interval sampler](#unconditional-bounded-depth-security-for-the-interval-sampler)
+proves real versus zero security for all randomized AC⁰
+readers of the stored key without a hardness assumption.
+
 [Checking whole systems of parity equations](#checking-whole-systems-of-parity-equations)
 allows adaptive tests for satisfaction of entire
 systems of pairwise parity equations.
@@ -21642,6 +21646,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Unconditional bounded depth security for the interval sampler
+
+[IntervalAC0.family](../FormalProof4FHE/LWE/GSWOneCircularIntervalAC0Security.lean)
+proves reusable correctness and real versus zero security
+for every [randomized AC⁰ observer](../FormalProof4FHE/LWE/GSWOneCircularBooleanRestrictionStored.lean)
+of the full fresh GSW view using IntervalCover.noise.
+There is no computational assumption. Depth is constant
+and the size parameter can be any polynomial.
+
+Theorem informed gives an absolute comparison to a
+uniform batch. A separate reader can be chosen for
+each secret, subject to shared depth and size bounds.
+Any key-dependent translation of the LWE batch is
+allowed. The theorem bounds the mean over keys of
+the absolute difference of acceptance probabilities.
+
+The proof applies the existing
+[parity comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeParityRows.lean)
+at radiusAt k with the actual number of retries.
+Translation by an arbitrary fixed batch preserves
+the mask condition. Averaging a uniform translation
+of the responses gives the ideal view. Theorem small
+uses IntervalFifteen.half_small for the loss of this
+particular noise family.
+
+The weaker hypothesis of theorem criterion tests
+only the control columns. On the specified slices
+of each such mask column the acceptance function
+must be a bounded-depth average. All responses,
+the other mask columns and all public rows remain
+available. The stronger uniform statement checks
+every column. Neither condition has been shown
+for general polynomial circuits.
 
 ### Checking whole systems of parity equations
 
