@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Keeping only the high bits of every stored word](#keeping-only-the-high-bits-of-every-stored-word)
+reduces the unrestricted interval theorem to the top w
+digits of all masks and responses, with no hardness assumption.
+
 [Choosing measurements with the exterior mask rows visible](#choosing-measurements-with-the-exterior-mask-rows-visible)
 allows inspection of the exterior mask entries even on
 affected columns before the extra measurements are chosen.
@@ -21198,6 +21202,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Keeping only the high bits of every stored word
+
+[IntervalCeiling.full_iff](../FormalProof4FHE/LWE/GSWOneCircularIntervalCeilingSecurity.lean)
+proves Full ↔ Upper without a computational assumption.
+Write W = width k and w = width (FreeSet.index k).
+Upper is the same interval game, with all public rows,
+for polynomial observers whose outputs on stored inputs
+depend only on digits W−w through W−1 in every mask and
+response word. The number of columns is unchanged and
+the test can combine the visible digits arbitrarily.
+Security for all such tests remains open.
+
+[Fixing bits](../FormalProof4FHE/LWE/GSWOneCircularIntervalCeilingDigits.lean)
+uses only wires and constants. For a position j below W−w
+compare forcing each of the values false and true.
+[The comparison](../FormalProof4FHE/LWE/GSWOneCircularIntervalCeilingComparison.lean)
+pairs a change with a signed addition of 2ʲ on the
+inputs where the bit must change. In the response this
+changes the phase by at most 2ʲ, also for mask bits.
+The fresh interval error bounds the resulting difference.
+One common assignment of all low bits achieves at least
+the original advantage minus twice the number of low
+bits times IntervalBits.loss k w. This cost is negligible.
+The choice need not be computed by the circuit.
+
+Under OuterLWE.Secure FreeSet.index FreeSet.aux,
+theorems local_block and whole also permit adaptive
+access. After fixing all low bits, the block or layout
+can depend on those bits. The remaining test can then
+select its measurements using the exterior masks and
+unaffected columns as in ExteriorSeed.
 
 ### Choosing measurements with the exterior mask rows visible
 

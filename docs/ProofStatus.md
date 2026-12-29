@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Keeping only the high bits of every stored word](GSWOneCircular.md#keeping-only-the-high-bits-of-every-stored-word)
+proves an unconditional equivalence for the interval game
+and allows the low digits to select the parity block.
+
 [Choosing measurements with the exterior mask rows visible](GSWOneCircular.md#choosing-measurements-with-the-exterior-mask-rows-visible)
 adds the exterior mask rows of every affected column
 to the initial observation on the interval key.

@@ -3099,6 +3099,9 @@ import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedProject
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedMasks
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalCeilingComparison
+import FormalProof4FHE.LWE.GSWOneCircularIntervalCeilingDigits
+import FormalProof4FHE.LWE.GSWOneCircularIntervalCeilingSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -21891,6 +21894,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.affine
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorSeed.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.scale
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.case_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.flip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.digits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.plug_save
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.bit_read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.word_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.ext
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.tiny_fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.general
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.local_block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalCeiling.whole
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
