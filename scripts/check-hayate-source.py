@@ -340,7 +340,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcEvent",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcTargets",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcCallSites",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallees"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcCallees",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcRelocate",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcEscape",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMirror",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcRebaseStore"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
