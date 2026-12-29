@@ -842,15 +842,35 @@ gives the final receiver and usage. `HeapRun.any_return` and
 `.pq128` use the same exceptional event bounds as the monitored
 verifier.
 
-The direction matters. `HeapRun.Accepted` executes the monitored
-actions and checks the memory transitions. `HeapRun.Returned` on its
-own only describes the frame replay. An arbitrary list of replies is
-insufficient evidence of a monitored run. Applying the proof to a
-Rust execution requires the argument layout, library calls and drop
-glue, marshalling of protocol values, callback ordering and visible
-replies to follow the model. The compiler and extraction boundary
-also remains.
+### Which raw returns are covered
 
+`Native.RawRun.trace` evaluates a method from block zero, using a
+list of visible replies grouped by block. Each step records the
+heaps computed by the evaluator, the actual successor and the new
+replies. `RawRun.erase` proves equality with `HeapRun.execute` after
+discarding the records. This equality includes failed evaluations.
+
+`RawRun.validate` checks the observations on those records. It reads
+live scalar values from the destination after the write. It uses
+the input memory for call arguments and worker requests. It checks
+control observations against the raw successor, the visible operations
+against the protocol and each prefix of replies against the one used
+by the library. Nested calls must pass the same checks.
+`RawRun.to_blocks` derives a monitored execution from these conditions.
+`RawRun.of_blocks` constructs suitable replies in the reverse direction.
+`RawRun.call_eq` extends the equivalence to finite trees of calls.
+
+For every fixed platform, `RawRun.accepted_iff` identifies the two
+acceptance predicates at the same prepared input and final receiver.
+`RawRun.failure_eq` identifies the incorrect in-budget acceptance
+events, preserving the measured usage. `RawRun.any_return` and
+`.pq128` give the corresponding ideal byte bounds.
+
+`HeapRun.Returned` alone gives no guarantee about the replies. The
+reverse theorem requires validation. Applying it to a Rust execution
+requires the argument layout, library calls and drop glue, marshalling
+of protocol values, callback ordering and visible replies to follow
+the model. The compiler and extraction boundary also remains.
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
