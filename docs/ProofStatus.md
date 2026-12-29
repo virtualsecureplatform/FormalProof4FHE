@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Mean width on uniform data](GSWOneCircular.md#mean-width-on-uniform-data)
+permits a uniform mean error between two tests
+with bounded group discussions.
+
 [Adaptive questions only about the top mask digits](GSWOneCircular.md#adaptive-questions-only-about-the-top-mask-digits)
 makes the low parts of the selected masks free
 in the adaptive group theorem.

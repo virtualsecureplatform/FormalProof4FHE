@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mean width on uniform data](#mean-width-on-uniform-data)
+permits upper and lower tests that need only
+agree on average over independent uniform data.
+
 [Adaptive questions only about the top mask digits](#adaptive-questions-only-about-the-top-mask-digits)
 limits discussion only of the upper 2(k+1)
 bits on a small rectangle of the fresh masks.
@@ -20997,6 +21001,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mean width on uniform data
+
+[MaskBounds.statistical](../FormalProof4FHE/LWE/GSWOneCircularMaskBoundsComparison.lean)
+requires two acceptance functions that bound the
+original test from below and above on every input.
+Both bounds must satisfy the
+[upper mask digit condition](#adaptive-questions-only-about-the-top-mask-digits)
+across all columns for the chosen rows. Their mean
+difference on an independent uniform mask and response
+batch must be negligible. The bounding functions and
+the original observer may be inefficient.
+
+Theorem `ideal` averages the phase comparison over
+a uniform second phase. This gives an absolute gap
+from uniform at each secret before taking the mean
+over secrets. Theorem `bounds` uses this for both
+bounding functions. They may depend on the exterior
+secret bits and a label of the remaining secret.
+Only their mean difference on uniform inputs is
+added to four copies of the earlier negligible error.
+In particular the bounds may give zero and one on
+a rare set where the discussion stops without a decision.
 
 ### Adaptive questions only about the top mask digits
 
