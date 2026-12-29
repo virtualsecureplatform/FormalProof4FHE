@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Choosing a new upper table after reading both halves](GSWOneCircular.md#choosing-a-new-upper-table-after-reading-both-halves)
+bounds the absolute error of the compiled observer even
+with a constant upper table.
+
 [Mixing the upper columns after reading the lower table](GSWOneCircular.md#mixing-the-upper-columns-after-reading-the-lower-table)
 proves conditional security for invertible combinations
 of the hidden carries and affine corrections.

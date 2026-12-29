@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing a new upper table after reading both halves](#choosing-a-new-upper-table-after-reading-both-halves)
+allows arbitrary polynomial replacements of the upper
+table for the converted stored observer.
+
 [Mixing the upper columns after reading the lower table](#mixing-the-upper-columns-after-reading-the-lower-table)
 allows matrix and affine corrections chosen from
 all lower masks and responses.
@@ -21085,6 +21089,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing a new upper table after reading both halves
+
+[UpperChoice.menu](../FormalProof4FHE/LWE/GSWOneCircularUpperChoiceSecurity.lean)
+starts with the ordinary split table. Keep the entire
+lower half and replace the entire upper half by any
+polynomial circuit of **both** halves. This circuit can
+even output a constant. Apply the converted stored
+observer. The absolute difference between its acceptance
+probability and its original ideal score is negligible
+on average. Take the absolute value at each secret and
+each pair of mask tables, before averaging. A polynomial
+list of observers and circuits can be indexed by an
+arbitrary function of the secret and both tables.
+
+[The invariant](../FormalProof4FHE/LWE/GSWOneCircularUpperChoiceProjection.lean)
+is the compiler's statistical error bound on each
+uniform input. It depends only on the lower half. The
+[second moment](../FormalProof4FHE/LWE/GSWOneCircularUpperChoiceComparison.lean)
+uses ordinary split security twice, once with a single
+test and once with two independent executions on the
+same input. This transfers concentration to ordinary
+rounded rows.
+
+Theorem `lower_only` needs just the lower masks X and
+their rounded responses to supply a replacement upper
+table. Theorem `fixed` charges zero gates for any
+constant choice. These conclusions concern the converted
+observer. Applying them to the actual key still requires
+relating its acceptance on the product rows to one of
+the permitted replacements.
 
 ### Mixing the upper columns after reading the lower table
 

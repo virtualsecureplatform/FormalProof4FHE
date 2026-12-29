@@ -3032,6 +3032,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundCarrySecurity
 import FormalProof4FHE.LWE.GSWOneCircularCarryActionGates
 import FormalProof4FHE.LWE.GSWOneCircularCarryActionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCarryActionTransformation
+import FormalProof4FHE.LWE.GSWOneCircularUpperChoiceComparison
+import FormalProof4FHE.LWE.GSWOneCircularUpperChoiceProjection
+import FormalProof4FHE.LWE.GSWOneCircularUpperChoiceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21322,6 +21325,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.permutation
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.fee_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.ignore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.score_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.upper_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.menu
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.reduce_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UpperChoice.lower_only
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
