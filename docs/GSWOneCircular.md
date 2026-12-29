@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full security through a weak test on one additional noisy response](#full-security-through-a-weak-test-on-one-additional-noisy-response)
+reduces unrestricted stored security to weak testing
+of a fixed public shift on one fresh noisy response.
+
 [A fixed public shift of one extra noisy response](#a-fixed-public-shift-of-one-extra-noisy-response)
 compares a single shifted noisy response beside
 the full short table with ordinary LWE.
@@ -21714,6 +21718,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full security through a weak test on one additional noisy response
+
+[SampleTest.full_iff](../FormalProof4FHE/LWE/GSWOneCircularSampleTestSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+For all polynomial stored readers, Full is equivalent
+to a weak condition on the compiled readers of the
+following two distributions.
+
+Both branches include the full original short
+triangular table. Under the same short secret draw a
+fresh ordinary LWE column with the original narrow
+noise. In the second branch add H = 2^(w−floor(w/3))
+to this one response. No other element of the input
+changes. For both orientations the sum of the two
+testing errors must be at least k^(−a) at all large
+sizes, for some natural number a per reader family
+and fixed vote schedule.
+
+[Polynomial costs](../FormalProof4FHE/LWE/GSWOneCircularSampleTestParameters.lean).
+A column multiplication and two additions per word
+suffice to run the mixing step within a polynomial
+circuit budget. At radius 2^floor(w/9) both changes
+of variables have negligible loss. The shifted
+comparison then uses ordinary LWE, and the genuine
+comparison uses the wider concentration bound.
+
+Theorem family gives reusable correctness and Full
+from the indicated ordinary binary LWE premise and
+SampleTest.Private, the weak condition for every
+polynomial reader of this joint input. Privacy of
+the single noisy response in the presence of all
+quadratic columns is still a separate premise.
 
 ### A fixed public shift of one extra noisy response
 

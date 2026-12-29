@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Full security through a weak test on one additional noisy response](GSWOneCircular.md#full-security-through-a-weak-test-on-one-additional-noisy-response)
+proves the equivalence for the compiled readers
+under the ordinary binary LWE baseline.
+
 [A fixed public shift of one extra noisy response](GSWOneCircular.md#a-fixed-public-shift-of-one-extra-noisy-response)
 gives a finite simulation of the shifted branch
 using two independent vectors of bounded coins.
