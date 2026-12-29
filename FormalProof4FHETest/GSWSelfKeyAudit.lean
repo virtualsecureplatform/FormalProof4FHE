@@ -3234,6 +3234,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSingleHintDecode
 import FormalProof4FHE.LWE.GSWOneCircularSingleHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFlipAverageMean
 import FormalProof4FHE.LWE.GSWOneCircularFlipAverageSampler
+import FormalProof4FHE.LWE.GSWOneCircularHiddenVertexSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHiddenVertexSmooth
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23444,6 +23446,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.harmonic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.lower
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.scaled_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.rotated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.fitted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.start
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.mix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.current
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.changed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.reindex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.fresh_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.worst
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenVertex.reverse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

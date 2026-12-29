@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One hidden vertex flip beside the single table](#one-hidden-vertex-flip-beside-the-single-table)
+reduces the full game to one hidden vertex
+flip for the specified mixtures of stored readers.
+
 [Exact sampling weights for a random vertex change](#exact-sampling-weights-for-a-random-vertex-change)
 constructs one distribution of vertex shifts
 that turns a mean comparison into a single flip.
@@ -21446,6 +21450,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One hidden vertex flip beside the single table
+
+[HiddenVertex.full_iff](../FormalProof4FHE/LWE/GSWOneCircularHiddenVertexSecurity.lean)
+uses the same binary LWE hypothesis as SingleHint.
+Keep all the noisy equations. Compare the genuine
+binary hint to the same hint with **all bits incident
+to one uniformly random vertex toggled**. The vertex
+is hidden. The comparison keeps every triangle parity
+fixed.
+
+[Theorem identity](../FormalProof4FHE/LWE/GSWOneCircularHiddenVertexSmooth.lean)
+first draws a vertex vector x by FlipAverage.sampler.
+In either branch the reader toggles all hint bits across
+the cut of x before applying its usual decoder. This is
+a mixture of readers with the same circuit bound at
+each fixed hint. The gap with a fully resampled vertex
+vector is exactly the single-flip gap of this mixture
+multiplied by d times the d-th harmonic number over two.
+Theorem baseline bounds the fully resampled game by
+ordinary LWE even though all cycle checks survive.
+
+Theorem compiled gives both directions for each original
+stored reader, including the same-key public rows.
+Theorem private_iff also identifies the stronger comparison
+for arbitrary joint readers with SignedError.Private.
+Neither comparison for unrestricted polynomial degrees
+has been established.
 
 ### Exact sampling weights for a random vertex change
 

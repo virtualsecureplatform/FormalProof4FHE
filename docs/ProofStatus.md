@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One hidden vertex flip beside the single table](GSWOneCircular.md#one-hidden-vertex-flip-beside-the-single-table)
+reduces the full game to one uniform hidden
+vertex flip for specific mixtures of readers.
+
 [Exact sampling weights for a random vertex change](GSWOneCircular.md#exact-sampling-weights-for-a-random-vertex-change)
 constructs an exact finite sampler for the
 random vertex comparison with harmonic loss.
