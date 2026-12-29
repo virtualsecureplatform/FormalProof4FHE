@@ -3002,6 +3002,10 @@ import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintComparison
 import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintDistribution
 import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintVectors
+import FormalProof4FHE.LWE.GSWOneCircularCoveredHintComparison
+import FormalProof4FHE.LWE.GSWOneCircularCoveredHintMasks
+import FormalProof4FHE.LWE.GSWOneCircularCoveredHintPairs
+import FormalProof4FHE.LWE.GSWOneCircularCoveredHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21043,6 +21047,42 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.conceal_add
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.stable
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.direct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.mirror
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.modeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.exterior
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.owner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.frozen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.align
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.empty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.partial_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.membership
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.untouched
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.full_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.uniform_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.per_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.exterior_security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.circular_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoveredHint.block_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Restoring the changes outside a hidden block](#restoring-the-changes-outside-a-hidden-block)
+restores every change touching the exterior and reduces
+the remaining comparison to entries inside one block.
+
 [A full polynomial guarantee with one fixed coordinate](#a-full-polynomial-guarantee-with-one-fixed-coordinate)
 proves the alternating comparison for arbitrary polynomial
 tests of both inputs using a leading one in the shorter secret.
@@ -21049,6 +21053,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Restoring the changes outside a hidden block
+
+[CoveredHint.exterior_security](../FormalProof4FHE/LWE/GSWOneCircularCoveredHintSecurity.lean)
+uses x = (1,s) with s uniform in the native dimension
+at j = atRoot k. Let U be any set of at least h = 2(j+1)²
+coordinates of s. The choice can depend on s if it stays
+fixed when changing any bits inside U. Keep the H Eᵢₗ
+change on **every** pair except those with both endpoints
+in U. Under `Hard twoWidths`, the ordinary versus uniform
+comparison has negligible mean absolute gap for all
+polynomial tests. For each fixed exterior a polynomial
+list can supply the tests for the keys in that cell.
+
+[The transport lemma](../FormalProof4FHE/LWE/GSWOneCircularCoveredHintMasks.lean)
+uses an exact symmetry of T − Tᵀ. Two translations
+with the same dot product against x give the same law.
+Thus H xₗ in row i can be exchanged for H xᵢ in row l.
+[Orient each pair](../FormalProof4FHE/LWE/GSWOneCircularCoveredHintPairs.lean)
+so that the bit being read is fixed on the cell.
+[The comparison](../FormalProof4FHE/LWE/GSWOneCircularCoveredHintComparison.lean)
+then uses ordinary binary LWE with the exterior fixed.
+
+For the first h coordinates, `number` counts exactly
+h choose 2 internal positions. In `block_iff` both calls
+have the **same real ordinary samples** and the same
+auxiliary vectors except for at most one entry per
+internal pair. One call restores every internal change.
+The mean over s of the absolute conditional score
+difference for the compiled observers is negligible
+if and only if the original fresh `Circular` holds,
+under the same assumption. The bound on this last
+difference remains open.
 
 ### A full polynomial guarantee with one fixed coordinate
 
