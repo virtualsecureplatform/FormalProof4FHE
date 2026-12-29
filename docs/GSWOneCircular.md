@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Public reflections of the genuine stored key](#public-reflections-of-the-genuine-stored-key)
+realizes the changed-endpoint experiment by public
+operations on a genuine stored key.
+
 [One changed endpoint per stored quadratic column](#one-changed-endpoint-per-stored-quadratic-column)
 proves security with a hidden small set of vertices
 complemented at selected product occurrences.
@@ -21474,6 +21478,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Public reflections of the genuine stored key
+
+[StoredReflection.full_iff](../FormalProof4FHE/LWE/GSWOneCircularStoredReflectionSecurity.lean)
+uses the same hypothesis and sphere as StoredStar.
+Fix one endpoint i for each distinct product column,
+with j its other endpoint and b the signed column
+weight. Draw a set A from the sphere. When i belongs
+to A, transform that mask and response by
+
+    (u,y) ↦ (−u − b eⱼ, −y).
+
+[StoredReflection.response](../FormalProof4FHE/LWE/GSWOneCircularStoredReflectionAction.lean)
+computes the new signal b (1−sᵢ) sⱼ. Theorems
+publicRow, linear and diagonal preserve the other
+columns exactly. The map uses the stored input and
+public parameters only. It preserves uniform inputs,
+has polynomial gate cost, and composes by symmetric
+difference of the chosen sets.
+
+For the exact interval law, reversing the ticket
+shows symmetry under negation. For the finite
+sampler, two comparisons with the exact law cost
+at most NativeFlip.retryCost k, which is negligible.
+Theorem sphere bounds the mean over A of the
+absolute gap between the reflected genuine key and
+uniform for every polynomial gate budget.
+
+Under OuterLWE.Secure FreeSet.index FreeSet.aux,
+theorem comparison equates security for each reader
+with negligible change in its mean acceptance under
+this random public operation. Both sides of this
+last comparison start with the genuine fresh key,
+including its public rows. Invariance of the mean
+for arbitrary polynomial readers remains open.
 
 ### One changed endpoint per stored quadratic column
 

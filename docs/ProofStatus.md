@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Public reflections of the genuine stored key](GSWOneCircular.md#public-reflections-of-the-genuine-stored-key)
+gives a public comparison on genuine stored keys
+and verifies the finite retry cost.
+
 [One changed endpoint per stored quadratic column](GSWOneCircular.md#one-changed-endpoint-per-stored-quadratic-column)
 uses a smaller sphere and keeps all public,
 direct and diagonal terms genuine.

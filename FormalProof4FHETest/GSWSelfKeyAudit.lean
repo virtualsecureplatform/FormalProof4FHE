@@ -3249,6 +3249,8 @@ import FormalProof4FHE.LWE.GSWOneCircularReflectionSpectrumSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReflectionSpectrumWalsh
 import FormalProof4FHE.LWE.GSWOneCircularStoredStarProduct
 import FormalProof4FHE.LWE.GSWOneCircularStoredStarSecurity
+import FormalProof4FHE.LWE.GSWOneCircularStoredReflectionAction
+import FormalProof4FHE.LWE.GSWOneCircularStoredReflectionSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23611,6 +23613,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.comparison
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredStar.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.reverse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.exact_signs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.add_signs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.masks
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.symmetric
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.saved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.response
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.keep
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.publicRow
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.built
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.genuine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.sphere
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredReflection.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
