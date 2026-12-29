@@ -1,0 +1,215 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace PublicRun
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+open Weights (fixed)
+variable {code alt : Checked.Code α} {audit mode : Bool} {pc₀ : Option Nat}
+open RustMachine.Native.Release (Atomic sequence)
+open LocalReplay (Node Hop found)
+open HayateRustBlockDepth (score)
+open Ullbc (Program Context)
+variable {β : Type} {h h' u u' : β} {s' t' : Locals α} {s₀ : Locals α}
+    {next : BodyCall α} {raw : HayateRustUllbc.BasicBlock} {prog : Program α}
+    {replies : List (V α)} {pc' : Nat}
+open HayateRustJobIndex (Workers)
+open HayateRustUllbcConditions (source_mem find_control)
+open Ullbc (lookup)
+open Stateful (commands)
+open HayateRustUllbcHeap (Heap Datum)
+open HeapRun (Platform computer)
+open HayateRustUllbcPacking (Layout pack child)
+open HayateRustUllbcEntry (runPublic)
+open HayateRustUllbcDispatch (Answer Check unitResult verify)
+open HayateRustUllbcMethod (cost)
+open HayateRustPrepared (prepared demo)
+open HayateRustUllbcPublic (Input.valid)
+open HayateRustUllbcExecute (invoke)
+variable {api : Platform α} {fmt : Layout (Item α)}
+    {surface : Surface} {stmt : Public surface} {obj : Typed.Object surface}
+    {nextCheck : Check} {wrapper : Bool} {gas : Nat} {resultValue : Datum}
+open HayateRustUllbcConditions (source_mem find_control)
+open HayateRustUllbc (BasicBlock)
+open HayateRustUllbcReborrow (block)
+open Fallible (Packet site)
+variable {before after : Heap} {ctx : Context α} {ans : Fallible.Packet α}
+/-- The final eight entries are the example wrappers and the public
+    methods. Restrict the inner platform to the verifier library. -/
+abbrev boundary := callReadyDirect.id
+
+def library (api : Platform α) : Platform α :=
+  { api with layout := fun i a => if i < boundary then api.layout i a else none }
+
+/-- The reply of the gate check on a passing path. The proof below
+    derives the actual check from the raw entry evaluation. -/
+def arguments (a : C α) (j : Nat) : C α :=
+  if j = 2 then {a with out := .flag true} else a
+
+def supply (a : C α) (j : Nat) : Fallible.Packet α := Ullbc.decode a .args (arguments a j)
+
+def localCode (a : C α) (j : Nat) := (Ullbc.constant (supply a j)).source.lower
+
+def blank : Heap := fun _ => .vacant
+
+/-- A fixed implementation used to embed the public call and its
+    verifier into the same security experiment. It uses ordinary
+    memory execution inside the library. -/
+def driver (api : Platform α) : Fallible.Computer α Heap where
+  initial i a := if i < boundary then (computer api).initial i a else some blank
+  query h ctx := if ctx.method < boundary then (computer api).query h ctx
+    else some (supply ctx.args ctx.block)
+  update h i a node t := if i < boundary then (computer api).update h i a node t else some h
+  exit h i a node pc t := if i < boundary then (computer api).exit h i a node pc t else some h
+theorem internal (init : (computer (library api)).initial i a = some before) :
+    i < boundary ∧ (driver api).initial i a = some before := by
+  simp only [computer,library] at init
+  by_cases inside : i < boundary
+  · simp only [inside,ite_true] at init
+    exact ⟨inside,by simp only [driver,inside,ite_true]; exact init⟩
+  · simp [inside] at init
+
+theorem moves (sub : Checked.Includes children next) (inside : i < boundary)
+    (ok : Fallible.runOps (computer (library api)) w id children i j a k ops s before
+      left t after vs right) :
+    Fallible.runOps (driver api) w id next i j a k ops s before left t after vs right := by
+  induction ops generalizing k s before left vs with
+  | nil => exact ok
+  | cons op ops ih =>
+    rw [Fallible.runOps] at ok ⊢
+    obtain ⟨answer,m,b,q,xs,ys,read,act,step,tail,rfl⟩ := ok
+    refine ⟨answer,m,b,q,xs,ys,?_,sub.action act,?_,ih tail,rfl⟩
+    · simp only [driver,site,inside,ite_true]
+      exact read
+    · simp only [driver,inside,ite_true]
+      exact step
+theorem lift_exit (sub : Checked.Includes children next) (top : i < count)
+    (hit : lookup i raw.number = some raw)
+    (ok : Ullbc.leave w id machine children i a raw pc₀ s left t vs right) :
+    Ullbc.leave w id machine next i a raw pc₀ s left t vs right := by
+  obtain ⟨_,_,align⟩ := find_control hit
+  rw [Ullbc.leave_iff top (source_mem hit) align] at ok ⊢
+  exact ⟨ok.1,sub.leave ok.2⟩
+
+theorem blocks (sub : Checked.Includes children next) (top : i < count) (inside : i < boundary)
+    (le : fuel ≤ gas)
+    (ok : Fallible.Blocks (computer (library api)) w id children i a fuel pc₀ s before
+      left t after vs right) :
+    Fallible.Blocks (driver api) w id next i a gas pc₀ s before left t after vs right := by
+  induction ok generalizing gas with
+  | stop => exact .stop _ _ _ _
+  | next hit run ask exit effect _ tail =>
+    cases gas with
+    | zero => contradiction
+    | succ gas =>
+      refine .next hit (moves sub inside run) ?_ (lift_exit sub top hit exit) ?_
+        (tail (Nat.le_of_succ_le_succ le))
+      · simp only [driver,site,inside,ite_true]
+        exact ask
+      · simp only [driver,inside,ite_true]
+        exact effect
+end PublicRun
+end Native
+
+#print axioms Native.PublicRun.internal
+#print axioms Native.PublicRun.moves
+#print axioms Native.PublicRun.lift_exit
+#print axioms Native.PublicRun.blocks
+end
+end RustMachine
