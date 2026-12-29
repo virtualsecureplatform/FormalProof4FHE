@@ -2976,6 +2976,8 @@ import FormalProof4FHE.LWE.GSWOneCircularVisibleBoundsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLowMasksComparison
 import FormalProof4FHE.LWE.GSWOneCircularHighMasksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskBoundsComparison
+import FormalProof4FHE.LWE.GSWOneCircularPricedMasksCompression
+import FormalProof4FHE.LWE.GSWOneCircularPricedMasksSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20774,6 +20776,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBounds.direct
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBounds.internal
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskBounds.statistical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.convex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.compress
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PricedMasks.combined_family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

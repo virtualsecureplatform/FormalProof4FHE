@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A variable allowance for each exterior input](#a-variable-allowance-for-each-exterior-input)
+charges a polynomial test on the uniform law
+for disagreements on internal columns.
+
 [Mean width on uniform data](#mean-width-on-uniform-data)
 permits upper and lower tests that need only
 agree on average over independent uniform data.
@@ -21001,6 +21005,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A variable allowance for each exterior input
+
+[PricedMasks.security](../FormalProof4FHE/LWE/GSWOneCircularPricedMasksSecurity.lean)
+uses ordinary binary LWE. For each fixed exterior y
+complete the high internal columns with an independent
+mask and response batch. The
+[upper and lower tests](#mean-width-on-uniform-data)
+may depend on y. They respect the group limits on
+the selected high mask bits. Their mean difference
+over the completion may be as large as e plus the
+acceptance probability of a polynomial observer G on y.
+
+Assume e and the mean acceptance of G on a uniformly
+sampled stored key are negligible. This suffices for
+negligible original advantage. No running time bound
+on the upper and lower tests is used.
+
+[Compression](../FormalProof4FHE/LWE/GSWOneCircularPricedMasksCompression.lean)
+averages the variable cost inside the same experiment
+as the two conditional scores. A third application of
+the ordinary comparison transports the cost back to
+an affine phase. Binary LWE then gives the required
+uniform mean. This avoids assuming that the original
+secret-dependent exterior is uniformly distributed.
 
 ### Mean width on uniform data
 

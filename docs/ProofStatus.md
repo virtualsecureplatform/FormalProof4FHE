@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A variable allowance for each exterior input](GSWOneCircular.md#a-variable-allowance-for-each-exterior-input)
+moves a variable upper bound through the binary
+compression together with the observer.
+
 [Mean width on uniform data](GSWOneCircular.md#mean-width-on-uniform-data)
 permits a uniform mean error between two tests
 with bounded group discussions.
