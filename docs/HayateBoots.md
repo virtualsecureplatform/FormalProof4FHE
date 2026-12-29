@@ -412,6 +412,10 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Direct.recover_all` and `.returns_iff` | Every machine has an implementation with position-specific inputs, and every return in this interface has an ordinary execution. |
 | `Native.Direct.project` and `.determined` | Projection preserves the replay point and usage, and the setup, replay point and usage agree on all successes. |
 | `Native.Direct.union_eq` | All machines with the same required local operands share the fixed implementation's measured failure event. |
+| `Native.Direct.ordinary_linkage` and `.Code.Returns.linkage` | Each external call in the completed frames has a unique declaration, except for the synthetic MIR markers. |
+| `Native.Direct.imports` | Only four comparisons and the indexed table iterator remain among calls without an extracted body. |
+| `Native.Direct.base_test` and `.extension_test` | The extracted scalar and extension comparisons terminate and compare decoded field elements for every raw representation. |
+| `Native.Direct.library_iff` | For those five library operations the local value rule and primitive semantics agree for arbitrary receiver and memory. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -490,6 +494,33 @@ these values locally. The proof covers every original machine.
 To share one exceptional event, the machines must agree on this
 adapted calculation. `Native.Erased.record_operands` proves that a
 calculation written for snapshots is independent of the initial tags.
+
+The release extraction also checks 546 monitored external calls.
+Their 127 projected symbols select 203 monomorphized declarations,
+including 62 implementations of `append_message`. The source checker
+compares the ULLBC operand and destination types to the selected
+declaration, retaining mutability, type identities and constants while
+ignoring lifetime names. `HayateRustSource.External` records the
+signatures, block numbers and source digests for the 193 declarations
+with available bodies. The digests help detect changes during review.
+They do not establish correctness of those bodies.
+
+`HayateRustExternalSites` checks the block, operand form, argument
+count and return test for each monitored external call. Return markers
+and three kinds of synthetic MIR comparisons have no external target.
+For the ten declarations without bodies, `Native.Direct.boundaries`
+excludes the alternative digest, the disabled BEEP slice-length call
+and three inactive Rayon instances. `HayateRustLibraryCalls` identifies
+the remaining signatures by their concrete operand types.
+
+The four comparisons concern 512-bit digests, suite strings, Goldilocks
+words and degree-six extension elements. The fifth operation is the
+indexed Rayon iterator. In this model, the only extra arithmetic
+condition inside the five primitive rules is the extension comparison.
+Its Boolean result is inequality of the decoded elements. The separate
+instruction, operand and scheduling checks still apply. This
+classification concerns monitored calls in the projection. It leaves
+the other external operation contracts in place.
 
 The configured lifted and plain WHIR roles have four and three
 rounds respectively. `HayateRustWorkerSites` checks the locations
@@ -626,11 +657,13 @@ The checks also use the locked Cargo sources, the Rust nightly for
 expansion, the project's Lean container and Lake dependencies.
 
 ```bash
+python3 scripts/test-hayate-foreign.py
 python3 scripts/check-hayate-source.py
 python3 scripts/check-hayate-kernels.py
 ```
 
-The default commands compare generated data with the checked-in
+The first command tests the signature checker on small inputs.
+The two source checks compare generated data with the checked-in
 sources, build the required Lean targets and report the checked
 theorems and their axiom dependencies. The kernel script prepares
 a separate runtime and prints the path to its proof and logs.
