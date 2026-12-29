@@ -3029,6 +3029,9 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundOrdinarySecurity
 import FormalProof4FHE.LWE.GSWOneCircularRoundCarryHalves
 import FormalProof4FHE.LWE.GSWOneCircularRoundCarryRepresentation
 import FormalProof4FHE.LWE.GSWOneCircularRoundCarrySecurity
+import FormalProof4FHE.LWE.GSWOneCircularCarryActionGates
+import FormalProof4FHE.LWE.GSWOneCircularCarryActionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCarryActionTransformation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -21300,6 +21303,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.close
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.circular_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundCarry.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.incoming
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.products
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.includes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.size_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.secure_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.goal_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.after
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.table_bijective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.permutation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CarryAction.real
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Mixing the upper columns after reading the lower table](GSWOneCircular.md#mixing-the-upper-columns-after-reading-the-lower-table)
+proves conditional security for invertible combinations
+of the hidden carries and affine corrections.
+
 [A unit change in the carry between the two halves](GSWOneCircular.md#a-unit-change-in-the-carry-between-the-two-halves)
 gives an exact split into a common lower table and
 an upper table with a one-unit change in its carry.

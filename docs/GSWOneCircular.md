@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mixing the upper columns after reading the lower table](#mixing-the-upper-columns-after-reading-the-lower-table)
+allows matrix and affine corrections chosen from
+all lower masks and responses.
+
 [A unit change in the carry between the two halves](#a-unit-change-in-the-carry-between-the-two-halves)
 separates a common lower table from an upper response
 that changes by a single unit on each marked pair.
@@ -21081,6 +21085,38 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mixing the upper columns after reading the lower table
+
+[CarryAction.estimate](../FormalProof4FHE/LWE/GSWOneCircularCarryActionSecurity.lean)
+uses the same binary LWE assumption and dimensions as the
+split game. Keep the entire first table. Let c denote
+the row of carries. All computations below use the upper
+modulus V. From the first table alone select an invertible
+matrix R over the columns and a table U = (G,b), using
+polynomial circuits. Replace the upper response by
+
+    sᵀD + c R + b − sᵀG.
+
+Here D is again an independent uniform matrix. For every
+polynomial test of the two tables, the expected absolute
+difference from its uniform score is negligible, taking
+the absolute value at each fixed secret. A polynomial
+list of rules and tests can be indexed by an arbitrary
+function of the secret.
+
+[The transformation](../FormalProof4FHE/LWE/GSWOneCircularCarryActionTransformation.lean)
+uses the ordinary split game. Multiply the upper masks
+and responses by R and add U. This is a permutation
+on uniform inputs. At each fixed first table the change
+of variables in D is also a permutation. [The circuit](../FormalProof4FHE/LWE/GSWOneCircularCarryActionGates.lean)
+can use data-dependent coefficients of arbitrary magnitude.
+It never needs the inverse matrix.
+
+For the converted observer, `sufficient` asks to match
+the mean score using such a rule. The actual vector of
+upper corrections is c minus the pair products. A rule
+with the needed score agreement has yet to be proved.
 
 ### A unit change in the carry between the two halves
 
