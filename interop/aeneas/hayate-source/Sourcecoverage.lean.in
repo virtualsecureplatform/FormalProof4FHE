@@ -145,10 +145,10 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
   if i = packedRounds.id then some {compute := packedRoundsCode, supply := supplyRounds} else
   if i = zeroRounds.id then some {compute := zeroRoundsCode} else
   if i = zero.id then some {compute := zeroCode} else
+  if i = checks.id then some {compute := checksCode, supply := supplyChecks} else
   none
 
-def outstanding : List Routine :=
-  [.checks]
+def outstanding : List Routine := []
 
 def verifierSource (machine : Machine α) (svc : Services α) :=
   Procedures.build (procedureTable svc) machine
@@ -158,9 +158,9 @@ theorem procedure_table : Procedures.Disjoint (procedureTable svc) := by
   rcases which with (((rfl|rfl|rfl)|rfl|rfl)|rfl)|(rfl|rfl)|rfl <;> rfl
 
 theorem source_coverage (machine : Machine α) (svc : Services α) :
-    (verifierSource machine svc).Covers outstanding := by
+    (verifierSource machine svc).Covers [] := by
   refine ⟨Procedures.loops procedure_table,?_⟩
-  intro t missing
+  intro t _
   unfold verifierSource
   cases t with
   | weights => exact Procedures.weights rfl
@@ -181,12 +181,39 @@ theorem source_coverage (machine : Machine α) (svc : Services α) :
   | top => exact Procedures.products rfl rfl rfl
   | levels => exact Procedures.levels rfl rfl rfl
   | zero => exact Procedures.zero rfl rfl rfl rfl rfl rfl rfl rfl rfl
-  | _ => exfalso; apply missing; decide
+  | checks => exact Procedures.checks rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 theorem Source.Accepts.outstanding_iff
     (h : (verifierSource machine svc).Accepts v₀ keys select w key ready finalState) :
     Valid w ready key finalState ↔ Outstanding outstanding w ready key finalState :=
   h.valid_iff (source_coverage machine svc)
+/-- Every accepted return of the installed procedures satisfies the local
+    frame and transcript obligations. No trace certificate is supplied. -/
+theorem Source.Accepts.valid
+    (h : (verifierSource machine svc).Accepts v₀ keys select w key ready finalState) :
+    Valid w ready key finalState :=
+  h.outstanding_iff.mpr (fun _ _ _ member => nomatch member)
+
+theorem Source.Accepts.verify
+    (h : (verifierSource machine svc).Accepts v₀ keys select w key ready finalState) :
+    Runtime.verify (verifierSource machine svc).lower.host v₀ keys select w key =
+      some (ready,result w ready key finalState) :=
+  h.verify_of_complete (source_coverage machine svc)
+
+theorem Source.Accepts.live
+    (h : (verifierSource machine svc).Accepts v₀ keys select w key ready finalState) :
+    let s := select (fields ready.setup) key
+    let program := Runtime.program (verifierSource machine svc).lower.host v₀ select
+    ProjectedRun.LiveReturn α s.wrapper (compile program) v₀ keys w (Runtime.begin key)
+      s.surface s.statement s.proof ready (result w ready key finalState) :=
+  Runtime.verified h.verify
+
+theorem Source.Accepts.reconstructed
+    (h : (verifierSource machine svc).Accepts v₀ keys select w key ready finalState) :
+    let program := Runtime.program (verifierSource machine svc).lower.host v₀ select
+    ∃! n, Running.evaluateTo α (compile program) v₀ keys w (Runtime.begin key) n =
+      some (ready,result w ready key finalState) :=
+  (Runtime.executed h.verify).2.1
 
 open transforms (stored)
 open Rates (InputBundle asBundle)
@@ -210,11 +237,34 @@ variable {B : Type} {m l : Nat} (impl : Machine α) (service : Services α) (bun
     [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
     (width : 1830 ≤ m) (queries : q ≤ 2^64)
 
+/-- False acceptance at a finite return within the measured resource envelope. -/
+def SourceFailure (calls : Nat) : Event m B := fun world input =>
+  ∃ (r : Ready) (s : Store α),
+    (verifierSource impl service).Accepts bundle keys₀ choose world (initial input) r s ∧
+    measured m calls r (result world r (initial input) s) = true ∧
+    let p := choose (fields r.setup) (initial input)
+    ¬ Typed.Correct (stored (KeyData.tables keys₀)) p.surface p.statement p.proof
+
 include width queries
 
-/-- The same exceptional event applies to every finite source return.
-    A failure of correspondence outside that event is localized to a
-    named outstanding routine of a specific frame. -/
+theorem source_concrete (calls : Nat) (cap : calls ≤ 2^40) :
+    Bounded adversary q (HayateRustPrices.error q calls)
+      (SourceFailure impl service bundle keys₀ choose initial calls) := by
+  apply (Runtime.concrete (verifierSource impl service).lower.host
+    bundle keys₀ choose initial adversary q width queries calls cap).mono
+  rintro world input ⟨r,s,ok,paid,bad⟩
+  exact ⟨r,_,ok.verify,paid,bad⟩
+
+theorem source_pq128 :
+    Bounded adversary q (1/2^128)
+      (SourceFailure impl service bundle keys₀ choose initial (2^40)) := by
+  apply (source_concrete impl service bundle keys₀ choose initial adversary q width queries
+    (2^40) le_rfl).relax
+  exact (HayateRustPrices.limit queries le_rfl).trans (by norm_num)
+
+/-- The same exceptional event covers every finite return of the installed
+    source verifier. The remaining alternatives are the two explicit
+    limits on oracle calls and input lengths. -/
 theorem arbitrary_source_return :
     ∃ bad : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => bad w input)) ∧
       Integrable (HayateFiniteRead.cost adversary q bad) law ∧
@@ -223,29 +273,30 @@ theorem arbitrary_source_return :
       ∀ {r : Ready} {s : Store α},
         (verifierSource impl service).Accepts bundle keys₀ choose world (initial input) r s →
         let obj := choose (fields r.setup) (initial input)
-        let start := origin world r (initial input)
         let last := result world r (initial input) s
-        (∃ ret ∈ s.returns, ∃ task ∈ outstanding, ¬ ret.needs world (identifier r) start task) ∨
-        (InRange obj.surface obj.statement ∧ KeyData.Sized keys₀ ∧
+        InRange obj.surface obj.statement ∧ KeyData.Sized keys₀ ∧
           Typed.Header obj.surface obj.statement obj.proof (identifier r) ∧
           (Typed.Correct (stored (KeyData.tables keys₀)) obj.surface obj.statement obj.proof ∨
             2^40 < r.setup.history.length + last.inputs.length ∨
-            ∃ a ∈ last.inputs, m < a.length)) := by
+            ∃ a ∈ last.inputs, m < a.length) := by
   obtain ⟨bad,fin,integ,small,good⟩ := Runtime.arbitrary_execution
     (verifierSource impl service).lower.host bundle keys₀
     choose initial adversary q width queries
   refine ⟨bad,fin,integ,small,?_⟩
   intro world input outside r s ok
-  by_cases localOk : Outstanding outstanding world r (initial input) s
-  · exact .inr (good world input outside (ok.native.verify (ok.outstanding_iff.mpr localOk)))
-  rw [Outstanding] at localOk
-  push Not at localOk
-  exact .inl localOk
+  exact good world input outside ok.verify
 end Native
 
 #print axioms Native.procedure_table
 #print axioms Native.source_coverage
 #print axioms Native.Source.Accepts.outstanding_iff
 #print axioms Native.arbitrary_source_return
+
+#print axioms Native.Source.Accepts.valid
+#print axioms Native.Source.Accepts.verify
+#print axioms Native.Source.Accepts.live
+#print axioms Native.Source.Accepts.reconstructed
+#print axioms Native.source_concrete
+#print axioms Native.source_pq128
 end
 end RustMachine
