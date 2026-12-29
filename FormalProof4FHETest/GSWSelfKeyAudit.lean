@@ -3239,6 +3239,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHiddenVertexSmooth
 import FormalProof4FHE.LWE.GSWOneCircularBlockLWEConditional
 import FormalProof4FHE.LWE.GSWOneCircularBlockLWELarger
 import FormalProof4FHE.LWE.GSWOneCircularBlockLWEPad
+import FormalProof4FHE.LWE.GSWOneCircularUnaryHintComparison
+import FormalProof4FHE.LWE.GSWOneCircularUnaryHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23491,6 +23493,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockLWE.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockLWE.labeled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockLWE.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.reindex
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.at_hint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.count_outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.constant_outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.local_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.omitted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.UnaryHint.private_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

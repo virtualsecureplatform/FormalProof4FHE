@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Genuine single-table hints outside a small set of pairs](GSWOneCircular.md#genuine-single-table-hints-outside-a-small-set-of-pairs)
+proves security with a second endpoint omitted
+only inside a block of 2w free vertices.
+
 [Ordinary LWE on any chosen block of auxiliary bits](GSWOneCircular.md#ordinary-lwe-on-any-chosen-block-of-auxiliary-bits)
 allows arbitrary fixed exterior bits and
 charges binary LWE only at the free dimension.

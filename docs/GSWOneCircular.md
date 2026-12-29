@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Genuine single-table hints outside a small set of pairs](#genuine-single-table-hints-outside-a-small-set-of-pairs)
+proves the comparison with modified entries
+on at most one in R² of the pairs.
+
 [Ordinary LWE on any chosen block of auxiliary bits](#ordinary-lwe-on-any-chosen-block-of-auxiliary-bits)
 proves conditional security under the binary
 LWE hypothesis at the number of free coordinates.
@@ -21454,6 +21458,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Genuine single-table hints outside a small set of pairs
+
+[UnaryHint.covered](../FormalProof4FHE/LWE/GSWOneCircularUnaryHintSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FixedBlock.left, the
+binary LWE assumption at dimension 2w. Keep **all** the
+equations of SingleHint, using d = 2Rw vertices and one
+independent t bit per edge. Fix a block of 2w vertices.
+Give the complete string with entries
+
+    tᵢⱼ XOR sᵢ XOR sⱼ     outside the internal pairs,
+    tᵢⱼ XOR sᵢ            when both endpoints are inside, i < j.
+
+The comparison with an independent uniform table and
+uniform string has negligible gap for all readers with
+a polynomial circuit bound at fixed hint. Theorem count
+bounds the fraction of affected positions by 1/R² on
+every draw for all sufficiently large parameters.
+
+[Theorem finite](../FormalProof4FHE/LWE/GSWOneCircularUnaryHintComparison.lean)
+fixes the public string and the exterior bits arbitrarily.
+It bounds the mean absolute gap at the free secret.
+Each position can use the XOR of tᵢⱼ and any function
+of a single unknown bit once the exterior is fixed.
+For a fixed hint this makes the response offset affine.
+One matrix translation suffices for the entire string.
+
+Theorem full_iff says the remaining gap for the original
+stored readers is exactly the security question under
+this LWE hypothesis. Keep the equations identical and
+restore the omitted second endpoint on the internal pairs.
+The fresh GSW sampler and public rows are unchanged
+throughout. The restoration step remains open.
 
 ### Ordinary LWE on any chosen block of auxiliary bits
 
