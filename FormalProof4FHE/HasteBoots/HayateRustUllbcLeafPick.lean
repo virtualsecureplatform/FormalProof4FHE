@@ -90,7 +90,8 @@ structure Picking (base : Heap) (l : Layout) (k : Nat) (ds : List Output)
 theorem picking (c : Cursor base l k ds mem)
     (tmp : mem (.localSlot 22) = .vector row)
     (ran : block h cleanup method (raw 33) mem s = some r) :
-    r.pc = some 36 ∧ Picking base l k ds row r.heap ∧ r.heap (.localSlot 48) = .bits k := by
+    r.pc = some 36 ∧ Picking base l k ds row r.heap ∧ r.heap (.localSlot 48) = .bits k ∧
+      r.heap (.localSlot 49) = .bits l.ids.length := by
   let m := ((raw 33).body.foldlM step (saved mem l k ds)).getD mem
   have body : (raw 33).body.foldlM step mem = some m := by
     conv => lhs; rw [← c.saved_eq]
@@ -108,7 +109,7 @@ theorem picking (c : Cursor base l k ds mem)
   have heap : r.heap = replace m (.localSlot 50) .vacant :=
     (Prod.mk.inj (Option.some.inj took)).2.symm
   rw [heap]
-  refine ⟨go,⟨c.keep_inputs _ ?_ rfl rfl rfl rfl rfl rfl rfl rfl rfl,tmp,rfl,rfl,rfl⟩,rfl⟩
+  refine ⟨go,⟨c.keep_inputs _ ?_ rfl rfl rfl rfl rfl rfl rfl rfl rfl,tmp,rfl,rfl,rfl⟩,rfl,rfl⟩
   intro root
   refine Eq.trans ?_ (c.image root)
   cases root <;> rfl

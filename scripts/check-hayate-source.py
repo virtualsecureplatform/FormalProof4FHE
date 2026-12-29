@@ -484,7 +484,12 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafRow",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafHashArgs",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafHashed",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafPush"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafPush",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafRoute",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafFinish",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafIteration",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafScan",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcLeafExecution"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
