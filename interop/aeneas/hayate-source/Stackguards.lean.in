@@ -272,6 +272,24 @@ theorem Inside.verified
   rw [ok,meaning.path value] at stored
   have tag : val.tag = 1 := Datum.bits.inj stored
   exact ⟨by rw [off]; intro h; contradiction,by simp [voted,outcome,tag,Poll.accept]⟩
+
+/-- The ordinary predicate poll and the raw continuation force the same
+    return value. The projected method cannot supply its own truth tag. -/
+theorem Inside.merkle
+    (step : Inside system w id fuel depth i multiPath.id x₀ heap ph oper after req inv
+      n₀ lastHeap changed answer)
+    (top : i < count)
+    (spot : Monitor system w id fuel depth i mark x₀ k heap ph (.invoke ref d .expectTrue worker)
+      post s left acc) (body : target i ref = .body multiPath.id)
+    (c : C α) (meaning : Interpretation α G) :
+    meaning.output multiPath.id c lastHeap (.flag true) ∧
+    changed = after ∧ x₀.step.state = x₀.state := by
+  have ok : answer.value = .bits 1 := (step.accepted top spot body).2
+  have stored := HayateRustUllbcStackReturn.result step.returned.frame
+  rw [ok] at stored
+  refine ⟨meaning.merkle.mpr ⟨true,stored,rfl⟩,
+    HayateRustUllbcPathResult.unchanged (.inl rfl) step.returned,?_⟩
+  exact HayateRustUllbcDigestReceiver.receiver (by decide +kernel) step.returned.frame
 /-- The only tag comparison required of a primitive poll is agreement
     of the two Boolean values. An ordinary Result has no Boolean vote. -/
 def Mirrors (how : Poll) (v : Datum) (n : Nat) : Prop :=
@@ -306,5 +324,7 @@ end Native
 #print axioms Native.StackRun.Inside.verified
 #print axioms Native.StackRun.poll_accept
 #print axioms Native.StackRun.unwrap_verdict
+
+#print axioms Native.StackRun.Inside.merkle
 end
 end RustMachine

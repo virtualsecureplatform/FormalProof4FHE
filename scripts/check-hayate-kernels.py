@@ -412,7 +412,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcVectors",
             "HayateRustUllbcSlicePatch",
             "HayateRustUllbcSliceSync",
-            "HayateRustUllbcVectorWrites")]
+            "HayateRustUllbcVectorWrites",
+            "HayateRustUllbcPathResult")]
 
 
 def run(command, log, cwd=ROOT):
@@ -3389,6 +3390,9 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.Inside.merkle",
+    "RustMachine.Native.StackRun.Interpretation.merkle",
+    "RustMachine.Native.StackRun.Interpretation.path",
     "RustMachine.Native.StackRun.vector_reply",
     "RustMachine.Native.StackRun.dispatch_rules", "RustMachine.Native.StackRun.Laws.for_call",
     "RustMachine.Native.StackRun.dispatch_private",

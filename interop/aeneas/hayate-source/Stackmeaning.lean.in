@@ -209,7 +209,6 @@ structure Interpretation (α G : Type) where
   arguments : Nat → C α → Heap → List Datum → Prop
   view : G → Option Session
   result : Nat → C α → Heap → V α → Prop
-  path : ∀ ⦃c mem v⦄, result multiPath.id c mem v → mem (.localSlot 0) = .bits v.tag
 
 def Interpretation.state (model : Interpretation α G) (s : G) (left : Session) :=
   model.view s = some left
@@ -256,7 +255,18 @@ def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
     (post : Heap) (v : V α) : Prop :=
   if HayateRustUllbcUnitFrames.IsUnit j then
     post (.localSlot 0) = HayateRustUllbcParallel.accepted.value ∧ v = .fields []
+  else if j = multiPath.id then HayateRustUllbcPathResult.Output post v
   else model.result j c post v
+
+theorem Interpretation.merkle (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α} :
+    model.output multiPath.id c mem v ↔ HayateRustUllbcPathResult.Output mem v := by
+  rw [Interpretation.output,ite_eq_right (by
+    unfold HayateRustUllbcUnitFrames.IsUnit
+    decide +kernel),ite_eq_left rfl]
+
+theorem Interpretation.path (model : Interpretation α G) {c : C α} {mem : Heap} {v : V α}
+    (out : model.output multiPath.id c mem v) : mem (.localSlot 0) = .bits v.tag :=
+  HayateRustUllbcPathResult.vote (model.merkle.mp out)
 
 structure Inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop where
@@ -327,5 +337,8 @@ end Native
 #print axioms Native.StackRun.initial
 #print axioms Native.StackRun.Inside.child
 #print axioms Native.StackRun.Inside.apply
+
+#print axioms Native.StackRun.Interpretation.merkle
+#print axioms Native.StackRun.Interpretation.path
 end
 end RustMachine

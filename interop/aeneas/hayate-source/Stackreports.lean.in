@@ -272,7 +272,7 @@ theorem completed (top : i < count)
     the handler state, the trace and both computation budgets. -/
 def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
   ∀ ⦃i b j⦄ ⦃req : HayateRustUllbcCall.Request⦄ ⦃mem post c v ans⦄, implementation i b req.func = some j →
-    ¬ HayateRustUllbcUnitFrames.IsUnit j →
+    ¬ HayateRustUllbcUnitFrames.IsUnit j → j ≠ multiPath.id →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -297,7 +297,13 @@ theorem Inside.report (exports : Exports api meaning)
     rw [ite_eq_left unit₀]
     exact (HayateRustUllbcUnitFrames.exported unit₀ out.1).symm.trans step.returned.frame.returned
   rw [ite_eq_right unit₀]
-  exact exports step.selected unit₀ decoded.typed decoded.result step.returned.frame.returned _
+  by_cases path : j = multiPath.id
+  · subst j
+    rw [ite_eq_left rfl]
+    exact (HayateRustUllbcPathResult.replay _ (meaning.merkle.mp decoded.result)).trans
+      step.returned.frame.returned
+  rw [ite_eq_right path]
+  exact exports step.selected unit₀ path decoded.typed decoded.result step.returned.frame.returned _
 end StackRun
 end Native
 

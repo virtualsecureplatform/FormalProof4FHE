@@ -278,6 +278,7 @@ def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service 
     match HayateRustUllbcTargets.implementation i j req.func with
     | some k =>
       if HayateRustUllbcUnitFrames.IsUnit k then some HayateRustUllbcParallel.accepted
+      else if k = multiPath.id then HayateRustUllbcPathResult.observe seen
       else api.library i j seen mem req
     | none => api.library i j seen mem req
 
