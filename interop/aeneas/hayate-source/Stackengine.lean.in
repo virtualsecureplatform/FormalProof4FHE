@@ -222,8 +222,11 @@ def System.hashes (system : System G) (w : World) : HayateRustUllbcDigestSites.D
 def System.support (system : System G) (w : World) (id : Block) : Handler G :=
   HayateRustUllbcDigestSites.separate (system.hashes w) (system.other w id)
 
+def System.std (system : System G) :=
+  HayateRustUllbcSliceServices.install system.auxiliary
+
 def System.helpers (system : System G) :=
-  HayateRustUllbcTableServices.helpers Tables.eval system.auxiliary
+  HayateRustUllbcTableServices.helpers Tables.eval system.std
 
 def System.localCalls (system : System G) :=
   HayateRustUllbcWorkerInputs.producing system.helpers
@@ -252,6 +255,15 @@ theorem vector_reply {decl target unwind : Nat} {op : HayateRustSource.VecOp}
     system.engine.handler w id fuel depth i raw.number state after req =
       (HayateRustUllbcVectors.eval after op req.values).map (fun r => (r,state)) :=
   HayateRustUllbcVectors.run top hit term sel moved
+
+theorem slice_reply {decl target unwind : Nat}
+    (top : i < HayateRustSource.count) (hit : raw ∈ (HayateRustSource.sourceBody i).blocks)
+    (term : raw.exit = .call inv target unwind)
+    (sel : HayateRustUllbcSliceServices.raw inv.func = some decl)
+    (moved : prepare heap inv = some (req,after)) :
+    system.engine.handler w id fuel depth i raw.number state after req =
+      (HayateRustUllbcSliceServices.empty req.values).map (fun r => (r,state)) :=
+  HayateRustUllbcSliceServices.run top hit term sel moved
 
 theorem table_reply {decl target unwind : Nat} {op : HayateRustUllbcTableServices.Op}
     (top : i < HayateRustSource.count) (hit : raw ∈ (HayateRustSource.sourceBody i).blocks)
@@ -329,5 +341,7 @@ end Native
 #print axioms Native.StackRun.shake_reset
 
 #print axioms Native.StackRun.table_reply
+
+#print axioms Native.StackRun.slice_reply
 end
 end RustMachine

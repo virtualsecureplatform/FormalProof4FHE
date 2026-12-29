@@ -264,7 +264,7 @@ theorem progress
 theorem same_receiver
     (valid : x₀.Valid (system.engine.handler w id fuel depth) system.cleanup method) :
     x₀.step.state = x₀.state :=
-  HayateRustUllbcGroupRoute.same (eval := Tables.eval) (p := system.auxiliary)
+  HayateRustUllbcGroupRoute.same (eval := Tables.eval) (p := system.std)
     (orders := system.orders) (read := system.readHash w) (env := system.other w id)
     (fuel := fuel) (depth := depth) valid.ran.source valid.ran.run
 

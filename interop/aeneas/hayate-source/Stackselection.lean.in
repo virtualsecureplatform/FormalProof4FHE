@@ -272,7 +272,7 @@ theorem recover
     rw [(unit out).1]
     rfl
   obtain ⟨ms,ds,fits,_,live⟩ := HayateRustUllbcGroupExecution.trace
-    (p := system.auxiliary) (orders := system.orders) (read := system.readHash w)
+    (p := system.std) (orders := system.orders) (read := system.readHash w)
     (env := system.other w id) (eval := Tables.eval) (fuel := fuel) (depth := depth)
     (gas := fuel) (k := k) system.safe (by intro _ _ _ _ run; exact Tables.no_changes run)
     stored.header ran good

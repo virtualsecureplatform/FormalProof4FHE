@@ -446,7 +446,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcTableVerified",
             "HayateRustUllbcGroupSites",
             "HayateRustUllbcGroupCounts",
-            "HayateRustUllbcGroupTests")]
+            "HayateRustUllbcGroupTests",
+            "HayateRustUllbcSliceServices")]
 
 
 def run(command, log, cwd=ROOT):
@@ -3454,6 +3455,7 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.slice_reply",
     "RustMachine.Native.StackRun.worker_rules",
     "RustMachine.Native.StackRun.GroupRun.SelectedGroup.calls",
     "RustMachine.Native.StackRun.GroupRun.packet",
