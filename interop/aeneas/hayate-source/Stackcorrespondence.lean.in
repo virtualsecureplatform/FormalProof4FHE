@@ -94,6 +94,7 @@ variable {rule : Supply α}
 open HayateRustMir (events)
 open SourceHashes (exact_order writes_stack)
 open Borrowed (updates)
+open HayateRustHashReceivers (localSlice)
 theorem stack_path (h : HayateRustFlow.Accepts (library stackDigest.id).code
     (xs.map (line w id base))) :
     ∃ e1 e2 e3 e4 e5 e6 e7 e8, xs = [e1,e2,e3,e4,e5,e6,e7,e8] ∧

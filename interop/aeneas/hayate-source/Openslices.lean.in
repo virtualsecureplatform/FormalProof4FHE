@@ -124,36 +124,12 @@ theorem Enter.open_arg (h : Enter w id nested i a bank ref free p₀ mem val p�
     rw [Nat.zero_add,supplied_arg _ _ _ _ pos] at same
     exact same
   cases filled
-def localSlice (i l : Nat) : Bool :=
-  if i = stackDigest.id then decide (l ∈ [4,5,6])
-  else i == slotDigests.id && (l == 3 || l == 4)
-
-def erasedSlice (i : Nat) (ref : SiteRef) :=
-  if localSlice i ref.letter then
-    match (HayateRustSource.registers i).operands ref.point with
-    | [.opaque,.opaque] => true
-    | _ => false
-  else true
+open HayateRustHashReceivers (localSlice)
 
 theorem slice_clear (block : bb ∈ (methods i).blocks) (site : ref ∈ places bb)
     (used : localSlice i ref.letter = true) :
-    (HayateRustReturnValues.source env i a bank ref)[1]? = some .hole := by
-  have one : i = stackDigest.id ∨ i = slotDigests.id := by
-    unfold localSlice at used
-    split at used
-    · exact .inl (by assumption)
-    exact .inr (beq_iff_eq.mp (Bool.and_eq_true_iff.mp used).1)
-  have cert : (methods i).blocks.all (fun b => (places b).all (erasedSlice i)) = true := by
-    rcases one with rfl|rfl <;> decide +kernel
-  have ok := List.all_eq_true.mp (List.all_eq_true.mp cert _ block) _ site
-  rw [erasedSlice,ite_eq_left used] at ok
-  have eq : (HayateRustSource.registers i).operands ref.point = [.opaque,.opaque] := by
-    split at ok
-    · assumption
-    cases ok
-  unfold HayateRustReturnValues.source HayateRustAssignments.readArgs
-  rw [eq]
-  rfl
+    (HayateRustReturnValues.source env i a bank ref)[1]? = some .hole :=
+  HayateRustHashReceivers.slice_clear block site used
 theorem ReadAt.slice {data : Option Input} (h : ReadAt w id machine nested i a prior e)
     (main : machine.feeds i rule) (used : localSlice i e.ref.letter = true)
     (made : ∀ c, rule i a prior c = sendBytes c data) :

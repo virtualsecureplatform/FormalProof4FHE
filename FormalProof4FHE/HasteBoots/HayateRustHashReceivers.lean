@@ -183,5 +183,35 @@ theorem tuple_slot {n : Nat}
     cases hit
   rw [source,readArgs,List.getElem?_map,List.getElem?_map,valid]
   rfl
+def localSlice (i l : Nat) : Bool :=
+  if i = stackDigest.id then decide (l ∈ [4,5,6])
+  else i == slotDigests.id && (l == 3 || l == 4)
+
+def erasedSlice (i : Nat) (ref : SiteRef) :=
+  if localSlice i ref.letter then
+    match (HayateRustSource.registers i).operands ref.point with
+    | [.opaque,.opaque] => true
+    | _ => false
+  else true
+
+theorem slice_clear (block : bb ∈ (methods i).blocks) (site : ref ∈ places bb)
+    (used : localSlice i ref.letter = true) :
+    (HayateRustReturnValues.source model i a bank ref)[1]? = some .hole := by
+  have one : i = stackDigest.id ∨ i = slotDigests.id := by
+    unfold localSlice at used
+    split at used
+    · exact .inl (by assumption)
+    exact .inr (beq_iff_eq.mp (Bool.and_eq_true_iff.mp used).1)
+  have cert : (methods i).blocks.all (fun b => (places b).all (erasedSlice i)) = true := by
+    rcases one with rfl|rfl <;> decide +kernel
+  have ok := List.all_eq_true.mp (List.all_eq_true.mp cert _ block) _ site
+  rw [erasedSlice,ite_eq_left used] at ok
+  have eq : (HayateRustSource.registers i).operands ref.point = [.opaque,.opaque] := by
+    split at ok
+    · assumption
+    cases ok
+  unfold HayateRustReturnValues.source HayateRustAssignments.readArgs
+  rw [eq]
+  rfl
 end
 end FormalProof4FHE.HasteBoots.HayateRustHashReceivers
