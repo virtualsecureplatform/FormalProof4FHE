@@ -1,0 +1,178 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+namespace Ordinary
+/-- The source-level receiver is the only transcript state in this
+    interface. A recursive call returns an ordinary Rust payload. -/
+abbrev BodyCall (α : Type) := Nat → C α → Session → V α → Session → Prop
+
+inductive Primitive (w : World) (id : Block) (name : String) (c : C α) (mem : Memory) :
+    Option (Nat × Nat) → Session → C α → Memory → Session → Prop
+  | transcript {left right : Session} {dst : C α}
+      (run : Method w id c name left dst right) :
+      Primitive w id name c mem none left dst mem right
+  | hash {j k : Nat} {left : Session} {dst : C α} {mem' : Memory}
+      (run : Hash w c mem j k name dst mem') :
+      Primitive w id name c mem (some (j,k)) left dst mem' left
+  | compute {left : Session} (off : silent name) (run : Arithmetic name c) :
+      Primitive w id name c mem none left c mem left
+
+theorem primitive_iff :
+    Primitive w id name c mem slot left dst mem' right ↔
+      Foreign w id name c mem slot left dst mem' right := by
+  constructor <;> intro h <;> cases h with
+  | transcript op => exact .transcript op
+  | hash op => exact .hash op
+  | compute off run =>
+    first | exact .compute off ((arithmetic_iff off).mpr run)
+          | exact .compute off ((arithmetic_iff off).mp run)
+inductive Invoke (w : World) (id : Block) (sub : BodyCall α)
+    (i : Nat) (ref : SiteRef) (c : C α) (u : Session) (m : Memory) :
+    V α → Session → Memory → Prop
+  | definition {j : Nat} {t : Session} {out : V α} (fn : target i ref = .body j)
+      (run : sub j c u out t) : Invoke w id sub i ref c u m out t m
+  | primitive {n : String} {d : C α} {t : Session} {m' : Memory}
+      (fn : target i ref = .foreign n)
+      (run : Primitive w id n c m (hashPlace i ref.letter) u d m' t) :
+      Invoke w id sub i ref c u m d.out t m'
+
+structure Apply (w : World) (id : Block) (sub : BodyCall α) (i : Nat) (a : C α)
+    (bank : Bank (Item α)) (ref : SiteRef) (free : C α) (u : Session) (mem : Memory)
+    (out : V α) (t : Session) (m : Memory) (c : C α) (vs : List (V α)) : Prop where
+  arguments : ∃ raw, Runtime.operands i a bank ref free mem = some (c,raw) ∧
+    vs = Runtime.writes i ref out raw
+  run : Invoke w id sub i ref c u mem out t m
+
+/-- Forgetting the extra lists preserves all ordinary executions.
+    Recording can start with any contents of those lists. -/
+structure Corresponds (sub : BodyCall α) (record : Nested α) : Prop where
+  recordCall : ∀ {i a p val right}, sub i a p.receiver val right →
+    ∃ q, q.receiver = right ∧ record i a p val q
+  forgetCall : ∀ {i a p val q}, record i a p val q → sub i a p.receiver val q.receiver
+variable {subcall : BodyCall α}
+
+theorem Invoke.record (links : Corresponds subcall nested)
+    (h : Invoke w id subcall i ref c p₀.receiver mem val right mem') :
+    ∃ q, q.receiver = right ∧ Invocation w id nested i ref c p₀ mem val q mem' := by
+  cases h with
+  | definition fn run =>
+    obtain ⟨q,eq,recorded⟩ := links.recordCall run
+    exact ⟨q,eq,.definition fn recorded⟩
+  | primitive fn run => exact ⟨_,rfl,.primitive fn (primitive_iff.mp run)⟩
+
+theorem invoke (links : Corresponds subcall nested)
+    (h : Invocation w id nested i ref c p₀ mem val p₁ mem') :
+    Invoke w id subcall i ref c p₀.receiver mem val p₁.receiver mem' := by
+  cases h with
+  | definition fn run => exact .definition fn (links.forgetCall run)
+  | primitive fn run => exact .primitive fn (primitive_iff.mpr run)
+
+theorem Apply.record (links : Corresponds subcall nested)
+    (h : Apply w id subcall i a bank ref free p₀.receiver mem val right mem' c vs) :
+    ∃ q, q.receiver = right ∧ Enter w id nested i a bank ref free p₀ mem val q mem' c vs := by
+  obtain ⟨q,eq,call⟩ := h.run.record links
+  exact ⟨q,eq,h.arguments,call⟩
+
+theorem apply_call (links : Corresponds subcall nested)
+    (h : Enter w id nested i a bank ref free p₀ mem val p₁ mem' c vs) :
+    Apply w id subcall i a bank ref free p₀.receiver mem val p₁.receiver mem' c vs :=
+  ⟨h.prepared,invoke links h.invoked⟩
+end Ordinary
+end Native
+
+#print axioms Native.Ordinary.primitive_iff
+#print axioms Native.Ordinary.Invoke.record
+#print axioms Native.Ordinary.invoke
+#print axioms Native.Ordinary.Apply.record
+#print axioms Native.Ordinary.apply_call
+end
+end RustMachine
