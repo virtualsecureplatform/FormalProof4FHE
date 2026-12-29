@@ -1208,10 +1208,32 @@ bodies. The result of a successful batch is the fixed Rust
 The environment cannot return a result in place of the batch.
 
 This models a linearization. It does not prove that Rayon or an
-arbitrary native thread interleaving refines the model or that
-raw handler states commute. `StackRun.Compatible` still requires
-the typed worker data and the receiver interpretation. The
-remaining local rules also cover the invariant at the call.
+arbitrary native thread interleaving refines the model.
+`StackRun.Compatible` still requires the typed worker data.
+The remaining local rules also cover the invariant at the call.
+
+### Receiver state during digest computation
+
+`StackRun.System` separates the SHAKE service from other imports.
+Creation, update and reset see the world, block, request and heap.
+An update can write to the hasher through the request. The service
+has no access to the transcript receiver. Proving that these calls
+operate on the correct buffers and return the correct bytes remains
+part of the external call rules.
+
+`HayateRustUllbcDigestSites.verified` checks the 47 digest routines,
+including all four workers. It checks that private calls and worker
+dispatch stay within the family. The other monitored imports in
+this family are the three hash operations, with 54 call sites.
+`HayateRustUllbcDigestReceiver.receiver` proves that each returning
+frame preserves the receiver, including early exits. The proof
+uses the call graph, fuel and nesting depth and does not require a
+successful result tag.
+
+For the table batch, `StackRun.Carried` tracks the interpretation
+of the incoming receiver until the invocation at block four. The
+result hook in block six is outside this argument. No receiver
+premise is needed in either `ReadJobs` or `Compatible`.
 
 ### Local expressions and compiler assertions
 
