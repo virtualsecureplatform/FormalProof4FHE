@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Ordinary LWE on any chosen block of auxiliary bits](GSWOneCircular.md#ordinary-lwe-on-any-chosen-block-of-auxiliary-bits)
+allows arbitrary fixed exterior bits and
+charges binary LWE only at the free dimension.
+
 [One hidden vertex flip beside the single table](GSWOneCircular.md#one-hidden-vertex-flip-beside-the-single-table)
 reduces the full game to one uniform hidden
 vertex flip for specific mixtures of readers.

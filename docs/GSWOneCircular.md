@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Ordinary LWE on any chosen block of auxiliary bits](#ordinary-lwe-on-any-chosen-block-of-auxiliary-bits)
+proves conditional security under the binary
+LWE hypothesis at the number of free coordinates.
+
 [One hidden vertex flip beside the single table](#one-hidden-vertex-flip-beside-the-single-table)
 reduces the full game to one hidden vertex
 flip for the specified mixtures of stored readers.
@@ -21450,6 +21454,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Ordinary LWE on any chosen block of auxiliary bits
+
+[BlockLWE.family](../FormalProof4FHE/LWE/GSWOneCircularBlockLWEConditional.lean)
+uses OuterLWE.Secure FreeSet.index D. Choose any D(k) of
+the d auxiliary coordinates as free. Fix every other
+secret bit. On the ordinary signed-error table allow an
+arbitrary fixed translation of masks and responses.
+A single negligible bound controls the mean absolute
+gap at the free secret, uniformly over these choices
+and over all circuits with the specified polynomial size.
+
+[The padding calculation](../FormalProof4FHE/LWE/GSWOneCircularBlockLWEPad.lean)
+samples the additional mask rows independently, permutes
+the rows into place and adds the contribution of the
+known bits to every response. The bound charges one
+word addition per response, with the exterior draw
+fixed in each circuit of the mixture.
+
+[Theorem larger](../FormalProof4FHE/LWE/GSWOneCircularBlockLWELarger.lean)
+also applies the construction to the full doubled batch.
+If D(k) ≤ d eventually, this hypothesis implies the
+earlier OuterLWE.Secure FreeSet.index FreeSet.aux.
+In particular D = FixedBlock.left uses 2w free bits,
+where d = 2Rw. This is a separate binary LWE hypothesis.
+The theorem only transfers it from smaller to larger
+dimension.
 
 ### One hidden vertex flip beside the single table
 
