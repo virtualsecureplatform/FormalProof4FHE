@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Flipping just one response bit without any carry](#flipping-just-one-response-bit-without-any-carry)
+isolates one response digit and permits the
+selected response to depend on the whole table.
+
 [Weak testing with a polynomial allowance for selecting the shifted input](#weak-testing-with-a-polynomial-allowance-for-selecting-the-shifted-input)
 allows the choice of response change to increase
 event probabilities by a polynomial factor.
@@ -21786,6 +21790,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Flipping just one response bit without any carry
+
+[ResponseFlip.full_iff](../FormalProof4FHE/LWE/GSWOneCircularResponseFlipSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Draw the original IntervalTriangle table in both
+branches. In the second branch flip bit w−2 floor(w/3)
+of response zero with XOR, numbering bits from zero.
+Keep the entire rest of the table unchanged.
+
+For all polynomial stored observers and fixed vote
+schedules require an eventual inverse-polynomial lower
+bound on the sum of testing errors in both orientations.
+The theorem equates this requirement for the compiled
+voters with Full. Theorem family allows the stronger
+premise for all polynomial readers of the table.
+This weak testing comparison remains open.
+
+[ResponseFlip.digit](../FormalProof4FHE/LWE/GSWOneCircularResponseFlipBit.lean)
+proves the bitwise identity. Depending on the original
+bit the change is one of the two signed public shifts.
+Theorem adaptive_iff permits choosing which response to
+change after seeing the entire table, with arbitrary
+randomization. For n triangular columns there are 2n
+possible signed shifts. Summing the nonnegative
+statistic over them and taking the largest mean
+establishes the domination condition for SumVotes.
+The location is never supplied as an extra input.
 
 ### Weak testing with a polynomial allowance for selecting the shifted input
 

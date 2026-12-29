@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Flipping just one response bit without any carry](GSWOneCircular.md#flipping-just-one-response-bit-without-any-carry)
+proves a weak criterion with exactly one changed
+bit in the genuine short table.
+
 [Weak testing with a polynomial allowance for selecting the shifted input](GSWOneCircular.md#weak-testing-with-a-polynomial-allowance-for-selecting-the-shifted-input)
 equates full security with weak testing for
 laws covered by the signed response changes.
