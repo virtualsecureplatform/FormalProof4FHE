@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Amplification at two concentrated scores on one table](GSWOneCircular.md#amplification-at-two-concentrated-scores-on-one-table)
+proves a quantitative amplification theorem for
+a reader concentrated at two scores.
+
 [A common center on the genuine triangular table](GSWOneCircular.md#a-common-center-on-the-genuine-triangular-table)
 shows concentration at the two stored scores using
 one input table and a public change of secret.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Amplification at two concentrated scores on one table](#amplification-at-two-concentrated-scores-on-one-table)
+bounds the accuracy and circuit size of repeated
+centered majority votes on the same input.
+
 [A common center on the genuine triangular table](#a-common-center-on-the-genuine-triangular-table)
 randomizes the short secret by a public permutation
 and proves concentration at the genuine stored score.
@@ -21690,6 +21694,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Amplification at two concentrated scores on one table
+
+[VoteCurve.compare](../FormalProof4FHE/LWE/GSWOneCircularVoteCurveTransfer.lean)
+takes one input X. Suppose the acceptance probability
+p(X) of a reader has mean absolute deviation at most
+ε from a under one distribution and from c under a
+second distribution. Use a fair mixture of the two
+reference experiments to supply a coin of mean
+m = (a+c)/2. Choose fairly between the reader and
+the complement of this coin. The resulting signed
+expectation is p(X) − m. Iterate majority of three
+with independent coins at fixed X.
+
+Theorem cost gives a Boolean gate bound of 5^n(b+1)
+for n levels and an initial b gates. The difference
+of the two acceptance rates in absolute value is
+within 2·2^n·ε of the n-fold iterate of
+x ↦ (3x−x³)/2 applied to |a−c|/2.
+
+[VoteCurve.amplify](../FormalProof4FHE/LWE/GSWOneCircularVoteCurveRate.lean)
+shows that either this initial argument is at most
+2^(−z) or the iterate after 5z levels is at least
+1−2^(−2^z). This step requires independent coins
+only. It takes no additional samples of the input.
 
 ### A common center on the genuine triangular table
 

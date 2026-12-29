@@ -3358,6 +3358,8 @@ import FormalProof4FHE.LWE.GSWOneCircularTriangleCenterAverage
 import FormalProof4FHE.LWE.GSWOneCircularTriangleCenterCenters
 import FormalProof4FHE.LWE.GSWOneCircularTriangleShuffleAction
 import FormalProof4FHE.LWE.GSWOneCircularTriangleShuffleConcentration
+import FormalProof4FHE.LWE.GSWOneCircularVoteCurveRate
+import FormalProof4FHE.LWE.GSWOneCircularVoteCurveTransfer
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24616,6 +24618,32 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.actual
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.source
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.vote
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.stay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.reflect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.magnitude
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.step_lip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.iterate_lip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.lip
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.separation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.growth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.amplify
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.bool_bind
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.toss_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.trial_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.ballot_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.trial_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.cost_aux
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VoteCurve.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
