@@ -300,6 +300,7 @@ def concrete(c, rust):
     modules.ullbc_vectors = ullbc.vectors(c, modules, instances, calls)
     modules.ullbc_hashes = ullbc.hashes(c, modules, instances, calls)
     ullbc.table_helpers(c, modules, instances, calls)
+    ullbc.slice_tests(c, modules, instances, calls)
     modules.ullbc_needs = return_needs.generate(c, modules)
     modules.ullbc_traits = ullbc.implementations(c, modules, instances, calls)
     modules.support = support.inventory(c, modules, instances, calls)

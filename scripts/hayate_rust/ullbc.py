@@ -1008,3 +1008,45 @@ def table_helpers(c, modules, instances, calls):
                         *tag, "table return")
                 seen.add(name)
     require(seen == set(TABLE_HELPERS), "missing table helper")
+
+
+SLICE_TESTS = {"core::slice::impl::len": {"UInt": "Usize"},
+               "core::slice::impl::is_empty": "Bool"}
+
+
+def slice_signature(c, sig, name):
+    require(sig["abi"] == "Rust" and sig["is_unsafe"] is False and sig["is_variadic"] is False,
+            "slice ABI")
+    require(len(sig["inputs"]) == 1, "slice arity")
+    ref = c.resolve(sig["inputs"][0]).get("Ref")
+    require(ref and ref[2] == "Shared" and "Slice" in c.resolve(ref[1]), "shared slice")
+    require(c.resolve(sig["output"]) == {"Literal": SLICE_TESTS[name]}, "slice result")
+
+
+def slice_tests(c, modules, instances, calls):
+    """Pin shared borrows for the built-in len and the local is_empty service."""
+    private = {d["def_id"] for d in instances.values()}
+    seen = set()
+    for group in modules.values():
+        for f, _, _, selected, *_ in group:
+            for j, dest in calls[f.key].items():
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                name = c.callee(inv)
+                if name not in SLICE_TESTS:
+                    continue
+                tag = f.key, j, name
+                require(dest is not None and dest not in private and path(c.functions[dest]) == name and
+                        inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": dest}},
+                        *tag, "slice declaration")
+                if name == "core::slice::impl::is_empty":
+                    require(j not in selected, *tag, "slice test hook")
+                sig = c.functions[dest]["signature"]
+                slice_signature(c, sig, name)
+                args = inv["args"]
+                require(len(args) == 1 and "Move" in args[0] and
+                        type_key(c, args[0]["Move"]["ty"]) == type_key(c, sig["inputs"][0]),
+                        *tag, "slice argument")
+                require(type_key(c, inv["dest"]["ty"]) == type_key(c, sig["output"]),
+                        *tag, "slice return")
+                seen.add(name)
+    require(seen == set(SLICE_TESTS), "missing slice method")

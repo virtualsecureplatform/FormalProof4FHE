@@ -121,6 +121,25 @@ class TableOperation(unittest.TestCase):
         self.sig["is_variadic"] = True
         self.assertRaisesRegex(ValueError, "table ABI", validate)
 
+    def test_slice_metadata(self):
+        length = "core::slice::impl::len"
+        empty = "core::slice::impl::is_empty"
+        sig = dict(self.sig, inputs=[self.slice])
+        ir.slice_signature(self.c, sig, empty)
+        self.assertRaisesRegex(ValueError, "slice result", ir.slice_signature, self.c, sig, length)
+        sig["output"] = self.word
+        ir.slice_signature(self.c, sig, length)
+        self.assertRaisesRegex(ValueError, "slice result", ir.slice_signature, self.c, sig, empty)
+        sig["inputs"].append(self.word)
+        self.assertRaisesRegex(ValueError, "slice arity", ir.slice_signature, self.c, sig, length)
+        sig["inputs"].pop()
+        self.slice["Ref"][2] = "Mut"
+        self.assertRaisesRegex(ValueError, "shared slice", ir.slice_signature, self.c, sig, length)
+        sig["inputs"] = [self.word]
+        self.assertRaisesRegex(ValueError, "shared slice", ir.slice_signature, self.c, sig, length)
+        sig["is_unsafe"] = True
+        self.assertRaisesRegex(ValueError, "slice ABI", ir.slice_signature, self.c, sig, length)
+
     def test_layout(self):
         fields = [{"name": "heights", "ty": self.slice}, {"name": "lifted", "ty": self.flag}]
         self.c.types = {1108: {"kind": {"Struct": fields}}}
