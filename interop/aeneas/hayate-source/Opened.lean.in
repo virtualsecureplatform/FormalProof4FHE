@@ -1,0 +1,144 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Unlogged
+open Interaction (Answer Action)
+open Running (evaluate)
+open Sequential
+open Sequential.Computation (issue unit)
+open Transcript (engine wrapped waiting parent Wrapper Span)
+open HayateFlow (identity)
+open HayateRustOpening (challenge)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustSource.Messages (Tag format)
+open Aeneas.Std.core.result.Result (Ok)
+variable {T A B G H : Type} {u v z : Point T} {q : Action} {reply : Answer}
+    {l buf ctx : Slice U8} {k : Usize} {fs : List Token} {xs : List U128}
+    {tag : Tag} {dst : C α} {next : Wrapper}
+set_option maxHeartbeats 2600000
+open HayateRustForks (cost)
+variable {s t : Session} {ts : List Token} {before later : Live}
+def opened (u : Live) := u.children + u.parked.isSome.toNat
+
+def adds : Token → Nat
+  | .fork _ _ => 1
+  | _ => 0
+
+theorem change {e : Token} (h : Transcript.Effect w before e later) :
+    opened later = opened before + adds e := by
+  cases h <;> simp_all [opened,adds,Live.change,Live.split,Live.join]
+
+theorem spent (h : Span w before ts later) :
+    opened later = opened before + (ts.map adds).sum := by
+  induction h with
+  | nil => simp
+  | cons head _ ih => rw [ih,change head,List.map_cons,List.sum_cons,add_assoc]
+
+theorem exact_fields (h : Span w before ts later) : Coefficients.Observed ts := by
+  intro a n xs hit
+  induction h with
+  | nil => cases hit
+  | cons e _ ih =>
+    rcases List.mem_cons.mp hit with eq | mem
+    · subst_vars
+      obtain ⟨l,k,vs,r,z,_,rfl,rfl,done,_⟩ := e.sample
+      obtain ⟨len,small⟩ := Coefficients.valid done
+      refine ⟨by rw [List.length_map,len],?_⟩
+      intro x hx
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+      exact small v hv
+    exact ih mem
+
+theorem reported (h : Method w id c name s dst t)
+    (run : Frames.emitted w id name dst ts) (tokens : Span w before ts later) :
+    TranscriptCall Messages.append id name dst ts := by
+  apply Hooks.recorded (exact_fields tokens) (w := w)
+  cases h <;> exact run
+theorem Method.price (h : Method w id c name s dst t)
+    (run : (methodCall id name c).run w u = some (dst,(),v)) :
+    opened v.live = opened u.live + cost (.foreign name) := by
+  obtain ⟨_,_,ts,eq,actual⟩ := methodReport run
+  have tokens := span ((methodCall id name c).reads run) eq
+  have calls := reported h actual tokens
+  rw [spent tokens]
+  congr 1
+  cases h with
+  | new =>
+    change _ ∧ ts = mainFrames at calls
+    rw [calls.2]
+    rfl
+  | observe =>
+    change _ ∧ ts = [] at calls
+    rw [calls.2]
+    rfl
+  | write =>
+    obtain ⟨a,b,_,_,rfl⟩ := calls
+    rfl
+  | read | vector =>
+    obtain ⟨a,n,b,_,_,_,rfl⟩ := calls
+    rfl
+  | sample | child =>
+    obtain ⟨a,b,_,_,rfl⟩ := calls
+    rfl
+  | join =>
+    change ts = [.snapshot true,.finish] at calls
+    rw [calls]
+    rfl
+end Unlogged
+
+#print axioms Unlogged.change
+#print axioms Unlogged.spent
+#print axioms Unlogged.exact_fields
+#print axioms Unlogged.reported
+#print axioms Unlogged.Method.price
+end
+end RustMachine

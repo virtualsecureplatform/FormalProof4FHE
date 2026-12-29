@@ -1,0 +1,175 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+abbrev Prefix (α : Type) := List (Request α)
+
+/-- A source call stores its real method, actual arguments, returned
+payload and the range of external calls inside it. It contains no
+RustMachine state. -/
+structure Visit (α : Type) where
+  ref : SiteRef
+  fn : Target
+  arg : C α
+  ret : V α
+  start : Prefix α
+  stop : Prefix α
+
+def returned (w : World) (id : Block) (b : Point T) (e : Visit α) : C α :=
+  match e.fn with
+  | .body i => attach i e.arg e.ret (replay w id b e.start) (replay w id b e.stop)
+  | .foreign _ => Sequential.output e.arg e.ret
+
+def timeline (w : World) (id : Block) (b : Point T) (es : List (Visit α)) : FrameLog α T :=
+  es.map fun e => .call e.ref true ⟨returned w id b e,
+    replay w id b e.start,replay w id b e.stop⟩
+
+theorem joined (w : World) (id : Block) (b : Point T) (xs ys : List (Visit α)) :
+    timeline w id b (xs ++ ys) = timeline w id b xs ++ timeline w id b ys :=
+  List.map_append
+
+/-- This is the complete ordinary data needed to relate a frame to
+an Aeneas implementation of a local kernel. -/
+structure Return (α : Type) where
+  method : Nat
+  arg : C α
+  ret : V α
+  start : Prefix α
+  stop : Prefix α
+  calls : List (Visit α)
+
+def Return.binding (w : World) (id : Block) (b : Point T) (r : Return α) : Prop :=
+  let u := replay w id b r.start
+  let v := replay w id b r.stop
+  let c := attach r.method r.arg r.ret u v
+  let es := HayateRustMir.events (timeline w id b r.calls)
+  Buffers r.method c es ∧ SourceHashes.Body w r.method c u v es
+
+theorem Foreign.result (h : Foreign w id name c mem slot left dst mem' right) :
+    Sequential.output c dst.out = dst := by
+  cases h with
+  | transcript h => cases h <;> rfl
+  | hash h => cases h <;> rfl
+  | compute => rfl
+/-- Only `receiver` is used to choose the next effect. The two
+lists record the calls and normal returns already seen, and are
+never passed to ordinary Rust code. -/
+structure Store (α : Type) where
+  receiver : Session
+  requests : Prefix α
+  returns : List (Return α)
+
+def Store.initial : Store α := ⟨.empty,[],[]⟩
+
+def Store.send (s : Store α) (r : Request α) (next : Session) : Store α :=
+  ⟨next,s.requests ++ [r],s.returns⟩
+
+def Store.close (s : Store α) (r : Return α) : Store α :=
+  {s with returns := s.returns ++ [r]}
+
+def pointAt (w : World) (id : Block) (b : Point T) (s : Store α) := replay w id b s.requests
+
+def Matches (w : World) (id : Block) (b : Point T) (s : Store α) :=
+  s.receiver.matchesState w id (pointAt w id b s).live
+
+def used (w : World) (id : Block) (b : Point T) (s : Store α) :=
+  Unlogged.opened (pointAt w id b s).live
+
+def InProfile (s : Store α) := ∀ r ∈ s.requests, r.inProfile
+
+def Linked (w : World) (id : Block) (b : Point T) (s : Store α) :=
+  ∀ r ∈ s.returns, r.binding w id b
+
+structure Checked (w : World) (id : Block) (b : Point T) (s : Store α) : Prop where
+  profile : InProfile s
+  linked : Linked w id b s
+
+variable {p₀ p₁ : Store α} {rq : Request α} {r₀ : Return α}
+
+theorem Checked.send (h : Checked w id base (p₀.send rq right)) :
+    Checked w id base p₀ ∧ rq.inProfile :=
+  ⟨⟨fun r e => h.profile r (List.mem_append_left _ e),h.linked⟩,
+    h.profile _ (List.mem_append_right _ List.mem_cons_self)⟩
+
+theorem Checked.close (h : Checked w id base (p₀.close r₀)) :
+    Checked w id base p₀ ∧ r₀.binding w id base :=
+  ⟨⟨h.profile,fun r e => h.linked r (List.mem_append_left _ e)⟩,
+    h.linked _ (List.mem_append_right _ List.mem_cons_self)⟩
+
+theorem sent (w : World) (id : Block) (b : Point T) (s : Store α) (r : Request α) (next : Session) :
+    pointAt w id b (s.send r next) = r.advance w id (pointAt w id b s) := by
+  simp only [pointAt,Store.send,replay,List.foldl_append,List.foldl_cons,List.foldl_nil]
+end Native
+
+#print axioms Native.joined
+#print axioms Native.Foreign.result
+#print axioms Native.Checked.send
+#print axioms Native.Checked.close
+#print axioms Native.sent
+end
+end RustMachine

@@ -1,0 +1,152 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+/-- An upper bound on forks is consumed in execution order. The
+source observations are outputs. Proofs of the pure bindings can
+therefore be checked on the whole run or on any completed prefix. -/
+structure Sim (w : World) (id : Block) (b : Point T)
+    (s t : Store α) (bound : Nat) (P : Prop) : Prop where
+  before : Checked w id b t → Checked w id b s
+  after : Checked w id b t → Matches w id b s → used w id b s + bound ≤ 4 →
+    Matches w id b t ∧ used w id b t ≤ used w id b s + bound ∧ P
+
+variable {P Q R : Prop} {d e : Nat}
+
+theorem Sim.refl (h : P) : Sim w id base p₀ p₀ 0 P :=
+  ⟨fun q => q,fun _ m _ => ⟨m,le_rfl,h⟩⟩
+
+theorem Sim.map (h : Sim w id base p₀ p₁ d P) (f : P → Q) : Sim w id base p₀ p₁ d Q := by
+  refine ⟨h.before,?_⟩
+  intro ok good room
+  obtain ⟨m,bound,p⟩ := h.after ok good room
+  exact ⟨m,bound,f p⟩
+
+theorem Sim.more (h : Sim w id base p₀ p₁ d P) (le : d ≤ e) : Sim w id base p₀ p₁ e P := by
+  refine ⟨h.before,?_⟩
+  intro ok good room
+  obtain ⟨m,bound,p⟩ := h.after ok good (by omega)
+  exact ⟨m,by omega,p⟩
+
+theorem Sim.compose (h : Sim w id base p₀ p₁ d P)
+    (k : Sim w id base p₁ p₂ e Q) (f : P → Q → R) :
+    Sim w id base p₀ p₂ (d + e) R := by
+  refine ⟨fun q => h.before (k.before q),?_⟩
+  intro ok good room
+  obtain ⟨m,bound,p⟩ := h.after (k.before ok) good (by omega)
+  obtain ⟨n,limit,q⟩ := k.after ok m (by omega)
+  exact ⟨n,by omega,f p q⟩
+
+abbrev Nested (α : Type) := Nat → C α → Store α → V α → Store α → Prop
+
+def Children (w : World) (id : Block) (b : Point T)
+    (nested : Nested α) (sub : Child α T) :=
+  ∀ {i a s out t}, nested i a s out t →
+    let x := pointAt w id b s
+    let y := pointAt w id b t
+    Sim w id b s t (credit i 1) ((sub i a).run w x = some (out,attach i a out x y,y))
+variable {nested : Nested α}
+
+def event (i : Nat) (ref : SiteRef) (c : C α) (out : V α) (s t : Store α) : Visit α :=
+  ⟨ref,target i ref,c,out,s.requests,t.requests⟩
+
+/-- A call terminator applies the selected monomorphized definition,
+or performs the external method on its uninstrumented receiver. -/
+inductive Invocation (w : World) (id : Block) (nested : Nested α)
+    (i : Nat) (ref : SiteRef) (c : C α) (s : Store α) (mem : Memory) :
+    V α → Store α → Memory → Prop
+  | definition {j : Nat} {t : Store α} {out : V α}
+      (fn : target i ref = .body j)
+      (returned : nested j c s out t) : Invocation w id nested i ref c s mem out t mem
+  | primitive {n : String} {d : C α} {p : Session} {m : Memory}
+      (fn : target i ref = .foreign n)
+      (step : Foreign w id n c mem (hashPlace i ref.letter) s.receiver d m p) :
+      Invocation w id nested i ref c s mem d.out
+        (s.send ⟨n,hashPlace i ref.letter,c,mem⟩ p) m
+
+/-- An operand supplied by the caller is used only for fields which
+have been erased. The return writes come from the current registers. -/
+structure Enter (w : World) (id : Block) (nested : Nested α) (i : Nat) (a : C α)
+    (bank : Bank (Item α)) (ref : SiteRef) (free : C α) (s : Store α) (mem : Memory)
+    (out : V α) (t : Store α) (m : Memory) (c : C α) (vs : List (V α)) : Prop where
+  prepared : HayateRustReturnValues.prepare powers env i a bank ref
+    (supplied i ref free mem) = some (c,vs)
+  invoked : Invocation w id nested i ref c s mem out t m
+end Native
+
+#print axioms Native.Sim.refl
+#print axioms Native.Sim.map
+#print axioms Native.Sim.more
+#print axioms Native.Sim.compose
+end
+end RustMachine

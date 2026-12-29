@@ -1,0 +1,134 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Unlogged
+open Interaction (Answer Action)
+open Running (evaluate)
+open Sequential
+open Sequential.Computation (issue unit)
+open Transcript (engine wrapped waiting parent Wrapper Span)
+open HayateFlow (identity)
+open HayateRustOpening (challenge)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustSource.Messages (Tag format)
+open Aeneas.Std.core.result.Result (Ok)
+variable {T A B G H : Type} {u v z : Point T} {q : Action} {reply : Answer}
+    {l buf ctx : Slice U8} {k : Usize} {fs : List Token} {xs : List U128}
+    {tag : Tag} {dst : C α} {next : Wrapper}
+set_option maxHeartbeats 2600000
+open Transcript (identityLabel)
+open HasteBootsSamplerDiagnostic sampler
+
+theorem zero (w : World) (t : CT) :
+    ∃ dest r s, stream.build w t identityLabel 0#usize = ok ([],dest,r,s) := by
+  obtain ⟨sam,ctor,_⟩ := goldilocks_sampler_configuration
+  obtain ⟨p,began,_⟩ := stream.start w t identityLabel 18446744069414584321#u128 0#usize
+  simp only [stream.build,began,ctor,bind_tc_ok]
+  generalize stream.asReader _ = z
+  have empty : sampleCoefficients sam (stream.callback w) (0#usize).val z = ok ([],z) := rfl
+  obtain ⟨_,final,_⟩ := stream.final_frame w p identityLabel z.2.2 z.2.1
+  simp only [empty,bind_tc_ok,final]
+  exact ⟨_,_,_,rfl⟩
+
+theorem extension_done (w : World) (u : Point T) :
+    ∃ m v, (writes extension).run w u = some ((),(),m) ∧
+      (readField identityLabel 0#usize).run w m = some ([],(),v) ∧
+      hooks.challenge_extension (engine w) u.live.here identityLabel 0#usize =
+        ok (Ok (Vec.new wide.Six),v.live.here) ∧ v.live.parked = u.live.parked := by
+  obtain ⟨m,first,walk⟩ := written ext_sized w u
+  obtain ⟨dest,r,s,done⟩ := zero w m.live.here
+  obtain ⟨v,read,live⟩ := field (by decide) (fun _ => rfl) done
+  have e : Transcript.Effect w m.live (.field (data identityLabel) 0 []) v.live := by
+    rw [live]; exact .field _ _ _ _ _ _ done
+  exact ⟨m,v,first,read,Transcript.extension_call (width := 0#usize) rfl
+    Coefficients.empty (walk.append (.cons e (.nil _)))⟩
+
+theorem checkpoint {p : CT} (w : World) (held : u.live.parked = some (p,l)) :
+    ∃ r v, (issue (.parent .bytes)).run w u = some (r,(),v) ∧ v.live = u.live := by
+  obtain ⟨s,run,_⟩ := stream.checkpoint w p
+  exact ⟨_,_,effect (Running.complete (.parent Answer.bytes p l s held run)),rfl⟩
+/-- Both the returned child and the updated parked parent are
+recovered from an uninstrumented borrow. -/
+theorem forked {held : Wrapper} (c : C α) (label : c.arg 1 = octets (data l))
+    (msg : c.arg 2 = octets (data ctx)) (free : u.live.parked = none)
+    (space : u.live.children < 4)
+    (run : hooks.Transcript.fork_classical_extension (engine w) (Transcript.wrapped w u.live)
+      l ctx = ok (Ok next,held)) :
+    ∃ v, (extensionCall c).run w u = some (c,(),v) ∧
+      next = Transcript.wrapped w v.live ∧ waiting v.live = some held := by
+  obtain ⟨p,ch,opened,_⟩ := stream.fork w u.live.here l ctx
+  obtain ⟨m,issued,live⟩ : ∃ m, (issue (.fork l ctx .done)).run w u = some (.done,(),m) ∧
+      m.live = u.live.split p ch l :=
+    ⟨_,effect (Running.complete (.fork _ _ _ _ _ free space opened)),rfl⟩
+  obtain ⟨r,z,seen,same⟩ := checkpoint w (u := m) (p := p) (l := l) (by rw [live];rfl)
+  obtain ⟨s,v,mark,read,ext,loan⟩ := extension_done w z
+  rw [same,live] at ext loan
+  change hooks.challenge_extension (engine w) ch identityLabel 0#usize = _ at ext
+  have actual : (engine w).fork_child u.live.here l ctx = ok (ch,p) := opened
+  have prof : (engine w).profile_id p = ok p.profile := rfl
+  simp only [hooks.Transcript.fork_classical_extension,Transcript.wrapped,free,actual,
+    lift,bind_tc_ok,prof,Transcript.checkpoint,Hooks.copy_label] at run
+  unfold identityLabel at ext
+  rw [ext] at run
+  rw [extensionCall,label,msg,abi,abi]
+  refine ⟨v,bind issued (bind seen (bind mark (bind read rfl))),?_⟩
+  obtain ⟨left,right⟩ := Prod.mk.inj (Result.ok.inj run)
+  rw [waiting,Transcript.wrapped,loan,← right,← core.result.Result.Ok.inj left]
+  exact ⟨rfl,rfl⟩
+end Unlogged
+
+#print axioms Unlogged.zero
+#print axioms Unlogged.extension_done
+#print axioms Unlogged.checkpoint
+#print axioms Unlogged.forked
+end
+end RustMachine
