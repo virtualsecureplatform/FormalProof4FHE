@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common center on the genuine triangular table](#a-common-center-on-the-genuine-triangular-table)
+randomizes the short secret by a public permutation
+and proves concentration at the genuine stored score.
+
 [Conditional concentration of the short table compiler](#conditional-concentration-of-the-short-table-compiler)
 places absolute error inside the average over the
 input mask for every bounded error vector.
@@ -21686,6 +21690,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common center on the genuine triangular table
+
+[TriangleShuffle.real](../FormalProof4FHE/LWE/GSWOneCircularTriangleShuffleConcentration.lean)
+uses one short input table. Choose independent uniform
+bits r and apply a public permutation before the
+IntervalTriangle compiler. Let p(X) be the resulting
+acceptance probability over r and all compiler and
+observer coins. The theorem proves
+
+    E |p(X) − score(real,F)| ≤ IntervalTriangle.cost k
+
+over the input mask for every fixed short secret and
+every fixed bounded error vector. Theorems source and
+reference give the absolute estimates at the genuine
+and ideal stored scores under the original triangular
+and uniform input distributions, respectively.
+Theorem efficient gives a polynomial circuit bound.
+
+[Public permutation](../FormalProof4FHE/LWE/GSWOneCircularTriangleShuffleAction.lean).
+Changing the short secret to s XOR r first changes
+the mask rows and response together. Negating each
+column with differing endpoint bits of r and then
+translating by a fixed mask and vector restores the
+quadratic term for the new secret. The mask remains
+uniform, and each error has the same magnitude as
+before. No symmetry assumption on the errors is
+needed. Both estimates hold independently of LWE.
+The two stored scores still need to be compared.
 
 ### Conditional concentration of the short table compiler
 

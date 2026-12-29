@@ -3356,6 +3356,8 @@ import FormalProof4FHE.LWE.GSWOneCircularFiberChargeProjection
 import FormalProof4FHE.LWE.GSWOneCircularFiberChargeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTriangleCenterAverage
 import FormalProof4FHE.LWE.GSWOneCircularTriangleCenterCenters
+import FormalProof4FHE.LWE.GSWOneCircularTriangleShuffleAction
+import FormalProof4FHE.LWE.GSWOneCircularTriangleShuffleConcentration
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24601,6 +24603,19 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.mean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.fair_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleCenter.honest_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.quadratic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.apply_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TriangleShuffle.reference
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

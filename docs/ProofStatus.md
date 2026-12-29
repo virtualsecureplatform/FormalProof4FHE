@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A common center on the genuine triangular table](GSWOneCircular.md#a-common-center-on-the-genuine-triangular-table)
+shows concentration at the two stored scores using
+one input table and a public change of secret.
+
 [Conditional concentration of the short table compiler](GSWOneCircular.md#conditional-concentration-of-the-short-table-compiler)
 proves concentration around a fixed center for
 each short secret and around the ideal score on uniform tables.
