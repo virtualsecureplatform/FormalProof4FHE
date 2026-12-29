@@ -3468,6 +3468,11 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.Tables.Stored.checked_queries",
+    "RustMachine.Native.StackRun.Tables.CheckedQueries.unique",
+    "RustMachine.Native.StackRun.Tables.merkle_valid",
+    "RustMachine.Native.StackRun.Tables.merkle_args",
+    "RustMachine.Native.StackRun.Tables.merkle_checked",
     "RustMachine.Native.StackRun.slice_reply",
     "RustMachine.Native.StackRun.worker_rules",
     "RustMachine.Native.StackRun.GroupRun.SelectedGroup.calls",

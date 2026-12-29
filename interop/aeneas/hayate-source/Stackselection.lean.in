@@ -243,12 +243,15 @@ theorem inputs (typed : GroupInput a after values) :
   exact ⟨(fields 0 (by decide)).trans params.input,(fields 1 (by decide)).trans params.queries,
     (fields 2 (by decide)).trans params.bits,(fields 3 (by decide)).trans params.size,idx⟩
 theorem exact_group (stored : Tables.Stored u.base u.layout data₀)
+    (ran : HayateRustUllbcGroupRoute.Frames (system.library w id) system.cleanup fuel depth state u)
     (fit : u.Fits read) (small : u.index < 2^64)
     (typed : TableArgs a data₀.table (branches.keys data₀.ids) data₀.depth.val
       data₀.width.val u.index) :
     ∃ ix root ms proof, SelectedGroup a u data₀ ix root ms proof := by
   obtain ⟨ix,root,ms,proof,sel,vals,len,_⟩ := stored.selection fit small
-  refine ⟨ix,root,ms,proof,⟨stored,sel,vals,len⟩,?_⟩
+  refine ⟨ix,root,ms,proof,⟨stored,sel,vals,len,
+    stored.checked_queries (p := system.auxiliary) (orders := system.orders)
+      (env := system.support w id) ran len⟩,?_⟩
   rwa [sel.pos]
 
 theorem unit (out : meaning.output method a post val) :
@@ -271,13 +274,14 @@ theorem recover
     intro _ _
     rw [(unit out).1]
     rfl
-  obtain ⟨ms,ds,fits,_,live⟩ := HayateRustUllbcGroupExecution.trace
+  obtain ⟨ms,ds,fits,frames,live⟩ := HayateRustUllbcGroupExecution.trace
     (p := system.std) (orders := system.orders) (read := system.readHash w)
     (env := system.other w id) (eval := Tables.eval) (fuel := fuel) (depth := depth)
     (gas := fuel) (k := k) system.safe (by intro _ _ _ _ run; exact Tables.no_changes run)
     stored.header ran good
   let u := Witness.mk after l k ms ds
-  obtain ⟨ix,r,m,p,ok⟩ := exact_group (u := u) stored fits small args
+  obtain ⟨ix,r,m,p,ok⟩ := exact_group (u := u) (system := system) (w := w) (id := id)
+    (fuel := fuel) (depth := depth) (state := state) stored frames fits small args
   exact ⟨session,u,d,ix,r,m,p,ok,live⟩
 end GroupRun
 end StackRun

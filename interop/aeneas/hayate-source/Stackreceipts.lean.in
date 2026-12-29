@@ -82,6 +82,7 @@ structure Chosen (w : Witness) (d : Data) (ix : Usize) (root : Digest)
   selected : Selection d w.index ix root members proof
   membersEq : w.members = members.val.map word
   count : w.outputs.length = d.ids.val.length
+  queries : CheckedQueries d.ids
 
 theorem as_slice {v : Vec A} (seen : addr.load base = some (vec f v)) :
     (Address.slice addr v.val.length).load base = some (array f (Vec.deref v)) := by
@@ -90,6 +91,34 @@ theorem as_slice {v : Vec A} (seen : addr.load base = some (vec f v)) :
     some (Datum.array ((v.val.map f).take v.val.length)) else none) = some (.array (v.val.map f))
   simp only [List.length_map,le_refl,ite_true]
   rw [List.take_of_length_le (by rw [List.length_map])]
+
+/-- Although table_hashes runs first, both child frames are available
+    from the accepting worker. Use the later vote for the same index
+    slice to rule out repeated keys in the earlier hash scan. -/
+theorem Stored.checked_queries {G : Type} {env : HayateRustUllbcDriver.Handler G}
+    {p : HayateRustUllbcLocalLibrary.Local} {orders : HayateRustUllbcParallel.Order G}
+    {cleanup : HayateRustUllbcExit.Dispose} {fuel depth : Nat} {state : G}
+    (stored : Stored witness.base witness.layout data)
+    (frames : HayateRustUllbcGroupRoute.Frames (HayateRustUllbcWorkerLibrary.libraryFor
+      (HayateRustUllbcTableServices.helpers eval (HayateRustUllbcSliceServices.install p))
+      orders env) cleanup fuel depth state witness)
+    (size : witness.outputs.length = data.ids.val.length) :
+    CheckedQueries data.ids := by
+  obtain ⟨n,post,after,_,im,_,frame⟩ := frames.path
+  have moved := stored.shift im
+  let view := witness.layout.shift
+  let input := merkleLayout (view.root witness.index) data.depth view.queries data.ids
+    Layout.digests witness.outputs.length (view.proof witness.index)
+  have valid : input.Valid after := by
+    have get := moved.queries
+    rw [← length moved.queries] at get
+    exact merkle_valid get (by rw [size]; exact fits _)
+  have args : view.merkle witness.index witness.outputs.length = input.args := by
+    rw [Layout.merkle,show input = merkleLayout _ _ _ _ _ _ _ from rfl,merkle_args]
+    rw [length moved.queries]
+    simp only [view,Layout.shift,stored.bits,word]
+  rw [args] at frame
+  exact merkle_checked (HayateRustUllbcMerkleQueries.accepted valid frame)
 
 variable (ok : Chosen witness data ix root members proof)
 include ok
@@ -105,7 +134,7 @@ theorem Chosen.leaf (seen : witness.HashReceipt (some ⟨after,req,reply⟩))
   have groupMembers := as_slice (moved.elements ok.selected).2.1
   let view := witness.layout.shift
   refine ⟨_,_,_,_,_,_,_,view.context,view.columns,view.heights,view.queries,
-    view.members witness.index,typed,?_,moved.context,?_,?_,?_,groupMembers⟩
+    view.members witness.index,typed,?_,moved.context,?_,?_,?_,groupMembers,ok.queries⟩
   · change view.leaves witness.index witness.members.length = _
     rw [Layout.leaves,ok.membersEq,List.length_map]
     rw [length moved.columns,length moved.heights,length moved.queries]
@@ -143,5 +172,7 @@ end Native
 #print axioms Native.StackRun.Tables.as_slice
 #print axioms Native.StackRun.Tables.Chosen.leaf
 #print axioms Native.StackRun.Tables.Chosen.path
+
+#print axioms Native.StackRun.Tables.Stored.checked_queries
 end
 end RustMachine

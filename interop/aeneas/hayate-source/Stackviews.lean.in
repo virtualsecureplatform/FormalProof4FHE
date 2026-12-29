@@ -98,7 +98,16 @@ theorem Batch.length (ok : Batch a mem vals) :
   obtain ⟨_,_,rfl,stored,args⟩ := ok
   rw [args.count]
   exact stored.parent
-/-- View the arguments to table_hashes, before any execution of that child. -/
+/-- The two calls from the same worker receive identical query slices.
+    Its true Merkle vote supplies these facts for the leaf computation. -/
+structure CheckedQueries (ids : Slice Usize) : Prop where
+  nonempty : (branches.keys ids) ≠ []
+  ordered : (branches.keys ids).Pairwise (· < ·)
+
+theorem CheckedQueries.unique (checked : CheckedQueries ids) : (branches.keys ids).Nodup :=
+  checked.ordered.imp (fun h => Nat.ne_of_lt h)
+
+/-- View the arguments to table_hashes on the worker's accepting route. -/
 def LeafInput (a : C α) (mem : Heap) (vals : List Datum) :=
   ∃ ctx cs hs lifted ids width ms p q r s t,
     LeafFields a ctx cs hs lifted ids width ms ∧
@@ -108,7 +117,8 @@ def LeafInput (a : C α) (mem : Heap) (vals : List Datum) :=
     (Address.slice q cs.val.length).load mem = some (array (vec (vec field)) cs) ∧
     (Address.slice r hs.val.length).load mem = some (array word hs) ∧
     (Address.slice s ids.val.length).load mem = some (array word ids) ∧
-    (Address.slice t ms.val.length).load mem = some (array word ms)
+    (Address.slice t ms.val.length).load mem = some (array word ms) ∧
+    CheckedQueries ids
 
 /-- The check_multi ABI contains five inputs. The boolean vote is
     independently recovered from the child's return slot. -/
@@ -152,6 +162,38 @@ theorem PathInput.words (ok : PathInput a mem vals) : Words multiPath.id a vals 
     rcases this with rfl|rfl|rfl|rfl|rfl <;> first | rfl | contradiction
   subst i
   exact ⟨_,size_bound depth,rfl,fields.bits⟩
+/-- Convert the Aeneas word slice without reading an untyped query
+    supplied by the value interpretation. -/
+def merkleLayout (root : Address) (height : Usize) (pos : Address) (ids : Slice Usize)
+    (leaves : Address) (size : Nat) (proof : Address) : HayateRustUllbcMerkleEntry.Layout :=
+  ⟨root,height.val,pos,branches.keys ids,leaves,size,proof⟩
+
+theorem merkle_valid {pos leaves root proof : Address} {height : Usize} {n : Nat}
+    (seen : (Address.slice pos ids.val.length).load mem = some (array word ids))
+    (small : n < 2^64) : (merkleLayout root height pos ids leaves n proof).Valid mem := by
+  refine ⟨size_bound height,?_,small,?_,?_⟩
+  · change (ids.val.map UScalar.val).length < 2^64
+    rw [List.length_map]
+    exact fits _
+  · intro x hx
+    obtain ⟨u,_,rfl⟩ := List.mem_map.mp hx
+    exact size_bound u
+  change (Address.slice pos (ids.val.map UScalar.val).length).load mem =
+    some (.array ((ids.val.map UScalar.val).map Datum.bits))
+  rw [List.length_map,List.map_map]
+  exact seen
+
+theorem merkle_args (root pos leaves proof : Address) (height : Usize)
+    (ids : Slice Usize) (n : Nat) :
+    (merkleLayout root height pos ids leaves n proof).args =
+      [.pointer root none,word height,.pointer pos (some ids.val.length),
+        .pointer leaves (some n),.pointer proof none] := by
+  simp only [merkleLayout,HayateRustUllbcMerkleEntry.Layout.args,branches.keys,List.length_map,word]
+
+theorem merkle_checked {pos leaves root proof : Address} {height : Usize} {n : Nat}
+    (ok : HayateRustUllbcMerkleQueries.Validated (merkleLayout root height pos ids leaves n proof)) :
+    CheckedQueries ids :=
+  ⟨ok.nonempty,ok.sorted⟩
 end Tables
 end StackRun
 end Native
@@ -161,5 +203,10 @@ end Native
 #print axioms Native.StackRun.Tables.size_bound
 #print axioms Native.StackRun.Tables.LeafInput.words
 #print axioms Native.StackRun.Tables.PathInput.words
+
+#print axioms Native.StackRun.Tables.CheckedQueries.unique
+#print axioms Native.StackRun.Tables.merkle_valid
+#print axioms Native.StackRun.Tables.merkle_args
+#print axioms Native.StackRun.Tables.merkle_checked
 end
 end RustMachine
