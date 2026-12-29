@@ -1167,6 +1167,38 @@ conversion, external calls and callback order. These contracts still
 require implementation proofs before the bound can be applied to
 every release run.
 
+### What a successful parallel call establishes
+
+The extractor checks the iterator adapters and the instantiated
+item type of each `Fn::call`. Three lifted sites enumerate a shared
+vector and the table-path site consumes a range of group indices.
+`HayateRustUllbcClosure.restored` identifies the closure's actual
+moved-out slot. During a callback the borrowed closure occupies
+that slot and the caller's iterator has been consumed.
+
+The scheduler can propose any encounter order. The evaluator checks
+that it is a permutation of the indices and uses producer order
+otherwise. It runs the resolved Rust body on each item in a fresh
+frame. An error short-circuits the batch. An empty batch succeeds.
+`HayateRustUllbcParallel.accepted_iff` characterizes success in both
+directions, with the exact initial and final handler states.
+`HayateRustUllbcWorkerEvent.executed` derives the successful frames
+from the monitored instruction and the caller's continuation.
+
+`StackRun.realized` constructs the protocol batch. For the table
+site its typed worker calls use the same frame images and indices.
+The three lifted sites have empty callback lists in the protocol
+projection. The recursive Rust evaluator still executes those
+bodies. The result of a successful batch is the fixed Rust
+`Ok(())` and no callback can write through a mutable argument.
+The environment cannot return a result in place of the batch.
+
+This models a linearization. It does not prove that Rayon or an
+arbitrary native thread interleaving refines the model.
+`StackRun.Compatible` still requires agreement of the table count
+and schedule, the typed worker data and the receiver interpretation.
+The remaining local rules also cover the invariant at the call.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.
