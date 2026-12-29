@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Exact sampling weights for a random vertex change](GSWOneCircular.md#exact-sampling-weights-for-a-random-vertex-change)
+constructs an exact finite sampler for the
+random vertex comparison with harmonic loss.
+
 [A single batch with one binary linear hint per pair](GSWOneCircular.md#a-single-batch-with-one-binary-linear-hint-per-pair)
 reduces the compiled comparison to one batch of
 noisy affine samples with a binary linear hint.

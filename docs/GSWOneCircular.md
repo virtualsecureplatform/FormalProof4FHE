@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Exact sampling weights for a random vertex change](#exact-sampling-weights-for-a-random-vertex-change)
+constructs one distribution of vertex shifts
+that turns a mean comparison into a single flip.
+
 [A single batch with one binary linear hint per pair](#a-single-batch-with-one-binary-linear-hint-per-pair)
 gives a reversible decoder and a one-table
 characterization of the stored-key comparison.
@@ -21442,6 +21446,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Exact sampling weights for a random vertex change
+
+[FlipAverage.identity](../FormalProof4FHE/LWE/GSWOneCircularFlipAverageSampler.lean)
+constructs a single sampler P on d-bit strings, depending
+only on d. For any real function f on the cube,
+
+    f(0) − average f = C · E[x ← P] (f(x) − average over i of f(x with bit i flipped)).
+
+Theorem harmonic gives C = d(1 + 1/2 + … + 1/d)/2.
+For d positive it lies between 1/2 and d². The zero-dimensional
+case has zero discrepancy and zero cost.
+
+[Theorem recurrence](../FormalProof4FHE/LWE/GSWOneCircularFlipAverageMean.lean)
+starts with some positions fixed to zero and the remaining
+positions uniformly random. Flipping a free bit has no
+effect on the mean. Releasing a uniformly chosen fixed bit
+uses the mean change under one uniform flip multiplied
+by d/(2m), where m is the number still fixed. Summing
+over m gives positive weights with common denominator
+2 · 2^d · d! before normalization. The sampler is represented
+as a uniform draw from a finite type with those ticket counts.
+The proof concerns the law and its action on acceptance
+probabilities. It gives no running-time bound on ticket
+generation.
 
 ### A single batch with one binary linear hint per pair
 

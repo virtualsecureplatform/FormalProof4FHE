@@ -3232,6 +3232,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSignedErrorSampler
 import FormalProof4FHE.LWE.GSWOneCircularSignedErrorSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSingleHintDecode
 import FormalProof4FHE.LWE.GSWOneCircularSingleHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFlipAverageMean
+import FormalProof4FHE.LWE.GSWOneCircularFlipAverageSampler
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23417,6 +23419,31 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.outside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.erase_false
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.erase_true
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.full_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.fee_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.gain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.recurrence
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.integrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.denom_pos
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.contribution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.integral_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.polynomial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.descend
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.weights
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.distribution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.exists_sampler
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.harmonic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FlipAverage.upper
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
