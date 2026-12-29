@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Choosing a response translation from the remaining information](GSWOneCircular.md#choosing-a-response-translation-from-the-remaining-information)
+uses the conditional comparison to allow secret and table
+dependent choices from a polynomial list of response shifts.
+
 [Conditional variance of a refreshed LWE column](GSWOneCircular.md#conditional-variance-of-a-refreshed-lwe-column)
 uses the exact extra sample to bound mean conditional
 changes when refreshing only one column.

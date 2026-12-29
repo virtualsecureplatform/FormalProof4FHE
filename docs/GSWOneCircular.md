@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Choosing a response translation from the remaining information](#choosing-a-response-translation-from-the-remaining-information)
+allows one joint offset vector selected by a label
+unchanged by exact column refreshes.
+
 [Conditional variance of a refreshed LWE column](#conditional-variance-of-a-refreshed-lwe-column)
 proves a conditional comparison for one column with the
 rest of the ordinary table, secret and noise held fixed.
@@ -21334,6 +21338,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Choosing a response translation from the remaining information
+
+[AdaptiveTranslate.stored](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveTranslateSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux to prove
+the stored game for observers satisfying Realizes on the
+short table. Theorem conditional gives the mean absolute
+comparison with uniform on that table.
+
+Choose a set T of columns, a scalar h and a polynomial
+list of response vectors v. The label choosing v may
+depend on s and the entire ordinary table X, provided it
+is unchanged by adding h times any exact pair (a,⟨s,a⟩)
+to any one column of T. Require that, for every s and X,
+the observer accepts with the same probability after
+adding either all the genuine products or the selected
+h v restricted to T. The label need not be computable.
+
+Theorem many bounds the mean absolute difference from the
+ordinary table by twice the number of labels times |T|
+times the uniform conditional deviation bound. The same
+label is retained throughout. Replacing the exact refresh
+by a fully independent refresh in one column absorbs its
+offset. Charging the absolute deviations before averaging
+allows for the dependence of the label on the original X.
+A polynomial list realizing all observers remains unproved.
 
 ### Conditional variance of a refreshed LWE column
 
