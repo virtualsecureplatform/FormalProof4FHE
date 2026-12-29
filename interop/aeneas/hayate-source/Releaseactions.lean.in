@@ -1,0 +1,181 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Release
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+
+variable {src : Source α}
+open Assembly (Ready fields)
+open Running (identifier measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {svc : Services α}
+
+variable {finalState : Store α} {rq : Request α} {tokens : List Token}
+    {u₀ u₁ : Point T} {addresses : List Input} {live₀ live₁ : Live} {op₀ : Op S} {dest₀ : S}
+open Ordinary (BodyCall Apply Compare Batch Corresponds)
+open HayateRustMir (Rhs Statement Callee)
+variable {children : BodyCall α} {rhs : Rhs} {fn : Callee} {st : Statement}
+/-- A normal assignment uses the current local bank and its defining
+    expression. Only an erased right hand side can use the extra word. -/
+def put (machine : Machine α) (i j k : Nat) (a : C α) (s : Locals α) (d : Nat) (rhs : Rhs) :=
+  let word := (machine.operands i a j k s).word
+  s.update i j k a (.put d rhs)
+    ⟨nextTag env a s.bank s.reg (views i) d (producer i j k) word rhs,s.memory,.fields [],[],[]⟩
+
+def unwrap (i j k : Nat) (a : C α) (s : Locals α) (d : Nat) :=
+  s.update i j k a (.unwrap d) ⟨s.reg,s.memory,.fields [],[],[]⟩
+
+def receive (i j k : Nat) (a : C α) (s : Locals α) (ref : SiteRef) (v : V α)
+    (m : Memory) (vs : List (V α)) :=
+  s.update i j k a (.visit ref) ⟨s.reg,m,v,vs,[v]⟩
+
+def writeCall (i j k : Nat) (a : C α) (s : Locals α) (ref : SiteRef) (d : Nat)
+    (how : Poll) (worker : Option SiteRef) (v : V α) (m : Memory) (vs os : List (V α)) :=
+  s.update i j k a (.invoke ref d how worker)
+    ⟨HayateRustMir.set s.reg d (voted i j k a s.bank v how),m,v,vs,os ++ [v]⟩
+
+/-- A completed poll stores the actual payload. Failure has no local
+    continuation in this relation. Completeness for arbitrary normal
+    returns is proved from the control certificates. -/
+inductive Atomic (w : World) (id : Block) (machine : Machine α)
+    (children : BodyCall α) (i j k : Nat) (a : C α) (s : Locals α) (p : Session) :
+    Instruction → Locals α → List (V α) → Session → Prop
+  | write (d : Nat) (rhs : Rhs) :
+    Atomic w id machine children i j k a s p (.put d rhs)
+      (put machine i j k a s d rhs) [] p
+  | extract (d : Nat) (ok : verdict i s d = 0) :
+    Atomic w id machine children i j k a s p (.unwrap d) (unwrap i j k a s d) [] p
+  | observe {ref : SiteRef} {v : V α} {q : Session} {m : Memory} {c : C α} {vs : List (V α)}
+      (call : Apply w id children i a s.bank ref ((machine.operands i a j k s).free [])
+        p s.memory v q m c vs) :
+    Atomic w id machine children i j k a s p (.visit ref) (receive i j k a s ref v m vs) vs q
+  | poll {ref : SiteRef} {d : Nat} {how : Poll} {worker : Option SiteRef}
+      {os vs ws : List (V α)} {q z : Session} {m n : Memory} {c : C α} {v : V α}
+      (jobs : Batch w id children i a s.bank worker (machine.operands i a j k s).callbacks
+        p s.memory os q m ws)
+      (call : Apply w id children i a s.bank ref ((machine.operands i a j k s).free os)
+        q m v z n c vs)
+      (ok : how.accept (voted i j k a s.bank v how) = true)
+      (test : Compare i ref c (verdict i (writeCall i j k a s ref d how worker v n (ws ++ vs) os) d)) :
+    Atomic w id machine children i j k a s p (.invoke ref d how worker)
+      (writeCall i j k a s ref d how worker v n (ws ++ vs) os) (ws ++ vs) z
+theorem Atomic.ordinary
+    (h : Atomic w id machine children i j k a s left op t vs right) :
+    Ordinary.Step w id machine children i j k a s left op t vs right := by
+  cases h with
+  | write d rhs => exact .done (.assign d rhs) trivial
+  | extract d ok => exact .done (.unwrap d ok) trivial
+  | observe call => exact .done (.see call) trivial
+  | @poll ref d how worker os vs ws q z m n c v jobs call ok test =>
+    have run := Ordinary.Effect.invoke (r := s.reg) (i := i) (j := j) (k := k)
+      (d := d) (how := how) (advice := machine.operands i a j k s) jobs call
+    rw [ok,ite_eq_left rfl] at run
+    exact .done run test
+theorem atomic (links : Corresponds children nested)
+    (h : InstructionStep w id machine nested i j k a s p₀ op t vs xs p₁)
+    (ok : Passed xs) :
+    Atomic w id machine children i j k a s p₀.receiver op t vs p₁.receiver := by
+  cases h with
+  | done execute check =>
+    cases execute with
+    | assign d rhs => exact .write d rhs
+    | unwrap d tag => exact .extract d tag
+    | see call => exact .observe (Ordinary.apply_call links call)
+    | error => cases ok.split.2.one
+    | @invoke worker d ref how os vs ws q z m n ys c v jobs call =>
+      have passed : how.accept (voted i j k a s.bank v how) = true := ok.split.2.one
+      rw [passed,ite_eq_left rfl] at check ⊢
+      exact .poll (Ordinary.batch_of_jobs links jobs) (Ordinary.apply_call links call)
+        passed (Ordinary.last_call.mp check)
+end Release
+end Native
+
+#print axioms Native.Release.Atomic.ordinary
+#print axioms Native.Release.atomic
+end
+end RustMachine
