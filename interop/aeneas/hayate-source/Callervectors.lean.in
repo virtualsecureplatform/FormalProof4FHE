@@ -1,0 +1,232 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+variable {e : Visit α} {prior later : List (V α)} {l : Nat}
+    {P : List (V α) → Visit α → Prop}
+/-- A caller's ordinary return vector, with a predicate at each
+    instruction reading the vector before appending its own result. -/
+inductive Feed (P : List (V α) → Visit α → Prop) :
+    List (V α) → List (Visit α) → List (V α) → Prop
+  | nil (s : List (V α)) : Feed P s [] s
+  | cons {s t : List (V α)} {e : Visit α} {xs : List (Visit α)}
+      (head : P s e) (tail : Feed P (s ++ [e.ret]) xs t) : Feed P s (e :: xs) t
+
+theorem Feed.one (h : P prior e) : Feed P prior [e] (prior ++ [e.ret]) :=
+  .cons h (.nil _)
+
+theorem Feed.append (left : Feed P prior xs vs) (right : Feed P vs ys later) :
+    Feed P prior (xs ++ ys) later := by
+  induction left with
+  | nil => exact right
+  | cons head _ ih => exact .cons head (ih right)
+
+theorem Feed.result (flow : Feed P prior xs later) :
+    later = prior ++ xs.map Visit.ret := by
+  induction flow with
+  | nil => simp
+  | cons _ _ ih => rw [ih,List.append_assoc];rfl
+
+theorem Feed.next (flow : Feed P prior (e :: xs) later) :
+    P prior e ∧ Feed P (prior ++ [e.ret]) xs later := by cases flow; exact ⟨by assumption,by assumption⟩
+def workerSite (i : Nat) (ref : SiteRef) :=
+  ∃ b ∈ (methods i).blocks, ∃ rf d how, Instruction.invoke rf d how (some ref) ∈ b.instructions
+
+def ordinary (i : Nat) : Bool :=
+  (methods i).blocks.all fun b => b.instructions.all fun op =>
+    match op with
+    | .invoke _ _ _ (some _) => false
+    | _ => true
+
+theorem ordinary.direct (yes : ordinary i = true) : ¬ workerSite i ref := by
+  rintro ⟨bb,hit,rf,d,how,site⟩
+  cases List.all_eq_true.mp (List.all_eq_true.mp yes _ hit) _ site
+
+/-- Only the unobserved arguments are computed by local code.
+    The register projection and receiver semantics still apply. -/
+def ReadAt (w : World) (id : Block) (machine : Machine α) (nested : Nested α)
+    (i : Nat) (a : C α) (prior : List (V α)) (e : Visit α) :=
+  ∃ bb ∈ (methods i).blocks, e.ref ∈ places bb ∧
+    ∃ bank free p mem q mem' vs, Enter w id nested i a bank e.ref free p mem e.ret q mem' e.arg vs ∧
+    (workerSite i e.ref ∨
+     ∃ j k s os, prior = s.returns ++ os ∧ free = (machine.operands i a j k s).free os)
+theorem Dispatch.feed (block : bb ∈ (methods i).blocks) (site : ref ∈ places bb)
+    (worker : workerSite i ref)
+    (h : Dispatch w id nested i a bank ref batch p₀ mem results p₁ mem' xs vs) :
+    Feed (ReadAt w id machine nested i a) prior xs (prior ++ results) := by
+  induction h generalizing prior with
+  | nil => rw [List.append_nil];exact .nil _
+  | @cons s _ _ _ _ _ _ _ out _ os _ _ _ step _ ih =>
+    refine .cons ⟨_,block,site,_,_,_,_,_,_,_,step,.inl worker⟩ ?_
+    simpa only [event,List.append_assoc,List.cons_append,List.nil_append] using
+      ih (prior := prior ++ [out])
+
+theorem Jobs.feed (block : bb ∈ (methods i).blocks)
+    (member : Instruction.invoke ref d how worker ∈ bb.instructions)
+    (h : Jobs w id nested i a bank worker batch p₀ mem results p₁ mem' xs vs) :
+    Feed (ReadAt w id machine nested i a) prior xs (prior ++ results) := by
+  cases worker with
+  | none =>
+    obtain ⟨rfl,_,_,rfl,_⟩ := h
+    rw [List.append_nil]
+    exact .nil _
+  | some rf =>
+    have site : rf ∈ places bb := List.mem_append_left _
+      (List.mem_flatMap.mpr ⟨_,member,List.mem_cons_of_mem _ List.mem_cons_self⟩)
+    exact Dispatch.feed block site ⟨_,block,_,_,_,member⟩ h
+theorem Action.feed (block : bb ∈ (methods i).blocks) (member : op ∈ bb.instructions)
+    (h : Action w id nested i j k a s.reg s.bank s.memory (machine.operands i a j k s)
+      p₀ op change xs p₁) (ok : Passed xs) :
+    Feed (ReadAt w id machine nested i a) s.returns xs (s.returns ++ change.values) := by
+  have sites : ∀ ref ∈ HayateRustPrivacy.slots op, ref ∈ places bb :=
+    fun _ hit => List.mem_append_left _ (List.mem_flatMap.mpr ⟨op,member,hit⟩)
+  cases h with
+  | assign | unwrap => change Feed _ _ _ (_ ++ []);rw [List.append_nil];exact .nil _
+  | see call =>
+    exact .one ⟨_,block,sites _ List.mem_cons_self,_,_,_,_,_,_,_,call,
+      .inr ⟨j,k,s,[],(List.append_nil _).symm,rfl⟩⟩
+  | error => cases ok.split.2.one
+  | @invoke wkr dest rf how₀ os vs ws t z m n ys c v jobs call =>
+    have passed : how₀.accept (voted i j k a s.bank v how₀) = true := ok.split.2.one
+    rw [passed]
+    change Feed _ _ _ (_ ++ (os ++ [v]))
+    rw [← List.append_assoc]
+    exact (jobs.feed block member).append
+      (.one ⟨_,block,sites _ List.mem_cons_self,_,_,_,_,_,_,_,call,
+        .inr ⟨j,k,s,os,rfl,rfl⟩⟩)
+theorem InstructionStep.feed (block : bb ∈ (methods i).blocks) (member : op ∈ bb.instructions)
+    (h : InstructionStep w id machine nested i j k a s p₀ op t vs xs p₁) (ok : Passed xs) :
+    Feed (ReadAt w id machine nested i a) s.returns xs t.returns := by
+  cases h with
+  | done action _ => exact action.feed block member ok
+
+theorem Instructions.feed (block : bb ∈ (methods i).blocks)
+    (members : ∀ op ∈ ops, op ∈ bb.instructions)
+    (h : Instructions w id machine nested i a bb k ops s p₀ t vs xs p₁) (ok : Passed xs) :
+    Feed (ReadAt w id machine nested i a) s.returns xs t.returns := by
+  induction h with
+  | nil => exact .nil _
+  | cons step _ ih =>
+    exact (step.feed block (members _ List.mem_cons_self) ok.split.1).append
+      (ih (fun _ h => members _ (List.mem_cons_of_mem _ h)) ok.split.2)
+
+theorem Branch.feed (block : bb ∈ (methods i).blocks) (termEq : bb.endOp = term)
+    (h : Branch w id nested i a (operand machine i a bb s) s p₀ term pc t vs xs p₁ d) :
+    Feed (ReadAt w id machine nested i a) s.returns xs t.returns := by
+  cases h with
+  | mark _ _ _ rf _ call =>
+    have site : rf ∈ places bb := by
+      rw [places,termEq];exact List.mem_append_right _ List.mem_cons_self
+    exact .one ⟨_,block,site,_,_,_,_,_,_,_,call,
+      .inr ⟨_,_,s,[],(List.append_nil _).symm,rfl⟩⟩
+  | _ => exact .nil _
+theorem Path.feed (h : Path w id machine nested i a fuel pc s p₀ t vs xs p₁) (ok : Passed xs) :
+    Feed (ReadAt w id machine nested i a) s.returns xs t.returns := by
+  induction h with
+  | stop => exact .nil _
+  | next found body branch _ ih =>
+    have hit := List.mem_of_find?_eq_some found
+    exact (body.feed hit (fun _ h => h) ok.split.1).append
+      ((branch.taken.feed hit rfl).append (ih ok.split.2.split.2))
+
+theorem Path.returns (point : Point T)
+    (h : Path w id machine nested i a fuel 1 (machine.start i a) p₀ t vs xs p₁)
+    (ok : HayateRustReturnValues.finish vs (machine.value i a t) = some val) :
+    t.returns = xs.map Visit.ret :=
+  (h.feed (h.passed point ok)).result
+end Native
+
+#print axioms Native.Feed.one
+#print axioms Native.Feed.append
+#print axioms Native.Feed.result
+#print axioms Native.Feed.next
+#print axioms Native.ordinary.direct
+#print axioms Native.Dispatch.feed
+#print axioms Native.Jobs.feed
+#print axioms Native.Action.feed
+#print axioms Native.InstructionStep.feed
+#print axioms Native.Instructions.feed
+#print axioms Native.Branch.feed
+#print axioms Native.Path.feed
+#print axioms Native.Path.returns
+end
+end RustMachine
