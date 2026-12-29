@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Leaving only one small block outside a stable response record](GSWOneCircular.md#leaving-only-one-small-block-outside-a-stable-response-record)
+allows a stable response record covering
+all but FreeSet.aux k secret positions.
+
 [Blocks chosen after the base responses are fixed](GSWOneCircular.md#blocks-chosen-after-the-base-responses-are-fixed)
 controls the diagonal with nonnegative
 block weights chosen separately at each response base.

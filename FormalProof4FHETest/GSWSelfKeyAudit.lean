@@ -3287,6 +3287,8 @@ import FormalProof4FHE.LWE.GSWOneCircularOuterBlockLift
 import FormalProof4FHE.LWE.GSWOneCircularOuterBlockSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockDiagonalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBlockDiagonalTable
+import FormalProof4FHE.LWE.GSWOneCircularBlockRecordsChoice
+import FormalProof4FHE.LWE.GSWOneCircularBlockRecordsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23952,6 +23954,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockDiagonal.unit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockDiagonal.remove
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockDiagonal.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.missing_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.high_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.agrees
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.penalty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.by_span
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BlockRecords.stable
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

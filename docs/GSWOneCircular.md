@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Leaving only one small block outside a stable response record](#leaving-only-one-small-block-outside-a-stable-response-record)
+allows all but FreeSet.aux k vertices in
+a stable response record, with failures measured on uniform displays.
+
 [Blocks chosen after the base responses are fixed](#blocks-chosen-after-the-base-responses-are-fixed)
 charges the mean rank and any missing
 weight when a response base selects several candidate blocks.
@@ -21542,6 +21546,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Leaving only one small block outside a stable response record
+
+[BlockRecords.stable](../FormalProof4FHE/LWE/GSWOneCircularBlockRecordsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. At a
+response vector b, choose a vertex set B(b) by any rule.
+Keep the residuals and the reference words touching B(b)
+as in ResponseCovers. Agreement on these fields must
+preserve both B and the centered test as a function of
+the masks. Require at least d = FreeSet.aux k vertices
+outside B(b). Either requirement may fail with negligible
+probability over **uniform** b. There is no computation
+requirement for the record or for processing b. Each
+centered test at fixed responses must have polynomial
+circuit cost.
+
+Theorem secure also allows polynomial-dimensional spans
+in place of identical centered tests on the compatible
+responses. The only positions needed outside the record
+are d = 2Rw, with R = FreeSet.rounds k and w = width at
+FreeSet.index k. All public rows remain in both branches.
+
+[The choice argument](../FormalProof4FHE/LWE/GSWOneCircularBlockRecordsChoice.lean)
+uses weight one for a chosen block T(b) meeting the
+size and rank conditions and zero elsewhere. At a
+display y the missing weight is bounded by testing
+the particular candidate T(y). For each fixed candidate
+translate back to the base and then sum over candidates.
+This charges only failures of the base conditions
+and changes from T(b) to T(b+H(T(b),s)) under independent
+uniform b,s. Theorem selected does not require stability
+under any other shift. A fixed block need not work at
+all bases. Showing the needed properties for general
+polynomial observers remains open.
 
 ### Blocks chosen after the base responses are fixed
 
