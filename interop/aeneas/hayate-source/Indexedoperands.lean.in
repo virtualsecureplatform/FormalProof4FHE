@@ -1,0 +1,144 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+namespace Indexed
+variable {other : Machine α} {data : Runtime.LocalData α}
+    {nextCalls : Nested α}
+variable {impl alt : Erased α}
+theorem table_data (machine : Machine α) (a : C α) (j k : Nat) (s : Locals α) :
+    machine.whir.operands tablePaths.id a j k s = machine.operands tablePaths.id a j k s := by
+  have notRound : ¬ roundDriver tablePaths.id := by unfold roundDriver;decide +kernel
+  have notVisit : ¬ visiting tablePaths.id := by
+    unfold visiting gateDriver
+    decide +kernel
+  have notGate : ¬ gateDriver tablePaths.id := by unfold gateDriver;decide +kernel
+  have notSlot : tablePaths.id ≠ slotDigests.id := by decide
+  have notStack : tablePaths.id ≠ stackDigest.id := by decide
+  simp only [Machine.whir,Machine.visitors,Machine.supply,visitInputs,supplyContext,
+    ite_eq_right notRound,notVisit,false_and,ite_false,ite_eq_right notGate,
+    ite_eq_right notSlot,notStack]
+
+theorem normalized_table (machine : Machine α) (a : C α) (j k : Nat) (s : Locals α) :
+    machine.parallel.operands tablePaths.id a j k s =
+      normalize tablePaths.id a (machine.operands tablePaths.id a j k s) := by
+  simp only [Machine.parallel,table_data,normalize,ite_true]
+theorem parallel (eq : ∀ j k s,
+    normalize i a (machine.operands i a j k s) = normalize i a (other.operands i a j k s)) :
+    Matches machine.parallel other.parallel i a := by
+  intro j k s
+  by_cases table : i = tablePaths.id
+  · subst i
+    rw [normalized_table,normalized_table,eq j k s]
+    exact ⟨rfl,rfl,fun _ => rfl⟩
+  have word : (machine.operands i a j k s).word = (other.operands i a j k s).word :=
+    by have result := congrArg Runtime.LocalData.word (eq j k s);exact result
+  have free : (machine.operands i a j k s).free = (other.operands i a j k s).free :=
+    by have result := congrArg Runtime.LocalData.free (eq j k s);exact result
+  refine ⟨?_,?_,fun h => (table h).elim⟩
+  all_goals
+    simp only [Machine.parallel,ite_eq_right table,Machine.whir,Machine.visitors,Machine.supply]
+    split <;> split <;> simp only [word,free]
+theorem using_procedures (table : Procedures α)
+    (eq : Matches machine.parallel other.parallel i a) :
+    Matches (Procedures.build table machine).lower (Procedures.build table other).lower i a := by
+  intro j k s
+  obtain ⟨word,free,workers⟩ := eq j k s
+  change Same i (Procedures.operand table machine.parallel i a j k s)
+    (Procedures.operand table other.parallel i a j k s)
+  cases present : table i with
+  | none =>
+    simp only [Procedures.operand,present]
+    exact ⟨word,free,workers⟩
+  | some f =>
+    cases check : f.guardAt j <;>
+      simp only [Procedures.operand,present,Machine.supply,check] <;>
+      exact ⟨by first | exact word | rfl,by rw [free],workers⟩
+end Indexed
+end Native
+
+#print axioms Native.Indexed.table_data
+#print axioms Native.Indexed.normalized_table
+#print axioms Native.Indexed.parallel
+#print axioms Native.Indexed.using_procedures
+end
+end RustMachine
