@@ -663,6 +663,7 @@ def assemble(modules):
     files["Library"] = "\n".join(registry)
     files["Hashing"] = hashing(parts, index)
     files["Proofs"] = modules.proofs
+    files["ProofMemory"] = modules.proof_memory
     files["Messages"] = modules.messages
     files["Literals"] = modules.literals
     files["Receivers"] = receivers.generate(parts)
