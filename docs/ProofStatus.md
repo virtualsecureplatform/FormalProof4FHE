@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Using average approximation at fixed overlaps](GSWOneCircular.md#using-average-approximation-at-fixed-overlaps)
+gives security when restricted answers admit low
+dual norm approximations on average.
+
 [Free bits at fixed overlap counts](GSWOneCircular.md#free-bits-at-fixed-overlap-counts)
 provides unary key substitutions that keep all
 projected overlaps fixed with a small additive error.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Using average approximation at fixed overlaps](#using-average-approximation-at-fixed-overlaps)
+allows an averaged approximation error inside the
+probe bound without a factor for overlap labels.
+
 [Free bits at fixed overlap counts](#free-bits-at-fixed-overlap-counts)
 constructs uniform key substitutions that preserve
 all overlap counts and bounds the exceptional keys.
@@ -21658,6 +21662,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Using average approximation at fixed overlaps
+
+[FiberProbe.family](../FormalProof4FHE/LWE/GSWOneCircularFiberProbeSecurity.lean)
+proves reusable correctness and real versus zero
+security under OuterLWE.Secure FreeSet.index FreeSet.aux
+for polynomial observers meeting Approximate. The
+mean absolute estimate in translated also works with
+any key-dependent shift satisfying the same criterion.
+In the stored game the real shift is the entire fresh
+GSW stamp. All same-key public rows are retained.
+
+Write w = width (FreeSet.index k) and d = FreeSet.aux k.
+Choose u ≤ n ≤ N and h,r,b with
+
+    n h ≤ N,   (h+1)^d 2^w ≤ 2^h,
+    4^(r+1) (r+3+b+w) ≤ u.
+
+[Close](../FormalProof4FHE/LWE/GSWOneCircularFiberProbeProjection.lean)
+is required after replacing key coordinates by
+arbitrary constants or unary functions on n bits.
+One may then choose a uniform mixture of restrictions
+to u bits that admit pullback of subset sums modulo
+2^(r+2). The mixture is common to all observations.
+For each fixed raw observation, approximate acceptance
+on the shifted view by a function of dual norm at
+most 2^b at order r on each restriction. Its absolute
+error averaged over restrictions and free bits must
+be negligible, uniformly in the observation.
+
+The overlap-preserving substitutions in FiberSwitch
+let the projection be fixed first. Thus the probe
+bound includes the approximation error once, plus
+(n+2) 2^(−w). The approximation may change with each
+raw observation. This criterion still requires a
+separate approximation proof for the circuit class.
 
 ### Free bits at fixed overlap counts
 

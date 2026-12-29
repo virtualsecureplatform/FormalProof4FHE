@@ -3344,6 +3344,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskLayersParameters
 import FormalProof4FHE.LWE.GSWOneCircularMaskLayersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiberSwitchCounts
 import FormalProof4FHE.LWE.GSWOneCircularFiberSwitchCube
+import FormalProof4FHE.LWE.GSWOneCircularFiberProbeProjection
+import FormalProof4FHE.LWE.GSWOneCircularFiberProbeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24499,6 +24501,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.wiring
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.systematic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberSwitch.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.error_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.restricted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.at_view
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.blank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.rate_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.uniform_rate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
