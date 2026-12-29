@@ -1,0 +1,156 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustFlow (Stage Follows)
+open HayateRustAtFrame (Facts)
+open HayateRustWidths (Along Lanes Column Limited)
+open HayateRustDrawSites (Kind)
+variable {e : Visit α} {l : Nat} {parent : C α} {rs : Local (Item α)}
+    {kind : Kind}
+open Runtime.Packets (phaseWord)
+open HayateRustWidths (accepts needs Roles)
+open HayateRustDominance (Dominates)
+/-- The primitive is independent of the oracle and reader state. Instantiating
+    its universal specification once exposes the extracted arithmetic. -/
+theorem Kernel.specification (h : Kernel name c) :
+    ∃ (w : World) (x : State Unit), Instrument.foreign w name c x x := by
+  let u : World := fun _ => 0
+  obtain ⟨t,_⟩ := stream.initial u (Array.to_slice stream.blank) stream.blank
+  let x : State Unit := ⟨(),⟨t,none,0,0⟩,0,[],[],[]⟩
+  exact ⟨_,_,(h u stream.blank).2 x⟩
+
+theorem Kernel.functions (h : Kernel name c) : Frames.Functions nativeConfig name c := by
+  obtain ⟨_,_,spec⟩ := h.specification
+  exact spec.1
+
+theorem Kernel.construction (h : Kernel name c) :
+    ∃ x : State Unit, zeroFx.leaf name c x x := by
+  obtain ⟨w,x,spec⟩ := h.specification
+  have all := Includes.same (S := Unit) (checkedFx (SourceHashes.contexts (α := α) w))
+  have parts := all.materials.assembly.builder.protocol.zero
+  exact ⟨x,parts.2 _ _ _ _ spec.2.2.2.2.2.2.1⟩
+
+theorem Kernel.shape_copy (h : Kernel HayateRustProductCalls.canonical c) : c.out = c.arg 0 := by
+  obtain ⟨_,spec⟩ := h.construction
+  exact spec.2.2.1 rfl
+open RustPack (sizes)
+open WhirMultiProof (Raw)
+
+theorem paired_fields {u l d : Usize} {sh : curves.PackedShape Raw}
+    (h : curves.paired_products curves.gold u l d = ok sh) :
+    sh.num_vars = u ∧ sh.width = l := by
+  unfold curves.paired_products at h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  obtain ⟨_,_,h⟩ := advance h
+  cases h
+  exact ⟨rfl,rfl⟩
+
+theorem Kernel.shape_inputs
+    (h : Kernel name c) (kind : (∃ b, name = shapeName b) ∨ name = extractionShape ∨ name = monoShape) :
+    c.out.get 0 = c.arg 0 ∧ c.out.get 1 = c.arg 1 := by
+  obtain ⟨_,spec⟩ := h.construction
+  rcases kind with ⟨b,rfl⟩|direct
+  · obtain ⟨u,l,d,sh,rows,width,_,out,formed⟩ := spec.1 b rfl
+    obtain ⟨hu,hl⟩ := paired_fields formed
+    rw [out,rows,width,← hu,← hl]
+    exact ⟨rfl,rfl⟩
+  obtain ⟨u,l,sh,rows,width,out,formed⟩ := spec.2.2.2.1 direct
+  obtain ⟨hu,hl⟩ := paired_fields formed
+  rw [out,rows,width,← hu,← hl]
+  exact ⟨rfl,rfl⟩
+end Native
+
+#print axioms Native.Kernel.specification
+#print axioms Native.Kernel.functions
+#print axioms Native.Kernel.construction
+#print axioms Native.Kernel.shape_copy
+#print axioms Native.paired_fields
+#print axioms Native.Kernel.shape_inputs
+end
+end RustMachine
