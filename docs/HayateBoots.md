@@ -1010,6 +1010,27 @@ identifies the profile identifier in the proof header with the one
 in the key read from memory. The inner verifier still requires
 validated interactions and a layout for each private frame.
 
+### Preserving the release constants
+
+The raw verifier reads ten globals. `HayateRustUllbcStatic.initialized`
+executes the six available initializer bodies. It checks both protocol
+versions, the suite identifier and the contents and metadata of the
+three domain labels. The extractor checks the remaining declarations
+and the relevant dependency source for the modulus, extension
+dimension and little-endian byte callback. The fourth constant is
+the target's maximum `usize`. The entry for the callback carries an
+external function token. `HayateRustUllbcStaticUse.load` follows
+the copy, conversion of duplicate declaration IDs and branch on
+that option in helper 104.
+
+`Native.StaticRun` installs this image in both entry frames and every
+private layout. `StaticRun.frame` proves that every trace from the
+installed layout keeps the same image at each recorded write, exit
+and final heap, even for external calls and drop glue. Its statement
+does not require protocol validation. `StaticRun.execution` gives
+this invariant and the input identities for an accepted call.
+The bounds in `KeyMemory` specialize to this installation.
+
 ### Local expressions and compiler assertions
 
 `Native.Checked.Code.run` further reduces the inputs at each position.

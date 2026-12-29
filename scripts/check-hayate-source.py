@@ -323,7 +323,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcStatic",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcStaticUse",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcReadOnly",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcImmutable"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcImmutable",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGlobalTrace"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
