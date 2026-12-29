@@ -3077,6 +3077,8 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalFifteenTangent
 import FormalProof4FHE.LWE.GSWOneCircularTransversalCount
 import FormalProof4FHE.LWE.GSWOneCircularTransversalCover
 import FormalProof4FHE.LWE.GSWOneCircularTransversalSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalTracePartition
+import FormalProof4FHE.LWE.GSWOneCircularIntervalTraceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21669,6 +21671,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.arbitrary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.error_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.internal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.threshold
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalTrace.degree_fourteen
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

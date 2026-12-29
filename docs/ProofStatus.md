@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Adaptive reads below degree fifteen for the interval distribution](GSWOneCircular.md#adaptive-reads-below-degree-fifteen-for-the-interval-distribution)
+bounds adaptive reads near degree fifteen in the interval
+game under the native binary LWE assumption.
+
 [Many short transversals for larger stored tests](GSWOneCircular.md#many-short-transversals-for-larger-stored-tests)
 allows arbitrary polynomial gates with many usable sets,
 including a transversal criterion and signed combinations.

@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Adaptive reads below degree fifteen for the interval distribution](#adaptive-reads-below-degree-fifteen-for-the-interval-distribution)
+applies native binary LWE to adaptive acceptance paths
+for the interval keys near degree fifteen.
+
 [Many short transversals for larger stored tests](#many-short-transversals-for-larger-stored-tests)
 permits any gate polynomial when each component admits
 sufficiently many sets avoiding its heavily read pairs.
@@ -21153,6 +21157,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Adaptive reads below degree fifteen for the interval distribution
+
+[IntervalTrace.near](../FormalProof4FHE/LWE/GSWOneCircularIntervalTraceSecurity.lean)
+uses Hard dimension and the existing reusable interval
+sampler. This result does not require outer-index binary
+LWE. In the PrecisionTrace.Total model, it suffices to
+have any fixed positive integer a and an eventual bound
+t on the recorded bits of each accepting path with
+
+    tᵃ · k ≤ ((k + 1)¹⁵)ᵃ.
+
+Thus any fixed power strictly below fifteen is available.
+The corollary `degree_fourteen` covers an arbitrary
+polynomial of degree at most fourteen for this count.
+The circuit deciding acceptance and the circuits deciding
+each heavy-pair flag may have any fixed polynomial size.
+
+All responses, all public rows and the affine control
+columns are available without charge. Each path records
+triples of a pair, a mask bit position and a secret row.
+For a tagged column, fixing its recorded bits, the other
+mask columns and all responses must preserve the record
+and the accepting decision. This condition applies after
+fixing the observer coins and allows different sets of
+reads on different inputs.
+
+[The partition](../FormalProof4FHE/LWE/GSWOneCircularIntervalTracePartition.lean)
+uses a polynomial list of sets. Select the first one
+avoiding all heavily read pairs on an accepting path.
+The signed path comparison restores the affected
+products, while the interval comparison handles the
+translated key. Theorem `family` also permits a
+pointwise approximation by signed sums as in the
+PrecisionTrace.Bounded definition. Unrestricted
+observers remain outside this result.
 
 ### Many short transversals for larger stored tests
 
