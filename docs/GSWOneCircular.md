@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[High bits of an exact sample with the other hints](#high-bits-of-an-exact-sample-with-the-other-hints)
+isolates the exact inner product of a fresh mask
+by averaging over odd multiples of a noisy sample.
+
 [The stored game via one fresh ordinary challenge](#the-stored-game-via-one-fresh-ordinary-challenge)
 identifies a fresh ordinary LWE challenge against
 uniform equivalent to Full for the compiled stored tests.
@@ -21278,6 +21282,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### High bits of an exact sample with the other hints
+
+[CleanSample.triangle_iff](../FormalProof4FHE/LWE/GSWOneCircularCleanSampleSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Fix the
+logarithmic block of auxiliary bits as before. In place of
+the first ordinary column supply a uniform independent mask
+a and the **exact** inner product with the secret. Compare
+against the same input with the high response bits replaced
+uniformly. For all polynomial table observers this condition
+is equivalent to IntervalTriangle.Private. With error bound
+B = narrowPrecision J, the retained precision is
+floor(log₂(2B)) + 2 bits. Theorem at_height instead retains
+w−floor(w/3) bits. Theorem sparse gives a sufficient test
+for Full with only the final 2w auxiliary bits free.
+
+[The finite identity](../FormalProof4FHE/LWE/GSWOneCircularCleanSampleComparison.lean)
+gives the exact advantage as (2B+1) times the noisy
+advantage of a randomized reader. This uses no assumption
+about privacy of the other columns. Select a guess from
+−B through B uniformly, subtract it, and multiply both the
+mask and response by 1+2x with x a uniform ring element.
+[The mask remains uniform](../FormalProof4FHE/LWE/GSWOneCircularCleanSampleReader.lean).
+For an incorrect guess with difference z, twice z divides
+the high pad step in the power-of-two ring. Translating x
+therefore absorbs any high pad. [Only the correct guess
+contributes](../FormalProof4FHE/LWE/GSWOneCircularCleanSampleArithmetic.lean).
+The converse simply adds back the independent error.
+This is a statement about the distinguishing game. The
+reader need never identify the error. The security of the
+high bits with the quadratic hints remains open.
 
 ### The stored game via one fresh ordinary challenge
 

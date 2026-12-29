@@ -3149,6 +3149,10 @@ import FormalProof4FHE.LWE.GSWOneCircularResponsePadUniform
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeEstimate
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOrdinaryChallengeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCleanSampleArithmetic
+import FormalProof4FHE.LWE.GSWOneCircularCleanSampleComparison
+import FormalProof4FHE.LWE.GSWOneCircularCleanSampleReader
+import FormalProof4FHE.LWE.GSWOneCircularCleanSampleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -22515,6 +22519,43 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.logarithmic
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryChallenge.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.divisible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.hit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.wrong
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.cancel
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.isolate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.rate_formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.jitter_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.reinsert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.jitter_fit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.adjust_put
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.mask
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.scale_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.count_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.divides
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.budget_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.of_noisy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.to_noisy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.game_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.triangle_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.at_height
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CleanSample.sparse
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

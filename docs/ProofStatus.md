@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[High bits of an exact sample with the other hints](GSWOneCircular.md#high-bits-of-an-exact-sample-with-the-other-hints)
+equates triangular privacy with a high-bit test on
+one exact sample given the other quadratic hints.
+
 [The stored game via one fresh ordinary challenge](GSWOneCircular.md#the-stored-game-via-one-fresh-ordinary-challenge)
 reduces Full in both directions to one ordinary
 sample given the other triangular columns.
