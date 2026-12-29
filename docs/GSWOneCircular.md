@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common ordinary binary table before the product shifts](#a-common-ordinary-binary-table-before-the-product-shifts)
+leaves the same masks and errors in both triangular branches
+with only a secret product added in each response.
+
 [The interval game on a polylogarithmic triangular table](#the-interval-game-on-a-polylogarithmic-triangular-table)
 reduces the full interval problem to one noisy equation
 per pair on the same short binary key as in the LWE assumption.
@@ -21206,6 +21210,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common ordinary binary table before the product shifts
+
+[IntervalOrdinary.full_iff](../FormalProof4FHE/LWE/GSWOneCircularIntervalOrdinarySecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Start with the
+ordinary table of d choose 2 samples on a single d-bit secret.
+Use the same uniform masks and narrow errors for both branches.
+For each i < j subtract 2^(w−t) xᵢ xⱼ from the response in the
+first branch. The second branch keeps the ordinary response.
+Theorem shifted expresses the gap as an average over x. Each
+test receives only its own branch, with no auxiliary input.
+
+The exact equivalence uses the compiled stored observers.
+Theorems private_iff and sufficient allow all polynomial
+table tests as a stronger sufficient condition. Hiding the
+product shifts remains open.
+
+[The ordinary bound](../FormalProof4FHE/LWE/GSWOneCircularIntervalOrdinaryPrefix.lean)
+uses a prefix of the assumed binary LWE samples. Theorem
+menu permits a secret-dependent choice from polynomially
+many small randomized tests and takes absolute differences
+before averaging over the secret. It applies to the ordinary
+table, with a uniform table as reference.
 
 ### The interval game on a polylogarithmic triangular table
 

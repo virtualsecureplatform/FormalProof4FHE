@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A common ordinary binary table before the product shifts](GSWOneCircular.md#a-common-ordinary-binary-table-before-the-product-shifts)
+compares the short triangular table directly with ordinary
+binary LWE on the same samples.
+
 [The interval game on a polylogarithmic triangular table](GSWOneCircular.md#the-interval-game-on-a-polylogarithmic-triangular-table)
 gives an explicit bound on the number of input bits in
 the remaining triangular comparison for all degrees.
