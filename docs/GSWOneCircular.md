@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusable security through degree fifteen](#reusable-security-through-degree-fifteen)
+proves security through degree fifteen for the existing
+interval GSW distribution under explicit outer-index binary LWE.
+
 [Averaging translated batches over many sets](#averaging-translated-batches-over-many-sets)
 extends the projected energy argument to arbitrary fresh
 errors and averages over many possible flips.
@@ -21145,6 +21149,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusable security through degree fifteen
+
+[IntervalFifteen.family](../FormalProof4FHE/LWE/GSWOneCircularIntervalFifteenSecurity.lean)
+proves both Operational.Reusable IntervalCover.noise
+and Operational.Through IntervalCover.noise 15 under
+OuterLWE.Secure FreeSet.index FreeSet.aux. At outer
+parameter k the assumption uses the quantities j, d
+and w defined above, a uniform binary secret of length
+d, modulus 2ʷ, narrow(j) errors and 2 · count(k)
+ordinary samples. The bound on the binary LWE circuits
+is polynomial in k. This is a different parameter regime
+from the previous degree-fourteen result.
+
+The key uses the existing interval family. The game
+compares the full stored key encrypting its own secret
+with the key encrypting zero. Both use the same-key
+public rows and the ordinary fresh sampler. No position
+or bit is excluded from the available input. In fact
+the theorem `uniform` gives a common negligible bound
+on the sum of the two mean absolute conditional gaps
+from uniform for all randomized circuits of size b with
+
+    64 m (b + 1) ≤ L (k + 1)¹⁵.
+
+Here L = floor(log₂(k + 1)) and m = 128 floor(log₂ L)³.
+This includes every fixed multiple of (k + 1)¹⁵ eventually.
+
+[The affine translation](../FormalProof4FHE/LWE/GSWOneCircularIntervalFifteenTangent.lean)
+at a center t replaces sᵢsⱼ by tᵢsⱼ + tⱼsᵢ − tᵢtⱼ
+at distinct positions. Binary diagonal terms stay
+linear. The difference is (sᵢ − tᵢ)(sⱼ − tⱼ). It
+vanishes on public rows and outside the chosen sets
+of pairs. For every chosen set the precision estimate
+restores all the affected pairs at negligible total
+cost. Averaging the translated comparisons over sets
+then covers a uniform secret.
+
+[The conditional estimate](../FormalProof4FHE/LWE/GSWOneCircularIntervalFifteenConditional.lean)
+controls each branch separately. The observer coins can
+be fixed for the average over all secrets before choosing
+the sets. This proves a bounded-degree statement for one
+fixed family. General polynomial-size security remains open.
 
 ### Averaging translated batches over many sets
 

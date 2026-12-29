@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Reusable security through degree fifteen](GSWOneCircular.md#reusable-security-through-degree-fifteen)
+proves reusable correctness and stored security through
+degree fifteen for the interval sampler under outer-index binary LWE.
+
 [Averaging translated batches over many sets](GSWOneCircular.md#averaging-translated-batches-over-many-sets)
 proves the translated comparison for arbitrary fresh
 noise given the projection estimate and overlap bound.

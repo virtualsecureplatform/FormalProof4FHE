@@ -3071,6 +3071,9 @@ import FormalProof4FHE.LWE.GSWOneCircularOuterLWEProjection
 import FormalProof4FHE.LWE.GSWOneCircularProjectedBatchAverage
 import FormalProof4FHE.LWE.GSWOneCircularProjectedBatchBit
 import FormalProof4FHE.LWE.GSWOneCircularProjectedBatchTranslation
+import FormalProof4FHE.LWE.GSWOneCircularIntervalFifteenConditional
+import FormalProof4FHE.LWE.GSWOneCircularIntervalFifteenSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalFifteenTangent
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21627,6 +21630,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.digit
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.column
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProjectedBatch.translated_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.fixed_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.pure_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.half_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.restoration_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.price_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.upper
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.polynomial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.offset_center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.unchanged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.unflagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.restore_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.base_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.restore
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
