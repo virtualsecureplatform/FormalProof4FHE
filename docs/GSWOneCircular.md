@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Occasional long discussions about upper mask bits](#occasional-long-discussions-about-upper-mask-bits)
+counts answers on the path actually taken.
+Rare overruns are allowed on uniform inputs.
+
 [A single test on a full uniform stored key](#a-single-test-on-a-full-uniform-stored-key)
 permits a single test for exceptions measured
 on the entire uniform stored law.
@@ -21009,6 +21013,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Occasional long discussions about upper mask bits
+
+[CappedQuestions.combined_family](../FormalProof4FHE/LWE/GSWOneCircularCappedQuestionsSecurity.lean)
+combines the [short list of rows](#a-short-list-of-rows-with-visible-responses)
+and [free lower mask bits](#adaptive-questions-only-about-the-top-mask-digits)
+with an exception set. The original observer and
+a second observer G both have polynomial size.
+G always accepts on the exception set and has
+negligible acceptance on the full independent uniform
+stored law. Both observers can use the public rows.
+
+The discussion may use any number of questions on
+exceptional paths. On other paths each group must
+answer at most the stated budget, and the output
+must equal the original acceptance probability.
+The exception set specifies exactly the paths going
+over budget. The theorem does not require evidence
+about the probability of these paths on a genuine key.
+
+[Stopping before the first excess question](../FormalProof4FHE/LWE/GSWOneCircularCappedQuestionsPaths.lean)
+with answers zero and one gives the required upper
+and lower tests. Their mean difference is the
+probability of excess. Theorem `single` handles the
+statistical version across every column. In that case
+negligible probability under uniform masks and responses
+suffices without a polynomial test G.
 
 ### A single test on a full uniform stored key
 

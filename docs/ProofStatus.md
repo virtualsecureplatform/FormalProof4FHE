@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Occasional long discussions about upper mask bits](GSWOneCircular.md#occasional-long-discussions-about-upper-mask-bits)
+allows exceptions marked by a polynomial test
+that rarely accepts an independent uniform key.
+
 [A single test on a full uniform stored key](GSWOneCircular.md#a-single-test-on-a-full-uniform-stored-key)
 reduces the exterior allowance to one test of
 a full independent uniform stored input.
