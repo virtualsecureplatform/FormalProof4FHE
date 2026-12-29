@@ -94,6 +94,80 @@ class ResultOperation(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "Result arguments", self.verify)
 
 
+class VectorOperation(unittest.TestCase):
+    def setUp(self):
+        self.word = {"Literal": {"UInt": "Usize"}}
+        self.byte = {"Literal": {"UInt": "U8"}}
+        self.unit = {"Adt": {"id": "Tuple", "generics": {"types": []}}}
+        self.vec = {"Adt": {"id": {"Adt": 6}}}
+        self.types = [self.byte, {"name": "alloc::alloc::Global"}]
+        args = {"Instantiated": {"skip_binder": {"types": self.types}}}
+        self.c = SimpleNamespace(resolve=lambda t: t, types={6: {"item_meta": {"name": [args]}}},
+                                 ty_name=lambda t: "alloc::vec::Vec" if t == self.vec else t.get("name"),
+                                 callee=lambda _: ir.VEC + self.op)
+        self.sig = {"abi": "Rust", "is_unsafe": False, "is_variadic": False}
+
+    @staticmethod
+    def ref(t, kind="Shared", region=0):
+        return {"Ref": [region, t, kind]}
+
+    def method(self, op, args, dest):
+        self.op = op
+        self.sig.update(inputs=args, output=dest)
+        self.inv = {"args": [{"Move": {"ty": x}} for x in args], "dest": {"ty": dest}}
+
+    def verify(self):
+        parts = [{"Ident": [s, 0]} for s in self.c.callee(self.inv).split("::")]
+        return ir.vector_op(self.c, {"signature": self.sig, "item_meta": {"name": parts}},
+                            self.inv, ())
+
+    def test_vector_borrow(self):
+        self.method("deref", [self.ref(self.vec)], self.ref({"Slice": self.byte}))
+        self.assertEqual(self.verify(), "deref")
+        self.sig["output"] = self.ref({"Slice": self.word})
+        self.assertRaisesRegex(ValueError, "vector element", self.verify)
+        self.sig["output"] = self.ref({"Slice": self.byte}, region=1)
+        self.assertRaisesRegex(ValueError, "vector borrow", self.verify)
+        self.sig["output"] = self.ref({"Slice": self.byte}, "Mut")
+        self.assertRaisesRegex(ValueError, "vector borrow", self.verify)
+        self.op = "deref_mut"
+        self.assertRaisesRegex(ValueError, "vector receiver", self.verify)
+
+    def test_vector_index(self):
+        self.method("index", [self.ref(self.vec), self.word], self.ref(self.byte))
+        self.inv["args"][1] = {"Const": {"ty": self.word}}
+        self.assertEqual(self.verify(), "index")
+        self.inv["args"][1]["Const"]["ty"] = self.byte
+        self.assertRaisesRegex(ValueError, "vector operand", self.verify)
+        self.sig["inputs"][1] = self.byte
+        self.assertRaisesRegex(ValueError, "vector index", self.verify)
+        self.method("index", [self.ref(self.vec), {"name": "core::ops::range::Range"}],
+                    self.ref({"Slice": self.byte}))
+        self.assertIsNone(self.verify())
+
+    def test_vector_push(self):
+        self.method("push", [self.ref(self.vec, "Mut"), self.byte], self.unit)
+        self.assertEqual(self.verify(), "push")
+        self.inv["dest"]["ty"] = self.vec
+        self.assertRaisesRegex(ValueError, "vector destination", self.verify)
+        self.sig["inputs"][1] = self.word
+        self.assertRaisesRegex(ValueError, "vector element", self.verify)
+        self.sig["output"] = self.vec
+        self.assertRaisesRegex(ValueError, "vector unit", self.verify)
+
+    def test_vector_creation(self):
+        self.method("new", [], self.vec)
+        self.assertEqual(self.verify(), "new")
+        self.method("with_capacity", [self.word], self.vec)
+        self.assertEqual(self.verify(), "withCapacity")
+        self.sig["inputs"] = [self.byte]
+        self.assertRaisesRegex(ValueError, "vector constructor", self.verify)
+        self.types[1] = {"name": "local::Global"}
+        self.assertRaisesRegex(ValueError, "vector allocator", self.verify)
+        self.sig["is_unsafe"] = True
+        self.assertRaisesRegex(ValueError, "vector ABI", self.verify)
+
+
 class WorkerSignature(unittest.TestCase):
     def setUp(self):
         self.word = {"Literal": {"UInt": "Usize"}}

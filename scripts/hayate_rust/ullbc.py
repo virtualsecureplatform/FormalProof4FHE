@@ -699,3 +699,101 @@ def results(c, modules, instances, calls):
         *(f"  | {nat(d)} => some ({op})" for d, op in sorted(rows.items())),
         "  | _ => none",
     ])
+
+
+VEC = "alloc::vec::impl::"
+VEC_OPS = {
+    "deref": "deref", "deref_mut": "derefMut", "as_slice": "asSlice",
+    "index": "index", "index_mut": "indexMut",
+    "new": "new", "with_capacity": "withCapacity",
+    "push": "push", "reserve": "reserve", "clear": "clear",
+}
+
+
+def vector_item(c, ty):
+    require(c.ty_name(ty) == "alloc::vec::Vec", "vector type")
+    decl = c.types[effects.adt(c, ty)]
+    item, allocator = decl["item_meta"]["name"][-1]["Instantiated"]["skip_binder"]["types"]
+    require(c.ty_name(allocator) == "alloc::alloc::Global", "vector allocator")
+    return item
+
+
+def vector_signature(c, sig, op):
+    """Distinguish Vec<T>[usize] from range indexing and check the reference ABI."""
+    require(sig["abi"] == "Rust" and sig["is_unsafe"] is False and sig["is_variadic"] is False,
+            "vector ABI")
+    ins, out = sig["inputs"], sig["output"]
+    word = {"Literal": {"UInt": "Usize"}}
+    if op in ("new", "with_capacity"):
+        vector_item(c, out)
+        require([c.resolve(t) for t in ins] == ([] if op == "new" else [word]),
+                "vector constructor")
+        return VEC_OPS[op]
+
+    index = op in ("index", "index_mut")
+    require(len(ins) == (2 if index or op in ("push", "reserve") else 1), "vector arity")
+    ref = c.resolve(ins[0]).get("Ref")
+    kind = "Shared" if op in ("deref", "as_slice", "index") else "Mut"
+    require(ref and ref[2] == kind, "vector receiver")
+    item = vector_item(c, ref[1])
+    if op in ("push", "reserve", "clear"):
+        dst = c.resolve(out).get("Adt")
+        require(dst and dst["id"] == "Tuple" and dst["generics"]["types"] == [], "vector unit")
+        if op == "push":
+            require(type_key(c, ins[1]) == type_key(c, item), "vector element")
+        if op == "reserve":
+            require(c.resolve(ins[1]) == word, "vector reservation")
+    else:
+        dst = c.resolve(out).get("Ref")
+        require(dst and dst[2] == kind and dst[0] == ref[0], "vector borrow")
+        if index and c.resolve(ins[1]) != word:
+            require(op == "index" and c.ty_name(ins[1]) in
+                    ("core::ops::range::Range", "core::ops::range::RangeTo"), "vector index")
+            return None
+        element = dst[1] if index else c.resolve(dst[1]).get("Slice")
+        require(element and type_key(c, element) == type_key(c, item), "vector element")
+    return VEC_OPS[op]
+
+
+def vector_op(c, decl, inv, tag):
+    name = path(decl)
+    require(name.startswith(VEC) and name == c.callee(inv), *tag, "vector target")
+    sig = decl["signature"]
+    op = vector_signature(c, sig, name[len(VEC):])
+    require(len(inv["args"]) == len(sig["inputs"]), *tag, "vector arguments")
+    for i, (arg, t) in enumerate(zip(inv["args"], sig["inputs"])):
+        mode, value = single(arg)
+        require((mode == "Move" or (i == 1 and op == "index" and mode == "Const")) and
+                type_key(c, value["ty"]) == type_key(c, t), *tag, "vector operand", i)
+    require(type_key(c, inv["dest"]["ty"]) == type_key(c, sig["output"]),
+            *tag, "vector destination")
+    return op
+
+
+def vectors(c, modules, instances, calls):
+    """Select only the local, direct Vec methods evaluated by the Rust stack."""
+    rows = {}
+    private = {d["def_id"] for d in instances.values()}
+    for group in modules.values():
+        for f, _, _, selected, *_ in group:
+            for j, dest in calls[f.key].items():
+                inv = f.blocks[j]["terminator"]["kind"]["Call"]["call"]
+                name = c.callee(inv)
+                if not name.startswith(VEC) or name[len(VEC):] not in VEC_OPS:
+                    continue
+                tag = f.key, j, name
+                require(dest is not None and dest not in private and j not in selected and
+                        inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": dest}},
+                        *tag, "vector declaration")
+                op = vector_op(c, c.functions[dest], inv, tag)
+                require(rows.setdefault(dest, op) == op, *tag, "vector operation")
+    return module([], [
+        "inductive VecOp",
+        "  | deref | derefMut | asSlice | index | indexMut",
+        "  | new | withCapacity | push | reserve | clear",
+        "  deriving DecidableEq",
+        "",
+        "def vectorImplementation : Nat → Option VecOp",
+        *(f"  | {nat(d)} => some .{op}" for d, op in sorted(rows.items()) if op is not None),
+        "  | _ => none",
+    ])
