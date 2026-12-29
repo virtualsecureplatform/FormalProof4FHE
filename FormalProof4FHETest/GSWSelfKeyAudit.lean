@@ -3340,6 +3340,8 @@ import FormalProof4FHE.LWE.GSWOneCircularParitySystemsRules
 import FormalProof4FHE.LWE.GSWOneCircularParitySystemsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalAC0Security
 import FormalProof4FHE.LWE.GSWOneCircularSharedLayersCorrelation
+import FormalProof4FHE.LWE.GSWOneCircularMaskLayersParameters
+import FormalProof4FHE.LWE.GSWOneCircularMaskLayersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24455,6 +24457,29 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.corr
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.local_input
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedLayers.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.little
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.growing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.supports
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.lower_order
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.depth_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.approaches
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.positive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.corr_negligible
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.quiet
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.wires_short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.admit_wires
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.translated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.ideal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.criterion
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskLayers.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

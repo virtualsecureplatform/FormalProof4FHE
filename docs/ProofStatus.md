@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Unconditional security at growing circuit depth](GSWOneCircular.md#unconditional-security-at-growing-circuit-depth)
+permits a growing number of layers with arbitrary
+polynomial width and unbounded AND and OR fan-in.
+
 [Parity correlation for shared Boolean circuits](GSWOneCircular.md#parity-correlation-for-shared-boolean-circuits)
 gives a switching bound linear in the number of
 layers times the maximum number of new gates.

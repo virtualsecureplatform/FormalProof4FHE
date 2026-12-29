@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Unconditional security at growing circuit depth](#unconditional-security-at-growing-circuit-depth)
+proves interval security at growing depth for
+arbitrary polynomial width per layer.
+
 [Parity correlation for shared Boolean circuits](#parity-correlation-for-shared-boolean-circuits)
 counts shared gates once per layer and permits
 input predicates depending on small sets of bits.
@@ -21650,6 +21654,45 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Unconditional security at growing circuit depth
+
+[MaskLayers.family](../FormalProof4FHE/LWE/GSWOneCircularMaskLayersSecurity.lean)
+proves reusable correctness and real versus zero
+security for the existing interval sampler, including
+all same-key public rows. No hardness hypothesis is
+used. Each fixing of private randomness may choose a
+different Boolean circuit. Each layer may add any
+polynomial number of unbounded fan-in OR gates, reuse
+all previous signals and apply arbitrary unary gates.
+This includes unbounded fan-in AND by negation.
+
+[Parameters](../FormalProof4FHE/LWE/GSWOneCircularMaskLayersParameters.lean).
+Write L = floor(log₂(k+1)) and R = floor(log₂ L).
+The permitted depth is
+
+    D = floor(5L / (R + floor(log₂ R) + 9)) − 3.
+
+Theorem growing proves D tends to infinity. Theorems
+depth_le and approaches give R D ≤ 5L and, for each
+positive integer c, eventually (5c−1)L ≤ c R D.
+
+For d ≤ D take w = width (FreeSet.index k). Inside
+each mask column select w² (16w+1)^d groups of w rows.
+Theorem supports shows they fit. The statistical
+comparison may use any single row in each group.
+Along the resulting slices, stored bits are unary
+or constant. The shared gate estimate is at most
+(d m + w) 2^(−w) for width m. The chance of missing
+an active row is bounded separately.
+
+Theorem uniform also permits a different circuit for
+each secret, at a common depth, and any key-dependent
+translation when comparing with the ideal view.
+Theorem criterion allows input signals that have
+decision trees of depth below w on the selected
+slices of each control column. The depth constraint
+still excludes general polynomial circuits.
 
 ### Parity correlation for shared Boolean circuits
 
