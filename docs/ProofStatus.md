@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Marking response pairs on uniform stored inputs](GSWOneCircular.md#marking-response-pairs-on-uniform-stored-inputs)
+specializes uniform certificate costs to first-level
+reference words, counting the pairs recorded at a uniform input.
+
 [Uniform certificate costs on fresh interval GSW](GSWOneCircular.md#uniform-certificate-costs-on-fresh-interval-gsw)
 applies the endpoint estimate to independent positive clique
 shifts, with the circuit budget growing linearly in the number of tests.

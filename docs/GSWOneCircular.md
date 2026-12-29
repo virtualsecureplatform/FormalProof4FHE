@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Marking response pairs on uniform stored inputs](#marking-response-pairs-on-uniform-stored-inputs)
+proves security when a determining set of pairs has
+efficient membership tests and is usually small on uniform inputs.
+
 [Uniform certificate costs on fresh interval GSW](#uniform-certificate-costs-on-fresh-interval-gsw)
 proves the actual game for polynomial observers with
 efficient weights of small average excess on uniform inputs.
@@ -21390,6 +21394,49 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Marking response pairs on uniform stored inputs
+
+[PairMarkers.records](../FormalProof4FHE/LWE/GSWOneCircularPairMarkersSecurity.lean)
+uses the same interval family and auxiliary binary LWE
+assumption. Write N for the original dimension, W for
+the original width and w for the auxiliary width. Take
+L = floor(log₂(k+1)) and m = 128 floor(log₂ L)³.
+All masks, public responses, direct and diagonal words,
+and levels below W − w are free. On each unordered pair
+use the response at level W − w in increasing order as
+a reference. Keep the low W − w bits of this reference
+and subtract multiples of it from the other affected
+responses, multiplying by 2^(t−(W−w)) at level t. These
+residuals are also free.
+
+At each raw input y choose a set S(y) of ordered pairs.
+Each membership test must have a polynomial circuit
+on the stored input, within a common polynomial bound.
+Agreement with y on the free data and the reference
+words of S(y) must determine the acceptance probability,
+including on exceptional inputs. The set may include
+all pairs. Theorem recover verifies that the free data
+and all reference words determine the entire input.
+
+The conclusion is security of the real versus zero game
+if, on uniform inputs, the probability of
+
+    L² m(m−1) |S(y)| > N(N−1)
+
+is negligible. There is no size requirement under the
+real distribution. In the weighted version, theorem
+secure, a difference in acceptance between inputs with
+the same free data must change reference words with
+total weight at least one, computed at y. The threshold
+then applies to total off-diagonal weight.
+
+[The count](../FormalProof4FHE/LWE/GSWOneCircularPairMarkersCount.lean)
+uses the exact probability m(m−1)/(N(N−1)) for a given
+ordered pair. [The certificate](../FormalProof4FHE/LWE/GSWOneCircularPairMarkersReference.lean)
+charges each changed reference using the weight at the
+endpoint. The unrestricted goal still includes observers
+without small determining sets.
 
 ### Uniform certificate costs on fresh interval GSW
 

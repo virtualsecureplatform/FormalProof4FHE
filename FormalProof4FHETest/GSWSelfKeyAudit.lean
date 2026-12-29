@@ -3200,6 +3200,9 @@ import FormalProof4FHE.LWE.GSWOneCircularReverseCubeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformChargeCircuit
 import FormalProof4FHE.LWE.GSWOneCircularUniformChargeDepth
 import FormalProof4FHE.LWE.GSWOneCircularUniformChargeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPairMarkersCount
+import FormalProof4FHE.LWE.GSWOneCircularPairMarkersReference
+import FormalProof4FHE.LWE.GSWOneCircularPairMarkersSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23104,6 +23107,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.monotone
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.priced
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformCharge.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.permute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.frequency
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.hits_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.paid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.worst
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.vanishes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.identical
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.covers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.rare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.certified
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.recorded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.records
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
