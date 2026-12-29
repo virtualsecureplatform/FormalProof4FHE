@@ -350,9 +350,12 @@ a canonical serialization on the proof file itself.
 
 ### What an ordinary verifier return establishes
 
-The main result is `RustMachine.Native.Direct.any_return`, in
-`Directbounds.lean.in`. The input is a successful prepared key
+The main result is `RustMachine.Native.Release.any_return`, in
+`Releasebounds.lean.in`. The input is a successful prepared key
 constructor and a successful return of the selected typed method.
+Execution starts at Rust block zero. It follows the statements of
+each block in order and takes the normal edge of its terminator.
+There is no fixed bound on the number of blocks or the call depth.
 The execution carries the transcript receiver, hash memory, registers,
 local call results and return writes. The caller supplies the local
 computations erased by the projection. The proof derives the return
@@ -418,7 +421,12 @@ are in the generated Lean file, under `RustMachine`.
 | `Native.Direct.library_iff` | For those five library operations the local value rule and primitive semantics agree for arbitrary receiver and memory. |
 | `Native.Direct.helper_silent` and `.helper_unchanged` | No reachable local helper dispatches to a modeled transcript or hash primitive. Successful machine primitives on these paths preserve both states. |
 | `Native.Direct.dispatch_iff` | Each completed external call with its declaration and library obligations is equivalent to a transcript, digest, local body or library step at its site. |
-| `Native.Direct.ordinary_calls` and `.Code.Returns.calls` | Every completed frame has a checked worker order, coverage for erased calls, and a unique declaration and call classification for each monitored external operation. |
+| `Native.Direct.ordinary_calls` and `.Code.Returns.calls` | Every completed frame has a checked worker order, coverage for erased calls, and a unique declaration and a classification for each monitored external operation. |
+| `Native.Release.atomic` and `.normal_blocks` | Successful instruction and block executions can be recovered from the passing paths of the projected machine. |
+| `Native.Release.same_tree` and `.call_iff` | The block semantics and ordinary semantics agree for finite call trees, including their returned values and final receivers. |
+| `Native.Release.accepted_iff` and `.machine_iff` | Acceptance at the release blocks is equivalent both to a direct return and to an ordinary execution for some implementing machine and service. |
+| `Native.Release.Accepted.calls` and `.unique` | All completed calls are classified. Acceptances agree on setup, replay point and usage. |
+| `Native.Release.failure_eq` | The measured failure event for release blocks equals the union of the ordinary events for the same effective local calculations. |
 
 The source checker compares the declared return type with Rust local
 zero and checks the fields and discriminants of `Result`. Of the 183
@@ -536,28 +544,34 @@ its continuation payload and the type of the residual. The single
 dynamic call follows the checked `FIXED_LE_BYTES` global and has a
 shared Goldilocks slice as input and a shared byte slice as output.
 
-For the 3,840 unmonitored calls and 264 monitored helper calls, the
-checker also follows calls inside the release bodies. It includes
-function arguments, captured fields, concrete iterator parameters
-and every available call mode of each closure. The adapter for
+For the 3,840 unmonitored calls, 264 monitored helper calls and
+789 explicit MIR drops, the checker follows calls inside the release
+bodies. It includes function arguments, captured fields, concrete
+iterator parameters and every available call mode of each closure. The adapter for
 calling a Rust function item checks the receiver, tuple and return
 type. The transcript remains a separate receiver. Its stored sampling
 pointers are not treated as closure arguments. An indirect call still
 has to resolve when encountered.
 
-The resulting graph includes 1,003 helper bodies. It combines
+The resulting graph includes 1,233 helper bodies. It combines
 declarations with the same printed path by taking the union of their
 successors. This can add paths. `HayateRustSupportGraph.imports`
-lists the 210 boundary names and their concrete declaration counts,
-including the fixed encoder. The graph stops at those boundaries.
+lists 235 boundary names with 1,540 declarations in total, including
+the fixed encoder. The graph stops at those boundaries.
 It includes two fixed-domain transcript constructors that reach
 Merlin initialization, and a read of the atomic ZeroCheck flag.
 `HayateRustSupportCoverage.covered` and `.actual` match the graph
-roots with MIR call terminators in both directions. Every finite walk
-from those roots avoids the reserved transcript and digest interfaces.
-This is a property of the extracted graph. It relies on the extraction
-of calls and callbacks, the behavior of the listed imports and the
-absence of further effects from implicit operations such as drops.
+roots with the selected MIR terminators in both directions. Every
+finite walk from those roots avoids the reserved transcript and
+digest interfaces.
+
+The graph includes 230 destructor bodies and 88 destructor imports.
+`HayateRustCleanup.cleanup` and `Native.Release.drop_calls` show
+that a direct drop has no callbacks and all paths from that site stay
+in Rust drop glue. This relies on the extraction of calls, drops and
+callbacks and the behavior of the listed imports. The projection
+covers normal completion. It omits unwinding and models a completed
+drop as having no effect on the abstract state.
 
 The configured lifted and plain WHIR roles have four and three
 rounds respectively. `HayateRustWorkerSites` checks the locations
@@ -656,7 +670,7 @@ public equality. `Native.Source.checks` follows the resulting queries
 through the shared loop, including the indexed weights and factor
 checks. Both statements include the exact order of the transcript.
 
-`Native.Direct.any_return` gives one exceptional event covering all
+`Native.Release.any_return` gives one exceptional event covering all
 finite accepting executions with the same effective local calculations,
 table jobs and submission selector. It covers all register initializations,
 return functions, transform caches, fallbacks and unused callback lists.
@@ -666,15 +680,17 @@ conclusion holds unless the setup and verifier together use more
 than $2^{40}$ requests or a verifier input is longer than $m$.
 For $m \ge 1830$ and at most $2^{64}$ adversary queries, the event
 has probability at most $2^{-131}$ in the ideal byte experiment.
-`Native.Direct.any_concrete` gives the bound as a function of both query
-budgets. `Native.Direct.any_pq128` bounds the event of an incorrect,
+`Native.Release.concrete` gives the bound as a function of both query
+budgets. `Native.Release.pq128` bounds the event of an incorrect,
 in-budget acceptance by $2^{-128}$ using a finite-read cover.
 
-The normalized interface is `Native.Direct.Code.Returns`. It requires
+The block interface is `Native.Release.Accepted`. It requires
 a successful extracted constructor and a finite call tree using the
 installed procedures. For an unwritten result, the selected local
 computation must produce a value. The theorem derives all the local
-frame obligations from that execution. The projection still uses
+frame obligations from that execution. A projected compiler assertion
+keeps its success target and permits a normal step to that target.
+The projection still uses
 `Native.Direct.Code.run` for the erased words, free operands and
 table calculations at the required positions. It uses
 `Native.Ordinary.Arithmetic` for the contracts of silent external calls
