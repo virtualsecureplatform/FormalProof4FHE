@@ -3128,6 +3128,9 @@ import FormalProof4FHE.LWE.GSWOneCircularDigitEraseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularResponseOrderAverages
 import FormalProof4FHE.LWE.GSWOneCircularResponseOrderRoutes
 import FormalProof4FHE.LWE.GSWOneCircularResponseOrderSecurity
+import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderCenters
+import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderCost
+import FormalProof4FHE.LWE.GSWOneCircularIntervalOrderSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -22245,6 +22248,39 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.rank
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.code
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ResponseOrder.protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.nonempty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.projected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.support
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.smooth_error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.still
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.many
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.within
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.covered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.decreases
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.limited
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.steps
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.route
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.allowance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.via_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.via_code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.via_protocol
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.small_bill
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.security
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalOrder.protocol
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

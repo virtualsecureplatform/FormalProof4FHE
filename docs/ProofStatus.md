@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Checking only high digits inside the selected sets](GSWOneCircular.md#checking-only-high-digits-inside-the-selected-sets)
+allows the ordered tests to concern only high
+internal products while all other inputs remain available.
+
 [Ordering the response digits before comparison](GSWOneCircular.md#ordering-the-response-digits-before-comparison)
 gives a statistical comparison along any suitable
 order of the response digits.

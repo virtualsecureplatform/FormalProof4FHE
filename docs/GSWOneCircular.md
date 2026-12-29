@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Checking only high digits inside the selected sets](#checking-only-high-digits-inside-the-selected-sets)
+restricts ordered comparisons to the high internal
+products of many small sets of secret positions.
+
 [Ordering the response digits before comparison](#ordering-the-response-digits-before-comparison)
 allows a different order of response digits for each
 observer and tests just the change at each step.
@@ -21242,6 +21246,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Checking only high digits inside the selected sets
+
+[IntervalOrder.rank, code and protocol](../FormalProof4FHE/LWE/GSWOneCircularIntervalOrderSecurity.lean)
+use OuterLWE.Secure FreeSet.index FreeSet.aux for the
+unchanged interval law. The observer can have any polynomial
+gate bound. Put d = FreeSet.aux k and w = width (FreeSet.index k).
+Choose a family of distinct a-element sets of secret positions
+of cardinality at least
+
+    (2a+1)^d · 2^(2w).
+
+For example, a = FreeSet.amount k and (k+1)^a sets suffice
+eventually by Theorem enough. The family may depend on the
+observer. For each set A use a separate order as follows.
+
+* Keep every bit except for averaging in ordered off-diagonal
+  products with both endpoints in A and level l ≥ W−w.
+* In these responses average from the top down to and
+  including digit l, with any interleaving of the columns.
+  The full mask and public rows remain available.
+* At each step check the mean rank, summary or protocol
+  condition on the signed change from averaging that step.
+
+[Theorem steps](../FormalProof4FHE/LWE/GSWOneCircularIntervalOrderCost.lean)
+bounds the number of steps per set by a²w². More generally,
+the uniform bound permits a different remainder for each set
+and charges the mean error over the sets. A remainder need
+only be unchanged under the signed correction for that set.
+
+[The projection comparison](../FormalProof4FHE/LWE/GSWOneCircularIntervalOrderCenters.lean)
+keeps the same randomized observer over all sets, with an
+absolute conditional estimate at each center. The final
+security result still needs the specified property of the
+observer. It does not establish such orders for every circuit.
 
 ### Ordering the response digits before comparison
 
