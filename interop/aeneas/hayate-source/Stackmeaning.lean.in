@@ -155,7 +155,7 @@ open HayateRustUllbcDriver (Handler Receipt Matches Next)
 open HayateRustUllbcExit (Dispose)
 open HayateRustUllbcReplay (Good)
 open StaticRun (globalImage linked)
-variable {G : Type} {state state' state₀ : G} {handler : Handler G} {dis : Dispose}
+variable {G : Type} {stateIn state' state₀ : G} {handler : Handler G} {dis : Dispose}
     {step₀ : Next G} {inner : Nat}
 open HayateRustUllbcCapture (capture)
 open HayateRustUllbcReceipt (atState)
@@ -207,9 +207,12 @@ variable {enc : Encoding α} {ctx : Context α}
     execution trace, world or block index. -/
 structure Interpretation (α G : Type) where
   arguments : Nat → C α → Heap → List Datum → Prop
-  state : G → Session → Prop
+  view : G → Option Session
   result : Nat → C α → Heap → V α → Prop
   path : ∀ ⦃c mem v⦄, result multiPath.id c mem v → mem (.localSlot 0) = .bits v.tag
+
+def Interpretation.state (model : Interpretation α G) (s : G) (left : Session) :=
+  model.view s = some left
 
 /-- The ordinary typed inputs of the Rust function that creates the closure. -/
 structure TableInput (model : Interpretation α G) (a : C α) (mem : Heap)
@@ -226,18 +229,32 @@ def WorkerInput (model : Interpretation α G) (c : C α) (host : Heap)
     (values : List Datum) : Prop :=
   ∃ a mem xs n, TableInput model a mem xs ∧
     HayateRustUllbcTableEnvironment.Bound mem xs host ∧
-    n < parallelSize a ∧ values = HayateRustUllbcTableEnvironment.args n ∧
+    n < parallelSize a ∧ parallelSize a < 2^64 ∧
+    values = HayateRustUllbcTableEnvironment.args n ∧
     c.arg 0 = .fields [a.arg 0,a.arg 1,a.arg 2,a.arg 3] ∧
     c.arg 1 = HayateRustSchedules.number n ∧ c.out = .fields [] ∧
     ∀ k, 2 ≤ k → c.arg k = .fields []
 
+/-- The worker receives the original arguments at their relocated
+    addresses and the index as a fifth ordinary machine word. -/
+def GroupInput (model : Interpretation α G) (c : C α) (after : Heap)
+    (values : List Datum) : Prop :=
+  ∃ a mem xs host n, TableInput model a mem xs ∧
+    HayateRustUllbcTableEnvironment.Bound mem xs host ∧
+    HayateRustUllbcMirror.Mirror host after ∧
+    n < parallelSize a ∧ parallelSize a < 2^64 ∧
+    values = HayateRustUllbcCallbackChild.forwarded xs n ∧
+    (∀ k, k < 4 → c.arg k = a.arg k) ∧ c.arg 4 = .word n
+
 def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop :=
-  if j = tableCallback.id then WorkerInput model c mem values else model.arguments j c mem values
+  if j = tableCallback.id then WorkerInput model c mem values
+  else if j = tableWorker.id then GroupInput model c mem values
+  else model.arguments j c mem values
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
     (post : Heap) (v : V α) : Prop :=
-  if j = tableCallback.id then
+  if j = tableCallback.id ∨ j = tablePaths.id ∨ j = tableWorker.id then
     post (.localSlot 0) = HayateRustUllbcParallel.accepted.value ∧ v = .fields []
   else model.result j c post v
 
@@ -261,7 +278,7 @@ def stackCalls (system : System G) (enc : Encoding α) (model : Interpretation �
     (w : World) (id : Block) (fuel depth : Nat) : BodyCall α :=
   SourceRun.invoked system.engine (convention enc model) w id fuel depth
 theorem initial
-    (init : (convention enc model).entering j c left heap state) (system : System G)
+    (init : (convention enc model).entering j c left heap stateIn) (system : System G)
     (api : Platform α) :
     j < count ∧ (computer (platform system enc api)).initial j c = some heap := by
   obtain ⟨mem,vs,top,_,saved,rfl,typed,_⟩ := init

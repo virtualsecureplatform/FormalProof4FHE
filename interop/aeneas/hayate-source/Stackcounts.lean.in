@@ -377,15 +377,17 @@ theorem worker_data (top : i < count)
   have size := exact_size spot ran bound.1 rfl
   refine ⟨start,?_⟩
   intro n lt
+  have fits := HayateRustUllbcGroupBound.bounded closure parent.arity parent.words
+    parent.length slot range ran.completed.frames
   have args := ticket_arguments enc a after plan n
   refine ⟨?_,fun _ result => ?_⟩
   · rw [Interpretation.inputs,ite_eq_left rfl]
-    refine ⟨a,base,xs,n,parent,closure,lt.trans_le size.le,
+    refine ⟨a,base,xs,n,parent,closure,lt.trans_le size.le,fits,
       HayateRustUllbcTableEnvironment.arguments slot range n,args.1,args.2.1,args.2.2.1,?_⟩
     intro k le
     simp only [HayateRustUllbcTableArguments.child,ticket,HayateRustMarshal.store,
       workerCall,blank,ite_eq_right (show k ≠ 0 by omega),ite_eq_right (show k ≠ 1 by omega)]
-  · rw [Interpretation.output,ite_eq_left rfl]
+  · rw [Interpretation.output,ite_eq_left (.inl rfl)]
     exact ⟨result,rfl⟩
 end StackRun
 end Native

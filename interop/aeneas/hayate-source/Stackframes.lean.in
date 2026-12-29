@@ -259,7 +259,10 @@ def groups (enc : Encoding α) (api : Platform α) (ctx : Context α)
 
 def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
     (heap : Heap) (op : Operands) : Option (C α) :=
-  let normal := (api.marshal ctx heap op).map (stamp enc ctx heap op)
+  let packet :=
+    if ctx.method = tablePaths.id ∨ ctx.method = tableCallback.id then some (blank α)
+    else api.marshal ctx heap op
+  let normal := packet.map (stamp enc ctx heap op)
   match op with
   | .call req =>
     match implementation ctx.method ctx.block req.func,
