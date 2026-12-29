@@ -98,7 +98,7 @@ inductive Path (w : World) (id : Block) (machine : Machine α) (nested : Nested 
 /-- The block potential proves that every subcall is in range. This
 derivation uses the exit taken in the uninstrumented semantics. -/
 theorem Path.simulate (children : Children w id base nested sub) (top : i < 183)
-    (h : Path w id machine nested i a fuel pc s p₀ t vs xs p₁) :
+    (h : Path w id machine nested i a fuel pc s p₀ t vs xs p₁) (passed : Passed xs) :
     Sim w id base p₀ p₁ (credit i pc)
       ((Runtime.blocks sub machine.host id i a fuel pc s).run w (at₀ p₀) =
         some ((t,vs),log₀ xs,at₀ p₁)) := by
@@ -109,11 +109,11 @@ theorem Path.simulate (children : Children w id base nested sub) (top : i < 183)
   | @next block next steps d _ _ _ _ _ _ _ _ _ _ _ _ _ _ found body branch rest ih =>
     have hit := List.mem_of_find?_eq_some found
     have range := branch.taken.credit (HayateRustForks.checked hit).2
-    have ops := body.simulate children top hit (fun _ h => h)
+    have ops := body.simulate children top hit (fun _ h => h) passed.split.1
     have exit := branch.simulate children top hit
     apply Sim.more _ range
     rw [Runtime.blocks,ite_eq_right (Nat.succ_ne_zero _),found]
-    exact ops.compose (exit.compose ih (fun a b => And.intro a b))
+    exact ops.compose (exit.compose (ih passed.split.2.split.2) (fun a b => And.intro a b))
       fun a b => thenRun a (thenRun b.1 b.2)
 end Native
 

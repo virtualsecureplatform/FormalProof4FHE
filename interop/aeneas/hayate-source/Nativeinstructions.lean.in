@@ -136,7 +136,7 @@ inductive InstructionStep (w : World) (id : Block) (machine : Machine α)
 
 theorem InstructionStep.simulate (children : Children w id base nested sub) (top : i < 183)
     (block : bb ∈ (methods i).blocks) (member : op ∈ bb.instructions)
-    (h : InstructionStep w id machine nested i j k a s p₀ op t vs xs p₁) :
+    (h : InstructionStep w id machine nested i j k a s p₀ op t vs xs p₁) (passed : Passed xs) :
     Sim w id base p₀ p₁ (HayateRustForks.price (methods i) op)
       ((Runtime.instruction sub machine.host id i j k a s op).run w (at₀ p₀) =
         some ((t,vs),log₀ xs,at₀ p₁)) := by
@@ -145,7 +145,7 @@ theorem InstructionStep.simulate (children : Children w id base nested sub) (top
   cases h with
   | done execute result =>
     apply (execute.simulate children top block sites
-      (List.all_eq_true.mp (HayateRustForks.checked block).1 _ member)).map
+      (List.all_eq_true.mp (HayateRustForks.checked block).1 _ member) passed).map
     intro run
     dsimp only [Runtime.instruction,Runtime.usingPast,Machine.host]
     refine Sequential.Computation.restricted.mpr

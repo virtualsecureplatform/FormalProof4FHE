@@ -96,7 +96,7 @@ theorem Frame.simulate (children : Children w id base nested sub) :
     Children w id base (Frame w id machine nested fuel)
       (Runtime.frame sub machine.host id fuel) := by
   rintro i a p out _ ⟨t,ws,xs,q,top,path,result,rfl⟩
-  have flow := path.simulate children top
+  have flow := path.simulate children top (path.passed base result)
   refine ⟨fun h => flow.before h.close.1,?_⟩
   intro ok good room
   obtain ⟨live,bound,run⟩ := flow.after ok.close.1 good room

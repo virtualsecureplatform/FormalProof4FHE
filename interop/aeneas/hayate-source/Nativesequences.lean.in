@@ -103,15 +103,15 @@ theorem thenRun {A B : Type} {v : A} {y : B}
     (Sequential.Computation.transformed.mpr ⟨_,_,second,rfl,rfl⟩),rfl,rfl⟩
 theorem Instructions.simulate (children : Children w id base nested sub) (top : i < 183)
     (block : bb ∈ (methods i).blocks) (members : ∀ op ∈ ops, op ∈ bb.instructions)
-    (h : Instructions w id machine nested i a bb k ops s p₀ t vs xs p₁) :
+    (h : Instructions w id machine nested i a bb k ops s p₀ t vs xs p₁) (passed : Passed xs) :
     Sim w id base p₀ p₁ (HayateRustForks.charge (methods i) ops)
       ((Runtime.block sub machine.host id i a bb k ops s).run w (at₀ p₀) =
         some ((t,vs),log₀ xs,at₀ p₁)) := by
   induction h with
   | nil => rw [Runtime.block];exact .refl rfl
   | cons one _ ih =>
-    have head := one.simulate children top block (members _ List.mem_cons_self)
-    have tail := ih fun op h => members op (List.mem_cons_of_mem _ h)
+    have head := one.simulate children top block (members _ List.mem_cons_self) passed.split.1
+    have tail := ih (fun op h => members op (List.mem_cons_of_mem _ h)) passed.split.2
     rw [Runtime.block,HayateRustForks.charge,List.map_cons,List.sum_cons]
     exact head.compose tail fun a b => thenRun a b
 end Native

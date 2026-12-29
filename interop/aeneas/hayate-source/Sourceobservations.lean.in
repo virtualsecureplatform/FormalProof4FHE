@@ -79,6 +79,7 @@ structure Visit (α : Type) where
   ret : V α
   start : Prefix α
   stop : Prefix α
+  passed : Bool
 
 def returned (w : World) (id : Block) (b : Point T) (e : Visit α) : C α :=
   match e.fn with
@@ -86,7 +87,7 @@ def returned (w : World) (id : Block) (b : Point T) (e : Visit α) : C α :=
   | .foreign _ => Sequential.output e.arg e.ret
 
 def timeline (w : World) (id : Block) (b : Point T) (es : List (Visit α)) : FrameLog α T :=
-  es.map fun e => .call e.ref true ⟨returned w id b e,
+  es.map fun e => .call e.ref e.passed ⟨returned w id b e,
     replay w id b e.start,replay w id b e.stop⟩
 
 theorem joined (w : World) (id : Block) (b : Point T) (xs ys : List (Visit α)) :
@@ -164,6 +165,15 @@ theorem Checked.close (h : Checked w id base (p₀.close r₀)) :
 theorem sent (w : World) (id : Block) (b : Point T) (s : Store α) (r : Request α) (next : Session) :
     pointAt w id b (s.send r next) = r.advance w id (pointAt w id b s) := by
   simp only [pointAt,Store.send,replay,List.foldl_append,List.foldl_cons,List.foldl_nil]
+def Passed (xs : List (Visit α)) := ∀ e ∈ xs, e.passed = true
+
+variable {xs ys : List (Visit α)} {e : Visit α}
+
+theorem Passed.split (ok : Passed (xs ++ ys)) : Passed xs ∧ Passed ys :=
+  ⟨fun _ h => ok _ (List.mem_append_left _ h),
+   fun _ h => ok _ (List.mem_append_right _ h)⟩
+
+theorem Passed.one (ok : Passed [e]) : e.passed = true := ok e List.mem_cons_self
 end Native
 
 #print axioms Native.joined
@@ -171,5 +181,8 @@ end Native
 #print axioms Native.Checked.send
 #print axioms Native.Checked.close
 #print axioms Native.sent
+
+#print axioms Native.Passed.split
+#print axioms Native.Passed.one
 end
 end RustMachine

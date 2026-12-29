@@ -118,7 +118,7 @@ def Children (w : World) (id : Block) (b : Point T)
 variable {nested : Nested α}
 
 def event (i : Nat) (ref : SiteRef) (c : C α) (out : V α) (s t : Store α) : Visit α :=
-  ⟨ref,target i ref,c,out,s.requests,t.requests⟩
+  ⟨ref,target i ref,c,out,s.requests,t.requests,true⟩
 
 /-- A call terminator applies the selected monomorphized definition,
 or performs the external method on its uninstrumented receiver. -/

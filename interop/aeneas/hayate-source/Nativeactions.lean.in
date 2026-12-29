@@ -104,27 +104,39 @@ inductive Action (w : World) (id : Block) (nested : Nested α)
       {os vs ws : List (V α)} {t z : Store α} {m n : Memory}
       {ys : List (Visit α)} {c : C α} {v : V α}
       (jobs : Jobs w id nested i a bank worker advice.callbacks s mem os t m ys ws)
-      (call : Enter w id nested i a bank ref (advice.free os) t m v z n c vs)
-      (passed : how.accept (voted i j k a bank v how) = true) :
+      (call : Enter w id nested i a bank ref (advice.free os) t m v z n c vs) :
       Action w id nested i j k a r bank mem advice s (.invoke ref d how worker)
-        ⟨HayateRustMir.set r d (voted i j k a bank v how),n,v,ws ++ vs,os ++ [v]⟩
-        (ys ++ [event i ref c v t z]) z
+        ⟨HayateRustMir.set r d (voted i j k a bank v how),n,
+         if how.accept (voted i j k a bank v how) then v else .fields [],ws ++ vs,os ++ [v]⟩
+        (ys ++ [{event i ref c v t z with passed := how.accept (voted i j k a bank v how)}]) z
+  /-- A callee returning Err may have changed arbitrary local data.
+      The caller observes the error tag and no Ok payload. -/
+  | error {worker : Option SiteRef} {d : Nat} {ref : SiteRef}
+      {os ws : List (V α)} {t : Store α} {m : Memory} {ys : List (Visit α)}
+      (jobs : Jobs w id nested i a bank worker advice.callbacks s mem os t m ys ws)
+      (z : Store α) (n : Memory) :
+      Action w id nested i j k a r bank mem advice s (.invoke ref d .result worker)
+        ⟨HayateRustMir.set r d 1,n,.fields [],ws,os⟩
+        (ys ++ [{event i ref (advice.free os) (.fields []) t z with passed := false}]) z
 theorem Action.simulate (children : Children w id base nested sub) (top : i < 183)
     (block : bb ∈ (methods i).blocks)
     (sites : ∀ ref ∈ HayateRustPrivacy.slots op, ref ∈ places bb)
     (workerOk : flat (methods i) op = true)
-    (h : Action w id nested i j k a r bank mem advice p₀ op change xs p₁) :
+    (h : Action w id nested i j k a r bank mem advice p₀ op change xs p₁) (ok : Passed xs) :
     Sim w id base p₀ p₁ (HayateRustForks.price (methods i) op)
       ((Runtime.perform sub id i j k a r bank mem advice op).run w (at₀ p₀) =
         some (change,log₀ xs,at₀ p₁)) := by
   cases h with
   | assign => rw [Runtime.perform];exact .refl rfl
-  | unwrap d ok => rw [Runtime.perform,ite_eq_left ok];exact .refl rfl
+  | unwrap d yes => rw [Runtime.perform,ite_eq_left yes];exact .refl rfl
   | see call =>
     rw [Runtime.perform]
     apply (call.simulate children top block (sites _ List.mem_cons_self)).map
     exact fun run => Sequential.Computation.transformed.mpr ⟨_,_,run,rfl,rfl⟩
-  | @invoke wkr dest rf how₀ os vs ws t z m n ys c v jobs call passed =>
+  | error => cases ok.split.2.one
+  | @invoke wkr dest rf how₀ os vs ws t z m n ys c v jobs call =>
+    have passed : how₀.accept (voted i j k a bank v how₀) = true := ok.split.2.one
+    rw [passed,ite_eq_left rfl]
     have workers := jobs.simulate children top block (by
       intro ref hit
       cases wkr with
