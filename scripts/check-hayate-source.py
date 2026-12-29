@@ -273,7 +273,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustSupportGraph",
                     "FormalProof4FHE.HasteBoots.HayateRustSupportSites",
                     "FormalProof4FHE.HasteBoots.HayateRustSupportCoverage",
-                    "FormalProof4FHE.HasteBoots.HayateRustSupportDispatch"])
+                    "FormalProof4FHE.HasteBoots.HayateRustSupportDispatch",
+                    "FormalProof4FHE.HasteBoots.HayateRustExternalBodies"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
