@@ -1,0 +1,153 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Rates
+open _root_.inventory
+open transforms (quotient remainder next_step)
+open HayateProfileBytes (products)
+open HayateParameterBytes (geometry)
+open HayateRustParameters (matrixParams scheduleValue liftValue)
+open HayateRustCalls (Value)
+open HayateRustLayout (Profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirParameters (WhirSchedule)
+set_option maxRecDepth 30000
+set_option maxHeartbeats 2800000
+
+
+variable {i j k n : Usize} {a b : U64} {r : Rate} {p₀ : Spec}
+    {words₀ : Slice U128} {xs : Slice U64}
+variable {fs ds qs : Slice Usize}
+
+def Seen (prof : Profile) (s : Spec) (fs ds qs : Slice Usize) (i : Nat) :=
+  ∃ a b c x y z,
+    s.folding_factors.val[i]? = some a ∧ s.domain_shifts.val[i]? = some b ∧
+    s.queries.val[i]? = some c ∧ fs.val[i]? = some x ∧ ds.val[i]? = some y ∧
+    qs.val[i]? = some z ∧ a.val = x.val ∧ b.val = y.val ∧
+    c.val = HayateParameterBytes.scaled prof z.val
+
+theorem round_step {res : ControlFlow Usize Usize}
+    (given : Chosen prof r)
+    (step : schedule.rounds_loop.body p₀.folding_factors p₀.domain_shifts p₀.queries r
+      fs ds qs n i = ok res) :
+    res = done i ∨ ∃ t, res = cont t ∧ t.val = i.val + 1 ∧ Seen prof p₀ fs ds qs i.val := by
+  unfold schedule.rounds_loop.body at step
+  split at step
+  next =>
+    obtain ⟨a,ha,step⟩ := advance step
+    obtain ⟨x,hx,step⟩ := advance step
+    split at step
+    · exact .inl (Result.ok.inj step).symm
+    next ax =>
+      obtain ⟨b,hb,step⟩ := advance step
+      obtain ⟨y,hy,step⟩ := advance step
+      split at step
+      · exact .inl (Result.ok.inj step).symm
+      next by' =>
+        obtain ⟨c,hc,step⟩ := advance step
+        obtain ⟨z,hz,step⟩ := advance step
+        obtain ⟨w,hw,step⟩ := advance step
+        split at step
+        · exact .inl (Result.ok.inj step).symm
+        next eq =>
+          obtain ⟨t,ht,step⟩ := advance step
+          have cw : c.val = w.val := by simpa using eq
+          exact .inr ⟨t,(Result.ok.inj step).symm,increment ht,a,b,c,x,y,z,atVec ha,atVec hb,
+            atVec hc,indexed hx,indexed hy,indexed hz,by simpa using ax,by simpa using by',
+            cw.trans (scale given hw)⟩
+  · exact .inl (Result.ok.inj step).symm
+theorem rounds (given : Chosen prof r) (shift : ds.val.length = fs.val.length)
+    (queries : qs.val.length = fs.val.length)
+    (run : schedule.rounds p₀ r fs ds qs = ok true) :
+    p₀.folding_factors.val = fs.val ∧ p₀.domain_shifts.val = ds.val ∧
+    p₀.queries.val.map UScalar.val =
+      qs.val.map (fun x => HayateParameterBytes.scaled prof x.val) := by
+  simp only [schedule.rounds] at run
+  split at run
+  · cases run
+  next len =>
+    split at run
+    · cases run
+    next sd =>
+      split at run
+      · cases run
+      next sq =>
+        obtain ⟨t,run,eq⟩ := advance run
+        have fl : p₀.folding_factors.val.length = fs.val.length := by simpa using len
+        have dl : p₀.domain_shifts.val.length = fs.val.length := by simpa using sd
+        have ql : p₀.queries.val.length = fs.val.length := by simpa using sq
+        have same : t.val = fs.val.length :=
+          congrArg UScalar.val (of_decide_eq_true (Result.ok.inj eq) : t = fs.len)
+        have ok (i) (hi : i < fs.val.length) : Seen prof p₀ fs ds qs i :=
+          HayateExtract.checked (step := schedule.rounds_loop.body p₀.folding_factors
+            p₀.domain_shifts p₀.queries r fs ds qs fs.len)
+            (P := Seen prof p₀ fs ds qs) (fun _ _ => round_step given) run i (by simp) (by omega)
+        refine ⟨List.ext_getElem fl ?_,List.ext_getElem (dl.trans shift.symm) ?_,
+          List.ext_getElem (by simp [ql,queries]) ?_⟩
+        · intro i _ hi
+          obtain ⟨a,b,c,x,y,z,ha,_,_,hx,_,_,eq,_⟩ := ok i hi
+          rw [List.getElem?_eq_getElem (by omega)] at ha hx
+          rw [Option.some.inj ha,Option.some.inj hx,UScalar.eq_of_val_eq eq]
+        · intro i _ hi
+          obtain ⟨a,b,c,x,y,z,_,hb,_,_,hy,_,_,eq,_⟩ := ok i (by omega)
+          rw [List.getElem?_eq_getElem (by omega)] at hb hy
+          rw [Option.some.inj hb,Option.some.inj hy,UScalar.eq_of_val_eq eq]
+        · intro i hi _
+          rw [List.length_map] at hi
+          obtain ⟨a,b,c,x,y,z,_,_,hc,_,_,hz,_,_,eq⟩ := ok i (by omega)
+          rw [List.getElem?_eq_getElem (by omega)] at hc hz
+          rw [List.getElem_map,List.getElem_map,Option.some.inj hc,Option.some.inj hz,eq]
+end Rates
+
+#print axioms Rates.round_step
+#print axioms Rates.rounds
+end
+end RustMachine

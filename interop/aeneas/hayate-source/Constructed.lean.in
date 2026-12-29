@@ -1,0 +1,176 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open transforms (stored)
+open HayateHashProgram (trace)
+open HayateRustControl (Accepts)
+
+variable {s : Surface} {stmt : Public s} {obj : Typed.Object s} {exampleCall : Bool}
+    {app : Slice U8} {init : S} {ctx : Contexts α} {keys : Keys} {v₀ : InputBundle}
+    {setup : SetupFields} {history₀ : List NativeTranscript.Observation}
+namespace Operators
+open HayateRustComparators (Operations Reflects)
+open Aeneas.Std (Str)
+
+def reports (f : Result Bool) (n : Nat) := ∃ b, f = ok b ∧ n = b.toNat
+
+def apply : Operations (Item α)
+  | .version, x, y, n => ∃ a b : U32,
+      x = .word a.val ∧ y = .word b.val ∧ reports (comparison.version a b) n
+  | .dimension, x, y, n => ∃ a b : Usize,
+      x = .word a.val ∧ y = .word b.val ∧ reports (comparison.dimension a b) n
+  | .empty, x, y, n => ∃ a : Usize,
+      x = .word a.val ∧ y = .word 0 ∧ reports (comparison.empty a) n
+  | .digest, x, y, n => ∃ a b : Block,
+      x = .fields [dig (stream.profileBytes a)] ∧
+        y = .fields [dig (stream.profileBytes b)] ∧ reports (comparison.digest a b) n
+  | .suite, x, y, n => ∃ a b : Str,
+      x = octets (data a) ∧ y = octets (data b) ∧ reports (comparison.suite a b) n
+theorem digest (a b : Block) :
+    comparison.digest a b = ok (decide (a ≠ b)) := by
+  exact Hooks.different a b
+
+theorem suite (a b : Str) :
+    comparison.suite a b = ok (!decide (data a = data b)) := rfl
+
+theorem zero {f : Result Bool} (h : reports f 0) : f = ok false := by
+  obtain ⟨b,res,num⟩ := h
+  cases b
+  · exact res
+  · cases num
+
+theorem same : Reflects (apply (α := α)) := by
+  intro k x y h
+  cases k
+  case version =>
+    obtain ⟨u,v,rfl,rfl,run⟩ := h
+    have eq := zero run
+    simp [comparison.version] at eq
+    rw [eq]
+  case dimension =>
+    obtain ⟨u,v,rfl,rfl,run⟩ := h
+    have eq := zero run
+    simp [comparison.dimension] at eq
+    rw [eq]
+  case empty =>
+    obtain ⟨u,rfl,rfl,run⟩ := h
+    have eq := zero run
+    simp [comparison.empty] at eq
+    congr 1
+  case digest =>
+    obtain ⟨u,v,rfl,rfl,run⟩ := h
+    have eq := zero run
+    simp [digest] at eq
+    rw [eq]
+  case suite =>
+    obtain ⟨u,v,rfl,rfl,run⟩ := h
+    have eq := zero run
+    simp [suite] at eq
+    rw [eq]
+end Operators
+/-- A successful call through the extracted constructor and the normal
+    entry blocks. All fields of the prepared argument are read from the
+    constructor's return value. The Rust register bank holds computed
+    values and is initialized from the actual frame arguments. The branch
+    operands and comparison results are produced at the Rust instructions.
+    The symbol table supplies no success assertions. Frame effects use
+    the extracted callbacks and operation semantics. The history records
+    setup calls only. -/
+def BuiltAccepts (exampleCall : Bool) (ctx : Contexts α)
+    (id : Block) (p : S → Op S) (w : World) (app : Slice U8) (init : S)
+    (v : InputBundle) (globals : String → V α) (keys : Keys)
+    (setup : SetupFields) (history : List NativeTranscript.Observation)
+    (s : Surface) (stmt : Public s) (obj : Typed.Object s) (first last : State S) :=
+  ∃ r : Assembly.Ready,
+    preparation.Prepared.new
+      (Assembly.configure keys w (PublicCodecs.bincode (α := α))) v =
+      ok (.Ok r) ∧
+    Assembly.fields r.setup = setup ∧ r.setup.history = history ∧
+    Start w app id init first ∧
+    ∃ c : C α, c.arg 0 = Assembly.value r ∧ c.arg 1 = RustKernels.argument s stmt ∧
+      c.arg 2 = (Typed.encoder s).emit obj ∧
+      HayateRustExecution.Accepts Operators.apply (Frames.symbols globals)
+        (Frames.rules p w id ctx)
+        (.body (HayateRustPrepared.entry s exampleCall)) c first last
+
+theorem BuiltAccepts.refines
+    (h : BuiltAccepts exampleCall ctx id p w app init v₀ globals keys setup history₀
+      s stmt obj first last) :
+    ChannelAccepts exampleCall ctx id p w app init v₀ globals keys setup
+      history₀ s stmt obj first last := by
+  obtain ⟨r,constructed,rfl,rfl,initial,c,h0,h1,h2,h⟩ := h
+  obtain ⟨_,setup,contents⟩ := Assembly.prepared constructed
+  exact ⟨setup,initial,c,h0.trans contents,h1,h2,Frames.checked_run Operators.same h⟩
+
+theorem BuiltAccepts.checked {m : Nat}
+    (domain : 34 ≤ m) (fit : Within m last.inputs)
+    (h : BuiltAccepts exampleCall ctx id p w app init v₀ globals keys setup history₀
+      s stmt obj first last) :
+    InRange s stmt ∧ KeyData.Sized keys ∧
+    SourceResult Messages.unrestricted m domain p w app id init (asBundle v₀) globals (chosenRate v₀)
+      (stored (KeyData.tables keys)) s stmt (Typed.argument s obj) first last ∧
+    Typed.Header s stmt obj id ∧
+    setup = reifySetup (HayatePreprocess.prepare (chosenRate v₀) (stored (KeyData.tables keys)) w) ∧
+    history₀ = trace w (HayatePreprocess.program (chosenRate v₀) (stored (KeyData.tables keys))) ∧
+    history₀.length = HayatePreprocess.cost (chosenRate v₀) := by
+  exact h.refines.checked domain fit
+
+#print axioms BuiltAccepts.refines
+#print axioms BuiltAccepts.checked
+
+#print axioms Operators.digest
+#print axioms Operators.suite
+#print axioms Operators.zero
+#print axioms Operators.same
+end
+end RustMachine

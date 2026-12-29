@@ -1,0 +1,133 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Frames
+open HayateRustChecks HayateRustDirect
+open Aeneas.Std.core.result.Result (Ok)
+
+def rotateValue (q : radices.Rotation) : V α :=
+  .fields [.word q.n.val,.word q.lwe.val,.word q.br_bits.val,.word q.ks_bits.val,
+    .word q.lut_step.val,.word q.repetitions.val]
+
+def switchValue (q : radices.Switching) : V α :=
+  .fields [.word q.n.val,.word q.lwe.val,.word q.bits.val,.word q.repetitions.val]
+
+def decompose (b : Bool) (c : C α) :=
+  ∃ v : radices.Config, c.out = radixInput v ∧
+    if b then ∃ q : radices.Rotation, c.arg 0 = rotateValue q ∧ q.decomposition = ok (Ok v)
+    else ∃ q : radices.Switching, c.arg 0 = switchValue q ∧ q.decomposition = ok (Ok v)
+
+def digitsCall (c : C α) :=
+  ∃ q : radices.Config, ∃ d, c.arg 0 = radixInput q ∧
+    q.num_digits = ok (Ok d) ∧ c.out = .word d.val
+
+def switchCall (c : C α) :=
+  ∃ q : radices.Switching, ∃ d, c.arg 0 = switchValue q ∧
+    q.digits = ok (Ok d) ∧ c.out = .word d.val
+
+def modeCall (c : C α) :=
+  ∃ q : radices.Config, ∃ r, c.arg 0 = radixInput q ∧
+    radices.is_goldilocks_radix8 q = ok r ∧ c.out = .flag r
+
+theorem radix_injective : Function.Injective (radixInput (α := α)) := by
+  rintro ⟨a,b,c⟩ ⟨d,e,f⟩ h
+  simp only [radixInput,Value.fields.injEq,List.cons.injEq,Value.word.injEq] at h
+  rw [UScalar.eq_of_val_eq h.1,UScalar.eq_of_val_eq h.2.1,UScalar.eq_of_val_eq h.2.2.1]
+
+theorem configuration (h : decompose b c) :
+    c.out = radixFields b (c.arg 0) := by
+  obtain ⟨v,out,source⟩ := h
+  cases b
+  · obtain ⟨q,arg,get⟩ := source
+    rw [out,arg,radices.switching get]
+    change Value.fields [_,Value.word (Usize.wrapping_mul 2#usize q.n).val,_] =
+      Value.fields [_,Value.word ((2 * q.n.val) % UScalar.size .Usize),_]
+    rw [Usize.wrapping_mul_val_eq]
+    rfl
+  · obtain ⟨q,arg,get⟩ := source
+    obtain ⟨base,size,copies⟩ := radices.rotation get
+    rw [out,arg,radixInput,base,size,copies]
+    rfl
+theorem digit_count (h : digitsCall c) (basis : (c.arg 0).get 0 = .word (bits b)) :
+    Number b c.out ∧ DigitsChecked (c.arg 0) := by
+  obtain ⟨q,d,arg,call,out⟩ := h
+  rw [arg] at basis
+  exact ⟨⟨d,radices.digits (b := b) (Value.word.inj basis) call,out⟩,q,d,arg,call⟩
+
+theorem key_count (h : switchCall c) (basis : (c.arg 0).get 2 = .word 5) :
+    Number false c.out := by
+  obtain ⟨q,d,arg,call,out⟩ := h
+  rw [arg] at basis
+  exact ⟨d,radices.switch_count call (Value.word.inj basis),out⟩
+
+theorem special_mode (h : modeCall c) (basis : (c.arg 0).get 0 = .word (bits b))
+    (valid : DigitsChecked (c.arg 0)) :
+    ∃ n, Number b (α := α) n ∧ c.out = .flag (b && (n.num == 8)) := by
+  obtain ⟨q,r,arg,check,out⟩ := h
+  obtain ⟨t,d,same,call⟩ := valid
+  cases radix_injective (arg.symm.trans same)
+  rw [arg] at basis
+  have width : q.basis_bits.val = radices.bitWidth b := Value.word.inj basis
+  have actual : Number b (α := α) (.word d.val) := ⟨d,radices.digits width call,rfl⟩
+  have okMode := radices.small_radix width call
+  cases Result.ok.inj (okMode.symm.trans check)
+  refine ⟨_,actual,?_⟩
+  rw [out,number actual]
+  cases b <;> rfl
+end Frames
+
+#print axioms Frames.radix_injective
+#print axioms Frames.configuration
+#print axioms Frames.digit_count
+#print axioms Frames.key_count
+#print axioms Frames.special_mode
+end
+end RustMachine

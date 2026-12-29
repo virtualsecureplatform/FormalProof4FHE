@@ -1,0 +1,144 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Callbacks
+variable {fn : Body} {es : Lines α (State S)} {ts : List Token} {d : Digest}
+
+/-- Read the first reset at an exact hash preimage in a recorded interval. -/
+def digestFrom (a : Input) : List Token → Result Digest
+  | [] => fail .panic
+  | .hash b u :: ts =>
+    if a = b then
+      if h : u.length = 64 then ok (fun i => u[i.val]'(h.symm ▸ i.isLt))
+      else fail .panic
+    else digestFrom a ts
+  | _ :: ts => digestFrom a ts
+
+theorem present (h : digestFrom addr ts = ok d) :
+    Token.hash addr (List.ofFn d) ∈ ts := by
+  induction ts with
+  | nil => rw [digestFrom] at h; cases h
+  | cons ev ts ih =>
+    cases ev <;> rw [digestFrom] at h <;> try exact List.mem_cons_of_mem _ (ih h)
+    all_goals try solve | simp
+    split at h
+    · rename_i same
+      split at h
+      · rename_i len
+        cases h
+        apply List.mem_cons.mpr
+        left
+        rw [same]
+        congr 1
+        exact List.ext_getElem (by rw [List.length_ofFn,len])
+          (by intro i hi hj; rw [List.getElem_ofFn])
+      · cases h
+    · exact List.mem_cons_of_mem _ (ih h)
+def record (x y : State S) : nodes.Read := fun a =>
+  let ts := y.events.drop x.events.length
+  if y.events = x.events ++ ts then digestFrom a ts else fail .panic
+
+theorem recorded (h : record x y addr = ok d) : Issued x y addr d := by
+  dsimp only [record] at h
+  split at h
+  · rename_i eq
+    exact ⟨_,eq,present h⟩
+  · cases h
+
+def writer {T : Type} (x y : State S) (s : fixed.Serialize T) (t : T) :=
+  fixed.hash_value_fixed (fixed.crypto (record x y)) s t
+
+theorem represented {T : Type} (x y : State S) (s : fixed.Serialize T) :
+    Encoded x y s (writer x y s) :=
+  fun _ _ hit => ⟨record x y,hit,fun _ _ used => recorded used⟩
+def rootsHash (x y : State S) : binding.Hash Unit Digest where
+  coremarkerCopyInst := ⟨{ clone := fun x => ok x }⟩
+  corecmpPartialEqInst := _root_.group.digestEq
+  single := writer x y (Binary.serde Binary.single)
+  group := writer x y (Binary.serde Binary.group)
+
+def bindRoots (c : C α) (x y : State S) :=
+  ∃ (b : Bool) (ctx : Digest) (cs : binding.Commitments) (rs : Slice Digest)
+      (is ns : Slice U32) (v : Vec Digest),
+    c.arg 0 = .flag b ∧ c.arg 1 = dig ctx ∧ c.arg 2 = commitments cs ∧
+    c.arg 3 = roots rs.val ∧ c.arg 4 = words (is.val.map UScalar.val) ∧
+    c.arg 5 = words (ns.val.map UScalar.val) ∧ c.out = roots v.val ∧
+    binding.verify_table_roots (rootsHash x y) b ctx cs rs is ns () = ok (.Ok v)
+
+theorem bound (h : bindRoots c x y) : BindImpl c x y := by
+  obtain ⟨b,ctx,cs,rs,is,ns,v,a,g,h,i,j,k,out,hit⟩ := h
+  exact ⟨Unit,rootsHash x y,b,ctx,cs,rs,is,ns,v,a,g,h,i,j,k,out,hit,rfl,
+    represented _ _ _,represented _ _ _⟩
+def table (fn : Body) (es : Lines α (State S)) (x y : State S) :
+    tablescan.Hash Unit WhirMultiProof.Raw Digest where
+  encode_base := writer x y (Binary.serde Binary.base)
+  encode_column := writer x y (Binary.serde Binary.column)
+  check_multi := fun root depth js leaves proof =>
+    check fn es root depth js leaves proof.aux_hashes.val
+
+def worker (fn : Body) (es : Lines α (State S)) (c : C α) (x y : State S) :=
+  ∃ (g : tablescan.Data) (ids : Slice Usize) (b w i : Usize),
+    TableArgs c g (branches.keys ids) b.val w.val i.val ∧
+    tablescan.verify_table_group tablescan.copier (table fn es x y) g ids b w i = ok (.Ok ())
+
+theorem worked (h : worker fn es c x y) : WorkerImpl (child fn es) c x y := by
+  obtain ⟨g,ids,b,w,i,args,hit⟩ := h
+  exact ⟨Unit,table fn es x y,g,ids,b,w,i,args,hit,represented _ _ _,represented _ _ _,
+    fun _ _ _ _ _ called => checked called⟩
+end Callbacks
+
+#print axioms Callbacks.present
+#print axioms Callbacks.recorded
+#print axioms Callbacks.represented
+#print axioms Callbacks.bound
+#print axioms Callbacks.worked
+end
+end RustMachine

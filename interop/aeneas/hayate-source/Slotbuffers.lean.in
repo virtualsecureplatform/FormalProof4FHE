@@ -1,0 +1,181 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace SourceHashes
+open Borrowed
+open HayateRustAtFrame (Facts)
+open HayateRustFrameResults (ensures)
+open HayateRustFlow (Follows Event)
+open HayateHashInputs (slotInput stackInput)
+open HayateRustParameters (matrixHash)
+open HayateOracleSetup (hash)
+open HayateRustOperands (Invoke)
+open RustPack (sizes)
+open Aeneas.Std.core.result.Result (Ok)
+
+variable {ctx : Contexts α} {es : Lines α (State S)}
+    {invoke : Invoke (Item α) (State S)}
+variable {bs : List Input} {d : Digest} {pre tail : Lines α (State S)}
+    {m₀ m₁ : Memory}
+
+/-- For each slot, the callback consumes three slices from the same
+    invocation of the loop body. It can only use that body's reset output. -/
+def Slot (es : Lines α (State S)) (bs : List Input) (d : Digest) :=
+  ∃ (pre : Lines α (State S)) (e₁ e₂ e₃ e₄ e₅ : Line (Item α) (State S)) (tail : Lines α (State S)),
+    es = pre ++ e₁ :: e₂ :: e₃ :: e₄ :: e₅ :: tail ∧
+    e₁.letter = 1 ∧ e₂.letter = 2 ∧ e₃.letter = 3 ∧ e₄.letter = 4 ∧ e₅.letter = 5 ∧
+    [e₂.data.call.arg 1,e₃.data.call.arg 1,e₄.data.call.arg 1] = bs.map octets ∧
+    e₅.data.call.out = dig d
+
+def slotRead (es : Lines α (State S)) (bs : List Input) : Result Digest :=
+  if h : ∃ d, Slot es bs d then ok (Classical.choose h) else fail .panic
+
+def writer (es : Lines α (State S)) : stacklog.Hash (List Input) Digest where
+  coreconvertAsRefSelf_OutputSliceU8Inst := ⟨fun x => ok (nodes.asSlice x)⟩
+  new := ok []
+  update_hash_value xs buf := ok (xs ++ [data buf])
+  output_reset xs := do return (← slotRead es xs,[])
+
+theorem skip (wrote : Walk w id i m₀ (pre ++ tail) m₁) :
+    ∃ mid, Walk w id i mid tail m₁ := by
+  induction pre generalizing m₀ with
+  | nil => exact ⟨_,wrote⟩
+  | cons _ _ ih =>
+    cases wrote with
+    | cons _ tail => exact ih tail
+theorem slotRead_valid (h : EffectsAt ctx p w id slotDigests.id es)
+    (seen : slotRead es bs = ok d) :
+    readParameter (child (library slotDigests.id) es) bs.flatten = ok d := by
+  unfold slotRead at seen
+  split at seen
+  next good =>
+    cases seen
+    obtain ⟨pre,e₁,e₂,e₃,e₄,e₅,tail,eq,p₁,p₂,p₃,p₄,p₅,bytes,reply⟩ := Classical.choose_spec good
+    apply h.read
+    refine ⟨e₅.data.call,⟨e₅,by rw [eq];simp,by rw [p₅];rfl,rfl⟩,?_,reply⟩
+    obtain ⟨_,walk⟩ := h.localState
+    rw [eq] at walk
+    obtain ⟨_,walk⟩ := skip walk
+    have s₁ : Loan slotDigests.id 1 14 newHash := ⟨rfl,_,rfl⟩
+    have s₂ : Loan slotDigests.id 2 14 updateHash := ⟨rfl,_,rfl⟩
+    have s₃ : Loan slotDigests.id 3 14 updateHash := ⟨rfl,_,rfl⟩
+    have s₄ : Loan slotDigests.id 4 14 updateHash := ⟨rfl,_,rfl⟩
+    have s₅ : Loan slotDigests.id 5 14 resetHash := ⟨rfl,_,rfl⟩
+    obtain ⟨_,_,_,start,walk⟩ := walk.head p₁ s₁
+    obtain ⟨_,_,_,tag,walk⟩ := walk.head p₂ s₂
+    obtain ⟨_,_,_,base,walk⟩ := walk.head p₃ s₃
+    obtain ⟨_,_,_,idx,walk⟩ := walk.head p₄ s₄
+    obtain ⟨_,_,_,reset,_⟩ := walk.head p₅ s₅
+    obtain ⟨a,ha,one⟩ := tag.updated rfl (start.created rfl)
+    obtain ⟨b,hb,two⟩ := base.updated rfl one
+    obtain ⟨k,hk,three⟩ := idx.updated rfl two
+    rw [ha,hb,hk] at bytes
+    have inputs : [a,b,k] = bs := List.map_injective_iff.mpr octets_injective bytes
+    have concat : [] ++ a ++ b ++ k = bs.flatten := by rw [← inputs];simp
+    rw [concat] at three
+    exact (reset.returned rfl three).1
+  cases seen
+open stacklog (Commitment stacked_virtual_slot_commitments_loop crypto)
+variable {u k : Usize} {xs ys : Vec (stacklog.Commitment Digest)}
+
+theorem slot_loop (h : EffectsAt ctx p w id slotDigests.id es) (le : u.val ≤ k.val)
+    (run : stacked_virtual_slot_commitments_loop (writer es) ⟨u,k⟩ d xs = ok ys) :
+    stacked_virtual_slot_commitments_loop (crypto (readParameter (child (library slotDigests.id) es)))
+      ⟨u,k⟩ d xs = ok ys := by
+  induction dist : k.val - u.val using Nat.strong_induction_on generalizing u xs with
+  | ind n ih =>
+    rw [stacked_virtual_slot_commitments_loop,loop.eq_1] at run ⊢
+    cases e : stacked_virtual_slot_commitments_loop.body (writer es) d ⟨u,k⟩ xs with
+    | fail | div => simp only [e] at run;contradiction
+    | ok result =>
+      simp only [e] at run
+      dsimp only [stacked_virtual_slot_commitments_loop.body] at e
+      obtain ⟨⟨slot,iter⟩,next,e⟩ := advance e
+      rcases stacklog.step le next with ⟨eq,rfl⟩ | ⟨lt,rfl,j,inc,rfl⟩
+      · cases e
+        simp only [stacked_virtual_slot_commitments_loop.body,next,bind_tc_ok]
+        exact run
+      · dsimp only at e
+        simp only [writer,lift,bind_tc_ok] at e
+        obtain ⟨_,out,e⟩ := advance e
+        obtain ⟨z,read,out⟩ := advance out
+        cases out
+        obtain ⟨v,push,e⟩ := advance e
+        rw [← Result.ok.inj e] at run
+        have got := slotRead_valid h read
+        simp only [List.nil_append,List.cons_append,List.flatten_cons,List.flatten_nil,List.append_nil] at got
+        simp only [stacked_virtual_slot_commitments_loop.body,next,crypto,lift,bind_tc_ok,
+          List.nil_append,List.append_assoc,got]
+        have tail := ih (k.val-j.val) (by omega) (by omega) run rfl
+        rw [show (pure (z,([] : Input)) : Result _) = ok (z,[]) from rfl]
+        simp only [bind_tc_ok,push]
+        exact tail
+def SlotsWritten (c : C α) (es : Lines α (State S)) :=
+  ∃ (base : Digest) (n : Usize) (v : Vec (stacklog.Commitment Digest)),
+    c.arg 0 = dig base ∧ c.arg 1 = sizes n ∧
+    c.out = RustPack.arrayOf (fun r => RustPack.commitment r.root) v.val ∧
+    stacklog.stacked_virtual_slot_commitments (writer es) base n = ok v
+
+theorem slots (facts : Children model p w slotDigests.id c x y es)
+    (h : EffectsAt ctx p w id slotDigests.id es) (args : SlotsWritten c es) :
+    SlotCalls c x y := by
+  obtain ⟨base,n,v,arg,len,out,performed⟩ := args
+  unfold stacklog.stacked_virtual_slot_commitments at performed
+  exact ⟨_,base,n,v,arg,len,out,slot_loop h (by exact Nat.zero_le _) performed,
+    fun _ _ => issued facts h⟩
+end SourceHashes
+
+#print axioms SourceHashes.skip
+#print axioms SourceHashes.slotRead_valid
+#print axioms SourceHashes.slot_loop
+#print axioms SourceHashes.slots
+end
+end RustMachine

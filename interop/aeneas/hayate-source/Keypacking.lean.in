@@ -1,0 +1,116 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace DrawKeys
+open ranking (ranked_queries Unpacks)
+open WhirRankedQueries (key32 decode32 unpack)
+variable {T : Type} (lib : ranking.Library T)
+
+def plain (x : Usize × Usize) : WhirRankedQueries.Entry := (x.1.val,x.2.val)
+
+abbrev encodePair := ranked_queries.closure_2.Insts.CoreOpsFunctionFnPairUsizeUsizePairUsizeUsize lib
+
+abbrev decodePair :=
+  ranked_queries.closure_3.Insts.CoreOpsFunctionFnTupleSharedPairUsizeUsizePairUsizeUsize lib
+
+abbrev encodeCompact := ranked_queries.closure.Insts.CoreOpsFunctionFnPairUsizeUsizeU32 lib
+abbrev decodeCompact := ranked_queries.closure_1.Insts.CoreOpsFunctionFnTupleSharedU32PairUsizeUsize lib
+
+theorem plain_keys : Encodes (encodePair lib) () plain (fun k => k) := by
+  intro x i y h
+  change ok (x,i) = ok y at h
+  cases h;rfl
+
+theorem plain_read : Unpacks (decodePair lib) () plain := by
+  intro x a b h
+  change ok x = ok (a,b) at h
+  cases h;rfl
+
+theorem down (x : Usize) : (UScalar.cast .U32 x).bv = BitVec.ofNat 32 x.val := by
+  apply BitVec.eq_of_toNat_eq
+  rw [UScalar.bv_toNat,UScalar.cast_val_eq]
+  exact (BitVec.toNat_ofNat x.val 32).symm
+theorem small_keys : Encodes (encodeCompact lib) () (fun z => z.bv) key32 := by
+  intro x i y h
+  change ranked_queries.closure.Insts.CoreOpsFunctionFnPairUsizeUsizeU32.call lib () (x,i) = _
+    at h
+  obtain ⟨z,e,_,bits⟩ := WP.spec_imp_exists
+    (U32.ShiftLeft_IScalar_spec (UScalar.cast .U32 x) 8#i32 (by decide) (by decide))
+  simp only [ranked_queries.closure.Insts.CoreOpsFunctionFnPairUsizeUsizeU32.call,
+    lift,bind_tc_ok,e] at h
+  cases h
+  change z.bv ||| (UScalar.cast .U32 i).bv = key32 _
+  have a : U32.bv (UScalar.cast .U32 x) = BitVec.ofNat 32 x.val := down x
+  rw [bits,a,down]
+  rfl
+
+theorem small_read : Unpacks (decodeCompact lib) () (fun z => unpack z.val) := by
+  intro x a b h
+  change ranked_queries.closure_1.Insts.CoreOpsFunctionFnTupleSharedU32PairUsizeUsize.call
+    lib () x = _ at h
+  obtain ⟨z,e,_,bits⟩ := WP.spec_imp_exists
+    (U32.ShiftRight_IScalar_spec x 8#i32 (by decide) (by decide))
+  simp only [ranked_queries.closure_1.Insts.CoreOpsFunctionFnTupleSharedU32PairUsizeUsize.call,
+    lift,bind_tc_ok,e] at h
+  cases h
+  rw [U32.cast_Usize_val_eq,U32.cast_Usize_val_eq]
+  change unpack x.bv.toNat = (z.bv.toNat,_)
+  rw [← WhirRankedQueries.decode_eq,bits]
+  rfl
+end DrawKeys
+
+#print axioms DrawKeys.plain_keys
+#print axioms DrawKeys.plain_read
+#print axioms DrawKeys.down
+#print axioms DrawKeys.small_keys
+#print axioms DrawKeys.small_read
+end
+end RustMachine

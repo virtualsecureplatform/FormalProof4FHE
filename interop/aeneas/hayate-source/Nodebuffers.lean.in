@@ -1,0 +1,158 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Borrowed
+open HayateRustPaths (internal_path)
+open HayateOracleSetup (hash)
+variable {ctx : Contexts α} {es : Lines α (State S)}
+    {l : U8} {j : U32} {d₀ d₁ d : Digest} {bs : List Input} {read : nodes.Read}
+
+/-- Expose the slices passed to the three Rust updates. The output of
+    this instrumentation contains the slices, in call order. -/
+def recorder (d : Digest) : nodes.Hash (List Input) (Digest × List Input) where
+  coreconvertAsRefSelf_OutputSliceU8Inst := ⟨fun x => ok (nodes.asSlice x.1)⟩
+  new := ok []
+  update_hash_value xs buf := ok (xs ++ [data buf])
+  output_reset xs := ok ((d,xs),[])
+  hash_internal_node _ _ _ _ := .div
+
+def internals (l : U8) (j : U32) (a b : Digest) :=
+  nodes.Hash.hash_internal_node.default (recorder a) l j (a,[]) (b,[])
+
+theorem node_encoded (h : internals l j d₀ d₁ = ok (d₀,bs))
+    (gets : read bs.flatten = ok d) :
+    (nodes.reader read).hash_internal_node l j d₀ d₁ = ok d := by
+  simp only [internals,nodes.Hash.hash_internal_node.default,recorder,lift,bind_tc_ok] at h
+  obtain ⟨a,h0,h⟩ := advance h
+  obtain ⟨b,h1,h⟩ := advance h
+  obtain ⟨c,h2,h⟩ := advance h
+  obtain ⟨d,h3,h⟩ := advance h
+  cases h
+  simp only [nodes.reader,nodes.crypto,nodes.Hash.hash_internal_node.default,lift,bind_tc_ok,
+    h0,h1,h2,h3,List.nil_append,List.append_assoc]
+  simp only [List.nil_append,List.cons_append,List.flatten_cons,List.flatten_nil,List.append_nil] at gets
+  rw [gets]
+  rfl
+def updates (i : Nat) (es : Lines α (State S)) : List (V α) :=
+  es.filterMap fun e =>
+    if ((library i).sites e.letter).target.method library = updateHash then
+      some (e.data.call.arg 1)
+    else none
+
+def NodeWritten (c : C α) (es : Lines α (State S)) :=
+  ∃ (l : U8) (j : U32) (a b : Digest) (bs : List Input),
+    c.arg 0 = .word l.val ∧ c.arg 1 = .word j.val ∧ c.arg 2 = dig a ∧
+      c.arg 3 = dig b ∧ internals l j a b = ok (a,bs) ∧
+      updates internalNode.id es = bs.map octets
+
+theorem internal_updates {u v x y a b : Line (Item α) (State S)}
+    (first : u.letter = 1) (second : v.letter = 2) (third : x.letter = 3)
+    (fourth : y.letter = 4) (fifth : a.letter = 5) (sixth : b.letter = 6) :
+    updates internalNode.id [u,v,x,y,a,b] =
+      [v.data.call.arg 1,x.data.call.arg 1,y.data.call.arg 1] := by
+  simp only [updates,List.filterMap_cons,List.filterMap_nil,first,second,third,fourth,fifth,sixth]
+  rfl
+theorem EffectsAt.internal (h : EffectsAt ctx p w id internalNode.id es)
+    (trace : traceOf internalNode.id es)
+    (args : updates internalNode.id es = bs.map octets) :
+    resetValue (child (library internalNode.id) es) bs.flatten (hash w bs.flatten) := by
+  have order := internal_path trace
+  obtain ⟨e1,es,rfl,p1,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e2,es,rfl,p2,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e3,es,rfl,p3,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e4,es,rfl,p4,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e5,es,rfl,p5,order⟩ := List.map_eq_cons_iff.mp order
+  obtain ⟨e6,es,rfl,p6,order⟩ := List.map_eq_cons_iff.mp order
+  cases List.map_eq_nil_iff.mp order
+  obtain ⟨_,walk⟩ := h.localState
+  have s1 : Loan internalNode.id 1 5 newHash := ⟨rfl,_,rfl⟩
+  have s2 : Loan internalNode.id 2 5 updateHash := ⟨rfl,_,rfl⟩
+  have s3 : Loan internalNode.id 3 5 updateHash := ⟨rfl,_,rfl⟩
+  have s4 : Loan internalNode.id 4 5 updateHash := ⟨rfl,_,rfl⟩
+  have s5 : Loan internalNode.id 5 5 resetHash := ⟨rfl,_,rfl⟩
+  obtain ⟨_,_,_,start,walk⟩ := walk.head p1 s1
+  obtain ⟨_,_,_,header,walk⟩ := walk.head p2 s2
+  obtain ⟨_,_,_,left,walk⟩ := walk.head p3 s3
+  obtain ⟨_,_,_,right,walk⟩ := walk.head p4 s4
+  obtain ⟨_,_,_,reset,_⟩ := walk.head p5 s5
+  obtain ⟨x,hx,first⟩ := header.updated rfl (start.created rfl)
+  obtain ⟨y,hy,second⟩ := left.updated rfl first
+  obtain ⟨z,hz,third⟩ := right.updated rfl second
+  rw [internal_updates p1 p2 p3 p4 p5 p6,hx,hy,hz] at args
+  have eq : [x,y,z] = bs := List.map_injective_iff.mpr octets_injective args
+  have concat : [] ++ x ++ y ++ z = bs.flatten := by rw [← eq];simp
+  rw [concat] at third
+  obtain ⟨addr,out,_⟩ := reset.returned rfl third
+  exact ⟨_,invoked (by simp) p5 s5,addr,out⟩
+
+theorem EffectsAt.node (h : EffectsAt ctx p w id internalNode.id es)
+    (trace : traceOf internalNode.id es) (direct : Direct internalNode.id c es)
+    (encoded : NodeWritten c es) : NodeImpl (child (library internalNode.id) es) c := by
+  obtain ⟨l,i,x,y,bs,a,b,z,t,sent,args⟩ := encoded
+  have reset := h.internal trace args
+  have dest : directAt internalNode.id es := writes_result (internal_path trace) (by decide +kernel)
+  refine ⟨readParameter _,l,i,x,y,hash w bs.flatten,⟨a,b,z,t,direct.exact dest reset⟩,
+    node_encoded sent (h.read reset),?_⟩
+  intro addr v run
+  unfold readParameter at run
+  split at run
+  next yes =>
+    cases run
+    exact Classical.choose_spec yes
+  cases run
+end Borrowed
+
+#print axioms Borrowed.node_encoded
+#print axioms Borrowed.internal_updates
+#print axioms Borrowed.EffectsAt.internal
+#print axioms Borrowed.EffectsAt.node
+end
+end RustMachine

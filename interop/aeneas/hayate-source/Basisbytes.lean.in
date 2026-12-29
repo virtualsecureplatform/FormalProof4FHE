@@ -1,0 +1,149 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Monomial
+open monomials
+open Aeneas.Std.core.result.Result (Ok)
+open TranscriptFrame (littleEndian)
+open NativeExtensionDescriptor (tableBytes descriptor)
+variable {i j k : Usize} {z : Six} {v u : Vec U8}
+
+def columns (a b : Fin 6) (c : Fin 6) := littleEndian 16 (digit a b c)
+def pair (a b : Fin 6) := (List.finRange 6).flatMap (columns a b)
+def rows (a : Fin 6) := (List.finRange 6).flatMap (pair a)
+
+theorem digit_bytes {a b : Fin 6} (h : read z = term a * term b)
+    (run : extension_basis_loop0_loop0_loop0 (atMost 0#usize) v z = ok u) :
+    contents u = contents v ++ pair a b := by
+  refine iterate (f := columns a b)
+    (g := fun (i,v) => extension_basis_loop0_loop0_loop0.body z i v) ?_ run
+  constructor
+  · intro v;rfl
+  intro k j v r hi ticked step
+  unfold next at ticked
+  change extension_basis_loop0_loop0_loop0.body z _ v = _ at step
+  rw [extension_basis_loop0_loop0_loop0.body,ticked,bind_tc_ok] at step
+  simp only [Six.as_base_slice,bind_tc_ok,read_at z k hi,
+    monomials.core.option.OptionShared0T.copied,lift,core.option.Option.unwrap_or] at step
+  obtain ⟨x,ex,step⟩ := advance step
+  obtain ⟨buf,eb,step⟩ := advance step
+  refine ⟨buf,(Result.ok.inj step).symm,?_⟩
+  have eq := coordinate a b ⟨k.val,hi⟩ h ex
+  have up : (UScalar.cast .U128 x).val = x.val := by
+    rw [UScalar.cast_val_eq]
+    have bound := wide.small64 x
+    apply Nat.mod_eq_of_lt
+    change x.val < 2^128
+    omega
+  rw [extend eb,stream.le128,up,eq]
+  rfl
+theorem row_bytes (hi : i.val < 6)
+    (run : extension_basis_loop0_loop0 engine (atMost 0#usize) v i = ok u) :
+    contents u = contents v ++ rows ⟨i.val,hi⟩ := by
+  refine iterate (f := pair ⟨i.val,hi⟩)
+    (g := fun (r,v) => extension_basis_loop0_loop0.body engine i r v) ?_ run
+  constructor
+  · intro v;rfl
+  intro j k v r hj ticked step
+  unfold next at ticked
+  change extension_basis_loop0_loop0.body engine i _ v = _ at step
+  rw [extension_basis_loop0_loop0.body,ticked,bind_tc_ok] at step
+  obtain ⟨x,ex,step⟩ := advance step
+  obtain ⟨y,ey,step⟩ := advance step
+  obtain ⟨z,ez,step⟩ := advance step
+  obtain ⟨s,_,step⟩ := advance step
+  obtain ⟨_,_,step⟩ := advance step
+  obtain ⟨u,eu,step⟩ := advance step
+  refine ⟨u,(Result.ok.inj step).symm,digit_bytes ?_ eu⟩
+  rw [times ez,unit hi ex,unit hj ey]
+
+theorem table_bytes (run : extension_basis_loop0 engine (atMost 0#usize) v = ok u) :
+    contents u = contents v ++ (List.finRange 6).flatMap rows := by
+  refine iterate (g := fun (r,v) => extension_basis_loop0.body engine r v) ?_ run
+  constructor
+  · intro v;rfl
+  intro i j v r hi ticked step
+  unfold next at ticked
+  change extension_basis_loop0.body engine _ v = _ at step
+  rw [extension_basis_loop0.body,ticked,bind_tc_ok] at step
+  obtain ⟨u,eu,step⟩ := advance step
+  exact ⟨u,(Result.ok.inj step).symm,row_bytes hi eu⟩
+
+theorem built (run : extension_basis engine = ok (Ok u)) :
+    contents u = descriptor 6 7 := by
+  simp only [extension_basis,lift,bind_tc_ok] at run
+  obtain ⟨base,copy,run⟩ := advance run
+  have fixed := (Hooks.copy_label _).symm.trans copy
+  cases fixed
+  obtain ⟨out,eq,run⟩ := advance run
+  cases run
+  rw [table_bytes eq,← HayateGoldSix.descriptor_eq]
+  change data (Array.to_slice (core.num.U64.to_le_bytes (UScalar.cast .U64 6#usize))) ++ _ = _
+  rw [stream.le64,UScalar.cast_val_eq]
+  rfl
+theorem table_eq {u : Vec U8} (run : extension_basis engine = ok (Ok u)) :
+    u = Hooks.table := by
+  have h := (built run).trans Hooks.table_data.symm
+  apply Subtype.ext
+  change u.val.map (fun i => i.bv.toFin) = Hooks.table.val.map (fun i => i.bv.toFin) at h
+  have inj : Function.Injective (fun i : U8 => i.bv.toFin) := by
+    intro i j e
+    exact UScalar.eq_of_val_eq (congrArg Fin.val e)
+  exact (List.map_injective_iff.mpr inj) h
+end Monomial
+
+#print axioms Monomial.digit_bytes
+#print axioms Monomial.row_bytes
+#print axioms Monomial.table_bytes
+#print axioms Monomial.built
+#print axioms Monomial.table_eq
+end
+end RustMachine

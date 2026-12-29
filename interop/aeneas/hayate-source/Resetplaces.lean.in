@@ -1,0 +1,195 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Borrowed
+open Shake (Engine primitive)
+open stream (profileBytes)
+open HayateOracleSetup (hash)
+open HayateRustAtFrame (Facts)
+open HayateRustPaths (profile_paths fixedIds fixed_paths matrix_path)
+open Frames (rules)
+variable {ctx : Contexts α} {es : Lines α (State S)}
+    {a₀ : Input} {d : Digest} {j : Nat}
+
+/-- The retained descriptor ID includes the single field of Digest512
+    because the transcript constructor projects that field. -/
+def returned (i : Nat) (out : V α) : V α :=
+  if i = profileHash.id then .fields [out] else out
+
+def Direct (i : Nat) (c : C α) (es : Lines α (State S)) :=
+  ∀ e ∈ es, returnsReset i e.letter = true → c.out = returned i e.data.call.out
+
+theorem foreign_reset {t : Target} (eq : t.method library = resetHash) :
+    t = .foreign resetHash := by
+  cases t with
+  | body i => exact False.elim (HayateRustSeparation.unlinked (n := resetHash)
+      (by decide +kernel) ⟨i,eq⟩)
+  | foreign name => exact congrArg Target.foreign eq
+
+theorem EffectsAt.value (h : EffectsAt ctx p w id i es)
+    (reset : resetValue (child (library i) es) a₀ d) : d = hash w a₀ := by
+  obtain ⟨a,⟨e,he,eq,rfl⟩,arg,out⟩ := reset
+  obtain ⟨ext,_⟩ := h.recovers e he resetHash (foreign_reset eq)
+  obtain ⟨ts,_,method⟩ := ext.effect
+  obtain ⟨x,hx,hd,_⟩ :=
+    (show Shake.Output w e.data.call ts from method).verified
+  rw [octets_injective (hx.symm.trans arg)] at hd
+  exact digest_injective (out.symm.trans hd)
+theorem EffectsAt.read (h : EffectsAt ctx p w id i es)
+    (reset : resetValue (child (library i) es) a₀ d) :
+    readParameter (child (library i) es) a₀ = ok d := by
+  rw [readParameter]
+  split
+  next yes =>
+    rw [h.value (Classical.choose_spec yes),h.value reset]
+  next no => exact False.elim (no ⟨_,reset⟩)
+
+theorem Direct.exact (direct : Direct i c es) (order : ∀ e ∈ es,
+      ((library i).sites e.letter).target = .foreign resetHash → returnsReset i e.letter = true)
+    (reset : resetValue (child (library i) es) a₀ d) : c.out = returned i (dig d) := by
+  obtain ⟨a,⟨e,he,eq,rfl⟩,_,out⟩ := reset
+  rw [direct e he (order e he (foreign_reset eq)),out]
+theorem EffectsAt.not_other (h : EffectsAt ctx p w id i es) (e) (he : e ∈ es) :
+    ((library i).sites e.letter).target ≠ .foreign alternative ∧
+    ((library i).sites e.letter).target ≠ .foreign "pcs::utils::hash::Hash::new<Blake3Hash>" := by
+  constructor
+  · intro no
+    obtain ⟨ext,_⟩ := h.recovers e he _ no
+    obtain ⟨_,_,bad⟩ := ext.effect
+    exact (show alternative ≠ alternative ∧ _ from bad).1 rfl
+  · intro no
+    obtain ⟨ext,_⟩ := h.recovers e he _ no
+    obtain ⟨_,_,bad⟩ := ext.effect
+    exact bad.2.1 (by decide +kernel)
+open HayateRustFlow (Accepts)
+abbrev traceOf (i : Nat) (es : Lines α (State S)) :=
+  HayateRustFlow.Accepts (library i).code es
+
+theorem EffectsAt.profile (h : EffectsAt ctx p w id profileHash.id es)
+    (trace : traceOf profileHash.id es) :
+    es.map HayateRustFlow.Event.letter = [1,4,6,8] := by
+  have paths := profile_paths trace
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at paths
+  rcases paths with yes|path|path
+  · exact yes
+  · obtain ⟨e,xs,rfl,first,_⟩ := List.map_eq_cons_iff.mp path
+    exact False.elim ((h.not_other e List.mem_cons_self).2 (by rw [first];rfl))
+  · obtain ⟨e,xs,rfl,first,_⟩ := List.map_eq_cons_iff.mp path
+    exact False.elim ((h.not_other e List.mem_cons_self).1 (by rw [first];rfl))
+
+def directAt (i : Nat) (es : Lines α (State S)) :=
+  ∀ e ∈ es, ((library i).sites e.letter).target = .foreign resetHash → returnsReset i e.letter = true
+
+def tested (i l : Nat) : Bool :=
+  match ((library i).sites l).target with
+  | .foreign n => n != resetHash || returnsReset i l
+  | _ => false
+
+theorem writes_result {ls : List Nat}
+    (order : es.map HayateRustFlow.Event.letter = ls) (test : ls.all (tested i) = true) :
+    directAt i es := by
+  intro e he target
+  rw [← order] at test
+  have eq := List.all_eq_true.mp test _ (List.mem_map_of_mem he)
+  simpa only [tested,target,bne_self_eq_false,Bool.false_or] using eq
+
+theorem fixed_output (which : i ∈ fixedIds) (trace : traceOf i es) :
+    directAt i es := by
+  have tests := List.all_eq_true.mp (show fixedIds.all (fun i =>
+    [1,2,3,5].all (tested i) && [1,4,3,5].all (tested i)) = true by decide +kernel) _ which
+  have path := fixed_paths which trace
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at path
+  obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp tests
+  exact path.elim (fun p => writes_result p x) (fun p => writes_result p y)
+def Hashed (w : World) (calls : Args α) :=
+  ∃ a : Input, (∃ c, calls updateHash c ∧ c.arg 1 = octets a) ∧
+    resetValue calls a (hash w a)
+
+theorem EffectsAt.fixed (h : EffectsAt ctx p w id i es)
+    (which : i ∈ fixedIds) (trace : traceOf i es) :
+    Hashed w (child (library i) es) := by
+  have loans : Round i 3 1 2 3 ∧ Round i 3 1 4 3 := by
+    simp only [fixedIds,List.mem_cons,List.not_mem_nil,or_false] at which
+    rcases which with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;>
+      constructor <;> constructor <;> exact ⟨rfl,_,rfl⟩
+  obtain ⟨_,walk⟩ := h.localState
+  have paths := fixed_paths which trace
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at paths
+  exact paths.elim (walk.hash loans.1) (walk.hash loans.2)
+
+theorem EffectsAt.matrix (h : EffectsAt ctx p w id matrixDigest.id es)
+    (trace : traceOf matrixDigest.id es) :
+    Hashed w (child (library matrixDigest.id) es) := by
+  have loans : Round matrixDigest.id 13 1 2 3 := by constructor <;> exact ⟨rfl,_,rfl⟩
+  obtain ⟨_,walk⟩ := h.localState
+  exact walk.hash loans (matrix_path trace)
+
+theorem EffectsAt.descriptor (h : EffectsAt ctx p w id profileHash.id es)
+    (trace : traceOf profileHash.id es) :
+    Hashed w (child (library profileHash.id) es) := by
+  have loans : Round profileHash.id 12 1 4 6 := by constructor <;> exact ⟨rfl,_,rfl⟩
+  obtain ⟨_,walk⟩ := h.localState
+  exact walk.hash loans (h.profile trace)
+end Borrowed
+
+#print axioms Borrowed.foreign_reset
+#print axioms Borrowed.EffectsAt.value
+#print axioms Borrowed.EffectsAt.read
+#print axioms Borrowed.Direct.exact
+#print axioms Borrowed.EffectsAt.not_other
+#print axioms Borrowed.EffectsAt.profile
+#print axioms Borrowed.writes_result
+#print axioms Borrowed.fixed_output
+#print axioms Borrowed.EffectsAt.fixed
+#print axioms Borrowed.EffectsAt.matrix
+#print axioms Borrowed.EffectsAt.descriptor
+end
+end RustMachine

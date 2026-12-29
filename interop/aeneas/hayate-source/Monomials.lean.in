@@ -1,0 +1,219 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Monomial
+open monomials
+open HayateGoldSix (K)
+open NativeFields (Goldilocks)
+open WhirMultiProof (baseValue)
+open Aeneas.Std.core.result.Result (Ok)
+open TranscriptFrame (littleEndian)
+
+variable {i j k : Usize} {x y z : Six}
+
+def engine : Product Unit where
+  times x y := do
+    let a ← wide.times ⟨x.value⟩ ⟨y.value⟩
+    ok ⟨a.value⟩
+
+def read (s : Six) : K := wide.read ⟨s.value⟩
+
+theorem times (h : engine.times x y = ok z) : read z = read x * read y := by
+  simp only [engine] at h
+  cases e : wide.times ⟨x.value⟩ ⟨y.value⟩ with
+  | fail _ => rw [e] at h;cases h
+  | div => rw [e] at h;cases h
+  | ok v =>
+    rw [e,bind_tc_ok] at h
+    cases h
+    exact wide.multiplied e
+
+def term (i : Fin 6) := HayateGoldSix.basis i
+
+theorem unit (hi : i.val < 6) (h : Six.monomial i = ok x) : read x = term ⟨i.val,hi⟩ := by
+  have pass : i < 6#usize := hi
+  have zero : Six.zero = ok ⟨Array.repeat 6#usize 0#u64⟩ := by rfl
+  have len : (Array.repeat 6#usize 0#u64).length = 6 := by
+    rw [Array.length,Array.length_eq]
+    rfl
+  obtain ⟨a,ha,rfl⟩ := WP.spec_imp_exists (Array.update_spec
+    (Array.repeat 6#usize 0#u64) i 1#u64 (by rw [len];exact hi))
+  simp only [Six.monomial,massert,pass,ite_true,bind_tc_ok,zero,Six.with_base_component,ha] at h
+  cases h
+  apply HayateGoldSix.basis.equivFun.injective
+  funext d
+  simp only [read,wide.read,HayateLeaves.decode,LinearEquiv.apply_symm_apply,term,
+    Module.Basis.equivFun_self,wide.sextic,wide.atSix,Array.set_val_eq]
+  by_cases eq : i.val = d.val
+  · have e : (⟨i.val,hi⟩ : Fin 6) = d := Fin.ext eq
+    subst d
+    simp only [List.getElem_set_self]
+    simp
+    exact Nat.cast_one
+  · have ne : (⟨i.val,hi⟩ : Fin 6) ≠ d := fun h => eq (congrArg Fin.val h)
+    simp only [List.getElem_set_ne eq]
+    simp only [Array.repeat,List.getElem_replicate]
+    simp only [ne,ite_false]
+    exact Nat.cast_zero
+theorem canon {a b : U64} (h : value a = ok b) : b.val = (wide.val a).val := by
+  have eq : P = wide.modulus.goldilocks.P := by decide +kernel
+  unfold value to_canonical_u64 at h
+  rw [eq] at h
+  exact transforms.canonical h
+
+def digit (i j k : Fin 6) := (HayateGoldSix.basis.equivFun (term i * term j) k).val
+
+theorem coordinate (i j k : Fin 6) (h : read z = term i * term j)
+    {v : U64} (ok : value (wide.atSix z.value k) = Result.ok v) :
+    v.val = digit i j k := by
+  rw [canon ok,digit,← h,read,wide.read,HayateLeaves.decode,LinearEquiv.apply_symm_apply]
+  rfl
+abbrev Range := core.ops.range.Range Usize
+abbrev Acc := Range × Vec U8
+abbrev Iteration := Acc → Result (Aeneas.Std.ControlFlow Acc (Vec U8))
+abbrev atMost (i : Usize) : Range := ⟨i,6#usize⟩
+abbrev next := core.iter.range.IteratorRange.next core.iter.range.StepUsize
+
+def contents (v : Vec U8) := data (Vec.deref v)
+variable {v u : Vec U8}
+
+theorem tick (hi : i.val < 6) :
+    ∃ j : Usize, j.val = i.val + 1 ∧ next (atMost i) = ok (some i,atMost j) := by
+  have li : i < 6#usize := hi
+  have lim : i.val + (1#usize).val ≤ UScalar.max .Usize := by
+    rw [UScalar.max_USize_eq]
+    have b : 6 ≤ Usize.max := by
+      rcases Usize.bounds_eq with h | h <;> rw [h] <;>
+        (first | rw [U32.max_eq] | rw [U64.max_eq]) <;> decide
+    change i.val + 1 ≤ Usize.max
+    omega
+  have pass : core.cmp.PartialOrdUsize.lt i 6#usize = ok true := by
+    change ok (decide (i < 6#usize)) = ok true
+    simp only [li,decide_true]
+  simp only [next,core.iter.range.IteratorRange.next,atMost,
+    core.iter.range.StepUsize,core.iter.range.UScalarStep,pass,bind_tc_ok,ite_true]
+  simp only [core.iter.range.UScalarStep.forward_checked,bind_tc_ok,
+    dite_eq_left lim]
+  exact ⟨_,UScalar.ofNatCore_val_eq _,rfl⟩
+
+theorem halt : next (atMost 6#usize) = ok (none,atMost 6#usize) := rfl
+
+theorem extend {a : Slice U8} (run : Vec.extend_from_slice core.clone.CloneU8 v a = ok u) :
+    contents u = contents v ++ data a := by
+  obtain ⟨s,eq,rfl⟩ := WP.spec_imp_exists
+    (Slice.clone_spec (s := a) (clone := core.clone.CloneU8.clone) (by intros;rfl))
+  unfold Vec.extend_from_slice at run
+  split at run
+  · split at run
+    next s e =>
+      rw [eq] at e
+      cases e
+      cases run
+      exact List.map_append
+    all_goals cases run
+  cases run
+
+theorem read_at (z : Six) (k : Usize) (h : k.val < 6) :
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice U64)
+      (Array.to_slice z.value) k = ok (some (wide.atSix z.value ⟨k.val,h⟩)) := by
+  change ok z.value.val[k.val]? = _
+  rw [List.getElem?_eq_getElem (show k.val < z.value.val.length by rw [Array.length_eq];exact h)]
+  rfl
+def Records (g : Iteration) (f : Fin 6 → Input) : Prop :=
+  (∀ v, g (atMost 6#usize,v) = ok (done v)) ∧
+  ∀ (i j : Usize) (v : Vec U8) (r : Aeneas.Std.ControlFlow Acc (Vec U8))
+    (hi : i.val < 6), next (atMost i) = ok (some i,atMost j) →
+    g (atMost i,v) = ok r →
+      ∃ u, r = cont (atMost j,u) ∧ contents u = contents v ++ f ⟨i.val,hi⟩
+
+theorem iterate {g : Iteration} {f : Fin 6 → Input} (ok₀ : Records g f)
+    (run : loop g (atMost 0#usize,v) = ok u) :
+    contents u = contents v ++ (List.finRange 6).flatMap f := by
+  suffices follow : ∀ (n : Nat) (i : Usize) (v : Vec U8), i.val + n = 6 →
+      loop g (atMost i,v) = ok u →
+      contents u = contents v ++ ((List.finRange 6).drop i.val).flatMap f from
+    follow 6 0#usize v rfl run
+  intro n
+  induction n with
+  | zero =>
+    intro i v left h
+    have e : i = 6#usize := UScalar.eq_of_val_eq left
+    subst i
+    rw [loop.eq_1,ok₀.1] at h
+    cases h
+    simp [show (6#usize).val = 6 from rfl]
+  | succ n ih =>
+    intro i v left h
+    have hi : i.val < 6 := by omega
+    obtain ⟨j,ej,adv⟩ := tick hi
+    rw [loop.eq_1] at h
+    cases e : g (atMost i,v) with
+    | fail _ | div => rw [e] at h;cases h
+    | ok r =>
+      obtain ⟨buf,er,bytes⟩ := ok₀.2 i j v r hi adv e
+      rw [e,er] at h
+      have h' := ih j buf (by omega) h
+      rw [h',bytes,ej,List.drop_eq_getElem_cons (show i.val < (List.finRange 6).length by
+          simpa using hi),List.flatMap_cons,List.append_assoc,List.getElem_finRange]
+      rfl
+end Monomial
+
+#print axioms Monomial.times
+#print axioms Monomial.unit
+#print axioms Monomial.canon
+#print axioms Monomial.coordinate
+#print axioms Monomial.tick
+#print axioms Monomial.halt
+#print axioms Monomial.extend
+#print axioms Monomial.read_at
+#print axioms Monomial.iterate
+end
+end RustMachine

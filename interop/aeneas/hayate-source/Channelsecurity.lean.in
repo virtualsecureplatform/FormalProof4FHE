@@ -1,0 +1,178 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustSchedule (branch)
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+
+variable {B : Type} {m l : Nat}
+    (domain : 34 ≤ m) (v : InputBundle) (keys : Keys)
+    (family : Histories m B)
+/-- A family describes only the allowable histories for each public
+setup and prover output. Private state, scheduling and the submitting
+program are existential witnesses, as are the statement and proof. -/
+def ChannelFailure (calls : Nat) : Event m B := fun w input =>
+  ∃ (setup : SetupFields) (history : List NativeTranscript.Observation)
+    (A T : Type) (p : T → Op T) (init : T) (s : Surface) (stmt : Public s)
+    (obj : Typed.Object s) (wrapper : Bool) (ctx : Contexts A)
+    (globals : String → V A) (app : Slice U8) (id : Block) (first last : State T),
+    Within m last.inputs ∧
+    history.length + last.inputs.length ≤ calls ∧
+    RecordedRun family setup input p w app id init last ∧
+    ChannelAccepts wrapper ctx id p w app init v globals
+      keys setup history s stmt obj first last ∧
+    ¬ RustResult A m domain p w app id init last.clock (chosenRate v)
+      (KeyData.tables keys) setup history s stmt obj
+
+variable [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (limit : 1830 ≤ m) (queries : q ≤ 2^64) (fixed : Consistent family)
+include limit queries fixed
+
+theorem channel_concrete (calls : Nat) (cap : calls ≤ 2^40) :
+    Bounded adversary q (HayateRustPrices.error q calls)
+      (ChannelFailure domain v keys family calls) := by
+  apply (bincode_concrete domain v keys family adversary q limit queries fixed calls cap).mono
+  rintro world input ⟨setup,history,A,T,localProgram,initial,s,stmt,obj,wrapper,ctx,
+    globals,app,id,first,last,fit,total,record,run,bad⟩
+  exact ⟨setup,history,A,T,localProgram,initial,s,stmt,obj,wrapper,ctx,
+    globals,app,id,first,last,fit,total,record,run.refines,bad⟩
+
+theorem channel_bound :
+    Bounded adversary q (1/2^131) (ChannelFailure domain v keys family (2^40)) :=
+  (channel_concrete domain v keys family adversary q limit queries fixed
+    (2^40) le_rfl).relax (HayateRustPrices.limit queries le_rfl)
+/-- One exceptional event for all accepted records consistent with
+the same causal histories with the generated serializers. Neither the local state type nor its transition
+function is fixed in advance. -/
+theorem arbitrary_channel :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {setup : SetupFields} {history : List NativeTranscript.Observation}
+        {A : Type} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+        {wrapper : Bool} {ctx : Contexts A}
+        {globals : String → V A} {T : Type} {p : T → Op T} {init : T}
+        {app : Slice U8} {id : Block} {first last : State T},
+        Within m last.inputs →
+        history.length + last.inputs.length ≤ 2^40 →
+        RecordedRun family setup input p world app id init last →
+        ChannelAccepts wrapper ctx id p world app init v globals
+          keys setup history s stmt obj first last →
+        RustResult A m domain p world app id init last.clock (chosenRate v)
+          (KeyData.tables keys) setup history s stmt obj := by
+  obtain ⟨bad,cover,finite,bound⟩ :=
+    channel_bound domain v keys family adversary q limit queries fixed
+  refine ⟨bad,finite,HayateFiniteRead.integrable _ _ _ finite,bound,?_⟩
+  intro world input ok setup history A s stmt obj wrapper ctx globals T p init app id first last
+    fit cap recorded run
+  by_contra wrong
+  exact ok (cover world input ⟨setup,history,A,T,p,init,s,stmt,obj,wrapper,ctx,globals,app,id,
+    first,last,fit,cap,recorded,run,wrong⟩)
+
+theorem channel_pq128 (event : Event m B)
+    (bad : ∀ world input, event world input →
+      ChannelFailure domain v keys family (2^40) world input)
+    (meas : Integrable (HayateFiniteRead.cost adversary q event) law) :
+    (∫ world, HayateFiniteRead.cost adversary q event world ∂law) ≤ 1/2^128 := by
+  have h := channel_bound domain v keys family adversary q limit queries fixed
+  exact ((h.mono bad).probability meas).trans (by norm_num)
+include domain
+
+/-- The same event covers any decoder, including one which accepts
+several encodings of the same typed input. No property of deserialization
+on malformed inputs is needed. -/
+theorem arbitrary_channel_decode :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {setup : SetupFields} {history : List NativeTranscript.Observation}
+        {A InputBytes : Type} {s : Surface} (decode : InputBytes → Option (Public s × Typed.Object s))
+        (bytes : InputBytes) {wrapper : Bool} {ctx : Contexts A}
+        {globals : String → V A} {T : Type} {p : T → Op T} {init : T}
+        {app : Slice U8} {id : Block} {first last : State T},
+        Within m last.inputs →
+        history.length + last.inputs.length ≤ 2^40 →
+        RecordedRun family setup input p world app id init last →
+        (∃ stmt obj, decode bytes = some (stmt,obj) ∧
+          ChannelAccepts wrapper ctx id p world app init v globals
+            keys setup history s stmt obj first last) →
+        ∃ stmt obj, decode bytes = some (stmt,obj) ∧ Typed.Header s stmt obj id ∧
+          Typed.Correct (stored (KeyData.tables keys)) s stmt obj := by
+  obtain ⟨bad,finite,integrable,bound,sound⟩ :=
+    arbitrary_channel domain v keys family adversary q limit queries fixed
+  refine ⟨bad,finite,integrable,bound,?_⟩
+  rintro world input ok setup history A InputBytes s decode bytes wrapper ctx globals T p init
+    app id first last fit cap recorded ⟨stmt,obj,got,run⟩
+  have result := sound world input ok fit cap recorded run
+  exact ⟨stmt,obj,got,result.header,result.correct⟩
+
+#print axioms channel_concrete
+#print axioms channel_bound
+#print axioms arbitrary_channel
+#print axioms channel_pq128
+#print axioms arbitrary_channel_decode
+end
+end RustMachine

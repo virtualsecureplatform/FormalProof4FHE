@@ -1,0 +1,123 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open transforms (Parameter Inventory Parameters Requests Sent Rebuilt build)
+open HayateRustParameters (matrixParams matrixHash ordinaryHash ordinaryTuple liftedHash liftedTuple
+  scheduleValue liftValue ordinary_value lifted_value)
+open HayateParameterLog (innerInput liftedInput)
+open HayateDigestLog (matrixInput)
+open HayateOracleSetup (compute)
+open HayateStoredKey (Tables)
+open WhirMultiProof (Raw)
+open HayateStatementWords (Key)
+variable {src : Tables Raw} {params₀ : Parameters} {main key : Vec Block}
+    {r₀ r₁ : List NativeTranscript.Observation} {f : Requests} {k : Usize}
+set_option maxHeartbeats 3400000
+open HayatePreprocess (Setup)
+open HayateHashProgram (trace)
+open HayateSetupBytes (Roots)
+open HayateRustCalls (Value)
+open HayateRustSchedule (branch)
+open HayateRustVerifiers (role)
+open HayateLocations (Version)
+open transforms (stored asParameters responses)
+open stream (profileBytes)
+variable {history₀ : List NativeTranscript.Observation}
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+variable {keys : Keys} {v₀ : InputBundle} {setup : SetupFields}
+    {e : PublicCodecs α}
+/-- Acceptance starting with the authenticated NTT arrays and the profile
+record. The public adapter builds the setup before starting the verifier.
+The input proof is the typed Rust record for the chosen entry point. -/
+def AcceptedKey (compiled : Bool) (ctx : Contexts α) (codec : Codec α)
+    (id : Block) (p : S → Op S) (w : World) (app : Slice U8) (init : S)
+    (v : InputBundle) (globals : String → V α) (keys : Keys)
+    (setup : SetupFields) (history : List NativeTranscript.Observation)
+    (s : Surface) (stmt : Public s) (obj : Typed.Object s) (first last : State S) :=
+  preprocess v keys w (PublicCodecs.bincode (α := α)) = ok (setup,history) ∧
+    Start w app id init first ∧
+    ∃ c : C α, c.arg 0 = bundleValue (asBundle v) ∧ c.arg 1 = setup.verifier ∧
+      c.arg 2 = RustKernels.argument s stmt ∧ c.arg 3 = (Typed.encoder s).emit obj ∧
+      HayateRustControl.Accepts (source nativeConfig (asBundle v) w globals)
+        (enhanced (checkedFx ctx) ctx (verifiedWire codec) id p w)
+        (.body (rootId s compiled)) c first last
+
+variable {compiled : Bool} {ctx : Contexts α} {app : Slice U8} {init : S}
+    {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+
+theorem AcceptedKey.typed
+    (h : AcceptedKey compiled ctx codec id p w app init v₀ globals keys setup history₀
+      s stmt obj first last) :
+    Selected (chosenRate v₀) (asBundle (α := α) v₀) ∧ KeyData.Sized keys ∧
+      AcceptedRust compiled ctx codec id p w app init (asBundle v₀) globals (KeyData.tables keys)
+        setup history₀ s stmt obj first last := by
+  obtain ⟨run,executed⟩ := h
+  obtain ⟨sel,size,prepared⟩ := preprocess_valid PublicCodecs.bincode_valid run
+  exact ⟨sel,size,prepared,executed⟩
+theorem AcceptedKey.checked {m : Nat}
+    (range : InRange s stmt) (domain : 34 ≤ m) (fit : Within m last.inputs)
+    (h : AcceptedKey compiled ctx codec id p w app init v₀ globals keys setup history₀
+      s stmt obj first last) :
+    KeyData.Sized keys ∧
+    SourceResult codec m domain p w app id init (asBundle v₀) globals (chosenRate v₀)
+      (stored (KeyData.tables keys)) s stmt (Typed.argument s obj) first last ∧
+    Typed.Header s stmt obj id ∧
+    setup = reifySetup (HayatePreprocess.prepare (chosenRate v₀) (stored (KeyData.tables keys)) w) ∧
+    history₀ = trace w (HayatePreprocess.program (chosenRate v₀) (stored (KeyData.tables keys))) ∧
+    history₀.length = HayatePreprocess.cost (chosenRate v₀) := by
+  obtain ⟨sel,dim,accepted⟩ := h.typed
+  exact ⟨dim,accepted.checked sel range domain fit⟩
+
+#print axioms AcceptedKey.typed
+#print axioms AcceptedKey.checked
+end
+end RustMachine

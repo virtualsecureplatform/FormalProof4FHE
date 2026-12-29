@@ -1,0 +1,227 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Rates
+open _root_.inventory
+open transforms (quotient remainder next_step)
+open HayateProfileBytes (products)
+open HayateParameterBytes (geometry)
+open HayateRustParameters (matrixParams scheduleValue liftValue)
+open HayateRustCalls (Value)
+open HayateRustLayout (Profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirParameters (WhirSchedule)
+set_option maxRecDepth 30000
+set_option maxHeartbeats 2800000
+
+
+variable {i j k n : Usize} {a b : U64} {r : Rate} {p₀ : Spec}
+    {words₀ : Slice U128} {xs : Slice U64}
+variable {text : String} {msg : Str} {lifted opened : Bool} {mat : Matrix}
+
+theorem string_bytes (h : inventory.alloc.string.String.Insts.CoreOpsDerefDerefStr.deref text = ok msg) :
+    data msg = utf8 text := by
+  unfold inventory.alloc.string.String.Insts.CoreOpsDerefDerefStr.deref at h
+  dsimp only at h
+  split at h
+  next =>
+    cases h
+    simp only [stream.data,List.map_map]
+    exact List.map_id _
+  · cases h
+
+theorem prime_eq (m : inventory.modulus msg = ok true) : data msg = HayateParameterLog.modulus := by
+  unfold inventory.modulus inventory.Str.Insts.CoreCmpPartialEqStr.eq at m
+  exact of_decide_eq_true (Result.ok.inj m)
+
+def raised (v : inventory.whir.LiftParameters inventory.Goldilocks Unit) : V α :=
+  .fields [.word v.total_vars.val,.word v.lift_vars.val,.word v.num_rows.val,plain v.inner,
+    .word v.zk_tail_len.val]
+
+def encodedInner : inventory.InnerParams inventory.Goldilocks Unit → V α
+  | .Plain v => .variant 0 [plain v]
+  | .Lifted v => .variant 1 [raised v]
+
+def sparse : Option Unit → V α
+  | none => .variant 0 []
+  | some () => .variant 1 [.fields []]
+
+def asMatrix (v : Matrix) : V α :=
+  .fields [.word v.logical_vars.val,.word v.width.val,.word v.lane_vars.val,
+    HayateRustParameters.raw (utf8 v.base_modulus),.word v.extension_degree.val,
+    HayateRustLayout.words (v.basis_products.val.map UScalar.val),.flag v.zk_blinding,
+    encodedInner v.inner,sparse v.batchfold]
+
+def dimension (lifted opened : Bool) : Usize :=
+  if lifted then (if opened then 18#usize else 21#usize)
+  else (if opened then 8#usize else 11#usize)
+
+theorem logical_vars (p : Profile) (b opened : Bool) :
+    (dimension b opened).val =
+      (if b then (HayateParameterBytes.geometry p b opened).numVars
+       else (HayateParameterBytes.geometry p b opened).numVars - 3) ∧
+    (dimension b opened).val + (if b then 0 else 3) =
+      (HayateParameterBytes.geometry p b opened).numVars := by
+  cases p <;> cases b <;> cases opened <;> decide +kernel
+structure MatrixFields (α : Type) (prof : Profile) (m : Matrix) (b opened : Bool) : Prop where
+  vars : m.logical_vars = dimension b opened
+  width : m.width = 8#usize
+  lanes : m.lane_vars = 3#usize
+  prime : utf8 m.base_modulus = HayateParameterLog.modulus
+  degree : m.extension_degree = 6#usize
+  basis : m.basis_products.val.map UScalar.val = HayateProfileBytes.products
+  clear : m.zk_blinding = false
+  fold : m.batchfold.isSome = opened
+  inner :
+    let s := HayateParameterBytes.geometry prof b opened
+    encodedInner (α := α) m.inner =
+      if b then .variant 1 [liftValue s] else .variant 0 [scheduleValue s]
+
+theorem sparse_eq (v : Option Unit) (eq : v.isSome = opened) :
+    sparse (α := α) v = if opened then .variant 1 [.fields []] else .variant 0 [] := by
+  rw [← eq]
+  cases v with
+  | none => rfl
+  | some x => cases x; rfl
+theorem forbid {test : Prop} [Decidable test] {tail : Result Bool}
+    (pass : (if test then ok false else tail) = ok true) :
+    ¬ test ∧ tail = ok true := by
+  split at pass
+  · cases pass
+  next h => exact ⟨h,pass⟩
+
+theorem demand {test : Prop} [Decidable test] {tail : Result Bool}
+    (pass : (if test then tail else ok false) = ok true) :
+    test ∧ tail = ok true := by
+  split at pass
+  next h => exact ⟨h,pass⟩
+  · cases pass
+
+theorem truth {f : Result Bool} {b : Bool} {k : Bool → Result Bool} (run : (f >>= k) = ok b)
+    (pass : b = true) (no : k false = ok false) : f = ok true ∧ k true = ok true := by
+  subst b
+  obtain ⟨v,hv,h⟩ := advance run
+  cases v
+  · rw [no] at h;cases h
+  · exact ⟨hv,h⟩
+theorem matched (given : Chosen prof r)
+    (run : schedule.matrix mat r lifted opened = ok true) :
+    MatrixFields α prof mat lifted opened := by
+  unfold schedule.matrix at run
+  simp only [HayateExtract.merge] at run
+  obtain ⟨n,val,run⟩ := advance run
+  have eq : n = dimension lifted opened := by
+    cases lifted <;> cases opened <;> exact (Result.ok.inj val).symm
+  obtain ⟨u,hu,run⟩ := advance run
+  cases hu
+  dsimp only at run
+  obtain ⟨size,run⟩ := forbid run
+  obtain ⟨width,run⟩ := forbid run
+  obtain ⟨lane,run⟩ := forbid run
+  obtain ⟨s,hs,run⟩ := advance run
+  obtain ⟨_,prime,run⟩ := advance run
+  obtain ⟨good,run⟩ := demand run
+  obtain ⟨degree,run⟩ := forbid run
+  obtain ⟨_,table,run⟩ := advance run
+  obtain ⟨pass,run⟩ := demand run
+  obtain ⟨clear,run⟩ := forbid run
+  obtain ⟨fold,run⟩ := forbid run
+  subst n
+  refine ⟨UScalar.eq_of_val_eq (by simpa using size),UScalar.eq_of_val_eq (by simpa using width),
+    UScalar.eq_of_val_eq (by simpa using lane),(string_bytes hs).symm.trans
+      (prime_eq (prime.trans (congrArg Result.ok good))),UScalar.eq_of_val_eq (by simpa using degree),
+    narrow_table (table.trans (congrArg Result.ok pass)),Bool.eq_false_iff.mpr clear,?_,?_⟩
+  · cases p : mat.batchfold with
+    | none => rw [p] at fold; cases opened <;> first | rfl | exact (fold rfl).elim
+    | some u => rw [p] at fold; cases u; cases opened <;> first | rfl | exact (fold rfl).elim
+  split at run
+  next v inn =>
+    cases lifted
+    · obtain ⟨u,hu,run⟩ := advance run
+      have dim : u.val = (HayateParameterBytes.geometry prof false opened).numVars :=
+        (added hu).trans (logical_vars prof false opened).2
+      rw [inn,encodedInner,verified_schedule given dim run]
+      rfl
+    · cases run
+  next v inn =>
+    cases lifted
+    · cases run
+    obtain ⟨u,hu,run⟩ := advance run
+    obtain ⟨total,run⟩ := demand run
+    obtain ⟨three,run⟩ := demand run
+    obtain ⟨eight,run⟩ := demand run
+    obtain ⟨zero,run⟩ := demand run
+    have dim := (logical_vars prof true opened).1
+    change (dimension true opened).val = (HayateParameterBytes.geometry prof true opened).numVars at dim
+    rw [inn,encodedInner,raised,verified_schedule given dim run,total,added hu,dim,three,eight,zero]
+    rfl
+theorem checked_matrix (given : Chosen prof r)
+    (run : schedule.matrix mat r lifted opened = ok true) :
+    asMatrix (α := α) mat = matrixParams prof lifted opened := by
+  obtain ⟨vars,width,lanes,prime,degree,basis,clear,fold,inner⟩ := matched (α := α) given run
+  unfold matrixParams
+  dsimp only at inner ⊢
+  rw [asMatrix,vars,(logical_vars prof lifted opened).1,width,lanes,prime,degree,basis,clear,
+    inner,sparse_eq _ fold]
+  rfl
+end Rates
+
+#print axioms Rates.string_bytes
+#print axioms Rates.prime_eq
+#print axioms Rates.logical_vars
+#print axioms Rates.sparse_eq
+#print axioms Rates.forbid
+#print axioms Rates.demand
+#print axioms Rates.truth
+#print axioms Rates.matched
+#print axioms Rates.checked_matrix
+end
+end RustMachine

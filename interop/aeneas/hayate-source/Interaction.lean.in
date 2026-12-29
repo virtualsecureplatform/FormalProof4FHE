@@ -1,0 +1,218 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Interaction
+
+open HayateRustCausal (Hist Language Causal Admits)
+open RustCommands (ticks driver)
+open stream (CT Block data ideal)
+open Aeneas.Std (Array)
+
+variable {T U : Type} {c₁ d : Live} {ys : List Input}
+
+/-- Replies visible to the verifier continuation. In particular the
+sampler returns field words rather than its internal candidate bytes. -/
+inductive Answer where
+  | done
+  | bytes (xs : Input)
+  | values (xs : List Nat)
+
+abbrev Action := Op Answer
+abbrev Log := Hist Action Answer
+abbrev Runs := Language Action Answer
+
+def observe : Op S → Action
+  | .reject => .reject
+  | .localStep _ => .localStep .done
+  | .hash a h _ => .hash a h .bytes
+  | .snapshot _ => .snapshot .bytes
+  | .parent _ => .parent .bytes
+  | .append a x _ => .append a x .done
+  | .bytes a x h _ => .bytes a x h .bytes
+  | .field a n h l _ => .field a n h l .values
+  | .fork a x _ => .fork a x .done
+  | .finish _ => .finish .done
+
+def resume : Op S → Answer → Option S
+  | .localStep t, .done | .append _ _ t, .done | .fork _ _ t, .done | .finish t, .done => some t
+  | .hash _ _ f, .bytes x | .snapshot f, .bytes x | .parent f, .bytes x
+  | .bytes _ _ _ f, .bytes x => some (f x)
+  | .field _ _ _ _ f, .values x => some (f x)
+  | _, _ => none
+
+def change (k : S → T) : Op S → Op T
+  | .reject => .reject
+  | .localStep t => .localStep (k t)
+  | .hash a h f => .hash a h (k ∘ f)
+  | .snapshot f => .snapshot (k ∘ f)
+  | .parent f => .parent (k ∘ f)
+  | .append a x t => .append a x (k t)
+  | .bytes a x h f => .bytes a x h (k ∘ f)
+  | .field a n h l f => .field a n h l (k ∘ f)
+  | .fork a x t => .fork a x (k t)
+  | .finish t => .finish (k t)
+
+variable {op : Op S} {s t : S} {app : Slice U8} {init : S} {i : Nat} {xs : List Input}
+    {past : Log}
+theorem ticks_changed (k : Answer → T) (op : Op S) :
+    ticks (change k (observe op)) = ticks op := by cases op <;> rfl
+
+theorem changed (k : S → T) (issued : Move w c₁ op ys d t) :
+    Move w c₁ (change k op) ys d (k t) := by
+  cases issued <;> simp only [change] <;> constructor <;> assumption
+
+theorem observed (issued : Move w c₁ op ys d t) :
+    ∃ r, Move w c₁ (observe op) ys d r ∧ resume op r = some t := by
+  cases issued
+  all_goals
+    apply Exists.intro
+    constructor
+    · simp only [observe]
+      constructor <;> assumption
+    · rfl
+/-- Local computation has no transcript or oracle effect. -/
+def visible : Op S → Prop
+  | .localStep _ => False
+  | _ => True
+
+def entry (action : Op S) (r : Answer) : Log :=
+  if visible action then [(observe action,r)] else []
+
+def time (l : Log) := (l.map (fun z => ticks z.1)).sum
+
+theorem invisible (step : Move w c₁ op ys d t) (hidden : ¬visible op) :
+    ys = [] ∧ d = c₁ ∧ op = .localStep t := by
+  cases step <;> simp [visible] at hidden ⊢
+
+/-- A complete record of the verifier operations and the results
+actually sent back to their continuations. -/
+inductive Recorded (p : S → Op S) (w : World) (app : Slice U8) (id : Block) (init : S) :
+    Nat → List Input → Live → S → Log → Prop
+  | start (u : CT) (h : stream.ClassicalTranscript.new (ideal w) app id = ok u) :
+      Recorded p w app id init 0 [] ⟨u,none,0,0⟩ init []
+  | next {i xs c s past ys d t answer}
+      (prefixRun : Recorded p w app id init i xs c s past)
+      (original : Move w c (p s) ys d t)
+      (replies : Move w c (observe (p s)) ys d answer)
+      (used : resume (p s) answer = some t) :
+      Recorded p w app id init (i + ticks (p s)) (xs ++ ys) d t
+        (past ++ entry (p s) answer)
+
+theorem possible (run : Execution p w app id init i xs c₁ s) :
+    ∃ log, Recorded p w app id init i xs c₁ s log := by
+  induction run with
+  | start u h => exact ⟨[],.start u h⟩
+  | next past step ih =>
+    obtain ⟨log,r⟩ := ih
+    obtain ⟨answer,h,used⟩ := observed step
+    exact ⟨_,.next r step h used⟩
+
+theorem Recorded.executed (record : Recorded p w app id init i xs c₁ s past) :
+    Execution p w app id init i xs c₁ s := by
+  induction record with
+  | start _ h => exact .start _ h
+  | next _ step _ _ ih => exact .next ih step
+
+/-- The verifier may access the public work register and the completed
+interactions. Only the calls and replies in that prefix inform the next action. -/
+def run (runs : T → Runs) (state : T × Log) : Op (T × Log) :=
+  match HayateRustCausal.program (runs state.1) state.2 with
+  | none => .localStep state
+  | some a => change (fun r => (state.1,state.2 ++ [(a,r)])) a
+
+theorem Recorded.replay {x : T} {runs : T → Runs} (fixed : Causal (runs x))
+    (record : Recorded p w app id init i xs c₁ s past) (rest : Log)
+    (ok : runs x (past ++ rest)) :
+    Execution (run runs) w app id (x,[]) (time past) xs c₁ (x,past) := by
+  induction record generalizing rest with
+  | start u h => exact .start _ h
+  | @next i xs c s past ys d t answer _ original replies used ih =>
+    by_cases has : visible (p s)
+    · rw [entry,ite_eq_left has,List.append_assoc,List.singleton_append] at ok
+      have previous := ih _ ok
+      have current : HayateRustCausal.program (runs x) past = some (observe (p s)) :=
+        fixed.admits ok _ _ rfl
+      let k : Answer → T × Log := fun r => (x,past ++ [(observe (p s),r)])
+      have eq : run runs (x,past) = change k (observe (p s)) := by
+        simp only [run,current,k]
+      have step := changed k replies
+      have count : time (past ++ entry (p s) answer) = time past + ticks (run runs (x,past)) := by
+        rw [eq,ticks_changed,entry,ite_eq_left has,time,List.map_append,List.sum_append,time]
+        congr 1
+        cases e : p s <;> simp [observe,ticks]
+      rw [← eq] at step
+      rw [count,entry,ite_eq_left has]
+      exact .next previous step
+    obtain ⟨rfl,rfl,_⟩ := invisible original has
+    rw [entry,ite_eq_right has,List.append_nil] at ok
+    rw [entry,ite_eq_right has,List.append_nil,List.append_nil]
+    exact ih rest ok
+
+theorem Recorded.returns {x : T} {runs : T → Runs} (fixed : Causal (runs x))
+    (record : Recorded p w app id init i xs c₁ s past) (ok : runs x past) :
+    Execution (run runs) w app id (x,[]) (time past) xs c₁ (x,past) ∧
+    run runs (x,past) = .localStep (x,past) := by
+  have done : HayateRustCausal.program (runs x) past = none :=
+    fixed.admits ok past [] (List.append_nil _).symm
+  refine ⟨record.replay fixed [] (by rwa [List.append_nil]),?_⟩
+  simp only [run,done]
+end Interaction
+
+#print axioms Interaction.ticks_changed
+#print axioms Interaction.changed
+#print axioms Interaction.observed
+#print axioms Interaction.invisible
+#print axioms Interaction.possible
+#print axioms Interaction.Recorded.executed
+#print axioms Interaction.Recorded.replay
+#print axioms Interaction.Recorded.returns
+end
+end RustMachine

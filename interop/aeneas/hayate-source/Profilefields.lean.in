@@ -1,0 +1,219 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Rates
+open _root_.inventory
+open transforms (quotient remainder next_step)
+open HayateProfileBytes (products)
+open HayateParameterBytes (geometry)
+open HayateRustParameters (matrixParams scheduleValue liftValue)
+open HayateRustCalls (Value)
+open HayateRustLayout (Profile)
+open Aeneas.Std.alloc.vec (Vec)
+open WhirParameters (WhirSchedule)
+set_option maxRecDepth 30000
+set_option maxHeartbeats 2800000
+
+
+variable {i j k n : Usize} {a b : U64} {r : Rate} {p₀ : Spec}
+    {words₀ : Slice U128} {xs : Slice U64}
+def map4 {U T : Type} (f : U → T) (a : Array U 4#usize) : Array T 4#usize :=
+  ⟨a.val.map f,by rw [List.length_map,a.property]⟩
+
+theorem four {X : Type} {a b c d : X} {xs : Array X 4#usize}
+    (ha : xs.index_usize 0#usize = ok a) (hb : xs.index_usize 1#usize = ok b)
+    (hc : xs.index_usize 2#usize = ok c) (hd : xs.index_usize 3#usize = ok d) :
+    xs.val = [a,b,c,d] := by
+  obtain ⟨u,v,w,z,eq⟩ := List.length_eq_four.mp xs.property
+  have one := profile.read ha
+  have two := profile.read hb
+  have three := profile.read hc
+  have four := profile.read hd
+  rw [eq] at one two three four
+  change some u = some a at one
+  change some v = some b at two
+  change some w = some c at three
+  change some z = some d at four
+  rw [eq,Option.some.inj one,Option.some.inj two,Option.some.inj three,Option.some.inj four]
+
+def backend : inventory.Backend → profile.Backend
+  | .Brakedown => .Brakedown
+  | .Polyfrim => .Polyfrim
+  | .FragmentedPipfri => .FragmentedPipfri
+  | .PolyfrimDictionary => .PolyfrimDictionary
+  | .FragmentedPipfriVirtual => .FragmentedPipfriVirtual
+  | .Whir => .Whir
+
+def roleFields (x : inventory.Role) : profile.Role :=
+  ⟨x.num_vars,x.width,x.queries,x.left_vars,x.block_width⟩
+
+def descriptorFields (p : inventory.ClassicalProfile) : profile.ClassicalProfile :=
+  let s := p.specification
+  ⟨p.version,⟨backend s.backend,map4 roleFields s.roles,s.blowup,s.fragment_vars⟩,
+    p.prime,p.extension_degree,p.basis_products,p.merkle_suite,p.transcript_suite,p.pow_bits,
+    p.zk_blinding⟩
+
+theorem absent {v : Option Usize} (ok₀ : core.option.Option.is_none v = true) : v = none := by
+  cases v
+  · rfl
+  · cases ok₀
+
+theorem role_checked {x : inventory.Role} (given : Chosen prof r)
+    (run : inventory.role x n r.queries = ok true) :
+    roleNumbers (roleFields x) = [n.val,8,HayateProfileBytes.t prof,0,0] := by
+  unfold inventory.role at run
+  obtain ⟨size,run⟩ := demand run
+  obtain ⟨width,run⟩ := demand run
+  obtain ⟨queries,run⟩ := demand run
+  obtain ⟨left,run⟩ := demand run
+  have right := absent (v := x.block_width) (Result.ok.inj run)
+  rw [roleNumbers,roleFields]
+  simp only [size,width,queries,absent left,right,given.queries]
+  rfl
+theorem family_eq {b : inventory.Backend} (h : whir_backend b = ok true) :
+    backend b = profile.Backend.Whir := by
+  cases b <;> simp [whir_backend,backend] at h ⊢
+
+theorem descriptor_checked {v : inventory.ClassicalProfile} (given : Chosen prof r)
+    (run : inventory.descriptor v r = ok true) :
+    Descriptor prof (descriptorFields v) := by
+  unfold inventory.descriptor at run
+  obtain ⟨version,run⟩ := demand run
+  obtain ⟨family,run⟩ := truth run rfl rfl
+  simp only [↓reduceIte] at run
+  obtain ⟨blowup,run⟩ := demand run
+  obtain ⟨abs,run⟩ := demand run
+  obtain ⟨a,ha,run⟩ := advance run
+  obtain ⟨ra,run⟩ := truth run rfl rfl
+  obtain ⟨b,hb,run⟩ := advance run
+  obtain ⟨rb,run⟩ := truth run rfl rfl
+  obtain ⟨c,hc,run⟩ := advance run
+  obtain ⟨rc,run⟩ := truth run rfl rfl
+  obtain ⟨d,hd,run⟩ := advance run
+  obtain ⟨rd,run⟩ := truth run rfl rfl
+  obtain ⟨v0,h0,run⟩ := advance run
+  obtain ⟨prime,run⟩ := truth run rfl rfl
+  simp only [↓reduceIte] at run
+  obtain ⟨degree,run⟩ := demand run
+  obtain ⟨basis,run⟩ := truth run rfl rfl
+  obtain ⟨merkle,run⟩ := truth run rfl rfl
+  obtain ⟨transcript,run⟩ := truth run rfl rfl
+  simp only [↓reduceIte] at run
+  obtain ⟨work,run⟩ := demand run
+  have be := family_eq family
+  refine ⟨congrArg UScalar.val version,be,?_,(congrArg UScalar.val blowup).trans given.blowup,
+    absent abs,(string_bytes h0).symm.trans (prime_eq prime),congrArg UScalar.val degree,
+    profile_table basis,?_,?_,congrArg UScalar.val work,?_⟩
+  · change (v.specification.roles.val.map roleFields).map roleNumbers = _
+    rw [four ha hb hc hd]
+    simp only [List.map_cons,List.map_nil,role_checked given ra,role_checked given rb,
+      role_checked given rc,role_checked given rd]
+    rfl
+  · unfold inventory.Str.Insts.CoreCmpPartialEqStr.eq at merkle
+    exact of_decide_eq_true (Result.ok.inj merkle)
+  · unfold inventory.Str.Insts.CoreCmpPartialEqStr.eq at transcript
+    exact of_decide_eq_true (Result.ok.inj transcript)
+  · change v.zk_blinding = false
+    cases e : v.zk_blinding
+    · rfl
+    rw [e] at run
+    cases run
+def asBundle (v : InputBundle) : Bundle α :=
+  ⟨descriptorFields v.profile, map4 asMatrix v.roles⟩
+
+def Validated (v : InputBundle) :=
+  inventory.ProfileParametersAParametersGoldilocksTuple.is_pq128_whir v = ok true
+
+theorem selected {v : InputBundle}
+    (checked : Validated v)
+    (blowup : v.profile.specification.blowup.val = HayateProfileBytes.blowup prof) :
+    Selected prof (asBundle (α := α) v) := by
+  unfold Validated inventory.ProfileParametersAParametersGoldilocksTuple.is_pq128_whir at checked
+  obtain ⟨o,which,run⟩ := advance checked
+  cases o with
+  | none => cases run
+  | some r =>
+    have current := rate_known which blowup
+    obtain ⟨desc,run⟩ := truth run rfl rfl
+    obtain ⟨a,ha,run⟩ := advance run
+    obtain ⟨ra,run⟩ := truth run rfl rfl
+    obtain ⟨b,hb,run⟩ := advance run
+    obtain ⟨rb,run⟩ := truth run rfl rfl
+    obtain ⟨c,hc,run⟩ := advance run
+    obtain ⟨rc,run⟩ := truth run rfl rfl
+    obtain ⟨d,hd,rd⟩ := advance run
+    refine ⟨descriptor_checked current desc,?_⟩
+    change v.roles.val.map asMatrix = _
+    rw [four ha hb hc hd]
+    simp only [List.map_cons,List.map_nil,checked_matrix current ra,checked_matrix current rb,
+      checked_matrix current rc,checked_matrix current rd]
+
+theorem identifies {v : InputBundle} (checked : Validated v) :
+    ∃ prof : Profile, v.profile.specification.blowup.val = HayateProfileBytes.blowup prof ∧
+      Selected prof (asBundle (α := α) v) := by
+  have act := checked
+  unfold Validated inventory.ProfileParametersAParametersGoldilocksTuple.is_pq128_whir at act
+  obtain ⟨val,rate,tail⟩ := advance act
+  cases val
+  · cases tail
+  obtain ⟨p,eq,_⟩ := choice_of_rate rate
+  exact ⟨p,eq,selected checked eq⟩
+end Rates
+
+#print axioms Rates.four
+#print axioms Rates.absent
+#print axioms Rates.role_checked
+#print axioms Rates.family_eq
+#print axioms Rates.descriptor_checked
+#print axioms Rates.selected
+#print axioms Rates.identifies
+end
+end RustMachine

@@ -1,0 +1,129 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace DrawKeys
+open WhirRankedQueries (orderBy ordered)
+variable {K : Type}
+
+/-- Extensional interpretation of slice::sort_unstable for integer keys.
+    The complete key determines the item even in the presence of equal
+    blocks, so the library may reorder ties arbitrarily. -/
+def sort (k : K → Nat) (v : Vec K) : Vec K :=
+  ⟨orderBy k v.val,by
+    have same : (orderBy k v.val).length = v.val.length := (List.mergeSort_perm _ _).length_eq
+    rw [same]
+    exact v.property⟩
+
+theorem perm (k : K → Nat) (v : Vec K) : (sort k v).val.Perm v.val :=
+  List.mergeSort_perm _ _
+
+theorem increasing (k : K → Nat) (v : Vec K) :
+    (sort k v).val.Pairwise (fun x y => k x ≤ k y) :=
+  ordered k v.val
+
+theorem canonical {k : K → Nat} (inj : Function.Injective k) {v y : Vec K}
+    (same : y.val.Perm v.val) (ok : y.val.Pairwise (fun a b => k a ≤ k b)) :
+    y = sort k v := by
+  apply Subtype.ext
+  exact List.Perm.eq_of_pairwise
+    (fun _ _ _ _ le ge => inj (Nat.le_antisymm le ge))
+    ok (increasing k v) (same.trans (perm k v).symm)
+
+abbrev Pair := Usize × Usize
+
+def code (p : Pair) : Nat := p.1.val * 2^64 + p.2.val
+
+theorem bound (x : Usize) : x.val < 2^64 := by
+  have h := x.hBounds
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;> omega
+
+theorem lex (a b : Pair) :
+    code a ≤ code b ↔ a.1.val < b.1.val ∨ a.1.val = b.1.val ∧ a.2.val ≤ b.2.val := by
+  have ha := bound a.2
+  have hb := bound b.2
+  unfold code
+  omega
+
+theorem injective : Function.Injective code := by
+  intro a b e
+  have ab := (lex a b).mp (le_of_eq e)
+  have ba := (lex b a).mp (le_of_eq e.symm)
+  exact Prod.ext (UScalar.eq_of_val_eq (by omega)) (UScalar.eq_of_val_eq (by omega))
+def library : ranking.Library Unit where
+  compact xs := ok (sort UScalar.val xs)
+  full xs := ok (sort code xs)
+
+theorem compact_sort {v y : Vec U32} (same : y.val.Perm v.val)
+    (ordered : y.val.Pairwise (fun a b => a.val ≤ b.val)) :
+    library.compact v = ok y := by
+  have inj : Function.Injective (@UScalar.val .U32) := fun _ _ e => UScalar.eq_of_val_eq e
+  rw [canonical inj same ordered]
+  rfl
+
+theorem full_sort {v y : Vec Pair} (same : y.val.Perm v.val)
+    (ordered : y.val.Pairwise
+      (fun a b => a.1.val < b.1.val ∨ a.1.val = b.1.val ∧ a.2.val ≤ b.2.val)) :
+    library.full v = ok y := by
+  rw [canonical injective same (ordered.imp fun {a b} h => (lex a b).mpr h)]
+  rfl
+end DrawKeys
+
+#print axioms DrawKeys.perm
+#print axioms DrawKeys.increasing
+#print axioms DrawKeys.canonical
+#print axioms DrawKeys.bound
+#print axioms DrawKeys.lex
+#print axioms DrawKeys.injective
+#print axioms DrawKeys.compact_sort
+#print axioms DrawKeys.full_sort
+end
+end RustMachine

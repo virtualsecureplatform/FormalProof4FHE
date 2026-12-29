@@ -1,0 +1,217 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustSchedule (branch)
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+
+variable {B : Type} {m l : Nat}
+    (domain : 34 ≤ m) (v : InputBundle) (keys : Keys) (version : Version) (gates : Nat)
+    (code : SetupFields → S → Op S)
+    (initial : Work (D m) (X m) B → S)
+/-- The accepted run may stop at any finite step. The driver stays at
+its returned state after termination. The count includes the public hashes. -/
+def ReturnedFailure (calls : Nat) : Event m B := fun world input =>
+  ∃ (setup : SetupFields) (history : List NativeTranscript.Observation)
+    (A : Type) (s : Surface) (stmt : Public s) (obj : Typed.Object s)
+    (wrapper : Bool) (ctx : Contexts A) (codec : Codec A)
+    (globals : String → V A)
+    (app : Slice U8) (id : Block) (first last : State S),
+    branch s.kind = version ∧ gateCount s stmt = gates ∧
+    Within m last.inputs ∧
+    history.length + last.inputs.length ≤ calls ∧ code setup last.loc = .localStep last.loc ∧
+    PreparedAccepts wrapper ctx codec id (code setup) world app (initial input) v globals
+      keys setup history s stmt obj first last ∧
+    ¬ RustResult A m domain (code setup) world app id (initial input) last.clock (chosenRate v)
+      (KeyData.tables keys) setup history s stmt obj
+
+open HayateRustIncreasing (stops)
+open HayateRustStop (detected)
+
+local notation "params₀" => chosenRate v
+local notation "src₀" => KeyData.tables keys
+local notation "pk₀" => stored src₀
+local notation "driver₀" => instructions (code ∘ reifySetup)
+
+theorem stopped_failure (limit : 1830 ≤ m) (calls : Nat) :
+    ∀ world input, ReturnedFailure domain v keys version gates code initial calls world input →
+      stops (detected domain params₀ pk₀ version gates (Nat.clog 2 gates) (gates * 54)
+        (gates * 25) calls driver₀ initial) world input := by
+  rintro world input ⟨setup,history,A,s,stmt,obj,wrapper,ctx,codec,globals,app,id,first,last,
+    rfl,rfl,fit,cap,stopped,run,bad⟩
+  obtain ⟨range,pass⟩ := run.check
+  obtain ⟨sel,_,typed⟩ := pass.typed
+  obtain ⟨result,_,rebuilt,_,count⟩ := typed.checked sel range domain fit
+  subst setup
+  have wrong := fun ok => bad (typed.result sel range fit ok)
+  rw [count] at cap
+  refine ⟨last.clock,?_,?_⟩
+  · exact result.covered (code := code ∘ reifySetup) (initial := initial) (work := input)
+      limit range fit cap (.inl rfl) wrong
+  · obtain ⟨_,exec⟩ := result.execution
+    have replay := exec.replay fit
+    unfold RustCommands.Ready at replay
+    rw [exec.beginState.1,result.identifier] at replay
+    apply HayateRustStop.halt limit replay
+    intro n
+    simp only [instructions,RustCommands.driver,Function.comp_apply,stopped]
+    rfl
+
+variable [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (limit : 1830 ≤ m) (queries : q ≤ 2^64)
+include limit queries
+
+theorem returned_concrete (calls : Nat) (cap : calls ≤ 2^40) :
+    Bounded adversary q (HayateConcrete.error q calls)
+      (ReturnedFailure domain v keys version gates code initial calls) :=
+by
+  by_cases sized : 1 ≤ gates ∧ gates ≤ 1024
+  · exact (HayateRustStop.bound (domain := domain) (prof := params₀) (pk := pk₀)
+      (ver := version) (d := driver₀) (init := initial) (g := gates * 54) (h := gates * 25)
+      adversary limit queries cap sized.1 sized.2).mono
+        (stopped_failure domain v keys version gates code initial limit calls)
+  apply HayateRustEnvelope.empty (HayateRustBreach.nonneg _ _)
+  rintro world input ⟨_,_,_,s,stmt,_,_,_,_,_,_,_,_,_,_,rfl,_,_,_,run,_⟩
+  exact sized ⟨run.check.1.positive,run.check.1.bound⟩
+
+theorem returned_bound :
+    Bounded adversary q (1/2^131)
+      (ReturnedFailure domain v keys version gates code initial (2^40)) :=
+  (returned_concrete domain v keys version gates code initial adversary q limit queries
+    (2^40) le_rfl).relax (HayateConcrete.pq128Limit queries le_rfl)
+/-- A single exceptional event for all typed proof records, all four
+entry paths in the selected branch, and every execution of those paths.
+The public driver and its initial state function are fixed before sampling
+the oracle. -/
+theorem arbitrary_returned :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {setup : SetupFields} {history : List NativeTranscript.Observation}
+        {A : Type} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+        {wrapper : Bool} {ctx : Contexts A} {codec : Codec A}
+        {globals : String → V A}
+        {app : Slice U8} {id : Block} {first last : State S},
+        branch s.kind = version → gateCount s stmt = gates →
+        Within m last.inputs →
+        history.length + last.inputs.length ≤ 2^40 → code setup last.loc = .localStep last.loc →
+        PreparedAccepts wrapper ctx codec id (code setup) world app (initial input) v globals
+          keys setup history s stmt obj first last →
+        RustResult A m domain (code setup) world app id (initial input) last.clock (chosenRate v)
+          (KeyData.tables keys) setup history s stmt obj := by
+  obtain ⟨bad,cover,finite,bound⟩ :=
+    returned_bound domain v keys version gates code initial adversary q limit queries
+  refine ⟨bad,finite,HayateFiniteRead.integrable _ _ _ finite,bound,?_⟩
+  intro world input ok setup history A s stmt obj wrapper ctx codec globals app id first last
+    ver size fit cap stopped run
+  by_contra wrong
+  exact ok (cover world input ⟨setup,history,A,s,stmt,obj,wrapper,ctx,codec,globals,app,id,
+    first,last,ver,size,fit,cap,stopped,run,wrong⟩)
+
+theorem returned_pq128 (event : Event m B)
+    (bad : ∀ world input, event world input →
+      ReturnedFailure domain v keys version gates code initial (2^40) world input)
+    (meas : Integrable (HayateFiniteRead.cost adversary q event) law) :
+    (∫ world, HayateFiniteRead.cost adversary q event world ∂law) ≤ 1/2^128 := by
+  have h := returned_bound domain v keys version gates code initial adversary q limit queries
+  exact ((h.mono bad).probability meas).trans (by norm_num)
+include domain
+
+/-- The same event covers any decoder, including one which accepts
+several encodings of the same typed input. No property of deserialization
+on malformed inputs is needed. -/
+theorem arbitrary_returned_decode :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {setup : SetupFields} {history : List NativeTranscript.Observation}
+        {A InputBytes : Type} {s : Surface} (decode : InputBytes → Option (Public s × Typed.Object s))
+        (bytes : InputBytes) {wrapper : Bool} {ctx : Contexts A} {codec : Codec A}
+        {globals : String → V A}
+        {app : Slice U8} {id : Block} {first last : State S},
+        branch s.kind = version → Within m last.inputs →
+        history.length + last.inputs.length ≤ 2^40 → code setup last.loc = .localStep last.loc →
+        (∃ stmt obj, decode bytes = some (stmt,obj) ∧ gateCount s stmt = gates ∧
+          PreparedAccepts wrapper ctx codec id (code setup) world app (initial input) v globals
+            keys setup history s stmt obj first last) →
+        ∃ stmt obj, decode bytes = some (stmt,obj) ∧ Typed.Header s stmt obj id ∧
+          Typed.Correct (stored (KeyData.tables keys)) s stmt obj := by
+  obtain ⟨bad,finite,integrable,bound,sound⟩ :=
+    arbitrary_returned domain v keys version gates code initial adversary q limit queries
+  refine ⟨bad,finite,integrable,bound,?_⟩
+  rintro world input ok setup history A InputBytes s decode bytes wrapper ctx codec globals
+    app id first last ver fit cap stopped ⟨stmt,obj,got,size,run⟩
+  have result := sound world input ok ver size fit cap stopped run
+  exact ⟨stmt,obj,got,result.header,result.correct⟩
+
+#print axioms stopped_failure
+#print axioms returned_concrete
+#print axioms returned_bound
+#print axioms arbitrary_returned
+#print axioms returned_pq128
+#print axioms arbitrary_returned_decode
+end
+end RustMachine

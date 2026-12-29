@@ -1,0 +1,169 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open transforms (Parameter Inventory Parameters Requests Sent Rebuilt build)
+open HayateRustParameters (matrixParams matrixHash ordinaryHash ordinaryTuple liftedHash liftedTuple
+  scheduleValue liftValue ordinary_value lifted_value)
+open HayateParameterLog (innerInput liftedInput)
+open HayateDigestLog (matrixInput)
+open HayateOracleSetup (compute)
+open HayateStoredKey (Tables)
+open WhirMultiProof (Raw)
+open HayateStatementWords (Key)
+variable {src : Tables Raw} {params₀ : Parameters} {main key : Vec Block}
+    {r₀ r₁ : List NativeTranscript.Observation} {f : Requests} {k : Usize}
+set_option maxHeartbeats 3400000
+open HayatePreprocess (Setup)
+open HayateHashProgram (trace)
+open HayateSetupBytes (Roots)
+open HayateRustCalls (Value)
+open HayateRustSchedule (branch)
+open HayateRustVerifiers (role)
+open HayateLocations (Version)
+open transforms (stored asParameters responses)
+open stream (profileBytes)
+variable {history₀ : List NativeTranscript.Observation}
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+variable {keys : Keys} {v₀ : InputBundle} {setup : SetupFields}
+    {e : PublicCodecs α}
+open HayateRustPrepared (Allowed)
+
+def window : HayateRustPrepared.Test := fun size batch reply =>
+  ∃ count : Usize, count.val = size ∧ keydata.pq128_gate_count count batch = ok reply
+
+theorem gate_window {n : Nat} {batch : Bool} (pass : window n batch true) :
+    0 < n ∧ n ≤ 1024 ∧ (batch = true → 2 ≤ n) := by
+  obtain ⟨count,rfl,h⟩ := pass
+  unfold keydata.pq128_gate_count at h
+  split at h
+  next pos =>
+    split at h
+    next bound =>
+      refine ⟨pos,bound,?_⟩
+      rintro rfl
+      exact of_decide_eq_true (Result.ok.inj h)
+    · cases h
+  · cases h
+
+theorem counted_argument (s : Surface) (stmt : Public s) :
+    HayateRustPrepared.count s (RustKernels.argument (α := α) s stmt) = gateCount s stmt := by
+  cases s with
+  | direct16 => rfl
+  | batch16 | nand17 =>
+    simp only [HayateRustPrepared.count,RustKernels.argument,RustKernels.rows,
+      Value.len,List.length_map,gateCount]
+  | wired17 => exact wireProgram_length _
+
+theorem selected_count {s : Surface} {stmt : Public s}
+    (active : Allowed window s (RustKernels.argument (α := α) s stmt)) : InRange s stmt := by
+  by_cases single : s = .direct16
+  · subst s
+    exact ⟨by change 0 < 1; decide,by change 1 ≤ 1024; decide,by simp⟩
+  have allowed := active single
+  rw [counted_argument] at allowed
+  obtain ⟨pos,bound,many⟩ := gate_window allowed
+  exact ⟨pos,bound,fun h => many (decide_eq_true h)⟩
+def preparedValue (v : InputBundle) (setup : SetupFields) : V α :=
+  .fields [bundleValue (asBundle v),.fields [setup.verifier,roots (setup.hashes.val.map profileBytes)]]
+
+/-- Construct the verifier with the authenticated inputs. The three call
+arguments are the paired profile and public setup, the public statement or
+program, and the arbitrary typed Rust proof. -/
+def PreparedAccepts (exampleCall : Bool) (ctx : Contexts α) (codec : Codec α)
+    (id : Block) (p : S → Op S) (w : World) (app : Slice U8) (init : S)
+    (v : InputBundle) (globals : String → V α) (keys : Keys)
+    (setup : SetupFields) (history : List NativeTranscript.Observation)
+    (s : Surface) (stmt : Public s) (obj : Typed.Object s) (first last : State S) :=
+  preprocess v keys w (PublicCodecs.bincode (α := α)) = ok (setup,history) ∧
+    Start w app id init first ∧
+    ∃ c : C α, c.arg 0 = preparedValue v setup ∧ c.arg 1 = RustKernels.argument s stmt ∧
+      c.arg 2 = (Typed.encoder s).emit obj ∧
+      HayateRustControl.Accepts (source nativeConfig (asBundle v) w globals)
+        (HayateRustPrepared.checked
+          (enhanced (checkedFx ctx) ctx (verifiedWire codec) id p w) window)
+        (.body (HayateRustPrepared.entry s exampleCall)) c first last
+
+variable {exampleCall : Bool} {ctx : Contexts α} {app : Slice U8} {init : S}
+    {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+
+theorem PreparedAccepts.check
+    (h : PreparedAccepts exampleCall ctx codec id p w app init v₀ globals keys setup history₀
+      s stmt obj first last) :
+    InRange s stmt ∧
+      AcceptedKey false ctx codec id p w app init v₀ globals keys setup history₀
+        s stmt obj first last := by
+  obtain ⟨built,start,c,verifier,statement,proof,call⟩ := h
+  obtain ⟨guard,d,a,b,x,y,inner⟩ := HayateRustPrepared.forwarded s exampleCall call
+  rw [statement] at guard
+  rw [verifier] at a b
+  exact ⟨selected_count guard,built,start,d,a,b,x.trans statement,y.trans proof,inner⟩
+theorem PreparedAccepts.checked {m : Nat}
+    (domain : 34 ≤ m) (fit : Within m last.inputs)
+    (h : PreparedAccepts exampleCall ctx codec id p w app init v₀ globals keys setup history₀
+      s stmt obj first last) :
+    InRange s stmt ∧ KeyData.Sized keys ∧
+    SourceResult codec m domain p w app id init (asBundle v₀) globals (chosenRate v₀)
+      (stored (KeyData.tables keys)) s stmt (Typed.argument s obj) first last ∧
+    Typed.Header s stmt obj id ∧
+    setup = reifySetup (HayatePreprocess.prepare (chosenRate v₀) (stored (KeyData.tables keys)) w) ∧
+    history₀ = trace w (HayatePreprocess.program (chosenRate v₀) (stored (KeyData.tables keys))) ∧
+    history₀.length = HayatePreprocess.cost (chosenRate v₀) := by
+  obtain ⟨range,accepted⟩ := h.check
+  exact ⟨range,accepted.checked range domain fit⟩
+
+#print axioms gate_window
+#print axioms counted_argument
+#print axioms selected_count
+#print axioms PreparedAccepts.check
+#print axioms PreparedAccepts.checked
+end
+end RustMachine

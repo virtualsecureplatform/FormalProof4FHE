@@ -1,0 +1,225 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+open HayateRustWrites (Topic)
+open HayateRustHeaderTag (tag index pick)
+open HayateRustSchedule (branch)
+open HayateRustScript (phases At)
+open HayatePayload (fields parent)
+open HayateStatementWords (Key)
+open HayateHistory (Page)
+open HayateRustRoles (singleGate)
+open HayateCallList (effective Logged)
+open HayateByteDomain (D left)
+open HayateArchive (book)
+open HayateCalls (tape)
+open WhirMultiProof (Collision)
+
+variable {ctx : Contexts α} {app : Slice U8} {init : S} {k : Entry}
+    {s : Surface} {stmt : Public s} {obj : Proof α s} {setup : V α}
+    {extra : Rules α S} {cache : Cache} {pg : Page} {pk : Key} {m : Nat}
+    {emit : Emit α} {stored : V α} {ms : Letters α}
+    {f l rds ds : List Input}
+variable {inv : Invoked ctx (verifiedWire codec) id p w first last cfg bundle globals
+    s setup stmt obj}
+    {h : FullSchedule inv prof cache extra} {pair : SourcesPair h.joint}
+    {f₁ f₂ l₁ l₂ : List Input}
+set_option maxHeartbeats 2800000
+theorem only_main {rr : ScriptRole cfg bundle globals ctx allHeaders codec id p w true k a x y}
+    (v : V α) :
+    (k ≠ .direct16 → letters allHeaders .directMain (allLetters rr v []) = []) ∧
+    (k = .general17 → letters allHeaders .fusedMain (allLetters rr v []) = []) := by
+  cases k
+  all_goals
+    simp only [allLetters,letters_append,lateLetters,gate_letters]
+    constructor <;> intro h <;> first | contradiction | rfl
+
+theorem no_key {rr : ScriptRole cfg bundle globals ctx allHeaders codec id p w false k a x y}
+    (v : V α) (ms : Letters α) :
+    letters allHeaders .directMain (allLetters rr v ms) = letters allHeaders .directMain ms ∧
+    letters allHeaders .fusedMain (allLetters rr v ms) = letters allHeaders .fusedMain ms := by
+  cases k
+  all_goals
+    simp only [allLetters,comparedLetters,letters_append,lateLetters]
+    constructor <;> simp [letters,earlyLetters,headerLetter,compareLetter,compareLabel,singleGate]
+
+theorem RoleSpan.no_fields
+    {rr : ScriptRole cfg bundle globals ctx emit codec id p w b k a x y}
+    (span : RoleSpan rr first last cache f rds l ds)
+    (start : Start w app id init first) (record : WrittenRole rr stored ms)
+    (atPage : At cache (phases f rds l ds) i pg) (topic : Topic)
+    (miss : letters emit topic (allLetters rr stored ms) = []) :
+    fields topic.name (parent pg) = [] := by
+  have h := (span.frames start atPage).upper topic.name
+  change fields topic.name (parent pg) <+: recordedAt rr.endPcs topic at h
+  rw [record.endAt topic,miss] at h
+  exact List.prefix_nil.mp h
+theorem Transcribed.clear_header
+    (t : Transcribed h pair f₁ f₂ l₁ l₂) (start : Start w app id init first)
+    (range : InRange s stmt)
+    (e : At cache (phases f₁ h.jobs.left l₁ pair.first) i pg ∨
+      At cache (phases f₂ h.jobs.right l₂ pair.second) i pg) :
+    HayateRustHeaderTag.Clear (parent pg) (branch s.kind) (gateCount s stmt) := by
+  have main := only_main (rr := inv.rotation) t.storedMain
+  have key := no_key (rr := inv.switching) t.storedKey (allLetters inv.rotation t.storedMain [])
+  constructor
+  · intro test
+    have ne : s.kind ≠ .direct16 := fun eq => test (range.mode_eq.mp (by rw [eq];rfl))
+    rcases e with u|u
+    · exact t.main.no_fields start t.rotation u .directMain (main.1 ne)
+    exact t.key.no_fields start t.switching u .directMain (key.1.trans (main.1 ne))
+  intro test
+  have selected : s.kind = .general17 := by
+    revert test
+    cases s.kind <;> simp [branch]
+  rcases e with u|u
+  · exact t.main.no_fields start t.rotation u .fusedMain (main.2 selected)
+  exact t.key.no_fields start t.switching u .fusedMain (key.2.trans (main.2 selected))
+
+theorem Transcribed.header_tag
+    (t : Transcribed h pair f₁ f₂ l₁ l₂) (start : Start w app id init first)
+    (range : InRange s stmt)
+    {publicSetup : HayatePreprocess.Setup} {claim : HayateCircuit.Claim (gateCount s stmt)}
+    (pages : PublicPages h pair f₁ f₂ l₁ l₂ pk publicSetup claim)
+    (e : At cache (phases f₁ h.jobs.left l₁ pair.first) i pg ∨
+      At cache (phases f₂ h.jobs.right l₂ pair.second) i pg) :
+    pick (parent pg) = index (branch s.kind) (gateCount s stmt) := by
+  have clear := t.clear_header start range e
+  rcases e with u | u
+  · obtain ⟨y,passed,_⟩ := pages.main i pg u
+    obtain ⟨x,_,_,read,_⟩ := (HayateStatementReader.primary _ _ _ _ _ _ _ _).mp passed
+    exact HayateRustHeaderTag.actual x read clear
+  obtain ⟨y,passed,_⟩ := pages.key i pg u
+  obtain ⟨x,_,_,_,read,_⟩ := (HayateStatementReader.secondary _ _ _ _ _ _ _ _).mp passed
+  exact HayateRustHeaderTag.actual x read clear
+open HayateRustFixedCalls (Labels)
+open HayateDrawCharges (charges)
+open HayateDrawPlan (requests)
+open HayateScheduleCheck (plan)
+open HayateRustPairing (prefixMode)
+
+theorem ExecutionAt.header_tags (ev : ExecutionAt inv extra prof app init m)
+    {pair : SourcesPair ev.phases.joint} (cuts : Cuts ev.phases pair f₁ f₂ l₁ l₂)
+    (t : Transcribed ev.phases pair f₁ f₂ l₁ l₂)
+    (start : Start w app id init first)
+    (range : InRange s stmt)
+    {publicSetup : HayatePreprocess.Setup} {claim : HayateCircuit.Claim (gateCount s stmt)}
+    (pages : PublicPages ev.phases pair f₁ f₂ l₁ l₂ pk publicSetup claim) :
+    let book := chargedBook m p w app id init last.clock
+    Labels (tag m) (index (branch s.kind) (gateCount s stmt))
+      (HayateArchive.cache book) (HayateArchive.calls book)
+      (charges (requests (prefixMode (branch s.kind)) (gateCount s stmt) prof)).length := by
+  dsimp only [chargedBook]
+  rw [HayateRustArchive.cache,HayateArchive.list]
+  apply HayateRustHeaderTag.labeled
+  · rw [← prefix_mode,charges,List.length_map]
+    exact ev.paid.length_eq.le
+  intro addr mem
+  have seen := ev.ordered
+  rw [ev.history,cuts.partition] at mem seen
+  have original := mem
+  obtain ⟨j,hj,rfl⟩ := List.getElem_of_mem original
+  obtain ⟨pg,read,_⟩ := seen j hj
+  refine ⟨pg,read,?_⟩
+  rcases List.mem_append.mp mem with a|a
+  · obtain ⟨i,hi,eq⟩ := List.getElem_of_mem a
+    exact t.header_tag start range pages (.inl ⟨_,(List.getElem?_eq_getElem hi).trans
+      (congrArg some eq),read⟩)
+  obtain ⟨i,hi,eq⟩ := List.getElem_of_mem a
+  exact t.header_tag start range pages (.inr ⟨_,(List.getElem?_eq_getElem hi).trans
+    (congrArg some eq),read⟩)
+open HayateRustAlarm (Guard)
+open HayateRustEnvelope (marked)
+open HayateRustBreach (sameCharge)
+variable {compiled : Bool}
+
+theorem AcceptedSource.guard (sel : Selected prof bundle)
+    (range : InRange s stmt) (fit : Within m last.inputs)
+    (h : AcceptedSource compiled ctx codec id p w app init bundle globals prof pk s stmt obj first last) :
+    Guard (tag m) (index (branch s.kind) (gateCount s stmt))
+      prof (branch s.kind) (gateCount s stmt) (chargedBook m p w app id init last.clock) := by
+  obtain ⟨start,c,input,run⟩ := h
+  have profile := sel.virtual (HayatePreprocess.prepare prof pk w)
+  have incl := Includes.same (checkedFx (S := S) ctx)
+  obtain ⟨inner,inv,v,detail,both⟩ := source_both (compiled := compiled) incl.materials.prefix
+    start profile range input run fit
+  have log := v.logged fit
+  rcases both with bad | collision | all
+  · left
+    rw [← prefix_mode,fees_eq]
+    exact (sameCharge (by rw [List.length_append];simp)).mp ((marked _ _ _ _).mp bad)
+  · right; left
+    rw [chargedBook,HayateQueryLog.equal]
+    exact collision
+  right
+  by_cases hit : Collision (RustCommands.cache m p w app id init last.clock)
+  · left
+    rw [chargedBook,HayateQueryLog.equal]
+    exact hit
+  right
+  obtain ⟨parts⟩ := all pk
+  obtain ⟨pair,cuts,_,_,_,_,matched⟩ :=
+    parts.received (fun _ _ => none) (fun _ _ => none) (fun _ _ => none) (fun _ _ => none)
+  obtain ⟨t⟩ := cuts.transcribed incl.materials.assembly.builder.protocol detail start hit log
+    parts.trace.metered.covered
+  have pages := t.accepted_pages start range profile sel rfl hit log incl detail
+    parts.ground parts.trace.products matched
+  exact ExecutionAt.header_tags parts.trace.metered cuts t start range pages
+
+#print axioms only_main
+#print axioms no_key
+#print axioms RoleSpan.no_fields
+#print axioms Transcribed.clear_header
+#print axioms Transcribed.header_tag
+#print axioms ExecutionAt.header_tags
+#print axioms AcceptedSource.guard
+end
+end RustMachine

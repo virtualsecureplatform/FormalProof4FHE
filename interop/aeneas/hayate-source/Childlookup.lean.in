@@ -1,0 +1,144 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Callbacks
+variable {fn : Body} {es : Lines α (State S)} {T : Type}
+
+/-- Find the first immediate call to this method on these operands.
+A missing execution has no successful result. -/
+def read (fn : Body) (name : String) (decode : V α → Option T)
+    (args : C α → T → Prop) : Lines α (State S) → Result T
+  | [] => fail .panic
+  | e :: es =>
+    match decode e.data.call.out with
+    | none => read fn name decode args es
+    | some t =>
+      if Target.method library (fn.sites e.letter).target = name ∧ args e.data.call t then ok t
+      else read fn name decode args es
+
+theorem found {decode : V α → Option T} {args : C α → T → Prop} {t : T}
+    (h : read fn name decode args es = ok t) :
+    ∃ c, child fn es name c ∧ args c t := by
+  induction es with
+  | nil => rw [read] at h; cases h
+  | cons e es ih =>
+    have tail : read fn name decode args es = ok t →
+        ∃ c, child fn (e :: es) name c ∧ args c t := by
+      intro eq
+      obtain ⟨u,⟨f,hf,called,out⟩,hit⟩ := ih eq
+      exact ⟨u,⟨f,List.mem_cons_of_mem _ hf,called,out⟩,hit⟩
+    rw [read] at h
+    split at h
+    · exact tail h
+    · split at h
+      · rename_i used
+        cases h
+        exact ⟨_,⟨e,List.mem_cons_self,used.1,rfl⟩,used.2⟩
+      · exact tail h
+def getDigest : V α → Option Digest
+  | .atom (.digest d) => some d
+  | _ => none
+
+def getBool : V α → Option Bool
+  | .flag b => some b
+  | _ => none
+
+def getBytes : V α → Option (Slice U8)
+  | .bytes ns =>
+    if small : ns.length ≤ Usize.max then
+      some ⟨ns.map (fun n => ⟨BitVec.ofNat 8 n⟩),by rwa [List.length_map]⟩
+    else none
+  | _ => none
+
+def parent (fn : Body) (es : Lines α (State S)) : branches.Hash Input Digest where
+  coremarkerCopyInst := ⟨{ clone := fun x => ok x }⟩
+  corecmpPartialEqInst := _root_.group.digestEq
+  hash_internal_node := fun l i x y =>
+    read fn internal getDigest (fun c z => NodeArgs c l i x y z) es
+
+def tree (result : Bool) (fn : Body) (es : Lines α (State S)) (c : C α) :=
+  ∃ (root : Digest) (depth : Usize) (indices : Slice Usize)
+      (leaves : Slice Digest) (proof : branches.MerkleMultiProof Digest),
+    ProofCall result c root depth.val (branches.keys indices) leaves.val proof.aux_hashes.val ∧
+    branches.check_multi (parent fn es) root depth indices leaves proof = ok result
+
+theorem verified {result : Bool} (h : tree result fn es c) :
+    MultiResult result (child fn es) c := by
+  obtain ⟨root,depth,indices,leaves,proof,args,hit⟩ := h
+  refine ⟨parent fn es,root,depth,indices,leaves,proof,args,rfl,hit,?_⟩
+  intro l i x y z returned
+  exact found returned
+def feedback (fn : Body) (es : Lines α (State S)) : positions.Feedback Unit where
+  get_challenge_bytes := fun _ a dst => do
+    let out ← read fn bytes getBytes (fun d out =>
+      d.arg 1 = octets (data a) ∧ (d.arg 2).len = dst.val.length ∧
+        d.out = octets (data out)) es
+    ok ((),out)
+
+def samples (fn : Body) (es : Lines α (State S)) (c : C α) :=
+  ∃ (domain count : Usize) (q : Vec Usize),
+    c.arg 1 = .word domain.val ∧ c.arg 2 = .word count.val ∧ c.out = words (positions.values q) ∧
+    positions.sample_indices (feedback fn es) () domain count = ok (q,())
+
+theorem sampled (h : samples fn es c) : SampleImpl (child fn es) c := by
+  obtain ⟨domain,count,q,args,hc,out,returned⟩ := h
+  refine ⟨Unit,feedback fn es,(),(),domain,count,q,args,hc,out,returned,?_⟩
+  intro a dst result hit
+  obtain ⟨out,used,hit⟩ := advance hit
+  cases hit
+  exact found used
+end Callbacks
+
+#print axioms Callbacks.found
+#print axioms Callbacks.verified
+#print axioms Callbacks.sampled
+end
+end RustMachine

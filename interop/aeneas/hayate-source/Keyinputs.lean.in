@@ -1,0 +1,188 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace KeyData
+
+open _root_.keydata
+open WhirMultiProof (Raw)
+open HayateStoredKey (Tables)
+open transforms (Getter tableGet)
+
+abbrev Row := NTTRLWE U64
+abbrev Gadget := NTTGadgetRLWE U64
+abbrev Cipher := NTTRGSW U64
+
+structure Keys where
+  rotation : Slice Cipher
+  switching : Slice Gadget
+
+variable {k : Keys} {br : Slice Cipher}
+    {g : Gadget} {bits : U32} {digits : Usize}
+def Widths (ct : Row) : Prop :=
+  ct.a.data.val.length = 1024 ∧ ct.b.data.val.length = 1024
+
+structure Dimensions (g : Gadget) (radix count : Nat) : Prop where
+  bits : g.basis.bits.val = radix
+  digits : g.data.val.length = count
+  width : ∀ d < count, ∃ ct, g.data.val[d]? = some ct ∧ Widths ct
+
+structure Sized (k : Keys) : Prop where
+  rows : k.rotation.val.length = 728
+  groups : k.switching.val.length = 1
+  main : ∀ j < 728, ∃ ct, k.rotation.val[j]? = some ct ∧
+    Dimensions ct.c_neg_s_m 8 8 ∧ Dimensions ct.c_m 8 8
+  key : ∃ g, k.switching.val[0]? = some g ∧ Dimensions g 5 13
+
+theorem gadget_checked (h : valid_gadget g bits digits = ok true) :
+    Dimensions g bits.val digits.val := by
+  unfold valid_gadget at h
+  obtain ⟨_,rfl',h⟩ := advance h
+  cases rfl'
+  obtain ⟨_,rfl',h⟩ := advance h
+  cases rfl'
+  split at h
+  · cases h
+  next eq =>
+    obtain ⟨_,rd,h⟩ := advance h
+    cases rd
+    dsimp only at h
+    split at h
+    · cases h
+    next len =>
+      have radix : g.basis.bits.val = bits.val := by simpa using eq
+      have count : (Vec.deref g.data).val.length = digits.val := by simpa using len
+      obtain ⟨n,scan,stop⟩ := advance h
+      have en : n = digits := of_decide_eq_true (Result.ok.inj stop)
+      subst n
+      refine ⟨radix,count,?_⟩
+      intro d hd
+      refine HayateExtract.checked (P := fun j =>
+        ∃ ct, g.data.val[j]? = some ct ∧ Widths ct)
+        (step := valid_gadget_loop.body g digits) ?_ scan d (by simp) hd
+      intro i r step
+      unfold valid_gadget_loop.body at step
+      split at step
+      next =>
+        obtain ⟨_,s,step⟩ := advance step
+        cases s
+        obtain ⟨ct,atct,step⟩ := advance step
+        obtain ⟨_,e,step⟩ := advance step
+        cases e
+        dsimp only at step
+        split at step
+        · exact .inl (Result.ok.inj step).symm
+        next la =>
+          obtain ⟨_,e,step⟩ := advance step
+          cases e
+          split at step
+          · exact .inl (Result.ok.inj step).symm
+          next lb =>
+            obtain ⟨u,inc,step⟩ := advance step
+            refine .inr ⟨u,(Result.ok.inj step).symm,increment inc,ct,indexed atct,?_,?_⟩
+            · change ct.a.data.deref.val.length = 1024
+              simpa using la
+            · change ct.b.data.deref.val.length = 1024
+              simpa using lb
+      · exact .inl (Result.ok.inj step).symm
+theorem dimensions (h : valid_key k.rotation k.switching = ok true) :
+    Sized k := by
+  unfold valid_key at h
+  dsimp only at h
+  split at h
+  · cases h
+  next nr =>
+    have rows : k.rotation.val.length = 728 := by simpa using nr
+    split at h
+    · cases h
+    next ns =>
+      have sw : k.switching.val.length = 1 := by simpa using ns
+      obtain ⟨g,eg,h⟩ := advance h
+      obtain ⟨b,test,h⟩ := advance h
+      split at h
+      next good =>
+        obtain ⟨n,scan,stop⟩ := advance h
+        have en : n = k.rotation.len := of_decide_eq_true (Result.ok.inj stop)
+        subst n
+        refine ⟨rows,sw,?_,g,indexed eg,gadget_checked (test.trans (congrArg Result.ok good))⟩
+        intro j hj
+        refine HayateExtract.checked (P := fun d => ∃ ct, k.rotation.val[d]? = some ct ∧
+          Dimensions ct.c_neg_s_m 8 8 ∧ Dimensions ct.c_m 8 8)
+          (step := valid_key_loop.body k.rotation) ?_ scan j (by simp) (by simpa [rows] using hj)
+        intro i r step
+        unfold valid_key_loop.body at step
+        dsimp only at step
+        split at step
+        next =>
+          obtain ⟨ct,atct,step⟩ := advance step
+          obtain ⟨_,e,step⟩ := advance step
+          cases e
+          obtain ⟨b₀,t₀,step⟩ := advance step
+          split at step
+          next ok₀ =>
+            obtain ⟨_,e,step⟩ := advance step
+            cases e
+            obtain ⟨b₁,t₁,step⟩ := advance step
+            split at step
+            next ok₁ =>
+              obtain ⟨u,inc,step⟩ := advance step
+              exact .inr ⟨u,(Result.ok.inj step).symm,increment inc,ct,indexed atct,
+                gadget_checked (t₀.trans (congrArg Result.ok ok₀)),
+                gadget_checked (t₁.trans (congrArg Result.ok ok₁))⟩
+            · exact .inl (Result.ok.inj step).symm
+          · exact .inl (Result.ok.inj step).symm
+        · exact .inl (Result.ok.inj step).symm
+      · cases h
+end KeyData
+
+#print axioms KeyData.gadget_checked
+#print axioms KeyData.dimensions
+end
+end RustMachine

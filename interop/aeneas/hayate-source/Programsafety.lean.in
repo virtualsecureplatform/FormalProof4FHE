@@ -1,0 +1,160 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Interaction
+
+open HayateRustCausal (Hist Language Causal Admits)
+open RustCommands (ticks driver)
+open stream (CT Block data ideal)
+open Aeneas.Std (Array)
+
+variable {T U : Type} {c₁ d : Live} {ys : List Input}
+
+variable {op : Op S} {s t : S} {app : Slice U8} {init : S} {i : Nat} {xs : List Input}
+    {past : Log}
+open HayateRustCausal (current)
+
+variable {l a b : Log}
+/-- The operations of an ordinary deterministic program, permitting
+any replies. Silent Rust work is erased, including repeated idle steps. -/
+inductive Path (p : S → Op S) : S → Runs
+  | stop {s : S} (done : p s = .localStep s) : Path p s []
+  | step {s t : S} {xs : Log} {answer : Answer} (update : resume (p s) answer = some t) (more : Path p t xs) :
+      Path p s (entry (p s) answer ++ xs)
+
+theorem skip {r : Answer} (localOp : ¬ visible op) (used : resume op r = some t) :
+    op = .localStep t := by
+  cases op <;> simp [visible] at localOp
+  cases r <;> simp [resume] at used
+  rw [used]
+
+theorem Path.idle (path : Path p s l) (eq : p s = .localStep s) : l = [] := by
+  induction path with
+  | stop => rfl
+  | @step s t xs answer used more ih =>
+    have silent : ¬ visible (p s) := by simp [visible,eq]
+    have same := Op.localStep.inj (eq.symm.trans (skip silent used))
+    subst t
+    rw [entry,ite_eq_right silent,List.nil_append,ih eq]
+
+theorem Path.after (path : Path p s l) (eq : p s = .localStep t) : Path p t l := by
+  cases path with
+  | stop done =>
+    have same := Op.localStep.inj (done.symm.trans eq)
+    subst t
+    exact .stop done
+  | @step _ u xs answer used more =>
+    have silent : ¬ visible (p s) := by simp [visible,eq]
+    have same := Op.localStep.inj (eq.symm.trans (skip silent used))
+    subst u
+    rw [entry,ite_eq_right silent,List.nil_append]
+    exact more
+
+theorem Path.head (path : Path p s l) (live : visible (p s)) :
+    ∃ answer t xs, l = (observe (p s),answer) :: xs ∧
+      resume (p s) answer = some t ∧ Path p t xs := by
+  cases path with
+  | stop done => simp [done,visible] at live
+  | step used more =>
+    exact ⟨_,_,_,by rw [entry,ite_eq_left live,List.singleton_append],used,more⟩
+
+theorem Path.same (one : Path p s a) (two : Path p s b) (pre x y : Log)
+    (first : a = pre ++ x) (second : b = pre ++ y) : current x = current y := by
+  induction one generalizing pre x y b with
+  | stop done =>
+    rw [two.idle done] at second
+    exact congrArg current (List.append_cancel_left (first.symm.trans second))
+  | @step s t xs answer used more ih =>
+    by_cases live : visible (p s)
+    · obtain ⟨r,u,ys,rfl,update,path⟩ := two.head live
+      rw [entry,ite_eq_left live,List.singleton_append] at first
+      cases pre with
+      | nil =>
+        rw [List.nil_append] at first second
+        subst x y
+        rfl
+      | cons z rest =>
+        rw [List.cons_append,List.cons.injEq] at first second
+        have replies := congrArg Prod.snd (first.1.trans second.1.symm)
+        change answer = r at replies
+        subst r
+        have states := Option.some.inj (used.symm.trans update)
+        subst u
+        exact ih path rest x y first.2 second.2
+    rw [entry,ite_eq_right live,List.nil_append] at first
+    exact ih (two.after (skip live used)) pre x y first second
+
+theorem causal (p : S → Op S) (init : S) : Causal (Path p init) := by
+  intro pre x y one two
+  exact one.same two pre x y rfl rfl
+
+theorem Recorded.path (h : Recorded p w app id init i xs c₁ s past)
+    (done : p s = .localStep s) : Path p init past := by
+  suffices ∀ l, Path p s l → Path p init (past ++ l) by
+    simpa only [List.append_nil] using this [] (.stop done)
+  clear done
+  induction h with
+  | start => exact fun _ h => h
+  | next _ _ _ used ih =>
+    intro l path
+    rw [List.append_assoc]
+    exact ih _ (.step used path)
+end Interaction
+
+#print axioms Interaction.skip
+#print axioms Interaction.Path.idle
+#print axioms Interaction.Path.after
+#print axioms Interaction.Path.head
+#print axioms Interaction.Path.same
+#print axioms Interaction.causal
+#print axioms Interaction.Recorded.path
+end
+end RustMachine

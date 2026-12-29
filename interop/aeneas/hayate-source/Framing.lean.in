@@ -1,0 +1,173 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Frames
+
+open HayateRustDirect HayateRustChecks
+open HayateRustOpening (compare)
+open HayateRustMaterials (keyColumns)
+open Aeneas.Std.core.result.Result (Ok)
+open RustRounds (polys scalar Message)
+open HayateRustModelChange (outside)
+
+variable {ctx : Contexts α} {events : Lines α (State S)}
+
+/-- Consume exactly the Aeneas input and output trails of one quadratic
+    sumcheck or one sparse evaluation. All scalar arguments and successful
+    results belong to that Rust frame. -/
+def quadraticStep (w : World) (c : C α) (x y : State S) :=
+  ∃ (ps : Slice Message) (u v : Sextic) (n r : Usize) (as : Vec Sextic),
+    c.arg 0 = .atom (.trail x.trail) ∧ c.arg 1 = polys ps.val ∧
+    c.arg 2 = scalar u ∧ c.arg 3 = .word n.val ∧ c.arg 4 = .word r.val ∧
+    quadratic.verify_sumcheck_rounds wide.field (quadratic.driver w) x.trail ps u n r =
+      ok (Ok (as,v),y.trail) ∧ c.out = .fields [.fields (as.val.map scalar),scalar v] ∧
+    c.info = .endState y.trail v
+
+def evaluationPoint (w : World) (c : C α) (x y : State S) :=
+  ∃ (ps : Slice sparse.Pair) (u v : Sextic) (as : Vec Sextic),
+    c.arg 0 = .atom (.trail x.trail) ∧ c.arg 1 = scalar u ∧ c.arg 2 = RustFold.proofPairs ps.val ∧
+    sparse.verify_point sparse.field (sparse.driver w) x.trail u ps = ok ((as,v),y.trail) ∧
+    c.out = RustFold.result as.val v ∧ c.info = .trail y.trail
+/-- The MIR body uses its operand and effect semantics once, including
+    an extracted implementation wherever the register slice delegates
+    arithmetic or writes on a borrowed reference. -/
+structure Methods (ctx : Contexts α) (w : World) (fn : Body) (c : C α) (x y : State S)
+    (es : Lines α (State S)) : Prop where
+  quadratic : fn.name = rounds → quadraticStep w c x y
+  pointAt : fn.name = point → evaluationPoint w c x y
+  bindings : ∃ result, BindingsFor result fn.name c (child fn es) ∧
+    (fn.name = multi → c.out = .flag result)
+  iterate : ∀ b, fn.name = HayateRustRounds.visit b → Iterate fn c es b
+  rows : fn.name = drawMethod → RowDraws c es
+  parallel : fn.name = parallelMethod → HayateRustRayon.Indexed (methods tablePaths.id) es
+  projection : Projected fn.name c x y (child fn es)
+  product : ProductMethods fn.name c x y
+  registry : RegistryMethods ctx fn.name c es
+  closed : ∀ b, fn.name = (library (HayateRustGkr.checked b)).name → Unified (ctx b) c
+  context : fn.name = Target.method library HayateRustVirtual.sourceContext → StackContext ctx c x y
+  slots : fn.name = Target.method library HayateRustVirtual.slotCommitments → SlotCalls c x y
+  extra : (checkedFx ctx).region fn c x y es
+
+theorem Methods.attached {fn : Body} (h : Methods ctx w fn c x y events) :
+    Attached fn.name c x y := by
+  constructor
+  · intro e
+    obtain ⟨_,_,v,_,_,_,arg,_,_,_,_,_,_,out⟩ := h.quadratic e
+    exact ⟨arg,v,out⟩
+  · intro e
+    obtain ⟨_,_,_,_,arg,_,_,_,_,out⟩ := h.pointAt e
+    exact ⟨arg,out⟩
+
+theorem Methods.verifiedBindings {fn : Body} (h : Methods ctx w fn c x y events)
+    (out : HayateRustReported.Output fn.name c) : Bindings fn.name c (child fn events) := by
+  obtain ⟨result,g,raw⟩ := h.bindings
+  refine ⟨g.node,?_,g.samples,g.fixed,g.block,g.ext,g.matrix,g.ordinary,g.raised⟩
+  intro same
+  have bit := out true (by rw [same];rfl)
+  rw [raw same] at bit
+  have eq : result = true := by cases result <;> first | rfl | contradiction
+  subst result
+  exact g.tree same
+
+theorem Methods.semantics {fn : Body} (h : Methods ctx w fn c x y events)
+    (localCall : external fn.name = false) (out : HayateRustReported.Output fn.name c) :
+    (observe (Hooks.issued w) (checkedFx ctx) ctx id p w).region fn c x y events :=
+  ⟨⟨⟨⟨⟨⟨h.attached,localCall,h.verifiedBindings out,h.iterate,h.rows,h.parallel,h.projection⟩,
+    h.product⟩,h.registry⟩,h.closed⟩,h.context,h.slots⟩,h.extra⟩
+theorem KeyColumns.length {c : C α} (h : KeyColumns c) :
+    c.out.len = (c.arg 1).len := by
+  obtain ⟨ds,os,arg,out,test⟩ := h
+  rw [arg,out]
+  simp only [RustPack.arrayVec,RustPack.arrayOf,Value.len,List.length_map,support.columns_list test]
+
+variable {rules : Rules α S}
+
+theorem columns
+    (column : ∀ d u v, rules.leaf keyColumns d u v → KeyColumns d)
+    (run : Run library model rules (.body i) c x y) :
+    ColumnCall (library i).name c where
+  decompose b h := False.elim (outside i (by cases b <;> decide +kernel) h)
+  lengths b h := by
+    obtain ⟨_,_,d,_,arg,out,call⟩ := HayateRustModelChange.root_columns h run
+    rw [out,← arg]
+    exact KeyColumns.length (column _ _ _ call)
+  digit h := False.elim (outside i (by decide +kernel) h)
+  keyDigit h := False.elim (outside i (by decide +kernel) h)
+  radix h := False.elim (outside i (by decide +kernel) h)
+  count h := False.elim (outside i (by decide +kernel) h)
+  check h := False.elim (outside i (by decide +kernel) h)
+
+theorem Methods.returned
+    (column : ∀ d u v, rules.leaf keyColumns d u v → KeyColumns d)
+    (h : Methods ctx w (library i) c x y events)
+    (run : Run library model rules (.body i) c x y) :
+    (source cfg bundle w globals).primitive (library i).name c := by
+  have nr : (library i).name ≠ resolver := outside i (by decide +kernel)
+  have ns : (library i).name ≠ nandStatements := outside i (by decide +kernel)
+  simp only [source,release,combined,bindInput,ite_eq_right nr,ite_eq_right ns]
+  refine ⟨columns column run,fun e => False.elim (outside i (by decide +kernel) e),
+    fun e => False.elim (outside i (by decide +kernel) e),?_,?_,
+    fun e => False.elim (outside i (by decide +kernel) e),trivial⟩
+  · intro e
+    exact ⟨x.trail,y.trail,h.quadratic e⟩
+  · intro e
+    exact ⟨x.trail,y.trail,h.pointAt e⟩
+end Frames
+
+#print axioms Frames.Methods.attached
+#print axioms Frames.Methods.semantics
+#print axioms Frames.KeyColumns.length
+#print axioms Frames.columns
+#print axioms Frames.Methods.returned
+
+#print axioms Frames.Methods.verifiedBindings
+end
+end RustMachine
