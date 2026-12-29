@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sparse Walsh representations after public reflections](#sparse-walsh-representations-after-public-reflections)
+proves the stored comparison when the average
+number of nonzero Walsh coefficients is polynomial.
+
 [Public reflections of the genuine signed table](#public-reflections-of-the-genuine-signed-table)
 proves that random reflections hide the
 signed table and bounds weighted means at fixed keys.
@@ -21466,6 +21470,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sparse Walsh representations after public reflections
+
+[ReflectionSpectrum.stored](../FormalProof4FHE/LWE/GSWOneCircularReflectionSpectrumSecurity.lean)
+uses the same binary LWE assumption as EdgeReflection,
+with the dimension set to the block size. For each
+secret s take the signed conditional gap p(s,x) from
+that comparison as a function of the vertex coins x.
+If the mean over s of the number of nonzero Walsh
+coefficients is polynomial, the full fresh stored
+comparison holds for this reader. The coefficients
+can have any degree and the sets can depend on s.
+
+[The Walsh calculation](../FormalProof4FHE/LWE/GSWOneCircularReflectionSpectrumWalsh.lean)
+takes any set B of frequencies. The sum of their
+characters has mean square |B|. Weighting p by this
+sum extracts the contribution of B to p(s,0).
+Theorem compiled identifies the remaining comparison
+as the absolute value of the mean over secrets of
+the sum of all omitted coefficients. It suffices to
+charge the average size of the selected sets.
+
+Theorem pointwise allows a common set of frequencies
+for the centered acceptance on each individual input
+table and all its reflections. No circuit for finding
+the coefficients is required. A bound on the remaining
+contribution for general polynomial readers is open.
 
 ### Public reflections of the genuine signed table
 

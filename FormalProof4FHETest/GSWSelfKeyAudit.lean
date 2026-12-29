@@ -3245,6 +3245,8 @@ import FormalProof4FHE.LWE.GSWOneCircularShiftSecretAction
 import FormalProof4FHE.LWE.GSWOneCircularShiftSecretSecurity
 import FormalProof4FHE.LWE.GSWOneCircularEdgeReflectionAction
 import FormalProof4FHE.LWE.GSWOneCircularEdgeReflectionSecurity
+import FormalProof4FHE.LWE.GSWOneCircularReflectionSpectrumSecurity
+import FormalProof4FHE.LWE.GSWOneCircularReflectionSpectrumWalsh
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23562,6 +23564,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.room
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.EdgeReflection.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.remainder
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.complete
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.sparse
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.stored
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.included
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.mode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.synth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.extract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ReflectionSpectrum.subtract
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

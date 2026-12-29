@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Sparse Walsh representations after public reflections](GSWOneCircular.md#sparse-walsh-representations-after-public-reflections)
+proves security with polynomial mean Walsh
+support of the conditional score over vertex coins.
+
 [Public reflections of the genuine signed table](GSWOneCircular.md#public-reflections-of-the-genuine-signed-table)
 proves the security of publicly reflected
 tables and controls weighted means of their scores.
