@@ -3225,6 +3225,8 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.Weights.same_cache", "RustMachine.Native.Weights.transfer",
+    "RustMachine.Native.Weights.ReadyAt.transferTo",
     "RustMachine.Native.Weights.SameCache.preserve",
     "RustMachine.Native.Weights.other_procedure", "RustMachine.Native.Weights.operands",
     "RustMachine.Native.Weights.frame", "RustMachine.Native.Weights.preserve",

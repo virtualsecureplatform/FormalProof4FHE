@@ -151,10 +151,20 @@ theorem Packed.selected (h : Packed reg) {bit : Option Bool}
   obtain ⟨⟨allowed,used⟩,looped,run⟩ := advance run
   cases h.scan looped
   exact ⟨used,(Result.ok.inj run).symm⟩
-/-- On a packed execution, changing the fallback cannot change
-    the result. This is proved on the extracted implementation. -/
-theorem independent (fast : Fast cfg₀ coords low vars) (packed : Packed reg)
-    (cache : task.cache = other.cache)
+def Serves (task other : Choice) :=
+  ∀ xs out, service.ntt_forward_ext task 1024#usize xs = ok out →
+    service.ntt_forward_ext other 1024#usize xs = ok out
+
+theorem same_cache (cache : task.cache = other.cache) : Serves task other := by
+  cases task
+  cases other
+  cases cache
+  exact fun _ _ h => h
+
+/-- On the packed path, only successful transform calls matter. In
+    particular a change to the general fallback has no effect. -/
+theorem transfer (fast : Fast cfg₀ coords low vars) (packed : Packed reg)
+    (cache : Serves task other)
     (run : sparse_weights gold field service cfg₀ task reg qs gamma coords low vars = ok (Ok ws₀)) :
     sparse_weights gold field service cfg₀ other reg qs gamma coords low vars = ok (Ok ws₀) := by
   obtain ⟨width,lanes,mask,size,eq,ge⟩ := fast
@@ -171,10 +181,37 @@ theorem independent (fast : Fast cfg₀ coords low vars) (packed : Packed reg)
   obtain ⟨mode,chosen,run⟩ := advance run
   obtain ⟨bit,rfl⟩ := packed.selected chosen
   rw [chosen,bind_tc_ok]
-  cases task
-  cases other
-  cases cache
-  exact run
+  simp only [lift,bind_tc_ok] at run ⊢
+  obtain ⟨part,read,run⟩ := advance run
+  obtain ⟨cube,make,run⟩ := advance run
+  rw [read,bind_tc_ok]
+  have same : service.final_cube other = service.final_cube task := rfl
+  rw [same,make,bind_tc_ok]
+  cases cube with
+  | Err => exact run
+  | Ok direct =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok] at run ⊢
+    cases bit with
+    | false => exact run
+    | true =>
+      obtain ⟨part',read',run⟩ := advance run
+      obtain ⟨cube',make',run⟩ := advance run
+      rw [ite_eq_left rfl,read',bind_tc_ok,make',bind_tc_ok]
+      cases cube' with
+      | Err => exact run
+      | Ok full =>
+        simp only [bind_tc_ok] at run ⊢
+        obtain ⟨out,applied,run⟩ := advance run
+        rw [cache _ _ applied,bind_tc_ok]
+        exact run
+
+/-- On a packed execution, changing the fallback cannot change
+    the result. This is proved on the extracted implementation. -/
+theorem independent (fast : Fast cfg₀ coords low vars) (packed : Packed reg)
+    (cache : task.cache = other.cache)
+    (run : sparse_weights gold field service cfg₀ task reg qs gamma coords low vars = ok (Ok ws₀)) :
+    sparse_weights gold field service cfg₀ other reg qs gamma coords low vars = ok (Ok ws₀) :=
+  transfer fast packed (same_cache cache) run
 def RegistryAt (v : V α) : Prop :=
   ∃ reg, v = RustPack.stageList reg ∧ Packed reg
 
@@ -187,8 +224,8 @@ structure ReadyAt (a : C α) : Prop where
   size : (a.arg 6).num = (a.arg 5).num + 3
   enough : 10 ≤ (a.arg 6).num
 
-theorem ReadyAt.swap {next : Services α} (ok : ReadyAt a)
-    (cache : (svc a).cache = (next a).cache)
+theorem ReadyAt.transferTo {next : Services α} (ok : ReadyAt a)
+    (cache : Serves (svc a) (next a))
     (run : weightCode svc a vs = some val) : weightCode next a vs = some val := by
   obtain ⟨cfg,reg,qs,coin,coords,low,vars,ws,par,s,q,g,pts,k,d,ans,exec⟩ :=
     (weight_exact vs).mp run
@@ -208,7 +245,12 @@ theorem ReadyAt.swap {next : Services α} (ok : ReadyAt a)
     · simpa only [k,d,RustPack.sizes,Value.num] using ok.size
     · simpa only [d,RustPack.sizes,Value.num] using ok.enough
   exact (weight_exact vs).mpr ⟨cfg,_,qs,coin,coords,low,vars,ws,par,s,q,g,pts,k,d,ans,
-    independent fast packed cache exec⟩
+    transfer fast packed cache exec⟩
+
+theorem ReadyAt.swap {next : Services α} (ok : ReadyAt a)
+    (cache : (svc a).cache = (next a).cache)
+    (run : weightCode svc a vs = some val) : weightCode next a vs = some val :=
+  ok.transferTo (same_cache cache) run
 end Weights
 end Native
 
@@ -217,5 +259,9 @@ end Native
 #print axioms Native.Weights.Packed.selected
 #print axioms Native.Weights.independent
 #print axioms Native.Weights.ReadyAt.swap
+
+#print axioms Native.Weights.same_cache
+#print axioms Native.Weights.transfer
+#print axioms Native.Weights.ReadyAt.transferTo
 end
 end RustMachine
