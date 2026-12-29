@@ -465,7 +465,14 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcLeafStart",
             "HayateRustUllbcLeafCounts",
             "HayateRustUllbcLeafBuffers",
-            "HayateRustUllbcLeafPosition")]
+            "HayateRustUllbcLeafPosition",
+            "HayateRustUllbcLeafJoinArgs",
+            "HayateRustUllbcLeafJoin",
+            "HayateRustUllbcLeafPick",
+            "HayateRustUllbcLeafRow",
+            "HayateRustUllbcLeafHashArgs",
+            "HayateRustUllbcLeafHashed",
+            "HayateRustUllbcLeafPush")]
 
 
 def run(command, log, cwd=ROOT):
