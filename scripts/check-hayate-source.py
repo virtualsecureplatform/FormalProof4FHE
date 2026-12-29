@@ -459,7 +459,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupSites",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupCounts",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupTests",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSliceServices"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcSliceServices",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleEntry",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleDepth",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleEmpty",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcMerkleLengths"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
