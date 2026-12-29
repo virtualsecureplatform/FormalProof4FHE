@@ -115,11 +115,13 @@ def batchCall : Invocation :=
   ⟨.slot 0 8008,.direct 2644 HayateRustUllbcWorkerTargets.methodName,
     [.move (.slot 5 74010),.move (.slot 9 74035)]⟩
 
-theorem invoked (ok : mem (.localSlot 5) = interval n)
+theorem prepared_batch (ok : mem (.localSlot 5) = interval n)
     (done : run (handler (libraryFor p orders env) cleanup fuel depth)
       cleanup tablePaths.id gas (some 4) mem s = some (out,t))
     (good : Good tablePaths.id none out) :
-    ∃ req after, ∃ plan : Plan, ∃ post ev, plan.items = .range 0 n ∧
+    ∃ req after, ∃ plan : Plan, ∃ post ev cur,
+      batchBlock.body.foldlM step mem = some cur ∧
+      prepare cur batchCall = some (req,after) ∧ plan.items = .range 0 n ∧
       Completed p orders env cleanup fuel depth tablePaths.id 4 tableCallback.id
         s after req batchCall post t ev plan := by
   obtain _|g := gas
@@ -145,6 +147,16 @@ theorem invoked (ok : mem (.localSlot 5) = interval n)
     have bodyEq : target tablePaths.id ⟨3,0,9⟩ = .body tableCallback.id := rfl
     cases bodyEq.symm.trans fn
     obtain ⟨_,_,sel,get⟩ := frames.selected
-    exact ⟨rq,after,a,post,r.receipt,items term slot prep sel get,state ▸ frames⟩
+    exact ⟨rq,after,a,post,r.receipt,cur,body,prep,items term slot prep sel get,state ▸ frames⟩
+
+theorem invoked (ok : mem (.localSlot 5) = interval n)
+    (done : run (handler (libraryFor p orders env) cleanup fuel depth)
+      cleanup tablePaths.id gas (some 4) mem s = some (out,t))
+    (good : Good tablePaths.id none out) :
+    ∃ req after, ∃ plan : Plan, ∃ post ev, plan.items = .range 0 n ∧
+      Completed p orders env cleanup fuel depth tablePaths.id 4 tableCallback.id
+        s after req batchCall post t ev plan := by
+  obtain ⟨req,after,plan,post,ev,_,_,_,shape,found⟩ := prepared_batch ok done good
+  exact ⟨req,after,plan,post,ev,shape,found⟩
 end
 end FormalProof4FHE.HasteBoots.HayateRustUllbcTableExecution
