@@ -271,11 +271,21 @@ def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
     | _, _ => normal
   | _ => normal
 
+/-- Reconstruct the fixed unit reply directly. The raw evaluator
+    has already executed the callee before this observation. -/
+def observeReply (api : Platform α) (i j : Nat) (seen : List (V α)) : Service :=
+  fun mem req =>
+    match HayateRustUllbcTargets.implementation i j req.func with
+    | some k =>
+      if HayateRustUllbcUnitFrames.IsUnit k then some HayateRustUllbcParallel.accepted
+      else api.library i j seen mem req
+    | none => api.library i j seen mem req
+
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=
   {api with
     cleanup := system.cleanup
     library := HayateRustUllbcLocalLibrary.observer system.localCalls
-      (HayateRustUllbcWorkerLibrary.report api.library)
+      (HayateRustUllbcWorkerLibrary.report (observeReply api))
     workers := groups enc api
     layout := load enc (globalImage system.callback)
     marshal := argumentsFor enc api}

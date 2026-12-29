@@ -206,27 +206,6 @@ variable {meaning : Interpretation α G}
 open HayateRustUllbcCall (Request)
 open HayateRustUllbc (Invocation)
 open HayateRustUllbcExit (success)
-structure Edges (api : Platform α) (w : World) (id : Block) (children : BodyCall α)
-    (i : Nat) (a : C α) (h : Handler G) (R : SourceRun.Rel α G) (mark : Mark α G) : Prop where
-  start : ∀ {x : StepData G} {s left acc},
-    x.Valid h api.cleanup i → R (some x.raw.number) x.before x.state s left acc →
-    mark x 0 x.before s.fresh left acc
-  registers : ∀ {x s left acc}, ExitPoint h api.cleanup i mark x s left acc →
-    Agrees i (beforeExit i x.raw x.segment.last) s.reg (verdict i s) x.raw.exit
-  quiet : ∀ {x s left acc}, ExitPoint h api.cleanup i mark x s left acc →
-    (∀ ref, ¬ Trailer i x.raw x.segment ref 0) →
-    R x.step.pc x.step.heap x.step.state s left acc
-  trailer : ∀ {x s left acc ref n}, ExitPoint h api.cleanup i mark x s left acc →
-    Trailer i x.raw x.segment ref n →
-    ∃ ans, marshal api (site i a x.raw.number (HayateRustUllbcPhases.instructions i x.raw).length s)
-      (.trailer n) x.segment.out .args = some ans ∧
-      (n = 0 → ∃ v q m c vs,
-        Apply w id children i a s.bank ref
-          (((Ullbc.constant ans).source.lower.operands i a x.raw.number
-            (HayateRustUllbcWords.steps x.raw).length s).free [])
-          left s.memory v q m c vs ∧
-        Compare i ref c 0 ∧ R x.step.pc x.step.heap x.step.state
-          {s with memory := m,returns := s.returns ++ [v]} q (acc ++ vs))
 structure LocalRules (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) (w : World) (id : Block) (fuel depth i : Nat)
     (a : C α) (R : SourceRun.Rel α G) (mark : Mark α G) : Prop where

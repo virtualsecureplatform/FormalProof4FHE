@@ -254,7 +254,7 @@ def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
 
 def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
     (post : Heap) (v : V α) : Prop :=
-  if j = tableCallback.id ∨ j = tablePaths.id ∨ j = tableWorker.id then
+  if HayateRustUllbcUnitFrames.IsUnit j then
     post (.localSlot 0) = HayateRustUllbcParallel.accepted.value ∧ v = .fields []
   else model.result j c post v
 

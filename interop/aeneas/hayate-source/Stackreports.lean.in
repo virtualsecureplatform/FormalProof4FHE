@@ -260,7 +260,7 @@ theorem completed (top : i < count)
   have hit := source_mem point.valid.ran.source
   apply (HayateRustUllbcLocalLibrary.matches_iff (p := system.localCalls)
     (lib := system.imports w id) (fuel := fuel) (depth := depth)
-    (visible := HayateRustUllbcWorkerLibrary.report api.library) (seen := s.returns) top hit point.valid.ran.run).mpr
+    (visible := HayateRustUllbcWorkerLibrary.report (observeReply api)) (seen := s.returns) top hit point.valid.ran.run).mpr
   intro ref label
   rcases point.reached.2 ref label with todo|known
   · exact (HayateRustUllbcPending.done todo).elim
@@ -272,6 +272,7 @@ theorem completed (top : i < count)
     the handler state, the trace and both computation budgets. -/
 def Exports (api : Platform α) (meaning : Interpretation α G) : Prop :=
   ∀ ⦃i b j⦄ ⦃req : HayateRustUllbcCall.Request⦄ ⦃mem post c v ans⦄, implementation i b req.func = some j →
+    ¬ HayateRustUllbcUnitFrames.IsUnit j →
     Inputs meaning j c mem req.values → meaning.output j c post v →
     reply j mem req.values post = some ans →
     ∀ seen, api.library i b (seen ++ [v]) mem req = some ans
@@ -289,7 +290,14 @@ theorem Inside.report (exports : Exports api meaning)
   cases eq
   simp only [platform,HayateRustUllbcLocalLibrary.observer,label,same]
   rw [HayateRustUllbcWorkerLibrary.private_reply step.selected]
-  exact exports step.selected decoded.typed decoded.result step.returned.frame.returned _
+  simp only [observeReply,step.selected]
+  by_cases unit₀ : HayateRustUllbcUnitFrames.IsUnit j
+  · have out := decoded.result
+    rw [Interpretation.output,ite_eq_left unit₀] at out
+    rw [ite_eq_left unit₀]
+    exact (HayateRustUllbcUnitFrames.exported unit₀ out.1).symm.trans step.returned.frame.returned
+  rw [ite_eq_right unit₀]
+  exact exports step.selected unit₀ decoded.typed decoded.result step.returned.frame.returned _
 end StackRun
 end Native
 
