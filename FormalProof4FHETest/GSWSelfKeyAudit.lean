@@ -3373,6 +3373,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSampleMixAlgebra
 import FormalProof4FHE.LWE.GSWOneCircularSampleMixComparison
 import FormalProof4FHE.LWE.GSWOneCircularSampleTestParameters
 import FormalProof4FHE.LWE.GSWOneCircularSampleTestSecurity
+import FormalProof4FHE.LWE.GSWOneCircularHiddenRowBlank
+import FormalProof4FHE.LWE.GSWOneCircularHiddenRowSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24758,6 +24760,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleTest.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleTest.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SampleTest.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.entry
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.preserves
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.cheap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.paired_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.votes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.resample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.off
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.onCase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.fresh_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.HiddenRow.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

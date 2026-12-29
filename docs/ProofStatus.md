@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Weak testing on two conditional tables without extra samples](GSWOneCircular.md#weak-testing-on-two-conditional-tables-without-extra-samples)
+compares tables conditioned on one coordinate
+without a computational assumption in the equivalence.
+
 [Full security through a weak test on one additional noisy response](GSWOneCircular.md#full-security-through-a-weak-test-on-one-additional-noisy-response)
 proves the equivalence for the compiled readers
 under the ordinary binary LWE baseline.

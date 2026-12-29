@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Weak testing on two conditional tables without extra samples](#weak-testing-on-two-conditional-tables-without-extra-samples)
+proves an exact weak criterion on one conditioned
+short secret coordinate with no extra observation.
+
 [Full security through a weak test on one additional noisy response](#full-security-through-a-weak-test-on-one-additional-noisy-response)
 reduces unrestricted stored security to weak testing
 of a fixed public shift on one fresh noisy response.
@@ -21718,6 +21722,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Weak testing on two conditional tables without extra samples
+
+[HiddenRow.fresh_iff](../FormalProof4FHE/LWE/GSWOneCircularHiddenRowSecurity.lean)
+is an unconditional equivalence for the original
+stored game. In the first experiment fix short
+secret coordinate zero to the bit zero. In the
+other fix this coordinate to one. Sample the other
+bits uniformly, and sample the masks, all quadratic
+terms and narrow errors as usual. The reader gets
+only this table. For each compiled polynomial reader
+and fixed vote schedule require the sum of the
+testing errors to be at least an inverse polynomial
+in either orientation at all large indices.
+
+[HiddenRow.preserves and HiddenRow.uniform](../FormalProof4FHE/LWE/GSWOneCircularHiddenRowBlank.lean)
+add a fresh uniform vector to the selected mask row
+and leave all responses unchanged. With the chosen
+bit zero this preserves the law at each fixed secret
+and error vector. With the bit one the transformed
+table is uniform. Applied to the paired reader,
+these identities implement both branches of the
+weak test without an additional sample.
+
+Theorem full_iff allows any eventually available
+position and even different priors on secret and
+error tapes, with the errors bounded in the first
+branch. Theorem family suffices for freshTape under
+the general weak conditional premise. Proving that
+premise from ordinary binary LWE remains open.
 
 ### Full security through a weak test on one additional noisy response
 
