@@ -118,11 +118,13 @@ def procedureTable (svc : Services α) : Procedures α := fun i =>
   if i = helper98.id then some {compute := selectedCode helper98.id, supply := supplyParameter} else
   if i = directUsed.id then some {compute := closedCode directUsed.id, supply := supplyParameter} else
   if i = stackedUsed.id then some {compute := closedCode stackedUsed.id, supply := supplyParameter} else
+  if i = directIssue.id then some {compute := issueCode, supply := supplyIssue} else
+  if i = stackedIssue.id then some {compute := issueCode, supply := supplyIssue} else
   none
 
 def outstanding : List Routine :=
   [.quadratic,.evaluation,.tree,.ext,.roots,.worker,.top,
-    .levels,.probed,.checks,.zero]
+    .levels,.checks,.zero]
 
 def verifierSource (machine : Machine α) (svc : Services α) :=
   Procedures.build (procedureTable svc) machine
@@ -145,6 +147,7 @@ theorem source_coverage (machine : Machine α) (svc : Services α) :
   | manifest => exact Procedures.manifest procedure_table rfl
   | selected => exact Procedures.selected procedure_table rfl rfl
   | closed => exact Procedures.closed procedure_table rfl rfl
+  | probed => exact Procedures.probed rfl rfl
   | _ => exfalso; apply missing; decide
 
 theorem Source.Accepts.outstanding_iff

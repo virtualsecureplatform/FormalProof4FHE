@@ -1,0 +1,228 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+variable {sample : Slice U8} {ind : Vec Usize} {domain count : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustMir (events)
+open Sequential (abiSlice abi_read)
+variable {task : Routine} {pending : List Routine} {svc : Services α}
+open Sequential (Reads)
+open Borrowed (Walk Change EffectsUsing)
+open SourceHashes (contexts)
+variable {mem₂ : Memory}
+local notation "lines₀" => line w id base
+open Runtime.Packets (fieldsOf)
+open HayateRustBoolean (required)
+variable {l : Line (Item α) (Point T)} {u₀ u₁ u₂ : Point T} {tokens : List Token}
+    {startLog endLog : List Token}
+variable {exit : Visit α} {label : Slice U8} {procs : Procedures α}
+    {num width : Usize}
+open curves (tauTag)
+open HayateRustFlow (Follows)
+variable {allowed : List Nat} {degree : Usize} {regs : Local (Item α)}
+open HayateRustSource.Messages (Tag format)
+open HayateRustChannel (reply)
+variable {top : Slice tuples.Pair} {coin : Sextic} {vals : List Nat} {stamp : Tag}
+    {e₁ e₂ e₃ : Visit α} {pt cur : Vec Sextic}
+open HayateRustAtFrame (Facts)
+open HayateRustFrameResults (Post ensures)
+variable {earlier laterRecords : List (Return α)} {P : Return α → Prop}
+    {post : Post (Item α) (Point T)}
+open Sequential (Before after LocalState)
+open Borrowed (EffectsAt)
+open SourceHashes (ResultAt Stacked)
+variable {u₃ : Point T}
+variable {B O U : Type} {a₀ a₁ : Result A} {f₀ f₁ : A → Result B}
+    {step₀ step₁ : A → Result (ControlFlow A B)} {u₄ : A}
+    {io₀ io₁ : tuples.HasContext U O}
+open HayateRustMarshal (store)
+open WhirMultiProof (Raw)
+variable {params : List (V α)} {idx : Nat} {dg : Digest} {rule : Supply α}
+variable {okSite : ContextSite record.method b}
+    {oracles : Slice (tuples.Oracle Digest (V α))} {mask : Slice Bool} {columns : RawColumns}
+    {contexts₀ : Vec (Digest × Digest)} {values₀ : Vec Digest} {parameters₀ : Slice (V α)}
+variable {X Y Z E₀ E₁ : Type} {s₁ : X} {s₂ : Y}
+    {R : X → Y → Prop} {G : A → B → Prop}
+    {body₁ : X → Result (ControlFlow X A)} {body₂ : Y → Result (ControlFlow Y B)}
+    {src₁ : Result X} {src₂ : Result Y} {f : X → Result A} {g : Y → Result B}
+open HayateRustGkr (issue binder)
+variable {requests : Slice (tuples.Request Raw)} {request : tuples.Request Raw}
+    {locals : Vec (tuples.Oracle Digest (V α))} {ix : Usize}
+    {cfg₀ : tuples.Config Raw} {pair₀ : Usize × Usize} {cols : Slice (tuples.Oracle Digest (V α))}
+    {atCall : V α × V α}
+def exhausted (run : Result (core.result.Result A E × List B)) : Option A :=
+  match run with
+  | ok (Ok v,[]) => some v
+  | _ => none
+
+theorem exhausted_iff {run : Result (core.result.Result A E × List B)} :
+    exhausted run = some val₀ ↔ run = ok (Ok val₀,[]) := by
+  cases run with
+  | ok pair =>
+    rcases pair with ⟨r,xs⟩
+    cases r <;> cases xs <;> simp [exhausted]
+  | _ => simp [exhausted]
+
+def issueCode : RoutineCode α := fun a prior => do
+  let sources ← read selection (a.arg 2)
+  let jobs ← read jobRequests (a.arg 3)
+  let (n,k,count) ← exhausted (tuples.issue_requests tuples.raw (tuples.shared Digest)
+    (tuples.shared (V α)) binderReader prior.dropLast (a.arg 1) sources jobs)
+  return .fields [sizes n,sizes k,sizes count]
+
+theorem issue_exact :
+    issueCode a vs = some val ↔
+    ∃ sources jobs n k count, a.arg 2 = selection sources ∧ a.arg 3 = jobRequests jobs ∧
+      val = .fields [sizes n,sizes k,sizes count] ∧
+      tuples.issue_requests tuples.raw (tuples.shared Digest) (tuples.shared (V α)) binderReader
+        vs.dropLast (a.arg 1) sources jobs = ok (Ok (n,k,count),[]) := by
+  constructor
+  · intro h
+    obtain ⟨sources,seen,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨jobs,given,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨n,k,cnt⟩,run,eq⟩ := Option.bind_eq_some_iff.mp h
+    exact ⟨_,_,_,_,_,decoded seen,decoded given,(Option.some.inj eq).symm,exhausted_iff.mp run⟩
+  rintro ⟨sources,jobs,n,k,cnt,seen,given,rfl,run⟩
+  rw [issueCode,canonical selection_inj seen,canonical requests_inj given]
+  simp [exhausted_iff.mpr run]
+theorem Source.probed (code : ∀ b, src.code (issue b) = some issueCode)
+    (supplies : ∀ b, src.lower.feeds (issue b) supplyIssue) :
+    Discharged src w id base .probed := by
+  intro nested fuel i a p t vs xs q val _ _ path result _ evaluated b name
+  have hit : i = issue b := Borrowed.location (by cases b <;> decide) (by cases b <;> decide) name
+  subst i
+  have ran := evaluated (by change collected (issue b) = true;cases b <;> decide +kernel) _ (code b)
+  obtain ⟨sources,jobs,n,k,cnt,sel,jobsEq,out,done⟩ := issue_exact.mp ran
+  have inputs := path.issuing (base := base) (supplies b) result
+  obtain ⟨⟨ret,tail⟩,exec,same,_,finished⟩ := issue_loop sel jobsEq inputs done
+  change Ok (n,k,cnt) = ret at same
+  cases same
+  change Issuing a _ [] tail at finished
+  cases finished with
+  | endFrame last pass =>
+    dsimp only
+    rw [recorded,RegistryIssued,kept _ _ _ _ (by cases b <;> unfold HayateRustIsolation.detached <;> decide)]
+    exact ⟨_,_,_,_,_,_,sel,jobsEq,out,exec,last,pass⟩
+
+theorem Procedures.probed
+    (direct : procs directIssue.id = some {compute := issueCode, supply := supplyIssue})
+    (stacked : procs stackedIssue.id = some {compute := issueCode, supply := supplyIssue}) :
+    (Procedures.build procs machine).Resolved .probed := by
+  have either : ∀ b, procs (issue b) = some {compute := issueCode, supply := supplyIssue} := by
+    rintro (_|_)
+    · exact direct
+    exact stacked
+  intro T v k select w key ready s h
+  refine Source.resolved (src := Procedures.build procs machine) (task := .probed) ?_ h
+  intro T w id base
+  exact Source.probed (fun b => Procedures.installed (either b))
+    (fun b => Procedures.provides (either b))
+end Native
+
+#print axioms Native.exhausted_iff
+#print axioms Native.issue_exact
+#print axioms Native.Source.probed
+#print axioms Native.Procedures.probed
+end
+end RustMachine
