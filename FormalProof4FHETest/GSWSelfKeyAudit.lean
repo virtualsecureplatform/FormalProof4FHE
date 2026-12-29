@@ -3109,6 +3109,9 @@ import FormalProof4FHE.LWE.GSWOneCircularIntervalOrdinaryPrefix
 import FormalProof4FHE.LWE.GSWOneCircularIntervalOrdinarySecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairedShiftProducts
 import FormalProof4FHE.LWE.GSWOneCircularPairedShiftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFirstPairLift
+import FormalProof4FHE.LWE.GSWOneCircularFirstPairSecurity
+import FormalProof4FHE.LWE.GSWOneCircularFirstPairTransport
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
@@ -21987,6 +21990,34 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.necessary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairedShift.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.no_low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.raise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.slot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.ordered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.lookup
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.builder
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.control
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.correction_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.send
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.place
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.from_first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.cost_nn
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.lift_fee
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.efficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.necessary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.distance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.low_change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.move_body
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.transport
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FirstPair.pulse_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

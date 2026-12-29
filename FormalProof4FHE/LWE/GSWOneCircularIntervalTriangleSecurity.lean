@@ -40,7 +40,8 @@ local notation "pub" => publicSamples k
 local notation "offer" => ViewObserver k
 local notation "S" => StoredParity.Circuit.wires k
 local notation "r" => width (FreeSet.index k) / 3
-local notation "E" => split k
+variable (e : Fin (aux k) ⊕ Fin (dimension k - aux k) ≃ Fin (dimension k))
+local notation "E" => e
 
 open Restriction (extend masks Masks shift known)
 local notation "big" => HelperEntropy.signals k
@@ -53,9 +54,9 @@ theorem extend_size (c : outer) (A : ext) :
   have hq : q = 2^W := by unfold modulus; rfl
   constructor
   · intro i j
-    change Has mid W (fun X ↦ Sum.elim X.1 A ((split k).symm i) j - shift E g pub c i j) _
+    change Has mid W (fun X ↦ Sum.elim X.1 A (e.symm i) j - shift E g pub c i j) _
     simp only [sub_eq_add_neg]
-    cases (split k).symm i with
+    cases e.symm i with
     | inl x => exact (plus hq (input.mask x j) (constant (-shift E g pub c i j))).budget (by omega)
     | inr x => exact (constant (A x j + -shift E g pub c i j)).budget (Nat.zero_le _)
   intro j
@@ -76,7 +77,7 @@ theorem exterior (P : Polynomial ℕ) (D : offer) (hd : Mixture S D (P.eval k)) 
       simp only [NativeResize.query,add_zero,liftObserver]]
     exact NativeResize.query_gate k D P hd 0
   obtain ⟨I,hI,z,f,hz,ht,hf,he⟩ := IntervalCover.Circuit.randomized tape extendWith
-    (liftObserver g N pub D) (fun x ↦ bundle (extend_size k x.1 x.2)) hx
+    (liftObserver g N pub D) (fun x ↦ bundle (extend_size k e x.1 x.2)) hx
   have heq : Restriction.reduce E g pub D = fun X ↦ tape >>= fun x ↦ liftObserver g N pub D
       (extendWith x X) := by
     funext X
@@ -132,7 +133,7 @@ theorem efficient (P : Polynomial ℕ) (D : offer) (hd : Mixture S D (P.eval k))
   obtain ⟨I,hI,z,f,hz,ht,hf,he⟩ := NativeTriangle.randomized E g pub a
     (show q = 2^W by unfold modulus; rfl) (show p = 2^w by unfold modulus; rfl)
     (show v = 2^r from rfl) rfl rfl (lift k) (large_split k)
-    (hr.trans hs) hw µ (exterior k P D hd)
+    (hr.trans hs) hw µ (exterior k E P D hd)
   exact ⟨I,hI,z,f,hz,ht,fun i ↦ (hf i).budget (gate_bound k P),he⟩
 
 def bitCount := (d+1)*T*w

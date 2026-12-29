@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One fixed addition to the first short response](#one-fixed-addition-to-the-first-short-response)
+uses just one public addition of 2^(w−t) at position zero
+of the small triangular table, with no choice of pair or level.
+
 [Changing one unordered pair across all levels](#changing-one-unordered-pair-across-all-levels)
 equates full interval security with simultaneous shifts
 in both orientations and every level of a single pair.
@@ -21214,6 +21218,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One fixed addition to the first short response
+
+[FirstPair.full_iff](../FormalProof4FHE/LWE/GSWOneCircularFirstPairSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Draw the
+genuine short triangular table described below, with
+t = floor(w/3). In the second branch add 2^(w−t) modulo
+2ʷ to the **first response only**. This column is the
+pair (0,1). Keep the entire rest of the table unchanged.
+This operation is public and may carry into higher bits.
+
+Full ↔ FirstPair.One uses compiled observers with arbitrary
+placements of their d secret coordinates. Theorem all
+gives the sufficient condition FirstPair.All for arbitrary
+polynomial-size table observers. The polynomial is in the
+outer parameter k. The comparison remains to be proved.
+
+[The lift](../FormalProof4FHE/LWE/GSWOneCircularFirstPairLift.lean)
+has two exact properties. The low digits used for the
+subset sums are unchanged. The correction in each of
+the two orientations adds 2ˡ at all levels l ≥ W−t and
+leaves all other entries alone. Neither operation
+changes a mask. [Transport through the compiler](../FormalProof4FHE/LWE/GSWOneCircularFirstPairTransport.lean)
+costs the same statistical error for each branch.
+The interval noise then absorbs the remaining lower
+levels. The first two positions can be sent to any
+chosen pair in the full key. The circuit bound is
+uniform over these placements.
 
 ### Changing one unordered pair across all levels
 
