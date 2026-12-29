@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Completing ordinary lower rows on a fraction of samples](GSWOneCircular.md#completing-ordinary-lower-rows-on-a-fraction-of-samples)
+bounds the advantage using the probability of satisfying
+the upper phase equations on ordinary inputs.
+
 [Choosing a new upper table after reading both halves](GSWOneCircular.md#choosing-a-new-upper-table-after-reading-both-halves)
 bounds the absolute error of the compiled observer even
 with a constant upper table.

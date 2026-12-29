@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Completing ordinary lower rows on a fraction of samples](#completing-ordinary-lower-rows-on-a-fraction-of-samples)
+gives a sufficient condition stated entirely with
+upper phase equations and ordinary split samples.
+
 [Choosing a new upper table after reading both halves](#choosing-a-new-upper-table-after-reading-both-halves)
 allows arbitrary polynomial replacements of the upper
 table for the converted stored observer.
@@ -21089,6 +21093,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Completing ordinary lower rows on a fraction of samples
+
+[UpperScore.sufficient](../FormalProof4FHE/LWE/GSWOneCircularUpperScoreSecurity.lean)
+gives a sufficient condition for the full fresh key
+including the same-key public rows. Use the ordinary
+split game and the same binary LWE assumption. For each
+parameter supply a polynomial list of polynomial circuits.
+Each reads both ordinary tables, keeps the lower table
+and writes arbitrary upper masks G and responses b.
+
+On an inverse polynomial fraction of draws, some list
+entry must satisfy both equations below for a single
+binary string t, simultaneously for all i < l. Write X
+for the lower masks, a for their responses, T = tᵀX
+over the integers, V = 2ʳ and M = 2ᵉ V.
+
+    a = ⌊T / 2ᵉ⌋ mod V
+    b − tᵀG = ⌊T / M⌋ − tᵢtₗ mod V
+
+Only the upper table is output by the rule besides the
+unchanged lower input. The string t is a witness in
+the proof. No circuit has to output it or choose a
+successful index.
+
+[The real bound](../FormalProof4FHE/LWE/GSWOneCircularUpperScoreCost.lean)
+uses error depending on X alone, valid for every t and
+every G. [The equations](../FormalProof4FHE/LWE/GSWOneCircularUpperScoreRecognition.lean)
+give the real score estimate whenever they hold. Multiply
+the stored real versus ideal gap by the success probability
+before averaging, then use the upper replacement bound
+and ordinary security of the zero key. Existence of a
+list with the required probability remains open.
 
 ### Choosing a new upper table after reading both halves
 
