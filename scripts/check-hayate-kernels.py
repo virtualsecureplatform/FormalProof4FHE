@@ -390,7 +390,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcTableJobs",
             "HayateRustUllbcDigestSites",
             "HayateRustUllbcDigestCalls",
-            "HayateRustUllbcDigestReceiver")]
+            "HayateRustUllbcDigestReceiver",
+            "HayateRustUllbcTableState")]
 
 
 def run(command, log, cwd=ROOT):
@@ -3367,6 +3368,7 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.outside_batch", "RustMachine.Native.StackRun.outside_trailer",
     "RustMachine.Native.StackRun.Independent.enumerate",
     "RustMachine.Native.StackRun.order_indices",
     "RustMachine.Native.StackRun.origin", "RustMachine.Native.StackRun.public_size",

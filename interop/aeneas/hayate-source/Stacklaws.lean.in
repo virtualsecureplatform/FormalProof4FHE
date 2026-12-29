@@ -242,8 +242,8 @@ structure LocalRules (system : System G) (enc : Encoding α) (api : Platform α)
 theorem LocalRules.ordinary (top : i < count) (exports : Exports api meaning)
     (rules : LocalRules system enc api meaning w id fuel depth i a R mark) :
     SourceRun.Rules (platform system enc api) w id (stackCalls system enc meaning w id fuel depth)
-      i a (system.engine.handler w id fuel depth) (sized i a R)
-      (tracking (platform system enc api) i (counted i a mark)) := by
+      i a (system.engine.handler w id fuel depth) (sized meaning i a R)
+      (tracking (platform system enc api) i (counted meaning i a mark)) := by
   refine ⟨rules.methods.combine top exports rules.parallel rules.other,?_⟩
   constructor
   · intro x s left acc valid reached
@@ -258,7 +258,7 @@ theorem LocalRules.ordinary (top : i < count) (exports : Exports api meaning)
     obtain ⟨ans,got,go⟩ := rules.edges.trailer ⟨point.valid,point.reached.1.1⟩ tr
     refine ⟨ans,got,fun h => ?_⟩
     obtain ⟨v,q,m,c,vs,call,cmp,last⟩ := go h
-    exact ⟨v,q,m,c,vs,call,cmp,last,next_size point⟩
+    exact ⟨v,q,m,c,vs,call,cmp,last,outside_trailer point tr⟩
 /-- One invariant for each private entry and each public submission.
     The Rust frame images, their initializations, the nesting budget
     and the correspondence of calls are supplied by the stack. -/

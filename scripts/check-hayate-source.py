@@ -402,7 +402,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcTableJobs",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcDigestSites",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcDigestCalls",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcDigestReceiver"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcDigestReceiver",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcTableState"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

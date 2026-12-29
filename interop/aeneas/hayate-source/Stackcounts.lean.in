@@ -224,38 +224,78 @@ variable {schedule : List Nat} {q : G}
 def Range (i : Nat) (a : C α) (pc : Option Nat) (heap : Heap) :=
   i = tablePaths.id → HayateRustUllbcTableSize.Size (parallelSize a) pc heap
 
-def sized (i : Nat) (a : C α) (R : SourceRun.Rel α G) : SourceRun.Rel α G :=
-  fun pc heap state s left acc => R pc heap state s left acc ∧ Range i a pc heap
+/-- The callback occurs in block four. The final result hook in
+    block six has no bearing on the state supplied to the batch. -/
+def Carried (meaning : Interpretation α G) (i : Nat) (a : C α) (pc : Option Nat)
+    (heap : Heap) (state : G) (left : Session) :=
+  Range i a pc heap ∧ (i = tablePaths.id → ∀ n, pc = some n → n ≤ 4 → meaning.state state left)
 
-def counted (i : Nat) (a : C α) (mark : Mark α G) : Mark α G :=
-  fun x k heap s left acc =>
-    mark x k heap s left acc ∧ Range i a (some x.raw.number) x.before
+def sized (meaning : Interpretation α G) (i : Nat) (a : C α) (R : SourceRun.Rel α G) :
+    SourceRun.Rel α G :=
+  fun pc heap state s left acc => R pc heap state s left acc ∧ Carried meaning i a pc heap state left
+
+def counted (meaning : Interpretation α G) (i : Nat) (a : C α) (mark : Mark α G) : Mark α G :=
+  fun x k heap s left acc => mark x k heap s left acc ∧
+    Carried meaning i a (some x.raw.number) x.before x.state left
 
 theorem origin (entering : (convention enc meaning).entering i a left heap state) :
-    Range i a (some 0) heap := by
+    Carried meaning i a (some 0) heap state left := by
+  obtain ⟨mem,values,_,arity,_,rfl,typed,receiver⟩ := entering
+  refine ⟨?_,fun _ _ _ _ => receiver⟩
   intro eq
   subst i
-  obtain ⟨mem,values,_,arity,_,rfl,typed,_⟩ := entering
   exact HayateRustUllbcTableInput.loaded arity (typed.table rfl)
 
 theorem public_size (surface : Surface) (a : C α) (heap : Heap) :
-    Range surface.id a (some 0) heap := by
-  intro eq
-  cases surface <;> contradiction
+    Carried meaning surface.id a (some 0) heap state left := by
+  constructor <;> intro eq <;> cases surface <;> contradiction
 theorem next_size
     (point : ExitPoint (system.engine.handler w id fuel depth) system.cleanup i
-      (tracking (platform system enc api) i (counted i a mark)) x₀ s left acc) :
-    Range i a x₀.step.pc x₀.step.heap := by
-  intro eq
-  subst i
-  exact HayateRustUllbcTableSize.preserved (p := system.helpers) (orders := system.orders)
-    (env := system.support w id) (fuel := fuel) (depth := depth)
-    (source_mem point.valid.ran.source) (point.reached.1.2 rfl) point.valid.ran.run
+      (tracking (platform system enc api) i (counted meaning i a mark)) x₀ s left acc) :
+    Carried meaning i a x₀.step.pc x₀.step.heap x₀.step.state left := by
+  have hit := source_mem point.valid.ran.source
+  obtain ⟨size,rep⟩ := point.reached.1.2
+  constructor
+  · intro eq
+    subst i
+    exact HayateRustUllbcTableSize.preserved (p := system.helpers) (orders := system.orders)
+      (env := system.support w id) (fuel := fuel) (depth := depth)
+      hit (size rfl) point.valid.ran.run
+  · intro eq n pc small
+    subst i
+    have same : x₀.step.state = x₀.state := HayateRustUllbcTableState.preserves hit point.valid.ran.run
+    rw [same]
+    exact rep rfl _ rfl (HayateRustUllbcTableState.early hit point.valid.ran.run pc small)
 
 theorem plain_spot
-    (pos : Spot handler dis i (tracking api i (counted i a mark)) x₀ k heap ph op post
+    (pos : Spot handler dis i (tracking api i (counted meaning i a mark)) x₀ k heap ph op post
       s left acc) : Spot handler dis i mark x₀ k heap ph op post s left acc :=
   ⟨pos.valid,pos.reached.1.1,pos.pos,pos.phase,pos.prior,pos.ticked,pos.rest⟩
+theorem outside_batch
+    (pos : Spot handler dis i (tracking api i (counted meaning i a mark)) x₀ k heap ph op post
+      s left acc)
+    (other : HayateRustUllbcTableState.localOp op = false) :
+    Carried meaning i a (some x₀.raw.number) x₀.before x₀.state right := by
+  refine ⟨pos.reached.1.2.1,?_⟩
+  rintro eq n pc small
+  subst i
+  cases pc
+  have instruction := pos.pos
+  rw [HeapRun.commands_eq] at instruction
+  have early := HayateRustUllbcTableState.instructions_local
+    (source_mem pos.valid.ran.source) small instruction
+  rw [other] at early
+  contradiction
+
+theorem outside_trailer
+    (point : ExitPoint (system.engine.handler w id fuel depth) system.cleanup i
+      (tracking (platform system enc api) i (counted meaning i a mark)) x₀ s left acc)
+    (tr : Trailer i x₀.raw x₀.segment ref k) :
+    Carried meaning i a x₀.step.pc x₀.step.heap x₀.step.state right := by
+  refine ⟨(next_size point).1,?_⟩
+  intro eq
+  subst i
+  exact (HayateRustUllbcTableState.no_trailer (source_mem point.valid.ran.source) tr.label).elim
 theorem exact_range
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph
       (.invoke ref d how (some job)) post s left acc)
@@ -286,5 +326,8 @@ end Native
 #print axioms Native.StackRun.plain_spot
 #print axioms Native.StackRun.exact_range
 #print axioms Native.StackRun.exact_size
+
+#print axioms Native.StackRun.outside_batch
+#print axioms Native.StackRun.outside_trailer
 end
 end RustMachine

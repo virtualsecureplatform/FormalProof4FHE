@@ -227,20 +227,19 @@ def resultsFor (i : Nat) (a : C α) := if i = tablePaths.id then Direct.replies 
 def Compatible (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) (i j : Nat)
     (a : C α) (x : StepData G) (k : Nat) (s : Locals α) (job : SiteRef)
-    (after : Heap) (req : HayateRustUllbcCall.Request) (plan : Plan) (left : Session) : Prop :=
+    (after : Heap) (req : HayateRustUllbcCall.Request) (plan : Plan) : Prop :=
   i = tablePaths.id → ∀ gs, api.workers (site i a x.raw.number k s) after req = some gs →
-    meaning.state x.state left ∧
     ReadJobs enc meaning i j a s job after plan gs
 theorem realized (top : i < count)
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph
       (.invoke ref d how (some job)) post s left acc)
     (ran : Parallel system w id fuel depth i x₀ k heap ph ref d how job
       oper after req inv j plan)
-    (bound : Range i a (some x₀.raw.number) x₀.before)
+    (bound : Carried meaning i a (some x₀.raw.number) x₀.before x₀.state left)
     (marshalled : marshal (platform system enc api) (site i a x₀.raw.number k s) oper after
       (instructionNeed i x₀.raw.number k (.invoke ref d how (some job))) = some ans)
     (typed : Compatible enc api meaning i j a x₀ k s job
-      after req plan left) :
+      after req plan) :
     Batch w id (stackCalls system enc meaning w id fuel depth) i a s.bank (some job)
       ((Ullbc.constant ans).source.lower.operands i a x₀.raw.number k s).callbacks
       left s.memory (resultsFor i a) left s.memory [] := by
@@ -258,8 +257,14 @@ theorem realized (top : i < count)
     obtain ⟨gs,raw,assigned⟩ := Option.map_eq_some_iff.mp got
     cases eq
     subst ws
-    have size := exact_size spot ran bound table
-    obtain ⟨start,reads⟩ := typed table gs raw
+    have size := exact_size spot ran bound.1 table
+    have reads := typed table gs raw
+    have small : x₀.raw.number ≤ 4 := by
+      subst i
+      rw [show x₀.raw = HayateRustUllbcTableInput.batchBlock from
+        HayateRustUllbcTableSize.at_batch (source_mem spot.valid.ran.source) ran.site]
+      decide +kernel
+    have start := bound.2 table _ rfl small
     have label := (worker_target top (source_mem spot.valid.ran.source) ran.site).2.2 table
     exact (reads.complete table label ran.target ran.completed.frames size start).1
   · rw [ite_eq_right table] at need
@@ -278,7 +283,7 @@ structure ParallelRules (system : System G) (enc : Encoding α) (api : Platform 
     ∃ ans c vs,
       marshal (platform system enc api) (site i a x.raw.number k s) oper after
         (instructionNeed i x.raw.number k (.invoke ref d how (some job))) = some ans ∧
-      Compatible enc api meaning i j a x k s job after req plan left ∧
+      Compatible enc api meaning i j a x k s job after req plan ∧
       let data := (Ullbc.constant ans).source.lower.operands i a x.raw.number k s
       Runtime.operands i a s.bank ref (data.free (resultsFor i a)) s.memory = some (c,vs) ∧
       let writes := Runtime.writes i ref c.out vs
