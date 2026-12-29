@@ -3302,6 +3302,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPhaseTensorExpansion
 import FormalProof4FHE.LWE.GSWOneCircularPhaseTensorLabeled
 import FormalProof4FHE.LWE.GSWOneCircularPhaseBudgetCosts
 import FormalProof4FHE.LWE.GSWOneCircularPhaseBudgetEstimate
+import FormalProof4FHE.LWE.GSWOneCircularFourProbeAverages
+import FormalProof4FHE.LWE.GSWOneCircularFourProbeComparison
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24092,6 +24094,28 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBudget.ticket
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBudget.nonnegative
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PhaseBudget.apply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.quarter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.times
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.norm_wave
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.bounded
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.rotate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.picked
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.exact_slice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.continuity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.sampled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.flood
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.bump
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.component
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.column
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.FourProbe.compare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

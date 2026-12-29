@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[An exact four-phase identity for the stored responses](#an-exact-four-phase-identity-for-the-stored-responses)
+uses four rotations for every positive
+response layer and the noise bound at the initial layer.
+
 [The phase estimate at the projected GSW dimensions](#the-phase-estimate-at-the-projected-gsw-dimensions)
 charges all overlap counts at the auxiliary
 dimension without multiplying the main term by their number.
@@ -21570,6 +21574,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### An exact four-phase identity for the stored responses
+
+[FourProbe.compare](../FormalProof4FHE/LWE/GSWOneCircularFourProbeComparison.lean)
+uses any finite family of secrets and tests, indexed by u.
+Give each member the ordinary interval sample under its
+secret, translated by a common mask and response vector.
+The theorem bounds the absolute value of the **mean**
+acceptance difference from a uniform transcript.
+
+[For layer j+1](../FormalProof4FHE/LWE/GSWOneCircularFourProbeAverages.lean)
+add 2^j x to a single mask column, with each entry of x
+independently uniform in {0,1,2,3}. Weight the result by
+the real or imaginary component of i raised to the inner
+product of x and the secret, where i² = −1. The two
+components use response arguments separated by 2^j.
+Their sum recovers the original layer exactly. This also
+holds for the zero secret.
+
+The condition Bound asks for the two signed averages
+over u and x to have absolute value at most δ for every
+column, j and common translation. The initial layer costs
+at most the interval translation loss for a shift by one.
+Writing M for the column count, W for the width and w
+for the auxiliary width, the resulting bound is
+
+    M W (IntervalBits.loss k w + 4δ).
+
+No bound on a particular choice of u follows from this
+statement. The next issue is obtaining the signed estimates
+for the projected masks.
 
 ### The phase estimate at the projected GSW dimensions
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[An exact four-phase identity for the stored responses](GSWOneCircular.md#an-exact-four-phase-identity-for-the-stored-responses)
+turns signed averages of four-phase tests
+into a comparison for translated batches.
+
 [The phase estimate at the projected GSW dimensions](GSWOneCircular.md#the-phase-estimate-at-the-projected-gsw-dimensions)
 specializes the phase estimate to all
 projected overlaps of grouped positions.
