@@ -221,15 +221,35 @@ open Ordinary (Callbacks)
 variable {schedule : List Nat} {q : G}
 def resultsFor (i : Nat) (a : C α) := if i = tablePaths.id then Direct.replies a else []
 
-/-- The three lifted parallel calls have no callback entries in the
-    protocol projection. Only tablePaths requires agreement on the
-    representation of the marshalled jobs. -/
-def Compatible (enc : Encoding α) (api : Platform α)
-    (meaning : Interpretation α G) (i j : Nat)
-    (a : C α) (x : StepData G) (k : Nat) (s : Locals α)
-    (after : Heap) (req : HayateRustUllbcCall.Request) (plan : Plan) : Prop :=
-  i = tablePaths.id → ∀ gs, api.workers (site i a x.raw.number k s) after req = some gs →
-    ReadJobs enc meaning j a after plan gs
+/-- The evaluator has already resolved the worker and constructed
+    the plan. A missing schedule defaults to producer order. -/
+def parallelPacket (enc : Encoding α) (api : Platform α) (ctx : Context α)
+    (after : Heap) (req : HayateRustUllbcCall.Request) (plan : Plan) : Fallible.Packet α :=
+  if ctx.method = tablePaths.id then
+    Ullbc.decode ctx.args .table (blank α,workerArgs enc after plan (propose api ctx after req))
+  else Ullbc.decode ctx.args .none ()
+
+theorem parallel_marshal
+    (ran : Parallel system w id fuel depth i x₀ k heap ph ref d how job
+      oper after req inv j plan) :
+    marshal (platform system enc api) (site i a x₀.raw.number k s) oper after
+      (instructionNeed i x₀.raw.number k (.invoke ref d how (some job))) =
+      some (parallelPacket enc api (site i a x₀.raw.number k s) after req plan) := by
+  obtain ⟨_,_,worker,_⟩ := ran.completed.selected
+  have packed : (platform system enc api).marshal (site i a x₀.raw.number k s) after (.call req) =
+      some (blank α) := by
+    simp only [platform,argumentsFor,site,ran.completed.outside,worker]
+  have ws := batch_arguments (enc := enc) (api := api) (ctx := site i a x₀.raw.number k s) ran
+  change (platform system enc api).workers _ _ _ = _ at ws
+  rw [ran.read,parallelPacket,instructionNeed]
+  by_cases table : i = tablePaths.id
+  · rw [ite_eq_left table,ite_eq_left (show (site i a x₀.raw.number k s).method = tablePaths.id
+      from table)]
+    simp only [marshal,packed,ws,Option.bind_eq_bind,Option.bind_some]
+    rfl
+  · rw [ite_eq_right table,ite_eq_right (show (site i a x₀.raw.number k s).method ≠ tablePaths.id
+      from table)]
+    rfl
 theorem realized (top : i < count)
     (spot : Monitor system w id fuel depth i mark x₀ k heap ph
       (.invoke ref d how (some job)) post s left acc)
@@ -237,28 +257,21 @@ theorem realized (top : i < count)
       oper after req inv j plan)
     (bound : Carried meaning i a (some x₀.raw.number) x₀.before x₀.state left)
     (banked : CurrentBank i a x₀.raw k s.bank)
-    (marshalled : marshal (platform system enc api) (site i a x₀.raw.number k s) oper after
-      (instructionNeed i x₀.raw.number k (.invoke ref d how (some job))) = some ans)
-    (typed : Compatible enc api meaning i j a x₀ k s after req plan) :
+    (typed : i = tablePaths.id → ReadJobs enc meaning j a after plan) :
+    let ans := parallelPacket enc api (site i a x₀.raw.number k s) after req plan
     Batch w id (stackCalls system enc meaning w id fuel depth) i a s.bank (some job)
       ((Ullbc.constant ans).source.lower.operands i a x₀.raw.number k s).callbacks
       left s.memory (resultsFor i a) left s.memory [] := by
+  let ctx := site i a x₀.raw.number k s
   have need := access_at top spot.valid.ran.source spot.pos
-  simp only [instructionNeed] at need marshalled
-  unfold resultsFor
+  simp only [instructionNeed] at need
+  dsimp only [parallelPacket,resultsFor]
   by_cases table : i = tablePaths.id
-  · rw [ite_eq_left table] at need marshalled
+  · rw [ite_eq_left table] at need
     rw [ite_eq_left table,table_jobs table need]
-    rw [ran.read] at marshalled
-    obtain ⟨_,_,more⟩ := Option.bind_eq_some_iff.mp marshalled
-    obtain ⟨ws,got,eq⟩ := Option.bind_eq_some_iff.mp more
-    change groups enc api _ after req = some ws at got
-    rw [batch_arguments ran] at got
-    obtain ⟨gs,raw,assigned⟩ := Option.map_eq_some_iff.mp got
-    cases eq
-    subst ws
+    rw [ite_eq_left (show ctx.method = tablePaths.id from table)]
     have size := exact_size spot ran bound.1 table
-    have reads := typed table gs raw
+    have reads := typed table
     have small : x₀.raw.number ≤ 4 := by
       subst i
       rw [show x₀.raw = HayateRustUllbcTableInput.batchBlock from
@@ -267,13 +280,13 @@ theorem realized (top : i < count)
     have start := bound.2 table _ rfl small
     have label := (worker_target top (source_mem spot.valid.ran.source) ran.site).2.2 table
     have known := current_bank ran (source_mem spot.valid.ran.source) banked table
-    exact (reads.complete table label ran.target ran.completed.frames size known.1 start).1
+    exact (reads.complete (gs := propose api ctx after req) table label ran.target ran.completed.frames size known.1 start).1
   · rw [ite_eq_right table] at need
     rw [ite_eq_right table,lifted_jobs table need]
     exact .nil _ _
 /-- The outer try_for_each has no independent execution or tag
-    obligation. Only the decoded protocol operands and preservation
-    of the instruction invariant are supplied by the local rule. -/
+    obligation. Only typed callback data and preservation of the
+    instruction invariant are supplied by the local rule. -/
 structure ParallelRules (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) (w : World) (id : Block) (fuel depth i : Nat)
     (a : C α) (mark : Mark α G) : Prop where
@@ -281,17 +294,17 @@ structure ParallelRules (system : System G) (enc : Encoding α) (api : Platform 
     Monitor system w id fuel depth i mark x k heap ph
       (.invoke ref d how (some job)) post s left acc →
     Parallel system w id fuel depth i x k heap ph ref d how job oper after req inv j plan →
-    ∃ ans,
-      marshal (platform system enc api) (site i a x.raw.number k s) oper after
-        (instructionNeed i x.raw.number k (.invoke ref d how (some job))) = some ans ∧
-      Compatible enc api meaning i j a x k s after req plan ∧
-      let data := (Ullbc.constant ans).source.lower.operands i a x.raw.number k s
-      let c := outerArgs i a (data.free (resultsFor i a))
-      mark x (k+1) post (Release.writeCall i x.raw.number k a s ref d how (some job)
-        c.out s.memory [] (resultsFor i a)) left acc
+    (i = tablePaths.id → ReadJobs enc meaning j a after plan) ∧
+    let ans := parallelPacket enc api (site i a x.raw.number k s) after req plan
+    let data := (Ullbc.constant ans).source.lower.operands i a x.raw.number k s
+    let c := outerArgs i a (data.free (resultsFor i a))
+    mark x (k+1) post (Release.writeCall i x.raw.number k a s ref d how (some job)
+      c.out s.memory [] (resultsFor i a)) left acc
 end StackRun
 end Native
 
 #print axioms Native.StackRun.realized
+
+#print axioms Native.StackRun.parallel_marshal
 end
 end RustMachine

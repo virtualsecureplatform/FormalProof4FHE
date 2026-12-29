@@ -318,9 +318,11 @@ theorem PrivateRules.combine (top : i < count) (exports : Exports api meaning)
           poll_accept (raw_poll top spot ev) same,cmp,⟨carry,outside_batch pos rfl,advance_bank pos v⟩,reported spot (ref := ref) rfl ev showed⟩
       | some job =>
         obtain ⟨req,inv,j,plan,ran⟩ := started top spot ev
-        obtain ⟨ans,get,typed,carry⟩ := parallel.call spot ran
+        obtain ⟨typed,carry⟩ := parallel.call spot ran
+        let ans := parallelPacket enc api (site i a x.raw.number k s) after req plan
+        have get := parallel_marshal (enc := enc) (api := api) (a := a) (s := s) ran
         obtain ⟨bound,banked⟩ := pos.reached.1.2
-        have batch := realized top spot ran bound banked get typed
+        have batch := realized (api := api) top spot ran bound banked typed
         have hit := source_mem spot.valid.ran.source
         obtain ⟨op,place,_⟩ := worker_target top hit ran.site
         let data := (Ullbc.constant ans).source.lower.operands i a x.raw.number k s

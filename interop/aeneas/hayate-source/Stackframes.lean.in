@@ -233,18 +233,40 @@ def stamp (enc : Encoding α) (ctx : Context α) (heap : Heap)
     | none => a
   | _ => a
 
+/-- Only the proposed order can come from the platform. The worker
+    arguments come from the register bank and the group index. -/
+def blank (α : Type) : C α := ⟨fun _ => .fields [],.fields [],.mapper⟩
+
+def propose (api : Platform α) (ctx : Context α) (after : Heap)
+    (req : HayateRustUllbcCall.Request) : Workers (Item α) :=
+  (api.workers ctx after req).getD ⟨[],fun _ => blank α⟩
+
+def workerCall (enc : Encoding α) (after : Heap) (plan : HayateRustUllbcWorkerInputs.Plan)
+    (n : Nat) : C α :=
+  let image := HayateRustUllbcMirror.image (plan.heap after) (plan.values n)
+  {blank α with info := .user (enc.pack image)}
+
 def workerArgs (enc : Encoding α) (after : Heap) (plan : HayateRustUllbcWorkerInputs.Plan)
     (ws : Workers (Item α)) : Workers (Item α) where
   order := ws.order
-  worker n :=
-    let image := HayateRustUllbcMirror.image (plan.heap after) (plan.values n)
-    { ws.worker n with info := .user (enc.pack image) }
+  worker := workerCall enc after plan
 
 def groups (enc : Encoding α) (api : Platform α) (ctx : Context α)
     (after : Heap) (req : HayateRustUllbcCall.Request) : Option (Workers (Item α)) := do
   let (_,c,mode) ← HayateRustUllbcWorkerTargets.resolve req.func
   let plan ← HayateRustUllbcWorkerInputs.plan after req c mode
-  return workerArgs enc after plan (← api.workers ctx after req)
+  return workerArgs enc after plan (propose api ctx after req)
+
+def argumentsFor (enc : Encoding α) (api : Platform α) (ctx : Context α)
+    (heap : Heap) (op : Operands) : Option (C α) :=
+  let normal := (api.marshal ctx heap op).map (stamp enc ctx heap op)
+  match op with
+  | .call req =>
+    match implementation ctx.method ctx.block req.func,
+        HayateRustUllbcWorkerTargets.resolve req.func with
+    | none, some _ => some (blank α)
+    | _, _ => normal
+  | _ => normal
 
 def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platform α :=
   {api with
@@ -253,7 +275,7 @@ def platform (system : System G) (enc : Encoding α) (api : Platform α) : Platf
       (HayateRustUllbcWorkerLibrary.report api.library)
     workers := groups enc api
     layout := load enc (globalImage system.callback)
-    marshal := fun ctx heap op => (api.marshal ctx heap op).map (stamp enc ctx heap op)}
+    marshal := argumentsFor enc api}
 theorem public_start :
     (computer (platform system enc api)).initial object.surface.id
       (HayateRustUllbcPacking.child (entry ready object)) =

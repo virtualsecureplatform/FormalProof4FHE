@@ -245,10 +245,10 @@ theorem batch_status
 
 theorem batch_arguments (ran : Parallel system w id fuel depth i x₀ k heap ph ref d how job
     oper after req inv j plan) :
-    groups enc api ctx after req = (api.workers ctx after req).map (workerArgs enc after plan) := by
+    groups enc api ctx after req = some (workerArgs enc after plan (propose api ctx after req)) := by
   obtain ⟨c,mode,fn,read⟩ := ran.completed.selected
   simp only [groups,fn,Option.bind_eq_bind,Option.bind_some,read]
-  cases api.workers ctx after req <;> rfl
+  rfl
 theorem child_run
     (frame : HayateRustUllbcStack.Frame (system.library w id) system.cleanup fuel n₀ j state
       (plan.heap after) (plan.values k) lastHeap HayateRustUllbcParallel.accepted state')

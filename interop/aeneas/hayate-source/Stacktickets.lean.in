@@ -303,23 +303,39 @@ theorem current_bank
   subst i
   exact HayateRustUllbcTableReady.prepared hit ran.site ran.position (known rfl)
 def ticket (enc : Encoding α) (after : Heap) (plan : Plan)
-    (gs : Workers (Item α)) (n : Nat) : C α :=
-  HayateRustMarshal.store ((workerArgs enc after plan gs).worker n) 1 (number n)
+    (n : Nat) : C α :=
+  HayateRustMarshal.store (workerCall enc after plan n) 1 (number n)
 
 theorem ticket_entry (ok :
-    Runtime.operands i a s.bank job (ticket enc after plan gs k) s.memory = some (c,vs)) :
+    Runtime.operands i a s.bank job (ticket enc after plan k) s.memory = some (c,vs)) :
     c.info = .user (enc.pack (HayateRustUllbcMirror.image (plan.heap after) (plan.values k))) :=
   operands_info ok
 
 /-- The table callback has no word arguments or mutable references
     and returns unit. Only the data of the call are related here. -/
 def ReadJobs (enc : Encoding α) (meaning : Interpretation α G) (j : Nat) (a : C α)
-    (after : Heap) (plan : Plan) (gs : Workers (Item α)) : Prop :=
+    (after : Heap) (plan : Plan) : Prop :=
   ∀ n, n < plan.items.length →
-    let c := HayateRustUllbcTableArguments.child a (ticket enc after plan gs n)
+    let c := HayateRustUllbcTableArguments.child a (ticket enc after plan n)
     meaning.inputs j c (plan.heap after) (plan.values n) ∧
     ∀ post : Heap, post (.localSlot 0) = HayateRustUllbcParallel.accepted.value →
       meaning.output j c post (.fields [])
+theorem ticket_arguments (enc : Encoding α) (a : C α) (after : Heap) (plan : Plan) (n : Nat) :
+    let c := HayateRustUllbcTableArguments.child a (ticket enc after plan n)
+    c.arg 0 = .fields [a.arg 0,a.arg 1,a.arg 2,a.arg 3] ∧
+    c.arg 1 = number n ∧ c.out = .fields [] ∧
+    c.info = .user (enc.pack (HayateRustUllbcMirror.image (plan.heap after) (plan.values n))) := by
+  exact ⟨rfl,rfl,rfl,rfl⟩
+
+theorem schedule_only {ws : Workers (Item α)}
+    (same : ws.order = gs.order) :
+    workerArgs enc after plan ws = workerArgs enc after plan gs := by
+  simp only [workerArgs,same]
+
+theorem absent_order (none : api.workers ctx after req = Option.none) :
+    (propose api ctx after req).order = [] := by
+  rw [propose,none]
+  rfl
 def Independent (w : World) (id : Block) (children : BodyCall α) (i : Nat)
     (a : C α) (s : Locals α) (job : SiteRef) (left : Session) (make : Nat → C α)
     (ns : List Nat) : Prop :=
@@ -328,14 +344,14 @@ def Independent (w : World) (id : Block) (children : BodyCall α) (i : Nat)
 
 /-- Every index has its own concrete child frame. In the protocol
     projection it returns unit with the same receiver and memory. -/
-theorem ReadJobs.run (reads : ReadJobs enc meaning j a after plan gs)
+theorem ReadJobs.run (reads : ReadJobs enc meaning j a after plan)
     (table : i = tablePaths.id) (label : job = callback) (fn : target i job = .body j)
     (h : Each (system.library w id) system.cleanup fuel depth j after plan
       ns state state')
     (bound : ∀ n ∈ ns, n < plan.items.length)
     (slot : s.bank 9 = some (closure a)) (start : meaning.state state left) :
     Independent w id (stackCalls system enc meaning w id fuel depth) i a s job
-      left (ticket enc after plan gs) ns ∧ meaning.state state' left := by
+      left (ticket enc after plan) ns ∧ meaning.state state' left := by
   induction h with
   | nil => exact ⟨by intro _ h; contradiction,start⟩
   | @cons n d rest x y z post eq frame _ ih =>
@@ -347,8 +363,8 @@ theorem ReadJobs.run (reads : ReadJobs enc meaning j a after plan gs)
     have same : y = x := HayateRustUllbcDigestReceiver.receiver family frame
     have endState : meaning.state y left := same.symm ▸ start
     obtain ⟨later,final⟩ := ih (fun k h => bound k (List.mem_cons_of_mem _ h)) endState
-    let c := HayateRustUllbcTableArguments.child a (ticket enc after plan gs n)
-    have prepared : Runtime.operands i a s.bank job (ticket enc after plan gs n) s.memory =
+    let c := HayateRustUllbcTableArguments.child a (ticket enc after plan n)
+    have prepared : Runtime.operands i a s.bank job (ticket enc after plan n) s.memory =
         some (c,[]) := by
       rw [table,label]
       exact callback_values slot
@@ -390,7 +406,7 @@ theorem order_indices (gs : Workers (Item α)) (n : Nat) :
   split
   · assumption
   · exact .refl _
-theorem ReadJobs.complete (reads : ReadJobs enc meaning j a after plan gs)
+theorem ReadJobs.complete (reads : ReadJobs enc meaning j a after plan)
     (table : i = tablePaths.id) (label : job = callback) (fn : target i job = .body j)
     (h : Each (system.library w id) system.cleanup fuel depth j after plan
       (HayateRustUllbcParallel.select plan schedule) state state')
@@ -425,5 +441,9 @@ end Native
 #print axioms Native.StackRun.parallel_values
 #print axioms Native.StackRun.origin_bank
 #print axioms Native.StackRun.current_bank
+
+#print axioms Native.StackRun.ticket_arguments
+#print axioms Native.StackRun.schedule_only
+#print axioms Native.StackRun.absent_order
 end
 end RustMachine

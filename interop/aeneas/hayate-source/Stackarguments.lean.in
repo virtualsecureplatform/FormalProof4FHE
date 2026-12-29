@@ -222,6 +222,7 @@ theorem selected_info
   rw [free_info need]
   obtain ⟨c,read,eq⟩ := Option.bind_eq_some_iff.mp marshalled
   cases eq
+  simp only [platform,argumentsFor,site,entry] at read
   obtain ⟨raw,_,rfl⟩ := Option.map_eq_some_iff.mp read
   simp only [Ullbc.decode,stamp,site,entry]
 theorem Inside.start

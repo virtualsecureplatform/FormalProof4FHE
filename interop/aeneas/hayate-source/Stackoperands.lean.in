@@ -251,6 +251,7 @@ theorem stamped
     (marshalled : (platform system enc api).marshal ctx after (.call req) = some free)
     (prepared : Runtime.operands i a bank ref free mem = some (c,vs)) :
     c.info = .user (enc.pack (HayateRustUllbcMirror.image after req.values)) := by
+  simp only [platform,argumentsFor,entry] at marshalled
   obtain ⟨raw,_,rfl⟩ := Option.map_eq_some_iff.mp marshalled
   rw [operands_info prepared,stamp,entry]
 
