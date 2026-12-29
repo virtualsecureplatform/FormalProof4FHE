@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Two tables with unchanged individual laws](#two-tables-with-unchanged-individual-laws)
+uses the exact narrow sampler to compare one
+shared secret with two independent secrets.
+
 [Splitting the ordinary samples from the quadratic hints](#splitting-the-ordinary-samples-from-the-quadratic-hints)
 reduces the full claim to hiding the association
 between two tables of separately sampled columns.
@@ -21033,6 +21037,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Two tables with unchanged individual laws
+
+[Associated.block](../FormalProof4FHE/LWE/GSWOneCircularAssociatedSecurity.lean)
+uses `Hard twoWidths` and any of the four independent
+symbol families. For example take 6κ blocks of κ cells
+each. Choose one cell uniformly in each block and write
+x for the indicator. Draw t independently the same way.
+Use modulus 2ʷ at j = atRoot k with w = (j+1)².
+For each i < h give two columns
+
+    (A, xᵀA + e)
+    (B, yᵀB − 2^(w−2κ) yᵢ yₕ + f).
+
+All masks are independent uniforms. The two error tapes
+are independent with the exact `narrow j` law. Use y = x
+in the first game and y = t in the second. Each table
+separately has the same law in both games. Neither
+secret is disclosed. [The sampler proof](../FormalProof4FHE/LWE/GSWOneCircularAssociatedSampler.lean)
+includes the retry limit and the fallback ticket.
+
+Negligible advantage for the publicly compiled stored
+observers is equivalent to full fresh `Circular`. The
+stronger `sufficient` allows arbitrary polynomial tests
+of the pair. The same-secret comparison remains open.
 
 ### Splitting the ordinary samples from the quadratic hints
 

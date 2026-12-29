@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Two tables with unchanged individual laws](GSWOneCircular.md#two-tables-with-unchanged-individual-laws)
+keeps both individual input laws fixed when comparing
+one shared secret with two independent secrets.
+
 [Splitting the ordinary samples from the quadratic hints](GSWOneCircular.md#splitting-the-ordinary-samples-from-the-quadratic-hints)
 proves the decoupled comparison under binary LWE
 and bounds the cost of a second input table.
