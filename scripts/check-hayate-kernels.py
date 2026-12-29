@@ -451,7 +451,13 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcMerkleEntry",
             "HayateRustUllbcMerkleDepth",
             "HayateRustUllbcMerkleEmpty",
-            "HayateRustUllbcMerkleLengths")]
+            "HayateRustUllbcMerkleLengths",
+            "HayateRustUllbcMerkleCursor",
+            "HayateRustUllbcMerkleTests",
+            "HayateRustUllbcMerkleBreaks",
+            "HayateRustUllbcMerkleBounds",
+            "HayateRustUllbcMerkleRead",
+            "HayateRustUllbcMerkleCompare")]
 
 
 def run(command, log, cwd=ROOT):
