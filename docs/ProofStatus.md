@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Repeating restrictions before adaptive queries](GSWOneCircular.md#repeating-restrictions-before-adaptive-queries)
+proves simultaneous degree reduction for a bank
+of outputs before adaptive polynomial queries.
+
 [Using average approximation at fixed overlaps](GSWOneCircular.md#using-average-approximation-at-fixed-overlaps)
 gives security when restricted answers admit low
 dual norm approximations on average.

@@ -3346,6 +3346,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFiberSwitchCounts
 import FormalProof4FHE.LWE.GSWOneCircularFiberSwitchCube
 import FormalProof4FHE.LWE.GSWOneCircularFiberProbeProjection
 import FormalProof4FHE.LWE.GSWOneCircularFiberProbeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularRepeatedSwitchTrees
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -24519,6 +24520,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.uniform_rate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FiberProbe.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.shrink
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.contract
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.repeat_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.increase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.substitute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RepeatedSwitch.tree
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

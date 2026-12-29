@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Repeating restrictions before adaptive queries](#repeating-restrictions-before-adaptive-queries)
+bounds the binary degree of many outputs after
+additional restrictions on shared Boolean circuits.
+
 [Using average approximation at fixed overlaps](#using-average-approximation-at-fixed-overlaps)
 allows an averaged approximation error inside the
 probe bound without a factor for overlap labels.
@@ -21662,6 +21666,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Repeating restrictions before adaptive queries
+
+[RepeatedSwitch.family](../FormalProof4FHE/LWE/GSWOneCircularRepeatedSwitchTrees.lean)
+starts with c outputs of depth d, width m Boolean
+circuits. The circuits may share gates and may use
+different gates. At each of d+a rounds apply the
+usual random restriction with parameter L ≥ 8t.
+To retain u free bits among n input bits require
+
+    u (2L+1)^(d+a) t ≤ n.
+
+For 2 ≤ t and r ≤ t the probability that any output
+fails to have a decision tree of depth below r is
+at most
+
+    c [2^(−ra) + d m 2^(−t) + u 2^(−t)].
+
+First reduce to depth below t. Theorem contract
+bounds the remaining failure at depth r after one
+more restriction by 2^(−r) times the previous failure
+plus (1−2^(−r)) times the failure at t. A tree that
+already meets a depth bound continues to do so after
+substitution. Iteration therefore charges the initial
+depth t error once.
+
+Theorem degree converts these decision trees to binary
+polynomials. Theorems substitute and tree allow degree
+v adaptive queries on their outputs, with resulting
+degree at most vr. The number of terms in each binary
+polynomial is unrestricted.
 
 ### Using average approximation at fixed overlaps
 
