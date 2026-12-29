@@ -205,7 +205,7 @@ theorem ContextRefines.oracles (h : ContextRefines io₀ io₁)
   · exact .same _
   exact Reproduces.chain (h v.«parameters») (fun _ => .same _)
 open WhirMultiProof (Raw)
-theorem ContextRefines.unique_sources (h : ContextRefines io₀ io₁)
+theorem ContextRefines.unique_sources [DecidableEq O] (h : ContextRefines io₀ io₁)
     (inputs : Slice (tuples.CanonicalVerifierOracle O U)) (mask : Slice Bool)
     (rows : Slice (Vec Raw)) :
     Reproduces (tuples.unique_used_sources tuples.datum (tuples.shared O)
