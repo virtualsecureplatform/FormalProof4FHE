@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusing a column to cancel the product terms](#reusing-a-column-to-cancel-the-product-terms)
+proves an invertible operation on the short table
+that absorbs all tags after a single public shift.
+
 [Separate error budgets above and below the low modulus](#separate-error-budgets-above-and-below-the-low-modulus)
 allows larger errors on the short table when
 they leave its low digits unchanged.
@@ -21770,6 +21774,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusing a column to cancel the product terms
+
+[SharedColumn.send](../FormalProof4FHE/LWE/GSWOneCircularSharedColumnPermutation.lean)
+operates on one triangular table. Fix column c and an
+even multiplier v. For every j, including c, add v mⱼ
+times column c to column j, using the original values.
+This applies to both mask and response. Add v zⱼ to
+response j as well. The two coefficient vectors m,z
+are sampled independently as in SampleMix.
+
+The contribution at c has coefficient 1 + v m꜀,
+a unit. The operation permutes uniform tables for
+each fixed m,z. At fixed secret and errors the masks
+stay uniform, and the operation on the phases is
+given by the same row formula.
+
+[SharedColumn.ordinary](../FormalProof4FHE/LWE/GSWOneCircularSharedColumnComparison.lean)
+takes tag magnitude H = 2^b and assumes v H = 0 in
+the ring. Let y be a fixed public response change
+with v y꜀ = H. After the operation, the shifted
+table differs from the same operation on shifted
+ordinary LWE by at most the two coefficient translation
+losses in SampleTest. This holds for every reader.
+Theorem actual handles the genuine table. The original
+tags remain and the extra error is v times a vector
+bounded by S B + S for coefficient bound S and narrow
+error bound B. Theorem read_size includes the circuit
+cost. Neither branch needs an extra sample.
 
 ### Separate error budgets above and below the low modulus
 

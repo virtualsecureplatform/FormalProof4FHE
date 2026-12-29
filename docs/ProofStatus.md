@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Reusing a column to cancel the product terms](GSWOneCircular.md#reusing-a-column-to-cancel-the-product-terms)
+checks the ordinary comparison and gate count
+when the challenge column is part of the table.
+
 [Separate error budgets above and below the low modulus](GSWOneCircular.md#separate-error-budgets-above-and-below-the-low-modulus)
 verifies that the stored compiler tolerates
 larger changes divisible by the low modulus.

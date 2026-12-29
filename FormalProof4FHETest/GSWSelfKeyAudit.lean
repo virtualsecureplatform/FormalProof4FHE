@@ -3401,6 +3401,8 @@ import FormalProof4FHE.LWE.GSWOneCircularMaskSupportsCancel
 import FormalProof4FHE.LWE.GSWOneCircularMaskSupportsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSplitCenterCompiler
 import FormalProof4FHE.LWE.GSWOneCircularSplitCenterVotes
+import FormalProof4FHE.LWE.GSWOneCircularSharedColumnComparison
+import FormalProof4FHE.LWE.GSWOneCircularSharedColumnPermutation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25041,6 +25043,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.real
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.ballot
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SplitCenter.ballot_small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.kill
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.original
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.move
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.erased
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.source
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.ordinary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.read_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.post_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.row_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.masks_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.on_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.fixed_score
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.evaluate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SharedColumn.fair
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
