@@ -1,0 +1,149 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace ProjectedRun
+open Release (Driver resume)
+open Assembly (Ready fields)
+open HayateRustSchedule (branch)
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+open Running (identifier protocol measured)
+variable {d : Data α S} {wrapper : Bool} {next : Driver S} {v₀ : InputBundle}
+    {keys : Keys} {init : S} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+    {r₀ : Ready}
+open HayateRustInstructions (OperandRule)
+open HayateRustAtFrame (ReturnsWith)
+open Running (initState)
+open HayateRustSuccessors (Applicable)
+open HayateRustSource.Transcripts (book)
+open Loans (active Checked)
+open Transcript (Calls Well Visit Journey begun)
+open HayateRustBootstrap (build)
+theorem Normal.descriptor
+    (h : Normal α wrapper next v₀ keys w init s stmt obj r₀ last) :
+    HayateRustVersion.Ready (HayateRustPrepared.entry s wrapper)
+      (entry (α := α) r₀ s stmt obj) := by
+  obtain ⟨q,used,_⟩ := Assembly.prepared (α := α) (Running.prepared.mp h.constructorOk)
+  have accepted := (preprocess_valid PublicCodecs.bincode_valid used).1
+  have ver : (asBundle (α := α) r₀.bundle).profile.version.val = 5 := by
+    rw [q]
+    exact accepted.descriptor.version
+  have depth : HayateRustVersion.depth (HayateRustPrepared.entry s wrapper) = 3 := by
+    cases s <;> cases wrapper <;> rfl
+  rw [HayateRustVersion.Ready,depth]
+  intro _
+  change Value.word (α := Item α) (asBundle (α := α) r₀.bundle).profile.version.val = .word 5
+  rw [ver]
+
+theorem fresh (h : initState w r₀ init = some first) :
+    Well w (identifier r₀) first ∧ begun first = false := by
+  obtain ⟨_,u,start,rfl⟩ := Running.initialized h
+  obtain ⟨_,actual,_,prof⟩ := stream.initial w protocol (identifier r₀)
+  cases Result.ok.inj (actual.symm.trans start)
+  exact ⟨⟨⟨prof,fun _ _ eq => nomatch eq⟩,fun _ => ⟨start,rfl⟩⟩,rfl⟩
+
+/-- The live wrapper interpretation is a consequence of execution on
+the released register paths. It is not a hypothesis on the prover,
+the proof type, or the data erased in projecting the verifier. -/
+theorem Normal.live_api
+    (h : Normal α wrapper next v₀ keys w init s stmt obj r₀ last) :
+    ∃ first, initState w r₀ init = some first ∧
+      ReturnsWith raw Operators.apply (HayateRustEntrypoint.environment (Literals.load .mapper))
+        (Calls next (fields r₀.setup) w (identifier r₀))
+        (HayateRustPrepared.entry s wrapper) (entry (α := α) r₀ s stmt obj) first last ∧
+      Well w (identifier r₀) last ∧ begun last = true ∧
+      Journey α w (identifier r₀) (resume next (fields r₀.setup)) first last := by
+  obtain ⟨first,started,actual⟩ := h.transcripts
+  obtain ⟨init,unused⟩ := fresh started
+  refine ⟨first,started,Transcript.checked Operators.same actual h.descriptor init ?_⟩
+  rw [unused]
+  cases s <;> cases wrapper <;> rfl
+/-- The call which actually constructs the transcript, with its two
+endpoints in this execution. A second construction is impossible on
+either side. The final live transcript belongs to the parent. -/
+theorem Normal.constructed
+    (h : Normal α wrapper next v₀ keys w init s stmt obj r₀ last) :
+    let id := identifier r₀
+    let p := resume next (fields r₀.setup)
+    ∃ (first u v : State S) (c : C α),
+      initState w r₀ init = some first ∧ Journey α w id p first u ∧ Visit w id p build c u v ∧
+      Journey α w id p v last ∧ c.arg 0 = dig (stream.profileBytes id) ∧
+      hooks.Transcript.new_classical_atomic_columns (Transcript.engine w) id =
+        ok (Transcript.wrapped w v.live) ∧
+      (∀ t : State S, Journey α w id p t u → begun t = false) ∧
+      (∀ t : State S, Journey α w id p v t → begun t = true) ∧
+      last.live.here.profile = id ∧ last.live.parked = none := by
+  obtain ⟨first,start,_,well,used,run⟩ := h.live_api
+  obtain ⟨u,v,c,head,born,tail,new,pre,post⟩ := run.initialized (fresh start).2 used
+  refine ⟨first,u,v,c,start,head,born,tail,new.1,new.2.2.2,pre,post,well.1.1,?_⟩
+  have parent := h.main_returned
+  simpa only [Live.view,Option.map_eq_none_iff] using parent
+end ProjectedRun
+
+#print axioms ProjectedRun.Normal.descriptor
+#print axioms ProjectedRun.fresh
+#print axioms ProjectedRun.Normal.live_api
+#print axioms ProjectedRun.Normal.constructed
+end
+end RustMachine

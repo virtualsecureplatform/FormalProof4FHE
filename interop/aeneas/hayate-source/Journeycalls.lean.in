@@ -1,0 +1,208 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Transcript
+open stream (ClassicalTranscript)
+open HayateFlow (identity)
+open Hooks (binding)
+open Coefficients (Valid)
+open hooks (ParentBinding)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {before middle after : Live} {ts us : List Token} {t : Token}
+    {a block out : Slice U8} {n : Usize} {vs : List U128} {name : String}
+open HayateRustBootstrap (build)
+open HayateRustOrigin (behavior kind)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Release (Driver resume)
+open Running (Advances)
+open HayateRustAtFrame (Facts Rule ReturnsWith)
+open HayateRustFrameResults (ensures Post)
+open HayateRustSource.Transcripts (book)
+open HayateRustInstructions (OperandRule)
+open HayateRustComparators (Operations Reflects)
+variable {next : Driver S} {setup : SetupFields} {es : Lines α (State S)}
+    {cmp : Operations (Item α)} {g : OperandRule (Item α)}
+    {child : Bool}
+open HayateRustOrigin (method Session call)
+open HayateRustVersion (Ready Version current)
+open HayateRustCreated (checked_path)
+open HayateRustTransport (Access delivered)
+open HayateRustSuccessors (Condition enters descend)
+open HayateRustFlow (Event)
+open Borrowed (EffectsUsing)
+open Loans (Checked Threaded)
+open HayateRustFrameResults (refineWith)
+open HayateRustEntry (getter)
+variable {fn : Body} {start finish : Bool} {e : Line (Item α) (State S)}
+/-- Conditions threaded from the outer ABI down to each reachable
+frame. A method which delegates construction has to receive a fresh
+accumulator. -/
+def precondition (w : World) (id : Block) : Condition (Item α) (State S) :=
+  fun i c x _ => Ready i c ∧ Well w id x ∧ ∃ finish, (method i).step (begun x) = some finish
+
+def resultAt (w : World) (id : Block) (p : S → Op S) : Post (Item α) (State S) :=
+  fun i c x y => Ready i c → Well w id x → ∀ b, (method i).step (begun x) = some b →
+    Well w id y ∧ begun y = b ∧ Journey α w id p x y
+
+def component (w : World) (id : Block) (p : S → Op S) :
+    HayateRustOperands.Invoke (Item α) (State S)
+  | .body j, d, s, t => precondition w id j d s t
+  | .foreign n, d, s, t => Visit w id p n d s t
+
+def Observed (w : World) (id : Block) (p : S → Op S) (fn : Body)
+    (es : Lines α (State S)) :=
+  ∀ e ∈ es, component w id p (fn.sites e.letter).target
+    e.data.call e.data.start e.data.stop
+
+def Returns (w : World) (id : Block) (p : S → Op S) (fn : Body)
+    (es : Lines α (State S)) :=
+  ∀ e ∈ es, Well w id e.data.start → ∀ b,
+    (call fn e.letter).step (begun e.data.start) = some b →
+    Well w id e.data.stop ∧ begun e.data.stop = b ∧
+    Journey α w id p e.data.start e.data.stop ∧
+    component w id p (fn.sites e.letter).target e.data.call e.data.start e.data.stop
+
+theorem ordered (flow : Across x es y)
+    (order : Session fn (begun x) es finish) (well : Well w id x)
+    (evidence : Returns w id p fn es) :
+    Well w id y ∧ begun y = finish ∧ Journey α w id p x y ∧ Observed w id p fn es := by
+  induction flow with
+  | nil =>
+    cases order
+    exact ⟨well,rfl,.same _,fun _ he => nomatch he⟩
+  | @cons s t u es l flag c rest ih =>
+    cases order with
+    | @visit e _ _ z _ step tail =>
+      obtain ⟨next,eq,head,actual⟩ := evidence _ List.mem_cons_self well z step
+      subst z
+      obtain ⟨stop,last,part,done⟩ :=
+        ih tail next (fun e mem => evidence e (List.mem_cons_of_mem _ mem))
+      refine ⟨stop,last,head.trans part,?_⟩
+      intro e mem
+      rcases List.mem_cons.mp mem with rfl|mem
+      · exact actual
+      exact done e mem
+
+theorem invoked
+    (facts : Facts model (ensures (resultAt w id (resume next setup))) i c x y es)
+    (effect : EffectsUsing (SourceHashes.contexts w) (Advances next setup w) w id i es)
+    (loans : Threaded book i x y es) (source : Ready i c) :
+    Returns w id (resume next setup) (library i) es := by
+  intro e he well b status
+  unfold call at status
+  cases hit : ((library i).sites e.letter).target with
+  | body j =>
+    rw [hit] at status
+    have returned := facts.calls e he
+    rw [hit] at returned
+    have ready := delivered facts (profile_read effect) source he hit
+    obtain ⟨stop,live,inside⟩ := returned ready well b status
+    exact ⟨stop,live,inside,ready,well,b,status⟩
+  | foreign name =>
+    rw [hit] at status
+    obtain ⟨steps,ts,events,run⟩ := Loans.access effect he hit
+    obtain ⟨stop,live⟩ := exported run steps events well status
+    have owner := (loans.1 e he).2
+    unfold HayateRustLoans.useAt at owner
+    rw [hit] at owner
+    have actual : Visit w id (resume next setup) name e.data.call e.data.start e.data.stop :=
+      ⟨steps,live.symm ▸ status,well,stop,applied run steps events well status owner⟩
+    exact ⟨stop,live,.more _ _ actual (.same _),actual⟩
+def Calls (next : Driver S) (setup : SetupFields) (w : World) (id : Block) :
+    Rule (Item α) (State S) := fun i c x y es =>
+  Checked book (Running.rule next setup w id) i c x y es ∧
+    precondition w id i c x y ∧ Observed w id (resume next setup) (library i) es
+
+theorem checked (typed : Reflects cmp)
+    (run : ReturnsWith g cmp model (Checked book (Running.rule next setup w id)) i c x y)
+    (desc : Ready i c) (valid : Well w id x) (start : (method i).step (begun x) = some b) :
+    ReturnsWith g cmp model (Calls next setup w id) i c x y ∧
+    Well w id y ∧ begun y = b ∧ Journey α w id (resume next setup) x y := by
+  let guard : Rule (Item α) (State S) := fun j d s t es =>
+    Checked book (Running.rule next setup w id) j d s t es ∧
+    (precondition w id j d s t → Observed w id (resume next setup) (library j) es)
+  have checks : ReturnsWith g cmp model guard i c x y ∧
+      resultAt w id (resume next setup) i c x y := by
+    refine refineWith typed ?_ run
+    intro j d s t es facts step
+    have actual (source : Ready j d) (well : Well w id s)
+        (v : Bool) (h : (method j).step (begun s) = some v) :=
+      ordered facts.thread (checked_path facts (current source) h) well
+        (invoked facts step.1.1 step.2 source)
+    refine ⟨⟨step,?_⟩,?_⟩
+    · rintro ⟨source,well,v,h⟩
+      exact (actual source well v h).2.2.2
+    · intro source well v h
+      obtain ⟨stop,endAt,full,_⟩ := actual source well v h
+      exact ⟨stop,endAt,full⟩
+  refine ⟨?_,checks.2 desc valid b start⟩
+  refine descend (pre := precondition w id) ?_ checks.1 ⟨desc,valid,b,start⟩
+  intro j d s t es rule pre
+  have all := rule.2 pre
+  refine ⟨⟨rule.1,pre,all⟩,?_⟩
+  intro e he
+  have info := all e he
+  cases hit : ((library j).sites e.letter).target with
+  | foreign => trivial
+  | body k =>
+    rw [hit] at info
+    exact info
+end Transcript
+
+#print axioms Transcript.ordered
+#print axioms Transcript.invoked
+#print axioms Transcript.checked
+end
+end RustMachine

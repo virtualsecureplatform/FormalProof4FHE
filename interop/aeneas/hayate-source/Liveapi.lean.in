@@ -1,0 +1,196 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Transcript
+open stream (ClassicalTranscript)
+open HayateFlow (identity)
+open Hooks (binding)
+open Coefficients (Valid)
+open hooks (ParentBinding)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {before middle after : Live} {ts us : List Token} {t : Token}
+    {a block out : Slice U8} {n : Usize} {vs : List U128} {name : String}
+open HayateRustBootstrap (build)
+open HayateRustOrigin (behavior kind)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Release (Driver resume)
+open Running (Advances)
+open HayateRustAtFrame (Facts Rule ReturnsWith)
+open HayateRustFrameResults (ensures Post)
+open HayateRustSource.Transcripts (book)
+open HayateRustInstructions (OperandRule)
+open HayateRustComparators (Operations Reflects)
+variable {next : Driver S} {setup : SetupFields} {es : Lines α (State S)}
+    {cmp : Operations (Item α)} {g : OperandRule (Item α)}
+    {child : Bool}
+/-- The observer borrows the main transcript. While a child is live
+the main transcript is the parked member of the pair. -/
+def primary (w : World) (u : Live) : Wrapper :=
+  (waiting u).getD (wrapped w u)
+
+theorem classical (w : World) (u : Live) :
+    hooks.Transcript.is_classical (engine w) (primary w u) = ok true := by
+  cases h : u.parked with
+  | none => rw [primary,waiting,h]; rfl
+  | some p => cases p; rw [primary,waiting,h]; rfl
+
+def New (w : World) (id : Block) (before after : Live) (c : C α) :=
+  c.arg 0 = dig (stream.profileBytes id) ∧ Fresh w id before ∧ after.parked = none ∧
+    hooks.Transcript.new_classical_atomic_columns (engine w) id = ok (wrapped w after)
+
+/-- Every transcript method uses the live Rust accumulator. Both
+members of a linked pair, including the parked parent's checkpoint,
+are reconstructed from the states at the actual call boundaries. -/
+def Api (w : World) (id : Block) (name : String) (c : C α) (before after : Live) :=
+  if name = RustMachine.append then Write w before after c
+  else if name = challenge then Scalar w before after c
+  else if name = RustMachine.vector then Vector w before after c
+  else if name = bytes then Draw w before after c
+  else if name = fork then Fork w before after c
+  else if name = finish then Finish w before after
+  else if name = build then New w id before after c
+  else if name = observer then after = before ∧
+    ∃ flag, hooks.Transcript.is_classical (engine w) (primary w before) = ok flag ∧
+      c.out = .flag flag
+  else kind name = none ∧ name ≠ direct ∧ after = before
+
+theorem loan (x : State S) : Loans.active x = x.live.parked.isSome := by
+  simp [Loans.active,Live.view]
+
+theorem activated {u v : Bool} (eq : name ≠ build)
+    (h : (mode name).step u = some v) : kind name = none := by
+  unfold mode HayateRustOrigin.external at h
+  rw [ite_eq_right eq] at h
+  cases k : kind name with
+  | none => rfl
+  | some i => rw [k] at h; cases u <;> cases h
+
+theorem created (run : Frames.emitted w id build c ts)
+    (steps : Steps p w x y) (events : y.events = x.events ++ ts)
+    (well : Well w id x) (stage : (mode build).step (begun x) = some b) :
+    New w id x.live y.live c := by
+  obtain ⟨arg,rfl⟩ := initial run steps events
+  have first : begun x = false := by
+    cases h : begun x with
+    | false => rfl
+    | true => rw [h] at stage; cases stage
+  have start := well.2 first
+  obtain ⟨call,empty⟩ := constructed start (recover_span steps events)
+  exact ⟨arg,start,empty,call⟩
+theorem applied (run : Frames.emitted w id name c ts)
+    (steps : Steps p w x y) (events : y.events = x.events ++ ts)
+    (well : Well w id x) (stage : (mode name).step (begun x) = some b)
+    (owner : (transcript name child).effect.step (Loans.active x) = some (Loans.active y)) :
+    Api w id name c x.live y.live := by
+  have traced : Coefficients.Observed ts := Coefficients.traced steps events
+  have passed := recover_span steps events
+  unfold Api
+  split
+  next eq =>
+    subst name
+    exact written (Hooks.recorded traced (w := w) (id := id) (c := c) (name := RustMachine.append) run) passed
+  split
+  next eq =>
+    subst name
+    have ext : x.live.parked.isSome = true := by
+      rw [loan] at owner
+      cases h : x.live.parked.isSome with
+      | false => rw [h] at owner; cases owner
+      | true => rfl
+    exact scalar (Hooks.recorded traced (w := w) (id := id) (c := c) (name := challenge) run) ext passed
+  split
+  next eq =>
+    subst name
+    have prime : x.live.parked.isSome = false := by
+      rw [loan] at owner
+      cases h : x.live.parked.isSome with
+      | false => rfl
+      | true => rw [h] at owner; cases owner
+    exact prime_vector
+      (Hooks.recorded traced (w := w) (id := id) (c := c) (name := RustMachine.vector) run) prime passed
+  split
+  next eq =>
+    subst name
+    exact drawn (Hooks.recorded traced (w := w) (id := id) (c := c) (name := bytes) run) passed
+  split
+  next eq =>
+    subst name
+    exact forked (Hooks.recorded traced (w := w) (id := id) (c := c) (name := fork) run) passed
+  split
+  next eq =>
+    subst name
+    exact joined (Hooks.recorded traced (w := w) (id := id) (c := c) (name := finish) run) well.1 passed
+  split
+  next eq => subst name; exact created run steps events well stage
+  rename_i na ns nv nb nf nz ne
+  have ok := activated ne stage
+  have silent := silence run ⟨na,ns,nv,nb,nf,nz,ok⟩ steps events
+  have same := silent.untouched passed
+  split
+  next eq =>
+    subst name
+    have observation := Hooks.recorded traced (w := w) (id := id) (c := c) (name := observer) run
+    have result : c.out = .flag true ∧ ts = [] := observation
+    exact ⟨same,true,classical w _,result.1⟩
+  exact ⟨ok,(fun e => by subst name;cases owner),same⟩
+end Transcript
+
+#print axioms Transcript.classical
+#print axioms Transcript.loan
+#print axioms Transcript.activated
+#print axioms Transcript.created
+#print axioms Transcript.applied
+end
+end RustMachine

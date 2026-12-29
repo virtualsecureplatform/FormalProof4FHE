@@ -1,0 +1,103 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Transcript
+open stream (ClassicalTranscript)
+open HayateFlow (identity)
+open Hooks (binding)
+open Coefficients (Valid)
+open hooks (ParentBinding)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {before middle after : Live} {ts us : List Token} {t : Token}
+    {a block out : Slice U8} {n : Usize} {vs : List U128} {name : String}
+/-- The wrapper constructor performs all five schedule updates on the
+fresh protocol state, before any statement is appended. -/
+def Fresh (w : World) (id : Block) (u : Live) :=
+  (engine w).new Running.protocol id = ok u.here ∧ u.parked = none
+
+theorem constructed (fresh : Fresh w id before)
+    (passed : Span w before mainFrames after) :
+    hooks.Transcript.new_classical_atomic_columns (engine w) id = ok (wrapped w after) ∧
+    after.parked = none := by
+  obtain ⟨start,empty⟩ := fresh
+  unfold mainFrames at passed
+  rw [← Hooks.characteristic] at passed
+  obtain ⟨u,a,h₁,tail⟩ := passed.write
+  obtain ⟨v,b,h₂,tail⟩ := tail.write
+  obtain ⟨r,d,h₃,tail⟩ := tail.write
+  obtain ⟨s,e,h₄,tail⟩ := tail.write
+  obtain ⟨f,h₅⟩ := tail.single.push
+  have same := h₅.trans (h₄.trans (h₃.trans (h₂.trans (h₁.trans empty))))
+  refine ⟨?_,same⟩
+  simp only [hooks.Transcript.new_classical_atomic_columns,
+    hooks.Transcript.new_classical_atomic_zerocheck,hooks.Transcript.new_classical_atomic_phases,
+    hooks.Transcript.new_classical_atomic_ntt,hooks.Transcript.new_classical,hooks.Transcript.new,
+    wrapped,same,bind_tc_ok,lift]
+  have new : ∀ t : Slice U8, data t = HayateProfileBytes.app →
+      (engine w).new t id = ok before.here := by
+    intro t ht
+    rwa [bytes_inj (ht.trans Running.protocol_bytes.symm)]
+  rw [new,bind_tc_ok,a,bind_tc_ok] <;> [skip; rfl; rfl; rfl]
+  simp only [bind_tc_ok]
+  rw [b,bind_tc_ok] <;> [skip; rfl; rfl]
+  simp only [bind_tc_ok]
+  rw [d,bind_tc_ok] <;> [skip; rfl; rfl]
+  simp only [bind_tc_ok]
+  rw [e,bind_tc_ok] <;> [skip; rfl; rfl]
+  simp only [bind_tc_ok]
+  rw [f,bind_tc_ok] <;> rfl
+end Transcript
+
+#print axioms Transcript.constructed
+end
+end RustMachine

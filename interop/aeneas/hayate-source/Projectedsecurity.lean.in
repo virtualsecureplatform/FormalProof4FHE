@@ -1,0 +1,165 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace ProjectedRun
+open Release (Driver resume)
+open Assembly (Ready fields)
+open HayateRustSchedule (branch)
+open transforms (stored)
+open Rates (InputBundle asBundle)
+open KeyData (Keys)
+open WhirMultiProof (Raw)
+open HayateByteDomain (D X)
+open HayateClean (Work)
+open HayateLong (Circuit)
+open HayateLocations (Version)
+open HayatePreprocess (Setup)
+open HayateRustEnvelope (Bounded Event)
+open InputIndexedOracle (law)
+open MeasureTheory
+
+set_option maxHeartbeats 3800000
+set_option maxRecDepth 27000
+open Running (identifier protocol measured)
+variable {d : Data α S} {wrapper : Bool} {next : Driver S} {v₀ : InputBundle}
+    {keys : Keys} {init : S} {s : Surface} {stmt : Public s} {obj : Typed.Object s}
+    {r₀ : Ready}
+/-- The computed call tree and the public-setup plus transcript interpreter
+return the same result. Neither interpreter takes a proposed transcript
+history as one of the three arguments to the entry. -/
+theorem replayed (ok : execute d wrapper next v₀ keys w init s stmt obj = some (r₀,last)) :
+    ∃! fuel, Running.evaluateTo α next v₀ keys w init fuel = some (r₀,last) := by
+  obtain ⟨n,h⟩ := (evaluated ok).replay.2
+  exact ⟨n,h,fun _ eq => (Running.result_unique eq h).1⟩
+
+theorem checked (ok : execute d wrapper next v₀ keys w init s stmt obj = some (r₀,last)) :
+    InRange s stmt ∧ KeyData.Sized keys ∧ Typed.Header s stmt obj (identifier r₀) ∧
+    fields r₀.setup = reifySetup
+      (HayatePreprocess.prepare (chosenRate v₀) (stored (KeyData.tables keys)) w) ∧
+    r₀.setup.history = HayateHashProgram.trace w
+      (HayatePreprocess.program (chosenRate v₀) (stored (KeyData.tables keys))) ∧
+    r₀.setup.history.length = HayatePreprocess.cost (chosenRate v₀) ∧
+    ∃ first, SourceResult Messages.unrestricted (Release.coveringWidth last)
+       (Release.coveredWidth last) (resume next (fields r₀.setup)) w protocol (identifier r₀) init
+       (asBundle v₀) (Literals.load .mapper) (chosenRate v₀) (stored (KeyData.tables keys))
+       s stmt (Typed.argument (α := α) s obj) first last :=
+  Release.every_return (evaluated ok).replay.1
+variable {B : Type} {m l : Nat}
+    (domain : 34 ≤ m) (v : InputBundle) (keys₀ : Keys)
+    (program₀ : Driver S)
+    (initial : Work (D m) (X m) B → S)
+    [Fintype B] [DecidableEq B] (adversary : Circuit m l B) (q : Nat)
+    (limit : 1830 ≤ m) (queries : q ≤ 2^64)
+include limit queries domain
+
+/-- Single-exception soundness of the projected Rust evaluator. The
+choice of version, problem size, proof and erased execution data is
+universally quantified inside the good event. -/
+theorem arbitrary_proof :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {A : Type} (d : Data A S) {wrapper : Bool} {s : Surface} {stmt : Public s}
+        {obj : Typed.Object s} {r : Ready} {last : State S},
+        execute d wrapper program₀ v keys₀ world (initial input) s stmt obj = some (r,last) →
+        measured m (2^40) r last = true →
+        InRange s stmt ∧ KeyData.Sized keys₀ ∧
+        RustResult A m domain (resume program₀ (fields r.setup)) world protocol (identifier r)
+          (initial input) last.clock (chosenRate v) (KeyData.tables keys₀) (fields r.setup)
+          r.setup.history s stmt obj := by
+  obtain ⟨bad,finite,integrable,small,good⟩ :=
+    Release.arbitrary_proof domain v keys₀ program₀ initial adversary q limit queries
+  refine ⟨bad,finite,integrable,small,?_⟩
+  intro world input ok A d wrapper s stmt obj r last h test
+  exact good world input ok (Running.measured_iff.mp test) (evaluated h).replay.1
+theorem arbitrary_decode :
+    ∃ exception : Event m B, (∀ input, HayateFiniteRead.Witness m (fun w => exception w input)) ∧
+      Integrable (HayateFiniteRead.cost adversary q exception) law ∧
+      (∫ world, HayateFiniteRead.cost adversary q exception world ∂law) ≤ 1/2^131 ∧
+      ∀ world input, ¬ exception world input →
+      ∀ {A Bytes : Type} {s : Surface} (decode : Bytes → Option (Public s × Typed.Object s))
+        (bytes : Bytes) (d : Data A S) {stmt : Public s} {obj : Typed.Object s}
+        {wrapper : Bool} {r : Ready} {last : State S},
+        decode bytes = some (stmt,obj) →
+        execute d wrapper program₀ v keys₀ world (initial input) s stmt obj = some (r,last) →
+        measured m (2^40) r last = true →
+        Typed.Header s stmt obj (identifier r) ∧
+        Typed.Correct (stored (KeyData.tables keys₀)) s stmt obj := by
+  obtain ⟨bad,finite,integrable,small,good⟩ :=
+    arbitrary_proof domain v keys₀ program₀ initial adversary q limit queries
+  refine ⟨bad,finite,integrable,small,?_⟩
+  intro world input ok A Bytes s decode bytes d stmt obj wrapper r last _ h test
+  have result := (good world input ok d h test).2.2
+  exact ⟨result.header,result.correct⟩
+
+theorem pq128 (event : Event m B)
+    (bad : ∀ world input, event world input →
+      ∃ (A : Type) (d : Data A S) (wrapper : Bool) (s : Surface) (stmt : Public s)
+        (obj : Typed.Object s) (r : Ready) (last : State S),
+        execute d wrapper program₀ v keys₀ world (initial input) s stmt obj = some (r,last) ∧
+        measured m (2^40) r last = true ∧
+        ¬ Typed.Correct (stored (KeyData.tables keys₀)) s stmt obj)
+    (meas : Integrable (HayateFiniteRead.cost adversary q event) law) :
+    (∫ world, HayateFiniteRead.cost adversary q event world ∂law) ≤ 1/2^128 := by
+  apply Running.pq128 domain v keys₀ program₀ initial adversary q limit queries event _ meas
+  intro world input h
+  obtain ⟨A,d,wrapper,s,stmt,obj,r,last,hit,paid,wrong⟩ := bad world input h
+  exact ⟨A,wrapper,s,stmt,obj,r,last,evaluated hit,paid,wrong⟩
+end ProjectedRun
+
+#print axioms ProjectedRun.replayed
+#print axioms ProjectedRun.checked
+#print axioms ProjectedRun.arbitrary_proof
+#print axioms ProjectedRun.arbitrary_decode
+#print axioms ProjectedRun.pq128
+end
+end RustMachine

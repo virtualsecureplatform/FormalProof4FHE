@@ -1,0 +1,165 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+/-- Each successful wrapper method is called on the current handle.
+The returned wrapper is the next handle, including the flags and link.
+Only the events actually returned by the instrumented engine are used. -/
+inductive Invocation (w : World) (id : Block) (c : C α) (x y : Live) :
+    String → List Token → Prop
+  | create {ops : List Token} (profile : c.arg 0 = dig (stream.profileBytes id))
+      (run : hooks.Transcript.new_classical_atomic_columns (audit w) id =
+        ok (trace (handle w y) ops)) :
+      Invocation w id c x y build ops
+  | observe (flag : Bool)
+      (run : hooks.Transcript.is_classical (audit w) (trace (Transcript.primary w x)) = ok flag)
+      (out : c.out = .flag flag) (same : y = x) :
+      Invocation w id c x y observer []
+  | write (tag : Tag) (l : Slice U8) {ops : List Token}
+      (label : c.arg 1 = octets (data l)) (eq : data l = utf8 tag.label)
+      (typed : (format Messages.lang tag).accepts (c.arg 2))
+      (run : hooks.Transcript.append_message (audit w) (Hooks.writer tag) (trace (handle w x))
+        l (c.arg 2) = ok (trace (handle w y) ops)) :
+      Invocation w id c x y RustMachine.append ops
+  | bytes (l buf result : Slice U8) {ops : List Token} (label : c.arg 1 = octets (data l))
+      (len : (c.arg 2).len = buf.val.length) (out : c.out = octets (data result))
+      (run : hooks.Transcript.get_challenge_bytes (audit w) (trace (handle w x))
+        l buf = ok (trace (handle w y) ops,result)) :
+      Invocation w id c x y RustMachine.bytes ops
+  | vector (l : Slice U8) (n : Usize) (answer : Vec U64) {ops : List Token}
+      (label : c.arg 1 = octets (data l)) (size : c.arg 2 = .word n.val)
+      (out : c.out = words (values answer))
+      (run : hooks.Transcript.get_vec_challenge (audit w) (trace (handle w x)) l n =
+        ok (answer,trace (handle w y) ops)) :
+      Invocation w id c x y RustMachine.vector ops
+  | scalar (l : Slice U8) (answer : wide.Six) {ops : List Token}
+      (label : c.arg 1 = octets (data l)) (out : c.out = RustRounds.scalar (wide.sextic answer))
+      (run : hooks.Transcript.get_challenge (audit w) (trace (handle w x)) l =
+        ok (answer,trace (handle w y) ops)) :
+      Invocation w id c x y challenge ops
+  | fork (l ctx : Slice U8) (p : CT) {left right : List Token}
+      (label : c.arg 1 = octets (data l)) (context : c.arg 2 = octets (data ctx))
+      (free : x.parked = none) (held : y.parked = some (p,l))
+      (run : hooks.Transcript.fork_classical_extension (audit w) (trace (handle w x)) l ctx =
+        ok (Ok (trace (handle w y) right),trace (Transcript.parent p) left)) :
+      Invocation w id c x y RustMachine.fork (left ++ right)
+  | finish (l : Slice U8) (p : CT) (released : Handle) {ops : List Token}
+      (held : x.parked = some (p,l)) (empty : y.parked = none)
+      (run : hooks.Transcript.finish_classical_child (audit w) (trace (Transcript.parent p))
+        (trace (handle w x)) = ok (Ok (),trace (handle w y) ops,released)) :
+      Invocation w id c x y RustMachine.finish ops
+
+theorem retained (w : World) (u : Live) :
+    hooks.Transcript.is_classical (audit w) (trace (Transcript.primary w u)) = ok true := by
+  cases h : u.parked with
+  | none => rw [Transcript.primary,waiting,h]; rfl
+  | some p => cases p; rw [Transcript.primary,waiting,h]; rfl
+
+theorem log_eq {x y : Wrapper} (h : trace x ts = trace y us) (active : x.classical ≠ none) :
+    ts = us := by
+  have eq : x = y := by rw [← erased x ts,h,erased]
+  subst y
+  have seen := congrArg read h
+  obtain ⟨⟨t,k⟩,hit⟩ := Option.ne_none_iff_exists'.mp active
+  simpa only [read,trace,hit,Option.map_some] using seen
+theorem prime_mode {v : Vec U64} {t : Handle}
+    (h : hooks.Transcript.get_vec_challenge (audit w) (trace (handle w before)) l n = ok (v,t)) :
+    before.parked.isSome = false := by
+  cases b : before.parked.isSome with
+  | false => rfl
+  | true =>
+    simp only [hooks.Transcript.get_vec_challenge,trace,handle,Transcript.wrapped,
+      Option.map_some,b,massert,Bool.true_eq_false,ite_false,bind_tc_fail] at h
+    contradiction
+
+theorem scalar_mode {v : wide.Six} {t : Handle}
+    (h : hooks.Transcript.get_challenge (audit w) (trace (handle w before)) l = ok (v,t)) :
+    before.parked.isSome = true := by
+  cases b : before.parked.isSome with
+  | true => rfl
+  | false =>
+    simp only [hooks.Transcript.get_challenge,trace,handle,Transcript.wrapped,
+      Option.map_some,b,massert,Bool.false_eq_true,ite_false,bind_tc_fail] at h
+    contradiction
+
+theorem closing_id {p : CT} {t q : Handle}
+    (held : before.parked = some (p,l))
+    (h : hooks.Transcript.finish_classical_child (audit w) (trace (Transcript.parent p))
+      (trace (handle w before)) = ok (Ok (),t,q)) :
+    before.here.profile = p.profile := by
+  by_contra ne
+  simp only [hooks.Transcript.finish_classical_child,trace,handle,Transcript.wrapped,
+    Transcript.parent,binding,held,Option.map_some,bind_tc_ok,audit,engine,
+    Hooks.different,ne_eq,not_true_eq_false,decide_false,ite_false,Bool.false_eq_true,
+    show (before.here.profile = p.profile) = False from eq_false ne,not_false_eq_true,
+    decide_true,ite_true] at h
+  cases h
+end Instrument
+
+#print axioms Instrument.retained
+#print axioms Instrument.log_eq
+#print axioms Instrument.prime_mode
+#print axioms Instrument.scalar_mode
+#print axioms Instrument.closing_id
+end
+end RustMachine

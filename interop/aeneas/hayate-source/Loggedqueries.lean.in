@@ -1,0 +1,154 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+open Transcript (Span bytes_inj)
+
+theorem recorded_write (run : TranscriptCall Messages.append id RustMachine.append c ts)
+    (passed : Span w before ts after) :
+    Invocation w id c before after RustMachine.append ts := by
+  obtain ⟨label,msg,ha,⟨tag,eq,valid,buf,encoded,e⟩,rfl⟩ := run
+  have done := passed.single
+  generalize h : Token.append label msg = t at done
+  cases done <;> cases h
+  case write l b v performed =>
+    have same : b = Vec.deref buf := bytes_inj e
+    subst b
+    refine .write tag l ha eq valid ?_
+    simp only [hooks.Transcript.append_message,trace,handle,Transcript.wrapped,
+      Option.map_some,hooks.encode_message,Hooks.writer,bind_tc_ok,encoded,
+      audit,engine,core.result.Result.Insts.CoreOpsTry.branch,performed]
+    rfl
+
+theorem recorded_bytes (run : TranscriptCall Messages.append id RustMachine.bytes c ts)
+    (passed : Span w before ts after) :
+    Invocation w id c before after RustMachine.bytes ts := by
+  obtain ⟨label,n,result,ha,len,hv,rfl⟩ :=
+    (show ∃ a n out, c.arg 1 = octets a ∧ (c.arg 2).len = n ∧ c.out = octets out ∧
+      ts = [.bytes a n out] from run)
+  have done := passed.single
+  generalize h : Token.bytes label n result = t at done
+  cases done <;> cases h
+  case draw l buf out v performed =>
+    refine .bytes l buf out ha len hv ?_
+    rw [bytes_eq]
+    simp only [hooks.Transcript.get_challenge_bytes,handle,Transcript.wrapped,
+      engine,performed,bind_tc_ok]
+    rfl
+
+theorem recorded_vector (run : TranscriptCall Messages.append id RustMachine.vector c ts)
+    (role : before.parked.isSome = false)
+    (passed : Span w before ts after) :
+    Invocation w id c before after RustMachine.vector ts := by
+  obtain ⟨label,n,vals,ha,hn,hv,rfl⟩ :=
+    (show ∃ a n xs, c.arg 1 = octets a ∧ c.arg 2 = .word n ∧ c.out = words xs ∧
+      ts = [message (typed true),message (marker false),.field a n xs] from run)
+  obtain ⟨u,first,p₁,tail⟩ := passed.write
+  obtain ⟨v,second,p₂,tail⟩ := tail.write
+  obtain ⟨l,size,xs,r,z,rfl,rfl,rfl,read,p₃⟩ := tail.single.sample
+  obtain ⟨out,actual,eq⟩ := converted (Coefficients.valid read)
+  have same := p₃.trans (p₂.trans p₁)
+  refine .vector l size out ha hn (by rw [eq]; exact hv) ?_
+  simp only [hooks.Transcript.get_vec_challenge,trace,handle,Transcript.wrapped,same,
+    Option.map_some,role,lift,bind_tc_ok,massert,ite_true,hooks.classical_prime,hooks.challenge_prime,
+    audit,Buffer.emit]
+  rw [first,bind_tc_ok,bind_tc_ok,second,bind_tc_ok,bind_tc_ok] <;> try rfl
+  simp only [read,bind_tc_ok,actual]
+  rfl
+theorem recorded_scalar (run : TranscriptCall Messages.append id challenge c ts)
+    (role : before.parked.isSome = true)
+    (passed : Span w before ts after) :
+    Invocation w id c before after challenge ts := by
+  obtain ⟨label,vals,ha,hv,rfl⟩ :=
+    (show ∃ a xs, c.arg 1 = octets a ∧ c.out = RustRounds.scalar (HayateRustChannel.reply xs) ∧
+      ts = message (typed false) :: extension ++ [.field a 6 xs] from run)
+  obtain ⟨u,first,p₁,tail⟩ := passed.write
+  rw [Hooks.extMessages] at tail
+  obtain ⟨v,second,p₂,tail⟩ := tail.write
+  obtain ⟨d,third,p₃,tail⟩ := tail.write
+  obtain ⟨l,t,xs,r,z,rfl,ht,rfl,read,p₄⟩ := tail.single.sample
+  have size := (Coefficients.valid read).1.trans ht
+  have same := p₄.trans (p₃.trans (p₂.trans p₁))
+  rw [show t = 6#usize from UScalar.eq_of_val_eq ht] at read
+  refine .scalar l (Coefficients.form xs) ha ?_ ?_
+  · rw [Coefficients.form,wide.sextic_array]
+    exact hv
+  simp only [hooks.Transcript.get_challenge,trace,handle,Transcript.wrapped,same,role,
+    Option.map_some,lift,bind_tc_ok,massert,ite_true,hooks.classical_extension,
+    hooks.challenge_extension,Hooks.mul 1#usize 6#usize rfl,audit,Buffer.emit,
+    show 6#usize ≠ 0#usize from by decide,ite_false,hooks.core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry.branch,recover 1#usize 6#usize rfl,
+    show (engine w).extension_basis = ok Hooks.table from rfl]
+  rw [first,bind_tc_ok,bind_tc_ok,second,bind_tc_ok,bind_tc_ok,
+    third,bind_tc_ok,bind_tc_ok] <;> [skip; rfl; rfl; rfl; rfl; rfl; rfl]
+  simp only [read,Coefficients.scalar_run size,bind_tc_ok]
+  rw [Hooks.extMessages]
+  rfl
+end Instrument
+
+#print axioms Instrument.recorded_write
+#print axioms Instrument.recorded_bytes
+#print axioms Instrument.recorded_vector
+#print axioms Instrument.recorded_scalar
+end
+end RustMachine

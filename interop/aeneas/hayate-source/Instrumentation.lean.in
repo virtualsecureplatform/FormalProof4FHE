@@ -1,0 +1,160 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+abbrev handle := Transcript.wrapped
+
+/-- The extracted byte engine with a local transcript of the calls
+made by a single higher-level wrapper operation. The oracle, callback
+inputs, returned field elements and resume state are unchanged. -/
+structure Buffer where
+  actual : CT
+  operations : List Token
+
+def Buffer.emit (b : Buffer) (token : Token) (x : CT) : Buffer :=
+  ⟨x,b.operations ++ [token]⟩
+
+def audit (w : World) : hooks.Engine Buffer where
+  new protocol profile := do
+    let x ← (engine w).new protocol profile
+    ok ⟨x,[]⟩
+  extension_basis := (engine w).extension_basis
+  append_bytes x a b := do
+    let y ← (engine w).append_bytes x.actual a b
+    ok (x.emit (.append (data a) (data b)) y)
+  challenge_bytes x a buf := do
+    let (y,vs) ← (engine w).challenge_bytes x.actual a buf
+    ok (x.emit (.bytes (data a) buf.val.length (data vs)) y,vs)
+  field_values x label _ size := do
+    let (xs,y,_,_) ← stream.build w x.actual label size
+    let v ← callbacks.prime Coefficients.source size xs
+    ok (v,x.emit (.field (data label) size.val (xs.map UScalar.val)) y)
+  field_build x label _ size := do
+    let (xs,y,_,_) ← stream.build w x.actual label size
+    let v ← callbacks.extension Coefficients.source (Coefficients.count size) xs
+    ok (v,x.emit (.field (data label) size.val (xs.map UScalar.val)) y)
+  fork_child x label ctx := do
+    let (child,p) ← (engine w).fork_child x.actual label ctx
+    ok (⟨child,[]⟩,x.emit (.fork (data label) (data ctx)) p)
+  finish_linked_child x label z := do
+    let (p,u) ← (engine w).finish_linked_child x.actual label z.actual
+    ok (x.emit .finish p,{z with actual := u})
+  checkpoint x := do
+    let (d,y) ← (engine w).checkpoint x.actual
+    ok (d,x.emit (.snapshot true) y)
+  profile_id x := (engine w).profile_id x.actual
+
+abbrev Handle := hooks.Transcript Buffer
+
+def trace (t : Wrapper) (ops : List Token := []) : Handle :=
+  ⟨t.classical_parent,t.atomic_ntt_rows,t.atomic_joint_projections,
+    t.atomic_zerocheck,t.atomic_brakedown_columns,
+    t.classical.map (fun (s,b) => (⟨s,ops⟩,b))⟩
+
+def read (t : Handle) : List Token :=
+  match t.classical with
+  | some (s,_) => s.operations
+  | none => []
+
+theorem traced (w : World) (u : Live) (ops : List Token) :
+    read (trace (handle w u) ops) = ops := rfl
+
+def strip (t : Handle) : Wrapper :=
+  ⟨t.classical_parent,t.atomic_ntt_rows,t.atomic_joint_projections,
+    t.atomic_zerocheck,t.atomic_brakedown_columns,
+    t.classical.map (fun (s,b) => (s.actual,b))⟩
+
+theorem erased (t : Wrapper) (ops : List Token) : strip (trace t ops) = t := by
+  cases t with
+  | mk _ _ _ _ _ c =>
+    cases c with
+    | none => rfl
+    | some p => cases p; rfl
+/-- Erasing instrumentation commutes with construction, including the
+failure branches of the byte engine. -/
+theorem constructor_eq (w : World) (id : Block) :
+    hooks.Transcript.new_classical_atomic_columns (audit w) id =
+      (do let t ← hooks.Transcript.new_classical_atomic_columns (engine w) id
+          ok (trace t mainFrames)) := by
+  rw [mainFrames,← Hooks.characteristic]
+  simp only [hooks.Transcript.new_classical_atomic_columns,
+    hooks.Transcript.new_classical_atomic_zerocheck,hooks.Transcript.new_classical_atomic_phases,
+    hooks.Transcript.new_classical_atomic_ntt,hooks.Transcript.new,audit,
+    hooks.Transcript.new_classical,bind_tc_ok,bind_assoc,lift]
+  rfl
+
+theorem bytes_eq (w : World) (u : Live) (a dst : Slice U8) :
+    hooks.Transcript.get_challenge_bytes (audit w) (trace (handle w u)) a dst =
+      (do let (t,b) ← hooks.Transcript.get_challenge_bytes (engine w) (handle w u) a dst
+          ok (trace t [.bytes (data a) dst.val.length (data b)],b)) := by
+  simp only [hooks.Transcript.get_challenge_bytes,audit,trace,handle,Transcript.wrapped,
+    Option.map_some,bind_tc_ok,bind_assoc]
+  rfl
+end Instrument
+
+#print axioms Instrument.traced
+#print axioms Instrument.erased
+#print axioms Instrument.constructor_eq
+#print axioms Instrument.bytes_eq
+end
+end RustMachine

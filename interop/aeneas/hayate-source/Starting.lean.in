@@ -1,0 +1,236 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Transcript
+open stream (ClassicalTranscript)
+open HayateFlow (identity)
+open Hooks (binding)
+open Coefficients (Valid)
+open hooks (ParentBinding)
+open Aeneas.Std.core.result.Result (Ok)
+open Aeneas.Std.alloc.vec (Vec)
+
+variable {before middle after : Live} {ts us : List Token} {t : Token}
+    {a block out : Slice U8} {n : Usize} {vs : List U128} {name : String}
+open HayateRustBootstrap (build)
+open HayateRustOrigin (behavior kind)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Release (Driver resume)
+open Running (Advances)
+open HayateRustAtFrame (Facts Rule ReturnsWith)
+open HayateRustFrameResults (ensures Post)
+open HayateRustSource.Transcripts (book)
+open HayateRustInstructions (OperandRule)
+open HayateRustComparators (Operations Reflects)
+variable {next : Driver S} {setup : SetupFields} {es : Lines α (State S)}
+    {cmp : Operations (Item α)} {g : OperandRule (Item α)}
+    {child : Bool}
+/-- Only standalone hashes may be issued without touching the mutable
+transcript. -/
+def Quiet (ts : List Token) := ts = [] ∨ ∃ a b, ts = [.hash a b]
+
+theorem digest_quiet (h : DigestCall name c ts) : Quiet ts := by
+  unfold DigestCall at h
+  split_ifs at h
+  · exact .inl h.2
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    exact .inl rfl
+  · obtain ⟨_,_,_,_,rfl⟩ := h
+    exact .inr ⟨_,_,rfl⟩
+  exact .inl h.2.2
+
+theorem Quiet.untouched (h : Quiet ts) (walk : Span w before ts after) :
+    after = before := by
+  rcases h with rfl|⟨a,b,rfl⟩
+  · exact walk.empty
+  cases walk.single
+  rfl
+
+def Passive (name : String) :=
+  name ≠ RustMachine.append ∧ name ≠ challenge ∧ name ≠ RustMachine.vector ∧
+  name ≠ bytes ∧ name ≠ fork ∧ name ≠ finish ∧ kind name = none
+
+private theorem skip {r yes no : Prop} [Decidable r]
+    (h : if r then yes ∧ ts = [] else no)
+    (pass : no → Quiet ts) : Quiet ts := by
+  by_cases test : r
+  · rw [ite_eq_left test] at h
+    exact .inl h.2
+  rw [ite_eq_right test] at h
+  exact pass h
+
+theorem passive (h : TranscriptCall codec id name c ts)
+    (silent : Passive name) : Quiet ts := by
+  obtain ⟨a,b,d,e,f,g,n⟩ := silent
+  unfold TranscriptCall at h
+  rw [ite_eq_right a,ite_eq_right b] at h
+  by_cases internal : HayateRustScope.inside name = true
+  · rw [ite_eq_left internal] at h
+    exact .inl h
+  rw [ite_eq_right internal,ite_eq_right d,ite_eq_right e,ite_eq_right f,ite_eq_right g] at h
+  iterate 27
+    refine skip h ?_
+    clear h
+    intro h
+  by_cases impossible : name = direct
+  · rw [ite_eq_left impossible] at h
+    exact False.elim h
+  rw [ite_eq_right impossible] at h
+  change RustMachine.constructor name = none at n
+  rw [n] at h
+  exact digest_quiet h
+
+theorem silence (h : Frames.emitted w id name c ts)
+    (silent : Passive name) (step : Steps p w x y) (events : y.events = x.events ++ ts) :
+    Quiet ts := by
+  unfold Frames.emitted at h
+  iterate 3
+    split at h
+    · obtain ⟨_,_,_,rfl⟩ := h
+      exact .inl rfl
+  exact passive (Hooks.recorded (Coefficients.traced step events) h) silent
+def visible : Token → Bool
+  | .append .. => true
+  | _ => false
+
+def begun (x : State S) := x.events.any visible
+
+def Well (w : World) (id : Block) (x : State S) :=
+  Identified id x.live ∧ (begun x = false → Fresh w id x.live)
+
+theorem untouched (eq : HayateRustOrigin.external name = .quiet) : Passive name := by
+  constructor
+  · intro e; subst name; cases eq
+  constructor
+  · intro e; subst name; cases eq
+  constructor
+  · intro e; subst name; cases eq
+  constructor
+  · intro e; subst name; cases eq
+  constructor
+  · intro e; subst name; cases eq
+  constructor
+  · intro e; subst name; cases eq
+  unfold HayateRustOrigin.external at eq
+  split at eq
+  · contradiction
+  cases h : kind name with
+  | none => rfl
+  | some k => rw [h] at eq; contradiction
+
+theorem ignored (eq : HayateRustOrigin.external name = .quiet) (run : Frames.emitted w id name c ts)
+    (steps : Steps p w x y) (events : y.events = x.events ++ ts) :
+    y.live = x.live ∧ begun y = begun x := by
+  have pure := silence run (untouched eq) steps events
+  refine ⟨pure.untouched (recover_span steps events),?_⟩
+  rcases pure with h|⟨a,b,h⟩ <;> rw [begun,events,h,List.any_append] <;>
+    simp only [List.any_cons,List.any_nil,visible,Bool.or_false,begun]
+
+theorem carried (e : HayateRustOrigin.external name = .creates) : name = build := by
+  unfold HayateRustOrigin.external at e
+  split at e
+  · assumption
+  split at e
+  · contradiction
+  split at e <;> contradiction
+abbrev mode := HayateRustOrigin.external
+
+theorem initial (run : Frames.emitted w id build c ts)
+    (steps : Steps p w x y) (events : y.events = x.events ++ ts) :
+    c.arg 0 = dig (stream.profileBytes id) ∧ ts = mainFrames :=
+  Hooks.recorded (Coefficients.traced steps events)
+    (show Hooks.issued w id build c ts from run)
+
+theorem exported (run : Frames.emitted w id name c ts)
+    (steps : Steps p w x y) (events : y.events = x.events ++ ts)
+    (well : Well w id x) (stage : (mode name).step (begun x) = some b) :
+    Well w id y ∧ begun y = b := by
+  have profile := identified steps well.1
+  cases code : mode name with
+  | excluded =>
+    rw [code] at stage
+    cases a : begun x <;> rw [a] at stage <;> cases stage
+  | quiet =>
+    rw [code] at stage
+    obtain ⟨same,live⟩ := ignored code run steps events
+    exact ⟨⟨profile,fun h => same ▸ well.2 (live.symm.trans h)⟩,live.trans (Option.some.inj stage)⟩
+  | creates =>
+    rw [code] at stage
+    have eq := carried code
+    subst name
+    have recorded := (initial run steps events).2
+    cases a : begun x <;> rw [a] at stage <;> cases stage
+    have begun' : begun y = true := by
+      rw [begun,events,recorded,List.any_append]
+      exact Bool.or_eq_true_iff.mpr (.inr rfl)
+    exact ⟨⟨profile,by rw [begun'];simp⟩,begun'⟩
+  | reads =>
+    rw [code] at stage
+    cases a : begun x <;> rw [a] at stage <;> cases stage
+    have started : begun y = true := by
+      rw [begun,events,List.any_append]
+      exact Bool.or_eq_true_iff.mpr (.inl a)
+    exact ⟨⟨profile,by rw [started];simp⟩,started⟩
+end Transcript
+
+#print axioms Transcript.digest_quiet
+#print axioms Transcript.Quiet.untouched
+#print axioms Transcript.passive
+#print axioms Transcript.silence
+#print axioms Transcript.untouched
+#print axioms Transcript.ignored
+#print axioms Transcript.carried
+#print axioms Transcript.initial
+#print axioms Transcript.exported
+end
+end RustMachine

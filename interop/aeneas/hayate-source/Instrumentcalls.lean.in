@@ -1,0 +1,198 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+theorem startup (profile : c.arg 0 = dig (stream.profileBytes id)) :
+    Frames.emitted w id build c mainFrames := by
+  have h := Hooks.constructor id
+  unfold Hooks.inspect at h
+  obtain ⟨t,run,eq⟩ := advance h
+  exact ⟨profile,t,run,(Result.ok.inj eq).symm⟩
+
+theorem sent {tag : Tag} {bytes : Vec U8}
+    (label : c.arg 1 = octets (data l)) (eq : data l = utf8 tag.label)
+    (typed : (format Messages.lang tag).accepts (c.arg 2))
+    (put : (Binary.serde (format Messages.lang tag).put).encode_to_vec (c.arg 2) = ok bytes) :
+    Hooks.Sent id c [.append (data l) (data (Vec.deref bytes))] := by
+  let out : Hooks.Wrapper := ⟨none,true,true,true,true,
+    some (⟨[],id,id,[.append (data l) (data (Vec.deref bytes))]⟩,false)⟩
+  refine ⟨tag,l,false,out,label,eq,typed,?_,rfl⟩
+  simp only [hooks.Transcript.append_message,fresh,hooks.encode_message,Hooks.writer,
+    put,core.result.Result.Insts.CoreOpsTry.branch,bind_tc_ok]
+  rfl
+
+theorem vector {answer : Vec U64}
+    (label : c.arg 1 = octets (data l)) (size : c.arg 2 = .word n.val)
+    (out : c.out = words (values answer))
+    (run : hooks.Transcript.get_vec_challenge (audit w) (trace (handle w before)) l n =
+      ok (answer,trace (handle w after) ts)) :
+    Hooks.Vector id c ts := by
+  obtain ⟨⟨v,u⟩,_,xs,valid,valuesEq,eq,log⟩ :=
+    (vector_agreement w before l n (prime_mode run)).left run
+  change answer = v at eq
+  subst answer
+  have events : ts = VectorOp l n xs := log_eq log (by exact Option.some_ne_none _)
+  obtain ⟨a,observed,good⟩ := Coefficients.prime_vector Monomial.cold id id l valid
+  unfold Hooks.inspect at observed
+  obtain ⟨⟨r,t⟩,actual,record⟩ := advance observed
+  obtain ⟨rEq,calls⟩ := Prod.mk.inj (Result.ok.inj record)
+  change r = a at rEq
+  subst r
+  change values v = _ at valuesEq
+  exact ⟨l,n,xs,a,t,label,size,actual,by rw [good,← valuesEq]; exact out,events.trans calls.symm⟩
+
+theorem scalar {answer : wide.Six}
+    (label : c.arg 1 = octets (data l)) (out : c.out = RustRounds.scalar (wide.sextic answer))
+    (run : hooks.Transcript.get_challenge (audit w) (trace (handle w before)) l =
+      ok (answer,trace (handle w after) ts)) :
+    Hooks.Draw id c ts := by
+  obtain ⟨⟨v,u⟩,_,xs,valid,form,eq,log⟩ :=
+    (scalar_agreement w before l (scalar_mode run)).left run
+  have result : answer = Coefficients.form xs := eq.trans form
+  have events : ts = ScalarOp l xs := log_eq log (by exact Option.some_ne_none _)
+  have observed := Coefficients.scalar Monomial.cold id id l valid
+  unfold Hooks.inspect at observed
+  obtain ⟨⟨r,t⟩,actual,record⟩ := advance observed
+  obtain ⟨rEq,calls⟩ := Prod.mk.inj (Result.ok.inj record)
+  have same : r = answer := rEq.trans result.symm
+  rw [same] at actual
+  exact ⟨Monomial.cold,l,xs,answer,t,label,actual,out,events.trans calls.symm⟩
+theorem opened (label : c.arg 1 = octets (data l))
+    (context : c.arg 2 = octets (data r)) :
+    Hooks.Child id c (ParentOp l r ++ ChildOp) := by
+  have observed := Coefficients.start_child Monomial.cold id id l r
+  unfold Hooks.inspect at observed
+  obtain ⟨⟨o,t⟩,actual,record⟩ := advance observed
+  cases o with
+  | Err => cases (Prod.mk.inj (Result.ok.inj record)).2
+  | Ok u =>
+    obtain ⟨parent,child⟩ := Prod.mk.inj (Result.ok.inj record)
+    have post := (Prod.mk.inj (Prod.mk.inj (Option.some.inj child)).2).1
+    exact ⟨Monomial.cold,l,r,id,t,u,label,context,actual,
+      (congrArg₂ List.append parent post).symm⟩
+
+theorem closed (id : Block) (l : Slice U8) : Hooks.Close id [.snapshot true,.finish] := by
+  let out : Hooks.Wrapper :=
+    ⟨none,true,true,true,true,some (⟨[],id,id,[.snapshot true,.finish]⟩,false)⟩
+  refine ⟨id,id,id,binding id id l,out,fresh id id true,?_,rfl⟩
+  simp only [hooks.Transcript.finish_classical_child,Hooks.standard,fresh,Hooks.recorder,binding,
+    Hooks.different,bind_tc_ok,ne_eq,not_true_eq_false,decide_false,ite_false,
+    Bool.false_eq_true]
+  rfl
+/-- Recover the call record used by the proof directly from a returned
+Rust invocation. No per-call snapshot, sample vector or operation list
+is supplied as a witness in addition to the real result. -/
+theorem Invocation.emitted (h : Invocation w id c before after name ts) :
+    Frames.emitted w id name c ts := by
+  cases h with
+  | create profile run =>
+    rw [constructor_eq] at run
+    obtain ⟨t,_,eq⟩ := advance run
+    have calls := log_eq (Result.ok.inj eq).symm (Option.some_ne_none _)
+    rw [calls]
+    exact startup profile
+  | observe flag run out _ =>
+    rw [retained] at run
+    cases run
+    exact ⟨true,rfl,out,rfl⟩
+  | write tag l label eq typed run =>
+    obtain ⟨t,_,bytes,put,same⟩ := (message_agreement w before tag l (c.arg 2)).left run
+    rw [log_eq same (Option.some_ne_none _)]
+    exact sent label eq typed put
+  | bytes l buf result label len out run =>
+    rw [bytes_eq] at run
+    obtain ⟨⟨t,bs⟩,_,eq⟩ := advance run
+    obtain ⟨same,rfl⟩ := Prod.mk.inj (Result.ok.inj eq)
+    rw [log_eq same.symm (Option.some_ne_none _)]
+    have seen := Hooks.body (xs := Vec.new U64) id id false l buf bs
+    unfold Hooks.inspect at seen
+    obtain ⟨⟨z,reply⟩,got,log⟩ := advance seen
+    obtain ⟨calls,ret⟩ := Prod.mk.inj (Result.ok.inj log)
+    exact ⟨l,buf,bs,reply,false,z,label,len,got,by rw [ret];exact out,calls.symm⟩
+  | vector l n answer label size out run =>
+    exact Instrument.vector label size out run
+  | scalar l answer label out run =>
+    exact Instrument.scalar label out run
+  | fork l ctx p label context _ _ run =>
+    obtain ⟨_,_,u,t,_,both⟩ := (fork_agreement w before l ctx).left run
+    obtain ⟨child,parent⟩ := Prod.mk.inj both
+    rw [log_eq parent (Option.some_ne_none _),
+      log_eq (Aeneas.Std.core.result.Result.Ok.inj child) (Option.some_ne_none _)]
+    exact opened label context
+  | finish l p released held _ run =>
+    have same := closing_id held run
+    obtain ⟨_,_,u,t,_,both⟩ := (finish_agreement w before p l held same).left run
+    have parent := (Prod.mk.inj (Prod.mk.inj both).2).1
+    rw [log_eq parent (Option.some_ne_none _)]
+    exact closed id l
+end Instrument
+
+#print axioms Instrument.startup
+#print axioms Instrument.sent
+#print axioms Instrument.vector
+#print axioms Instrument.scalar
+#print axioms Instrument.opened
+#print axioms Instrument.closed
+#print axioms Instrument.Invocation.emitted
+end
+end RustMachine

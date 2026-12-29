@@ -1,0 +1,173 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Instrument
+open Transcript (engine waiting stamp Wrapper)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustLoans (transcript)
+open HayateRustOpening (challenge)
+open Hooks (table values fresh binding)
+open Coefficients (recover converted)
+open Aeneas.Std.core.result.Result (Ok)
+open HayateRustSource.Messages (Tag format)
+
+variable {before after : Live} {ts us : List Token} {name : String}
+    {l r buf : Slice U8} {n : Usize} {vs : List U128} {u t : CT}
+def VectorOp (a : Slice U8) (n : Usize) (xs : List U128) : List Token :=
+  [message (typed true),message (marker false),.field (data a) n.val (xs.map UScalar.val)]
+
+def ScalarOp (a : Slice U8) (xs : List U128) : List Token :=
+  message (typed false) :: extension ++ [.field (data a) 6 (xs.map UScalar.val)]
+
+theorem vector_agreement (w : World) (u : Live) (a : Slice U8) (n : Usize)
+    (role : u.parked.isSome = false) :
+    Agreement (fun left right => ∃ xs, Coefficients.Valid n xs ∧
+        Hooks.values right.1 = xs.map UScalar.val ∧ left.1 = right.1 ∧
+        left.2 = trace right.2 (VectorOp a n xs))
+      (hooks.Transcript.get_vec_challenge (audit w) (trace (handle w u)) a n)
+      (hooks.Transcript.get_vec_challenge (engine w) (handle w u) a n) := by
+  simp only [hooks.Transcript.get_vec_challenge,trace,handle,Transcript.wrapped,
+    Option.map_some,role,lift,bind_tc_ok,massert,ite_true,hooks.classical_prime,
+    hooks.challenge_prime,audit,engine,bind_assoc]
+  apply together
+  intro t _
+  apply together
+  intro v _
+  apply together
+  rintro ⟨xs,y,r,z⟩ read
+  have valid := Coefficients.valid read
+  obtain ⟨out,actual,eq⟩ := converted valid
+  simp only [actual,bind_tc_ok]
+  exact .done ⟨xs,valid,eq,rfl,rfl⟩
+
+theorem scalar_agreement (w : World) (u : Live) (a : Slice U8)
+    (role : u.parked.isSome = true) :
+    Agreement (fun left right => ∃ xs, Coefficients.Valid 6#usize xs ∧
+        right.1 = Coefficients.form xs ∧ left.1 = right.1 ∧
+        left.2 = trace right.2 (ScalarOp a xs))
+      (hooks.Transcript.get_challenge (audit w) (trace (handle w u)) a)
+      (hooks.Transcript.get_challenge (engine w) (handle w u) a) := by
+  simp only [hooks.Transcript.get_challenge,trace,handle,Transcript.wrapped,
+    Option.map_some,role,lift,bind_tc_ok,massert,ite_true,hooks.classical_extension,
+    hooks.challenge_extension,Hooks.mul 1#usize 6#usize rfl,audit,engine,bind_assoc,
+    show 6#usize ≠ 0#usize from by decide,ite_false,hooks.core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry.branch,recover 1#usize 6#usize rfl]
+  iterate 3
+    apply together
+    intro t _
+  apply together
+  rintro ⟨xs,y,r,z⟩ read
+  have valid := Coefficients.valid read
+  simp only [Coefficients.scalar_run valid.1,bind_tc_ok]
+  apply Agreement.done
+  refine ⟨xs,valid,rfl,rfl,?_⟩
+  rw [ScalarOp,Hooks.extMessages]
+  rfl
+def ChildOp : List Token := extension ++ [.field HayateFlow.identity 0 []]
+def ParentOp (l r : Slice U8) : List Token :=
+  [.fork (data l) (data r),.snapshot true]
+
+theorem fork_agreement (w : World) (u : Live) (l r : Slice U8) :
+    Agreement (fun left right => ∃ child held, right = (Ok child,held) ∧
+        left = (Ok (trace child ChildOp),trace held (ParentOp l r)))
+      (hooks.Transcript.fork_classical_extension (audit w) (trace (handle w u)) l r)
+      (hooks.Transcript.fork_classical_extension (engine w) (handle w u) l r) := by
+  simp only [hooks.Transcript.fork_classical_extension,trace,handle,Transcript.wrapped,
+    Option.map_some,lift,bind_tc_ok,Hooks.copy_label,hooks.Transcript.new,
+    hooks.challenge_extension,Hooks.mul 0#usize 0#usize rfl,audit,engine,bind_assoc,
+    show 6#usize ≠ 0#usize from by decide,ite_false,hooks.core.option.Option.ok_or,
+    core.result.Result.Insts.CoreOpsTry.branch,recover 0#usize 0#usize rfl]
+  apply together
+  rintro ⟨ch,p⟩ _
+  apply together
+  intro d _
+  apply together
+  intro label copy
+  cases copy
+  iterate 2
+    apply together
+    intro t _
+  apply together
+  rintro ⟨xs,y,q,z⟩ read
+  have valid := Coefficients.valid read
+  have len : xs.length = 0 := valid.1
+  have empty := List.eq_nil_of_length_eq_zero len
+  subst xs
+  simp only [Coefficients.empty,bind_tc_ok]
+  apply Agreement.done
+  refine ⟨_,_,rfl,?_⟩
+  rw [ChildOp,Hooks.extMessages]
+  rfl
+
+theorem finish_agreement (w : World) (u : Live) (p : CT) (l : Slice U8)
+    (parked : u.parked = some (p,l)) (same : u.here.profile = p.profile) :
+    Agreement (fun left right => ∃ resumed released, right = (Ok (),resumed,released) ∧
+        left = (Ok (),trace resumed [.snapshot true,.finish],trace released))
+      (hooks.Transcript.finish_classical_child (audit w) (trace (Transcript.parent p))
+        (trace (handle w u)))
+      (hooks.Transcript.finish_classical_child (engine w) (Transcript.parent p) (handle w u)) := by
+  have prof : ∀ x, (engine w).profile_id x = ok x.profile := fun _ => rfl
+  simp only [hooks.Transcript.finish_classical_child,trace,handle,Transcript.wrapped,
+    Transcript.parent,binding,parked,Option.map_some,bind_tc_ok,audit,prof,same,
+    Transcript.checkpoint,Hooks.different,ne_eq,not_true_eq_false,decide_false,
+    ite_false,Bool.false_eq_true,bind_assoc]
+  apply together
+  rintro ⟨v,c⟩ _
+  exact .done ⟨_,_,rfl,rfl⟩
+end Instrument
+
+#print axioms Instrument.vector_agreement
+#print axioms Instrument.scalar_agreement
+#print axioms Instrument.fork_agreement
+#print axioms Instrument.finish_agreement
+end
+end RustMachine

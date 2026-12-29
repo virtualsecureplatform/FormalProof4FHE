@@ -1,0 +1,147 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Running
+open HayateFlow (identity)
+open HayateAncestry (seedInput finishInput)
+open RustCommands (ticks)
+
+variable {live dest : Live} {loc : S} {queries : List Input} {cmd : Op S}
+
+def normal {T : Type} : Result T → Option T
+  | ok t => some t
+  | _ => none
+
+theorem mapped {T U : Type} {f : T → U} {r : Result T} {y : U}
+    (h : (normal r).map f = some y) : ∃ x, r = ok x ∧ f x = y := by
+  cases r <;> simp_all [normal]
+/-- Evaluate one command using the extracted Rust transcript methods.
+Failures, divergence in the extracted result and invalid parent accesses
+give no normal successor. The result contains the actual reader inputs. -/
+def evaluate (w : World) (live : Live) : Op S → Option (List Input × Live × S)
+  | .reject => none
+  | .localStep t => some ([],live,t)
+  | .hash a _ f => some ([a],live,f (InputIndexedOracle.bytes w a 0 64))
+  | .snapshot f =>
+      (normal (stream.ClassicalTranscript.checkpoint (ideal w) live.here)).map fun out =>
+        ([(stream.step live.here 8 (utf8 "parent checkpoint") []).state],live,
+          f (data (Array.to_slice out)))
+  | .parent f => match live.parked with
+    | none => none
+    | some (t,_) =>
+        (normal (stream.ClassicalTranscript.checkpoint (ideal w) t)).map fun out =>
+          ([(stream.step t 8 (utf8 "parent checkpoint") []).state],live,
+            f (data (Array.to_slice out)))
+  | .append a x next =>
+      (normal (stream.ClassicalTranscript.append_bytes (ideal w) live.here a x)).map fun t =>
+        ([],live.change t 0,next)
+  | .bytes a buf _ f =>
+      (normal (stream.ClassicalTranscript.challenge_bytes (ideal w) live.here a buf)).map fun (t,out) =>
+        ([(stream.request live.here (data a) buf.val.length).state],live.change t 1,f (data out))
+  | .field a n _ _ f =>
+      (normal (stream.build w live.here a n)).map fun (xs,t,r,z) =>
+        ([r.1.1,z.2.1],live.change t (if data a = identity then 0 else 1),f (xs.map UScalar.val))
+  | .fork a ctx next =>
+      if live.parked = none ∧ live.children < 4 then
+        (normal (stream.ClassicalTranscript.fork_child (ideal w) live.here a ctx)).map fun (t,u) =>
+          ([seedInput (state live.here) (data a) (data ctx)],live.split u t a,next)
+      else none
+  | .finish next => match live.parked with
+    | none => none
+    | some (t,a) =>
+        (normal (stream.ClassicalTranscript.finish_linked_child (ideal w) t a live.here)).map
+          fun (u,_) => ([finishInput (state live.here)],live.join u,next)
+theorem evaluated (h : evaluate w live cmd = some (queries,dest,loc)) :
+    Move w live cmd queries dest loc := by
+  cases cmd <;> rw [evaluate] at h
+  · cases h
+  · cases h
+    exact .localStep _
+  · cases h
+    exact .hash _ _ _
+  · obtain ⟨out,eq,hit⟩ := mapped h; cases hit
+    exact .snapshot _ out eq
+  · split at h
+    · cases h
+    · rename_i p a linked
+      obtain ⟨out,eq,hit⟩ := mapped h; cases hit
+      exact .parent _ p a out linked eq
+  · obtain ⟨u,eq,hit⟩ := mapped h; cases hit
+    exact .append _ _ _ u eq
+  · obtain ⟨⟨u,out⟩,eq,hit⟩ := mapped h; cases hit
+    exact .bytes _ _ _ _ u out eq
+  · obtain ⟨⟨xs,t,r,z⟩,eq,hit⟩ := mapped h; cases hit
+    exact .field _ _ _ _ _ xs t r z eq
+  · split at h
+    · rename_i adm
+      obtain ⟨⟨v,u⟩,eq,hit⟩ := mapped h; cases hit
+      exact .fork _ _ _ u v adm.1 adm.2 eq
+    · cases h
+  · split at h
+    · cases h
+    · rename_i p a linked
+      obtain ⟨⟨u,v⟩,eq,hit⟩ := mapped h; cases hit
+      exact .finish _ p a u v linked eq
+theorem complete (h : Move w live cmd queries dest loc) :
+    evaluate w live cmd = some (queries,dest,loc) := by
+  cases h <;> simp_all only [evaluate, normal, true_and, ite_true] <;> rfl
+
+theorem exactly :
+    evaluate w live cmd = some (queries,dest,loc) ↔ Move w live cmd queries dest loc :=
+  ⟨evaluated,complete⟩
+end Running
+
+#print axioms Running.mapped
+#print axioms Running.evaluated
+#print axioms Running.complete
+#print axioms Running.exactly
+end
+end RustMachine
