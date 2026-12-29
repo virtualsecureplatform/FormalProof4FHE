@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[A full polynomial guarantee with one fixed coordinate](GSWOneCircular.md#a-full-polynomial-guarantee-with-one-fixed-coordinate)
+proves the unshifted comparison for all polynomial-size tests
+when the auxiliary key has one fixed leading bit.
+
 [Ordinary LWE with noisy linear observations of the same key](GSWOneCircular.md#ordinary-lwe-with-noisy-linear-observations-of-the-same-key)
 proves the alternating case for compiled tests and
 isolates one coefficient change per auxiliary matrix.

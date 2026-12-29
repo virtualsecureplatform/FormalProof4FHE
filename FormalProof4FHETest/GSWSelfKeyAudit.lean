@@ -2998,6 +2998,10 @@ import FormalProof4FHE.LWE.GSWOneCircularPhaseLinkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularAlternatingHintComparison
 import FormalProof4FHE.LWE.GSWOneCircularAlternatingHintMatrices
 import FormalProof4FHE.LWE.GSWOneCircularAlternatingHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintComparison
+import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintDistribution
+import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintSecurity
+import FormalProof4FHE.LWE.GSWOneCircularAnchoredHintVectors
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstConcentration
@@ -20989,6 +20993,56 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.original_matrices
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.shifted
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AlternatingHint.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.prefix_average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.random
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.mixed_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.independent_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.difference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.first
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.second
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.observe_both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.const_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.built
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.fed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.fixed_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.leading
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.tape_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.average_observation
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.low
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.common
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.change_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.shorter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.match_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.room
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.gate_count
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.identify
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.cover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.unshifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.shifted_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.shifted_suffices
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.head
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.tail
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.raw_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.tail_shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.translate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.reconstruct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.translated_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.push
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.conceal_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AnchoredHint.change
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

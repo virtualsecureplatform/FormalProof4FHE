@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A full polynomial guarantee with one fixed coordinate](#a-full-polynomial-guarantee-with-one-fixed-coordinate)
+proves the alternating comparison for arbitrary polynomial
+tests of both inputs using a leading one in the shorter secret.
+
 [Ordinary LWE with noisy linear observations of the same key](#ordinary-lwe-with-noisy-linear-observations-of-the-same-key)
 compares the ordinary samples with uniform ones
 while holding fixed auxiliary linear responses.
@@ -21045,6 +21049,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A full polynomial guarantee with one fixed coordinate
+
+[AnchoredHint.labeled](../FormalProof4FHE/LWE/GSWOneCircularAnchoredHintSecurity.lean)
+chooses x = (1,s) with s uniform of dimension d at
+j = atRoot k. Use the preceding ordinary samples and
+linear observation vectors with the H Eᵢₕ term omitted.
+For every polynomial-size observer, the absolute gap
+between the ordinary and uniform branches is negligible
+in mean over s. A label with polynomially many values
+may select the test after seeing s.
+
+Take d between 2(j+1)² and the native dimension at j,
+with the corresponding `Hard` hypothesis. A cap in
+`free` only affects small parameters. Neither this
+leading bit nor the shorter dimension changes operational
+GSW key generation.
+
+[The alternating calculation](../FormalProof4FHE/LWE/GSWOneCircularAnchoredHintVectors.lean)
+writes the noiseless vector in law as (sᵀB,−B) for a
+uniform shorter mask B. Its first coordinate is fixed
+by orthogonality. Translating the first column shows the
+other coordinates are jointly uniform for each fixed s.
+[The joint simulation](../FormalProof4FHE/LWE/GSWOneCircularAnchoredHintDistribution.lean)
+then uses two ordinary batches under the same shorter
+key, adds independent errors to the negative masks,
+and appends an independent leading mask row to the
+first batch. [The comparison](../FormalProof4FHE/LWE/GSWOneCircularAnchoredHintComparison.lean)
+charges both postprocessing circuits and keeps the
+auxiliary observation while changing the first batch.
+
+Under the same assumption, `shifted_iff` identifies the
+comparison with H Eᵢₕ restored, for the compiled tests,
+with full `Circular`. The unshifted theorem does not
+establish this last comparison.
 
 ### Ordinary LWE with noisy linear observations of the same key
 
