@@ -206,10 +206,40 @@ variable {enc : Encoding α} {ctx : Context α}
     receiver and a frame's output to Rust data. It receives no budget,
     execution trace, world or block index. -/
 structure Interpretation (α G : Type) where
-  inputs : Nat → C α → Heap → List Datum → Prop
+  arguments : Nat → C α → Heap → List Datum → Prop
   state : G → Session → Prop
-  output : Nat → C α → Heap → V α → Prop
-  path : ∀ ⦃c mem v⦄, output multiPath.id c mem v → mem (.localSlot 0) = .bits v.tag
+  result : Nat → C α → Heap → V α → Prop
+  path : ∀ ⦃c mem v⦄, result multiPath.id c mem v → mem (.localSlot 0) = .bits v.tag
+
+/-- The ordinary typed inputs of the Rust function that creates the closure. -/
+structure TableInput (model : Interpretation α G) (a : C α) (mem : Heap)
+    (values : List Datum) : Prop where
+  arity : values.length = (HayateRustSource.sourceBody tablePaths.id).arity
+  words : Words tablePaths.id a values
+  data : model.arguments tablePaths.id a mem values
+  length : HayateRustUllbcTableInput.Input mem values (parallelSize a)
+
+/-- Fn::call has an explicit closure and a singleton tuple. The two
+    typed arguments and their Rust counterparts use the same parent
+    inputs, the same slice metadata and the same in-range group. -/
+def WorkerInput (model : Interpretation α G) (c : C α) (host : Heap)
+    (values : List Datum) : Prop :=
+  ∃ a mem xs n, TableInput model a mem xs ∧
+    HayateRustUllbcTableEnvironment.Bound mem xs host ∧
+    n < parallelSize a ∧ values = HayateRustUllbcTableEnvironment.args n ∧
+    c.arg 0 = .fields [a.arg 0,a.arg 1,a.arg 2,a.arg 3] ∧
+    c.arg 1 = HayateRustSchedules.number n ∧ c.out = .fields [] ∧
+    ∀ k, 2 ≤ k → c.arg k = .fields []
+
+def Interpretation.inputs (model : Interpretation α G) (j : Nat) (c : C α)
+    (mem : Heap) (values : List Datum) : Prop :=
+  if j = tableCallback.id then WorkerInput model c mem values else model.arguments j c mem values
+
+def Interpretation.output (model : Interpretation α G) (j : Nat) (c : C α)
+    (post : Heap) (v : V α) : Prop :=
+  if j = tableCallback.id then
+    post (.localSlot 0) = HayateRustUllbcParallel.accepted.value ∧ v = .fields []
+  else model.result j c post v
 
 structure Inputs (model : Interpretation α G) (j : Nat) (c : C α)
     (mem : Heap) (values : List Datum) : Prop where

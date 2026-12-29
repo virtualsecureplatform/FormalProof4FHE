@@ -228,7 +228,9 @@ def Range (i : Nat) (a : C α) (pc : Option Nat) (heap : Heap) :=
     block six has no bearing on the state supplied to the batch. -/
 def Carried (meaning : Interpretation α G) (i : Nat) (a : C α) (pc : Option Nat)
     (heap : Heap) (state : G) (left : Session) :=
-  Range i a pc heap ∧ (i = tablePaths.id → ∀ n, pc = some n → n ≤ 4 → meaning.state state left)
+  Range i a pc heap ∧ (i = tablePaths.id → ∀ n, pc = some n → n ≤ 4 →
+    meaning.state state left ∧ ∃ mem xs, TableInput meaning a mem xs ∧
+      HayateRustUllbcTableRoots.Same (HayateRustUllbcMirror.enter tablePaths.id mem xs) heap)
 
 def sized (meaning : Interpretation α G) (i : Nat) (a : C α) (R : SourceRun.Rel α G) :
     SourceRun.Rel α G :=
@@ -242,10 +244,14 @@ def counted (meaning : Interpretation α G) (i : Nat) (a : C α) (mark : Mark α
 theorem origin (entering : (convention enc meaning).entering i a left heap state) :
     Carried meaning i a (some 0) heap state left := by
   obtain ⟨mem,values,_,arity,_,rfl,typed,receiver⟩ := entering
-  refine ⟨?_,fun _ _ _ _ => receiver⟩
-  intro eq
-  subst i
-  exact HayateRustUllbcTableInput.loaded arity (typed.table rfl)
+  constructor
+  · intro eq
+    subst i
+    exact HayateRustUllbcTableInput.loaded arity (typed.table rfl)
+  · intro eq _ _ _
+    subst i
+    exact ⟨receiver,mem,values,⟨arity,typed.words,typed.data,typed.table rfl⟩,
+      HayateRustUllbcTableRoots.Same.refl _⟩
 
 theorem public_size (surface : Surface) (a : C α) (heap : Heap) :
     Carried meaning surface.id a (some 0) heap state left := by
@@ -266,7 +272,10 @@ theorem next_size
     subst i
     have same : x₀.step.state = x₀.state := HayateRustUllbcTableState.preserves hit point.valid.ran.run
     rw [same]
-    exact rep rfl _ rfl (HayateRustUllbcTableState.early hit point.valid.ran.run pc small)
+    have earlier := HayateRustUllbcTableState.early hit point.valid.ran.run pc small
+    obtain ⟨receiver,mem,xs,typed,locals⟩ := rep rfl _ rfl earlier
+    exact ⟨receiver,mem,xs,typed,locals.trans
+      (HayateRustUllbcTableRoots.preserved hit (size rfl) point.valid.ran.run pc small)⟩
 
 theorem plain_spot
     (pos : Spot handler dis i (tracking api i (counted meaning i a mark)) x₀ k heap ph op post
@@ -343,6 +352,41 @@ theorem exact_size
     (table : i = tablePaths.id) : plan.items.length = parallelSize a := by
   rw [exact_range spot ran bound table]
   exact Nat.sub_zero _
+/-- Derive the per-index input and output laws from the caller
+    representation and the actual operands of the released method. -/
+theorem worker_data (top : i < count)
+    (spot : Monitor system w id fuel depth i mark x₀ k heap ph
+      (.invoke ref d how (some job)) post s left acc)
+    (ran : Parallel system w id fuel depth i x₀ k heap ph ref d how job
+      oper after req inv j plan)
+    (bound : Carried meaning i a (some x₀.raw.number) x₀.before x₀.state left)
+    (table : i = tablePaths.id) :
+    meaning.state x₀.state left ∧ ReadJobs enc meaning j a after plan := by
+  subst i
+  have hit := source_mem spot.valid.ran.source
+  have small : x₀.raw.number ≤ 4 := by
+    rw [HayateRustUllbcTableSize.at_batch hit ran.site]
+    decide +kernel
+  obtain ⟨start,base,xs,parent,locals⟩ := bound.2 rfl _ rfl small
+  have label := (worker_target top hit ran.site).2.2 rfl
+  have fn := (worker_input (c := a) (plan := plan) (k := k) rfl label ran.target).1
+  subst j
+  obtain ⟨slot,closure⟩ := HayateRustUllbcTableEnvironment.event
+    parent.arity parent.length locals hit spot.prior ran
+  have range := exact_range spot ran bound.1 rfl
+  have size := exact_size spot ran bound.1 rfl
+  refine ⟨start,?_⟩
+  intro n lt
+  have args := ticket_arguments enc a after plan n
+  refine ⟨?_,fun _ result => ?_⟩
+  · rw [Interpretation.inputs,ite_eq_left rfl]
+    refine ⟨a,base,xs,n,parent,closure,lt.trans_le size.le,
+      HayateRustUllbcTableEnvironment.arguments slot range n,args.1,args.2.1,args.2.2.1,?_⟩
+    intro k le
+    simp only [HayateRustUllbcTableArguments.child,ticket,HayateRustMarshal.store,
+      workerCall,blank,ite_eq_right (show k ≠ 0 by omega),ite_eq_right (show k ≠ 1 by omega)]
+  · rw [Interpretation.output,ite_eq_left rfl]
+    exact ⟨result,rfl⟩
 end StackRun
 end Native
 
@@ -359,5 +403,7 @@ end Native
 #print axioms Native.StackRun.begin_bank
 #print axioms Native.StackRun.advance_bank
 #print axioms Native.StackRun.next_bank
+
+#print axioms Native.StackRun.worker_data
 end
 end RustMachine

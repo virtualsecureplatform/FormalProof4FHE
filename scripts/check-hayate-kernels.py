@@ -3375,6 +3375,7 @@ def sampler_proof(out):
 
 
 THEOREMS = [
+    "RustMachine.Native.StackRun.worker_data",
     "RustMachine.Native.StackRun.parallel_marshal",
     "RustMachine.Native.StackRun.ticket_arguments", "RustMachine.Native.StackRun.schedule_only",
     "RustMachine.Native.StackRun.absent_order",
