@@ -444,7 +444,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupFields",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupFirst",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupSelect",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupMembers"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupMembers",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupLeafArgs",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupHashed",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcGroupUnwrap"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
