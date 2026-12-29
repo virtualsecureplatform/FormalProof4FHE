@@ -231,7 +231,8 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustPrivacy",
             "HayateRustForks",
             "HayateRustForkWalk",
-            "HayateRustHashReceivers")]
+            "HayateRustHashReceivers",
+            "HayateRustReservedLabels")]
 
 
 def run(command, log, cwd=ROOT):
@@ -1705,16 +1706,19 @@ impl Sequence {
                                 "if trans.uses_atomic_zerocheck() {", "{") + "    }\n}\n"
         samples = choose(samples).replace(
             '.checked_mul(variables)\n            .expect("trusted equality geometry")', '*variables')
-        first = choose(first)
-        # The sole call passes false. Specialize to the corresponding byte label.
-        if ('first_challenges(trans, k, false)' not in item(zero, 'fn reduce<')
-                or not re.search(r'else \{\s*\(\s*b"packed zero mixing matrix",\s*'
-                                 r'b"packed zero first challenge",\s*b"packed zero atomic first coins v4",\s*'
-                                 r'\)\s*\};', first)):
+        # The selected reduction passes false. Specialize the literal
+        # non-batch label, preserving the atomic matrix and row counts.
+        if 'first_challenges(trans, k, false)' not in item(zero, 'fn reduce<'):
             raise RuntimeError("review atomic first challenge")
-        first = first[:first.index("    let (mix_label")] + (
+        first = replace_once(first, """        let values = if batch {
+            trans.get_vec_challenge(b"packed batch zero atomic first coins v4", count)
+        } else {
+            trans.get_vec_challenge(b"packed zero atomic first coins v4", count)
+        };""", "        let values = trans.get_vec_challenge(atomic_label, count);")
+        first = choose(replace_once(first, "    } else if batch {", "    } else {"))
+        first = replace_once(first, "    {\n        let matrix_len", (
             '    let atomic_label: &[u8] = b"packed zero atomic first coins v4";\n'
-        ) + first[first.index("    {\n        let matrix_len"):]
+            '    {\n        let matrix_len'))
         first = first.replace('.checked_mul(width).expect("trusted mixing geometry")', ' * width')
         first = first.replace('.checked_add(width)\n            .expect("trusted first-round geometry")', '+width')
         reduce = specialize(item(zero, "fn reduce<")).replace(

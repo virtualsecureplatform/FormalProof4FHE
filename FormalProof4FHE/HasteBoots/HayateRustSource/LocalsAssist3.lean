@@ -256,23 +256,62 @@ namespace helper54
 def definitions : Nat → Term
   | 2 => .arg 1
   | 3 => .arg 2
-  | 8 => .reg 3
-  | 61 => .binary .mul (.reg 62) (.reg 63)
-  | 62 => .reg 2
-  | 63 => .reg 2
-  | 67 => .reg 2
+  | 19 => .reg 3
+  | 21 => .unary .slice (.reg 22)
+  | 22 => .unary .shared (.unary .deref (.reg 23))
+  | 23 => .reg 81
+  | 26 => .unary .slice (.reg 27)
+  | 27 => .unary .shared (.unary .deref (.reg 28))
+  | 28 => .reg 83
+  | 43 => .reg 3
+  | 46 => .unary .slice (.reg 47)
+  | 47 => .unary .shared (.unary .deref (.reg 48))
+  | 48 => .reg 73
+  | 49 => .binary .mul (.reg 50) (.reg 51)
+  | 50 => .reg 2
+  | 51 => .reg 2
+  | 54 => .unary .slice (.reg 55)
+  | 55 => .unary .shared (.unary .deref (.reg 56))
+  | 56 => .reg 77
+  | 57 => .reg 2
+  | 60 => .unary .slice (.reg 61)
+  | 61 => .unary .shared (.unary .deref (.reg 62))
+  | 62 => .reg 75
+  | 63 => .binary .mul (.reg 64) (.reg 65)
+  | 64 => .reg 2
+  | 65 => .reg 2
+  | 68 => .unary .slice (.reg 69)
+  | 69 => .unary .shared (.unary .deref (.reg 70))
+  | 70 => .reg 79
+  | 71 => .reg 2
+  | 72 => .bytes [112,97,99,107,101,100,32,98,97,116,99,104,32,122,101,114,111,32,109,105,120,105,110,103,32,109,97,116,114,105,120]
+  | 73 => .unary .shared (.reg 72)
+  | 74 => .bytes [112,97,99,107,101,100,32,122,101,114,111,32,109,105,120,105,110,103,32,109,97,116,114,105,120]
+  | 75 => .unary .shared (.reg 74)
+  | 76 => .bytes [112,97,99,107,101,100,32,98,97,116,99,104,32,122,101,114,111,32,102,105,114,115,116,32,99,104,97,108,108,101,110,103,101]
+  | 77 => .unary .shared (.reg 76)
+  | 78 => .bytes [112,97,99,107,101,100,32,122,101,114,111,32,102,105,114,115,116,32,99,104,97,108,108,101,110,103,101]
+  | 79 => .unary .shared (.reg 78)
+  | 80 => .bytes [112,97,99,107,101,100,32,98,97,116,99,104,32,122,101,114,111,32,97,116,111,109,105,99,32,102,105,114,115,116,32,99,111,105,110,115,32,118,52]
+  | 81 => .unary .shared (.reg 80)
+  | 82 => .bytes [112,97,99,107,101,100,32,122,101,114,111,32,97,116,111,109,105,99,32,102,105,114,115,116,32,99,111,105,110,115,32,118,52]
+  | 83 => .unary .shared (.reg 82)
   | _ => .opaque
 def arguments : Nat → List Term
-  | 14 => [.opaque,.opaque,.reg 61]
-  | 22 => [.opaque,.opaque,.reg 67]
-  | 30 => []
-  | 42 => [.opaque,.opaque,.opaque]
-  | 64 => []
+  | 14 => [.opaque,.reg 46,.reg 49]
+  | 16 => [.opaque,.reg 60,.reg 63]
+  | 24 => [.opaque,.reg 54,.reg 57]
+  | 28 => [.opaque,.reg 68,.reg 71]
+  | 50 => []
+  | 54 => [.opaque,.reg 21,.opaque]
+  | 56 => [.opaque,.reg 26,.opaque]
+  | 84 => []
   | _ => []
 def observations : Nat → Term
-  | 34 => .reg 8
+  | 5 => .reg 43
+  | 23 => .reg 19
   | _ => .opaque
-def equations : Equations := ⟨3,definitions,arguments,observations⟩
+def equations : Equations := ⟨5,definitions,arguments,observations⟩
 
 theorem recovered : HayateRustLocals.checked equations blocks = true :=
   by decide +kernel

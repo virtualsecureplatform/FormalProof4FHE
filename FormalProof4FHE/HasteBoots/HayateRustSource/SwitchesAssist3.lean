@@ -100,7 +100,8 @@ end productLayer
 
 namespace helper54
 def producers : MethodCode := ⟨fun
-  | 0, 3 => some (.boolean)
+  | 4, 1 => some (.boolean)
+  | 22, 2 => some (.boolean)
   | _, _ => none⟩
 
 def branches : Certificate := ⟨(fun

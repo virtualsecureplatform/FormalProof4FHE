@@ -366,39 +366,51 @@ end productLayer
 namespace helper54
 
 /- sumcheck::packed_zero::first_challenges
-  1 visit helper::transcript::impl::get_vec_challenge (L886/bb7)
-  2 visit helper::transcript::impl::get_vec_challenge (L887/bb11)
-  3 visit helper::transcript::impl::get_vec_challenge (L879/bb21)
-  4 visit mir::return (L890/bb15, L890/bb32)
+  1 visit helper::transcript::impl::get_vec_challenge (L877/bb7)
+  2 visit helper::transcript::impl::get_vec_challenge (L882/bb8)
+  3 visit helper::transcript::impl::get_vec_challenge (L878/bb12)
+  4 visit helper::transcript::impl::get_vec_challenge (L883/bb14)
+  5 visit helper::transcript::impl::get_vec_challenge (L867/bb27)
+  6 visit helper::transcript::impl::get_vec_challenge (L869/bb28)
+  7 visit mir::return (L886/bb25, L886/bb42)
 -/
 
 def id : Nat := 109
 
 def sites : Nat → Site
   | 1 => ⟨.foreign "helper::transcript::impl::get_vec_challenge", true, false,
-    [[.hole, .hole, .mul (.arg 1) (.arg 1)]]⟩
+    [[.hole, .bytes [112,97,99,107,101,100,32,98,97,116,99,104,32,122,101,114,111,32,109,105,120,105,110,103,32,109,97,116,114,105,120], .mul (.arg 1) (.arg 1)]]⟩
   | 2 => ⟨.foreign "helper::transcript::impl::get_vec_challenge", true, false,
-    [[.hole, .hole, .arg 1]]⟩
+    [[.hole, .bytes [112,97,99,107,101,100,32,122,101,114,111,32,109,105,120,105,110,103,32,109,97,116,114,105,120], .mul (.arg 1) (.arg 1)]]⟩
   | 3 => ⟨.foreign "helper::transcript::impl::get_vec_challenge", true, false,
-    [[.hole, .hole, .hole]]⟩
-  | 4 => ⟨.foreign "mir::return", false, false,
+    [[.hole, .bytes [112,97,99,107,101,100,32,98,97,116,99,104,32,122,101,114,111,32,102,105,114,115,116,32,99,104,97,108,108,101,110,103,101], .arg 1]]⟩
+  | 4 => ⟨.foreign "helper::transcript::impl::get_vec_challenge", true, false,
+    [[.hole, .bytes [112,97,99,107,101,100,32,122,101,114,111,32,102,105,114,115,116,32,99,104,97,108,108,101,110,103,101], .arg 1]]⟩
+  | 5 => ⟨.foreign "helper::transcript::impl::get_vec_challenge", true, false,
+    [[.hole, .bytes [112,97,99,107,101,100,32,98,97,116,99,104,32,122,101,114,111,32,97,116,111,109,105,99,32,102,105,114,115,116,32,99,111,105,110,115,32,118,52], .hole]]⟩
+  | 6 => ⟨.foreign "helper::transcript::impl::get_vec_challenge", true, false,
+    [[.hole, .bytes [112,97,99,107,101,100,32,122,101,114,111,32,97,116,111,109,105,99,32,102,105,114,115,116,32,99,111,105,110,115,32,118,52], .hole]]⟩
+  | 7 => ⟨.foreign "mir::return", false, false,
     [[]]⟩
   | _ => ⟨.foreign "", false, false, []⟩
 
 def plan : Plan :=
-  [⟨[1, 2, 3],[4]⟩]
+  [⟨[1, 2, 3, 4, 5, 6],[7]⟩]
 
 def guards : List Guard :=
-  [⟨34,2,.arg 2,true,[1]⟩,
-   ⟨34,3,.arg 2,false,[1]⟩]
+  [⟨5,8,.arg 2,true,[1]⟩,
+   ⟨5,9,.arg 2,false,[1]⟩,
+   ⟨23,28,.arg 2,true,[1]⟩,
+   ⟨23,29,.arg 2,false,[1]⟩]
 
 def code : Graph :=
-  [⟨1,.unknown 0,34⟩,⟨34,.skip,2⟩,⟨34,.skip,3⟩,⟨2,.skip,4⟩,⟨3,.skip,4⟩,⟨4,.skip,6⟩,⟨6,.skip,7⟩,
-   ⟨6,.skip,8⟩,⟨7,.skip,10⟩,⟨8,.visit 1,12⟩,⟨10,.skip,14⟩,⟨12,.visit 2,16⟩,⟨14,.skip,18⟩,
-   ⟨16,.unknown 0,35⟩,⟨35,.visit 4,0⟩,⟨18,.skip,22⟩,⟨22,.visit 3,24⟩,⟨24,.skip,26⟩,⟨26,.skip,28⟩,
-   ⟨28,.skip,30⟩,⟨30,.skip,32⟩,⟨32,.unknown 0,33⟩,⟨33,.visit 4,0⟩]
+  [⟨1,.unknown 0,3⟩,⟨3,.skip,4⟩,⟨3,.skip,5⟩,⟨4,.skip,7⟩,⟨5,.skip,8⟩,⟨5,.skip,9⟩,⟨7,.skip,11⟩,
+   ⟨8,.visit 1,13⟩,⟨9,.visit 2,15⟩,⟨11,.skip,17⟩,⟨13,.visit 3,19⟩,⟨15,.visit 4,21⟩,⟨17,.skip,23⟩,
+   ⟨19,.unknown 0,26⟩,⟨21,.unknown 0,26⟩,⟨23,.skip,28⟩,⟨23,.skip,29⟩,⟨26,.visit 7,0⟩,
+   ⟨28,.visit 5,31⟩,⟨29,.visit 6,33⟩,⟨31,.skip,34⟩,⟨33,.skip,34⟩,⟨34,.skip,36⟩,⟨36,.skip,38⟩,
+   ⟨38,.skip,40⟩,⟨40,.skip,42⟩,⟨42,.unknown 0,43⟩,⟨43,.visit 7,0⟩]
 
-private def inv : Table := unpack 0x1000000010000000100000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000000000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000010000000100000000000000010000000100000001000000010000000101
+private def inv : Table := unpack 0x10000000100000000000000010000000000000001000000000000000100000000000000010000000100000000000000010000000000000001000000010000000000000001000000000000000000000001000000000000000100000000000000010000000000000001000000000000000100000000000000010000000000000001000000000000000100000001000000010000000000000001000000010000000100000000000000010000000101
 
 private theorem checked : check code plan inv = true := by decide +kernel
 
@@ -407,7 +419,7 @@ theorem sequence {α : Type} {trace : List (Event α)}
   accepted checked ok
 
 def method : Body := ⟨"sumcheck::packed_zero::first_challenges",
-  "d54d4e1c082824422cda6952b79aa7014c6a3f6ac94e5740e59293b72945219a", code, plan, sites, guards, sequence⟩
+  "dafb9a851eb11707d570e682722aca85987d0ad9c482df4903804930f05cee7c", code, plan, sites, guards, sequence⟩
 
 end helper54
 

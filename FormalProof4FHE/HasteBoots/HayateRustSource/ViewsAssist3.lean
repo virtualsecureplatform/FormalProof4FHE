@@ -76,7 +76,8 @@ end productLayer
 namespace helper54
 def tags : HayateRustRegisterView.Views
   | 3 => .truth
-  | 8 => .truth
+  | 19 => .truth
+  | 43 => .truth
   | _ => .separate
 
 theorem compatible_tags :

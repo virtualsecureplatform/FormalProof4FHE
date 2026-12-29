@@ -422,9 +422,9 @@ end helper39
 namespace helper40
 
 /- sumcheck::packed_zero::reduce
-  1 visit helper::transcript::impl::append_message (L898/bb0)
-  2 visit sumcheck::packed_zero::first_challenges (L899/bb2)
-  3 visit mir::return (L903/bb28, L903/bb29)
+  1 visit helper::transcript::impl::append_message (L894/bb0)
+  2 visit sumcheck::packed_zero::first_challenges (L895/bb2)
+  3 visit mir::return (L899/bb28, L899/bb29)
 -/
 
 def id : Nat := 95
