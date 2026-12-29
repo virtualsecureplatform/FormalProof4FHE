@@ -1,0 +1,147 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace Tables
+open HayateRustUllbcHeap (Address Datum Heap literal)
+open HayateRustUllbcCall (Reply)
+open HayateRustUllbcTableServices (Op Eval)
+open WhirMultiProof (Raw)
+open tablescan (Columns copier)
+open ProofMemory (gold gold_inj digest digest_inj)
+
+variable {A : Type} {f : A → Datum} {z : A} {x q : Datum} {mem : Heap}
+    {addr : Address} {len : Nat} {xs : Slice A} {cs : Columns}
+    {hs ms : Slice Usize} {num pos width : Usize} {flat row : Vec Raw}
+    {reply : Reply} {vals : List Datum}
+open HayateRustUllbcGroupLayout (Layout)
+open HayateRustUllbcRelocate (value address push map_eq)
+open HayateRustUllbcMirror (Mirror)
+open HayateRustUllbcGroupRoute (Witness)
+open HayateRustUllbcHashState (Read)
+variable {l : Layout} {base after : Heap} {k : Nat}
+variable {data : Data} {witness : Witness} {ix : Usize} {root : Digest}
+    {members : Vec Usize} {proof : Path}
+open HayateRustUllbcGroupPathBound (in_range)
+open HayateRustUllbcPrivateImage (Words)
+open RustPack (sizes)
+variable {a c : C α} {ids : Slice Usize} {ds : List Digest} {ctx : Digest}
+    {lifted : Bool} {req : HayateRustUllbcCall.Request}
+structure Chosen (w : Witness) (d : Data) (ix : Usize) (root : Digest)
+    (members : Vec Usize) (proof : Path) : Prop where
+  stored : Stored w.base w.layout d
+  selected : Selection d w.index ix root members proof
+  membersEq : w.members = members.val.map word
+  count : w.outputs.length = d.ids.val.length
+
+theorem as_slice {v : Vec A} (seen : addr.load base = some (vec f v)) :
+    (Address.slice addr v.val.length).load base = some (array f (Vec.deref v)) := by
+  rw [Address.load,seen]
+  change (if v.val.length ≤ (v.val.map f).length then
+    some (Datum.array ((v.val.map f).take v.val.length)) else none) = some (.array (v.val.map f))
+  simp only [List.length_map,le_refl,ite_true]
+  rw [List.take_of_length_le (by rw [List.length_map])]
+
+variable (ok : Chosen witness data ix root members proof)
+include ok
+/-- Every slice read by table_hashes is determined by the caller's table
+    or query slice. The member vector comes from the selected group. -/
+theorem Chosen.leaf (seen : witness.HashReceipt (some ⟨after,req,reply⟩))
+    (typed : LeafFields c data.table.context data.table.columns data.table.heights
+      data.table.lifted data.ids data.width (Vec.deref members)) :
+    LeafInput c after req.values := by
+  obtain ⟨after',im,h⟩ := seen
+  cases Option.some.inj h
+  have moved := ok.stored.shift im
+  have groupMembers := as_slice (moved.elements ok.selected).2.1
+  let view := witness.layout.shift
+  refine ⟨_,_,_,_,_,_,_,view.context,view.columns,view.heights,view.queries,
+    view.members witness.index,typed,?_,moved.context,?_,?_,?_,groupMembers⟩
+  · change view.leaves witness.index witness.members.length = _
+    rw [Layout.leaves,ok.membersEq,List.length_map]
+    rw [length moved.columns,length moved.heights,length moved.queries]
+    simp only [view,Layout.shift,ok.stored.lifted,ok.stored.size]
+    rfl
+  · rw [length moved.columns]
+    exact moved.columns
+  · rw [length moved.heights]
+    exact moved.heights
+  rw [length moved.queries]
+  exact moved.queries
+/-- The Merkle child uses the actual locally produced digest vector.
+    Its slice bound follows from the query count in the same execution. -/
+theorem Chosen.path (seen : witness.PathReceipt (some ⟨after,req,reply⟩))
+    (typed : ProofFields c root data.depth data.ids witness.outputs proof) :
+    PathInput c after req.values := by
+  obtain ⟨after',im,leaves,h⟩ := seen
+  cases Option.some.inj h
+  have moved := ok.stored.shift im
+  obtain ⟨commit,_,aux⟩ := moved.elements ok.selected
+  let view := witness.layout.shift
+  let ds : Slice Digest := ⟨witness.outputs,by rw [ok.count]; exact data.ids.property⟩
+  refine ⟨_,_,_,ds,_,view.root witness.index,view.queries,Layout.digests,
+    view.proof witness.index,typed,?_,commit,?_,leaves,aux⟩
+  · change view.merkle witness.index witness.outputs.length = _
+    rw [Layout.merkle,length moved.queries]
+    simp only [view,Layout.shift,ok.stored.bits]
+    rfl
+  rw [length moved.queries]
+  exact moved.queries
+end Tables
+end StackRun
+end Native
+
+#print axioms Native.StackRun.Tables.as_slice
+#print axioms Native.StackRun.Tables.Chosen.leaf
+#print axioms Native.StackRun.Tables.Chosen.path
+end
+end RustMachine
