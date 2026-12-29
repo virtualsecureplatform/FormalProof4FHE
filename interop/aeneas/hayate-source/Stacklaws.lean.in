@@ -238,13 +238,20 @@ theorem LocalRules.ordinary (top : i < count) (exports : Exports api meaning)
     refine ⟨ans,got,fun h => ?_⟩
     obtain ⟨v,q,m,c,vs,call,cmp,last⟩ := go h
     exact ⟨v,q,m,c,vs,call,cmp,last,outside_trailer point tr,next_bank (s := s) point⟩
-/-- One invariant for each private entry and each public submission.
-    The Rust frame images, their initializations, the nesting budget
-    and the correspondence of calls are supplied by the stack. -/
+/-- Neither dispatcher needs an implementation-specific method
+    invariant. Its only dependency on the entry is in dispatch_initial. -/
+theorem dispatch_rules (sel : HayateRustUllbcUnitSites.Selected i) :
+    let h := system.engine.handler w id fuel depth
+    LocalRules system enc api meaning w id fuel depth i a
+      (DispatchStart meaning h system.cleanup i a)
+      (DispatchMark meaning h system.cleanup i a) :=
+  ⟨dispatch_private sel,dispatch_parallel sel,dispatch_external sel,dispatch_edges sel⟩
+/-- Local invariants for the remaining private methods and the public
+    submissions. The two table dispatchers are proved above. -/
 structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) : Prop where
   exports : Exports api meaning
-  methods : ∀ {i a left heap state},
+  methods : ∀ {i a left heap state}, ¬ HayateRustUllbcUnitSites.Selected i →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
       LocalRules system enc api meaning w id fuel depth i a R mark ∧
@@ -262,6 +269,23 @@ structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
       ∃ R mark, LocalRules system enc api meaning w id fuel depth i a R mark ∧
         R (some 0) (memory α (globalImage system.callback) r p)
           system.start (PublicRun.initial i a) .empty []
+/-- Choose the local invariant for an actual call. In the closure,
+    the Rust continuation gives the exact unit result of the group. -/
+theorem Laws.for_call (law : Laws system enc api meaning)
+    (entering : (convention enc meaning).entering i a left heap state)
+    (exec : HayateRustUllbcDriver.run (system.engine.handler w id fuel depth) system.cleanup
+      i fuel (some 0) heap state = some (post,state'))
+    (output : meaning.output i a post val) :
+    ∃ R mark,
+      LocalRules system enc api meaning w id fuel depth i a R mark ∧
+      R (some 0) heap state (PublicRun.initial i a) left [] ∧
+      ∀ {post t v right last q ws},
+        meaning.output i a post v → meaning.state t right → R none post t last q ws →
+          q = right ∧ Ordinary.readResult (Fallible.plain a).source i a last ws = some v := by
+  by_cases sel : HayateRustUllbcUnitSites.Selected i
+  · exact ⟨_,_,dispatch_rules sel,dispatch_initial sel entering exec output,
+      fun out stop done => dispatch_end sel out stop done⟩
+  exact law.methods (i := i) sel entering w id fuel depth
 theorem Laws.descend (law : Laws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -271,7 +295,7 @@ theorem Laws.descend (law : Laws system enc api meaning) :
     intro i a left v right ran
     obtain ⟨heap,state,post,t,entering,exec,good,output,receiver⟩ := ran
     obtain ⟨top,init⟩ := initial entering system api
-    obtain ⟨R,mark,rules,start,endRule⟩ := law.methods entering w id fuel depth
+    obtain ⟨R,mark,rules,start,endRule⟩ := law.for_call entering exec output
     obtain ⟨last,q,ws,tree,final⟩ := ((rules.ordinary top law.exports).lift ih).child top init
       ⟨start,origin entering,origin_bank _ _⟩ exec good
       (fun _ _ _ done => (endRule output receiver done.1).2)
@@ -281,5 +305,8 @@ end Native
 
 #print axioms Native.StackRun.LocalRules.ordinary
 #print axioms Native.StackRun.Laws.descend
+
+#print axioms Native.StackRun.dispatch_rules
+#print axioms Native.StackRun.Laws.for_call
 end
 end RustMachine
