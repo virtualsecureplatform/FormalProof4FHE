@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A single batch with one binary linear hint per pair](#a-single-batch-with-one-binary-linear-hint-per-pair)
+gives a reversible decoder and a one-table
+characterization of the stored-key comparison.
+
 [An independently signed auxiliary error vector](#an-independently-signed-auxiliary-error-vector)
 proves that the compiled comparison tolerates
 any auxiliary sampler within the existing support bound.
@@ -21438,6 +21442,40 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A single batch with one binary linear hint per pair
+
+[SingleHint.full_iff](../FormalProof4FHE/LWE/GSWOneCircularSingleHintSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux for all
+polynomial degrees. Take the same d, w, b, g and independent
+uniform vertex bits s and pair bits t as in PairSyndrome.
+For each pair i < j publish just one mask Aᵢⱼ and one
+response
+
+    ⟨s,Aᵢⱼ⟩ + eᵢⱼ + g tᵢⱼ   modulo 2^w.
+
+Here the errors are independently signed narrow draws.
+Give either hᵢⱼ = tᵢⱼ XOR sᵢ XOR sⱼ at all pairs or an
+independent uniform string. In both branches the noisy
+equations and auxiliary bits have the same joint law.
+
+[The reversible decoder](../FormalProof4FHE/LWE/GSWOneCircularSingleHintDecode.lean)
+negates each mask and response whose hint bit is set,
+adds g to the two endpoint mask coordinates and adds
+g hᵢⱼ to the response. With the genuine hint the response
+offset relative to the resulting mask is exactly
+−2^b sᵢ sⱼ. Theorem true_law retains the entire public
+hint. After decoding, that hint is uniform and independent
+of the resulting signed-noise quadratic table.
+
+Theorem baseline proves the independent-hint estimate
+under ordinary binary LWE. Theorem private_iff equates
+security for all joint readers efficient at each fixed h
+to SignedError.Private. Theorem compiled uses only the
+readers obtained by decoding before the existing stored
+observer. This preserves the full fresh key with same-key
+public rows. The genuine linear hint comparison remains
+open for unrestricted readers.
 
 ### An independently signed auxiliary error vector
 

@@ -3230,6 +3230,8 @@ import FormalProof4FHE.LWE.GSWOneCircularVertexHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSignedErrorAction
 import FormalProof4FHE.LWE.GSWOneCircularSignedErrorSampler
 import FormalProof4FHE.LWE.GSWOneCircularSignedErrorSecurity
+import FormalProof4FHE.LWE.GSWOneCircularSingleHintDecode
+import FormalProof4FHE.LWE.GSWOneCircularSingleHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23388,6 +23390,33 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.SignedError.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.sign_add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.invert
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.act_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.unpad
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.decode_true
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.true_tag
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.formula
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.sign_invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.true_law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.exact_reader
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.built
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.projection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SingleHint.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
