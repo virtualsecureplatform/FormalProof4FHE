@@ -3203,6 +3203,9 @@ import FormalProof4FHE.LWE.GSWOneCircularUniformChargeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularPairMarkersCount
 import FormalProof4FHE.LWE.GSWOneCircularPairMarkersReference
 import FormalProof4FHE.LWE.GSWOneCircularPairMarkersSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGroupOffsetsLayout
+import FormalProof4FHE.LWE.GSWOneCircularGroupOffsetsSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGroupOffsetsUniform
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -23131,6 +23134,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.recorded
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PairMarkers.records
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.mem
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.number
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.plenty
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.contribution
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.retained
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.realize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupOffsets.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

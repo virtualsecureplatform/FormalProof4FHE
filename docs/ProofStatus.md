@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One hidden position per group and arbitrary single-position adjustments](GSWOneCircular.md#one-hidden-position-per-group-and-arbitrary-single-position-adjustments)
+compares the real key with a change at one position per
+group plus arbitrary response offsets from individual choices.
+
 [Marking response pairs on uniform stored inputs](GSWOneCircular.md#marking-response-pairs-on-uniform-stored-inputs)
 specializes uniform certificate costs to first-level
 reference words, counting the pairs recorded at a uniform input.

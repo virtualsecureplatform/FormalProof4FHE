@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One hidden position per group and arbitrary single-position adjustments](#one-hidden-position-per-group-and-arbitrary-single-position-adjustments)
+shows that all adjustments depending on one hidden
+choice at a time can be absorbed in the comparison.
+
 [Marking response pairs on uniform stored inputs](#marking-response-pairs-on-uniform-stored-inputs)
 proves security when a determining set of pairs has
 efficient membership tests and is usually small on uniform inputs.
@@ -21394,6 +21398,53 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One hidden position per group and arbitrary single-position adjustments
+
+[GroupOffsets.uniform](../FormalProof4FHE/LWE/GSWOneCircularGroupOffsetsUniform.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux. Put
+K = k+1 and m = 128 floor(log₂ floor(log₂ K))³.
+Choose any m disjoint groups of 2K⁴ positions each.
+Independently choose a uniform position xᵢ in each
+group. Start with the real fresh key with interval
+noise. On the selected positions make the signed
+change of SparseSigns, affecting every internal
+ordered pair of distinct positions. In addition to
+a constant response offset, allow an arbitrary sum
+
+    ∑ᵢ Uᵢ(xᵢ)
+
+of full response vectors. The functions need no
+efficient representation. All original masks and
+public rows are present. The game under study still
+uses the original sampler without these changes.
+
+The polynomial test, constant and functions can be
+chosen by the flipped secret and an extra label drawn
+from at most K^(m/2) values. The average absolute
+difference from the matching uniform score is negligible.
+The signs and label may depend on the true secret and
+the full selection. The absolute value is inside both
+averages.
+
+[The translation](../FormalProof4FHE/LWE/GSWOneCircularGroupOffsetsLayout.lean)
+puts the signed versions of all Uᵢ into the rows of one
+matrix. Taking its product with the difference of the
+flipped and original binary vectors selects the required
+sum exactly. The count of selections pays for all
+projected overlaps, the minority set and the label.
+
+[Theorem full_iff](../FormalProof4FHE/LWE/GSWOneCircularGroupOffsetsSecurity.lean)
+uses all positive signs, a fixed observer and offsets
+independent of the key. Compare the original real
+score with the changed real score, taking the absolute
+difference before averaging over the selection. Having
+a negligible bound for every layout and all adjustments
+is equivalent to Full. Theorem secure suffices if one
+layout and its adjustments preserve at least the original
+absolute deviation from uniform up to negligible error
+on an inverse-polynomial fraction of selections. Whether
+this holds for arbitrary polynomial circuits remains open.
 
 ### Marking response pairs on uniform stored inputs
 
