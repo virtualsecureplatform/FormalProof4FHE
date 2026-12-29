@@ -3074,6 +3074,9 @@ import FormalProof4FHE.LWE.GSWOneCircularProjectedBatchTranslation
 import FormalProof4FHE.LWE.GSWOneCircularIntervalFifteenConditional
 import FormalProof4FHE.LWE.GSWOneCircularIntervalFifteenSecurity
 import FormalProof4FHE.LWE.GSWOneCircularIntervalFifteenTangent
+import FormalProof4FHE.LWE.GSWOneCircularTransversalCount
+import FormalProof4FHE.LWE.GSWOneCircularTransversalCover
+import FormalProof4FHE.LWE.GSWOneCircularTransversalSecurity
 import FormalProof4FHE.LWE.GSWOneCircularExactProjectionSeparation
 import FormalProof4FHE.LWE.GSWOneCircularHiddenPositionsVolume
 import FormalProof4FHE.LWE.GSWOneCircularStoredParityWorstCancellation
@@ -21650,6 +21653,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.base_eq
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.low
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.IntervalFifteen.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.pick_size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.unique
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.pick_injective
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.fix_pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.hit_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.ratio
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.usable_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.allowed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.grouped
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.pure_bias
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.term
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.mixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Transversal.arbitrary
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

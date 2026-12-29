@@ -26,6 +26,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Many short transversals for larger stored tests](#many-short-transversals-for-larger-stored-tests)
+permits any gate polynomial when each component admits
+sufficiently many sets avoiding its heavily read pairs.
+
 [Reusable security through degree fifteen](#reusable-security-through-degree-fifteen)
 proves security through degree fifteen for the existing
 interval GSW distribution under explicit outer-index binary LWE.
@@ -21149,6 +21153,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Many short transversals for larger stored tests
+
+[Transversal.arbitrary](../FormalProof4FHE/LWE/GSWOneCircularTransversalSecurity.lean)
+uses the same interval distribution and outer-index
+binary LWE assumption. There is no bound on the degree
+of the gate polynomial here. Instead, for each circuit
+choose m disjoint groups of 2K positions each. The
+heavy-pair threshold is the same as above. Of the
+heavy pairs crossing distinct chosen groups, at most
+2K² are allowed. All pairs within groups or touching
+positions outside the groups may be read in full.
+
+[The transversal count](../FormalProof4FHE/LWE/GSWOneCircularTransversalCount.lean)
+selects one position per group. A bad pair that occurs
+in some selection fixes two coordinates. Hence at most
+half the selections contain any bad pair. The remaining
+sets give the Kᵐ supports needed for the projected
+energy estimate. Any other family with that many
+distinct m-element sets and no heavy internal pair
+[also suffices](../FormalProof4FHE/LWE/GSWOneCircularTransversalCover.lean).
+
+Theorem `secure` permits a pointwise signed sum of
+acceptance functions with polynomial total absolute
+weight. Each term has a common polynomial circuit bound
+but may use its own supports. In particular a convex
+mixture has total weight one. This statement does not
+show that all polynomial circuits admit such a sum.
 
 ### Reusable security through degree fifteen
 

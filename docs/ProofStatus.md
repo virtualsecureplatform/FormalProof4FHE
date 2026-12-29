@@ -22,6 +22,10 @@ security through degrees 12 and 14 under `Hard dimension`.
 `Operational.cubic_family` gives degree 13 under `Hard cubic`.
 The all-degrees security statement remains open.
 
+[Many short transversals for larger stored tests](GSWOneCircular.md#many-short-transversals-for-larger-stored-tests)
+allows arbitrary polynomial gates with many usable sets,
+including a transversal criterion and signed combinations.
+
 [Reusable security through degree fifteen](GSWOneCircular.md#reusable-security-through-degree-fifteen)
 proves reusable correctness and stored security through
 degree fifteen for the interval sampler under outer-index binary LWE.
