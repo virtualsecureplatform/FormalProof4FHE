@@ -1,0 +1,197 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+open HayateRustMir (events)
+open Runtime.Packets (read decoded)
+open RustPack (sizes)
+open Aeneas.Std.core.result.Result (Ok)
+open visit (visit_whir_rounds visit_whir_rounds_loop)
+open quadratic (cursor advanceSlice advance_some advance_none)
+variable {ps : Slice (V α)} {ks : Slice Usize} {pos bee : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+variable {j' k' : Usize} {z' : Visit α}
+theorem RoundData.tuple (typed : RoundData a ps ks bee) (hi : pos.val < ps.val.length)
+    (inc : j'.val = pos.val + 1) (hk : ks.val[j'.val]? = some k') (idx : prior.length = pos.val) :
+    roundTuple a prior = RustRounds.tuple j' ps.val[pos.val] k' bee ps.val (a.arg 3) (a.arg 4)
+      (currentRound a prior) := by
+  obtain ⟨p,k,b,_⟩ := typed
+  rw [roundTuple,p,k,b]
+  simp only [idx,← inc,Value.get,List.getElem?_eq_getElem hi,List.getElem?_map,hk]
+  rfl
+
+theorem round_step (typed : RoundData a ps ks bee)
+    (code : RoundCode machine) (hi : pos.val < ps.val.length) (idx : prior.length = pos.val)
+    (step : ReadAt w id machine nested (iterationId b) a prior e)
+    (tag : e.ref.letter = 1) (pass : e.passed = true) (inside : line w id base e ∈ es)
+    (tail : Lines α (Point T)) :
+    ∃ j : Usize, j.val = pos.val+1 ∧
+      visit_whir_rounds_loop.body (playback (library (iterationId b)) b es)
+        ps ks bee (a.arg 3) (a.arg 4) (cursor ps pos)
+        (line w id base e :: tail) (currentRound a prior) =
+      ok (cont (cursor ps j,tail,e.ret)) := by
+  obtain ⟨j,hj,next⟩ := advance_some ps pos hi
+  have limit := j.hmax
+  obtain ⟨r,add,hr⟩ := WP.spec_imp_exists (UScalar.add_spec (x := pos) (y := 1#usize)
+    (by change pos.val + 1 ≤ _;rw [UScalar.max];omega))
+  have same : r = j := UScalar.eq_of_val_eq ((show r.val = pos.val+1 from hr).trans hj.symm)
+  subst r
+  have len := typed.2.2.2
+  have bound : j.val < ks.val.length := by omega
+  obtain ⟨k,look,eq⟩ := WP.spec_imp_exists (Slice.index_usize_spec ks j bound)
+  have value : ks.val[j.val]? = some k := by rw [List.getElem?_eq_getElem bound,eq]
+  have args := (step.round code tag).trans (typed.tuple hi hj value idx)
+  rw [returned_arg e w id base 1 (by decide)] at args
+  have call : (playback (library (iterationId b)) b es).call_mut (line w id base e :: tail)
+      (j,ps.val[pos.val],k,bee,ps,a.arg 3,a.arg 4,currentRound a prior) =
+        ok (Ok e.ret,tail) := by
+    have first : (line w id base e).letter = 1 := tag
+    have ok₁ : (line w id base e).passed = true := pass
+    have fn : ((library (iterationId b)).sites 1).target = .body (stepId b) := by cases b <;> rfl
+    simp only [playback,invoke,inside,first,ok₁,fn,ret_eq,true_and]
+    exact ite_eq_left args
+  refine ⟨j,hj,?_⟩
+  unfold advanceSlice at next
+  simp only [visit_whir_rounds_loop.body,next,add,look,call,bind_tc_ok]
+  rfl
+theorem round_loop (typed : RoundData a ps ks bee) (code : RoundCode machine)
+    (feed : Feed (ReadAt w id machine nested (iterationId b) a) prior (xs ++ [z']) later)
+    (order : ∀ e ∈ xs, e.ref.letter = 1) (pass : Passed (xs ++ [z']))
+    (size : prior.length = pos.val) (count : pos.val + xs.length = ps.val.length)
+    (inside : ∀ e ∈ xs, line w id base e ∈ es) :
+    visit_whir_rounds_loop (playback (library (iterationId b)) b es)
+      (cursor ps pos) ps ks bee (a.arg 3) (a.arg 4)
+      ((xs ++ [z']).map (line w id base)) (currentRound a prior) =
+    ok (Ok (currentRound a (prior ++ xs.map Visit.ret)),[line w id base z']) := by
+  induction xs generalizing prior pos with
+  | nil =>
+    have stop := advance_none ps pos (by simp only [List.length_nil] at count;omega)
+    unfold advanceSlice at stop
+    rw [visit_whir_rounds_loop,loop.eq_1]
+    simp only [visit_whir_rounds_loop.body,stop,bind_tc_ok,List.map_nil,List.append_nil]
+    rfl
+  | cons z xs ih =>
+    rw [List.length_cons] at count
+    obtain ⟨j,hj,step⟩ := round_step typed code (pos := pos) (by omega) size feed.next.1
+      (order _ List.mem_cons_self) (pass _ List.mem_cons_self) (inside _ List.mem_cons_self)
+      ((xs ++ [z']).map (line w id base))
+    have run := ih (pos := j) feed.next.2 (fun v h => order _ (List.mem_cons_of_mem _ h))
+      (fun v h => pass _ (List.mem_cons_of_mem _ h))
+      (by rw [List.length_append,List.length_singleton];omega) (by omega)
+      (fun v h => inside _ (List.mem_cons_of_mem _ h))
+    rw [visit_whir_rounds_loop,loop.eq_1]
+    simp only [List.cons_append,List.map_cons,step]
+    have eq : currentRound a (prior ++ [z.ret]) = z.ret := by simp [currentRound]
+    rw [eq,List.append_assoc] at run
+    exact run
+theorem RoundData.entry {body : Body} {rest : Lines α (Point T)} (typed : RoundData a ps ks bee)
+    (run : visit_whir_rounds_loop (playback body b es)
+      (cursor ps 0#usize) ps ks bee (a.arg 3) (a.arg 4) es (a.arg 6) =
+      ok (Ok val,rest)) :
+    visit_whir_rounds (playback body b es) ps ks bee (a.arg 3) (a.arg 4) es (a.arg 6) () =
+      ok (Ok val,rest) := by
+  have len := typed.2.2.2
+  have nonempty : ks.length ≠ 0 := by change ks.val.length ≠ 0;omega
+  obtain ⟨r,sub,eq,_⟩ := WP.spec_imp_exists (UScalar.sub_spec (x := ks.len) (y := 1#usize)
+    (by change 1 ≤ ks.val.length;omega))
+  have same : r = ps.len := by
+    apply UScalar.eq_of_val_eq
+    change r.val = ks.val.length - 1 at eq
+    change r.val = ps.val.length
+    omega
+  subst r
+  simp only [visit_whir_rounds,core.slice.Slice.is_empty,decide_eq_false nonempty,bind_tc_ok,
+    Bool.false_eq_true,ite_false,sub,bne_self_eq_false]
+  exact run
+end Native
+
+#print axioms Native.RoundData.tuple
+#print axioms Native.round_step
+#print axioms Native.round_loop
+#print axioms Native.RoundData.entry
+end
+end RustMachine

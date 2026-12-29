@@ -1,0 +1,218 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+/-- Lift a normal Rust Result into the return semantics. An Err, panic
+    or divergence has no successful payload. -/
+def returnedOk : Result (core.result.Result A E) → Option A
+  | ok (Ok x) => some x
+  | _ => none
+
+theorem returned_ok {run : Result (core.result.Result A E)} :
+    returnedOk run = some val₀ ↔ run = ok (Ok val₀) := by
+  cases run with
+  | ok z => cases z <;> simp [returnedOk]
+  | _ => simp [returnedOk]
+
+theorem read_image (inj : Function.Injective fun₀) (x : A) : read fun₀ (fun₀ x) = some x := by
+  have seen : ∃ y, fun₀ y = fun₀ x := ⟨_,rfl⟩
+  rw [Runtime.Packets.read,dite_eq_left seen]
+  exact congrArg some (inj (Classical.choose_spec seen))
+
+theorem canonical {x : V α} (inj : Function.Injective fun₀) (eq : x = fun₀ val₀) :
+    read fun₀ x = some val₀ := by rw [eq,read_image inj]
+
+theorem flag_inj : Function.Injective (Value.flag (α := Item α)) := by
+  intro x y h
+  cases h
+  rfl
+
+theorem slice_inj (inj : Function.Injective fun₀) :
+    Function.Injective (fun xs : Slice A => arrayOf fun₀ xs.val) :=
+  fun _ _ eq => Subtype.ext (array_injective inj eq)
+
+abbrev Services (α : Type) := C α → support.Choice
+
+def sourceParams (x : V α) : Option support.Parameters := do
+  let width ← read sizes (x.get 1)
+  let lanes ← read sizes (x.get 2)
+  let masked ← read Value.flag (x.get 6)
+  return ⟨width,lanes,masked⟩
+
+theorem params_exact {v : V α} {p : support.Parameters} :
+    sourceParams v = some p ↔ RustPack.Parameters v p := by
+  constructor
+  · intro eq
+    obtain ⟨x,a,h⟩ := Option.bind_eq_some_iff.mp eq
+    obtain ⟨y,b,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨z,c,e⟩ := Option.bind_eq_some_iff.mp h
+    cases e
+    exact ⟨decoded a,decoded b,decoded c⟩
+  intro h
+  rw [sourceParams,canonical sizes_inj h.width,canonical sizes_inj h.lanes,
+    canonical flag_inj h.masked]
+  rfl
+/-- The sparse-weight computation is the extracted Rust routine. The
+    NTT cache and general fallback are the ordinary service inputs. -/
+def weightCode (svc : Services α) : RoutineCode α := fun a _ => do
+  let params ← sourceParams (a.arg 0)
+  let reg ← read stageList (a.arg 1)
+  let queries ← read RustPack.questions (a.arg 2)
+  let gamma ← read scalar (a.arg 3)
+  let coords ← read (fun x : Slice Sextic => arrayOf scalar x.val) (a.arg 4)
+  let low ← read sizes (a.arg 5)
+  let vars ← read sizes (a.arg 6)
+  let ws ← returnedOk (support.sparse_weights support.gold support.field support.service
+    params (svc a) reg queries gamma coords low vars)
+  return arrayVec scalar ws
+
+theorem weight_exact {svc : Services α} (vs : List (V α)) :
+    weightCode svc a vs = some val ↔
+    ∃ cfg reg queries gamma, ∃ coords : Slice Sextic, ∃ low vars ws,
+      RustPack.Parameters (a.arg 0) cfg ∧ a.arg 1 = stageList reg ∧ a.arg 2 = RustPack.questions queries ∧
+      a.arg 3 = scalar gamma ∧ a.arg 4 = arrayOf scalar coords.val ∧
+      a.arg 5 = sizes low ∧ a.arg 6 = sizes vars ∧ val = arrayVec scalar ws ∧
+      support.sparse_weights support.gold support.field support.service
+        cfg (svc a) reg queries gamma coords low vars = ok (Ok ws) := by
+  constructor
+  · intro ok
+    obtain ⟨cfg,p,h⟩ := Option.bind_eq_some_iff.mp ok
+    obtain ⟨reg,r,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨queries,q,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨gamma,g,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨coords,c,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨low,l,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨vars,d,h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨ws,run,eq⟩ := Option.bind_eq_some_iff.mp h
+    exact ⟨cfg,reg,queries,gamma,coords,low,vars,ws,params_exact.mp p,
+      decoded r,decoded q,decoded g,decoded (f := fun x : Slice Sextic => arrayOf scalar x.val) c,decoded l,decoded d,
+      (Option.some.inj eq).symm,returned_ok.mp run⟩
+  rintro ⟨cfg,reg,queries,gamma,coords,low,vars,ws,p,r,q,g,c,l,d,rfl,run⟩
+  rw [weightCode,params_exact.mpr p,canonical stageList_inj r,canonical questions_inj q,
+    canonical scalar_inj g,canonical (slice_inj scalar_inj) (val₀ := coords) c,
+    canonical sizes_inj l,canonical sizes_inj d]
+  change (returnedOk _).bind (fun z => some (arrayVec scalar z)) = _
+  rw [returned_ok.mpr run]
+  rfl
+theorem Source.weights {svc : Services α} (installed : src.code stageWeights.id = some (weightCode svc))
+    (run : src.evaluated record) : record.needs w id base .weights := by
+  intro name
+  have which : record.method = stageWeights.id := Borrowed.location (by decide) (by decide) name
+  rw [← which] at installed
+  have out := run (by rw [which];decide +kernel) _ installed
+  obtain ⟨cfg,reg,queries,gamma,coords,low,vars,ws,p,r,q,g,c,l,d,eq,exec⟩ :=
+    (weight_exact _).mp out
+  rw [RustPack.Factors,kept _ _ _ _ (by rw [which];unfold HayateRustIsolation.detached;decide)]
+  exact ⟨cfg,svc record.arg,reg,queries,gamma,coords,low,vars,ws,p,r,q,g,c,l,d,eq,exec⟩
+end Native
+
+#print axioms Native.returned_ok
+#print axioms Native.read_image
+#print axioms Native.canonical
+#print axioms Native.flag_inj
+#print axioms Native.slice_inj
+#print axioms Native.params_exact
+#print axioms Native.weight_exact
+#print axioms Native.Source.weights
+end
+end RustMachine

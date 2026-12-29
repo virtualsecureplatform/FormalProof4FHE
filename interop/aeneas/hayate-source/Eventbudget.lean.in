@@ -1,0 +1,189 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+open Borrowed (Memory Buffers)
+open Unlogged (Method Session Allowed Hash Domain opened)
+open Sequential (Point)
+open RustMachine.Runtime (Host Locals LocalData Update FrameLog supplied env verdict attach
+  logEntry assignment producer views Task Child)
+open HayateRustMir (SiteRef Tick Instruction Terminator Register Poll)
+open HayateRustCells (Bank)
+open HayateRustForks (cost credit visit price flat charge hook)
+open HayateRustReturnValues (target)
+open HayateRustPrivacy (places)
+open HayateRustBootstrap (build)
+open HayateRustClassical (observer)
+open HayateRustOpening (challenge)
+open ProjectedRun (powers)
+open Sequential.Computation (unit)
+variable {T : Type} {base : Point T} {left right mid : Session}
+    {dst : C α} {mem mem' : Memory} {slot : Option (Nat × Nat)} {j k : Nat}
+variable {p₀ p₁ p₂ p₃ : Store α} {ref : SiteRef} {val : V α}
+    {xs ys ts : List (Visit α)} {vs ws : List (V α)} {bank : Bank (Item α)}
+    {fuel depth : Nat} {bb : BB} {sub : Child α T}
+local notation "at₀" => pointAt w id base
+local notation "log₀" => timeline w id base
+variable {nested : Nested α} {free : C α}
+variable {batch : List (C α)} {results us : List (V α)} {worker : Option SiteRef}
+open HayateRustProjectTags (nextTag)
+open HayateRustOutcomes (outcome)
+open HayateRustInstructions (tags)
+open HayateRustPrivacy (slots)
+variable {how : Poll} {d : Nat} {op : Instruction} {advice : LocalData α}
+    {r : Register} {change : Runtime.Update α} {s t m : Locals α}
+variable {machine : Machine α} {ops : List Instruction} {pc : Nat} {term : Terminator}
+open HayateRustMir (Callee Rhs)
+variable {p q : Store α} {u : Locals α} {b₀ : BB} {bound : Nat}
+variable {test : Nat → Nat} {j₁ j₂ : Nat} {table : List (Nat × Nat)}
+    {other : Option SiteRef} {rhs : Rhs}
+variable {dead : List Nat}
+variable {otherCalls : Nested α} {Q : Return α → Prop} {otherSteps : Nat}
+open Assembly (Ready fields)
+open Running (identifier initState measured)
+open Rates (InputBundle)
+open KeyData (Keys)
+open Sequential (compile)
+open RustMachine.Runtime (Select Submission)
+variable {key : T} {v₀ : InputBundle} {keys : Keys} {ready : Ready}
+    {select : Select T} {object : Submission} {finalState : Store α}
+open Runtime.Packets (read decoded complete success)
+open Aeneas.Std.core.result.Result (Ok Err)
+open RustPack (arrayVec arrayOf sizes sizes_inj scalar_inj array_injective vec_injective
+  stageList stageList_inj questions questions_inj)
+open RustRounds (scalar)
+variable {src : Source α} {proc : RoutineCode α} {record : Return α}
+    {A E : Type} {val₀ : A} {fun₀ : A → V α}
+variable {sample : Slice U8} {ind : Vec Usize} {domain count : Usize}
+    {e : Visit α} {prior later : List (V α)} {es : Lines α (Point T)}
+open HayateRustMir (events)
+open Sequential (abiSlice abi_read)
+variable {task : Routine} {pending : List Routine} {svc : Services α}
+open Sequential (Reads)
+open Borrowed (Walk Change EffectsUsing)
+open SourceHashes (contexts)
+variable {mem₂ : Memory}
+local notation "lines₀" => line w id base
+def debit (i : Nat) (xs : List (Visit α)) :=
+  (xs.map fun e => visit (methods i) e.ref).sum
+
+theorem Path.debit_le (base : Point T)
+    (path : Path w id machine nested i a fuel 1 (machine.start i a) p₀ t vs xs p₁)
+    (result : HayateRustReturnValues.finish vs (machine.value i a t) = some val) :
+    debit i xs ≤ credit i 1 := by
+  have flow := path.reads (a := a) (parent := {a with out := val}) (base := base)
+    (fun _ _ => rfl) (HayateRustReturnValues.finished result)
+  have limit := HayateRustExpenses.expenses Operators.same flow
+  rw [← HayateRustExpenses.visible,recorded,List.map_map] at limit
+  exact limit
+
+/-- Replay only needs the request envelope and the entry state.
+    In particular no return record has to pass a local equation. -/
+structure Progress (w : World) (id : Block) (base : Point T)
+    (p q : Store α) (n : Nat) (P : Prop) : Prop where
+  before : InProfile q → InProfile p
+  after : InProfile q → Matches w id base p → used w id base p + n ≤ 4 →
+    Matches w id base q ∧ used w id base q ≤ used w id base p + n ∧
+      Sequential.Reads w (pointAt w id base p) (pointAt w id base q) ∧ P
+
+variable {P R G : Prop} {m₀ n₀ : Nat}
+
+theorem Progress.join (h : Progress w id base p₀ p₁ m₀ P)
+    (k : Progress w id base p₁ p₂ n₀ R) (f : P → R → G) :
+    Progress w id base p₀ p₂ (m₀+n₀) G := by
+  refine ⟨fun seen => h.before (k.before seen),?_⟩
+  intro seen start room
+  obtain ⟨u,h₁,reads₁,p⟩ := h.after (k.before seen) start (by omega)
+  obtain ⟨v,h₂,reads₂,r⟩ := k.after seen u (by omega)
+  exact ⟨v,by omega,reads₁.join reads₂,f p r⟩
+def Inspect (w : World) (id : Block) (base : Point T)
+    (i : Nat) (u v : Memory) (e : Visit α) :=
+  let l := line w id base e
+  Change w id i l u v ∧ Sequential.Reads w l.data.start l.data.stop ∧
+    ∀ n, ((library i).sites l.letter).target = .foreign n →
+      Instrument.foreign w n l.data.call l.data.start l.data.stop
+
+structure Movements (w : World) (id : Block) (i : Nat)
+    (u v : Memory) (es : Lines α (Point T)) : Prop where
+  locals : Walk w id i u es v
+  actions : ∀ l ∈ es, Sequential.Reads w l.data.start l.data.stop ∧
+    ∀ n, ((library i).sites l.letter).target = .foreign n →
+      Instrument.foreign w n l.data.call l.data.start l.data.stop
+
+theorem Inspect.cons (seen : Inspect w id base i mem mem' e)
+    (rest : Movements w id i mem' mem₂ (xs.map (line w id base))) :
+    Movements w id i mem mem₂ ((e :: xs).map (line w id base)) := by
+  refine ⟨.cons seen.1 rest.locals,?_⟩
+  intro z member
+  rw [List.map_cons] at member
+  rcases List.mem_cons.mp member with rfl|later
+  · exact seen.2
+  exact rest.actions _ later
+
+def Return.effects (w : World) (id : Block) (base : Point T) (r : Return α) :=
+  ∃ last, Movements w id r.method (fun _ => none) last (r.calls.map (line w id base))
+
+theorem Return.effects.usingReads (h : record.effects w id base) :
+    EffectsUsing (contexts w) (Sequential.Reads w) w id record.method
+      (record.calls.map (line w id base)) := by
+  obtain ⟨last,steps⟩ := h
+  refine ⟨⟨last,steps.locals⟩,?_⟩
+  intro l member n eq
+  have used := steps.actions _ member
+  exact ⟨used.1,used.2 n eq⟩
+end Native
+
+#print axioms Native.Path.debit_le
+#print axioms Native.Progress.join
+#print axioms Native.Inspect.cons
+#print axioms Native.Return.effects.usingReads
+end
+end RustMachine
