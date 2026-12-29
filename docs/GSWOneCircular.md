@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Prediction under a mean rank bound on shifted hints](#prediction-under-a-mean-rank-bound-on-shifted-hints)
+gives a rank estimate for prediction of a
+single missing hint.
+
 [Predicting one missing linear hint beside all the affine samples](#predicting-one-missing-linear-hint-beside-all-the-affine-samples)
 isolates a single erased hint bit with all
 affine equations present.
@@ -21810,6 +21814,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Prediction under a mean rank bound on shifted hints
+
+[HintSlices.near](../FormalProof4FHE/LWE/GSWOneCircularHintSlicesStored.lean)
+assumes OuterLWE.Secure FreeSet.index u. Let H(x)
+be a group of hints indexed by u independent bits.
+Use a fixed placement of x among the d secret
+positions and fix the other bits, giving s(x).
+For a fixed string z set
+
+    H(x) = z XOR cut(s(x)) XOR C(s(x)).
+
+Each entry of C on these keys may depend on one
+bit after fixing the exterior. Use any mixture of
+such groups whose average is the uniform hint law.
+
+[HintSlices.panel](../FormalProof4FHE/LWE/GSWOneCircularHintSlicesLocal.lean)
+indexes a predictor by H(x) with the target bit
+erased. Evaluate it on the full affine input
+conditioned on hint H(y), and subtract its score
+on a uniform table. This gives a real matrix in x,y.
+A polynomial average of its ranks suffices to
+bound the absolute bias of the genuine prediction
+from one half by a negligible function. The space
+spanned by the acceptance functions before averaging
+the tables also gives a rank bound.
+
+Theorem stored applies the estimate to the compiled
+predictors when u ≤ d eventually. Theorem finite
+permits a different group for each nonnegative
+statistic under the condition Cover. The bound does
+not show that every polynomial predictor satisfies
+the rank condition.
 
 ### Predicting one missing linear hint beside all the affine samples
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Prediction under a mean rank bound on shifted hints](GSWOneCircular.md#prediction-under-a-mean-rank-bound-on-shifted-hints)
+proves negligible prediction bias under a mean
+rank condition on groups of hints.
+
 [Predicting one missing linear hint beside all the affine samples](GSWOneCircular.md#predicting-one-missing-linear-hint-beside-all-the-affine-samples)
 reduces the full stored comparison to prediction
 of one linear hint with inverse-polynomial error.
