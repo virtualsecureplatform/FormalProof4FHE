@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Check the experimental Rust schedule and projection outputs against Lean."""
+
+import argparse
+import csv
+import io
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULES = ["FormalProof4FHE.HasteBoots." + name
+           for name in ("HayateLateMinimum", "HayateProjectionLists")]
+
+
+def run(cwd, *args):
+    return subprocess.run(args, cwd=cwd, check=True, text=True, stdout=subprocess.PIPE).stdout
+
+
+def rows(output):
+    return list(csv.DictReader(io.StringIO(output)))
+
+
+def require(test, message):
+    if not test:
+        raise ValueError(message)
+
+
+def statements(query_csv, projection_csv, openings):
+    # Only parsed integers and fixed identifiers enter generated Lean terms.
+    terms = ["import " + module for module in MODULES]
+    terms += ["open FormalProof4FHE.HasteBoots HayateQueryOptimum HayateOrbit.Profile",
+              "set_option maxHeartbeats 2000000"]
+    pending = {(degree, b, mode) for degree in (4, 6) for b in (2, 4, 8)
+               for mode in ("base", "refined")}
+    for row in rows(query_csv):
+        degree, b = int(row["degree"]), int(row["blowup"])
+        mode = row["schedule"]
+        key = degree, b, mode
+        require(key in pending, f"Duplicate or unexpected profile {key}")
+        pending.remove(key)
+        pq = str(degree == 6).lower()
+        fun = "schedule" if mode == "base" else "refined"
+        counts = [int(row[f"q{i}"]) for i in range(4)]
+        for role, length in (("true", 4), ("false", 3)):
+            terms.append(f"example : ({fun} .b{b}_unitCol {pq} {role}).queries = "
+                         f"{counts[:length]} := by decide +kernel")
+    require(not pending, f"Missing schedules {pending}")
+    candidates = rows(projection_csv)
+    for bits, opening in openings.items():
+        k = 2**bits
+        label, *fields = opening.strip().split()
+        require(label == "interactive", opening)
+        params = {name: int(value) for name, value in (f.split("=") for f in fields)}
+        selected = [r for r in candidates if (int(r["k"]), int(r["blowup"]), int(r["degree"]))
+                    == (k, 4, 6)]
+        require(len(selected) == 1, f"Expected one projection row at k={k}")
+        row = selected[0]
+        for name in ("width", "folds", "draws", "ood"):
+            require(int(row[name]) == params[name], f"{name} disagrees at k={k}")
+        require((params["k"], params["n"], params["degree"], params["width"],
+                 params["folds"], params["final_elements"]) == (k, 4*k, 6, 8, 3, k),
+                f"Unsupported projected experiment {opening}")
+        large = str(bits == 18).lower()
+        terms.append(f"example : HayateOrbit.Profile.k {large} = {k} ∧ "
+                     f"n {large} = {params['n']} ∧ threshold {large} = {int(row['t'])} ∧ "
+                     f"agreement {large} = {int(row['agreement'])} := by decide +kernel")
+        terms.append(f"example : spots {large} {params['draws']} ∧ "
+                     f"¬ spots {large} {params['draws']-1} ∧ ood {large} {params['ood']} ∧ "
+                     f"¬ ood {large} {params['ood']-1} := cutoffs {large}")
+    return "\n".join(terms) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rust", type=Path, default=ROOT.parent / "HasteBoots")
+    parser.add_argument("--paper", type=Path, help="also match the two deterministic appendix CSVs")
+    args = parser.parse_args()
+    rust = args.rust.resolve()
+    subprocess.run(["lake", "build", *MODULES], cwd=ROOT, check=True)
+
+    def example(name, *extra):
+        return run(rust, "cargo", "run", "--release", "--locked", "-p", "pcs",
+                   "--example", name, "--", *extra)
+
+    queries = example("hayate_queries")
+    search = run(rust, sys.executable, "tools/hayate_projection.py")
+    openings = {b: example("hayate_codes", "open", str(b)) for b in (11, 18)}
+    if args.paper:
+        for file, actual in (("alternative-queries.csv", queries), ("projection-search.csv", search)):
+            require((args.paper / file).read_text() == actual, f"Output changed for {file}")
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "CheckAlternatives.lean"
+        path.write_text(statements(queries, search, openings))
+        subprocess.run(["lake", "env", "lean", str(path)], cwd=ROOT, check=True)
+    print("Checked 24 WHIR schedule vectors and both interactive projection profiles.")
+
+
+if __name__ == "__main__":
+    main()
