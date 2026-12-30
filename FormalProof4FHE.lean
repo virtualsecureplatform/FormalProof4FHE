@@ -7784,6 +7784,7 @@ import FormalProof4FHE.HasteBoots.HayateDesignLines
 import FormalProof4FHE.HasteBoots.HayateDesignOrbit
 import FormalProof4FHE.HasteBoots.HayateDesignSampling
 import FormalProof4FHE.HasteBoots.HayateDesignSetup
+import FormalProof4FHE.HasteBoots.HayateDesignDeterminant
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
