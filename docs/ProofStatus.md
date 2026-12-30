@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Disclosing most of the full pad](GSWOneCircular.md#disclosing-most-of-the-full-pad)
+proves security under a bound on the number
+of distinct readers selected by the pad.
+
 [A public pad on all fresh GSW messages](GSWOneCircular.md#a-public-pad-on-all-fresh-gsw-messages)
 introduces the public pad on the original
 key with every same-key public row.

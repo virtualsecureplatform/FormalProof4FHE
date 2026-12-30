@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Disclosing most of the full pad](#disclosing-most-of-the-full-pad)
+allows partial disclosure even given the
+independent plaintext and gives a symmetry criterion.
+
 [A public pad on all fresh GSW messages](#a-public-pad-on-all-fresh-gsw-messages)
 states an equivalent game on the full key
 with an independent plaintext vector.
@@ -21878,6 +21882,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Disclosing most of the full pad
+
+[PadDisclosure.plaintext](../FormalProof4FHE/LWE/GSWOneCircularPadDisclosureSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+In the StoredPad game even the independent
+plaintext x may be public. At each fixed x
+use any function of the pad to select among l
+distinct readers with polynomial circuit size.
+The advantage is negligible if eventually
+
+    l (N+1)^d 2^(2w) ≤ 2^N.
+
+For example, disclose any N − BodyLabels.reserve k
+bits of information about the pad. The choice of
+the function and readers may depend on x.
+
+[PadDisclosure.conditional](../FormalProof4FHE/LWE/GSWOneCircularPadDisclosureGame.lean)
+bounds the mean absolute error from a uniform
+stored table at a fixed plaintext and with the
+reader chosen using the genuine pad. This uses
+the labeled projection estimate on the entire
+secret.
+
+[PadDisclosure.symmetry](../FormalProof4FHE/LWE/GSWOneCircularPadDisclosureSecurity.lean)
+returns to the original comparison. It suffices
+that at least (N+1)^d 2^(2w) distinct subsets U
+preserve the family of complemented readers under
+T ↦ T ∆ U. Each image then has at least this many
+preimages. The theorem places no fixed exponent
+cap on polynomial circuit size. It does require
+this symmetry or another bound on the image.
+The full disclosure case is still open.
 
 ### A public pad on all fresh GSW messages
 

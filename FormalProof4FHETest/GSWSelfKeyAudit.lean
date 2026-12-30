@@ -3455,6 +3455,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBridgeParityList
 import FormalProof4FHE.LWE.GSWOneCircularBridgeParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularStoredPadGame
 import FormalProof4FHE.LWE.GSWOneCircularStoredPadSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPadDisclosureGame
+import FormalProof4FHE.LWE.GSWOneCircularPadDisclosureSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25548,6 +25550,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.StoredPad.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.labeled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.swap
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.conditional
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.known
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.forget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.plaintext
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.count_image
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PadDisclosure.symmetry
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
