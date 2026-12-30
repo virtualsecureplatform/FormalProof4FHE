@@ -73,6 +73,15 @@ HELPERS = {
         "laneEqual": 268,
         "checkLane": 55,
     },
+    "Orbit": {
+        "transform": 271,
+        "reverseAt": 418,
+        "window": 254,
+        "valueAt": 445,
+        "applyRow": 408,
+        "projectRow": 372,
+        "encode": 168,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -134,7 +143,13 @@ def check_signature(c, decl, accessor):
     require(path(c.types[89]) == "core::ops::range::RangeFrom" and
             [f["name"] for f in c.types[89]["kind"]["Struct"]] == ["start"],
             "check the range used to index the coefficient tail")
-    for i in (9, 18, 25, 30, 35, 36, 47, 58, 119, 134, 135, 169, 173, 178, 181):
+    variant = c.types[43]
+    require(path(variant) == PREFIX + "Variant" and
+            [(v["name"], [f["name"] for f in v["fields"]], v["discriminant"]["Scalar"]["Signed"])
+             for v in variant["kind"]["Enum"]] ==
+            [("Rs", [], ["Isize", "0"]), ("Projected", ["width"], ["Isize", "1"]),
+             ("Augmented", ["step"], ["Isize", "2"])], "review code variants")
+    for i in (9, 18, 25, 30, 35, 36, 47, 58, 119, 134, 135, 138, 169, 173, 178, 181):
         d = c.types[i]
         require(path(d) == "core::option::Option" and
                 [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
@@ -254,13 +269,16 @@ def check_callbacks(c, rust, defs):
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
         (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
         (203, 1, 301), (331, 0, 400), (304, 0, 392), (314, 1, 394),
-        (51, 1, 55), (166, 1, 266), (172, 1, 268),
+        (51, 1, 55), (166, 1, 266), (172, 1, 268), (382, 1, 418), (275, 1, 372),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
         receiver = c.functions[callback]["signature"]["inputs"][0]
         _, inner, mode = c.resolve(receiver)["Ref"]
         suffix = "::call_mut<134>" if callback == 400 else "::call_mut"
-        require(defs[callback].definition.endswith(suffix) and mode == "Mut"
+        expected = "Mut"
+        if callback in (418, 372):
+            suffix, expected = "::call", "Shared"
+        require(defs[callback].definition.endswith(suffix) and mode == expected
                 and foreign.type_key(c, inner) == foreign.type_key(c, capture),
                 "review closure", caller, callback)
     item = c.functions[320]["signature"]["inputs"][1]
@@ -275,17 +293,33 @@ def check_callbacks(c, rust, defs):
     defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
 
 
+def resolve_call(c, kind):
+    if "Trait" not in kind:
+        return kind["Fun"]["Regular"]
+    ref, method = kind["Trait"]
+    info = c.resolve(ref)
+    impl = info["kind"]["TraitImpl"]["id"]
+    trait = info["trait_decl_ref"]["skip_binder"]["id"]
+    dest = {(43, 318, 0): 445}.get((trait, impl, method))
+    require(dest is not None, "review monomorphized dispatch", trait, impl, method)
+    src = c.functions[dest]["src"]["TraitImpl"]
+    require(src["impl_ref"]["id"] == impl and src["trait_ref"]["id"] == trait and
+            src["item_id"] == {"Method": method} and not src["reuses_default"],
+            "review closure implementation", dest)
+    return dest
+
+
 def add_calls(c, rust, v, defs):
     for block in reachable(v):
         end = v.blocks[block]["terminator"]["kind"]
         if "Call" not in end:
             continue
         call = end["Call"]["call"]
-        ident = call["func"]["Regular"]["kind"]["Fun"]["Regular"]
+        ident = resolve_call(c, call["func"]["Regular"]["kind"])
         decl = c.functions[ident]
         if ident not in defs:
             defs[ident] = foreign.declaration(c, rust, source, decl, path(decl))
-        foreign.check_call(c, v, block, "visit", call["args"], decl, defs[ident])
+        foreign.check_operands(c, v, block, "visit", call["args"], decl, defs[ident])
     return defs
 
 
@@ -398,7 +432,10 @@ def check_lean(folder):
         "Linked.sparse_iff", "Linked.eight_width", "Lanes.project_eq",
         "Lanes.equal_eq", "Lanes.all_eq", "Lanes.capture_table",
         "Lanes.test_eq", "Lanes.run_eq", "Linked.terminal_eq",
-        "Linked.laneWrite_eq")]
+        "Linked.laneWrite_eq", "Orbit.stage_fits", "Orbit.masked_eq",
+        "Orbit.window_eq", "Orbit.atValue_eq", "Orbit.reorder_eq",
+        "Orbit.transform_eq", "Orbit.apply_eq", "Orbit.sum_eq",
+        "Orbit.project_eq", "Orbit.encode_eq", "Orbit.encode_law")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))

@@ -1,9 +1,10 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchLaneRange
+public import FormalProof4FHE.HasteBoots.HayateSwitchOrbitEncode
 public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedIndices
 
 @[expose] public section
-/-! The terminal all call uses the actual three release closures.
+/-! The terminal all call runs all three release closures and
+the projected encoder on their captured data.
 The range, message length and suffix bounds are established on both
 directions of the verifier correspondence. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
@@ -62,7 +63,7 @@ def laneWrite (c : Config a) (id : ℕ) (v : Slot a) (xs : List (Slot a))
   | 51,[cap] =>
     match v.field 0,v.field 1 with
     | .word 0,.word n =>
-      (terminal (fun i => Lanes.encode (P a i)) n cap).map fun b => (.flag b,v,s)
+      (terminal (fun i => Orbit.encode (P a i)) n cap).map fun b => (.flag b,v,s)
     | _,_ => none
   | _,_ => challengeWrite c id v xs s
 
@@ -73,8 +74,8 @@ theorem laneWrite_eq (c : Config a) (ok : FlatChannels c) :
   rw [challengeWrite_eq _ ok]
   split
   · rename_i cap
-    have eq := fun n => terminal_eq (a := a) (fun i => Lanes.encode (P a i))
-      (fun _ => Lanes.encode_law _) n cap
+    have eq := fun n => terminal_eq (a := a) (fun i => Orbit.encode (P a i))
+      (fun i => Orbit.encode_law (Orbit.stage_fits a i)) n cap
     simp only [eq]
     rfl
   · rfl

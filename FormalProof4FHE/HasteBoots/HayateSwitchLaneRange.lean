@@ -47,13 +47,6 @@ theorem run_eq (q : Input p) (ok : law e q.enc) (bound : q.offset ≤ q.values.l
       cases q.answer ⟨d,hd⟩ <;> simp [tail]
   exact aux _ fun i hi => (List.mem_range.mp hi).trans_le size
 
-def encode (p : Plan K) : Encode p := fun enc xs =>
-  if xs.length = p.k then some (codeword enc (Rust.takeN p.k 0 xs)) else none
-
-theorem encode_law (enc : Encoder p) : law (encode p) enc := by
-  intro m
-  simp only [encode,List.length_ofFn,take_ofFn,↓reduceIte]
-
 def captured (enc : Encoder p) (ids : p.Draws) (table values : List K) (offset : ℕ) :
     Input p :=
   ⟨enc,Rust.takeN p.k 0 table,ids,values,offset⟩

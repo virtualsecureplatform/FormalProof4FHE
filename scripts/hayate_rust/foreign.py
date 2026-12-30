@@ -120,11 +120,18 @@ def declaration(c, rust, source, d, symbol):
 
 
 def check_call(c, f, block, action, projected, d, desc):
-    sig = d["signature"]
     call = f.blocks[block]["terminator"]["kind"]["Call"]["call"]
     tag = (f.key, block, desc.symbol)
     require(call["func"]["Regular"]["kind"]["Fun"]["Regular"] == d["def_id"],
             *tag, "callee ID mismatch")
+    check_operands(c, f, block, action, projected, d, desc)
+
+
+def check_operands(c, f, block, action, projected, d, desc):
+    """Check operand and result types after resolving the callee."""
+    sig = d["signature"]
+    call = f.blocks[block]["terminator"]["kind"]["Call"]["call"]
+    tag = (f.key, block, desc.symbol)
     require(len(call["args"]) == len(sig["inputs"]) == len(projected),
             *tag, "argument count")
     for j, (operand, expected) in enumerate(zip(call["args"], sig["inputs"])):
