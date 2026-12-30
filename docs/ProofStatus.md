@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One hint per vertex for all pairwise offsets](GSWOneCircular.md#one-hint-per-vertex-for-all-pairwise-offsets)
+reduces the public hint from one bit per pair
+to one bit per vertex.
+
 [Detecting changes chosen from the secret](GSWOneCircular.md#detecting-changes-chosen-from-the-secret)
 bounds the effect of arbitrary changes chosen
 from the secret for the compiled test.

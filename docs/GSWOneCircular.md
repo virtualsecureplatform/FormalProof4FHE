@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One hint per vertex for all pairwise offsets](#one-hint-per-vertex-for-all-pairwise-offsets)
+uses independent secret and vertex strings and
+their bitwise XOR as the shorter public hint.
+
 [Detecting changes chosen from the secret](#detecting-changes-chosen-from-the-secret)
 controls all hint changes at the same secret
 with one negligible average loss.
@@ -21850,6 +21854,35 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One hint per vertex for all pairwise offsets
+
+[VertexPad.full_iff](../FormalProof4FHE/LWE/GSWOneCircularVertexPadSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Draw independent uniform d-bit strings s and x.
+For every i < j give a fresh uniform mask Aᵢⱼ
+and the response
+
+    ⟨s,Aᵢⱼ⟩ + eᵢⱼ + g (xᵢ XOR xⱼ)   modulo 2ʷ.
+
+Use the signed narrow errors as before. The public
+hint is either s XOR x or an independent uniform
+d-bit string. Only the hint changes. Full is
+equivalent to negligible advantage in this game
+for the compiled readers. Theorem private_iff
+compares all polynomial tests at fixed hint with
+SignedError.Private. Theorem baseline proves the
+comparison from the independent hint to a uniform
+table. The genuine hint is still open.
+
+[VertexPad.linear and law](../FormalProof4FHE/LWE/GSWOneCircularVertexPadLaw.lean)
+show that the pairwise XORs of the shorter hint
+give exactly the decoder input for SingleHint.
+After decoding at the genuine hint the signed short
+table is independent of that hint. The pair bits
+in the equations of this game are related by all
+triangle identities. The d-bit string x used to
+produce them remains hidden.
 
 ### Detecting changes chosen from the secret
 

@@ -3441,6 +3441,8 @@ import FormalProof4FHE.LWE.GSWOneCircularOffColumnInput
 import FormalProof4FHE.LWE.GSWOneCircularOffColumnRemove
 import FormalProof4FHE.LWE.GSWOneCircularFreePatternAgreement
 import FormalProof4FHE.LWE.GSWOneCircularFreePatternCondition
+import FormalProof4FHE.LWE.GSWOneCircularVertexPadLaw
+import FormalProof4FHE.LWE.GSWOneCircularVertexPadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25416,6 +25418,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.nonneg
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.point
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FreePattern.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.actual
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.built
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.projection
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.maximum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.baseline
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.equivalent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.private_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexPad.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
