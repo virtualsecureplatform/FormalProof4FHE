@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Logarithmic depth for the encrypted carry decision](#logarithmic-depth-for-the-encrypted-carry-decision)
+bounds the Boolean work involving the secret
+by 40 d² gates and depth 9 (⌊log₂ d⌋ + 1) + 4.
+
 [Adding many binary words in parallel](#adding-many-binary-words-in-parallel)
 gives a gate and depth bound for one bit of a
 modular sum of up to 2^h words.
@@ -22226,6 +22230,23 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Logarithmic depth for the encrypted carry decision
+
+[ShallowPhase.prepare](../FormalProof4FHE/LWE/GSWOneCircularShallowPhaseDecision.lean)
+assumes the public row has been computed and is
+available on the public wires. It negates the mask
+and adds p/4 to the response using public arithmetic.
+These steps cost publicGates and require no evaluation
+on encrypted bits.
+
+The private part selects each negated mask word by
+its corresponding secret bit, sums these d words
+and the adjusted response, and takes the high bit.
+Theorem total proves the exact modular identity.
+When the width is at most d, the resulting circuit
+uses at most 40 d² gates and depth 9 (⌊log₂ d⌋ + 1)
++ 4. The output agrees with NandDecrypt.digit.
 
 ### Adding many binary words in parallel
 

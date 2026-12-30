@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Logarithmic depth for the encrypted carry decision](GSWOneCircular.md#logarithmic-depth-for-the-encrypted-carry-decision)
+separates public arithmetic from the logarithmic
+depth needed to evaluate the encrypted carry.
+
 [Adding many binary words in parallel](GSWOneCircular.md#adding-many-binary-words-in-parallel)
 uses carry-save addition to keep the circuit for
 one bit of a large sum at logarithmic depth.
