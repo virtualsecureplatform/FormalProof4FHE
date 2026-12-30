@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["FormalProof4FHE.HasteBoots." + name
            for name in ("HayateLateMinimum", "HayateSwitchRoots",
                         "HayateSwitchStream", "HayateSwitchTrace", "HayateSwitchVerifier",
-                        "HayateSwitchHonestSound", "HayateSwitchVecBinding")]
+                        "HayateSwitchHonestSound", "HayateSwitchXofTotal")]
 REPLAY = "FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay."
 THEOREMS = ("verifier_pq", "verifier_double", "support_pq", "support_double",
             "Stream.agrees_fields", "verify_cost", "separate", "key_tags", "main_tags",
@@ -32,7 +32,12 @@ THEOREMS = ("verifier_pq", "verifier_double", "support_pq", "support_double",
             "Parameters.load_iff", "Rust.roundtrip", "Rust.trailing", "Rust.subtract",
             "Rust.reply_order", "Rust.preflight_iff", "Rust.child_root", "Rust.loop_eq",
             "Rust.verify_eq", "Rust.encoded_iff", "Rust.execute_iff", "Rust.accurate_iff",
-            "Rust.binding", "Rust.extraction")
+            "Rust.binding", "Rust.extraction", "Rust.rows_index", "Rust.source_rows",
+            "Rust.rows_source", "Rust.decodeAt_spec", "Rust.decode_spec", "Rust.emit_spec",
+            "Rust.emits", "Rust.vector_extraction", "Single.Xof.realize_consistent",
+            "Single.Xof.realize_unseen", "Single.Xof.realize_later", "Rust.replay_iff",
+            "Rust.replay_exists", "Rust.decides", "Rust.no_exhaustion",
+            "Single.Xof.complete_after", "Single.Xof.measured_total")
 
 
 def run(cwd, *args):
