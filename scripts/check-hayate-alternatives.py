@@ -15,10 +15,12 @@ from hayate_receipt import Tape, replay
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ["FormalProof4FHE.HasteBoots." + name
            for name in ("HayateLateMinimum", "HayateSwitchRoots",
-                        "HayateSwitchStream", "HayateSwitchTrace", "HayateSwitchVerifier")]
+                        "HayateSwitchStream", "HayateSwitchTrace", "HayateSwitchVerifier",
+                        "HayateSwitchHonestSound")]
 REPLAY = "FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay."
 THEOREMS = ("verifier_pq", "verifier_double", "support_pq", "support_double",
-            "Stream.agrees_fields", "verify_cost", "separate", "key_tags", "main_tags")
+            "Stream.agrees_fields", "verify_cost", "separate", "key_tags", "main_tags",
+            "Honest.recovered", "Honest.sound_pq", "Honest.sound_double", "Honest.full_cost")
 
 
 def run(cwd, *args):

@@ -59,22 +59,24 @@ theorem base_pull (b : Basis (Fin 6) Goldilocks E) (unit : b 0 = 1)
   obtain ⟨u',rfl,near⟩ := descend π one (short g a i b ok (depth i)) size y hu
   exact ⟨u',near,eq⟩
 
+theorem honest_parent (ok : Good g a) (b : BaseTable i) {u : BaseTable i}
+    (hu : u ∈ parents (baseCode g a i) (stage i).A (baseWord g a i b)) : u = b := by
+  have size : (stage i).w < Fintype.card Goldilocks := by
+    rw [goldilocks_card]
+    exact lt_of_le_of_lt (params i).2.2.2.1 (by decide +kernel)
+  have many := (mem_filter.mp hu).2
+  funext j r
+  have same := list_distance (C := baseCode g a i) (ok i).2 size
+      (v := fun j => u j r) (w := fun j => b j r) _ (subset_univ _) many
+      (fun k hk => congrFun ((@mem_filter _ _ (fun _ => Classical.propDecidable _) _ _).mp hk).2 r)
+  exact congrFun same j
+
 omit [Fintype E] in
 theorem exact_base (ok : Good g a) (b : BaseTable i) {w : Input i → E}
     {v : Bits (depth i) → E} (h : BaseClaim g a i (baseWord g a i b) w v) :
     targets w (embed E b) = v := by
   obtain ⟨u,hu,eq⟩ := h
-  have size : (stage i).w < Fintype.card Goldilocks := by
-    rw [goldilocks_card]
-    exact lt_of_le_of_lt (params i).2.2.2.1 (by decide +kernel)
-  have many := (mem_filter.mp hu).2
-  have same : u = b := by
-    funext j r
-    have same := list_distance (C := baseCode g a i) (ok i).2 size
-      (v := fun j => u j r) (w := fun j => b j r) _ (subset_univ _) many
-      (fun k hk => congrFun ((@mem_filter _ _ (fun _ => Classical.propDecidable _) _ _).mp hk).2 r)
-    exact congrFun same j
-  rwa [← same]
+  rwa [← honest_parent ok b hu]
 
 
 end
