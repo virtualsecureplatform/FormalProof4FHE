@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A prefix missing a vanishing fraction of the hint](#a-prefix-missing-a-vanishing-fraction-of-the-hint)
+proves prefix privacy from binary LWE on the
+vertices omitted from that prefix.
+
 [A prefix of the linear hint](#a-prefix-of-the-linear-hint)
 turns reading r upper rows into retaining only
 the first r rows of the packed product.
@@ -21962,6 +21966,36 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A prefix missing a vanishing fraction of the hint
+
+[PrefixPrivacy.secure](../FormalProof4FHE/LWE/GSWOneCircularPrefixPrivacySecurity.lean)
+assumes OuterLWE.Secure FreeSet.index U. For
+r + U = d eventually, any polynomial SquarePad
+reader at fixed hint can read the complete masked
+row and h modulo Q p^(rd) with negligible advantage.
+The prefix contains w(d² + rd) bits. Theorem
+compiled gives the corresponding result for fresh
+GSW readers when their induced hint reader only
+uses this prefix. The smaller dimension assumption
+implies the usual auxiliary one by BlockLWE.larger.
+
+[PrefixPrivacy.block](../FormalProof4FHE/LWE/GSWOneCircularPrefixPrivacyReduction.lean)
+fixes the first r secret bits. Every retained
+product has its first endpoint fixed. A public
+translation of each mask removes it exactly. The
+remaining U secret positions are independent fair
+bits. Compile the conditional test into ordinary
+binary LWE and average over the fixed positions.
+Packing and the two noise comparisons cost at most
+twice ProductBaseline.err in total.
+
+Theorem almost instantiates U = w. With
+R = FreeSet.rounds k and d = 2 R w, theorem
+missing gives an undisclosed fraction of 1/(4R)
+eventually. This assumption is at dimension w,
+which is smaller than d. Privacy with the entire
+hint remains open.
 
 ### A prefix of the linear hint
 

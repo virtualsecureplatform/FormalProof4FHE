@@ -3502,6 +3502,8 @@ import FormalProof4FHE.LWE.GSWOneCircularHintExtractLabel
 import FormalProof4FHE.LWE.GSWOneCircularHintExtractSecurity
 import FormalProof4FHE.LWE.GSWOneCircularHintPrefixProduct
 import FormalProof4FHE.LWE.GSWOneCircularHintPrefixResidue
+import FormalProof4FHE.LWE.GSWOneCircularPrefixPrivacyReduction
+import FormalProof4FHE.LWE.GSWOneCircularPrefixPrivacySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25958,6 +25960,25 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.hidden
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.transfer
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.HintPrefix.gap_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.real
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.builds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.stage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.constant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.rows_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.block
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.digits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.price
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.packed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.compiled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.partition
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.almost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PrefixPrivacy.missing
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
