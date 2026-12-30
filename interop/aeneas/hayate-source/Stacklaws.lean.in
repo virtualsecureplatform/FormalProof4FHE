@@ -273,15 +273,26 @@ theorem forward_rules {vs₀ : List Datum} {host : Heap}
       (ForwardRun.Boundary meaning i a host vs₀) (ForwardRun.During meaning i a host vs₀) :=
   ⟨ForwardRun.calls sel input,ForwardRun.parallel sel,ForwardRun.external sel,
     ForwardRun.edges sel input⟩
+/-- The seven fixed serializers use the actual tuple fields, bincode
+    writer, owner bytes and reset digest of the executed frame. -/
+theorem fixed_rules {host : Heap} {ptr : Address} {buf : HayateRustUllbcFixedServices.Buffers}
+    (sel : HayateRustUllbcFixedServices.Selected i)
+    (input : Tables.FixedTransfer i a host ptr buf) :
+    LocalRules system enc api meaning w id fuel depth i a
+      (FixedRun.Boundary meaning host ptr buf (system.readHash w))
+      (FixedRun.During meaning i host ptr buf (system.readHash w)) :=
+  ⟨FixedRun.calls sel,FixedRun.parallel sel,FixedRun.external sel input,
+    FixedRun.edges sel input⟩
 /-- Local invariants for the remaining private methods and the public
-    submissions. The dispatchers, group worker, leaf loop and six
-    digest wrappers are covered by the local execution proofs above. -/
+    submissions. The dispatchers, group worker, leaf loop, six
+    digest wrappers and seven fixed serializers already have local rules. -/
 structure Laws (system : System G) (enc : Encoding α) (api : Platform α)
     (meaning : Interpretation α G) : Prop where
   exports : Exports api meaning
   methods : ∀ {i a left heap state}, ¬ HayateRustUllbcUnitSites.Selected i →
     i ≠ tableWorker.id → i ≠ tableLeaves.id →
     ¬ HayateRustUllbcForwardSites.Selected i →
+    ¬ HayateRustUllbcFixedServices.Selected i →
     (convention enc meaning).entering i a left heap state →
     ∀ w id fuel depth, ∃ R mark,
       LocalRules system enc api meaning w id fuel depth i a R mark ∧
@@ -330,7 +341,11 @@ theorem Laws.for_call (law : Laws system enc api meaning)
   by_cases fw : HayateRustUllbcForwardSites.Selected i
   · obtain ⟨host,vals,input,start⟩ := ForwardRun.recover fw entering
     exact ⟨_,_,forward_rules fw input,start,fun out stop done => ForwardRun.done fw out stop done⟩
-  exact law.methods (i := i) sel group₀ leaf₀ fw entering w id fuel depth
+  by_cases fx : HayateRustUllbcFixedServices.Selected i
+  · obtain ⟨host,ptr,buf,input,start⟩ :=
+      FixedRun.recover (read := system.readHash w) fx entering
+    exact ⟨_,_,fixed_rules fx input,start,fun out stop done => FixedRun.done fx out stop done⟩
+  exact law.methods (i := i) sel group₀ leaf₀ fw fx entering w id fuel depth
 theorem Laws.descend (law : Laws system enc api meaning) :
     SourceRun.Includes (RawRun.tree (platform system enc api) w id fuel depth)
       (stackCalls system enc meaning w id fuel depth) := by
@@ -359,5 +374,7 @@ end Native
 #print axioms Native.StackRun.leaf_rules
 
 #print axioms Native.StackRun.forward_rules
+
+#print axioms Native.StackRun.fixed_rules
 end
 end RustMachine
