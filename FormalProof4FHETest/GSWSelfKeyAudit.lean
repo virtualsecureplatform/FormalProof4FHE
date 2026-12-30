@@ -3623,6 +3623,7 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundGateTransfer
 import FormalProof4FHE.LWE.GSWOneCircularRoundSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularRandomPhaseGate
 import FormalProof4FHE.LWE.GSWOneCircularRandomCircuitSecurity
+import FormalProof4FHE.LWE.GSWOneCircularCoarseQueryComparison
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27345,6 +27346,27 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.bounds
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.inflated
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.error
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.move_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.center
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.adjusted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.near_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.decode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.unique_draw
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.density
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.location
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.local_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.CoarseQuery.keeps
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

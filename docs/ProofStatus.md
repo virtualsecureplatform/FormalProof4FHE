@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Short uniform coefficients for a direct refresh](GSWOneCircular.md#short-uniform-coefficients-for-a-direct-refresh)
+proves a factor two for the error when only two
+interior intervals of the short phase are tested.
+
 [Full security from the encrypted high bit of a uniform row](GSWOneCircular.md#full-security-from-the-encrypted-high-bit-of-a-uniform-row)
 requires average error probability at most 1/d⁷
 for the public high-bit evaluation circuit.

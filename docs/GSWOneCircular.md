@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Short uniform coefficients for a direct refresh](#short-uniform-coefficients-for-a-direct-refresh)
+uses a short random public query to refresh a bit
+under the original ordinary LWE helper distribution.
+
 [Full security from the encrypted high bit of a uniform row](#full-security-from-the-encrypted-high-bit-of-a-uniform-row)
 counts the three calls and derives the full stored
 comparison from an encrypted high bit of one uniform row.
@@ -22274,6 +22278,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Short uniform coefficients for a direct refresh
+
+[CoarseQuery.transfer](../FormalProof4FHE/LWE/GSWOneCircularCoarseQueryComparison.lean)
+starts from AverageRefresh. Set p = 2^w, d = FreeSet.aux k.
+Use any even divisor v of p with 64(d+1) ≤ v.
+Add p/4 to the live response and drop the low digits
+of every live coefficient by division by u = p/v.
+When the bit has error at most 7p/32, the phase of
+the resulting short query divided by v belongs to
+[1/64,31/64] for zero or [33/64,63/64] for one.
+This is a deterministic guarantee for each secret.
+
+Theorems uniform and density compare this experiment
+with an independent uniform query modulo v. Translation
+by a multiple of u permutes the high digits. The map
+from each live mask, bit and error to the original
+row is injective, and the original row space has size
+at most twice that of the draws. Thus the failure
+probability in AverageRefresh is at most twice that
+on uniform short queries. Failures outside the two
+indicated intervals need not be counted. Every helper
+row stays at its original full precision.
 
 ### Full security from the encrypted high bit of a uniform row
 
