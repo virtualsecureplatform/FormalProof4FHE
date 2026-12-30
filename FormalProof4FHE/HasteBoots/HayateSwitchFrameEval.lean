@@ -81,6 +81,9 @@ def constant : Literal → Cell X
   | _ => .empty
 
 def binary : BinOp → Cell X → Cell X → Cell X
+  -- The slice equality loop takes a shared element address and
+  -- immediately reads it. Keep the slice bound on the thin view.
+  | .offset,.vector n get,.word i => if i < n then get i else .empty
   | .bitOr,.wide x,.wide y => .wide (x ||| y)
   | .wrapShr,.wide x,.word y => .wide (x >>> (y % 128))
   | .wrapShl,.wide x,.word y => .wide ((x <<< (y % 128)) % 2^128)
@@ -153,6 +156,14 @@ def expression (globals bank : Bank X) : Value → Cell X
   | .ref .shared x _ | .rawShared x _ => view globals bank x
   | .ref _ x _ => address globals bank x
   | .binary op x y => .binary op (operand globals bank x) (operand globals bank y)
+  | .cast .boolNot x =>
+    match operand globals bank x with
+    | .flag b => .flag (!b)
+    | _ => .empty
+  | .cast (.rawPtr _ _) x =>
+    match operand globals bank x with
+    | .vector n get => .vector n get
+    | _ => .empty
   | .cast .boolToU64 x =>
     match operand globals bank x with
     | .flag b => .word b.toNat

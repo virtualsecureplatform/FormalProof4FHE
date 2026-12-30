@@ -53,12 +53,17 @@ inductive BinOp
   | wrapAdd | wrapSub | wrapMul | wrapShl | div | rem
   | bitOr | bitAnd | eq | ne | lt | le | gt | ge
   | wrapShr
+  | offset
 
+/-- Unary operations in the extracted fragments. Charon represents
+    both casts and Boolean negation with UnaryOp. -/
 inductive Cast
   | scalar (src dst : Size)
   | unsize (src dst len : Nat)
   | transmute (src dst : Nat)
   | boolToU64
+  | boolNot
+  | rawPtr (src dst : Nat)
 
 inductive Borrow
   | shared | exclusive | twoPhase | uniqueImmutable

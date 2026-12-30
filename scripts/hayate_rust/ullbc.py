@@ -132,7 +132,7 @@ def operands(xs):
 
 BORROW = {"Shared": "shared", "Mut": "exclusive", "TwoPhaseMut": "twoPhase",
           "UniqueImmutable": "uniqueImmutable"}
-BINARY = {"BitOr": "bitOr", "BitAnd": "bitAnd", "Eq": "eq", "Ne": "ne",
+BINARY = {"Offset": "offset", "BitOr": "bitOr", "BitAnd": "bitAnd", "Eq": "eq", "Ne": "ne",
           "Lt": "lt", "Le": "le", "Gt": "gt", "Ge": "ge"}
 
 
@@ -149,6 +149,8 @@ def binary(op):
 
 
 def cast(op):
+    if op == "Not":
+        return ".boolNot"
     tag, data = single(op)
     require(tag == "Cast", "unary operator", op)
     kind, xs = single(data)
@@ -156,6 +158,8 @@ def cast(op):
         if xs == ["Bool", {"UInt": "U64"}]:
             return ".boolToU64"
         return f".scalar {uint(xs[0]['UInt'])} {uint(xs[1]['UInt'])}"
+    if kind == "RawPtr":
+        return f".rawPtr {ty(xs[0])} {ty(xs[1])}"
     if kind == "Unsize":
         return f".unsize {ty(xs[0])} {ty(xs[1])} {natural(xs[2]['Length'])}"
     require(kind == "Transmute", "cast", op)

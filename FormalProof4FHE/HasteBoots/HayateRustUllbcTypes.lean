@@ -28,6 +28,7 @@ def binTypes (t : Nat) (f : BinOp) (x y : Operand) : Bool :=
   | .eq | .ne => cmp && same && (left == usize || left == w32 || left == w64)
   | .ge => cmp && same && (left == usize || left == w128)
   | .lt | .le | .gt => cmp && same && left == usize
+  | .offset => false
   | .wrapMul => same && t == left && (left == usize || left == w128)
   | .wrapShr => t == usize && left == usize && right == w32
   | .wrapShl => t == left && right == usize && (left == usize || left == w64)
@@ -42,6 +43,8 @@ def supported (ty : Nat) : Value → Bool
   | .binary f x y => binTypes ty f x y
   | .cast (.scalar src dst) x =>
     x.ty == releaseLayout.unsigned src && ty == releaseLayout.unsigned dst
+  | .cast .boolNot x => x.ty == releaseLayout.boolean && ty == releaseLayout.boolean
+  | .cast (.rawPtr _ _) _ => false
   | .cast .boolToU64 x =>
     x.ty == releaseLayout.boolean && ty == releaseLayout.unsigned .u64
   | .cast (.transmute src dst) x => x.ty == src && ty == dst && boxPointer src dst

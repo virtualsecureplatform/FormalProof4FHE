@@ -58,6 +58,7 @@ def binary (mem : Heap) (f : BinOp) (x y : Operand) : Option (Datum × Heap) := 
 
 def cast : Cast → Datum → Option Datum
   | .scalar src dst, .bits n => some (.bits (unsigned dst (unsigned src n)))
+  | .boolNot, .bits b => if b ≤ 1 then some (.bits (1-b)) else none
   | .boolToU64, .bits b => if b ≤ 1 then some (.bits b) else none
   | .unsize _ _ len, .pointer addr none => some (.pointer addr (some len))
   | .transmute src dst, .pointer addr none =>

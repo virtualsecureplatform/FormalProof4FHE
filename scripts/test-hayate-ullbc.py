@@ -591,10 +591,20 @@ class Reader(unittest.TestCase):
         self.assertRaises(ValueError, ir.value, {"UnaryOp": [{"Not": {}}, {"Move": slot(1)}]})
 
     def test_arithmetic_modes(self):
-        for op in [{"Add": "Checked"}, {"Div": "Wrap"}, {"Shr": "Wrap"}, "Missing"]:
+        for op in [{"Add": "Checked"}, {"Div": "Wrap"}, {"Shr": "Checked"}, "Missing"]:
             self.assertRaises(ValueError, ir.binary, op)
         self.assertEqual(ir.binary({"Rem": "UB"}), ".rem")
         self.assertEqual(ir.binary({"Shl": "Wrap"}), ".wrapShl")
+        self.assertEqual(ir.binary({"Shr": "Wrap"}), ".wrapShr")
+
+    def test_comparison_operations(self):
+        src, dst = {"Deduplicated": 65}, {"Deduplicated": 66}
+        self.assertEqual(ir.value({"UnaryOp": ["Not", {"Move": slot(3)}]}),
+                         ".cast (.boolNot) (.move (.slot 3 24))")
+        self.assertEqual(ir.cast({"Cast": {"RawPtr": [src, dst]}}), ".rawPtr 65 66")
+        self.assertEqual(ir.binary("Offset"), ".offset")
+        self.assertRaises(ValueError, ir.cast, "Neg")
+        self.assertRaises(ValueError, ir.binary, {"Offset": "Wrap"})
 
     def test_index_projections(self):
         offset = {"offset": {"Copy": slot(4)}, "from_end": False}
