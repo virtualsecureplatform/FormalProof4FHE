@@ -534,7 +534,11 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcNodeExecution",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcNodeSites",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcNodeControl",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcNodeReplay"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcNodeReplay",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathData",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathPlan",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathOrder",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathKeys"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 

@@ -522,7 +522,11 @@ PROJECT = ["FormalProof4FHE.HasteBoots." + name for name in
             "HayateRustUllbcNodeExecution",
             "HayateRustUllbcNodeSites",
             "HayateRustUllbcNodeControl",
-            "HayateRustUllbcNodeReplay")]
+            "HayateRustUllbcNodeReplay",
+            "HayateRustUllbcPathData",
+            "HayateRustUllbcPathPlan",
+            "HayateRustUllbcPathOrder",
+            "HayateRustUllbcPathKeys")]
 
 
 def run(command, log, cwd=ROOT):
