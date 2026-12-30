@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Full key security with polynomial lists of local tests](GSWOneCircular.md#full-key-security-with-polynomial-lists-of-local-tests)
+allows every fixed multiple of the
+key length subject to the local circuit condition.
+
 [Local choices of circuits on the second control block](GSWOneCircular.md#local-choices-of-circuits-on-the-second-control-block)
 combines local agreement on one set
 of positions with insensitivity on a second set.

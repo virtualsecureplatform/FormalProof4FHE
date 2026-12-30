@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full key security with polynomial lists of local tests](#full-key-security-with-polynomial-lists-of-local-tests)
+gives a conditional linear-size result
+for randomized circuits under ordinary binary LWE.
+
 [Local choices of circuits on the second control block](#local-choices-of-circuits-on-the-second-control-block)
 permits an input-dependent choice of
 circuit for each set of mask probes.
@@ -22666,6 +22670,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full key security with polynomial lists of local tests
+
+[ProbeSecurity.family](../FormalProof4FHE/LWE/GSWOneCircularProbeSecurityFamily.lean)
+proves reusable correctness and real-versus-zero security
+under `Hard dimension` for a class of randomized circuits of
+size at most c times the stored key length. All same-key public
+rows and every response are available. The observer must satisfy
+the local representation in `ProbeCover.Local` on every branch,
+with a polynomial bound on the total list size. Different
+branches may use different circuits, secret blocks and probes.
+
+The proof first bounds two evaluations that share the same
+errors. The contribution of the chosen rows decreases as
+2 raised to minus (⌊log₂ k⌋+1)² before taking square roots.
+Two square roots and polynomial factors preserve negligibility.
+The theorem `secure` also permits a polynomial gate budget.
+A linear gate bound alone has not been shown to imply the
+local representation. `KeyLinear.Protected fresh` remains open.
 
 ### Local choices of circuits on the second control block
 

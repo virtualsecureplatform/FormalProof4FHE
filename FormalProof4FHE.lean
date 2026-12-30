@@ -3778,6 +3778,7 @@ import FormalProof4FHE.LWE.GSWOneCircularNoisyWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularBlockWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularProbeGatesBound
 import FormalProof4FHE.LWE.GSWOneCircularProbeCoverBound
+import FormalProof4FHE.LWE.GSWOneCircularProbeSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

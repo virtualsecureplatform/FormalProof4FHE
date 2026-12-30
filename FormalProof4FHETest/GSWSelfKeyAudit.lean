@@ -3722,6 +3722,7 @@ import FormalProof4FHE.LWE.GSWOneCircularNoisyWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularBlockWaveBound
 import FormalProof4FHE.LWE.GSWOneCircularProbeGatesBound
 import FormalProof4FHE.LWE.GSWOneCircularProbeCoverBound
+import FormalProof4FHE.LWE.GSWOneCircularProbeSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28391,6 +28392,13 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.menu
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeCover.game
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeSecurity.Observer.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeSecurity.branch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeSecurity.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeSecurity.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeSecurity.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeSecurity.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ProbeSecurity.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
