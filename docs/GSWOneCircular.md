@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Selecting among exponentially many input tables](#selecting-among-exponentially-many-input-tables)
+allows adaptive choice among nearly one
+bit of alternatives per triangular column.
+
 [A common score bound at each short input](#a-common-score-bound-at-each-short-input)
 makes the ideal and honest concentration
 bounds uniform in the choice of reader.
@@ -21902,6 +21906,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Selecting among exponentially many input tables
+
+[SeedMenu.fair_select and honest_select](../FormalProof4FHE/LWE/GSWOneCircularSeedMenuSecurity.lean)
+consider a common finite uniform sample and any
+list of functions of that sample. For the ideal
+estimate each function must give a uniform short
+table. For the honest estimate each must give a
+uniform mask. The outputs may be arbitrarily
+correlated. After seeing the sample, select any
+entry and replace all but the low t = floor(w/3)
+bits by arbitrary values. In the honest case
+recompute the response with any binary secret
+and any bounded error vector chosen after the
+sample. The stored observer can also depend on
+the sample.
+
+For n = d choose 2, the list may have up to
+
+    2^(n − t(d+1) − 2w)
+
+entries at sufficiently large parameters.
+[SeedMenu.fraction](../FormalProof4FHE/LWE/GSWOneCircularSeedMenuBudget.lean)
+shows that the exponent eventually reaches
+p n/(p+1) for every fixed natural p.
+
+The ideal mean absolute error from the corresponding
+ideal stored score is at most M 2^(−w). The honest
+mean absolute error from the corresponding fixed
+secret center is at most IntervalTriangle.cost k
+plus M 2^(−w). Both are negligible. These are two
+unconditional concentration results. Comparing the
+two centers for unrestricted readers is still open.
 
 ### A common score bound at each short input
 

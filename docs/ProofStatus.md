@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Selecting among exponentially many input tables](GSWOneCircular.md#selecting-among-exponentially-many-input-tables)
+preserves the two conditional bounds under
+adaptive choice from exponentially large lists.
+
 [A common score bound at each short input](GSWOneCircular.md#a-common-score-bound-at-each-short-input)
 controls all readers, secrets and bounded
 errors with common functions of the low seed.
