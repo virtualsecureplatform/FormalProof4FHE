@@ -1543,7 +1543,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeMultiply", "PrimeSlice", "PrimeTailSetup")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1856,7 +1856,22 @@ def check_lean(folder):
         "Prime.invoke_iff", "Prime.DoneAt.after", "Prime.DoneAt.finish",
         "Prime.chunk_eq", "Prime.read1", "Prime.store1",
         "Prime.read8", "Prime.store8", "Prime.read4",
-        "Prime.two_left", "Prime.two_right", "Prime.store4")]
+        "Prime.two_left", "Prime.two_right", "Prime.store4",
+        "Prime.Pass.upto_begin", "Prime.Pass.upto_end", "Prime.Pass.zero",
+        "Prime.Pass.next", "Prime.Pass.final_pos", "Prime.Pass.fits",
+        "Prime.Pass.upto_read", "Prime.Pass.upto_write", "Prime.Pass.upto_step",
+        "Prime.Pass.read_left", "Prime.Pass.read_right", "Prime.Pass.write_left",
+        "Prime.Pass.write_right", "Prime.Pass.step_left", "Prime.Pass.step_right",
+        "Prime.Tail.enough", "Prime.Tail.lane_pair", "Prime.Tail.two_output",
+        "Prime.Tail.one_output", "Prime.Tail.output_eq", "Prime.Tail.bounds",
+        "Prime.Tail.load8", "Prime.Tail.save8", "Prime.Tail.cast_four",
+        "Prime.Tail.cast_swap", "Prime.Tail.permute_pair", "Prime.Tail.select",
+        "Prime.Tail.permute", "Prime.Tail.fetch", "Prime.Tail.separate",
+        "Prime.Tail.do_times", "Prime.Tail.do_plus", "Prime.Tail.do_minus",
+        "Prime.Tail.reassemble", "Prime.Tail.cast_out", "Prime.Tail.publish",
+        "Prime.Tail.step", "Prime.Tail.visit", "Prime.Tail.exhausted",
+        "Prime.Tail.complete", "Prime.Tail.index", "Prime.Tail.zipped_eq",
+        "Prime.Tail.prepare", "Prime.Tail.run")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
