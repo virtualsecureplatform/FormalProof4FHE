@@ -28,7 +28,7 @@ variable (api : Backend) (rest : SetupTail) (arg : Rust.Public) (pf : Rust.Proof
 def payloadOf (a : Setup) (tag : Digest) (p : Prepared) : Payload (Atom a) where
   extension := scalar ∘ value
   digest := digest
-  opening x := .custom (.opening x.opening)
+  opening x := .custom (.opening (Serialize.opening x))
   tag := digest tag
   prepared := preparedDigest p.digest
   plan := planSlots a

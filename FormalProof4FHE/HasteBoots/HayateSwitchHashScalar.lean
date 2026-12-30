@@ -30,10 +30,12 @@ abbrev Pack := Message → List Raw → Option Message
 def tag := NativeTranscript.utf8 "PRS-col1"
 
 def message (i w : ℕ) (ys : List Raw) :=
-  tag ++ littleEndian 8 i ++ littleEndian 8 w ++ ys.flatMap raw
+  tag ++ littleEndian 8 i ++ littleEndian 8 w ++ Serialize.bytes ys
 
 theorem message_eq (i : ℕ) (v : Column width) :
-    message i width (List.ofFn v) = leaf i v := rfl
+    message i width (List.ofFn v) = leaf i (Serialize.word ∘ v) := by
+  rw [message,Serialize.bytes,List.map_ofFn]
+  rfl
 
 def byte : V → Byte
   | .word n => Fin.ofNat 256 n

@@ -31,7 +31,7 @@ def rowState (f : ℕ → Column width) (gs : List (List ℕ)) (buf : List Messa
 theorem row_path (api : Backend) (f : ℕ → Column width) (pos : 0 < width)
     (ids : List ℕ) (nd : ids.Nodup) (gs : List (List ℕ)) (buf : List Message)
     (hs : List Digest) (t : List Message) (cap : buf.length = 8) :
-    let us := leafInputs f ids
+    let us := leafInputs (Serialize.columns f) ids
     ∃ k ≤ 98, ∃ bs : List Message, bs.length = 8 ∧
       LeafPath api ((rowState f (ids::gs) buf hs t).frame 16) k
         ((rowState f gs bs (hs ++ us.map api.hash) (t ++ us)).frame 16) := by
@@ -45,9 +45,9 @@ theorem row_path (api : Backend) (f : ℕ → Column width) (pos : 0 < width)
     obtain ⟨i,_,rfl⟩ := List.mem_map.mp hx
     exact List.length_ofFn
   have res := chunk_path api s g cap len size
-  have messages : (work s.w g).map item = leafInputs f ids := by
+  have messages : (work s.w g).map item = leafInputs (Serialize.columns f) ids := by
     rw [same,List.map_map]
-    simp [Function.comp_def,item,leafInputs,message_eq]
+    simp [Function.comp_def,item,leafInputs,message_eq,Serialize.columns]
   dsimp only at res
   rw [messages] at res
   exact res
@@ -55,7 +55,7 @@ theorem row_path (api : Backend) (f : ℕ → Column width) (pos : 0 < width)
 theorem rows (api : Backend) (f : ℕ → Column width) (pos : 0 < width) (gs : List (List ℕ))
     (nd : gs.flatten.Nodup) (buf : List Message) (cap : buf.length = 8)
     (hs : List Digest) (t : List Message) :
-    let us := leafInputs f gs.flatten
+    let us := leafInputs (Serialize.columns f) gs.flatten
     LeafTotal api ((rowState f gs buf hs t).frame 16) (98*gs.length+4)
       (post (hs ++ us.map api.hash) (t ++ us)) := by
   induction gs generalizing buf hs t with
@@ -65,9 +65,9 @@ theorem rows (api : Backend) (f : ℕ → Column width) (pos : 0 < width) (gs : 
   | cons g gs ih =>
     rw [List.flatten_cons,List.nodup_append] at nd
     obtain ⟨k,hk,bs,size,path⟩ := row_path api f pos g nd.1 gs buf hs t cap
-    have tail := ih nd.2.1 bs size (hs ++ (leafInputs f g).map api.hash) (t ++ leafInputs f g)
+    have tail := ih nd.2.1 bs size (hs ++ (leafInputs (Serialize.columns f) g).map api.hash) (t ++ leafInputs (Serialize.columns f) g)
     dsimp only at tail ⊢
-    have eq : leafInputs f (g::gs).flatten = leafInputs f g ++ leafInputs f gs.flatten := by
+    have eq : leafInputs (Serialize.columns f) (g::gs).flatten = leafInputs (Serialize.columns f) g ++ leafInputs (Serialize.columns f) gs.flatten := by
       simp [leafInputs]
     rw [eq,List.map_append,← List.append_assoc,← List.append_assoc,List.length_cons]
     exact tail.after path (by omega)

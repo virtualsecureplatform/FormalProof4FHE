@@ -42,9 +42,9 @@ theorem root_auth (stage : b.stage i = stageAt a j) (here : b.round i = round x)
   obtain ⟨u,call,more⟩ := authenticate ok
   rw [here,stage] at call
   change (if stageKey (stageAt a j).cell = some j then
-    some (auth c.api a j x.opening root ids (decide (i = 0)) h) else none) =
+    some (auth c.api a j (Serialize.opening x) root ids (decide (i = 0)) h) else none) =
     some (.flag true,u) at call
-  rw [ite_eq_left (key j),Option.some.injEq,auth] at call
+  rw [ite_eq_left (key j),Option.some.injEq,auth,Serialize.opening_eq] at call
   cases eq : (format a j (decide (i = 0))).authenticate c.api x.opening root ids with
   | none => rw [eq] at call; cases call
   | some keys =>
@@ -62,7 +62,7 @@ theorem get_values (here : b.round i = round x)
         (carry root v).selected b i child pts (.index j ids)) h t := by
   obtain ⟨z,u,call,more⟩ := read_symbols ok
   rw [here] at call
-  change some (observed a j x.opening ids v.rows (decide (i = 0)),h) = some (z,u) at call
+  change some (observed a j (Serialize.opening x) ids v.rows (decide (i = 0)),h) = some (z,u) at call
   rw [observed_eq,Option.some.injEq,Prod.mk.injEq] at call
   obtain ⟨rfl,rfl⟩ := call
   split at more

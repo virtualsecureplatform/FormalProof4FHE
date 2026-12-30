@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordBytes
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameModel
 
 @[expose] public section
@@ -39,7 +40,7 @@ def weights (arg : Rust.Public) := (arg.weights.map value).map sextic
 def inputs (api : Backend) (rest : SetupTail) (arg : Rust.Public) : Payload (Atom a) where
   extension := scalar ∘ value
   digest := digest
-  opening x := .custom (.opening x.opening)
+  opening x := .custom (.opening (Serialize.opening x))
   tag := digest (api.hash (keyInput rest arg))
   prepared := preparedDigest (prepare api.hash arg.mode (weights arg)).digest
   plan := planSlots a

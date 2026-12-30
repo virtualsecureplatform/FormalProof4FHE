@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordBytes
 public import FormalProof4FHE.HasteBoots.HayateSwitchTapeBind
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeLive
 
@@ -29,7 +30,7 @@ open TranscriptFrame (littleEndian sized)
 open NativeTranscript (utf8)
 
 
-def packCall : Calls Data Unit := fun id xs m =>
+def packCall (out : Raw → ℕ) : Calls Data Unit := fun id xs m =>
   match id,xs with
   | 177,[.custom (.limbs ys)] => some (.custom (.limbs ys),m)
   | 178,[.ptr p] =>
@@ -38,7 +39,7 @@ def packCall : Calls Data Unit := fun id xs m =>
     | .custom (.limbs (x::ys)) => some (.present (.custom (.limb x)),
         m.write p (.custom (.limbs ys)))
     | _ => none
-  | 179,[.custom (.limb x)] => some (.word x.val,m)
+  | 179,[.custom (.limb x)] => some (.word (out x),m)
   | 89,[.word n] => some (.custom (.bytes (littleEndian 8 n)),m)
   | 180,[.ptr p,.custom (.bytes ys)] =>
     match m.slots p with
@@ -46,37 +47,37 @@ def packCall : Calls Data Unit := fun id xs m =>
     | _ => none
   | _,_ => none
 
-def packVM : Machine Data Unit := ⟨Code.sexticGlobal,packCall⟩
+def packVM (out : Raw → ℕ) : Machine Data Unit := ⟨Code.sexticGlobal,packCall out⟩
 
 def packing (buf : Bytes) (xs : List Raw) : Live Data :=
   [(2,Code.borrow Code.pack),(5,.custom (.limbs xs)),(Code.pack.locals.length,.custom (.bytes buf))]
 
 theorem pack_loop (buf : Bytes) (xs : List Raw) :
-    Code.Ensures packVM Code.pack 3 (6*xs.length + 2) (packing buf xs) ()
-      (some (.absent,.custom (.bytes (buf ++ xs.flatMap raw)),())) := by
+    Code.Ensures (packVM fun x => (Wire.Replay.Rust.canonical x).val) Code.pack 3 (6*xs.length + 2) (packing buf xs) ()
+      (some (.absent,.custom (.bytes (buf ++ Serialize.bytes xs)),())) := by
   induction xs generalizing buf with
   | nil =>
-    rw [List.flatMap_nil,List.append_nil]
+    rw [show Serialize.bytes [] = [] from rfl,List.append_nil]
     intro b
     rfl
   | cons x xs ih =>
-    rw [List.flatMap_cons,← List.append_assoc,List.length_cons,
+    rw [Serialize.cons,← List.append_assoc,List.length_cons,
       show 6*(xs.length+1)+2 = 6+(6*xs.length+2) by omega]
     intro b
-    exact (ih (buf ++ raw x)).advance 6 ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
+    exact (ih (buf ++ raw (Wire.Replay.Rust.canonical x))).advance 6 ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 def pack (buf : Bytes) (xs : List Raw) : Option Bytes := do
-  let (_,.custom (.bytes ys),_) ← Code.mutate packVM Code.pack (2+(6*xs.length+2))
+  let (_,.custom (.bytes ys),_) ← Code.mutate (packVM Words.source.value) Code.pack (2+(6*xs.length+2))
     [.custom (.limbs xs),Code.borrow Code.pack] (.custom (.bytes buf)) () | none
   pure ys
 
 theorem pack_eq (buf : Bytes) (xs : List Raw) :
-    pack buf xs = some (buf ++ xs.flatMap raw) := by
-  have run : Code.mutate packVM Code.pack (2+(6*xs.length+2))
+    pack buf xs = some (buf ++ Serialize.bytes xs) := by
+  have run : Code.mutate (packVM fun x => (Wire.Replay.Rust.canonical x).val) Code.pack (2+(6*xs.length+2))
       [.custom (.limbs xs),Code.borrow Code.pack] (.custom (.bytes buf)) () =
-      some (.absent,.custom (.bytes (buf ++ xs.flatMap raw)),()) :=
+      some (.absent,.custom (.bytes (buf ++ Serialize.bytes xs)),()) :=
     (pack_loop buf xs).advance 2 ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
-  rw [pack,run]
+  rw [pack,Serialize.value_eq,run]
   rfl
 
 end Transcript

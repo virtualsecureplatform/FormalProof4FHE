@@ -27,7 +27,7 @@ variable {n d width : ℕ}
 def Request.fuel (a : Request) := 16 + (10 + cost a.ids.length a.d)
 
 def Request.result (a : Request) (api : Backend) :=
-  api.authenticate a.width a.root a.d a.ids a.xs a.aux
+  api.authenticate a.width a.root a.d a.ids (a.xs.map Serialize.word) a.aux
 
 def verify (fn : Hashing) (a : Request) : Option (Option (List Input)) := do
   let (.flag accepted,t) ← Code.eval (vm fn) Code.sparse a.fuel a.args [] | none
@@ -39,7 +39,7 @@ theorem total (ok : Shape a) (groups : grouped fn api)
     (leaves : a.width * a.ids.length = a.xs.length → LeafResult fn api a) :
     Code.Total (vm fn) Code.sparse (a.pre 0) a.fuel (outcome (a.result api)) := by
   have path := guards fn ok
-  rw [Request.result,Backend.authenticate]
+  rw [Request.result,Backend.authenticate,List.length_map]
   by_cases size : a.width * a.ids.length = a.xs.length
   · rw [ite_eq_left size] at path ⊢
     exact (from_leaves ok groups (leaves size)).after path le_rfl
@@ -86,7 +86,7 @@ theorem accepts_iff (ok : Shape a) (groups : grouped fn api)
 
 def backend (api : Backend) : Hashing where
   leaves ids xs width :=
-    let log := leafInputs (unpack width ids xs) ids
+    let log := leafInputs (unpack width ids (xs.map Serialize.word)) ids
     some (api.groups log,log)
   groups us := some (api.groups us,us)
 

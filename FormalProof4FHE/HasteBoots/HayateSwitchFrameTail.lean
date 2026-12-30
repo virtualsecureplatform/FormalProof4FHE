@@ -29,7 +29,7 @@ variable {rs : List Digest} {root next : Digest} {x u : Rust.Round}
 
 def round (x : Rust.Round) : Round (Atom a) :=
   ⟨fields x.answers.val,ofList (fun xy => .vector 2 (pair xy)) x.polys.val,
-    .custom (.opening x.opening)⟩
+    .custom (.opening (Serialize.opening x))⟩
 
 structure Valid (b : Args (Atom a)) : Prop where
   checked : b.checked

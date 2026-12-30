@@ -40,7 +40,7 @@ theorem sparse_iff (api : Backend) (op : Sparse) (r : Digest) (ids : (P a j).Dra
     let q := sparseRequest op r (P a j).n.log2 (Wire.positions ids) (Model.format a j base).width
     (Merkle.vm (Hashing.calls api)).reaches Code.sparse (.atBlock 0 (Code.args q.args []))
         (.flag true) t ↔
-      (Model.format a j base).authenticate api op r ids = some t := by
+      (Model.format a j base).authenticate api (Serialize.normalize op) r ids = some t := by
   have ok := schedule_shape op r ids base
   exact Merkle.accepts_iff ok (fn := Hashing.calls api) (api := api) (fun us _ => Hashing.groups_eq api us)
     (fun size => Hashing.leaves_eq api _ _ ok.pos (eight_width a j base) ok.sorted size) t

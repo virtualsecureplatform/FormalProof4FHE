@@ -46,7 +46,7 @@ theorem leaf_start (api : Backend) (f : ℕ → Column width) (ids : List ℕ)
 
 theorem leaves_symbols (api : Backend) (f : ℕ → Column width) (ids : List ℕ)
     (pos : 0 < width) (fit : 8*width < 2^64) (nd : ids.Nodup) :
-    let us := leafInputs f ids
+    let us := leafInputs (Serialize.columns f) ids
     leaves api ids (symbols f ids) width = some (api.groups us,us) := by
   have run := rows api f pos (Blocks.chunks 7 ids) (by rwa [Blocks.flatten])
     (List.replicate 8 []) rfl [] []
@@ -57,10 +57,10 @@ theorem leaves_symbols (api : Backend) (f : ℕ → Column width) (ids : List �
 
 theorem leaves_eq (api : Backend) (ids : List ℕ) (xs : List Raw) (pos : 0 < width)
     (fit : 8*width < 2^64) (order : ids.Pairwise (· < ·)) (size : width*ids.length = xs.length) :
-    let us := leafInputs (unpack width ids xs) ids
+    let us := leafInputs (unpack width ids (xs.map Serialize.word)) ids
     leaves api ids xs width = some (api.groups us,us) := by
   have h := leaves_symbols api (unpack width ids xs) ids pos fit order.nodup
-  rw [symbols_unpack order size pos] at h
+  rw [symbols_unpack order size pos,Serialize.unpack_eq] at h
   exact h
 
 def calls (api : Backend) : Merkle.Hashing := ⟨leaves api,groups api⟩

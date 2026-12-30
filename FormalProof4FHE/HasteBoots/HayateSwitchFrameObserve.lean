@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordBytes
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameLinear
 
 @[expose] public section
@@ -30,7 +31,7 @@ def format (a : Setup) (j : Fin 6) (base : Bool) : Replay.Format (P a j) :=
 
 def auth (api : Backend) (a : Setup) (j : Fin 6) (op : Sparse) (root : Digest)
     (ids : (P a j).Draws) (base : Bool) (s : Cursor) : Slot a × Cursor :=
-  match (format a j base).authenticate api op root ids with
+  match (format a j base).authenticate api (Serialize.normalize op) root ids with
   | none => (.flag false,s)
   | some keys => (.flag true,s.record keys)
 
@@ -45,14 +46,33 @@ def observed (a : Setup) (j : Fin 6) (op : Sparse) (ids : (P a j).Draws)
     .present (vector (requested (p := P a j) ids y)).cell
   else .absent
 
+theorem observe_normalized (op : Sparse) (ids : (P a j).Draws) (γ : Fin (P a j).d → K)
+    (base : Bool) :
+    (format a j base).observe op ids γ =
+      (format a j base).observe (Serialize.normalize op) ids γ := by
+  funext i
+  have columns (w : ℕ) (js : List ℕ) :
+      unpack w js (op.symbols.map Rust.canonical) = Serialize.columns (unpack w js op.symbols) :=
+    (Serialize.unpack_eq w js op.symbols).symm
+  cases base
+  · rw [show format a j false = sexticFmt (P a j) from rfl]
+    simp only [sexticFmt,
+      Replay.Format.observe,Serialize.normalize,columns,
+      Wire.values,Serialize.columns,Function.comp_apply,extColumn,
+      Serialize.word_eq,Rust.preserved]
+  · rw [show format a j true = prime (P a j) from rfl]
+    simp only [prime,Replay.Format.observe,Serialize.normalize,columns,Wire.values,
+      Serialize.columns,Function.comp_apply,baseColumn,Serialize.word_eq,Rust.preserved]
+
 theorem observed_eq (x : Rust.Round) (ids : (P a j).Draws) (γ : Fin (P a j).d → K)
     (base : Bool) :
-    observed a j x.opening ids γ base =
+    observed a j (Serialize.opening x) ids γ base =
       if x.symbols.val.length = (format a j base).width * (Wire.positions ids).length then
         .present (vector (requested (p := P a j) ids
           ((format a j base).observe x.opening ids γ))).cell
       else .absent := by
-  simp only [observed,Rust.Round.opening,List.length_map,take_ofFn]
+  rw [observed,take_ofFn,observe_normalized,Serialize.opening_eq]
+  rfl
 
 def replies (t d : ℕ) (xs : List K) (l : Fin t) (r : Bits d) : K :=
   Rust.takeN (t*2^d) 0 xs (finProdFinEquiv (l,(bitIndex d).symm r))

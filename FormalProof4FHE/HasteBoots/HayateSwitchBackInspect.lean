@@ -56,13 +56,13 @@ theorem through_inspect (count : x.answers.val.length = 2^(P a j).d * (P a j).t)
   refine Back.authenticate (u := g) ?_ ?_
   · rw [stage,here]
     change (if stageKey (stageAt a j).cell = some j then
-      some (auth c.api a j x.opening root ids (decide (i = 0)) s) else none) =
+      some (auth c.api a j (Serialize.opening x) root ids (decide (i = 0)) s) else none) =
       some (.flag true,g)
     unfold fmt at got
-    rw [ite_eq_left (key j),auth,got]
+    rw [ite_eq_left (key j),auth,Serialize.opening_eq,got]
   refine Back.read_symbols (x := .present vals) (u := g) ?_ ?_
   · rw [here]
-    change some (observed a j x.opening ids v.rows (decide (i = 0)),g) = some (.present vals,g)
+    change some (observed a j (Serialize.opening x) ids v.rows (decide (i = 0)),g) = some (.present vals,g)
     unfold fmt at len
     rw [observed_eq,ite_eq_left len]
     rfl

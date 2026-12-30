@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordColumn
 public import FormalProof4FHE.HasteBoots.HayateSwitchSparseLength
 
 @[expose] public section
@@ -24,7 +25,7 @@ namespace Merkle
 variable {n d width : ℕ}
 
 
-def Request.log (a : Request) := leafInputs (unpack a.width a.ids a.xs) a.ids
+def Request.log (a : Request) := leafInputs (unpack a.width a.ids (a.xs.map Serialize.word)) a.ids
 
 def Request.initial (a : Request) (api : Backend) : Buffer :=
   ⟨a.ids.length,fun i => .word (a.ids[i]?.getD 0),api.groups a.log,a.aux⟩
@@ -65,18 +66,18 @@ theorem init_path (leaves : LeafResult fn api a) :
 
 theorem from_leaves (ok : Shape a) (groups : grouped fn api) (leaves : LeafResult fn api a) :
     Total fn (a.pre 33) (10 + cost a.ids.length a.d)
-      (outcome (api.check (unpack a.width a.ids a.xs) a.root a.d a.ids a.aux)) := by
+      (outcome (api.check (unpack a.width a.ids (a.xs.map Serialize.word)) a.root a.d a.ids a.aux)) := by
   have eq := levels groups a.root a.ids.length a.d 0 a.log (a.initial api)
     _ (initial_valid ok api) le_rfl
   have guard : a.d ≤ 32 ∧ a.ids ≠ [] ∧ a.ids.Pairwise (· < ·) ∧
       (∀ i ∈ a.ids, i < 2^a.d) ∧ 0 < a.width :=
     ⟨ok.depth,ok.nonempty,ok.sorted,ok.below,ok.pos⟩
-  have spec : api.check (unpack a.width a.ids a.xs) a.root a.d a.ids a.aux =
+  have spec : api.check (unpack a.width a.ids (a.xs.map Serialize.word)) a.root a.d a.ids a.aux =
       (api.run a.root a.d 0 (a.ids.zip (api.groups a.log)) a.aux).map (a.log ++ ·) := by
     simp only [Backend.check,_root_.guard,ite_eq_left guard,Option.pure_def,
       Option.bind_eq_bind,Option.bind_some,Request.log]
     cases api.run a.root a.d 0 (a.ids.zip (api.groups
-      (leafInputs (unpack a.width a.ids a.xs) a.ids))) a.aux <;> rfl
+      (leafInputs (unpack a.width a.ids (a.xs.map Serialize.word)) a.ids))) a.aux <;> rfl
   rw [spec]
   exact eq.after (init_path leaves) le_rfl
 

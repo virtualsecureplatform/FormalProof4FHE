@@ -8436,6 +8436,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchWordsAssign
 import FormalProof4FHE.HasteBoots.HayateSwitchWordsValue
 import FormalProof4FHE.HasteBoots.HayateSwitchWordsArray
 import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
+import FormalProof4FHE.HasteBoots.HayateSwitchWordColumn
+import FormalProof4FHE.HasteBoots.HayateSwitchWordBytes
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainRoots
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainSquare
 import FormalProof4FHE.HasteBoots.HayateSwitchDomainCheck

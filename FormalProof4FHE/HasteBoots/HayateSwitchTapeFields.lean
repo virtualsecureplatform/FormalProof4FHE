@@ -59,7 +59,7 @@ def fieldVM (append : Bytes → List Raw → Option Bytes)
     | 30,[.ptr p,.word tag,.custom (.bytes ys)] => changeTape p m (commit · tag ys)
     | _,_ => none⟩
 
-def concatenated (buf : Bytes) (ys : List Raw) := some (buf ++ ys.flatMap raw)
+def concatenated (buf : Bytes) (ys : List Raw) := some (buf ++ Serialize.bytes ys)
 def committed (H : Hash) (s : Cursor) (tag : ℕ) (ys : Bytes) :=
   some (s.feed H [⟨Fin.ofNat 256 tag,ys⟩])
 
@@ -83,13 +83,13 @@ theorem field_loop (H : Hash) (s : Cursor) (tag : ℕ) (buf : Bytes) (xs : List 
     rfl
   | cons x xs ih =>
     have eq : Wire.fields ((x::xs).map sextic) =
-        Wire.pack (sextic x) ++ Wire.fields (xs.map sextic) := by
-      rw [List.map_cons,Wire.fields,List.flatMap_cons]
+        Serialize.bytes (List.ofFn (sextic x)) ++ Wire.fields (xs.map sextic) := by
+      rw [Serialize.extension,List.map_cons,Wire.fields,List.flatMap_cons]
       rfl
     rw [eq,← List.append_assoc,List.length_cons,
       show 5*(xs.length+1)+5 = 5+(5*xs.length+5) by omega]
     intro b
-    exact (ih (buf ++ Wire.pack (sextic x))).advance 5
+    exact (ih (buf ++ Serialize.bytes (List.ofFn (sextic x)))).advance 5
       ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 def fields (H : Hash) (s : Cursor) (tag : ℕ) (xs : List K) : Option Cursor := do

@@ -31,7 +31,7 @@ def writeLane (us : List Message) (i : ℕ) (x : ColumnData) (w : ℕ) :=
   let b := pushAt a i tag
   let c := pushAt b i (littleEndian 8 x.1)
   let d := pushAt c i (littleEndian 8 w)
-  pushAt d i (x.2.flatMap raw)
+  pushAt d i (Serialize.bytes x.2)
 
 theorem write_eq (us : List Message) (i : ℕ) (x : ColumnData)
     (good : i < us.length) : writeLane us i x x.2.length = us.set i (item x) := by
