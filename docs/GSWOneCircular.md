@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Walsh signs for response translations](#walsh-signs-for-response-translations)
+identifies the effect of switching any set
+of bit positions on an antiperiodic test.
+
 [Linear work and one public LWE response](#linear-work-and-one-public-lwe-response)
 reduces the complete linear-size game to
 one public response with explicit size and advantage losses.
@@ -22554,6 +22558,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Walsh signs for response translations
+
+[MaskWave.Anti.bound](../FormalProof4FHE/LWE/GSWOneCircularMaskWaveSymmetry.lean)
+works with a uniform mask A, a binary secret s and responses
+`sᵀ A + z(s)`. The offset can depend on the entire secret. At bit
+level t of one column, toggle the mask rows in a subset U.
+An observer changing sign under a response shift by 2ᵗ acquires
+precisely the Walsh sign of s on U. This gives an average over
+the whole subcube without restricting which bits are read.
 
 ### Linear work and one public LWE response
 

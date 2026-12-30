@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Walsh signs for response translations](GSWOneCircular.md#walsh-signs-for-response-translations)
+relates mask correlations to the response
+distribution for any secret-dependent offset.
+
 [Linear work and one public LWE response](GSWOneCircular.md#linear-work-and-one-public-lwe-response)
 proves an exact comparison criterion for the
 linear-size target while retaining all same-key controls.
