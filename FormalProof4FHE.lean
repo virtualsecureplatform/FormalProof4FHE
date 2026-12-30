@@ -7797,6 +7797,9 @@ import FormalProof4FHE.HasteBoots.HayateDesignValuation
 import FormalProof4FHE.HasteBoots.HayateDesignChart
 import FormalProof4FHE.HasteBoots.HayateDesignGrowth
 import FormalProof4FHE.HasteBoots.HayateDesignAlgebraicDegree
+import FormalProof4FHE.HasteBoots.HayateDesignForms
+import FormalProof4FHE.HasteBoots.HayateDesignSpecialize
+import FormalProof4FHE.HasteBoots.HayateDesignFiber
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
