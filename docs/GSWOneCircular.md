@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Computing the occurrence matching with Boolean gates](#computing-the-occurrence-matching-with-boolean-gates)
+computes the matching and the histogram check
+with a common polynomial bound.
+
 [The frequency of a fixed balanced mask](#the-frequency-of-a-fixed-balanced-mask)
 bounds the probability of drawing a permutation
 of one predetermined short mask.
@@ -22342,6 +22346,19 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Computing the occurrence matching with Boolean gates
+
+[QueryMatch.select](../FormalProof4FHE/LWE/GSWOneCircularQueryMatchGates.lean)
+uses the high digits of the public query mask.
+For a fixed reference mask B and indices i and j,
+the circuit checks equality of the histograms,
+equality of the symbols at i and j, and equality
+of their occurrence numbers. Theorem fits gives
+d < p, so a sum of at most d Boolean indicators
+in one p-word is the ordinary count. Both the
+histogram test and every selection bit have
+cost bounded by the polynomial QueryMatch.work.
 
 ### The frequency of a fixed balanced mask
 

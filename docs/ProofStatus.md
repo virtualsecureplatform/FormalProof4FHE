@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Computing the occurrence matching with Boolean gates](GSWOneCircular.md#computing-the-occurrence-matching-with-boolean-gates)
+bounds the circuits for matching equal symbols
+in coordinate order.
+
 [The frequency of a fixed balanced mask](GSWOneCircular.md#the-frequency-of-a-fixed-balanced-mask)
 gives a lower bound of 1/(k+1) for the probability
 of the permutations of the cyclic mask.

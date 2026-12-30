@@ -3636,6 +3636,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryKernelComparison
 import FormalProof4FHE.LWE.GSWOneCircularQueryTransferSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQuerySingleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQueryOrbitBalanced
+import FormalProof4FHE.LWE.GSWOneCircularQueryMatchGates
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27536,6 +27537,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.few
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.density
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryOrbit.recover
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.both
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.all
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.take_high
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.read_put
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.radix
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.fits
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.letter
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.tally_full
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.tally_before
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.tally_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.counted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.equality
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.found
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.work_eval
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.polynomial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.accept
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryMatch.select
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
