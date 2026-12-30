@@ -3641,6 +3641,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQueryRouteCircuit
 import FormalProof4FHE.LWE.GSWOneCircularQueryFixedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSecretGainSecurity
 import FormalProof4FHE.LWE.GSWOneCircularComplementTableCircuit
+import FormalProof4FHE.LWE.GSWOneCircularWeightSliceSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27610,6 +27611,24 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.charge
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.budget
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ComplementTable.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.mem_layer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.weight_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.invariant
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.equal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.assignment
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.uniform_key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.weighted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.signal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.triangle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WeightSlice.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

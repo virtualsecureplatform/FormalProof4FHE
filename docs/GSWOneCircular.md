@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Mean phase on three central Hamming layers](#mean-phase-on-three-central-hamming-layers)
+uses a second difference of conditional phase means
+for ordinary binary keys of length 2d.
+
 [Two correlated copies with ordinary uniform masks](#two-correlated-copies-with-ordinary-uniform-masks)
 embeds the same table under two copies of the
 secret and preserves the output phase.
@@ -22362,6 +22366,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Mean phase on three central Hamming layers
+
+[WeightSlice.family](../FormalProof4FHE/LWE/GSWOneCircularWeightSliceSecurity.lean)
+uses the binary LWE assumption of IntervalFifteen.
+In the additional circuit condition, draw a binary
+key of length 2d uniformly at each weight d−2, d
+and d+2. Give one and the same public circuit the
+n = d choose 2 ordinary zero samples at modulus p
+with errors of radius WideCenter.radius k. Let μ₋,
+μ₀, μ₊ denote the three means of its centered output
+phase. Write v₋, v₀, v₊ for the second moments and put
+
+    C = (2μ₀ − μ₋ − μ₊)/4,   E = (v₋ + 2v₀ + v₊)/4.
+
+At each accuracy exponent c, a sufficient condition
+for full stored security and reusable correctness is
+
+    p² ≤ Q(k) (2 h |C| − E),    h = 2^(w−6 Query.depth c k).
+
+Theorem uniform_key uses complementary copies of
+all but two bits. Each remaining bit appears twice.
+A uniform permutation realizes the uniform law at
+the resulting weight. Theorem sufficient fixes the
+permutation and the extra mask by averaging. This
+is a condition on output accuracy, with no hardness
+assumption at twice the dimension. The qualifying
+circuit has yet to be constructed.
 
 ### Two correlated copies with ordinary uniform masks
 

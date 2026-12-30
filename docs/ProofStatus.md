@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Mean phase on three central Hamming layers](GSWOneCircular.md#mean-phase-on-three-central-hamming-layers)
+compares the same circuit on three central
+Hamming layers of an ordinary table.
+
 [Two correlated copies with ordinary uniform masks](GSWOneCircular.md#two-correlated-copies-with-ordinary-uniform-masks)
 doubles the auxiliary dimension using any
 fixed set of complemented positions.
