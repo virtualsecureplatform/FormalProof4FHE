@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchButterflyField
 public import FormalProof4FHE.HasteBoots.HayateSwitchDifSerialStep
 
 @[expose] public section
@@ -37,7 +38,8 @@ def dispatch (op : Words.FieldOps) (normalize : Base.Clean) (cache : LookupFn) (
   | 498,[.word n,.custom (.base w)] => (cache n w).map (·,m)
   | 467,[.custom (.slice p n),.word h] => (Sweep.split p n h).map (·,m)
   | 499,[.custom (.slice p h),.custom (.slice q k)] =>
-    if h = k then some (.absent,{m with state := butterfly p q h m.state}) else none
+    if h = k then (Butterfly.run p q h m.state).map
+      (fun v => (.absent,{m with state := v})) else none
   | 500,[v] | 101,[v] => some (v,m)
   | 501,[.custom (.table d w),.custom (.slice p h)] =>
     if h = 2^d then (executeTransform d w p h m.state).map

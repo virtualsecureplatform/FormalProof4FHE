@@ -1649,7 +1649,17 @@ def check_lean(folder):
         "Native.prefix_eq", "Native.asWord_raw", "Native.valid",
         "Native.normalized_eq", "Native.preserved", "Native.canonicalize_eq",
         "Native.words_list", "Native.integer_eq", "Native.execute_eq",
-        "Native.forward_eq", "Dif.Base.clean_eq", "Dif.Serial.executeTransform_eq")]
+        "Native.forward_eq", "Dif.Base.clean_eq", "Dif.Serial.executeTransform_eq",
+        "Butterfly.read_cells", "Butterfly.initial", "Butterfly.lane",
+        "Butterfly.update", "Butterfly.load_eq", "Butterfly.store_eq",
+        "Butterfly.Task.enter", "Butterfly.Task.footprint", "Butterfly.Task.advance",
+        "Butterfly.Task.load_left", "Butterfly.Task.load_right", "Butterfly.Task.loads",
+        "Butterfly.Task.add", "Butterfly.Task.write_left", "Butterfly.Task.sub",
+        "Butterfly.Task.write_right", "Butterfly.Task.step", "Butterfly.Task.loop",
+        "Butterfly.Task.no_tail", "Butterfly.Task.done", "Butterfly.Task.vector_eq",
+        "Butterfly.Task.choose", "Butterfly.Task.selected", "Butterfly.Task.execute_eq",
+        "Butterfly.onWords_eq", "Butterfly.write_eq", "Butterfly.run_eq",
+        "Butterfly.serial")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
