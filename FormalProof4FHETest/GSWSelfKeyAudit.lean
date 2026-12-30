@@ -3711,6 +3711,7 @@ import FormalProof4FHE.LWE.GSWOneCircularExpansionLossBound
 import FormalProof4FHE.LWE.GSWOneCircularTightGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWholeParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularFormulaStateBound
+import FormalProof4FHE.LWE.GSWOneCircularWideFormulaSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28283,6 +28284,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.log_budget
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.fits
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaState.negligible_scaled
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.negligible_risk
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.rows
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.Branch.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.of_reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.Mixed.map
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.deterministic
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.Mixed.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WideFormula.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

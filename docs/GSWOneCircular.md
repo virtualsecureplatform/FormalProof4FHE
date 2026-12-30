@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Reusable full keys with growing state spaces](#reusable-full-keys-with-growing-state-spaces)
+allows a cubic number of bits to pass
+between nodes with arbitrary computation.
+
 [Growing the number of bits between subformulas](#growing-the-number-of-bits-between-subformulas)
 permits a growing alphabet by charging
 the bit count at each cut.
@@ -22622,6 +22626,17 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Reusable full keys with growing state spaces
+
+[WideFormula.family](../FormalProof4FHE/LWE/GSWOneCircularWideFormulaSecurity.lean)
+gives reusable fresh-key correctness and negligible advantage
+for randomized trees of unrestricted depth. A gate may access
+all responses and combine two states of at most C(k+1)³ bits
+each by any function. Polynomially many mask occurrences are
+allowed, with a fixed read bound on at least half the rows in
+each column and bit position. The selected rows can differ
+between positions.
 
 ### Growing the number of bits between subformulas
 
