@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Sampling masks to bound the Walsh energy](GSWOneCircular.md#sampling-masks-to-bound-the-walsh-energy)
+uses one common sample to approximate the chosen
+rows and bounds the discarded variation.
+
 [One public query modulus at most 128 times the dimension](GSWOneCircular.md#one-public-query-modulus-at-most-128-times-the-dimension)
 charges only interior failures with probability
 at most 1/d³ for the encrypted high bit.

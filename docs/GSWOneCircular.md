@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sampling masks to bound the Walsh energy](#sampling-masks-to-bound-the-walsh-energy)
+limits Walsh energy by counting distinct response
+patterns on a small set of mask values.
+
 [One public query modulus at most 128 times the dimension](#one-public-query-modulus-at-most-128-times-the-dimension)
 uses one fixed modulus for the helpers and a
 short uniform public query to obtain full security.
@@ -22282,6 +22286,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sampling masks to bound the Walsh energy
+
+[WalshSample.limit](../FormalProof4FHE/LWE/GSWOneCircularWalshSampleBound.lean)
+takes any matrix F with entries in [0,1] and with
+columns indexed by n-bit strings. Assign one row to
+each n-bit key, allowing repetitions. On each set of
+at most 2^(h+1)(2n+1) columns, suppose that the rows
+have at most 2^b distinct restrictions, with
+b + 2(h+1) ≤ n. Then the sum over keys of squared
+Walsh coefficients of their assigned rows at the
+respective keys is at most 2^(n−2h).
+
+Theorem covers selects a single test set for the
+assigned rows. At each step a column separates at
+least a 2^−(h+1) fraction of the remaining pairs
+whose disagreement is at least that large. After
+the last step every class of equal restrictions has
+a representative accurate to that fraction. Theorem
+compress uses Parseval on the representatives and a
+separate squared error estimate for the replacements.
 
 ### One public query modulus at most 128 times the dimension
 
