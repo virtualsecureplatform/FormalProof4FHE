@@ -1551,7 +1551,7 @@ def check_lean(folder):
         "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored",
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
-        "CodePrimeDivide", "BuildDivider", "BuildPrime")]
+        "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1952,7 +1952,26 @@ def check_lean(folder):
         "Build.Gate.base3", "Build.Gate.base5", "Build.Gate.base7",
         "Build.Gate.base11", "Build.Gate.base13", "Build.Gate.base17",
         "Build.Gate.base19", "Build.Gate.base23", "Build.Gate.base29",
-        "Build.Gate.base31", "Build.Gate.base37", "Build.Gate.check_eq")]
+        "Build.Gate.base31", "Build.Gate.base37", "Build.Gate.check_eq",
+        "Build.Output.use", "Build.Output.after", "Build.stopped",
+        "Build.project_eq", "Build.Output.start", "Build.Order.enter",
+        "Build.Order.half", "Build.Order.last", "Build.Order.factor",
+        "Build.Order.split_eq", "Build.Nonresidue.enter", "Build.Nonresidue.guard",
+        "Build.Nonresidue.probe", "Build.Nonresidue.advance", "Build.Nonresidue.someValue",
+        "Build.Nonresidue.noneValue", "Build.Nonresidue.search", "Build.Nonresidue.pick_eq",
+        "Build.Sqrt.Stage.guard", "Build.Sqrt.Stage.step", "Build.Sqrt.Stage.stop",
+        "Build.Sqrt.Stage.hit", "Build.Sqrt.Stage.again", "Build.Sqrt.Stage.branch",
+        "Build.Sqrt.Stage.scan", "Build.Sqrt.shift_lt", "Build.Sqrt.shift_eq",
+        "Build.Sqrt.Stage.valid", "Build.Sqrt.Stage.update", "Build.Sqrt.Stage.zero",
+        "Build.Sqrt.Stage.one", "Build.Sqrt.Stage.enter", "Build.Sqrt.Stage.trivialRoot",
+        "Build.Sqrt.Stage.found", "Build.Sqrt.Stage.exhausted", "Build.Sqrt.Stage.run_loop",
+        "Build.Sqrt.enter", "Build.Sqrt.execute_eq", "Build.count_pow",
+        "Build.factor", "Build.first", "Build.pick_gold",
+        "Build.construct_eq", "Build.sqrt_lt", "Build.Root.test_pow",
+        "Build.Root.start", "Build.Root.test", "Build.Root.body",
+        "Build.Root.step", "Build.Root.reject", "Build.Root.abortRun",
+        "Build.Root.done", "Build.Root.chain", "Build.Root.find_eq",
+        "Build.Root.find_zero")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
