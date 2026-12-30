@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Recovering an encrypted carry by Boolean evaluation](#recovering-an-encrypted-carry-by-boolean-evaluation)
+checks the high-bit arithmetic and implements the
+encrypted decision with a bounded number of NANDs.
+
 [Sharing the outputs of encrypted NAND gates](#sharing-the-outputs-of-encrypted-nand-gates)
 lifts shared Boolean circuits to public computations on
 ciphertexts with additive gate costs and failure bounds.
@@ -22206,6 +22210,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Recovering an encrypted carry by Boolean evaluation
+
+[NandDecrypt.evaluate](../FormalProof4FHE/LWE/GSWOneCircularNandDecryptEvaluation.lean)
+takes any row already computed from the ordinary table.
+Use p = 2^w, R = WideCenter.radius k and d = FreeSet.aux k.
+When the phase is within p/8 + 4R of a bit at p/2,
+adding p/4 to the phase and taking its most significant
+bit gives that bit. Theorems sizes and decode verify
+this claim with integer rounding and modular wrap.
+
+A secret coordinate is represented by a constant
+row with a single mask entry −p/2. A public bit is
+represented by a zero mask and a response at p/2.
+Neither construction needs the secret. The Boolean
+circuit for the decision uses at most 32 d³ gates,
+including the selected mask entries, additions,
+negation and final shift.
+
+NandWires.transfer returns an encrypted decision
+at the original weight p/2 and error at most R
+on the new success event. It costs at most
+12 times the Boolean gate count in calls to V.
+This does not release a plaintext decision and is
+conditional on the accuracy of V.
 
 ### Sharing the outputs of encrypted NAND gates
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Recovering an encrypted carry by Boolean evaluation](GSWOneCircular.md#recovering-an-encrypted-carry-by-boolean-evaluation)
+evaluates the carry bit on a common event
+using a fixed fresh NAND operation.
+
 [Sharing the outputs of encrypted NAND gates](GSWOneCircular.md#sharing-the-outputs-of-encrypted-nand-gates)
 charges the cost and error of each encrypted
 Boolean gate only once.

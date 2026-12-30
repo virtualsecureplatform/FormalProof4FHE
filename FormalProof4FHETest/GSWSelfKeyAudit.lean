@@ -3606,6 +3606,7 @@ import FormalProof4FHE.LWE.GSWOneCircularParityCircuitApproximation
 import FormalProof4FHE.LWE.GSWOneCircularParityDepthSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFreshNandReuse
 import FormalProof4FHE.LWE.GSWOneCircularNandWiresSimulation
+import FormalProof4FHE.LWE.GSWOneCircularNandDecryptEvaluation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27145,6 +27146,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.constant_holds
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.simulate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandWires.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.lift_val
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.sizes
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.decode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.lifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.own_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.inputs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.each_bit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.public_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.length
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.dot
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.phase_word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.NandDecrypt.evaluate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
