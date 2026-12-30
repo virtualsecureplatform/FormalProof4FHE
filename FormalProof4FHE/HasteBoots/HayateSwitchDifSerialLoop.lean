@@ -47,13 +47,13 @@ theorem add_sub (d : ℕ) (lo : 5 ≤ d) (hi : d ≤ 19) : Path (divided v d) 1 
   rw [ite_eq_left rfl,Butterfly.serial d v lo hi]
   exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
 
-theorem odd_path (d : ℕ) (hi : d ≤ 19) : Path (ready v d) 2 (transformed v d) := by
+theorem odd_path (d : ℕ) (lo : 5 ≤ d) (hi : d ≤ 19) : Path (ready v d) 2 (transformed v d) := by
   intro b
   let m := (ready v d).before vm Code.fftSerial b 1
   change Code.Entry.has _ (Code.resume 21 23 (if (2^d : ℕ) = 2^d then
     (executeTransform d (generator (d+1)) (2^d) (2^d) (sumDiff d v)).map
       (fun u => (.absent,{m with state := u})) else none))
-  rw [ite_eq_left rfl,executeTransform_eq _ _ _ _ _ (by omega)]
+  rw [ite_eq_left rfl,executeTransform_eq _ _ _ _ _ lo hi]
   exact ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
 
 theorem increment (lo : 5 ≤ d) (hi : d ≤ 19) :
@@ -67,7 +67,7 @@ theorem large (lo : 5 ≤ d) (hi : d ≤ 19) :
     Path (state (d+1) (generator (d+1)) v) 12
       (state d (generator d) (updated d (generator (d+1)) v)) :=
   ((((full v lo hi).trans (divide v d)).trans (add_sub v d lo hi)).trans
-    (odd_path v d hi)).trans (increment v lo hi)
+    (odd_path v d lo hi)).trans (increment v lo hi)
 
 variable (w : F)
 

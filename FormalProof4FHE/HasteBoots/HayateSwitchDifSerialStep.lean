@@ -49,13 +49,14 @@ def butterfly (p q h : ℕ) (v : Row) :=
 def transform (d : ℕ) (w : F) (start size : ℕ) (v : Row) :=
   writeAt v start size (native d w (dropAt v start))
 
-def executeTransform (d : ℕ) (w : F) (start size : ℕ) (v : Row) :=
-  (Native.forward d (reprWord w) (Native.represent (dropAt v start))).map fun xs =>
+def executeTransform (d : ℕ) (w : F) (start size : ℕ) (v : Row) (wide : Bool := true) :=
+  (Native.forward d (reprWord w) (Native.represent (dropAt v start)) wide).map fun xs =>
     writeAt v start size (fun i => ((xs.map NativeFieldRepresentation.goldValue)[i]?).getD 0)
 
-theorem executeTransform_eq (d : ℕ) (w : F) (start size : ℕ) (v : Row) (hd : d < 64) :
-    executeTransform d w start size v = some (transform d w start size v) := by
-  rw [executeTransform,Native.forward_eq _ _ _ hd]
+theorem executeTransform_eq (d : ℕ) (w : F) (start size : ℕ) (v : Row)
+    (lo : 5 ≤ d) (hi : d ≤ 19) (wide : Bool := true) :
+    executeTransform d w start size v wide = some (transform d w start size v) := by
+  rw [executeTransform,Native.forward_eq _ _ _ lo hi wide]
   rfl
 
 def sumDiff (d : ℕ) (v : Row) := butterfly 0 (2^d) (2^d) v

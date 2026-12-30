@@ -1912,7 +1912,7 @@ def check_lean(folder):
         "Prime.Plan.compare", "Prime.Plan.solinas", "Prime.Plan.choose",
         "Prime.Plan.call", "Prime.Plan.run_eq", "Prime.loadWord_eq",
         "Prime.collect_eq", "Prime.root_valid", "Prime.forward_eq",
-        "Prime.feature_independent")]
+        "Prime.feature_independent", "Native.feature_independent")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
