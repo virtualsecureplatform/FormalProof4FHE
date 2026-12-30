@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A shared circuit on each ordinary LWE block](#a-shared-circuit-on-each-ordinary-lwe-block)
+carries the shared gate cost through the joint
+statistical and computational comparison.
+
 [One shifted mask word per key and challenge column](#one-shifted-mask-word-per-key-and-challenge-column)
 checks the sparse corrections for both GSW inputs
 and charges the shared circuit once.
@@ -22478,6 +22482,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A shared circuit on each ordinary LWE block
+
+[SparseLift.read](../FormalProof4FHE/LWE/GSWOneCircularSparseLiftSecurity.lean)
+uses the joint comparison for the read set of a deterministic test.
+The statistical terms are unchanged. The LWE gate bound now adds a
+single preparation cost to the size of the test, separately from
+how many times that test uses the prepared bits.
 
 ### One shifted mask word per key and challenge column
 
