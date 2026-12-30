@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Eliminating shared labels in a Boolean formula](#eliminating-shared-labels-in-a-boolean-formula)
+expands an overlapping substitution using
+one Boolean split per shared label.
+
 [Reusable GSW security for arbitrary depth mask formulas](#reusable-gsw-security-for-arbitrary-depth-mask-formulas)
 proves real-versus-zero security for
 randomized bounded-read formulas at arbitrary depth.
@@ -22594,6 +22598,15 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Eliminating shared labels in a Boolean formula
+
+[OnePass.expand](../FormalProof4FHE/LWE/GSWOneCircularOnePassExpansion.lean)
+substitutes a formula into a single input of a read-once formula.
+Every shared input is fixed in both formulas and its value is
+checked once in that branch. The resulting Boolean indicators
+sum pointwise to the original indicator. `Expansion.estimate`
+bounds subadditive costs through the expansion.
 
 ### Reusable GSW security for arbitrary depth mask formulas
 

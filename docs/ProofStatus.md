@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Eliminating shared labels in a Boolean formula](GSWOneCircular.md#eliminating-shared-labels-in-a-boolean-formula)
+keeps the same distinct input set in
+every branch of a pointwise expansion.
+
 [Reusable GSW security for arbitrary depth mask formulas](GSWOneCircular.md#reusable-gsw-security-for-arbitrary-depth-mask-formulas)
 combines full access on formula inputs
 with reusable correctness of the fresh key.

@@ -3704,6 +3704,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFormulaShrinkBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaEstimateBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaDecayBound
 import FormalProof4FHE.LWE.GSWOneCircularFormulaGameSecurity
+import FormalProof4FHE.LWE.GSWOneCircularOnePassExpansion
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28206,6 +28207,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.read_secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.FormulaGame.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Once.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Once.absent
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Once.inside
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Once.replace
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Expansion.chain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Expansion.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.plug_fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Expansion.agree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OnePass.Expansion.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
