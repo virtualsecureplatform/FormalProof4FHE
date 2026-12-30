@@ -3,8 +3,8 @@ public import FormalProof4FHE.HasteBoots.HayateSwitchSource
 
 @[expose] public section
 /-! A local frame for the release verifier. Shared borrows expose
-immutable values. Mutable borrows name slots so that a call can update
-its receiver. Moves retain the old value until the next storage marker.
+immutable values. Mutable borrows name slots and projections so a call can
+update a receiver or one of its fields. Moves retain the old value until the next storage marker.
 The semantics concerns normal paths of borrow-checked code. -/
 namespace FormalProof4FHE.HasteBoots.HayateSwitch.Source
 open HayateRustUllbc
@@ -23,6 +23,8 @@ inductive Cell (X : Type) where
   | flag (value : Bool)
   | word (value : Nat)
   | ptr (slot : Nat)
+  | subptr (slot : Nat) (path : List Nat)
+  | fn (decl : Nat)
   | data (variant : Nat) (fields : Nat → Cell X)
   | vector (size : Nat) (get : Nat → Cell X)
   | iter (size : Nat) (get : Nat → Cell X) (pos : Nat)
@@ -43,13 +45,37 @@ def field (v : Cell X) (j : Nat) : Cell X :=
   | .data _ get => get j
   | _ => .empty
 
+def part : Cell X → Nat → Cell X
+  | .data _ get,i => get i
+  | .vector n get,i => if i < n then get i else .empty
+  | _,_ => .empty
+
+def select (v : Cell X) (xs : List Nat) := xs.foldl part v
+
+def replace (v : Cell X) (xs : List Nat) (w : Cell X) : Cell X :=
+  match xs with
+  | [] => w
+  | i::is =>
+    let update := fun (get : Nat → Cell X) j => if j = i then replace (get i) is w else get j
+    match v with
+    | .data tag get => .data tag (update get)
+    | .vector n get => if i < n then .vector n (update get) else v
+    | _ => v
+
+def project : Cell X → Nat → Cell X
+  | .ptr n,i => .subptr n [i]
+  | .subptr n path,i => .subptr n (path ++ [i])
+  | _,_ => .empty
+
 def deref (bank : Bank X) : Cell X → Cell X
   | .ptr n => bank n
+  | .subptr n path => (bank n).select path
   | x => x
 
 def constant : Literal → Cell X
   | .uint _ n => .word n
   | .bool b => .flag b
+  | .function id => .fn id
   | _ => .empty
 
 def binary : BinOp → Cell X → Cell X → Cell X
@@ -57,6 +83,13 @@ def binary : BinOp → Cell X → Cell X → Cell X
   | .eq,.word x,.word y => .flag (decide (x = y))
   | .lt,.word x,.word y => .flag (decide (x < y))
   | .le,.word x,.word y => .flag (decide (x ≤ y))
+  | .gt,.word x,.word y => .flag (decide (x > y))
+  | .ge,.word x,.word y => .flag (decide (x ≥ y))
+  | .bitAnd,.word x,.word y => .word (x &&& y)
+  | .bitOr,.word x,.word y => .word (x ||| y)
+  | .div,.word x,.word y => if y = 0 then .empty else .word (x / y)
+  | .rem,.word x,.word y => if y = 0 then .empty else .word (x % y)
+  | .wrapShl,.word x,.word y => .word ((x <<< (y % 64)) % 2^64)
   | .wrapAdd,.word x,.word y => .word ((x+y) % 2^64)
   | .wrapSub,.word x,.word y => .word ((x+2^64-y) % 2^64)
   | .wrapMul,.word x,.word y => .word ((x*y) % 2^64)
@@ -86,6 +119,23 @@ def view (globals bank : Bank X) : Place → Cell X
     | .vector n get,.word i => if i < n then get i else .empty
     | _,_ => .empty
 
+def address (globals bank : Bank X) : Place → Cell X
+  | .slot n _ => .ptr n
+  | .deref x _ => view globals bank x
+  | .field x _ i _ => (address globals bank x).project i
+  | .index x (.fixed i _) _ => (address globals bank x).project i
+  | .index x (.copy n _) _ =>
+    match bank n with
+    | .word i => (address globals bank x).project i
+    | _ => .empty
+  | _ => .empty
+
+def store (bank : Bank X) (addr v : Cell X) : Bank X :=
+  match addr with
+  | .ptr n => put bank n v
+  | .subptr n path => put bank n ((bank n).replace path v)
+  | _ => bank
+
 def operand (globals bank : Bank X) : Operand → Cell X
   | .copy x | .move x => view globals bank x
   | .lit v _ => .constant v
@@ -93,11 +143,23 @@ def operand (globals bank : Bank X) : Operand → Cell X
 def expression (globals bank : Bank X) : Value → Cell X
   | .use op _ => operand globals bank op
   | .ref .shared x _ => view globals bank x
-  | .ref _ (.slot i _) _ => .ptr i
-  | .ref _ (.deref x _) _ => view globals bank x
+  | .ref _ x _ => address globals bank x
   | .binary op x y => .binary op (operand globals bank x) (operand globals bank y)
   | .cast (.scalar .u32 .usize) x => operand globals bank x
+  | .cast (.scalar .usize .u64) x | .cast (.scalar .u64 .usize) x => operand globals bank x
+  | .cast (.scalar .usize .u8) x =>
+    match operand globals bank x with
+    | .word n => .word (n % 256)
+    | _ => .empty
+  | .cast (.scalar .usize .u32) x =>
+    match operand globals bank x with
+    | .word n => .word (n % 2^32)
+    | _ => .empty
+  -- Lifetime-only casts of the two monomorphized draw closures.
+  | .cast (.transmute 4618 20003) x | .cast (.transmute 13181 20102) x =>
+    operand globals bank x
   | .cast (.unsize _ _ _) x => operand globals bank x
+  | .repeatValue x _ n => .vector n (fun _ => operand globals bank x)
   | .discriminant x =>
     match view globals bank x with
     | .data tag _ => .word tag
@@ -111,7 +173,7 @@ def expression (globals bank : Bank X) : Value → Cell X
 
 def change (globals bank : Bank X) : Step → Bank X
   | .live n | .dead n => put bank n .empty
-  | .assign (.slot n _) value => put bank n (expression globals bank value)
+  | .assign dst value => store bank (address globals bank dst) (expression globals bank value)
   | _ => bank
 
 def update (globals bank : Bank X) (xs : List Step) := xs.foldl (change globals) bank

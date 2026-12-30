@@ -8089,6 +8089,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchBackEntry
 import FormalProof4FHE.HasteBoots.HayateSwitchFrameEquivalence
 import FormalProof4FHE.HasteBoots.HayateSwitchCodeLinear
 import FormalProof4FHE.HasteBoots.HayateSwitchCodeRun
+import FormalProof4FHE.HasteBoots.HayateSwitchCodeBorrow
+import FormalProof4FHE.HasteBoots.HayateSwitchCodeLive
 import FormalProof4FHE.HasteBoots.HayateSwitchLinkedNext
 import FormalProof4FHE.HasteBoots.HayateSwitchLinkedChunk
 import FormalProof4FHE.HasteBoots.HayateSwitchLinkedClaims
