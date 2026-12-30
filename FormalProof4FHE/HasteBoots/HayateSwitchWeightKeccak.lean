@@ -34,6 +34,8 @@ def keccakRun (cap : V) :=
   Code.eval keccakVM Code.weightBatch (6+4*8+6)
     (Code.external Code.weightBatch [cap,arg g xs] (buffers old)) []
 
+theorem via_keccak : via Sponge.Keccak.api = keccakRun := rfl
+
 theorem keccak_result (cap : V) (full : xs.length = 2048) :
     keccakRun g xs old cap = some (answer Sponge.Keccak.shake256 g xs) := by
   unfold keccakRun keccakVM

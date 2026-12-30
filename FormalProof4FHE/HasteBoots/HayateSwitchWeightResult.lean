@@ -30,7 +30,10 @@ variable (H : Hash) (xs : Values)
 
 def cost := 5+1+6+5*(allDigests H xs).length+6+7*(rest xs).length+5
 
-def compute := Code.eval (vm H) Code.weightDigest (cost H xs) [elems xs] []
+def computeWith (u : Machine Data Log) :=
+  Code.eval u Code.weightDigest (cost H xs) [elems xs] []
+
+def compute := computeWith H xs (vm H)
 
 def queries := Wire.blocks (xs.map Serialize.lift) ++ [Wire.vector H (xs.map Serialize.lift)]
 
@@ -39,18 +42,20 @@ theorem compute_eq :
   have init : (entry xs).has (.atBlock 0 (Code.args [elems xs] [])) := ⟨rfl,rfl,rfl,trivial⟩
   obtain ⟨b,eq⟩ := Code.Entry.restart init
   obtain ⟨c,last⟩ := Code.Entry.restart (all_path H xs b)
-  unfold compute cost Code.eval Code.invoke
+  unfold compute computeWith cost Code.eval Code.invoke
   rw [eq,Machine.run_add,last]
   rfl
 
 def binding (mode : Mode) : V :=
   .data (match mode with | .direct => 0 | .chunked => 1) (fun _ => .empty)
 
-def prepareVM : Machine Data Log :=
+def prepareVMWith (u : Machine Data Log) : Machine Data Log :=
   ⟨globals,fun id vs m =>
     match id,vs with
-    | 3,[.custom (.elements ys)] => record m (compute H ys)
+    | 3,[.custom (.elements ys)] => record m (computeWith H ys u)
     | _,_ => none⟩
+
+def prepareVM := prepareVMWith H (vm H)
 
 def read (v : V) : Option Prepared := do
   let .custom (.elements ys) := v.field 0 | none
@@ -65,12 +70,24 @@ def events : Mode → Log
   | .direct => []
   | .chunked => queries H xs
 
-def execute (mode : Mode) : Option (Prepared × Log) := do
-  let (v,log) ← Code.eval (prepareVM H) Code.weightPrepare 4 [binding mode,elems xs] []
+def executeWith (u : Machine Data Log) (mode : Mode) : Option (Prepared × Log) := do
+  let (v,log) ← Code.eval (prepareVMWith H u) Code.weightPrepare 4 [binding mode,elems xs] []
   let obj ← read v
   pure (obj,log)
 
-attribute [local irreducible] compute
+def execute := executeWith H xs (vm H)
+
+/-- Carry the same eight-way hash service through preparation, the
+parallel iterator and the mutable batch callback. -/
+def executeApi (api : Backend) (ys : Values) :=
+  executeWith api.hash ys (vmWith api.hash (Batch.via api))
+
+theorem executeApi_eq (api : Backend) (ys : Values) :
+    executeApi api ys = execute api.hash ys := by
+  rw [executeApi,Batch.via_eq]
+  rfl
+
+attribute [local irreducible] computeWith
 
 theorem execute_eq (mode : Mode) :
     execute H xs mode = some ({Wire.prepare H mode (xs.map Serialize.lift) with values := xs},events H xs mode) := by
@@ -81,7 +98,8 @@ theorem execute_eq (mode : Mode) :
     let m := Code.before (prepareVM H) Code.weightPrepare 1 vs []
     have step : Code.invoke (prepareVM H) Code.weightPrepare 2 vs [] =
         Code.resume 5 6 (record m (compute H xs)) := rfl
-    unfold execute Code.eval
+    unfold prepareVM at step
+    unfold execute executeWith Code.eval
     rw [Code.invoke_add _ _ 2 2,step,compute_eq]
     rfl
 

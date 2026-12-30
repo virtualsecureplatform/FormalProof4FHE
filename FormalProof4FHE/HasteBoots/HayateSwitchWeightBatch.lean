@@ -30,7 +30,6 @@ open WhirMultiProof (Raw raw)
 namespace Batch
 variable (H : Hash) (g : ℕ) (xs : Values) (old : Buffers) (j : ℕ)
 
-
 def messages := List.ofFn (keys g xs)
 def answer := ((.custom (.digests ((messages g xs).map H)) : V),messages g xs)
 
@@ -61,33 +60,53 @@ theorem execute_eq (cap : V) (full : xs.length = 2048) :
   rw [execute,encode_spec,← eq]
   exact Code.eval_iff.mpr done
 
+abbrev Runner := ℕ → Values → Buffers → V → Option (V × Log)
+
+/-- Use exactly the eight-way backend installed by the caller. -/
+def via (api : Backend) : Runner := fun n ys buf cap =>
+  let u := vmWith (fun b => Shake.execute (Shake.ofBackend api) (List.ofFn b)) encode
+  Code.eval u Code.weightBatch (6+4*8+6)
+    (Code.external Code.weightBatch [cap,arg n ys] (buffers buf)) []
+
+theorem via_eq (api : Backend) : via api = execute api.hash := by
+  have eq : (fun buf : Buffers => Shake.execute (Shake.ofBackend api) (List.ofFn buf)) =
+      fun buf => some ((List.ofFn buf).map api.hash,List.ofFn buf) := by
+    funext buf
+    rw [Shake.execute_eq,ite_eq_left List.length_ofFn]
+    rfl
+  funext n ys buf cap
+  rw [via,execute,vm_eq,eq]
+
 def captured (buf : V) : V := .pair buf (.pair (.word g) (elems xs))
 
 attribute [local irreducible] execute
 
-def wrapper : Machine Data Log :=
+def wrapper (run : Runner) : Machine Data Log :=
   ⟨globals,fun id vs m =>
     match id,vs with
     | 49,[cap,v] => do
       let .custom (.buffers buf) := v.field 0 | none
       let .word g := (v.field 1).field 0 | none
       let .custom (.elements xs) := (v.field 1).field 1 | none
-      let (r,s) ← execute H g xs buf cap
+      let (r,s) ← run g xs buf cap
       pure (r,{m with state := m.state ++ s})
     | _,_ => none⟩
 
-def invoke (cap : V) := Code.eval (wrapper H) Code.weightBatchMut 2
-  [cap,captured g xs (buffers old)] []
+def runMut (run : Runner) (n : ℕ) (ys : Values) (buf : Buffers) (cap : V) :=
+  Code.eval (wrapper run) Code.weightBatchMut 2
+    [cap,captured n ys (buffers buf)] []
+
+def invoke := runMut (execute H) g xs old
 
 theorem invoke_eq (capture : ℕ → V) (full : xs.length = 2048) :
     invoke H g xs old (.data 0 capture) = some (answer H g xs) := by
   let cap : V := .data 0 capture
   let vs := [cap,captured g xs (buffers old)]
-  let m := Code.before (wrapper H) Code.weightBatchMut 0 vs []
-  have step : Code.invoke (wrapper H) Code.weightBatchMut 1 vs [] =
+  let m := Code.before (wrapper (execute H)) Code.weightBatchMut 0 vs []
+  have step : Code.invoke (wrapper (execute H)) Code.weightBatchMut 1 vs [] =
       Code.resume 0 2 ((execute H g xs old cap).bind fun z =>
         some (z.1,{m with state := [] ++ z.2})) := rfl
-  rw [invoke,Code.eval,Code.invoke_add _ _ 1 1,step,execute_eq _ _ _ _ _ full]
+  rw [invoke,runMut,Code.eval,Code.invoke_add _ _ 1 1,step,execute_eq _ _ _ _ _ full]
   rfl
 
 end Batch

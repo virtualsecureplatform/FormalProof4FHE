@@ -27,7 +27,6 @@ open NativeTranscript (utf8)
 open NativeRootMessage (payload)
 open WhirMultiProof (Raw raw)
 
-
 abbrev Frame := Code.Entry Data Log
 abbrev Answer := Option (V × Logged)
 
@@ -51,7 +50,7 @@ def nextBlock (m : Logged) (p : ℕ) : Answer :=
 def record (m : Logged) (r : Option (V × Log)) : Answer :=
   r.map fun s => (s.1,{m with state := m.state ++ s.2})
 
-def vm (H : Hash) : Machine Data Log :=
+def vmWith (H : Hash) (run : Batch.Runner) : Machine Data Log :=
   ⟨globals,fun id vs m =>
     match id,vs with
     | 9,[.custom (.elements xs)] => some (.word xs.length,m)
@@ -59,7 +58,7 @@ def vm (H : Hash) : Machine Data Log :=
     | 21,[.custom (.elements xs),.word 2048] => some (exactChunks xs,m)
     | 22,[.custom (.batches _ ys)] => some (elems ys,m)
     | 23,[v] | 25,[v] | 26,[v] | 27,[v] | 29,[v] | 34,[v] => some (v,m)
-    | 24,[.custom (.batches xs _),initCap,cap] => record m (parallel H initCap cap xs)
+    | 24,[.custom (.batches xs _),initCap,cap] => record m (parallel run initCap cap xs)
     | 28,[.custom (.groups rows)] => some (digests rows.flatten,m)
     | 30,[.ptr p] => nextDigest m p
     | 32,[.custom (.digest d)] => (Shake.view d).map fun b => (bytes b,m)
@@ -71,6 +70,8 @@ def vm (H : Hash) : Machine Data Log :=
     | 1,[.word i,.custom (.elements xs)] => record m (scalar H i xs)
     | 18,[.ptr p] => output H m p
     | _,_ => none⟩
+
+def vm (H : Hash) := vmWith H (Batch.execute H)
 
 abbrev Path (H : Hash) := Code.Path (vm H) Code.weightDigest
 

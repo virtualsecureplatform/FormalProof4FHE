@@ -43,7 +43,7 @@ theorem map_path : Path H (prepared xs) 1 (collected H xs) := by
   intro b
   let m := (prepared xs).before (vm H) Code.weightDigest b 0
   change Code.Entry.has _ (Code.resume 11 12
-    (record m (parallel H (m.slots 14) (.data 0 (fun _ => .empty)) (groups xs))))
+    (record m (parallel (Batch.execute H) (m.slots 14) (.data 0 (fun _ => .empty)) (groups xs))))
   rw [parallel_eq]
   exact ⟨rfl,rfl,rfl,rfl,rfl,trivial⟩
 

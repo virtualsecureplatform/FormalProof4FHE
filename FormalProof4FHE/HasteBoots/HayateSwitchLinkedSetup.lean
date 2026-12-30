@@ -25,7 +25,6 @@ open Model
 open Material (Installed StageData expected readBack)
 variable (api : Backend) (arg : Rust.Public) (pf : Rust.Proof) (obj : Installed)
 
-
 def layerOf (a : Setup) (j : Fin 6) (s : StageData) : Layer (Atom a) :=
   ⟨s.plan.k,s.rows,s.samples,s.draws,fun
     | 1 => .word s.plan.n
@@ -55,7 +54,7 @@ theorem stage_count (a : Setup) (role : Bool) :
   cases role <;> rfl
 
 def installedFrame (a : Setup) : Option (Args (Atom a) × Cursor) := do
-  let (p,log) ← Weight.execute api.hash arg.weights arg.mode
+  let (p,log) ← Weight.executeApi api arg.weights arg.mode
   let loaded := load arg pf (payloadOf a obj.tag p)
   let w := ofList (scalar (a := a) ∘ value) p.values
   pure ({loaded with

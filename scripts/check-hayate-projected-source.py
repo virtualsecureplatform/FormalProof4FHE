@@ -1606,7 +1606,7 @@ def check_lean(folder):
         "CommitSecurity",
         "WeightSponge",
         "WeightKeccak",
-        "SpongeKeccakDraw")]
+        "SpongeKeccakAccept")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2202,7 +2202,14 @@ def check_lean(folder):
         "Sponge.Keccak.word_value", "Sponge.Keccak.word_eq_stream", "Sponge.Keccak.first",
         "Sponge.Keccak.feed_eq", "Sponge.Keccak.hash_eq", "Sponge.Keccak.draws_eq",
         "Sponge.Keccak.fields", "Sponge.Keccak.readPrefix_eq", "Sponge.Keccak.drawn",
-        "Sponge.Keccak.sorted")]
+        "Sponge.Keccak.sorted", "Weight.Batch.complete", "Weight.Batch.execute_eq",
+        "Weight.Batch.via_eq", "Weight.all_keys", "Weight.size",
+        "Weight.flat", "Weight.executeApi_eq", "Linked.stage_array",
+        "Linked.stage_count", "Weight.Batch.via_keccak", "Weight.start_path",
+        "Weight.map_path", "Weight.flatten_path", "Weight.stream",
+        "Weight.leave_stream", "Weight.prefix_path", "Sponge.Keccak.returns",
+        "Sponge.Keccak.execute_iff", "Sponge.Keccak.accepts_iff", "Sponge.Keccak.parsed",
+        "Sponge.Keccak.unique", "Sponge.Keccak.committed")]
     funcs.append("FormalProof4FHE.HasteBoots.ConcreteNTTGoldPlan.doubled_size_overflow")
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",

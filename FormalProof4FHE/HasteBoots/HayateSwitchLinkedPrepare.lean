@@ -36,7 +36,7 @@ def payloadOf (a : Setup) (tag : Digest) (p : Prepared) : Payload (Atom a) where
 def prepareFrame (a : Setup) : Option (Args (Atom a) × Cursor) := do
   let key := keyInput rest arg
   let tag := api.hash key
-  let (obj,log) ← Weight.execute api.hash arg.weights arg.mode
+  let (obj,log) ← Weight.executeApi api arg.weights arg.mode
   let loaded := load arg pf (payloadOf a tag obj)
   let w := ofList (scalar (a := a) ∘ value) obj.values
   pure ({loaded with weights := w},⟨tag,key::log,[]⟩)
@@ -47,7 +47,7 @@ theorem weights_eq : arg.weights.map Serialize.lift = Model.weights arg := by
 theorem prepareFrame_eq (a : Setup) :
     prepareFrame api rest arg pf a =
       some (load arg pf (inputs api rest arg),Model.initial api rest arg) := by
-  rw [prepareFrame,Weight.execute_eq,weights_eq]
+  rw [prepareFrame,Weight.executeApi_eq,Weight.execute_eq,weights_eq]
   dsimp only [Bind.bind,Option.bind,Wire.prepare]
   have same : Weight.events api.hash arg.weights arg.mode =
       match arg.mode with
