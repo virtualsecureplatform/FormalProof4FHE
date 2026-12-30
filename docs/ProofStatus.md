@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Independent selection in a pair packing](GSWOneCircular.md#independent-selection-in-a-pair-packing)
+extrapolates over packed changes with
+a larger interaction order.
+
 [Disclosing most of the full pad](GSWOneCircular.md#disclosing-most-of-the-full-pad)
 proves security under a bound on the number
 of distinct readers selected by the pad.

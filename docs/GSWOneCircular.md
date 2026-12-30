@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Independent selection in a pair packing](#independent-selection-in-a-pair-packing)
+controls the empty selection by Chebyshev
+interpolation in the selection probability.
+
 [Disclosing most of the full pad](#disclosing-most-of-the-full-pad)
 allows partial disclosure even given the
 independent plaintext and gives a symmetry criterion.
@@ -21882,6 +21886,42 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Independent selection in a pair packing
+
+[PackedBlend.finite](../FormalProof4FHE/LWE/GSWOneCircularPackedBlendPacking.lean)
+uses the same fresh interval law and the
+finite SparseSigns bound. Use a packing of
+u blocks with no repeated unordered pair.
+Select each block independently with
+probability x. In every selected block use
+the high response changes of CliquePacking.
+Set
+
+    u ≥ t² (8 (floor(log₂ t) + 1) + 1),    t ≥ 2.
+
+Suppose the signed gap as a function of the
+response translation is within δ of a sum of
+terms, each supported on at most t floor(log₂ t)
+ordered pairs. If ε bounds the mean absolute
+gap for each nonempty selection, the gap
+at the original input is at most
+
+    δ + 2 t⁸ (ε + δ).
+
+[PackedBlend.predict](../FormalProof4FHE/LWE/GSWOneCircularPackedBlendBound.lean)
+uses Chebyshev interpolation at probabilities
+with t²x ≥ 2. The absolute weights sum to at
+most t⁸. The empty selection has probability
+(1−x)^u. After multiplying by t⁸ it costs at most
+half the unknown absolute score. Absorbing this
+term gives the bound. No estimate on the number
+of summands or their sizes is needed.
+
+For arbitrary readers theorem comparison gives
+bounds in both directions using only the remaining
+interactions above this order. The unrestricted
+bound on those interactions remains open.
 
 ### Disclosing most of the full pad
 
