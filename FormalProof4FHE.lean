@@ -7768,6 +7768,7 @@ import FormalProof4FHE.HasteBoots.HayateAffineFold
 import FormalProof4FHE.HasteBoots.HayateFoldTriples
 import FormalProof4FHE.HasteBoots.HayateFoldSurvival
 import FormalProof4FHE.HasteBoots.HayateFoldSampling
+import FormalProof4FHE.HasteBoots.HayateFoldMLE
 import FormalProof4FHE.HasteBoots.HayateProjectedRows
 import FormalProof4FHE.HasteBoots.HayateProjectionProfile
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
