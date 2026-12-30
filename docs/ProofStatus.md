@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A single changed position with any other hint discrepancies](GSWOneCircular.md#a-single-changed-position-with-any-other-hint-discrepancies)
+controls the wrong-completion vote at every
+changed coordinate, uniformly over fixed patterns.
+
 [All relative hints and an arbitrary additional short label](GSWOneCircular.md#all-relative-hints-and-an-arbitrary-additional-short-label)
 proves prediction bias negligible with all the
 affine samples and all relative hints.

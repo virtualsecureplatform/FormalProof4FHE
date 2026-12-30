@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A single changed position with any other hint discrepancies](#a-single-changed-position-with-any-other-hint-discrepancies)
+handles an arbitrary fixed pattern of changed
+hints using any one of its positions.
+
 [All relative hints and an arbitrary additional short label](#all-relative-hints-and-an-arbitrary-additional-short-label)
 allows every XOR within endpoint groups of
 hints and an additional polynomial list.
@@ -21818,6 +21822,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A single changed position with any other hint discrepancies
+
+[HintPattern.uniform](../FormalProof4FHE/LWE/GSWOneCircularHintPatternUniform.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Write x for the gap of the original TriangleWeak vote.
+For each position c use the combined vote HintVote.votes.
+Its rejection probability on the correctly decoded
+input is at most 1−x+δ. For every fixed pattern p of
+hint changes including c, its acceptance probability
+on the decoded changed input is at most 2(1−x+δ).
+One negligible δ covers all c and p simultaneously.
+
+[HintPattern.drop](../FormalProof4FHE/LWE/GSWOneCircularHintPatternOffsets.lean)
+uses a public translation of g at every other changed
+position. Subtracting it leaves zero or −2g at each
+position except c, where the phase is g or −g.
+The column operation requires a small original error
+only at c for this comparison. The translation at
+other positions can therefore be absorbed before
+applying ordinary LWE. This estimate does not assume
+that the pattern is sparse. It applies to each fixed
+pattern with the average over the input table.
 
 ### All relative hints and an arbitrary additional short label
 
