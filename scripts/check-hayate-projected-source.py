@@ -1522,7 +1522,7 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderListResult")]
+        "ShakeReturn", "WordsOps", "ReaderDecode")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1790,7 +1790,18 @@ def check_lean(folder):
         "Reader.Lists.call", "Reader.Lists.prepare", "Reader.Lists.save",
         "Reader.Lists.failed", "Reader.Lists.leave", "Reader.Lists.result",
         "Reader.Lists.loop", "Reader.Lists.codec", "Reader.vector_eq",
-        "Reader.vector_agrees")]
+        "Reader.vector_agrees", "Reader.digests_agree", "Reader.symbols_agree",
+        "Reader.pairs_agree", "Reader.fields_agree", "Reader.read_round",
+        "Reader.load_eq", "Reader.Round.enter", "Reader.Round.get_pairs",
+        "Reader.Round.get_symbols", "Reader.Round.get_digests", "Reader.Round.no_fields",
+        "Reader.Round.no_pairs", "Reader.Round.no_symbols", "Reader.Round.no_digests",
+        "Reader.Round.returned", "Reader.read_product", "Reader.round_eq",
+        "Reader.round_agrees", "Reader.rounds_agree", "Reader.read_proof",
+        "Reader.Proof.enter", "Reader.Proof.get_rounds", "Reader.Proof.get_table",
+        "Reader.Proof.no_roots", "Reader.Proof.no_rounds", "Reader.Proof.no_table",
+        "Reader.Proof.trailing", "Reader.Proof.returned", "Reader.Proof.all",
+        "Reader.finished", "Reader.decode_eq", "Reader.decode_iff",
+        "Reader.decode_encode", "Reader.decode_trailing", "Reader.submission_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
