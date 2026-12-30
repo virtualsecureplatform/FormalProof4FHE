@@ -558,7 +558,8 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathJoin",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathReject",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcPathStopped",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathComplete"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathComplete",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcPathAdvance"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
