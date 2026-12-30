@@ -1048,7 +1048,8 @@ def check_file(path, fresh, write):
 
 def check_lean(folder):
     base = "FormalProof4FHE.HasteBoots.HayateSwitch"
-    modules = [base + name for name in ("CreateSecurity", "WideSpecial", "DotScalar")]
+    modules = [base + name for name in (
+        "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1158,7 +1159,26 @@ def check_lean(folder):
         "Arithmetic.addRow_value", "Arithmetic.Dot.machine_eq", "Arithmetic.Dot.Task.enter",
         "Arithmetic.Dot.Task.beginTile", "Arithmetic.Dot.Task.step", "Arithmetic.Dot.Task.loop",
         "Arithmetic.Dot.Task.finish", "Arithmetic.Dot.Task.tile", "Arithmetic.Dot.Task.all",
-        "Arithmetic.Dot.Task.scalar_run")]
+        "Arithmetic.Dot.Task.scalar_run", "Packed.addition_run", "Packed.subtraction_run",
+        "Packed.canon_run", "Packed.full_run", "Packed.full_value",
+        "Packed.kernel_product", "Packed.kernel_reduce", "Packed.multiply_run",
+        "Packed.reduce_run", "Packed.reduced_value", "Packed.carry_get",
+        "Packed.addProduct_get", "Packed.addProduct_value", "Packed.mac_run",
+        "Packed.mac_value", "Packed.gather_run", "Packed.gather_slice",
+        "Packed.columns_run", "Packed.hsum_run", "Packed.horizontal_value",
+        "Packed.hsum_value", "Packed.initial_run", "Packed.read_pack",
+        "Packed.Diagonals.storeU", "Packed.Diagonals.storeW", "Packed.Diagonals.applyU",
+        "Packed.Diagonals.applyW", "Packed.Diagonals.Job.direct", "Packed.Diagonals.Job.wrapped",
+        "Packed.Diagonals.Job.folded", "Packed.Diagonals.Job.through", "Packed.Diagonals.Job.result",
+        "Packed.terms_value", "Packed.empty_ok", "Packed.Represents.next",
+        "Packed.Represents.bounded", "Packed.accumulate_run", "Packed.accumulate_value",
+        "Packed.Output.actual_eq", "Packed.Output.same_iff", "Packed.Output.collapse_value",
+        "Packed.Output.result_value", "Packed.Output.cycle", "Packed.Output.through",
+        "Packed.Output.done", "Packed.Output.finish_run", "Packed.Output.finish_value")]
+    funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
+        "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
+        "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
+        "test_pack", "mask_lt", "test_mask", "test_or"))
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Lazy." + fn for fn in (
         "Holds.merge", "Holds.plus", "Holds.seven", "Holds.safe", "Holds.finish",
         "convolution_eq", "convolution_bound", "lane_ok", "multiply_value", "empty_ok",
