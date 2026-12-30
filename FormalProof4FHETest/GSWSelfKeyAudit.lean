@@ -3535,6 +3535,8 @@ import FormalProof4FHE.LWE.GSWOneCircularBinaryGateSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBitScaleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRefreshStepAlgebra
 import FormalProof4FHE.LWE.GSWOneCircularRefreshStepSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPublicRefreshSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPublicRefreshState
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26261,6 +26263,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshStep.weight_cast
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshStep.scaled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshStep.recode
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.read_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.supply
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.word
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.reduce
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.feed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.diff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.chain
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.read
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.write
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.initial
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.withRow_put
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.withRow_input
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.iteration
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.launch
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.phases
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.pointwise
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PublicRefresh.failure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

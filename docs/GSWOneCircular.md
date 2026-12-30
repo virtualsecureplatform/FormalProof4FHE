@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Public refresh with ordinary helper samples](#public-refresh-with-ordinary-helper-samples)
+bounds the size and failure probability of a
+recoder built from one public refresh circuit.
+
 [Repeated halving with encrypted carry correction](#repeated-halving-with-encrypted-carry-correction)
 proves that same-weight refresh gives the required
 change of bit weight.
@@ -22014,6 +22018,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Public refresh with ordinary helper samples
+
+[PublicRefresh.family](../FormalProof4FHE/LWE/GSWOneCircularPublicRefreshSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Draw the short ordinary batch of n LWE rows under s.
+Reserve one column for an incoming ciphertext. All
+other columns are ordinary samples of zero under s.
+Suppose that with high probability over s and those
+helpers, one public polynomial circuit works for
+every incoming row encoding a bit at modulus p with
+weight p/2. It should preserve that bit at the same
+weight, taking phase error at most p/8 + 4e to at
+most e, where e = WideCenter.radius k.
+
+[PublicRefresh.failure](../FormalProof4FHE/LWE/GSWOneCircularPublicRefreshState.lean)
+bounds the risk of the entire recoder by the
+probability of drawing a bad helper table. The
+circuit overwrites the reserved column and reuses
+the helpers in every round. Consequently the
+SparsePhase failure allowance needs no division
+by the number of rounds. Theorem chain composes
+whole circuit outputs so their gates are counted
+once per round. The resulting criterion suffices
+for Full and reusable correctness. It does not
+supply a circuit satisfying the condition.
 
 ### Repeated halving with encrypted carry correction
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Public refresh with ordinary helper samples](GSWOneCircular.md#public-refresh-with-ordinary-helper-samples)
+reduces the unrestricted stored game to a public
+refresh condition on ordinary helper samples.
+
 [Repeated halving with encrypted carry correction](GSWOneCircular.md#repeated-halving-with-encrypted-carry-correction)
 verifies the modular rounding argument for repeated
 halving at the short LWE parameters.
