@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Linear work and one public LWE response](GSWOneCircular.md#linear-work-and-one-public-lwe-response)
+proves an exact comparison criterion for the
+linear-size target while retaining all same-key controls.
+
 [Moving a response to the first public row at linear cost](GSWOneCircular.md#moving-a-response-to-the-first-public-row-at-linear-cost)
 uses one fixed permutation and translation
 for the entire circuit.

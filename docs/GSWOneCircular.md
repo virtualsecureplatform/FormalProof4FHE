@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Linear work and one public LWE response](#linear-work-and-one-public-lwe-response)
+reduces the complete linear-size game to
+one public response with explicit size and advantage losses.
+
 [Moving a response to the first public row at linear cost](#moving-a-response-to-the-first-public-row-at-linear-cost)
 reduces one chosen response change to a
 public LWE comparison while preserving linear size.
@@ -22550,6 +22554,25 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Linear work and one public LWE response
+
+[LinearPublic.reduction](../FormalProof4FHE/LWE/GSWOneCircularLinearPublicSecurity.lean)
+bounds a b-gate observer's advantage against a uniform key by
+`4 M` times the advantage of one observer with at most
+`b + 2 keyBits` gates in the public-response game. Here M is
+the number of columns. The latter game changes only the first
+public response to a uniform residue. Every other entry in the
+same-key view remains available. The reduction averages over
+all body translations to obtain the ideal distribution, then
+hardwires a single permutation and translation across the hybrid.
+
+`uniform_iff` is unconditional. With ordinary narrow binary LWE
+`Hard dimension`, `family_iff` equates reusable correctness and
+linear-size real-versus-zero security with this public-response
+comparison. The latter gives a challenge under the secret used by
+the other rows and controls. Its security under ordinary LWE is
+still an open step.
 
 ### Moving a response to the first public row at linear cost
 

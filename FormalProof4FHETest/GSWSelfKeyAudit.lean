@@ -3693,6 +3693,7 @@ import FormalProof4FHE.LWE.GSWOneCircularExteriorTailBound
 import FormalProof4FHE.LWE.GSWOneCircularSubsetBankCircuit
 import FormalProof4FHE.LWE.GSWOneCircularKeyLinearSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLinearSwapReduction
+import FormalProof4FHE.LWE.GSWOneCircularLinearPublicSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28076,6 +28077,21 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.blind
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.uniform_bound
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearSwap.comparison
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.erase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.randomize
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.endpoint
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.chosen
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.path
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.reduction
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.of_auxiliary
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.of_uniform
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.uniform_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.zero_close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.real_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.LinearPublic.family_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
