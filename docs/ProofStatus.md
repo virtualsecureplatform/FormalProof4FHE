@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Noise growth by depth and failure by size](GSWOneCircular.md#noise-growth-by-depth-and-failure-by-size)
+starts each decision with exact encrypted inputs
+and grows the tolerance by depth only.
+
 [Reusing a gate with variable noise](GSWOneCircular.md#reusing-a-gate-with-variable-noise)
 bounds one more encrypted NAND call with a
 new output tolerance and independent helper errors.

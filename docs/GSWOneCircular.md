@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Noise growth by depth and failure by size](#noise-growth-by-depth-and-failure-by-size)
+allows different fresh NAND operations and output
+tolerances at each layer of a shared computation.
+
 [Reusing a gate with variable noise](#reusing-a-gate-with-variable-noise)
 permits unequal input and output tolerances and
 a separate helper radius in the fresh gate test.
@@ -22234,6 +22238,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Noise growth by depth and failure by size
+
+[LayerNand.transfer](../FormalProof4FHE/LWE/GSWOneCircularLayerNandSimulation.lean)
+compiles a shared Boolean program of size a and
+depth l using at most 12 a calls and 12 l layers.
+Supports supplies an increasing tolerance schedule e
+and one public gate at each layer. The gate is tested
+on two fresh bits with error radius 2 e(j), with
+output tolerance e(j+1). It can use independent
+zero encryptions with a separate error radius.
+
+Starting at layer o on an event G, the final
+tolerance is e(o + 12 l). Both parallel branches
+start at o and their public results share the same
+wires. The second branch runs on the event retained
+by the first. If each additional failure charge is
+at most δ, the total extra failure is at most 12 a δ.
+
+Theorem evaluate uses the construction for the
+carry decision. The secret-coordinate and public-bit
+inputs have exact phase each time. The decision
+needs at most 480 d² calls and 12 (9 (⌊log₂ d⌋ + 1)
++ 4) layers. It suffices for the tolerance at this
+last layer to be at most WideCenter.radius.
 
 ### Reusing a gate with variable noise
 
