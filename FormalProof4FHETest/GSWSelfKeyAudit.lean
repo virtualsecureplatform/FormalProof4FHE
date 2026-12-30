@@ -3461,6 +3461,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPackedBlendBound
 import FormalProof4FHE.LWE.GSWOneCircularPackedBlendPacking
 import FormalProof4FHE.LWE.GSWOneCircularPackedRangeOrder
 import FormalProof4FHE.LWE.GSWOneCircularPackedRangeSecurity
+import FormalProof4FHE.LWE.GSWOneCircularPackedWitnessGrid
+import FormalProof4FHE.LWE.GSWOneCircularPackedWitnessSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25607,6 +25609,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.approximate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.security
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedRange.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.collect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.absolute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.single
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.together
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.reproduced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.vote_bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.flagged
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.PackedWitness.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

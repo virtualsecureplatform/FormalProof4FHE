@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Checking exceptions on a uniform stored input](GSWOneCircular.md#checking-exceptions-on-a-uniform-stored-input)
+tests for exceptional transcripts on the
+uniform distribution with one block hidden.
+
 [Superlinear pair support at the original key dimension](GSWOneCircular.md#superlinear-pair-support-at-the-original-key-dimension)
 allows each term to depend on more ordered
 pairs than the length of the original key.

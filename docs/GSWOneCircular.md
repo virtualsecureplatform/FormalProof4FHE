@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Checking exceptions on a uniform stored input](#checking-exceptions-on-a-uniform-stored-input)
+allows transcript-specific expansions and a
+separate circuit flagging exceptional inputs.
+
 [Superlinear pair support at the original key dimension](#superlinear-pair-support-at-the-original-key-dimension)
 proves the stored comparison for sums with
 superlinear pair support per term.
@@ -21890,6 +21894,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Checking exceptions on a uniform stored input
+
+[PackedWitness.family](../FormalProof4FHE/LWE/GSWOneCircularPackedWitnessSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Use the packing and interaction order of PackedRange.
+At one stored transcript X, form the grid indexed
+by selections S of the blocks. Each entry is the
+reader's acceptance after applying the selected
+changes to X, centered at the uniform score.
+
+Theorem flagged allows a separate expansion at
+each X and packing. Every term may use a different
+set of at most PackedRange.capacity k selection
+bits. All terms may be chosen after X is fixed.
+A polynomial test can flag exceptions to this rule.
+It sees X after one specified block change and a
+further fixed translation. Its circuit and this
+translation may depend on all other blocks and
+a label of the whole packing, with at most
+K^(StoredStar.radius k) possible labels.
+Its acceptance averaged over the packing on
+a uniform stored input must be negligible.
+
+[PackedWitness.Covers and together](../FormalProof4FHE/LWE/GSWOneCircularPackedWitnessGrid.lean)
+also allow approximations. The flag probability on
+the translated X must bound the absolute error at
+every selection. Theorem transfer bounds the mean
+cost on real keys by the cost on uniform inputs
+plus the SparseSigns error. The certificate must
+work for each possible completion of the hidden
+block with that label. Existence of such certificates
+for general polynomial readers remains open.
 
 ### Superlinear pair support at the original key dimension
 
