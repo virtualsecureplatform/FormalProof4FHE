@@ -1551,7 +1551,8 @@ def check_lean(folder):
         "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored",
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
-        "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot")]
+        "CodePrimeDivide", "BuildDivider", "BuildPrime", "BuildRoot",
+        "BuildTwiddleReturn")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1971,7 +1972,14 @@ def check_lean(folder):
         "Build.Root.start", "Build.Root.test", "Build.Root.body",
         "Build.Root.step", "Build.Root.reject", "Build.Root.abortRun",
         "Build.Root.done", "Build.Root.chain", "Build.Root.find_eq",
-        "Build.Root.find_zero")]
+        "Build.Root.find_zero", "Build.array_zero", "Build.set_eq",
+        "Build.left_set", "Build.right_set", "Build.reverse_eq",
+        "Build.index_eq", "Build.Twiddle.Context.fits", "Build.Twiddle.degree",
+        "Build.Twiddle.enter", "Build.Twiddle.Context.guard", "Build.Twiddle.Context.check",
+        "Build.Twiddle.Context.write", "Build.Twiddle.Context.minus_eq", "Build.Twiddle.Context.address",
+        "Build.Twiddle.Context.zero", "Build.Twiddle.Context.neg", "Build.Twiddle.Context.next",
+        "Build.Twiddle.Context.pass", "Build.Twiddle.Context.exit", "Build.Twiddle.Context.fill",
+        "Build.Twiddle.generate_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
