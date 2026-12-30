@@ -3445,6 +3445,8 @@ import FormalProof4FHE.LWE.GSWOneCircularVertexPadLaw
 import FormalProof4FHE.LWE.GSWOneCircularVertexPadSecurity
 import FormalProof4FHE.LWE.GSWOneCircularGroupedLWEPad
 import FormalProof4FHE.LWE.GSWOneCircularGroupedLWESecurity
+import FormalProof4FHE.LWE.GSWOneCircularVertexGroupsRank
+import FormalProof4FHE.LWE.GSWOneCircularVertexGroupsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25451,6 +25453,22 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.initial
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.GroupedLWE.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.compare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.lwe
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.test_rank
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.finite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.secure
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.known
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.valid
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.rank_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.grouped
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.records
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexGroups.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

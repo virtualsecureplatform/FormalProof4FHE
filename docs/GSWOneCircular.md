@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Relative vertex hints in the shorter game](#relative-vertex-hints-in-the-shorter-game)
+keeps all within-group XORs together with
+an arbitrary polynomial-valued label.
+
 [Binary LWE with repeated or complemented bits](#binary-lwe-with-repeated-or-complemented-bits)
 embeds a free block with arbitrary copies and
 complements in the full short key.
@@ -21858,6 +21862,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Relative vertex hints in the shorter game
+
+[VertexGroups.records](../FormalProof4FHE/LWE/GSWOneCircularVertexGroupsSecurity.lean)
+uses OuterLWE.Secure FreeSet.index u. Write h = s XOR x
+for the short vertex hint. Choose u reference positions.
+At each remaining position j report either hⱼ or
+hⱼ XOR hᵢ for any chosen reference i. This includes
+all pairwise XORs within each reference group. Also
+allow one arbitrary function of the whole h with
+polynomially many values.
+
+Give the reader the full table from VertexPad. For
+a polynomial reader at fixed hint whose acceptance
+function uses the hint only through this information,
+the gap from a uniform table has negligible mean
+absolute value at fixed s and x. Theorem near
+compares the genuine and independent hint.
+Theorem stored gives a sufficient condition for
+the compiled readers in the original stored game.
+
+[VertexGroups.diagonal](../FormalProof4FHE/LWE/GSWOneCircularVertexGroupsRank.lean)
+allows a bound on the dimension of the span of the
+acceptance functions as the hidden bits vary.
+One can mix different groups giving the uniform hint
+in aggregate, with a polynomial bound on average
+dimension. At fixed x and record the secret bits are
+constants, copies or complements of the u free bits.
+GroupedLWE applies before the rank estimate. No bound
+of this type is established for arbitrary readers
+seeing the full hint.
 
 ### Binary LWE with repeated or complemented bits
 

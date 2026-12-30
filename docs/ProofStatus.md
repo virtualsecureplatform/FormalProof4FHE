@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Relative vertex hints in the shorter game](GSWOneCircular.md#relative-vertex-hints-in-the-shorter-game)
+proves the grouped disclosure bound on the
+shorter vertex hint.
+
 [Binary LWE with repeated or complemented bits](GSWOneCircular.md#binary-lwe-with-repeated-or-complemented-bits)
 checks how extra coordinates may copy or
 complement the free bits in ordinary LWE.
