@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Binary approximation of parity formulas](#binary-approximation-of-parity-formulas)
+propagates degree and weighted error through
+AND, OR, NOT and parity gates.
+
 [A weighted approximation of NOR by binary polynomials](#a-weighted-approximation-of-nor-by-binary-polynomials)
 fixes the random parity checks used to approximate
 an unbounded NOR gate under arbitrary weights.
@@ -22078,6 +22082,29 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Binary approximation of parity formulas
+
+[ParityFormula.boolean](../FormalProof4FHE/LWE/GSWOneCircularParityFormulaApproximation.lean)
+takes a formula of depth d and maximum fan-in l
+on an arbitrary set of Boolean signals. The gate
+basis is NOR, parity, constants and free negation.
+Theorems or_gate and and_gate give unbounded
+OR and AND at one additional layer.
+
+For r ≥ 1 and any nonnegative input weights,
+there is a single Boolean function represented
+by a binary polynomial of degree at most r^d
+whose weighted disagreement is at most
+
+    (sum of the weights) · (l+1)^d · 2^(−r).
+
+Parity uses addition over the binary field. Each
+NOR gate uses fixed projections on the already
+approximated inputs. The error recurrence sums
+the child errors and adds the gate's own cost.
+The approximation can depend on the chosen
+weights.
 
 ### A weighted approximation of NOR by binary polynomials
 

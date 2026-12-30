@@ -3562,6 +3562,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPolynomialBatchComparison
 import FormalProof4FHE.LWE.GSWOneCircularPolynomialGapParameters
 import FormalProof4FHE.LWE.GSWOneCircularPolynomialStoredSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBinaryProbeApproximation
+import FormalProof4FHE.LWE.GSWOneCircularParityFormulaApproximation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26582,6 +26583,20 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.trans
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.one_gate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryProbe.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.neg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.or_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.and_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.read_field
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.parity_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.exact_of_degree
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.fee_nonneg
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.fee_base
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.fee_step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.fee_mono
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.layer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.approximate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ParityFormula.boolean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Binary approximation of parity formulas](GSWOneCircular.md#binary-approximation-of-parity-formulas)
+allows a common weighting for both branches
+of the game when fixing a formula approximation.
+
 [A weighted approximation of NOR by binary polynomials](GSWOneCircular.md#a-weighted-approximation-of-nor-by-binary-polynomials)
 bounds the error of a degree-r test for an all-zero
 input by 2^(−r) times the total weight.
