@@ -10,7 +10,7 @@ open OracleSpec OracleComp BinaryTree
 open NativeRootMessage (Digest)
 noncomputable section
 variable {F Before Erased Cfg Input Response Memory CommitMemory : Type}
-  [Field F] [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [Field F] [DecidableEq Input] [DecidableEq Digest]
   {H : Cfg → ℕ} {d b n : ℕ} {Helper Result : Memory → Type}
 
 variable (base : Memory → PaddedLinear.Scheme F Input Digest Cfg Response Memory CommitMemory H (2*d+2) b n)
@@ -55,7 +55,7 @@ def select (before : Erased) : Option (Index base) :=
   (getErased before).bind fun selected =>
     if PaddedLinear.accepted (base selected.1) selected.2.2 then some selected else none
 
-omit [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] in
+omit [DecidableEq Input] [DecidableEq Digest] in
 theorem select_erase (law : ∀ before, getErased (erase before) = (get before).map (eraseIndex base))
     (before : Before) :
     select base getErased (erase before) = (RetainedPaddedComparison.select base get before).map (eraseIndex base) := by
@@ -155,7 +155,7 @@ theorem bad_event_eq (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy 
 
 /-- One charge over the whole predecessor/comparison program bounds the
 actual final exception; no per-stage security bound or losslessness is assumed. -/
-theorem bad_le_charge [Fintype Digest]
+theorem bad_le_charge
     (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
     (encoding : ∀ memory, (base memory).encoding = enc)
     (law : ∀ before, getErased (erase before) = (get before).map (eraseIndex base))

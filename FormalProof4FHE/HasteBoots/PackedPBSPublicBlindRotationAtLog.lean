@@ -27,7 +27,7 @@ noncomputable section
 attribute [local irreducible] MonadAttach.support
 variable {q cells lanes rows log d c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin (2^lanes) → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) (2^lanes))]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -98,7 +98,7 @@ variable (firstSmall : (2*(2^lanes)-1)*2+1 ≤ q) (roundSmall : (2*(2^lanes)-1)*
     (zeroFront := zeroFront) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) first.heights)
   (supported : ((before,some ntts),some product) ∈ support (PackedPBSMonomialProduct.witness length psi primitive family inputs base hs nodesEnough (radix : ZMod q) linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory sameLog traceRounds publicInitial claimed behavior) (PublicBlindRotationLog.packedLength sameLog) evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase initial))
 
-omit [DecidableEq Input] [SampleableType Digest] in
+omit [DecidableEq Input] in
 /-- Equality of the actual oracle programs, including every reached, rejected
 and skipped path, across the proved ring-exponent identification. -/
 theorem physical_program_eq :

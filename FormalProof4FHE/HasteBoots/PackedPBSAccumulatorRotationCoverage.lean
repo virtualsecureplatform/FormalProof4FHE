@@ -13,7 +13,7 @@ noncomputable section
 attribute [local irreducible] MonadAttach.support
 variable {q cells lanes rows d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]

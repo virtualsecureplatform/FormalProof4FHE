@@ -17,7 +17,7 @@ variable (product : KeySwitchPaddedProduct.Scheme (q := q) (d := d) (b := 4) (n 
     (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (heights := H))
     (capacity : ∀ factor, 2^(product.code factor).suffix ≤ (product.code factor).m*4)
     (radius : PBSHadamard.Factor d → ℕ)
-variable [SampleableType Digest] [SampleableType (Fin 4 → ZMod q)]
+variable [SampleableType (Fin 4 → ZMod q)]
   [SampleableType (PackedZeroReduction.Points (ZMod q) c 4)]
   [SampleableType (Fin 4 → Fin 4 → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(product.code factor).front) 4)]

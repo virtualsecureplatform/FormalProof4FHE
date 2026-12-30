@@ -30,7 +30,7 @@ def sourceFamily : RecordedPaddedSourceFamily.Family F Cfg Input Digest (Fin (2*
   owners := ExecutedComparisonOwners.owners (PaddedReconstructionComparison.stage s comparison) outcome
   ownerRoots := fun _ => rfl
 
-variable [SampleableType Digest] (dummy : Digest)
+variable (dummy : Digest)
     (supported : some outcome ∈ support (PaddedReconstructionComparison.continuation s comparison dummy before))
 
 include supported in

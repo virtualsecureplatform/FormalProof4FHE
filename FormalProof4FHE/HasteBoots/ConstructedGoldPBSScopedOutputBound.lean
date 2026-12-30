@@ -187,7 +187,7 @@ variable
       RequestLookupPairs.Vector NativeExtensionFields.Goldilocks3 (fun _ : Fin 13 => 1) → OracleComp (SharedSequence.Shared Configuration Input Digest)
         (RectangularStagedSharedLookup.HelperEmission (∑ i, (fun _ : Fin 13 => 1) i) Digest CompareHelperMemory))
 
-attribute [local irreducible] prEvent PackedPBSJointSetupExtraction.witness PackedPBSJointSetupIncrement.witness RetainedCanonicalOutput.Wrong RetainedCanonicalOutput.Risk PackedPBSKeySwitchExtraction.SelectedNTT.known PackedPBSKeySwitchExtraction.SelectedNTT.ntt PackedPBSKeySwitchExtraction.Frame.comparison PaddedPublicZeroCheck.witness
+attribute [local irreducible] PackedPBSJointSetupExtraction.witness PackedPBSJointSetupIncrement.witness RetainedCanonicalOutput.Wrong RetainedCanonicalOutput.Risk PackedPBSKeySwitchExtraction.SelectedNTT.known PackedPBSKeySwitchExtraction.SelectedNTT.ntt PackedPBSKeySwitchExtraction.Frame.comparison PaddedPublicZeroCheck.witness
 variable
 
     (output : NativePublic.Ciphertext goldilocksModulus 728)

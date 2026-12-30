@@ -18,7 +18,7 @@ variable {F K Message Memory Cfg Input Response SourceMemory HelperMemory Result
   [Field F] [Field K] [Algebra F K] [DecidableEq F] [DecidableEq Input] [DecidableEq Digest]
   {d padding helperPadding c row digits requests : ℕ} {widths sizes repetitions : Fin requests → ℕ} {mode : Mode}
   {heights : Cfg → ℕ} {tag : Root (2*digits+1) (∑ i, repetitions i) → Cfg} {g : Geometry c row (2*digits+1) (∑ i, repetitions i)} {symbolWidth : Root (2*digits+1) (∑ i, repetitions i) → ℕ}
-  [SampleableType Digest] [Fintype K] [DecidableEq K] [SampleableType K]
+  [Fintype K] [DecidableEq K] [SampleableType K]
 
 variable [SampleableType (Fin 1 → K)] [SampleableType (Fin (c + row) → K)]
   [∀ root, SampleableType (TestMatrix F (2 ^ (layout g root).front) (packedWidth (d + padding) (d + helperPadding) root))]

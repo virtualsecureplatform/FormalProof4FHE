@@ -17,7 +17,7 @@ noncomputable section
 attribute [local irreducible] MonadAttach.support
 variable {q log count b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -86,7 +86,7 @@ theorem evaluation_root (capacity : 2^suffix ≤ m*b) (radius : ℕ)
   rw [PackedPBSHadamardNTT.hadamard_roots length psi primitive family base hs dummy initial first later supported]
   exact congrArg NativeGoldParameterStore.Reference.root (PackedPBSOriginalReferences.evaluation_reference family slot)
 
-omit [DecidableEq Input] [SampleableType Digest]
+omit [DecidableEq Input]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]

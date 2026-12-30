@@ -50,7 +50,7 @@ theorem original_logical (dummy : Digest) (capacity : 2^suffix ≤ m*(e+padding)
   exact AmbientSourceDescriptor.original s.encoding dummy comparison.heights (s.tag factor) (geometry factor)
     s.domain capacity radius rfl _
 
-variable [DecidableEq Input] [SampleableType Digest] [SampleableType (Fin (e+padding) → ZMod q)]
+variable [DecidableEq Input] [SampleableType (Fin (e+padding) → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) (e+padding))]
   [SampleableType (Fin queries → Fin (2^height))]
   (dummy : Digest)

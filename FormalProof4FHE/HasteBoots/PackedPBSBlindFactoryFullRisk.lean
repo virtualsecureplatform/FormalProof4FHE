@@ -24,7 +24,7 @@ variable {q cells bits rows d c r k n queries accQueries : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message AccResponse : Type}
   {FirstRetained Selection FirstRoot Data SecondRetained SecondSelection SecondRoot SecondData : Type}
   {firstRepetitions secondRepetitions : Fin d → ℕ}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   (first : PackedPBSComparisonStage.Scheme Cfg Input Memory ((Fin (∑ i, firstRepetitions i) → Digest) × FirstRetained)
     (Selection × ShortCircuitSequence.Outcome FirstRoot Data Memory) d)
   (second : PackedPBSComparisonStage.Scheme Cfg Input Memory ((Fin (∑ i, secondRepetitions i) → Digest) × SecondRetained)
@@ -552,7 +552,7 @@ theorem safe_output_probability_le
 
 /-- The caller-visible canonical PBS output reduces to the original native
 arithmetic event and the existing canonical switching/extraction failure. -/
-theorem charged_output_probability_le [Fintype Digest]
+theorem charged_output_probability_le
     (coefficients : c = cells) (nttRows : r = rows+1) (dimensions : (rows+1)+cells = n+1)
     (radixLarge : 1 < radix) (radixSmall : radix < q) (enough : q-1 < radix^d)
     (radix_eq : radix = 2^brBits) (count : traceRounds.count = dimension)

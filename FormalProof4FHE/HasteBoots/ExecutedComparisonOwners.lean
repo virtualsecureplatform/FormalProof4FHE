@@ -17,7 +17,7 @@ def owners (s : Scheme Cfg Input Memory Helper Result d) (outcome : Outcome s)
     (source : Fin (2*d+1)) : AmbientMatrixSource.Snapshot Input Digest s.heights (s.sourceTag source) :=
   ⟨outcome.1.1.1 source,outcome.1.2.hash.log⟩
 
-variable [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+variable [DecidableEq Input] [DecidableEq Digest]
 
 theorem recorded (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
     (s : Scheme Cfg Input Memory Helper Result d) (roots : Fin (2*d+2) → Digest) (memory : Memory)

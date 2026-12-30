@@ -11,7 +11,7 @@ open NativeRootMessage (Digest)
 noncomputable section
 variable {q log count b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -78,7 +78,7 @@ theorem project_witness (dummy : Digest)
   · simp only [map_pure,simulateQ_pure,StateT.run_pure]
 
 
-omit [DecidableEq Digest] [SampleableType Digest] in
+omit [DecidableEq Digest] in
 /-- Setup-key overriding preserves the original reference family's root vector. -/
 theorem public_roots_stable :
     OwnedHadamardSoundness.roots family.keys (publicRoots family) = publicRoots family := by

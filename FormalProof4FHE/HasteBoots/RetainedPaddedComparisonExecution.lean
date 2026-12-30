@@ -10,7 +10,7 @@ open NativeRootMessage (Digest)
 open RetainedPaddedComparison
 noncomputable section
 variable {F Before RawBefore Cfg Input Response Memory CommitMemory : Type}
-  [Field F] [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [Field F] [DecidableEq Input] [DecidableEq Digest]
   {H : Cfg → ℕ} {d b n : ℕ} {Helper Result : Memory → Type}
 
 abbrev RawReconstruction (base : Memory → PaddedLinear.Scheme F Input Digest Cfg Response Memory CommitMemory H (2*d+2) b n) :=
@@ -107,7 +107,7 @@ theorem project_bind
 
 /-- One execution-hazard charge for the entire operational prefix. The charge
 includes all actually reached comparison calls and all earlier rejected work. -/
-theorem failure_from_empty [Fintype Digest]
+theorem failure_from_empty
     (get : Before → Option (Reconstruction base))
     (state : Before → CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape H))
     (eraseBefore : Before → RawBefore) (getRaw : RawBefore → Option (RawReconstruction base))

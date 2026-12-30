@@ -28,7 +28,7 @@ variable (base : Fin (d+1) → Memory → PaddedNTT.Scheme (ZMod q) Input Digest
 abbrev factory (index : Fin (d+1)) (memory : Memory) :=
   PaddedNTT.nativeScheme (base index memory) enc (roots family index) q nodesEnough length psi primitive
 
-variable [SampleableType (Fin b → Fin 1 → ZMod q)] [SampleableType (Fin b → ZMod q)] [SampleableType Digest]
+variable [SampleableType (Fin b → Fin 1 → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [∀ index memory side, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^((base index memory).code side).front) b)]
   [∀ index memory side, SampleableType (Fin ((base index memory).code side).queries → Fin (2^heights ((base index memory).tag side)))]
 

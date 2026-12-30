@@ -14,7 +14,7 @@ open PackedPBSFirstReconstruction (reconstruction)
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -324,7 +324,7 @@ theorem audited_witness (dummy : Digest) (s : PackedPBSComparisonStage.Scheme Cf
 
 /-- The extended second-reconstruction prefix retains one whole-run charge
 for every earlier collision or availability failure, including rejected paths. -/
-theorem final_bad_le_charge [Fintype Digest] (dummy : Digest)
+theorem final_bad_le_charge (dummy : Digest)
     (s : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
     (secondBase : Memory → AuthenticatedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory
       (2*d+2) b front suffix m queries height)

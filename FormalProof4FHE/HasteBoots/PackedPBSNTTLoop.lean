@@ -12,7 +12,7 @@ open NativeRootMessage (Digest)
 noncomputable section
 variable {q log count b c r k front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -121,7 +121,7 @@ variable {K : Type} [Field K] [Algebra (ZMod q) K] [Fintype K] [DecidableEq K]
 
 /-- The fixed original-slot loop inherits the summed NTT arithmetic/PCS
 rates and ONE collision charge on its actual concrete child execution. -/
-theorem original_risk_bound [Fintype Digest] [NeZero m] [NeZero b]
+theorem original_risk_bound [NeZero m] [NeZero b]
     (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (dummy : Digest)
     (basis : Module.Basis (Fin b) (ZMod q) K)
     (enough : m ≤ Fintype.card (Fin (2^height))) (capacity : 2^suffix ≤ m*b)

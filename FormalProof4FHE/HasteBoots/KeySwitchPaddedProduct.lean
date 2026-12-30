@@ -57,7 +57,7 @@ theorem relation (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (fam
       PBSHadamard.Relation tables := PBSHadamard.vanishes_iff tables
 
 variable [SampleableType (Fin b → ZMod q)] [SampleableType (PackedZeroReduction.Points (ZMod q) n b)]
-  [SampleableType (Fin b → Fin b → ZMod q)] [SampleableType Digest]
+  [SampleableType (Fin b → Fin b → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) b)]
   [∀ factor, SampleableType (Fin (s.code factor).queries → Fin (2^heights (s.tag factor)))]
 

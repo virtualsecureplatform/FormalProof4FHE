@@ -21,7 +21,7 @@ variable (enc : MerkleOracle.Encoding Input Digest (List (ZMod q)))
   (nodesEnough : 2*(2^lanes) ≤ q) (radix : ZMod q)
   (capacity : ∀ factor, 2^(s.code factor).suffix ≤ (s.code factor).m*(2^lanes)) (radius : Fin (2*d+2) → ℕ)
 
-variable [SampleableType Digest] [SampleableType (Fin (2^lanes) → ZMod q)]
+variable [SampleableType (Fin (2^lanes) → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) (2^lanes))]
   [∀ factor, SampleableType (Fin (s.code factor).queries → Fin (2^heights (s.tag factor)))]
 variable (dummy : Digest)

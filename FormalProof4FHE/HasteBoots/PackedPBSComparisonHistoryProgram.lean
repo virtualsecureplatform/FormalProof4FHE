@@ -14,7 +14,7 @@ noncomputable section
 
 variable {q finalC finalD bits d b c r k n front suffix m queries height : ℕ} [jointInstance1 : Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [jointInstance2 : DecidableEq Input] [jointInstance3 : DecidableEq Digest] [jointInstance4 : SampleableType Digest]
+  [jointInstance2 : DecidableEq Input] [jointInstance3 : DecidableEq Digest]
   [jointInstance5 : SampleableType (Fin k → Fin r → ZMod q)] [jointInstance6 : SampleableType (Fin b → ZMod q)]
   [jointInstance7 : SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [jointInstance8 : SampleableType (Fin queries → Fin (2^height))]

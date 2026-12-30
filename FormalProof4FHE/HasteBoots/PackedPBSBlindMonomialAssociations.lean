@@ -18,7 +18,7 @@ variable {q cells lanes rows d c r k n queries accQueries : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message AccResponse : Type}
   {FirstRetained Selection FirstRoot Data SecondRetained SecondSelection SecondRoot SecondData : Type}
   {firstRepetitions secondRepetitions : Fin d → ℕ}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   (first : PackedPBSComparisonStage.Scheme Cfg Input Memory ((Fin (∑ i, firstRepetitions i) → Digest) × FirstRetained)
     (Selection × ShortCircuitSequence.Outcome FirstRoot Data Memory) d)
   (second : PackedPBSComparisonStage.Scheme Cfg Input Memory ((Fin (∑ i, secondRepetitions i) → Digest) × SecondRetained)
@@ -91,7 +91,7 @@ theorem accumulator_parameters (side : Bool) :
 theorem evaluation_parameters (side : Bool) :
     PackedPBSAccumulatorRotationCoverage.evaluationParameters length psi primitive family inputs (PackedPBSBlindSourceParameters.nttBase p enc rawNTT) (AmbientSourceGeometry.zero p enc rawHadamard) nodesEnough (radix : ZMod q) (PackedPBSBlindSourceParameters.linearBase p enc rawFirst) dummy first second (PackedPBSBlindSourceParameters.linearBase p enc rawSecond) accumulators (PackedPBSBlindSourceParameters.accumulatorFactory p enc traceRounds publicInitial claimed rawAccumulator) evaluations (PackedPBSBlindSourceParameters.nttBase p enc rawMonomial) initial before ntts firstSmall roundSmall zeroNodesEnough rotations (PackedPBSBlindSourceParameters.productBase p enc rawProduct) product supported p.capacity (fun _ => p.radius) (fun _ _ => rfl) side = p := AmbientSourceGeometry.parameters p
 
-omit [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+omit [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin (2^lanes) → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^p.front) (2^lanes))]
   [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)]

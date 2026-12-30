@@ -19,7 +19,7 @@ variable {K Before Input Response Memory CommitMemory Message HelperMemory Compa
   {digits row requests : ℕ}
   {widths sizes repetitions : Fin requests → ℕ} {mode : Mode}
   (ctx : ConstructedGoldLookupProtocol.Context row (2*digits+1) (∑ i, repetitions i))
-  [SampleableType Digest] [Fintype K] [DecidableEq K] [SampleableType K]
+  [Fintype K] [DecidableEq K] [SampleableType K]
   [SampleableType (Fin 1 → K)] [SampleableType (Fin (2+row) → K)]
   [∀ root, SampleableType (InteractiveAuthenticatedOpening.TestMatrix NativeFields.Goldilocks (2^(layout (ConstructedGoldLookupProtocol.geometry ctx) root).front) (packedWidth (3+1) (3+0) root))]
   [∀ root, SampleableType (Fin (layout (ConstructedGoldLookupProtocol.geometry ctx) root).queries → Fin (2^ConstructedGoldSourceDescriptor.heights ((ConstructedGoldLookupProtocol.tag ctx) root)))]

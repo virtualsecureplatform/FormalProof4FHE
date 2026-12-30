@@ -16,7 +16,7 @@ variable {q d b n : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory Helper Result : Type}
   [DecidableEq Input] [DecidableEq Digest] {H : Cfg → ℕ}
 variable (s : PaddedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory H (2*d+2) b n)
-variable [SampleableType (Fin b → ZMod q)] [SampleableType Digest]
+variable [SampleableType (Fin b → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) b)]
   [∀ factor, SampleableType (Fin (s.code factor).queries → Fin (2^H (s.tag factor)))]
 

@@ -11,7 +11,7 @@ open PackedPBSSecondComparisons (sharedScheme beforeState finalState)
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -119,7 +119,7 @@ theorem safe_joint_bound (dummy : Digest)
 
 /-- Add one charge for the complete actual prefix, including both halves and
 rejected paths. No local comparison or reconstruction charge is added. -/
-theorem risk_or_bad_bound [Fintype Digest] (dummy : Digest)
+theorem risk_or_bad_bound (dummy : Digest)
     (first : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
     (second : PackedPBSComparisonStage.Scheme Cfg Input Memory SecondHelper SecondResult d)
     (secondBase : Memory → AuthenticatedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

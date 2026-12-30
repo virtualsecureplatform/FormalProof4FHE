@@ -169,7 +169,7 @@ theorem wrong_extraction_implies_originalRisk
   exact wrong (extraction_of_relation s enc family shape positive acc output firstSmall roundSmall nodesEnough outcome.1.1 increment checked)
 
 variable [SampleableType (Fin (2^lanes) → ZMod q)] [SampleableType (PackedZeroReduction.Points (ZMod q) c (2^lanes))]
-  [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)] [SampleableType Digest]
+  [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) (2^lanes))]
   [∀ factor, SampleableType (Fin (s.code factor).queries → Fin (2^heights (s.tag factor)))]
 

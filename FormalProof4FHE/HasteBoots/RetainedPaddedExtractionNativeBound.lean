@@ -15,7 +15,7 @@ variable {q d c lanes dimension : ℕ} [Fact q.Prime]
   {K Before Cfg Input Response Memory CommitMemory : Type}
   [Field K] [Algebra (ZMod q) K] [Fintype K] [DecidableEq K]
   [DecidableEq Input] [DecidableEq Digest] {H : Cfg → ℕ}
-  [SampleableType Digest] [SampleableType (ZMod q)]
+  [SampleableType (ZMod q)]
   [SampleableType (Fin (2^lanes) → ZMod q)] [SampleableType (Fin c → ZMod q)]
   [SampleableType (PackedZeroReduction.Points (ZMod q) c (2^lanes))]
   [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)]

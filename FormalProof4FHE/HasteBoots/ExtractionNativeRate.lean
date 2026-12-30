@@ -56,7 +56,6 @@ omit [DecidableEq Digest] in
 can pass with probability at most 2^-139 outside the earlier exceptional event.
 The challenged test and the two codewords can depend on all preceding coins. -/
 theorem final_source_near_shared {F Challenge Test : Type} [Field F] [DecidableEq F]
-    [SampleableType (Fin 128 → Fin (2^5))]
     (domain : Fin (2^5) ↪ F) (coins : ProbComp Challenge) (bad : Challenge → Prop)
     (raw claimed : Challenge → Test → Fin (2^5) → Fin 4 → F)
     (near : ∀ challenge, ¬bad challenge → ∃ test correct,
@@ -82,7 +81,6 @@ omit [DecidableEq Digest] in
 /-- For responses fixed before the shared draw, all checks pass exactly when
 the draw stays in the intersection of their agreement sets. -/
 theorem final_source_shared_probability {Symbol Test : Type}
-    [SampleableType (Fin 128 → Fin (2^5))]
     (raw claimed : Test → Fin (2^5) → Symbol) :
     let allowed := Finset.univ.filter (fun j => ∀ t, raw t j = claimed t j)
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[∀ t, ColumnOpening.Agrees (raw t) (claimed t) draw] =
@@ -101,7 +99,7 @@ omit [DecidableEq Digest] in
 /-- Outside every decoding ball, an arithmetic failure requires a nonzero
 finished response in addition to passing both column checks. -/
 theorem final_source_far_checks {F Left Response : Type} [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} 
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -132,7 +130,7 @@ theorem final_source_far_checks {F Left Response : Type} [Field F] [DecidableEq 
 omit [DecidableEq Digest] in
 /-- A single random-test lane with a different nearby codeword bounds the joint failure even when all structured checks agree. -/
 theorem final_source_test_lane_alternative {F Left Response : Type} [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -161,7 +159,7 @@ omit [DecidableEq Digest] in
 /-- A nearby reference with a wrong folded value only requires separate accounting
 when the prover returns precisely that reference on every structured lane. -/
 theorem final_source_projected_alternative {F Left Response : Type} [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -203,7 +201,7 @@ omit [DecidableEq Digest] in
 /-- Per-lane coded references can be dense and can have different error positions.
 Only their finished value must equal the extracted evaluation. -/
 theorem final_source_projected_reference {F Left Response : Type} [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -223,7 +221,7 @@ theorem final_source_projected_reference {F Left Response : Type} [Field F] [Dec
 omit [DecidableEq Digest] in
 /-- Far sources whose structured projections each lie within eight columns of zero. -/
 theorem final_source_far_projected_near_zero {F Left Response : Type} [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -269,7 +267,7 @@ omit [DecidableEq Digest] in
 /-- Conditional arithmetic failure of the actual matrix checks once the test
 and response have been fixed. Both checks use the same ordered columns. -/
 theorem final_source_response_probability {F Left Response : Type} [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -307,8 +305,8 @@ omit [DecidableEq Digest] in
 /-- For a source within eight columns of a coded matrix, every fixed pair of
 native responses has arithmetic failure probability at most 2^-139. -/
 theorem final_source_response_near {F Left Response : Type} [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) 
+    [Fintype Left] {size : ℕ}
+    (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
     (testResponse structuredResponse : (Fin 4 → (Left × Fin 4) → F) → Response → Fin 4 → Fin size → F)
@@ -342,8 +340,8 @@ theorem final_source_response_near {F Left Response : Type} [Field F] [Decidable
 
 open OracleSpec OracleComp BinaryTree in
 /-- The same execution budget covers a nearby coded source or sparse structured projections. -/
-theorem final_source_executed_near_or_sparse {F Left Response Result Payload : Type} [SampleableType Digest] [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+theorem final_source_executed_near_or_sparse {F Left Response Result Payload : Type} [Field F] [DecidableEq F]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -377,8 +375,8 @@ theorem final_source_executed_near_or_sparse {F Left Response Result Payload : T
 open OracleSpec OracleComp BinaryTree in
 /-- Near-source arithmetic failure on the complete shared-handler execution,
 including prover queries before the column draw and its later continuation. -/
-theorem final_source_executed_near {F Left Response Result Payload : Type} [SampleableType Digest] [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+theorem final_source_executed_near {F Left Response Result Payload : Type} [Field F] [DecidableEq F]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -402,8 +400,8 @@ theorem final_source_executed_near {F Left Response Result Payload : Type} [Samp
 open OracleSpec OracleComp BinaryTree in
 open scoped Classical in
 /-- Weight both column checks by the actual response and cache law, including far sources. -/
-theorem final_source_executed_weighted {F Left Response Result Payload : Type} [SampleableType Digest] [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+theorem final_source_executed_weighted {F Left Response Result Payload : Type} [Field F] [DecidableEq F]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -414,8 +412,7 @@ theorem final_source_executed_weighted {F Left Response Result Payload : Type} [
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Response)
     (next : (((Fin 4 → (Left × Fin 4) → F) × Response) × (Fin 128 → Fin (2^5))) →
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Result)
-    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape)
-    :
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) :
     let handler := CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy shape
     let prior := AdaptiveResponse.choose coins (fun matrix => (simulateQ handler (respond matrix)).run state)
     Pr{let outcome ← (simulateQ handler
@@ -447,8 +444,8 @@ theorem final_source_executed_weighted {F Left Response Result Payload : Type} [
 open OracleSpec OracleComp BinaryTree in
 open scoped Classical in
 /-- Charge histories with a wrong value and more than the chosen number of common agreeing columns before sampling the opening. -/
-theorem final_source_executed_threshold_charge {F Left Response Result Payload : Type} [SampleableType Digest] [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+theorem final_source_executed_threshold_charge {F Left Response Result Payload : Type} [Field F] [DecidableEq F]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius cap : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -459,8 +456,7 @@ theorem final_source_executed_threshold_charge {F Left Response Result Payload :
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Response)
     (next : (((Fin 4 → (Left × Fin 4) → F) × Response) × (Fin 128 → Fin (2^5))) →
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Result)
-    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape)
-    :
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) :
     let handler := CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy shape
     let prior := AdaptiveResponse.choose coins (fun matrix => (simulateQ handler (respond matrix)).run state)
     Pr{let outcome ← (simulateQ handler
@@ -494,8 +490,8 @@ theorem final_source_executed_threshold_charge {F Left Response Result Payload :
 open OracleSpec OracleComp BinaryTree in
 open scoped Classical in
 /-- Charge histories with a wrong value and at least sixteen common agreeing columns before sampling the opening. -/
-theorem final_source_executed_dense_charge {F Left Response Result Payload : Type} [SampleableType Digest] [Field F] [DecidableEq F]
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
+theorem final_source_executed_dense_charge {F Left Response Result Payload : Type} [Field F] [DecidableEq F]
+    [Fintype Left] {size : ℕ}
     (domain : Fin (2^5) ↪ F) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → F)
     (left : Left → Matrix (Fin 4) (Fin 4) F) (right : Fin size → Matrix (Fin 4) (Fin 4) F)
@@ -506,8 +502,7 @@ theorem final_source_executed_dense_charge {F Left Response Result Payload : Typ
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Response)
     (next : (((Fin 4 → (Left × Fin 4) → F) × Response) × (Fin 128 → Fin (2^5))) →
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Result)
-    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape)
-    :
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) :
     let handler := CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy shape
     let prior := AdaptiveResponse.choose coins (fun matrix => (simulateQ handler (respond matrix)).run state)
     Pr{let outcome ← (simulateQ handler
@@ -539,7 +534,6 @@ omit [DecidableEq Digest] in
 fixed before the native shared draw. Histories where the claim is correct
 contribute zero, even when all their columns agree. -/
 theorem final_source_weighted_false {Symbol Test History : Type}
-    [SampleableType (Fin 128 → Fin (2^5))]
     (prior : ProbComp History) (wrong : History → Prop)
     (raw claimed : History → Test → Fin (2^5) → Symbol) :
     Pr{let pair ← (prior >>= fun h => (Prod.mk h) <$> ($ᵗ (Fin 128 → Fin (2^5)) : ProbComp _))}[
@@ -560,7 +554,6 @@ omit [DecidableEq Digest] in
 /-- With an adaptive earlier challenge, even a far response contributes at most
 2^-139 on branches having at most 15 common agreeing columns. -/
 theorem final_source_sparse_shared {Symbol Test Challenge : Type}
-    [SampleableType (Fin 128 → Fin (2^5))]
     (coins : ProbComp Challenge) (raw claimed : Challenge → Test → Fin (2^5) → Symbol) :
     Pr{let c ← coins; let draw ← $ᵗ (Fin 128 → Fin (2^5))}[
       (Finset.univ.filter (fun j => ∀ t, raw c t j = claimed c t j)).card ≤ 15 ∧
@@ -746,7 +739,7 @@ omit [DecidableEq Digest] in
 fitting the same four coded responses as an eight-column subset also fits
 the original interpolated rows there. Responses may depend on the matrix. -/
 theorem final_source_extra_column_loss {Row : Type} [Fintype Row]
-    [SampleableType NativeFields.Goldilocks] [SampleableType (Row → NativeFields.Goldilocks)]
+    [SampleableType (Row → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → Row → NativeFields.Goldilocks)]
     (domain : Fin 32 ↪ NativeFields.Goldilocks) (known : Finset (Fin 32))
     (word : Fin 32 → Row → Fin 4 → NativeFields.Goldilocks) :
@@ -775,7 +768,7 @@ omit [DecidableEq Digest] in
 /-- Outside the matrix separation event, every dense joint response has a dense
 original source whose structured aggregation is exactly the returned message. -/
 theorem final_source_dense_joint_lift {Row Test : Type} [Fintype Row]
-    [SampleableType NativeFields.Goldilocks] [SampleableType (Row → NativeFields.Goldilocks)]
+    [SampleableType (Row → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → Row → NativeFields.Goldilocks)]
     (domain : Fin 32 ↪ NativeFields.Goldilocks)
     (word : Fin 32 → Row → Fin 4 → NativeFields.Goldilocks)
@@ -811,7 +804,7 @@ omit [DecidableEq Digest] in
 /-- Dense original sources may coexist. Agreement of their native right folds
 with the expected output bounds every incorrect dense response. -/
 theorem final_source_threshold_wrong_fold {Row : Type} [Fintype Row] {size : ℕ}
-    [SampleableType NativeFields.Goldilocks] [SampleableType (Row → NativeFields.Goldilocks)]
+    [SampleableType (Row → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → Row → NativeFields.Goldilocks)]
     (domain : Fin 32 ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4) (cap : ℕ) (enough : 15 ≤ cap)
     (word : Fin 32 → Row → Fin 4 → NativeFields.Goldilocks)
@@ -843,7 +836,7 @@ omit [DecidableEq Digest] in
 /-- Dense original sources may coexist. Agreement of their native right folds
 with the expected output bounds every incorrect dense response. -/
 theorem final_source_dense_wrong_fold {Row : Type} [Fintype Row] {size : ℕ}
-    [SampleableType NativeFields.Goldilocks] [SampleableType (Row → NativeFields.Goldilocks)]
+    [SampleableType (Row → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → Row → NativeFields.Goldilocks)]
     (domain : Fin 32 ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4)
     (word : Fin 32 → Row → Fin 4 → NativeFields.Goldilocks)
@@ -1047,7 +1040,7 @@ omit [DecidableEq Digest] in
 /-- Charge only wrong original tables, using each table's actual agreement
 count. The table witnessing success can be selected after the draws. -/
 theorem denseTables_wrong_draw_bound {F Row : Type} [Field F]
-    [SampleableType (Fin 128 → Fin 32)] (domain : Fin 32 ↪ F)
+    (domain : Fin 32 ↪ F)
     (word : Fin 32 → Row → Fin 4 → F) (wrong : (Row → Fin 8 → Fin 4 → F) → Prop) :
     let fits := fun (table : Row → Fin 8 → Fin 4 → F) =>
       Finset.univ.filter (fun j => (fun row => BlockEncoder.encode domain (table row) j) = word j)
@@ -1072,7 +1065,7 @@ omit [DecidableEq Digest] in
 /-- A single wrong table fitting half the columns exhausts a strict 128-bit
 budget for the original-table draw event on this fixed word. -/
 theorem denseTables_wrong_draw_below_target_iff {F Row : Type} [Field F]
-    [SampleableType (Fin 128 → Fin 32)] (domain : Fin 32 ↪ F)
+    (domain : Fin 32 ↪ F)
     (word : Fin 32 → Row → Fin 4 → F) (wrong : (Row → Fin 8 → Fin 4 → F) → Prop) :
     let fits := fun (table : Row → Fin 8 → Fin 4 → F) =>
       Finset.univ.filter (fun j => (fun row => BlockEncoder.encode domain (table row) j) = word j)
@@ -1101,7 +1094,7 @@ omit [DecidableEq Digest] in
 /-- The chance that the sampled columns fit two different dense original
 tables is bounded uniformly over the word and its full set of candidates. -/
 theorem denseTables_ambiguous_draw_bound {F Row : Type} [Field F]
-    [SampleableType (Fin 128 → Fin 32)] (domain : Fin 32 ↪ F)
+    (domain : Fin 32 ↪ F)
     (word : Fin 32 → Row → Fin 4 → F) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[
       ∃ a ∈ denseTables domain word, ∃ b ∈ denseTables domain word, a ≠ b ∧
@@ -1149,7 +1142,7 @@ omit [DecidableEq Digest] in
 /-- Two fresh ordered draws from the same word rarely fit distinct dense
 tables, even when both table witnesses are selected after both draws. -/
 theorem denseTables_switch_bound {F Row : Type} [Field F]
-    [SampleableType (Fin 128 → Fin 32)] (domain : Fin 32 ↪ F)
+    (domain : Fin 32 ↪ F)
     (word : Fin 32 → Row → Fin 4 → F) :
     let fits := fun (t : Row → Fin 8 → Fin 4 → F) =>
       Finset.univ.filter fun j => ∀ r, BlockEncoder.encode domain (t r) j = word j r
@@ -1214,7 +1207,7 @@ omit [DecidableEq Digest] in
 both draws. If their opened payloads agree at shared positions, the two
 native presentations give the same increment outside the overlap exception. -/
 theorem result_extraction_increment_disagreement {front suffix : ℕ}
-    [SampleableType (Fin 128 → Fin 32)] (domain : Fin 32 ↪ ZMod q) (capacity : 2^suffix ≤ 8*4) :
+    (domain : Fin 32 ↪ ZMod q) (capacity : 2^suffix ≤ 8*4) :
     let physical := fun (t : (Fin (2^front) × Fin 4) → Fin 8 → Fin 4 → ZMod q) left right lane =>
       RowLayout.recover capacity (t (left,lane)) right
     let sample : ProbComp ((Fin 128 → Fin 32) × (Fin 128 → Fin 32)) := do
@@ -1258,7 +1251,7 @@ open scoped Classical in
 arbitrary; only the actual overlap event and the single execution's history
 charge enter the increment-disagreement bound. -/
 theorem authenticated_increment_disagreement {front suffix : ℕ}
-    [SampleableType Digest] [Fintype Digest] {ι : Type} {baseSpec : OracleSpec ι}
+    {ι : Type} {baseSpec : OracleSpec ι}
     (impl : QueryImpl baseSpec ProbComp) (enc : MerkleOracle.Encoding Input Digest (List (ZMod q)))
     (dummy : Digest) (domain : Fin 32 ↪ ZMod q) (capacity : 2^suffix ≤ 8*4)
     (program : OracleComp (CheckpointExecution.Spec baseSpec Cfg Input Digest)
@@ -1323,7 +1316,7 @@ open OracleSpec OracleComp BinaryTree in
 /-- The extraction ZeroCheck runs once. Its truthful subclaim may refer to
 any dense table of the checkpoint, selected after seeing the challenges. -/
 theorem denseTables_false_extraction {Payload : Type} {dimension front suffix : ℕ}
-    [SampleableType Digest] [SampleableType (ZMod q)]
+    [SampleableType (ZMod q)]
     [SampleableType (Fin 4 → ZMod q)] [SampleableType (Fin c → ZMod q)]
     [SampleableType (PackedZeroReduction.Points (ZMod q) c 4)]
     [SampleableType (Fin 4 → Fin 4 → ZMod q)]
@@ -1364,7 +1357,7 @@ open OracleSpec OracleComp BinaryTree in
 increment. A false public output therefore incurs only one extraction arithmetic
 error, including when the candidate and product stage are selected afterwards. -/
 theorem denseTables_product_wrong_output {Payload : Type} {dimension front suffix levels dc dw : ℕ}
-    [SampleableType Digest] [SampleableType (ZMod q)]
+    [SampleableType (ZMod q)]
     [SampleableType (Fin 4 → ZMod q)] [SampleableType (Fin c → ZMod q)]
     [SampleableType (PackedZeroReduction.Points (ZMod q) c 4)]
     [SampleableType (Fin 4 → Fin 4 → ZMod q)]
@@ -1443,9 +1436,9 @@ theorem denseTables_goldilocks_extraction_rate :
 
 open OracleSpec OracleComp BinaryTree in
 /-- Complete opening arithmetic under agreement of the native folds of all dense original sources. -/
-theorem final_source_executed_goldilocks_threshold {Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem final_source_executed_goldilocks_threshold {Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4) (radius cap : ℕ) (enough : 15 ≤ cap)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1482,9 +1475,9 @@ theorem final_source_executed_goldilocks_threshold {Left Response Result Payload
 
 open OracleSpec OracleComp BinaryTree in
 /-- Uniform radius-eight opening bound without a premise about candidate folds. -/
-theorem final_source_executed_goldilocks_radius_eight {Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem final_source_executed_goldilocks_radius_eight {Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1495,8 +1488,7 @@ theorem final_source_executed_goldilocks_radius_eight {Left Response Result Payl
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Response)
     (next : (((Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks) × Response) × (Fin 128 → Fin (2^5))) →
       OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Result)
-    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape)
-    :
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) :
     Pr{let outcome ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy shape)
       (InteractiveSampling.complete ($ᵗ _) respond ($ᵗ (Fin 128 → Fin (2^5))) next)).run state}[
       SharedMatrixSampling.ArithmeticBad domain capacity 8 word left right testResponse structuredResponse outcome.1.1] ≤
@@ -1518,9 +1510,9 @@ theorem final_source_executed_goldilocks_radius_eight {Left Response Result Payl
 
 open OracleSpec OracleComp BinaryTree in
 /-- Complete opening arithmetic under agreement of the native folds of all dense original sources. -/
-theorem final_source_executed_goldilocks_fold {Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem final_source_executed_goldilocks_fold {Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1557,9 +1549,9 @@ theorem final_source_executed_goldilocks_fold {Left Response Result Payload : Ty
 open OracleSpec OracleComp BinaryTree in
 /-- Average the executed opening over prior histories, charging a bad
 candidate fold at the time the source and query weights become fixed. -/
-theorem final_source_history_goldilocks_fold {History Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem final_source_history_goldilocks_fold {History Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4) (radius : ℕ)
     (word : History → Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1593,9 +1585,9 @@ theorem final_source_history_goldilocks_fold {History Left Response Result Paylo
 
 open OracleSpec OracleComp BinaryTree in
 /-- Charge the uniform opening rate only on reached histories admitting a wrong dense fold. -/
-theorem final_source_reached_history_radius_eight {History Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem final_source_reached_history_radius_eight {History Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4)
     (word : History → Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1622,7 +1614,7 @@ theorem final_source_reached_history_radius_eight {History Left Response Result 
   classical
   intro opening bad
   rw [prEvent_bind_eq_tsum, prEvent_eq_tsum_ite, prEvent_eq_tsum_ite,
-    ← ENNReal.tsum_mul_right, ← ENNReal.tsum_mul_right, ← ENNReal.tsum_add]
+    ← ENNReal.tsum_mul_right, ← ENNReal.tsum_mul_right, ← tsum_add]
   apply tsum_le_tsum
   intro h
   dsimp only
@@ -1642,9 +1634,9 @@ theorem final_source_reached_history_radius_eight {History Left Response Result 
 
 open OracleSpec OracleComp BinaryTree in
 /-- Charge the uniform opening rate only on histories admitting a wrong dense fold. -/
-theorem final_source_history_radius_eight {History Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem final_source_history_radius_eight {History Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4)
     (word : History → Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1697,9 +1689,9 @@ theorem radius_eight_history_budget {bad good : ENNReal}
 
 open OracleSpec OracleComp BinaryTree in
 /-- Account for the Goldilocks field tests and executed opening on histories passing the preceding verifier. -/
-theorem goldilocks_reached_history_composed {History Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem goldilocks_reached_history_composed {History Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4)
     (word : History → Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1736,9 +1728,9 @@ theorem goldilocks_reached_history_composed {History Left Response Result Payloa
 
 open OracleSpec OracleComp BinaryTree in
 /-- Account for the Goldilocks field tests and executed opening under the same remaining-stage budget. -/
-theorem goldilocks_history_composed {History Left Response Result Payload : Type} [SampleableType Digest] 
-    [Fintype Left] {size : ℕ} [SampleableType (Fin 128 → Fin (2^5))]
-    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+theorem goldilocks_history_composed {History Left Response Result Payload : Type}
+    [Fintype Left] {size : ℕ}
+    [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
     (domain : Fin (2^5) ↪ NativeFields.Goldilocks) (capacity : size ≤ 8*4)
     (word : History → Fin (2^5) → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks)
@@ -1770,7 +1762,7 @@ omit [DecidableEq Digest] in
 /-- If no coded source fits sixteen original columns, a dense fit after the
 four random projections already costs the matrix separation probability. -/
 theorem final_source_no_dense_original {Row : Type} [Fintype Row]
-    [SampleableType NativeFields.Goldilocks] [SampleableType (Row → NativeFields.Goldilocks)]
+    [SampleableType (Row → NativeFields.Goldilocks)]
     [SampleableType (Fin 4 → Row → NativeFields.Goldilocks)]
     (domain : Fin 32 ↪ NativeFields.Goldilocks)
     (word : Fin 32 → Row → Fin 4 → NativeFields.Goldilocks)
@@ -1887,7 +1879,6 @@ omit [DecidableEq Digest] in
 /-- Union over all coded responses in an agreement band, including responses
 selected after seeing the shared draw. Only the received word must be fixed. -/
 private theorem final_source_counted_band {F : Type} [Field F] [DecidableEq F] [Fintype F]
-    [SampleableType (Fin 128 → Fin (2^5))]
     (domain : Fin (2^5) ↪ F) (raw : Fin (2^5) → Fin 4 → F) (floor cap count : ℕ)
     (listBound : ∀ candidates : Finset (Fin (2^5) → Fin 4 → F),
       (∀ w ∈ candidates, w ∈ BlockCode.code domain 8 4) →
@@ -1921,7 +1912,6 @@ omit [DecidableEq Digest] in
 /-- Union over all coded responses in an agreement band, including responses
 selected after seeing the shared draw. Only the received word must be fixed. -/
 theorem final_source_band_probability {F : Type} [Field F] [DecidableEq F] [Fintype F]
-    [SampleableType (Fin 128 → Fin (2^5))]
     (domain : Fin (2^5) ↪ F) (raw : Fin (2^5) → Fin 4 → F) (cap : ℕ) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[∃ w ∈ BlockCode.code domain 8 4,
       let agreements := (Finset.univ.filter fun x => raw x = w x).card
@@ -1931,7 +1921,6 @@ theorem final_source_band_probability {F : Type} [Field F] [DecidableEq F] [Fint
 
 omit [DecidableEq Digest] in
 theorem final_source_middle_band {F : Type} [Field F] [DecidableEq F] [Fintype F]
-    [SampleableType (Fin 128 → Fin (2^5))]
     (domain : Fin (2^5) ↪ F) (raw : Fin (2^5) → Fin 4 → F) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[∃ w ∈ BlockCode.code domain 8 4,
       let agreements := (Finset.univ.filter fun x => raw x = w x).card
@@ -1949,7 +1938,7 @@ omit [DecidableEq Digest] in
 /-- A candidate attaining the maximum agreement at radius r must cover all r errors.
 Eight common errors suffice to determine that candidate before the draw. -/
 theorem final_source_maximal_alternative {F : Type} [Field F] [DecidableEq F] [Fintype F]
-    [SampleableType (Fin 128 → Fin (2^5))] (domain : Fin (2^5) ↪ F)
+    (domain : Fin (2^5) ↪ F)
     (raw reference : Fin (2^5) → Fin 4 → F) (coded : reference ∈ BlockCode.code domain 8 4)
     (r : ℕ) (eight : 8 ≤ r) (close : hammingDist raw reference ≤ r) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[∃ w ∈ BlockCode.code domain 8 4,
@@ -2007,7 +1996,7 @@ omit [DecidableEq Digest] in
 /-- A reference codeword within nine errors forces every distinct candidate
 with sixteen agreements to match all nine errors. This determines that alternative uniquely. -/
 theorem final_source_dense_alternative {F : Type} [Field F] [DecidableEq F] [Fintype F]
-    [SampleableType (Fin 128 → Fin (2^5))] (domain : Fin (2^5) ↪ F)
+    (domain : Fin (2^5) ↪ F)
     (raw reference : Fin (2^5) → Fin 4 → F) (coded : reference ∈ BlockCode.code domain 8 4)
     (close : hammingDist raw reference ≤ 9) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[∃ w ∈ BlockCode.code domain 8 4,
@@ -2022,7 +2011,7 @@ omit [DecidableEq Digest] in
 /-- A reference codeword within eight errors forces every distinct candidate
 with fifteen agreements to match all eight errors. This determines that alternative uniquely. -/
 theorem final_source_radius_eight_maximal {F : Type} [Field F] [DecidableEq F] [Fintype F]
-    [SampleableType (Fin 128 → Fin (2^5))] (domain : Fin (2^5) ↪ F)
+    (domain : Fin (2^5) ↪ F)
     (raw reference : Fin (2^5) → Fin 4 → F) (coded : reference ∈ BlockCode.code domain 8 4)
     (close : hammingDist raw reference ≤ 8) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[∃ w ∈ BlockCode.code domain 8 4,
@@ -2037,7 +2026,7 @@ omit [DecidableEq Digest] in
 /-- With an eight-error reference the response may be chosen after seeing all
 columns. The three agreement ranges together cost at most 2^-137. -/
 theorem final_source_adaptive_near {F : Type} [Field F] [DecidableEq F] [Fintype F]
-    [SampleableType (Fin 128 → Fin (2^5))] (domain : Fin (2^5) ↪ F)
+    (domain : Fin (2^5) ↪ F)
     (raw reference : Fin (2^5) → Fin 4 → F) (coded : reference ∈ BlockCode.code domain 8 4)
     (close : hammingDist raw reference ≤ 8) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[∃ w ∈ BlockCode.code domain 8 4,
@@ -2073,7 +2062,7 @@ omit [DecidableEq Digest] in
 /-- Except with probability 2^-258, a single set of 128 drawn columns determines
 at most one fitting final-source codeword, even if both candidates are chosen after the draws. -/
 theorem final_source_ambiguous_draws {F : Type} [Field F] [DecidableEq F]
-    [SampleableType (Fin 128 → Fin (2^5))] (domain : Fin (2^5) ↪ F) :
+    (domain : Fin (2^5) ↪ F) :
     Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[
       ∃ left ∈ BlockCode.code domain 8 4, ∃ right ∈ BlockCode.code domain 8 4,
         left ≠ right ∧ ColumnOpening.Agrees left right draw] ≤ ((2 : ENNReal)^258)⁻¹ := by
@@ -2107,7 +2096,7 @@ omit [DecidableEq Digest] in
 any reference puts the word outside every radius-eight ball, yet the
 reference still passes on precisely the draws from the remaining 23 columns. -/
 theorem final_source_far_witness {F : Type} [Field F] [DecidableEq F]
-    [SampleableType (Fin 128 → Fin (2^5))] (domain : Fin (2^5) ↪ F)
+    (domain : Fin (2^5) ↪ F)
     (reference : Fin (2^5) → Fin 4 → F) (coded : reference ∈ BlockCode.code domain 8 4) :
     ∃ raw, (∀ w ∈ BlockCode.code domain 8 4, 8 < hammingDist raw w) ∧
       Pr{let draw ← $ᵗ (Fin 128 → Fin (2^5))}[ColumnOpening.Agrees raw reference draw] =
@@ -2150,7 +2139,7 @@ omit [DecidableEq Digest] in
 nonzero reference therefore differs from the decoded row on every draw,
 including every draw on which its column opening passes. -/
 theorem final_source_fallback_disagreement {F : Type} [Field F] [DecidableEq F]
-    [SampleableType (Fin 128 → Fin (2^5))] (domain : Fin (2^5) ↪ F)
+    (domain : Fin (2^5) ↪ F)
     (reference : Fin (2^5) → Fin 4 → F) (coded : reference ∈ BlockCode.code domain 8 4)
     (nonzero : reference ≠ 0) :
     ∃ word : Fin (2^5) → Unit → Fin 4 → F,
@@ -2251,7 +2240,7 @@ def rate (memory : Memory) : ENNReal :=
 section
 open OracleSpec OracleComp BinaryTree RetainedPaddedExtraction
 variable {Before : Type} {d dimension : ℕ}
-  [SampleableType Digest] [SampleableType (ZMod q)]
+  [SampleableType (ZMod q)]
   [SampleableType (Fin (2^lanes) → ZMod q)] [SampleableType (Fin c → ZMod q)]
   [SampleableType (PackedZeroReduction.Points (ZMod q) c (2^lanes))]
   [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)]

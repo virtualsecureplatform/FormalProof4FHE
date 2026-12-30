@@ -33,7 +33,7 @@ attribute [local irreducible] AcceptedKeySwitchNTT.sourceFamily
 attribute [local irreducible] PaddedPublicZeroCheck.witness
 variable {q finalC bits d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -165,7 +165,7 @@ roots produced by the actual preceding control-key setup. -/
 def controlSuffix (controlRoots : Fin (2*d) → Digest) :
     OracleComp (SharedSequence.Shared Cfg Input Digest) (((Fin finalD → Digest) × (PackedPBSHonestHistoryProgram.VerifierResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase)) × Option (Sigma (RetainedPaddedExtractionProjection.Child (fun _ : ((Fin finalD → Digest) × (PackedPBSHonestHistoryProgram.VerifierResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase)) => extractionBase)))) := (PackedPBSHonestExtractionHistoryProgram.program (bits := bits) length psi primitive (HonestControlKeySetup.withKeys family controlRoots) inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase original setupParameters)
 
-omit [DecidableEq Input] [SampleableType Digest] in
+omit [DecidableEq Input] in
 /-- Factor the actual key-switch setup inside that same canonical suffix type. -/
 theorem controlSuffix_eq (controlRoots : Fin (2*d) → Digest) :
     (controlSuffix (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase original setupParameters controlRoots) = (do
@@ -174,7 +174,7 @@ theorem controlSuffix_eq (controlRoots : Fin (2*d) → Digest) :
   PackedPBSHonestExtractionHistoryProgram.program_eq_setup_bind (bits := bits)
     length psi primitive (HonestControlKeySetup.withKeys family controlRoots) inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase original setupParameters
 
-omit [DecidableEq Input] [SampleableType Digest] in
+omit [DecidableEq Input] in
 /-- Erasing the extra returned key-root copy gives the exact old complete
 key-switch setup/verifier/extraction program after actual control-key setup. -/
 theorem control_prefix_eq :
@@ -281,12 +281,12 @@ theorem initialized_for_shape (targetShape : Cfg → BinaryTree.Skeleton)
   exact executed
 
 /-- All real setup hashes and verifier/extraction branches share this hazard charge. -/
-def charge [Fintype Digest] := ExpectedHazard.charge (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy (AmbientMatrixSource.Shape first.heights))
+def charge := ExpectedHazard.charge (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy (AmbientMatrixSource.Shape first.heights))
   (CheckpointCollision.loss unifSpec (AmbientMatrixSource.Shape first.heights)) (program (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase original setupParameters controlParameters controls) (CheckpointExecution.empty (AmbientMatrixSource.Shape first.heights))
 
 /-- One full final authentication event is charged across both key setups and
 all verification/extraction work from the actual empty monitor state. -/
-theorem bad_le_charge [Fintype Digest] :
+theorem bad_le_charge :
     Pr{let result ← (witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase original setupParameters controlParameters controls)}[CheckpointCollision.Bad (AmbientMatrixSource.Shape first.heights) result.2.2] ≤
     charge (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase original setupParameters controlParameters controls := by
   have bound := CheckpointCollision.failure_from_empty_le_charge (QueryImpl.ofLift unifSpec ProbComp)

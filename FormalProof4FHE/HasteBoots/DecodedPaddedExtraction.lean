@@ -131,7 +131,7 @@ def OriginalFalse (shape : dimension ≤ 2^(c+lanes)) (dummy : Digest)
     PaddedPublicZeroCheck.accepted s outcome.2.1 = true
 
 variable [SampleableType (Fin (2^lanes) → ZMod q)] [SampleableType (PackedZeroReduction.Points (ZMod q) c (2^lanes))]
-  [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)] [SampleableType Digest]
+  [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) (2^lanes))]
   [∀ factor, SampleableType (Fin (s.code factor).queries → Fin (2^heights (s.tag factor)))]
 

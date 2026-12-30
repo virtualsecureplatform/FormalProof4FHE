@@ -11,7 +11,7 @@ open NativeRootMessage (Digest)
 noncomputable section
 attribute [local irreducible] MonadAttach.support
 variable {F Cfg Input Memory Helper Result : Type} [DecidableEq Input] [DecidableEq Digest]
-  [SampleableType Digest] {d : ℕ}
+  {d : ℕ}
 
 theorem stage (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
     (s : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Result d)

@@ -21,7 +21,7 @@ open PackedPBSFirstReconstruction (Before LinearOutcome beforeState reconstructi
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -54,7 +54,7 @@ variable {K LookupMessage LookupMemory LookupResponse HelperMemory : Type}
 
 /-- Accepted false original tuples and the shared collision/availability event are
 charged once on the actual Hadamard/NTT/reconstruction/comparison program. -/
-theorem false_comparison_or_bad_bound [Fintype Digest] [∀ root : Root (2*d+1) (∑ i, repetitions i), NeZero (packedWidth (e + padding) (e + helperPadding) root)] [∀ root, NeZero (layout g root).m]
+theorem false_comparison_or_bad_bound [∀ root : Root (2*d+1) (∑ i, repetitions i), NeZero (packedWidth (e + padding) (e + helperPadding) root)] [∀ root, NeZero (layout g root).m]
     (analysisBasis : ∀ root, Module.Basis (Fin (packedWidth (e + padding) (e + helperPadding) root)) (ZMod q) (L root))
     (dummy : Digest)
     (config : MixedWidthRequestSharedLookup.Parameters (ZMod q) K LookupMessage LookupMemory Cfg Input Digest Memory HelperMemory

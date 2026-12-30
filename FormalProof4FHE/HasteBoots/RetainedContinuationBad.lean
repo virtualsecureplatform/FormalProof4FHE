@@ -29,7 +29,6 @@ theorem preserves_bind {Before Memory State : Type} {Result : Memory → Type}
 section Comparison
 variable {F Before Cfg Input Response Memory CommitMemory : Type}
   [Field F] [DecidableEq Input] [DecidableEq NativeRootMessage.Digest]
-  [SampleableType NativeRootMessage.Digest]
   {H : Cfg → ℕ} {d b n : ℕ} {Helper Result : Memory → Type}
 open NativeRootMessage (Digest)
 open RetainedPaddedComparison

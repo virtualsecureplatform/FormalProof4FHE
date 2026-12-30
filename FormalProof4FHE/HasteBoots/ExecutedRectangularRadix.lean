@@ -38,7 +38,7 @@ variable (s : PaddedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory Comm
 def owners : RectangularOwnedLookupSources.Owners Input Digest H tag :=
   fun source => ⟨outcome.1.1.1 source,outcome.1.2.hash.log⟩
 
-variable [SampleableType Digest] (dummy : Digest)
+variable (dummy : Digest)
     (supported : some outcome ∈ support (PaddedReconstructionComparison.continuation s comparison dummy before))
 
 include supported routing in

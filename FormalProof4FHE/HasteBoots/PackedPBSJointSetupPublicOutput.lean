@@ -50,9 +50,7 @@ def authenticationTargets (query : (CheckpointExecution.Spec base Cfg Input Dige
     else 0
   | _ => 0
 
-private abbrev wireDigestFintype : Fintype Digest := inferInstance
-
-theorem authentication_charge_eq [digestType : Fintype Digest]
+theorem authentication_charge_eq
     (impl : QueryImpl (CheckpointExecution.Spec base Cfg Input Digest)
       (StateT (CheckpointExecution.State (Input := Input) (Digest := Digest) shape) ProbComp))
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result)
@@ -60,8 +58,6 @@ theorem authentication_charge_eq [digestType : Fintype Digest]
     ExpectedHazard.charge impl (CheckpointCollision.loss base shape) program state =
       ((2 : ENNReal)^512)⁻¹ * ExpectedHazard.charge impl (authenticationTargets base shape) program state := by
   have card : Fintype.card Digest = 2^512 := by
-    have equal : digestType = wireDigestFintype := Subsingleton.elim _ _
-    rw [equal]
     exact JointHashKernel.digest_card
   induction program using OracleComp.inductionOn generalizing state with
   | pure result => simp
@@ -87,7 +83,7 @@ def authenticationHistorySize
     (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) : ℕ :=
   state.hash.keys.card + state.checkpoints.checkpoints.length
 
-private theorem historySize_step [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+private theorem historySize_step [DecidableEq Input] [DecidableEq Digest] {Payload : Type}
     (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     (query : (CheckpointExecution.Spec base Cfg Input Digest).Domain)
     (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape)
@@ -124,7 +120,7 @@ def isAuthenticationHash (query : (CheckpointExecution.Spec base Cfg Input Diges
 
 /-- Below the history threshold, the joint authentication failure is paid per hash query.
 The expectation still ranges over the complete program, including long runs. -/
-theorem authentication_short_le_count [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+theorem authentication_short_le_count [DecidableEq Input] [DecidableEq Digest] {Payload : Type}
     (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) :
     let handler := CheckpointExecution.handler impl enc dummy shape
@@ -165,7 +161,7 @@ theorem authentication_short_le_count [DecidableEq Input] [DecidableEq Digest] [
       · simp [CheckpointCollision.loss, CheckpointCollision.collisionLoss, CheckpointExecution.loss, isAuthenticationHash]
 
 /-- Split the joint failure event at any final history length. -/
-theorem authentication_le_cutoff [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+theorem authentication_le_cutoff [DecidableEq Input] [DecidableEq Digest] {Payload : Type}
     (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) :
     let handler := CheckpointExecution.handler impl enc dummy shape
@@ -189,7 +185,7 @@ theorem authentication_le_cutoff [DecidableEq Input] [DecidableEq Digest] [Sampl
 
 /-- For a 512-bit digest, histories of at most 2^254 hash inputs and records
 cost at most 2^-256 per expected hash call. Longer executions retain their own probability. -/
-theorem authentication_le_hash_count_and_tail [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+theorem authentication_le_hash_count_and_tail [DecidableEq Input] [DecidableEq Digest] {Payload : Type}
     (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) :
     let handler := CheckpointExecution.handler impl enc dummy shape
@@ -210,7 +206,7 @@ theorem authentication_le_hash_count_and_tail [DecidableEq Input] [DecidableEq D
 
 /-- Charge large histories to their terminal size on returning executions.
 The cutoff may be zero and the interpreter may lose probability mass. -/
-theorem authentication_le_final_history [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+theorem authentication_le_final_history [DecidableEq Input] [DecidableEq Digest] {Payload : Type}
     (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) :
     let handler := CheckpointExecution.handler impl enc dummy shape
@@ -231,7 +227,7 @@ theorem authentication_le_final_history [DecidableEq Input] [DecidableEq Digest]
 
 /-- Markov bound for a large shared history. Each hash or root registration
 increases its size by at most one, and private oracle queries preserve it. -/
-theorem authentication_history_tail_le_count [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+theorem authentication_history_tail_le_count [DecidableEq Input] [DecidableEq Digest] {Payload : Type}
     (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) (positive : 0 < limit) :
     let handler := CheckpointExecution.handler impl enc dummy shape
@@ -265,7 +261,7 @@ theorem authentication_history_tail_le_count [DecidableEq Input] [DecidableEq Di
 
 /-- Authentication failure over the entire run is bounded by expected hash and
 root-registration counts, with no residual event for long histories. -/
-theorem authentication_le_expected_operations [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+theorem authentication_le_expected_operations [DecidableEq Input] [DecidableEq Digest] {Payload : Type}
     (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) :
     let handler := CheckpointExecution.handler impl enc dummy shape
@@ -385,7 +381,7 @@ attribute [local irreducible] AcceptedKeySwitchNTT.sourceFamily
 attribute [local irreducible] PaddedPublicZeroCheck.witness
 variable {q finalC bits d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -706,7 +702,7 @@ theorem probability_le (shape : dimension ≤ 2^(finalC+2)) :
 
 /-- The public evaluator's accepted false output has one actual full-history
 charge and two remaining safe events on that same complete execution. -/
-theorem charged_probability_le [Fintype Digest] (shape : dimension ≤ 2^(finalC+2))
+theorem charged_probability_le (shape : dimension ≤ 2^(finalC+2))
     (restricted : ∀ controlRoots : Fin (2*d) → Digest, CheckpointRecordScope.Scoped
       (fun tag => RecordedSourceCoherence.Shape Cfg height tag = BinaryTree.Skeleton.perfect (first.heights tag))
       (PackedPBSFirstReconstruction.program length psi primitive (HonestControlKeySetup.withKeys family controlRoots)

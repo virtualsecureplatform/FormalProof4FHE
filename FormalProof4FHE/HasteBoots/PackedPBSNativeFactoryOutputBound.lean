@@ -342,7 +342,8 @@ variable
 
     (finalRadixLarge : 1 < 2^bits) (finalRadixSmall : 2^bits < q) (switchEnough : q-1 < (2^bits)^keyLevels)
 
-attribute [local irreducible] prEvent PackedPBSJointSetupExtraction.witness PackedPBSJointSetupIncrement.witness RetainedCanonicalOutput.Wrong RetainedCanonicalOutput.Risk PackedPBSKeySwitchExtraction.SelectedNTT.known PackedPBSKeySwitchExtraction.SelectedNTT.ntt PackedPBSKeySwitchExtraction.Frame.comparison PaddedPublicZeroCheck.witness
+set_option maxHeartbeats 1200000
+attribute [local irreducible] PackedPBSJointSetupExtraction.witness PackedPBSJointSetupIncrement.witness RetainedCanonicalOutput.Wrong RetainedCanonicalOutput.Risk PackedPBSKeySwitchExtraction.SelectedNTT.known PackedPBSKeySwitchExtraction.SelectedNTT.ntt PackedPBSKeySwitchExtraction.Frame.comparison PaddedPublicZeroCheck.witness
 variable
     (extractionLog : cells+2 = cells+2) (positive : 0 < dimension)
     (output : NativePublic.Ciphertext q dimension)
@@ -363,8 +364,6 @@ variable
       (Code.minDist (ReedSolomon.code (SymbolLift.liftedDomain (K := ExtractionK) (((KeySwitchSourceFactories.extraction tailSource ((Nat.add_comm cells 1).le.trans tailFits) rawExtractionBase extractionBuild) memory).domain factor)) (((KeySwitchSourceFactories.extraction tailSource ((Nat.add_comm cells 1).le.trans tailFits) rawExtractionBase extractionBuild) memory).code factor).m :
         Set (Fin (2^heights (((KeySwitchSourceFactories.extraction tailSource ((Nat.add_comm cells 1).le.trans tailFits) rawExtractionBase extractionBuild) memory).tag factor)) → ExtractionK)) : ℚ≥0)/3)
     (shape : dimension ≤ 2^(cells+2))
-variable [nativePublicDigestFinite : Fintype Digest]
-
 variable (coefficients : c = cells) (nttRows : r = rows+1) (dimensions : (rows+1)+cells = n+1)
   (radixLarge : 1 < radix) (radixSmall : radix < q) (enough : q-1 < radix^d)
   (brBits : ℕ) (radix_eq : radix = 2^brBits)

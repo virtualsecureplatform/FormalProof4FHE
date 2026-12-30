@@ -12,7 +12,7 @@ open CommittedJointMatrixOpening (snapshots)
 noncomputable section
 variable {q log count b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -81,7 +81,7 @@ variable {K : Type} [Field K] [Algebra (ZMod q) K] [Fintype K] [DecidableEq K]
 
 /-- The actual typed-message program's accepted original relation failures
 and wrong transforms share its single expected hash charge, with no row union. -/
-theorem native_original_relation_bound [Fintype Digest] [NeZero m] [NeZero b]
+theorem native_original_relation_bound [NeZero m] [NeZero b]
     (length : 2^c*b = 2^log) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^(log+1)))
     (family : PackedPBSOriginalReferences.Family count)
     (base : Fin (count+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

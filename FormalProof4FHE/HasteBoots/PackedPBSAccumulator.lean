@@ -13,7 +13,7 @@ open PackedPBSSecondComparisons (sharedScheme)
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -367,7 +367,7 @@ theorem audited_witness (dummy : Digest) (first : PackedPBSComparisonStage.Schem
 
 /-- All work through the accumulator, including rejected paths, contributes to
 one final availability/collision charge on this exact extended program. -/
-theorem final_bad_le_charge [Fintype Digest] (dummy : Digest) (first : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
+theorem final_bad_le_charge (dummy : Digest) (first : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
   (second : PackedPBSComparisonStage.Scheme Cfg Input Memory SecondHelper Return2 d)
   (secondBase : Memory → AuthenticatedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory
     (2*d+2) b front suffix m queries height)

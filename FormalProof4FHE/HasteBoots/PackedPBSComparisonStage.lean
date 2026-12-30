@@ -46,7 +46,7 @@ def program (s : Scheme Cfg Input Memory Helper Result d)
   StagedCommitmentPrefix.program (requests s) s.helperRequests (pure (sources roots memory))
     s.helperCommit s.next
 
-variable [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+variable [DecidableEq Input] [DecidableEq Digest]
 
 def witness (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
     (s : Scheme Cfg Input Memory Helper Result d) (roots : Fin (2*d+2) → Digest) (memory : Memory)

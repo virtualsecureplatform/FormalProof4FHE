@@ -31,7 +31,7 @@ end Geometry
 
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -349,7 +349,7 @@ theorem audited_witness (dummy : Digest) (first : PackedPBSComparisonStage.Schem
 
 /-- Both decompositions share one final availability/collision charge on the
 actual complete prefix, with every rejected-path query retained. -/
-theorem final_bad_le_charge [Fintype Digest] (dummy : Digest)
+theorem final_bad_le_charge (dummy : Digest)
     (first : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
     (second : PackedPBSComparisonStage.Scheme Cfg Input Memory SecondHelper SecondResult d)
     (secondBase : Memory → AuthenticatedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

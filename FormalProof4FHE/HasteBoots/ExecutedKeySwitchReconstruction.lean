@@ -34,7 +34,7 @@ theorem cipher_eq (dummy : Digest)
   unfold DecodedPaddedReconstruction.cipher
   rw [ExecutedPaddedSourceFamily.linear_logical,PackedCipherSource.ofRows_family]
 
-variable [SampleableType Digest] [SampleableType (Fin (2^lanes) → ZMod q)]
+variable [SampleableType (Fin (2^lanes) → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) (2^lanes))]
   [∀ factor, SampleableType (Fin (s.code factor).queries → Fin (2^heights (s.tag factor)))]
 variable (dummy : Digest)

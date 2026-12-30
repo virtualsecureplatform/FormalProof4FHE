@@ -20,7 +20,7 @@ variable (s : AmbientKnownInput.Scheme (ZMod q) Input Digest Cfg Response Memory
   (2^lanes) (1+c) front suffix m queries height)
   (small : 2*(2^lanes) ≤ q) (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (input : NativeGoldParameterStore.Reference)
   (accumulator : NativeBlindRotation.Cipher q (2^(c+lanes)))
-  [SampleableType Digest] [SampleableType (Fin (2^lanes) → ZMod q)]
+  [SampleableType (Fin (2^lanes) → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) (2^lanes))]
   [SampleableType (Fin queries → Fin (2^height))]
 variable (dummy : Digest) (capacity : 2^suffix ≤ m*(2^lanes)) (radius : ℕ)

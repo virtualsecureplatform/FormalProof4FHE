@@ -22,7 +22,7 @@ variable (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (family : Pa
   (nodesEnough : 2*(2^lanes) ≤ (2*(2^lanes)-1)*2+1)
   (capacity : ∀ factor, 2^(s.code factor).suffix ≤ (s.code factor).m*(2^lanes)) (radius : PBSHadamard.Factor d → ℕ)
 
-variable [SampleableType Digest] [SampleableType (Fin (2^lanes) → ZMod q)]
+variable [SampleableType (Fin (2^lanes) → ZMod q)]
   [SampleableType (PackedZeroReduction.Points (ZMod q) c (2^lanes))]
   [SampleableType (Fin (2^lanes) → Fin (2^lanes) → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) (2^lanes))]

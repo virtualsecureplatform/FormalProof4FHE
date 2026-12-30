@@ -42,7 +42,7 @@ theorem digit_coverage (bits : ℕ) (radixLarge : 1 < 2^bits) (radixSmall : 2^bi
 
 variable {b c r k n front suffix m queries height : ℕ}
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -68,7 +68,7 @@ variable (dummy : Digest)
 open NativeBlindRotation (Cipher Control digit externalProduct)
 variable (dimensions : r+c = n+1) (rows : Bool → MatrixFold.Cube r)
 
-omit [DecidableEq Input] [SampleableType Digest]
+omit [DecidableEq Input]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]

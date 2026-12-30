@@ -11,7 +11,7 @@ open NativeRootMessage (Digest)
 noncomputable section
 variable {q log count b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {K Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [Field K] [Algebra (ZMod q) K] [Fintype K] [DecidableEq K]
   [SampleableType (ZMod q)] [SampleableType (Fin r → ZMod q)]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
@@ -151,7 +151,7 @@ theorem safe_risk_bound [NeZero m] [NeZero b]
 /-- The joint original-relation event pays Hadamard arithmetic, the full
 reached NTT rate sum and ONE collision charge on the entire actual program.
 The event also covers the final collision itself for subsequent composition. -/
-theorem risk_or_bad_bound [Fintype Digest] [NeZero m] [NeZero b]
+theorem risk_or_bad_bound [NeZero m] [NeZero b]
     (length : 2^c*b = 2^log) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^(log+1)))
     (family : PackedPBSOriginalReferences.Family count)
     (base : Fin (count+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory
@@ -221,7 +221,7 @@ theorem risk_or_bad_bound [Fintype Digest] [NeZero m] [NeZero b]
 
 /-- Typed interpolation supplies both degree bounds in the actual composed
 program; no prover-supplied degree or truthfulness certificate remains. -/
-theorem native_risk_or_bad_bound [Fintype Digest] [NeZero m] [NeZero b]
+theorem native_risk_or_bad_bound [NeZero m] [NeZero b]
     (length : 2^c*b = 2^log) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^(log+1)))
     (family : PackedPBSOriginalReferences.Family count)
     (base : Fin (count+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

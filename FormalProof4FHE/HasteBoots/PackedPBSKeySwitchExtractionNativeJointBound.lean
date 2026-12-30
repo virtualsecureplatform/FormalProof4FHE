@@ -23,7 +23,7 @@ open FormalProof4FHE.HasteBoots.MixedWidthSharedLookupPCSAlgebra
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -490,7 +490,7 @@ abbrev native_safe_joint_bound [NeZero m] [NeZero b] [NeZero accM] [NeZero accB]
           (error SecondK secondMode (secondLookupC+secondLookupRow) + MixedWidthStagedSharedLookup.pcsError (d := secondE) (padding := secondPadding) (helperPadding := secondHelperPadding) (g := secondG) SecondL secondDomain secondLookupRadius))) + accEpsilon) + ((monoEpsilon false + monoEpsilon true) + zeroEpsilon)) + inputEpsilon) + ((List.finRange (finalD+1)).map finalEpsilon).sum) + productEpsilon) + reconstructionEpsilon) + compareEpsilon) extractionEpsilon previous extracted
 /-- All native stage risks or a final collision are bounded by the derived
 arithmetic/PCS rate sum plus one charge for the complete operational execution. -/
-abbrev native_risk_or_bad_bound [Fintype Digest] [NeZero m] [NeZero b] [NeZero accM] [NeZero accB] [NeZero monoM] [NeZero zeroM] [NeZero inputM] [NeZero inputB]
+abbrev native_risk_or_bad_bound [NeZero m] [NeZero b] [NeZero accM] [NeZero accB] [NeZero monoM] [NeZero zeroM] [NeZero inputM] [NeZero inputB]
     (length : 2^c*b = 2^log) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^(log+1)))
   (family : PackedPBSOriginalReferences.Family (2*d)) (inputs : PackedPBSDecompositionReferences.Inputs)
   (base : Fin (2*d+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

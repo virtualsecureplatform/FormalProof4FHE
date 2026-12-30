@@ -20,7 +20,7 @@ variable {F K Before Cfg Input Response Memory CommitMemory Message HelperMemory
   {widths sizes repetitions : Fin requests → ℕ} {mode : Mode}
   {tag : Root (2*digits+1) (∑ i, repetitions i) → Cfg}
   {g : Geometry c row (2*digits+1) (∑ i, repetitions i)} {symbolWidth : Root (2*digits+1) (∑ i, repetitions i) → ℕ}
-  [SampleableType Digest] [Fintype K] [DecidableEq K] [SampleableType K]
+  [Fintype K] [DecidableEq K] [SampleableType K]
   [SampleableType (Fin 1 → K)] [SampleableType (Fin (c+row) → K)]
   [∀ root, SampleableType (InteractiveAuthenticatedOpening.TestMatrix F (2^(layout g root).front) (packedWidth (e+padding) (e+helperPadding) root))]
   [∀ root, SampleableType (Fin (layout g root).queries → Fin (2^H (tag root)))]

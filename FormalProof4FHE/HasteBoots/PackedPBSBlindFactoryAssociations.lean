@@ -18,7 +18,7 @@ variable {q cells lanes rows d c r k n queries accQueries : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message AccResponse : Type}
   {FirstRetained Selection FirstRoot Data SecondRetained SecondSelection SecondRoot SecondData : Type}
   {firstRepetitions secondRepetitions : Fin d → ℕ}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   (first : PackedPBSComparisonStage.Scheme Cfg Input Memory ((Fin (∑ i, firstRepetitions i) → Digest) × FirstRetained)
     (Selection × ShortCircuitSequence.Outcome FirstRoot Data Memory) d)
   (second : PackedPBSComparisonStage.Scheme Cfg Input Memory ((Fin (∑ i, secondRepetitions i) → Digest) × SecondRetained)

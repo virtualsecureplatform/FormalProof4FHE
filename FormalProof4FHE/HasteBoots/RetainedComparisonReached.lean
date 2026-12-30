@@ -10,7 +10,7 @@ open NativeRootMessage (Digest)
 open RetainedPaddedComparison
 noncomputable section
 variable {F Before Cfg Input Response Memory CommitMemory : Type}
-  [Field F] [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [Field F] [DecidableEq Input] [DecidableEq Digest]
   {H : Cfg → ℕ} {d b n : ℕ} {Helper Result : Memory → Type}
 variable (base : Memory → PaddedLinear.Scheme F Input Digest Cfg Response Memory CommitMemory H (2*d+2) b n)
     (comparison : (memory : Memory) → PackedPBSComparisonStage.Scheme Cfg Input Memory (Helper memory) (Result memory) d)

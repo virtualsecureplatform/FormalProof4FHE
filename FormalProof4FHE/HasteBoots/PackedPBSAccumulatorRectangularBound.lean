@@ -17,7 +17,7 @@ open FormalProof4FHE.HasteBoots.MixedWidthSharedLookupPCSAlgebra
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -234,7 +234,7 @@ theorem native_safe_joint_bound [NeZero m] [NeZero b] [NeZero accM] [NeZero accB
 /-- Hadamard, the full NTT loop, both reconstruction/comparison halves and
 the original-source accumulator contribute their derived arithmetic rates and
 ONE charge on the actual extended execution. No earlier security bound is assumed. -/
-theorem native_risk_or_bad_bound [Fintype Digest] [NeZero m] [NeZero b] [NeZero accM] [NeZero accB]
+theorem native_risk_or_bad_bound [NeZero m] [NeZero b] [NeZero accM] [NeZero accB]
     (length : 2^c*b = 2^log) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^(log+1)))
   (family : PackedPBSOriginalReferences.Family (2*d)) (inputs : PackedPBSDecompositionReferences.Inputs)
   (base : Fin (2*d+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

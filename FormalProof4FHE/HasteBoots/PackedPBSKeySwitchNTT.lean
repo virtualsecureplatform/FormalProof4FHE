@@ -12,7 +12,7 @@ open PackedPBSSecondComparisons (sharedScheme)
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -536,7 +536,7 @@ omit [SampleableType (ZMod q)] [SampleableType (Fin (cells+rows) → ZMod q)]
   [SampleableType (Fin (2^lanes) → ((Fin (2^lanes) → ZMod q) × ZMod q))] in
 /-- One charge covers the entire extended prefix, including earlier rejects
 and all actually reached final key-switch NTT work. -/
-theorem final_bad_le_charge [Fintype Digest] (dummy : Digest) (first : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
+theorem final_bad_le_charge (dummy : Digest) (first : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
     (second : PackedPBSComparisonStage.Scheme Cfg Input Memory SecondHelper Return2 d)
     (secondBase : Memory → AuthenticatedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory
       (2*d+2) b front suffix m queries height)

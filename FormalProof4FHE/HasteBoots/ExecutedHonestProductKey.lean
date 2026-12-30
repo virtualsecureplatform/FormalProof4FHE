@@ -34,7 +34,7 @@ def setup {ι : Type} {base : OracleSpec ι}
     OracleComp (CheckpointExecution.Spec base Cfg Input Digest) (Fin d → Digest) :=
   ExecutedHonestEvaluationKey.setup (parameters product capacity radius) enc psi original
 
-variable [SampleableType Digest] [SampleableType (Fin 4 → ZMod q)]
+variable [SampleableType (Fin 4 → ZMod q)]
   [SampleableType (PackedZeroReduction.Points (ZMod q) c 4)]
   [SampleableType (Fin 4 → Fin 4 → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(product.code factor).front) 4)]

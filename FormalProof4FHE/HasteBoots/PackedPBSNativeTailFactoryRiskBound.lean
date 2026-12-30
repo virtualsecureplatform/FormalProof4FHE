@@ -21,7 +21,7 @@ noncomputable section
 variable {dimension : ℕ}
 variable {q finalC bits d b c r k n front suffix m queries height : ℕ} [nativeInstance1 : Fact q.Prime]
   {Input Cfg Response Memory CommitMemory : Type}
-  [nativeInstance2 : DecidableEq Input] [nativeInstance3 : DecidableEq Digest] [nativeInstance4 : SampleableType Digest]
+  [nativeInstance2 : DecidableEq Input] [nativeInstance3 : DecidableEq Digest]
   [nativeInstance5 : SampleableType (Fin k → Fin r → ZMod q)] [nativeInstance6 : SampleableType (Fin b → ZMod q)]
   [nativeInstance7 : SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [nativeInstance8 : SampleableType (Fin queries → Fin (2^height))]
@@ -124,7 +124,7 @@ variable (brBits stride : ℕ)
 
 section Native
 
-variable [nativeInstance103 : NeZero m] [nativeInstance104 : NeZero b] [nativeInstance105 : NeZero accM] [nativeInstance106 : NeZero (2^lanes)] [nativeInstance107 : NeZero monoM] [nativeInstance108 : NeZero zeroM] [nativeInstance109 : NeZero tailSource.degree] [nativeInstance110 : NeZero 4]
+variable [nativeInstance103 : NeZero m] [nativeInstance104 : NeZero b] [nativeInstance105 : NeZero accM] [nativeInstance106 : NeZero (2^lanes)] [nativeInstance107 : NeZero monoM] [nativeInstance108 : NeZero zeroM] [nativeInstance109 : NeZero tailSource.degree]
     (length : 2^c*b = 2^(finalC+2)) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^((finalC+2)+1)))
   (family : PackedPBSOriginalReferences.Family (2*d)) (inputs : PackedPBSDecompositionReferences.Inputs)
   (base : Fin (2*d+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory
@@ -391,7 +391,8 @@ variable
 
     (radixLarge : 1 < 2^bits) (radixSmall : 2^bits < q) (enough : q-1 < (2^bits)^finalD)
 
-attribute [local irreducible] prEvent MonadAttach.support PackedPBSJointSetupExtraction.witness PackedPBSJointSetupIncrement.witness RetainedCanonicalOutput.Wrong RetainedCanonicalOutput.Risk PackedPBSKeySwitchExtraction.SelectedNTT.known PackedPBSKeySwitchExtraction.SelectedNTT.ntt PackedPBSKeySwitchExtraction.Frame.comparison PaddedPublicZeroCheck.witness
+set_option maxHeartbeats 1200000
+attribute [local irreducible] MonadAttach.support PackedPBSJointSetupExtraction.witness PackedPBSJointSetupIncrement.witness RetainedCanonicalOutput.Wrong RetainedCanonicalOutput.Risk PackedPBSKeySwitchExtraction.SelectedNTT.known PackedPBSKeySwitchExtraction.SelectedNTT.ntt PackedPBSKeySwitchExtraction.Frame.comparison PaddedPublicZeroCheck.witness
 variable {ExtractionResponse ExtractionCommitMemory ExtractionK : Type}
     [Field ExtractionK] [Algebra (ZMod q) ExtractionK] [Fintype ExtractionK] [DecidableEq ExtractionK]
     (extractionLog : finalC+2 = finalC+2) (positive : 0 < dimension)
@@ -413,8 +414,6 @@ variable {ExtractionResponse ExtractionCommitMemory ExtractionK : Type}
       (Code.minDist (ReedSolomon.code (SymbolLift.liftedDomain (K := ExtractionK) (((KeySwitchSourceFactories.extraction tailSource ((Nat.add_comm finalC 1).le.trans tailFits) rawExtractionBase extractionBuild) memory).domain factor)) (((KeySwitchSourceFactories.extraction tailSource ((Nat.add_comm finalC 1).le.trans tailFits) rawExtractionBase extractionBuild) memory).code factor).m :
         Set (Fin (2^heights (((KeySwitchSourceFactories.extraction tailSource ((Nat.add_comm finalC 1).le.trans tailFits) rawExtractionBase extractionBuild) memory).tag factor)) → ExtractionK)) : ℚ≥0)/3)
     (shape : dimension ≤ 2^(finalC+2))
-variable [nativePublicDigestFinite : Fintype Digest]
-
 /-- The safe canonical switching/extraction event at the actual full return. -/
 abbrev safe_tail_probability_le :=
   letI (index : Fin (finalD+1)) (memory : Memory) (side : Bool) :

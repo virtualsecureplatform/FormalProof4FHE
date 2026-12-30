@@ -50,7 +50,7 @@ theorem preflight (enc : MerkleOracle.Encoding Input Digest (List (ZMod q)))
     PaddedLinear.preflight (stage s enc input family nodesEnough radix) = true := by
   simp [PaddedLinear.preflight,DecompositionLinear.relations,DecompositionLinear.reconstruction,positive,large,ZMod.card]
 
-variable [SampleableType (Fin b → ZMod q)] [SampleableType Digest]
+variable [SampleableType (Fin b → ZMod q)]
   [∀ factor, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^(s.code factor).front) b)]
   [∀ factor, SampleableType (Fin (s.code factor).queries → Fin (2^heights (s.tag factor)))]
 

@@ -11,7 +11,7 @@ open NativeRootMessage (Digest)
 noncomputable section
 variable {q log count b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {K Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [Field K] [Algebra (ZMod q) K] [Fintype K] [DecidableEq K]
   [SampleableType (ZMod q)] [SampleableType (Fin r → ZMod q)]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
@@ -79,7 +79,7 @@ theorem safe_ntt_risk_bound [NeZero m] [NeZero b]
 
 /-- All reached original NTT risks share ONE collision charge on the entire
 Hadamard-plus-loop program, including the original prefix's hash work. -/
-theorem ntt_risk_bound [Fintype Digest] [NeZero m] [NeZero b]
+theorem ntt_risk_bound [NeZero m] [NeZero b]
     (length : 2^c*b = 2^log) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^(log+1)))
     (family : PackedPBSOriginalReferences.Family count)
     (base : Fin (count+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

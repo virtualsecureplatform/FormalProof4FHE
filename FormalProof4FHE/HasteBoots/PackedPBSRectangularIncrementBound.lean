@@ -18,7 +18,7 @@ open FormalProof4FHE.HasteBoots.MixedWidthSharedLookupPCSAlgebra
 noncomputable section
 variable {q finalC bits d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -113,7 +113,7 @@ variable {CompareK CompareMessage CompareHelperMemory CompareResponse : Type}
 /-- Accepted incorrect canonical increments are bounded by the concrete full
 native rate and the single final history charge. Every semantic routing premise
 is public metadata; no child security/probability certificate is supplied. -/
-theorem native_accepted_false_canonical_increment_bound [Fintype Digest] [NeZero m] [NeZero b] [NeZero accM] [NeZero accB] [NeZero monoM] [NeZero zeroM] [NeZero inputM]
+theorem native_accepted_false_canonical_increment_bound [NeZero m] [NeZero b] [NeZero accM] [NeZero accB] [NeZero monoM] [NeZero zeroM] [NeZero inputM]
     (length : 2^c*b = 2^(finalC+2)) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^((finalC+2)+1)))
   (family : PackedPBSOriginalReferences.Family (2*d)) (inputs : PackedPBSDecompositionReferences.Inputs)
   (base : Fin (2*d+1) → Memory → AuthenticatedNTT.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory

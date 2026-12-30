@@ -21,7 +21,7 @@ open PackedPBSFirstReconstruction (Before LinearOutcome beforeState reconstructi
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -155,7 +155,7 @@ theorem native_safe_joint_bound [NeZero m] [NeZero b] [∀ root : PaddedMixedWid
 
 /-- The actual second reconstruction and request comparison contribute their
 derived rates to an earlier safe bound; the whole execution pays one charge. -/
-theorem native_risk_or_bad_bound [Fintype Digest] [NeZero m] [NeZero b] [∀ root : PaddedMixedWidthLookupOpeningFamily.Root (2*d+1) (∑ i, repetitions i), NeZero (symbolWidth root)] [∀ root, NeZero (layout g root).m]
+theorem native_risk_or_bad_bound [NeZero m] [NeZero b] [∀ root : PaddedMixedWidthLookupOpeningFamily.Root (2*d+1) (∑ i, repetitions i), NeZero (symbolWidth root)] [∀ root, NeZero (layout g root).m]
     (dummy : Digest)
     (config : RectangularRequestLookup.Parameters (ZMod q) K LookupMessage LookupMemory Cfg Input Digest Memory HelperMemory
       e padding lookupC lookupRow (2*d+1) requests widths sizes repetitions mode)

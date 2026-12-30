@@ -29,7 +29,7 @@ variable (base : Fin (d+1) → Memory → PaddedNTT.Scheme (ZMod q) Input Digest
   (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (family : PackedPBSOriginalReferences.Family d)
   (nodesEnough : 2*(2^2) ≤ q) (psi : ZMod q) (primitive : IsPrimitiveRoot psi (2^(c+2+1)))
 
-variable [SampleableType (Fin (2^2) → Fin 1 → ZMod q)] [SampleableType (Fin (2^2) → ZMod q)] [SampleableType Digest]
+variable [SampleableType (Fin (2^2) → Fin 1 → ZMod q)] [SampleableType (Fin (2^2) → ZMod q)]
   [∀ index memory side, SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^((base index memory).code side).front) (2^2))]
   [∀ index memory side, SampleableType (Fin ((base index memory).code side).queries → Fin (2^heights ((base index memory).tag side)))]
 

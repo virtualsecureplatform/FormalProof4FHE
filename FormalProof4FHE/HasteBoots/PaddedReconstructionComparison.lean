@@ -27,8 +27,6 @@ abbrev stage (s : PaddedLinear.Scheme F Input Digest Cfg Response Memory CommitM
     heights := H
     sourceTag := fun source => s.tag (PackedPBSComparisonReferences.linearSlot source)}
 
-variable [SampleableType Digest]
-
 def continuation (s : PaddedLinear.Scheme F Input Digest Cfg Response Memory CommitMemory H (2*d+2) b n)
     (comparison : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Result d) (dummy : Digest)
     (before : Before s) : ProbComp (Option (PackedPBSComparisonStage.Outcome (stage s comparison))) :=
@@ -67,7 +65,7 @@ theorem sources (s : PaddedLinear.Scheme F Input Digest Cfg Response Memory Comm
   PackedPBSComparisonStage.source_eq s.encoding dummy (stage s comparison)
     before.1.1.1 before.2.1.2.memory before.2.2 outcome (reached s comparison dummy before outcome supported).2
 
-omit [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] in
+omit [DecidableEq Input] [DecidableEq Digest] in
 /-- Every comparison slot uses the original reconstruction's source context. -/
 theorem source_context (s : PaddedLinear.Scheme F Input Digest Cfg Response Memory CommitMemory H (2*d+2) b n)
     (comparison : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Result d) (source : Fin (2*d+1)) :

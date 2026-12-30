@@ -11,7 +11,7 @@ open OracleSpec OracleComp BinaryTree
 open NativeRootMessage (Digest)
 noncomputable section
 variable {F Before Cfg Input Response Memory CommitMemory : Type}
-  [Field F] [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [Field F] [DecidableEq Input] [DecidableEq Digest]
   {H : Cfg → ℕ} {d b n : ℕ}
   {Helper Result : Memory → Type}
 

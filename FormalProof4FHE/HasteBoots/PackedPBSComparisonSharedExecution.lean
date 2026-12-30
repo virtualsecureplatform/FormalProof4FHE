@@ -14,7 +14,7 @@ open PackedPBSFirstReconstruction (Before LinearOutcome beforeState reconstructi
 noncomputable section
 variable {q log d b c r k n front suffix m queries height : ℕ} [Fact q.Prime]
   {Input Cfg Response Memory CommitMemory FirstMessage Message : Type}
-  [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
+  [DecidableEq Input] [DecidableEq Digest]
   [SampleableType (Fin k → Fin r → ZMod q)] [SampleableType (Fin b → ZMod q)]
   [SampleableType (InteractiveAuthenticatedOpening.TestMatrix (ZMod q) (2^front) b)]
   [SampleableType (Fin queries → Fin (2^height))]
@@ -123,7 +123,7 @@ theorem project_witness (dummy : Digest) (s : PackedPBSComparisonStage.Scheme Cf
 
 /-- From the empty shared state, all availability/collision exceptions across
 Hadamard, the NTT loop, reconstruction and comparisons pay one whole-run charge. -/
-theorem final_bad_le_charge [Fintype Digest] (dummy : Digest)
+theorem final_bad_le_charge (dummy : Digest)
     (s : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Result d)
     (restricted : CheckpointRecordScope.Scoped
       (fun tag => RecordedSourceCoherence.Shape Cfg height tag = BinaryTree.Skeleton.perfect (s.heights tag))
@@ -157,7 +157,7 @@ theorem final_bad_le_charge [Fintype Digest] (dummy : Digest)
 
 /-- Arithmetic risks outside the single final exception combine with its one
 whole-program charge, without any additional local authentication charge. -/
-theorem risk_or_bad_bound [Fintype Digest] (dummy : Digest)
+theorem risk_or_bad_bound (dummy : Digest)
     (s : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Result d)
     (restricted : CheckpointRecordScope.Scoped
       (fun tag => RecordedSourceCoherence.Shape Cfg height tag = BinaryTree.Skeleton.perfect (s.heights tag))
