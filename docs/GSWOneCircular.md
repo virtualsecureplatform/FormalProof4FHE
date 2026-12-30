@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A tradeoff between unrestricted rows and state size](#a-tradeoff-between-unrestricted-rows-and-state-size)
+allows arbitrary processing of exterior
+rows and a growing state on the remaining rows.
+
 [Conditioning on adaptively selected exterior masks](#conditioning-on-adaptively-selected-exterior-masks)
 preserves a full transcript deviation
 bound when exterior mask rows are processed first.
@@ -22634,6 +22638,17 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A tradeoff between unrestricted rows and state size
+
+[AdaptiveFormula.family](../FormalProof4FHE/LWE/GSWOneCircularAdaptiveFormulaSecurity.lean)
+allows unrestricted prior computation on adaptively inspected
+mask rows. At least `2(k+1)^(t+2)` rows remain for a formula with
+at most `C(k+1)^t` bits per edge and a constant number of reads
+per remaining bit. All responses may be used at each node.
+The terminal computation can depend on everything already read.
+For t = 0 the remaining fraction can be as small as 1/(k+1)³.
+For t = 2 it can be 1/(k+1). The full key is used in both cases.
 
 ### Conditioning on adaptively selected exterior masks
 

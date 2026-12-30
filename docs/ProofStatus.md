@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A tradeoff between unrestricted rows and state size](GSWOneCircular.md#a-tradeoff-between-unrestricted-rows-and-state-size)
+derives an explicit row count for a
+chosen bit budget at the terminal computation.
+
 [Conditioning on adaptively selected exterior masks](GSWOneCircular.md#conditioning-on-adaptively-selected-exterior-masks)
 allows fresh row choices at each stage
 without paying for the number of branches.
