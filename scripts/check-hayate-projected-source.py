@@ -50,6 +50,12 @@ HELPERS = {
         "maskIndex": 200,
         "indices": 32,
     },
+    "Open": {
+        "authenticate": 34,
+        "values": 35,
+        "oneColumn": 236,
+        "extensionStep": 404,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -58,6 +64,7 @@ LAYOUTS = {
     6: ("reduction::Stage", "plan rows samples draws"),
     11: ("reduction::Round", "answers polys opening"),
     22: ("reduction::linear::Residual", "explicit scale terms powers"),
+    24: ("reduction::Opening", "symbols path"),
     26: ("reduction::linear::Claims", "value points ids values"),
     33: ("Plan", "k n root kind weights"),
 }
@@ -210,7 +217,7 @@ def check_callbacks(c, rust, defs):
     # where different instantiations have the same display name.
     for caller, arg, callback in [
         (105, 1, 238), (190, 0, 182), (69, 1, 184), (70, 1, 186),
-        (295, 0, 387), (92, 1, 200),
+        (295, 0, 387), (92, 1, 200), (103, 1, 236), (339, 2, 404),
     ]:
         capture = c.functions[caller]["signature"]["inputs"][arg]
         receiver = c.functions[callback]["signature"]["inputs"][0]
@@ -335,7 +342,9 @@ def check_lean(folder):
         "Sampling.candidate_eq", "Sampling.scan_eq", "Sampling.element_eq",
         "Sampling.series_eq", "Sampling.draw_eq", "Sampling.mask_eq",
         "Sampling.indices_eq", "Linked.pointDraw_eq", "Linked.coeffDraw_eq",
-        "Linked.indexDraw_eq", "Linked.drawWrite_eq", "Linked.challengeWrite_eq")]
+        "Linked.indexDraw_eq", "Linked.drawWrite_eq", "Linked.challengeWrite_eq",
+        "Columns.one_base", "Columns.one_ext", "Columns.values_eq",
+        "Linked.observed_eq", "Linked.auth_eq", "Linked.openRead_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))
