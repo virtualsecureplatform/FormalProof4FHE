@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
 public import FormalProof4FHE.HasteBoots.HayateSwitchShrinkView
 
 @[expose] public section
@@ -52,14 +53,14 @@ def forEach (m : Mem) (addr : ℕ) (capture : V) : Ans := do
   let .word width := capture.field 3 | none
   if len = n*width ∧ k = width then transform m addr k n w src x else none
 
-def Heap.scalePower (h : Heap) (i : ℕ) (x : K) :=
-  {h with scale := Function.update h.scale i (h.scale i * x)}
+def Heap.scalePower (h : Heap) (i : ℕ) (x : K) (mulAssign : K → K → K := (· * ·)) :=
+  {h with scale := Function.update h.scale i (mulAssign (h.scale i) x)}
 
 def Heap.update (h : Heap) (i : ℕ) (t : Term) :=
   {h with tensor := Function.update h.tensor i t}
 
-def Heap.scaleTensor (h : Heap) (i : ℕ) (x : K) :=
-  h.update i {(h.tensor i) with scale := (h.tensor i).scale * x}
+def Heap.scaleTensor (h : Heap) (i : ℕ) (x : K) (mulAssign : K → K → K := (· * ·)) :=
+  h.update i {(h.tensor i) with scale := mulAssign (h.tensor i).scale x}
 
 def Heap.retain (h : Heap) (i keep : ℕ) :=
   h.update i {(h.tensor i) with len := keep}
@@ -84,7 +85,7 @@ theorem power_eq (x : Goldilocks) (k : ℕ) :
   rw [power,Binary.power_eq]
   rfl
 
-def calls : Calls Data Heap := fun id xs m =>
+def calls (mul mulAssign : K → K → K) : Calls Data Heap := fun id xs m =>
   match id,xs with
   | 24,[.custom (.values d z)] => (equality d z).map (·,m)
   | 148,[cow] => some (cow.field 0,m)
@@ -106,10 +107,10 @@ def calls : Calls Data Heap := fun id xs m =>
   | 159,[.custom (.ext x),.custom (.base y)] => some (ext (x * algebraMap Goldilocks K y),m)
   | 136,[.custom (.ext x),.custom (.ext y)] => some (ext (x+y),m)
   | 111,[.subptr k [3,i,1],.custom (.ext x)] =>
-    if k = owner ∧ i < m.state.powers then some (.empty,{m with state := m.state.scalePower i x})
+    if k = owner ∧ i < m.state.powers then some (.empty,{m with state := m.state.scalePower i x mulAssign})
     else none
   | 111,[.subptr k [2,i,0],.custom (.ext x)] =>
-    if k = owner ∧ i < m.state.terms then some (.empty,{m with state := m.state.scaleTensor i x})
+    if k = owner ∧ i < m.state.terms then some (.empty,{m with state := m.state.scaleTensor i x mulAssign})
     else none
   | 161,[.ptr k,.custom (.base x)] => do
     let .custom (.base y) := m.slots k | none
@@ -118,10 +119,19 @@ def calls : Calls Data Heap := fun id xs m =>
   | 156,[.iter n f 0,.iter k g 0] =>
     some (.iter (min n k) (fun i => .pair (f i) (g i)) 0,m)
   | 162,[.custom (.ext x),.custom (.ext y)] => some (ext (x-y),m)
-  | 80,[.custom (.ext x),.custom (.ext y)] => some (ext (x*y),m)
+  | 80,[.custom (.ext x),.custom (.ext y)] => some (ext (mul x y),m)
   | _,_ => none
 
-def vm : Machine Data Heap := ⟨Code.sexticGlobal,calls⟩
+def vm : Machine Data Heap :=
+  ⟨Code.sexticGlobal,calls (· * ·) (· * ·)⟩
+
+def sourceVM : Machine Data Heap :=
+  ⟨Code.sexticGlobal,calls Arithmetic.times Arithmetic.timesAssign⟩
+
+theorem sourceVM_eq : sourceVM = vm := by
+  rw [sourceVM,Arithmetic.times_eq,Arithmetic.timesAssign_eq]
+  rfl
+
 abbrev Path := Code.Path vm Code.fold
 
 end Shrink

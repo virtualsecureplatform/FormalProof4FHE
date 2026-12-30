@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
 public import FormalProof4FHE.HasteBoots.HayateSwitchExpandRows
 
 @[expose] public section
@@ -60,7 +61,7 @@ def subtract (m : State) (k i : ℕ) (y : K) : Answer := do
     some (.empty,m.write k (.vector n (put get i (x-y))))
   else none
 
-def calls : Calls K Unit := fun id xs m =>
+def calls (mul : K → K → K) : Calls K Unit := fun id xs m =>
   match id,xs with
   | 73,[] => allocate m
   | 74,[] => some (.custom 1,m)
@@ -73,12 +74,21 @@ def calls : Calls K Unit := fun id xs m =>
     let .word 0 := r.field 0 | none
     let .word n := r.field 1 | none
     some (.iter n Cell.word 0,m)
-  | 80,[.custom x,.custom y] => some (.custom (x*y),m)
+  | 80,[.custom x,.custom y] => some (.custom (mul x y),m)
   | 81,[.ptr k,.word i] => access m k i
   | 82,[.subptr k [i],.custom y] => subtract m k i y
   | _,_ => none
 
-def vm : Machine K Unit := ⟨Code.sexticGlobal,coreCalls calls⟩
+def vm : Machine K Unit :=
+  ⟨Code.sexticGlobal,coreCalls (calls (· * ·))⟩
+
+def sourceVM : Machine K Unit :=
+  ⟨Code.sexticGlobal,coreCalls (calls Arithmetic.times)⟩
+
+theorem sourceVM_eq : sourceVM = vm := by
+  rw [sourceVM,Arithmetic.times_eq]
+  rfl
+
 abbrev Path := Code.Path vm Code.equality
 
 theorem alloc_shape : fresh = 50 := rfl

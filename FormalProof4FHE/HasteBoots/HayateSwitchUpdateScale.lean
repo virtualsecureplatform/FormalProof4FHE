@@ -34,7 +34,7 @@ theorem scale_start : Path (frame s r 0) 4 (tensors s (start s r) 0) := by
   have step : Path (frame s r 0) 2 (frame s (start s r) 4) := by
     intro b
     let m := (frame s r 0).before (vm p) Code.add b 1
-    change Code.Entry.has _ (Code.resume 5 4 (calls 111 [.subptr owner [1],s.element 0] m))
+    change Code.Entry.has _ (Code.resume 5 4 (calls (· * ·) 111 [.subptr owner [1],s.element 0] m))
     rw [s.head]
     refine ⟨rfl,?_,rfl,rfl,rfl,rfl,trivial⟩
     change {r with scale := r.scale * s.β none} = _
@@ -62,7 +62,7 @@ theorem tensors_step {i : ℕ} (h : i < r.terms.length) :
     intro b
     let m := e.before (vm p) Code.add b 2
     change Code.Entry.has _ (Code.resume 19 20
-      (calls 111 [.subptr owner [2,i,0],s.element 0] m))
+      (calls (· * ·) 111 [.subptr owner [2,i,0],s.element 0] m))
     rw [s.head]
     change Code.Entry.has _ (Code.resume 19 20
       (if i < r.terms.length then change m (samples s r i) else none))
@@ -106,7 +106,7 @@ theorem powers_step {i : ℕ} (h : i < r.powers.length) :
     intro b
     let m := e.before (vm p) Code.add b 2
     change Code.Entry.has _ (Code.resume 61 54
-      (calls 111 [.subptr owner [3,i,1],s.element 0] m))
+      (calls (· * ·) 111 [.subptr owner [3,i,1],s.element 0] m))
     rw [s.head]
     change Code.Entry.has _ (Code.resume 61 54
       (if i < r.powers.length then change m (progressions s r i) else none))

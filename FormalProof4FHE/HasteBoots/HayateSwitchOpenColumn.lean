@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
 public import FormalProof4FHE.HasteBoots.HayateSwitchOpenOrder
 
 @[expose] public section
@@ -43,7 +44,7 @@ abbrev V := Cell Item
 def stepPrim (id : ℕ) (xs : List V) : Option V :=
   match id,xs with
   | 439,[.custom (.raw ys)] => some (.custom (.scalar (Wire.value (Rust.takeN 6 0 ys))))
-  | 80,[.custom (.scalar x),.custom (.scalar y)] => some (.custom (.scalar (x*y)))
+  | 80,[.custom (.scalar x),.custom (.scalar y)] => some (.custom (.scalar (Arithmetic.times x y)))
   | 136,[.custom (.scalar x),.custom (.scalar y)] => some (.custom (.scalar (x+y)))
   | _,_ => none
 
@@ -54,7 +55,10 @@ def step (sum : K) (wx : K × List Raw) : Option K := do
   return v
 
 theorem step_eq (sum : K) (wx : K × List Raw) :
-    step sum wx = some (sum + extTerm wx) := rfl
+    step sum wx = some (sum + extTerm wx) := by
+  change some (sum + Arithmetic.times wx.1 (Wire.value (Rust.takeN 6 0 wx.2))) = _
+  rw [Arithmetic.times_eq]
+  rfl
 
 def accumulate (sum : K) (pairs : List (K × List Raw)) := pairs.foldlM step sum
 

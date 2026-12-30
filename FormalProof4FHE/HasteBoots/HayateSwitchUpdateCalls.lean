@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWideSpecial
 public import FormalProof4FHE.HasteBoots.HayateSwitchAccumPowers
 
 @[expose] public section
@@ -46,16 +47,17 @@ def change (m : Mem p) (r : R p) : Ans p := some (.empty,{m with state := r})
 def scaleTerm (x : K) (t : Tensor p.m K) := {t with scale := t.scale * x}
 def scalePower (x : K) (u : Power Goldilocks K) := {u with scale := u.scale * x}
 
-def scale (m : Mem p) (path : List ℕ) (x : K) : Ans p :=
+def scale (mulAssign : K → K → K) (m : Mem p) (path : List ℕ) (x : K) : Ans p :=
   let r := m.state
   match path with
-  | [1] => change m {r with scale := r.scale * x}
+  | [1] => change m {r with scale := mulAssign r.scale x}
   | [2,i,0] =>
     if i < r.terms.length then
-      change m {r with terms := r.terms.modify i (scaleTerm (p := p) x)}
+      change m {r with terms := r.terms.modify i (fun t => {t with scale := mulAssign t.scale x})}
     else none
   | [3,i,1] =>
-    if i < r.powers.length then change m {r with powers := r.powers.modify i (scalePower x)}
+    if i < r.powers.length then
+      change m {r with powers := r.powers.modify i (fun u => {u with scale := mulAssign u.scale x})}
     else none
   | _ => none
 
@@ -80,9 +82,9 @@ def pushPowers (m : Mem p) (claims plan coeff closure : V p) : Ans p := do
     change m {m.state with powers := us}
   else none
 
-def calls : Calls (Data p) (R p) := fun id xs m =>
+def calls (mulAssign : K → K → K) : Calls (Data p) (R p) := fun id xs m =>
   match id,xs with
-  | 111,[.subptr k path,.custom (.ext x)] => if k = owner then scale m path x else none
+  | 111,[.subptr k path,.custom (.ext x)] => if k = owner then scale mulAssign m path x else none
   | 137,[.subptr k [2]] =>
     if k = owner then some (.iter m.state.terms.length tsAt 0,m) else none
   | 141,[.subptr k [3]] =>
@@ -97,7 +99,16 @@ def calls : Calls (Data p) (R p) := fun id xs m =>
   | 146,[claims,plan,coeff,closure] => pushPowers m claims plan coeff closure
   | _,_ => none
 
-def vm (p : Plan K) : Machine (Data p) (R p) := ⟨Code.sexticGlobal,calls⟩
+def vm (p : Plan K) : Machine (Data p) (R p) :=
+  ⟨Code.sexticGlobal,calls (· * ·)⟩
+
+def sourceVM (p : Plan K) : Machine (Data p) (R p) :=
+  ⟨Code.sexticGlobal,calls Arithmetic.timesAssign⟩
+
+theorem sourceVM_eq (p : Plan K) : sourceVM p = vm p := by
+  rw [sourceVM,Arithmetic.timesAssign_eq]
+  rfl
+
 abbrev Path {p : Plan K} (e : Frame p) := Code.Path (vm p) Code.add e
 
 def frame (s : Input p) (r : R p) (pc : ℕ) (extra : Live (Data p) := []) : Frame p :=

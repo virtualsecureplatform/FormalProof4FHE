@@ -84,7 +84,7 @@ theorem path (ok : q.Fits) : Path q.initial q.cost q.finish :=
 
 def input : List V := [.ptr owner,.word q.k,q.point]
 
-def execute := Code.mutate vm Code.fold q.cost q.input q.original q.heap
+def execute := Code.mutate sourceVM Code.fold q.cost q.input q.original q.heap
 
 theorem execute_eq (ok : q.Fits) :
     q.execute = some (.absent,q.updated,q.outputHeap) := by
@@ -93,7 +93,8 @@ theorem execute_eq (ok : q.Fits) :
     ⟨rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
   obtain ⟨b,eq⟩ := Code.Entry.restart start
   obtain ⟨c,last⟩ := Code.Entry.restart (q.path ok b)
-  unfold execute Code.mutate Code.invoke
+  rw [execute,sourceVM_eq]
+  unfold Code.mutate Code.invoke
   rw [eq,last]
   rfl
 

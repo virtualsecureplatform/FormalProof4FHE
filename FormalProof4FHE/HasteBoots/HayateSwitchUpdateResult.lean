@@ -53,7 +53,7 @@ theorem path (ok : Orbit.Fits s.enc) (lt : p.t+1 < 2^64) :
     (scale_powers s _)).trans (append_final s _ ok lt)
 
 def execute :=
-  (Code.eval (vm p) Code.add (fuel r+1) (args s) r).map Prod.snd
+  (Code.eval (sourceVM p) Code.add (fuel r+1) (args s) r).map Prod.snd
 
 theorem execute_eq (ok : Orbit.Fits s.enc) (lt : p.t+1 < 2^64) :
     execute s r = some (r.add (s.β none) s.terms (s.enc.columns s.ids s.β)) := by
@@ -64,7 +64,8 @@ theorem execute_eq (ok : Orbit.Fits s.enc) (lt : p.t+1 < 2^64) :
   have done := ret.after (path s r ok lt) le_rfl
   obtain ⟨v,u,run,hu⟩ := done.use (o := .atBlock 0 (Code.args (args s) r))
     ⟨rfl,rfl,rfl,rfl,rfl,rfl,trivial⟩
-  unfold execute Code.eval Code.invoke
+  rw [execute,sourceVM_eq]
+  unfold Code.eval Code.invoke
   rw [run,hu]
   rfl
 

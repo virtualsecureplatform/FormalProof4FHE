@@ -99,15 +99,16 @@ theorem return_path : Code.Total vm Code.foldRow (q.atRow q.rows (q.partialSum q
 
 def apply (cap arg : V) (b : Buffer) :=
   let n := match cap.field 1 with | .vector n _ => n | _ => 0
-  (Code.eval vm Code.foldRow (7+(7+5*b.len+3)*n+3) [cap,arg] b).map Prod.snd
+  (Code.eval sourceVM Code.foldRow (7+(7+5*b.len+3)*n+3) [cap,arg] b).map Prod.snd
 
 theorem apply_eq (ok : q.Fits) :
     apply q.cap q.arg ⟨q.size,fun _ => 0⟩ = some (q.partialSum q.rows 0) := by
   have done := q.return_path.after (q.rows_path _ ok le_rfl) le_rfl
   obtain ⟨v,h,run,hv⟩ := done.use (o := .atBlock 0
     (Code.args [q.cap,q.arg] ⟨q.size,fun _ => 0⟩)) ⟨rfl,rfl,rfl,rfl,trivial⟩
-  change (Code.eval vm Code.foldRow (7+q.cost*q.rows+3)
+  change (Code.eval sourceVM Code.foldRow (7+q.cost*q.rows+3)
     [q.cap,q.arg] ⟨q.size,fun _ => 0⟩).map Prod.snd = _
+  rw [sourceVM_eq]
   unfold Code.eval Code.invoke
   rw [run,hv]
   rfl

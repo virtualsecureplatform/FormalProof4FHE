@@ -88,12 +88,13 @@ theorem terminal (d : ℕ) : Code.Total vm Code.equality (outer z d d) 3
     (s := ()) (fun _ => rfl) rfl).after step le_rfl
 
 def execute (d : ℕ) (z : Fn) :=
-  Code.evaluate vm Code.equality (fuel d + 3) [arr d z]
+  Code.evaluate sourceVM Code.equality (fuel d + 3) [arr d z]
 
 theorem execute_eq (lt : d < 64) : execute d z = some (arr (2^d) (coeff z d)) := by
   have done := (terminal z d).after (all_points z lt _ le_rfl) le_rfl
   obtain ⟨v,h,run,hv⟩ := done.use (o := .atBlock 0 (Code.args [arr d z] ())) ⟨rfl,rfl,rfl,trivial⟩
-  unfold execute Code.evaluate Code.eval Code.invoke
+  rw [execute,sourceVM_eq]
+  unfold Code.evaluate Code.eval Code.invoke
   rw [run,hv]
   rfl
 

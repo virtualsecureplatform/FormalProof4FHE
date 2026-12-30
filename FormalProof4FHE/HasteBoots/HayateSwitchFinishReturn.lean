@@ -46,14 +46,15 @@ theorem path (ok : w.Fits) : Path w.initial w.steps w.returned :=
   (((w.scale_path.trans (w.all_terms _ ok le_rfl)).trans w.dispatch).trans
     (w.all_sums _ le_rfl)).trans w.leave_sums
 
-def execute := Code.evaluate vm Code.finish (w.steps+1) [w.input]
+def execute := Code.evaluate sourceVM Code.finish (w.steps+1) [w.input]
 
 theorem execute_eq (ok : w.Fits) :
     w.execute = some (arr w.k (w.total w.cs.length)) := by
   have init : w.initial.has (.atBlock 0 (Code.args [w.input] ())) := ⟨rfl,rfl,rfl,trivial⟩
   obtain ⟨b,eq⟩ := Code.Entry.restart init
   obtain ⟨c,last⟩ := Code.Entry.restart (w.path ok b)
-  unfold execute Code.evaluate Code.eval Code.invoke
+  rw [execute,sourceVM_eq]
+  unfold Code.evaluate Code.eval Code.invoke
   rw [eq,Machine.run_add,last]
   rfl
 
