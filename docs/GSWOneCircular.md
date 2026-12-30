@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A constant majority coefficient for one shift](#a-constant-majority-coefficient-for-one-shift)
+proves a constant decay per block with quadratic
+block length for degree d binary polynomials.
+
 [Twice the preceding depth with a small exceptional block](#twice-the-preceding-depth-with-a-small-exceptional-block)
 proves a depth with leading constant five and bounds
 the number of unavailable bits on the chosen block.
@@ -22166,6 +22170,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A constant majority coefficient for one shift
+
+[MajorityPeak.uniform](../FormalProof4FHE/LWE/GSWOneCircularMajorityPeakCorrelation.lean)
+assumes the first 2m+1 powers of a finite additive
+character f are nontrivial. Let each of t blocks
+have length 2m+1. Whenever (48d)² ≤ m+1, there
+is one shift z such that the following holds for
+all degree d binary polynomials P in the block bits.
+
+    |E_X f(z)^(number of ones in X) (−1)^P(X)| ≤ (35/36)^t
+
+Theorem select proves that the absolute majority
+coefficient of f(z) to the Hamming weight on a single
+block is at least 1/3 for some z. Test that coefficient
+against the complex conjugate of
+
+    K(u) = (1−u)(1+u)^(2m),     u = f(z).
+
+Before normalizing the sum over the block, this
+pairing equals twice the square of C = binom(2m,m).
+Orthogonality leaves a difference of consecutive
+squares of binomial coefficients. The sign changes
+precisely at the central term. Theorem weight gives
+(m+1)(E |K|)² ≤ 2C² by splitting off (1+u)^m and
+using Cauchy–Schwarz. The resulting lower bound on
+the peak combines with the existing majority transfer
+estimate. This step is independent of the sampler.
 
 ### Twice the preceding depth with a small exceptional block
 

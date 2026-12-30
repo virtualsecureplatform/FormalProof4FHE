@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A constant majority coefficient for one shift](GSWOneCircular.md#a-constant-majority-coefficient-for-one-shift)
+proves a stronger majority estimate for the
+character comparison.
+
 [Twice the preceding depth with a small exceptional block](GSWOneCircular.md#twice-the-preceding-depth-with-a-small-exceptional-block)
 gives explicit levels for polynomial readers on the
 stored key with the subset encoding.

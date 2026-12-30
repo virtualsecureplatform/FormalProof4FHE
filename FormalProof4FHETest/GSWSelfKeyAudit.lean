@@ -3596,6 +3596,7 @@ import FormalProof4FHE.LWE.GSWOneCircularCompactParityProducts
 import FormalProof4FHE.LWE.GSWOneCircularCompactLevelsCorrections
 import FormalProof4FHE.LWE.GSWOneCircularCompactLevelsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularCompactRateSecurity
+import FormalProof4FHE.LWE.GSWOneCircularMajorityPeakCorrelation
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26960,6 +26961,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.raw
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.global
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.CompactRate.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.partial_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.signed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.by_card
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.sign_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.pairing
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.expand
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.at_power
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.norm_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.detect
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.paired
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.cauchy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.identity
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.diff_sq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.weight
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.detect_norm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.select
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.close
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.decay
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.MajorityPeak.uniform
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
