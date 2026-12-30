@@ -53,7 +53,7 @@ def calls (load : Tile.Ops) (op : Product) (id : ℕ) (xs : List V) (m : Tile.M)
         (fun w => (.empty,stores m p q r w))
     else none
   | 623,[f] => (generate f).map (·,m)
-  | 206,[.custom x,.custom y] => some (single (NativeGoldArithmetic.mul (x 0) (y 0)),m)
+  | 206,[.custom x,.custom y] => some (single (load.native.binary .times (x 0) (y 0)),m)
   | _,_ => Tile.shared load id xs m
 
 def engine (load : Tile.Ops) (op : Product) : Machine Reg Unit :=

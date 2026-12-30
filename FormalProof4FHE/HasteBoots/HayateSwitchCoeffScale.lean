@@ -37,13 +37,13 @@ theorem read_word (x : GoldWord) : readWord (gold x.val) = x := by
 theorem part (a : Sextic) (d : Fin 6) : (row a).part d.val = gold (a d).val := by
   fin_cases d <;> rfl
 
-def mulCall (id : ℕ) (xs : List V) : Option V :=
+def mulCall (op : Words.Ops) (id : ℕ) (xs : List V) : Option V :=
   match id,xs with
-  | 206,[a,x] => some (gold (mul (readWord a) (readWord x)).val)
+  | 206,[a,x] => some (gold (op.binary .times (readWord a) (readWord x)).val)
   | _,_ => none
 
 def visit (f a : V) :=
-  Code.evaluate (Code.plain mulCall) Code.fieldScaleLane 2 [f,.pair a .empty]
+  Code.evaluate (Code.plain (mulCall Words.source)) Code.fieldScaleLane 2 [f,.pair a .empty]
 
 def mapCall (id : ℕ) (xs : List V) : Option V :=
   match id,xs with
@@ -54,6 +54,7 @@ def scale (xs : List V) := Code.evaluate (Code.plain mapCall) Code.fieldScale 2 
 
 theorem visit_run (a x : GoldWord) :
     visit (ext (gold x.val)) (gold a.val) = some (gold (mul a x).val) := by
+  rw [visit,Words.source_eq]
   change some (gold (mul (readWord (gold a.val)) (readWord (gold x.val))).val) = _
   rw [read_word,read_word]
 

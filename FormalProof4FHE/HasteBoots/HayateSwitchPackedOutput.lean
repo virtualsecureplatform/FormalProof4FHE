@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchPackedSum
 public import FormalProof4FHE.HasteBoots.HayateSwitchPackedInvariant
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeVectorTile
@@ -24,6 +25,7 @@ open HayateGoldSix HayateGoldSix.Simd
 namespace Output
 
 structure Ops where
+  new : ℕ → ℕ
   reduce : Reg → Reg → Reg → Option V
   mul : Reg → Reg → Option V
   add : Reg → Reg → Option V
@@ -31,13 +33,13 @@ structure Ops where
   sum : Reg → Option U
 
 def actual : Ops :=
-  ⟨fun a b c => evaluate 504 [.custom a,.custom b,.custom c,E,P],
+  ⟨Words.make,fun a b c => evaluate 504 [.custom a,.custom b,.custom c,E,P],
     fun a b => evaluate 506 [.custom a,.custom b,E,B],
     fun a b => basic 507 [.custom a,.custom b,E],
     fun a => basic 508 [.custom a,P,E],hsum⟩
 
 def fast : Ops :=
-  ⟨fun a b c => some (.custom (reduced (a,b,c))),
+  ⟨fun x => x,fun a b c => some (.custom (reduced (a,b,c))),
     fun a b => some (.custom (zip times a b)),
     fun a b => some (.custom (zip addition a b)),
     fun a => some (.custom (canon ∘ a)),fun a => some (horizontal a)⟩
@@ -46,6 +48,7 @@ attribute [local irreducible] basic evaluate hsum reduced zip times canon horizo
 
 theorem actual_eq : actual = fast := by
   unfold actual fast
+  rw [show Words.make = (fun x => x) from funext Words.make_eq]
   congr 1
   · exact funext fun a => funext fun b => funext (reduce_run a b)
   · exact funext fun a => funext (multiply_run a)
@@ -71,7 +74,7 @@ def dispatch (op : Ops) (id : ℕ) (xs : List V) : Option V :=
   | 508,[.custom a,.custom p,.custom e] =>
     if same p modulus && same e eps then op.canonize a else none
   | 438,[.word n] => some (.custom (dup (word n)))
-  | 318,[.word n] => some (single (word n))
+  | 318,[.word n] => some (single (word (op.new n)))
   | _,_ => none
 
 def calls (op : Ops) (id : ℕ) (xs : List V) (m : Locals Reg Unit) : Reply Reg Unit :=

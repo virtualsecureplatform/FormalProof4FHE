@@ -25,15 +25,15 @@ open Source.Code (Entry Path Total)
 
 def lift (x : GoldWord) : Sextic := fun j => if j = 0 then x else 0
 
-def constCall (id : ℕ) (xs : List V) : Option V :=
+def constCall (op : Words.Ops) (id : ℕ) (xs : List V) : Option V :=
   match id,xs with
-  | 160,[] => some (gold 1)
-  | 198,[] => some (gold 0)
-  | 196,[x] => some (row (lift (readWord x)))
+  | 160,[] => some (gold op.one.val)
+  | 198,[] => some (gold op.zero.val)
+  | 196,[x] => some (row (op.row (readWord x)))
   | _,_ => none
 
 def constant (one : Bool) :=
-  Code.evaluate (Code.plain constCall) (if one then Code.fieldOne else Code.fieldZero) 3 []
+  Code.evaluate (Code.plain (constCall Words.source)) (if one then Code.fieldOne else Code.fieldZero) 3 []
 
 theorem lift_value (x : GoldWord) :
     value (lift x) = algebraMap Goldilocks K (goldValue x) := by
@@ -52,12 +52,14 @@ theorem lift_value (x : GoldWord) :
     rfl
 
 theorem zero_run : constant false = some (ext (row (lift 0))) := by
+  rw [constant,Words.source_eq]
   change some (Cell.data 0 _) = some (Cell.data 0 _)
   congr 2
   funext j
   cases j <;> rfl
 
 theorem one_run : constant true = some (ext (row (lift 1))) := by
+  rw [constant,Words.source_eq]
   change some (Cell.data 0 _) = some (Cell.data 0 _)
   congr 2
   funext j

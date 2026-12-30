@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchPackedFinish
 public import FormalProof4FHE.HasteBoots.HayateSwitchPackedAccumulate
 public import FormalProof4FHE.HasteBoots.HayateSwitchDotScalar
@@ -59,22 +60,25 @@ theorem tail_run (n m : ℕ) (a b : Rows) (fit : min n m ≤ 2^63) :
   exact ⟨_,congrArg (Option.map Arithmetic.unpackRow) r,ok⟩
 
 structure Ops where
+  native : Words.Ops
+  new : ℕ → ℕ
   load : Rows → ℕ → Option Columns
   init : Option Buffer
   add : Buffer → Columns → Columns → Option Buffer
   finish : Buffer → Option Sextic
 
 def actual : Ops :=
-  ⟨fun a i => (gather a i).map unpack,initial,accumulate,Output.finish⟩
+  ⟨Words.source,Words.make,fun a i => (gather a i).map unpack,initial,accumulate,Output.finish⟩
 
 def fast : Ops :=
-  ⟨fun a i => some (columns a i),some empty,
+  ⟨Words.model,fun x => x,fun a i => some (columns a i),some empty,
     fun s a b => some (combine s a b),fun s => some (Output.result s)⟩
 
 attribute [local irreducible] gather accumulate Output.finish initial
 
 theorem actual_eq : actual = fast := by
   unfold actual fast
+  rw [Words.source_eq,show Words.make = (fun x => x) from funext Words.make_eq]
   congr 1
   · exact funext fun a => funext (columns_run a)
   · exact initial_run
@@ -89,9 +93,9 @@ def globals : Bank Reg
 
 def iter (i n : ℕ) : V := .iter n (fun _ => .empty) i
 
-def update (v : V) (i : ℕ) (x : U) : Option V :=
+def update (op : Words.Ops) (v : V) (i : ℕ) (x : U) : Option V :=
   match v.part i with
-  | .custom y => some (v.replace [i] (single (NativeGoldArithmetic.add (y 0) x)))
+  | .custom y => some (v.replace [i] (single (op.write .plus (y 0) x)))
   | _ => none
 
 def shared (op : Ops) (id : ℕ) (xs : List V) (m : M) : Reply Reg Unit :=
@@ -99,7 +103,7 @@ def shared (op : Ops) (id : ℕ) (xs : List V) (m : M) : Reply Reg Unit :=
   | 322,[.vector n _] => some (.word n,m)
   | 323,[.word n,.word k] => some (.word (min n k),m)
   | 438,[.word x] => some (single (word x),m)
-  | 318,[.word x] => some (single (word x),m)
+  | 318,[.word x] => some (single (word (op.new x)),m)
   | 78,[.data 0 get] =>
     match get 0,get 1 with
     | .word i,.word n => some (iter i n,m)
@@ -111,7 +115,7 @@ def shared (op : Ops) (id : ℕ) (xs : List V) (m : M) : Reply Reg Unit :=
       else some (.absent,m)
     | _ => none
   | 209,[.subptr p [i],.custom x] =>
-    (update (m.slots p) i (x 0)).map (fun v => (.empty,m.write p v))
+    (update op.native (m.slots p) i (x 0)).map (fun v => (.empty,m.write p v))
   | 441,[.vector n get] => some (.iter n get 0,m)
   | 443,[.iter n get 0,.word i] =>
     if i ≤ n then some (.iter n get i,m) else none

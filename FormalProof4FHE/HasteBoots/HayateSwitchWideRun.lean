@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
 public import FormalProof4FHE.HasteBoots.HayateGoldConvolution
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeRun
 public import FormalProof4FHE.HasteBoots.HayateSwitchCodeWide
@@ -26,14 +27,16 @@ abbrev V := Cell Unit
 
 def trunc (x : ℕ) : GoldWord := ⟨x % 2^64, Nat.mod_lt _ (by decide)⟩
 
-def intrinsics (id : ℕ) (xs : List V) : Option V :=
+def services (op : Words.Ops) (id : ℕ) (xs : List V) : Option V :=
   match id,xs with
   | 478,[.wide x,.wide y] =>
     some (.pair (.wide ((x+y) % 2^128)) (.flag (decide (2^128 ≤ x+y))))
   | 479,[.flag b] => some (.word (if b then 1 else 0))
-  | 480,[.wide x] => some (.word (reduce ⟨x % 2^128,Nat.mod_lt _ (by decide)⟩).val)
-  | 481,[.word x,.word y,.data 0 _] => some (.word (sub (trunc x) (trunc y)).val)
+  | 480,[.wide x] => some (.word (op.wide ⟨x % 2^128,Nat.mod_lt _ (by decide)⟩).val)
+  | 481,[.word x,.word y,.data 0 _] => some (.word (op.subReduce (trunc x) (trunc y)).val)
   | _,_ => none
+
+def intrinsics := services Words.source
 
 def words (x : Acc) : List V := [.wide x.1,.word x.2]
 
@@ -66,6 +69,7 @@ theorem merge_run (x y : Acc) :
 
 theorem finish_run (x : Acc) :
     ops 427 (words x) = some (.word (finish x).val) := by
+  rw [ops,intrinsics,Words.source_eq]
   let a := reduce ⟨x.1 % 2^128,Nat.mod_lt _ (by decide)⟩
   change some (Cell.word (sub (trunc a.val) (trunc ((x.2 <<< 32) % 2^64))).val) = _
   have raw (w : GoldWord) : trunc w.val = w := Fin.ext (Nat.mod_eq_of_lt w.isLt)

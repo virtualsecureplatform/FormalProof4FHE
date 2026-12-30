@@ -43,7 +43,7 @@ def service (init : Option Buffer) (step : Buffer → Sextic → Sextic → Opti
   match id,xs with
   | 322,[.vector n _] => pure (.word n,m)
   | 323,[.word n,.word k] => pure (.word (min n k),m)
-  | 198,[] => pure (gold 0,m)
+  | 198,[] => pure (gold Words.source.zero.val,m)
   | 434,[] => pure (pack (← init),m)
   | 78,[x] =>
     let .word i := x.field 0 | none

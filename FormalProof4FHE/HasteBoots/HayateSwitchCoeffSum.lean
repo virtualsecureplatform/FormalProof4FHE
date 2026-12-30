@@ -37,13 +37,20 @@ theorem merge_value (minus : Bool) (a b : Sextic) :
   · exact add_value (a d) (b d)
   · exact sub_value (a d) (b d)
 
+def assigned (minus : Bool) :=
+  Words.source.write (if minus then .minus else .plus)
+
+theorem assigned_eq (minus : Bool) : assigned minus = combine minus := by
+  rw [assigned,Words.source_eq]
+  cases minus <;> rfl
+
 def update (minus : Bool) (v : V) (i : ℕ) (y : V) :=
-  v.replace [i] (gold (combine minus (readWord (v.part i)) (readWord y)).val)
+  v.replace [i] (gold (assigned minus (readWord (v.part i)) (readWord y)).val)
 
 theorem update_eq (minus : Bool) (a : Sextic) (d : Fin 6) (y : GoldWord) :
     update minus (row a) d.val (gold y.val) =
       row (Function.update a d (combine minus (a d) y)) := by
-  rw [update,part,read_word,read_word]
+  rw [update,assigned_eq,part,read_word,read_word]
   simp only [row,Cell.replace,ite_eq_left d.isLt]
   congr 1
   funext j

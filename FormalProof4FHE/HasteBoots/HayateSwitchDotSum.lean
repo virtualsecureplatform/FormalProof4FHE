@@ -32,14 +32,14 @@ theorem addRow_value (a b : Sextic) :
   funext i
   exact add_value _ _
 
-def plusGold (id : ℕ) (xs : List V) : Option V := do
+def plusGold (op : Words.Ops) (id : ℕ) (xs : List V) : Option V := do
   let (208,[a,b]) := (id,xs) | none
   let .word x := a.field 0 | none
   let .word y := b.field 0 | none
-  pure (gold (add (trunc x) (trunc y)).val)
+  pure (gold (op.binary .plus (trunc x) (trunc y)).val)
 
 def entry (f : V) (i : Fin 6) :=
-  Code.evaluate (Code.plain plusGold) Code.goldSumLane 4 [f,.pair (.word i.val) .empty]
+  Code.evaluate (Code.plain (plusGold Words.source)) Code.goldSumLane 4 [f,.pair (.word i.val) .empty]
 
 def collect (f : Fin 6 → Option V) : Option V :=
   if ∀ i, (f i).isSome then some (array fun i => (f i).getD .empty) else none
@@ -59,7 +59,7 @@ theorem entry_run (a b : Sextic) (i : Fin 6) :
     entry (closure (row a) (row b)) i = some (gold (addRow a b i).val) := by
   have raw (w : GoldWord) : trunc w.val = w := Fin.ext (Nat.mod_eq_of_lt w.isLt)
   change entry _ i = some (gold (add (a i) (b i)).val)
-  rw [← raw (a i),← raw (b i)]
+  rw [← raw (a i),← raw (b i),entry,Words.source_eq]
   fin_cases i <;> rfl
 
 theorem collect_eq (a : Sextic) :

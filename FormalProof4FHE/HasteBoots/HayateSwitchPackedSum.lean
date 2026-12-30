@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchWordsOps
 public import FormalProof4FHE.HasteBoots.HayateSwitchPackedGather
 
 @[expose] public section
@@ -32,14 +33,14 @@ def asWord : V → Option U
 def store (r : Reg) : V :=
   .vector 8 fun i => if h : i < 8 then .word (r ⟨i,h⟩).val else .empty
 
-def sumCalls (id : ℕ) (xs : List V) (m : Locals Reg Unit) : Reply Reg Unit :=
+def sumCalls (op : Words.Ops) (create : ℕ → ℕ) (id : ℕ) (xs : List V) (m : Locals Reg Unit) : Reply Reg Unit :=
   match id,xs with
   | 551,[.ptr p] => some (.ptr p,m)
   | 552,[.ptr p,.custom r] =>
     match m.slots p with
     | .vector 8 _ => some (.empty,m.write p (store r))
     | _ => none
-  | 318,[.word x] => some (single (word x),m)
+  | 318,[.word x] => some (single (word (create x)),m)
   | 553,[.vector n get,.data 0 range] =>
     match range 0 with
     | .word i =>
@@ -49,12 +50,12 @@ def sumCalls (id : ℕ) (xs : List V) (m : Locals Reg Unit) : Reply Reg Unit :=
   | 555,[.ptr p] => moveNext m p
   | 209,[.ptr p,.custom y] =>
     match m.slots p with
-    | .custom x => some (.empty,m.write p (single (add (x 0) (y 0))))
+    | .custom x => some (.empty,m.write p (single (op.write .plus (x 0) (y 0))))
     | _ => none
   | _,_ => none
 
 def hsum (r : Reg) : Option U :=
-  (Code.evaluate ⟨Code.sexticGlobal,sumCalls⟩ Code.avxSum 45 [.custom r]).bind asWord
+  (Code.evaluate ⟨Code.sexticGlobal,sumCalls Words.source Words.make⟩ Code.avxSum 45 [.custom r]).bind asWord
 
 def horizontal (r : Reg) : U :=
   add (add (add (add (add (add (add (r 0) (r 1)) (r 2)) (r 3)) (r 4)) (r 5)) (r 6)) (r 7)
@@ -62,6 +63,7 @@ def horizontal (r : Reg) : U :=
 attribute [local irreducible] add word
 
 theorem hsum_run (r : Reg) : hsum r = some (horizontal r) := by
+  rw [hsum,Words.source_eq,show Words.make = (fun x => x) from funext Words.make_eq]
   change some (add (add (add (add (add (add (add (word (r 0).val) (word (r 1).val)) (word (r 2).val)) (word (r 3).val)) (word (r 4).val)) (word (r 5).val)) (word (r 6).val)) (word (r 7).val)) = _
   simp only [word_val,horizontal]
 

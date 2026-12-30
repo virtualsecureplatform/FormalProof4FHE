@@ -24,24 +24,24 @@ open Wire (Sextic value sextic value_sextic)
 def gold (n : ℕ) : V := .data 0 fun j => if j = 0 then .word n else .empty
 def tuple (z : Acc) : V := .pair (.wide z.1) (.word z.2)
 
-def dispatch (p : Acc → ℕ → Option Acc) (s : Acc → Option Acc)
+def dispatch (create : ℕ → ℕ) (p : Acc → ℕ → Option Acc) (s : Acc → Option Acc)
     (m : Acc → Acc → Option Acc) (r : Acc → Option V)
     (id : ℕ) (xs : List V) : Option V :=
   match id,xs with
-  | 318,[.word x] => some (gold x)
+  | 318,[.word x] => some (gold (create x))
   | 425,[.wide x,.word y,.wide t] => (p (x,y) t).map tuple
   | 426,[.wide x,.word y] => (s (x,y)).map tuple
   | 427,[.wide x,.word y] => r (x,y)
   | 490,[.wide x,.word y,.wide z,.word t] => (m (x,y) (z,t)).map tuple
   | _,_ => none
 
-def calls := dispatch
+def calls := dispatch Words.make
   (fun x t => (ops 425 (words x ++ [.wide t])).bind unpack)
   (fun x => (ops 426 (words x)).bind unpack)
   (fun x y => (ops 490 (words x ++ words y)).bind unpack)
   (fun x => ops 427 (words x))
 
-def fast := dispatch
+def fast := dispatch (fun x => x)
   (fun x t => some (plus x t))
   (fun x => some (seven x))
   (fun x y => some (merge x y))
@@ -49,7 +49,8 @@ def fast := dispatch
 
 theorem calls_eq : calls = fast := by
   unfold calls fast
-  rw [show (fun x t => (ops 425 (words x ++ [.wide t])).bind unpack) = _ from
+  rw [show Words.make = (fun x => x) from funext Words.make_eq,
+    show (fun x t => (ops 425 (words x ++ [.wide t])).bind unpack) = _ from
       funext (fun x => funext (plus_run x)),
     show (fun x => (ops 426 (words x)).bind unpack) = _ from funext scale_run,
     show (fun x y => (ops 490 (words x ++ words y)).bind unpack) = _ from
