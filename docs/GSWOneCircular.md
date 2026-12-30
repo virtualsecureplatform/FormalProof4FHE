@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The cost of reading lifted columns](#the-cost-of-reading-lifted-columns)
+bounds the circuit size for any requested bit of an
+installed and lifted LWE table.
+
 [Simulating the public challenge from a smaller modulus](#simulating-the-public-challenge-from-a-smaller-modulus)
 uses the second group of samples for public encryption
 and retains the original correlation through auxiliary tickets.
@@ -22438,6 +22442,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The cost of reading lifted columns
+
+[LiftCircuit.cell_bit](../FormalProof4FHE/LWE/GSWOneCircularLiftCircuitBound.lean)
+bounds the gate cost for one bit of an installed, lifted and
+translated word. With all coins fixed, the low digits are constants.
+The high digits require at most one addition by a constant modulo
+the small power of two. This cost is the smaller bit width.
 
 ### Simulating the public challenge from a smaller modulus
 

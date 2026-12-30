@@ -3720,6 +3720,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSubsetShiftBound
 import FormalProof4FHE.LWE.GSWOneCircularPublicSubsetBound
 import FormalProof4FHE.LWE.GSWOneCircularSplitLiftBatch
 import FormalProof4FHE.LWE.GSWOneCircularFreshLiftSecurity
+import FormalProof4FHE.LWE.GSWOneCircularLiftCircuitBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth

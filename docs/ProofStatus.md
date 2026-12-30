@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[The cost of reading lifted columns](GSWOneCircular.md#the-cost-of-reading-lifted-columns)
+charges at most one short constant addition per bit
+of the lifted LWE output.
+
 [Simulating the public challenge from a smaller modulus](GSWOneCircular.md#simulating-the-public-challenge-from-a-smaller-modulus)
 simulates the key and public subset sums from a single
 smaller-modulus batch for the same secret.
