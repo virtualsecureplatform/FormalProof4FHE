@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
-from hayate_rust import commitment, foreign, gold, packed, prime, ullbc
+from hayate_rust import commitment, foreign, gold, keccak, packed, prime, ullbc
 from hayate_rust.concrete import EXT, GOLD, instance, source
 from hayate_rust.project import Crate, Function, path, reachable, rebase_types, require
 
@@ -516,6 +516,7 @@ def helper(c, name, ident):
     external |= ALGEBRA.get(name) == ident and path(decl).startswith("algebra::")
     external |= NATIVE_BODIES.get(name) == ident and path(decl).startswith("algebra::")
     external |= ROOT_BODIES.get(name) == ident and path(decl).startswith("algebra::")
+    external |= keccak.BODIES.get(name) == ident and path(decl).startswith(keccak.PREFIX)
     external |= commitment.BODIES.get(name) == ident and path(decl).startswith("pcs::utils::")
     external |= COMPARE.get(name) == ident and path(decl).startswith(("core::", "algebra::"))
     external |= GOLD_BODIES.get(name) == ident and path(decl).startswith("algebra::")
@@ -1269,6 +1270,21 @@ def check_compare(c, primary, words, rust):
         f, _ = helper(c, name, ident)
         require(all(foreign.rust_type(c, f.locals[k]["ty"]) == expected for k in slots),
                 "review comparison pointer geometry", name, slots)
+    return report
+
+
+def check_keccak(c, committed, rust):
+    """Link the permutation body to its declaration in the commitment image."""
+    check_build(c, commitment.ROOT, includes=keccak.PATHS)
+    check_options(c, [339])
+    keccak.graph(c, helper, resolve_call)
+    check_plan_global(c, rust, 203, keccak.PREFIX + "RC", "pcs/src/utils/keccak_avx512.rs",
+                      "const RC: [u64; 24] = [")
+    defs, report = plan_inventory(c, rust, {k: v for k, v in keccak.BODIES.items() if v != 896},
+                                  "Keccak-f[1600] and its intrinsic specializations.", keccak.UNSAFE)
+    keccak.check_names(defs)
+    link_entry(committed, 735, defs[735], rust, unsafe=True)
+    link_entry(committed, 743, defs[743], rust, unsafe=True)
     return report
 
 
@@ -2318,7 +2334,16 @@ def main():
         for name, group in commitment.GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
                        render_helpers(committed, group), args.write)
-        tables = {**roots, "commitment": committed, "gold": with_gold, "hash": with_hash,
+        perm = Path(folder) / "keccak.ullbc"
+        extract(args.rust.resolve(), perm, args.target_dir.resolve(),
+                root=commitment.ROOT, includes=keccak.PATHS)
+        keccak_image = projected_crate(perm)
+        perm_calls = check_keccak(keccak_image, committed, args.rust.resolve())
+        check_file(CALLS.with_name("projected-keccak.txt"), perm_calls, args.write)
+        for name, group in keccak.GROUPS.items():
+            check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
+                       render_helpers(keccak_image, group), args.write)
+        tables = {**roots, "keccak": keccak_image, "commitment": committed, "gold": with_gold, "hash": with_hash,
                   "plan": with_plans, "native": with_native,
                   "compare": with_compare, "reader": reader, "prime": with_prime}
         check_file(CALLS.with_name("projected-types.txt"), type_inventory(tables), args.write)
@@ -2330,7 +2355,8 @@ def main():
           f"{len(VECTORS)} SIMD bodies, {len(HASHES)} hash bodies, "
           f"{len(GOLD_BODIES)} Goldilocks bodies, {len(ROOT_BODIES)} plan setup bodies, "
           f"{len(NATIVE_BODIES)} native FFT bodies, {len(prime.BODIES)} prime64 and pulp bodies, "
-          f"{len(COMPARE)} comparison bodies, {len(commitment.BODIES)} commitment and SHAKE bodies and "
+          f"{len(COMPARE)} comparison bodies, {len(commitment.BODIES)} commitment and SHAKE bodies, "
+          f"{len(keccak.BODIES)} Keccak bodies and "
           f"{len(READERS)} decoding bodies.")
 
 

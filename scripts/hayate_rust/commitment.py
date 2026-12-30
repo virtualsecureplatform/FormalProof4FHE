@@ -70,7 +70,7 @@ def inspect_graph(c, helper, resolve):
                 other.add(j)
     require(other == {52, 142, 145, 192, 294, 330, 502, 735}, "review commitment callees", other)
     require(path(c.functions[735]) == "pcs::utils::keccak_avx512::keccak_f1600_8x",
-            "review ideal permutation boundary")
+            "review uniform and tagged permutation target")
 
 
 def layouts(c, verify, words, hashing):
