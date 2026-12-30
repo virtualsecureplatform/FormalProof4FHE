@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A common score bound at each short input](GSWOneCircular.md#a-common-score-bound-at-each-short-input)
+controls all readers, secrets and bounded
+errors with common functions of the low seed.
+
 [Mean squared error for reused subset sums](GSWOneCircular.md#mean-squared-error-for-reused-subset-sums)
 gives an adaptive squared variation bound
 for the subset sums in the short table.

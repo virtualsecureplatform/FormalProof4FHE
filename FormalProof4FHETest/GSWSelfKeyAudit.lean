@@ -3465,6 +3465,8 @@ import FormalProof4FHE.LWE.GSWOneCircularPackedWitnessGrid
 import FormalProof4FHE.LWE.GSWOneCircularPackedWitnessSecurity
 import FormalProof4FHE.LWE.GSWOneCircularRecycleVarianceBound
 import FormalProof4FHE.LWE.GSWOneCircularRecycleVarianceChoice
+import FormalProof4FHE.LWE.GSWOneCircularSeedEnvelopeNative
+import FormalProof4FHE.LWE.GSWOneCircularSeedEnvelopeSeed
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25631,6 +25633,18 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.choose
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.rate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RecycleVariance.moved
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.point
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.blank_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.original_cost
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.fair_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.honest_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.seed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.fair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.joint_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.restrict
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.masks_mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SeedEnvelope.real
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

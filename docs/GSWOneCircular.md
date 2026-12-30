@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A common score bound at each short input](#a-common-score-bound-at-each-short-input)
+makes the ideal and honest concentration
+bounds uniform in the choice of reader.
+
 [Mean squared error for reused subset sums](#mean-squared-error-for-reused-subset-sums)
 bounds the squared variation at a fixed seed
 and the cost of choosing a seed after sampling.
@@ -21898,6 +21902,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A common score bound at each short input
+
+[SeedEnvelope.fair_at and honest_at](../FormalProof4FHE/LWE/GSWOneCircularSeedEnvelopeNative.lean)
+are pointwise guarantees for IntervalTriangle.observer.
+At a fixed table X, the absolute deviation from the
+ideal stored score is at most blank(X), simultaneously
+for all stored readers. This bound depends only on
+the low t = floor(w/3) bits of the whole table.
+
+At a fixed mask A of a genuine table, the absolute
+deviation from TriangleCenter.center is at most
+IntervalTriangle.cost k + original(A). This holds
+simultaneously for every short binary secret, every
+error vector satisfying the narrow bound, and every
+reader, provided narrowPrecision is at most 2^t.
+The function original uses only the low t bits
+of the masks.
+
+[SeedEnvelope.joint_mass and masks_mass](../FormalProof4FHE/LWE/GSWOneCircularSeedEnvelopeSeed.lean)
+give the squared bounds. For M = count k and
+n = d choose 2, the mean square of blank under
+uniform X is at most M² 2^(t(d+1)−n)/4.
+For original under uniform masks replace d+1 by d.
+These two estimates are unconditional. They compare
+with different centers. The two center values can
+still differ for an unrestricted polynomial reader.
 
 ### Mean squared error for reused subset sums
 
