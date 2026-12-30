@@ -7900,6 +7900,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchStart
 import FormalProof4FHE.HasteBoots.HayateSwitchPacketRun
 import FormalProof4FHE.HasteBoots.HayateSwitchFound
 import FormalProof4FHE.HasteBoots.HayateSwitchDecoded
+import FormalProof4FHE.HasteBoots.HayateSwitchAccepted
+import FormalProof4FHE.HasteBoots.HayateSwitchSupport
 import FormalProof4FHE.HasteBoots.HayateOpenedLeaf
 import FormalProof4FHE.HasteBoots.HayateOpening
 import FormalProof4FHE.HasteBoots.HayateOpeningCosts
