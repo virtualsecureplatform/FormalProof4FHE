@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One fixed aggregate of the binary secret](#one-fixed-aggregate-of-the-binary-secret)
+uses only ordinary helpers and one fixed
+weighted sum of the secret bits.
+
 [Routing the ordinary helpers to a fixed circuit](#routing-the-ordinary-helpers-to-a-fixed-circuit)
 uses the matching to reorder helpers and restore
 a circuit output with polynomial overhead.
@@ -22350,6 +22354,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One fixed aggregate of the binary secret
+
+[QueryFixed.family](../FormalProof4FHE/LWE/GSWOneCircularQueryFixedSecurity.lean)
+uses the same binary LWE hypothesis as IntervalFifteen.
+Give the circuit an ordinary helper table with one
+column cleared. There is no random query. As in
+QuerySingle set a = h/(8(k+1)) and let g be the
+centered phase of its single output row. With
+v = QueryCharacter.small k, use the fixed target
+
+    T(s) = Re(b exp(−2πi ∑ᵢ i sᵢ / v)),   |b| ≤ 1.
+
+The sufficient condition is
+
+    p² ≤ Q(k) E[(a T(s))² − (g − a T(s))²].
+
+The expectation is over just the secret and the
+ordinary helpers. Theorem law transports both by
+the same permutation. Theorem matching preserves
+the score on the orbit of the cyclic mask and
+theorem rejected gives zero elsewhere. The loss
+in Q relative to QuerySingle is k+1. The circuit
+and Q can depend on the accuracy exponent c.
+Existence of such circuits for all c remains open.
 
 ### Routing the ordinary helpers to a fixed circuit
 

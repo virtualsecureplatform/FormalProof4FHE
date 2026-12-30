@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One fixed aggregate of the binary secret](GSWOneCircular.md#one-fixed-aggregate-of-the-binary-secret)
+uses one predetermined harmonic target
+without any extra query input.
+
 [Routing the ordinary helpers to a fixed circuit](GSWOneCircular.md#routing-the-ordinary-helpers-to-a-fixed-circuit)
 implements the input and output permutations,
 including a zero output on rejected masks.

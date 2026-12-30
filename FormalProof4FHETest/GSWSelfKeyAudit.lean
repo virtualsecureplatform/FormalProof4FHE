@@ -3638,6 +3638,7 @@ import FormalProof4FHE.LWE.GSWOneCircularQuerySingleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularQueryOrbitBalanced
 import FormalProof4FHE.LWE.GSWOneCircularQueryMatchGates
 import FormalProof4FHE.LWE.GSWOneCircularQueryRouteCircuit
+import FormalProof4FHE.LWE.GSWOneCircularQueryFixedSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27568,6 +27569,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.budget
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.charge
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryRoute.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.inner
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.phase
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.matching
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.rejected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.programs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryFixed.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
