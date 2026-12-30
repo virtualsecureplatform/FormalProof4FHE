@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Predicting a parity between two vertex groups](GSWOneCircular.md#predicting-a-parity-between-two-vertex-groups)
+gives a two-group criterion and the exact
+number of candidates for more groups.
+
 [Predicates of the short vertex hint](GSWOneCircular.md#predicates-of-the-short-vertex-hint)
 compares the candidate list requirement and
 the group condition for vertex predicates.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Predicting a parity between two vertex groups](#predicting-a-parity-between-two-vertex-groups)
+counts the exact list size and states the
+remaining two-group prediction question.
+
 [Predicates of the short vertex hint](#predicates-of-the-short-vertex-hint)
 gives sufficient and proved bounds for
 predicates tested with candidate lists.
@@ -21870,6 +21874,37 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Predicting a parity between two vertex groups
+
+[BridgeParity.two](../FormalProof4FHE/LWE/GSWOneCircularBridgeParitySecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Partition the vertices into two nonempty groups,
+each with a chosen reference. In the VertexPad game
+give the full table and all within-group XORs of
+the vertex hint h. Predict the XOR of the two
+reference bits. For the compiled predictors, eventual
+inverse-polynomial error is equivalent to Full.
+
+More generally take u groups and choose two of them
+for prediction. Theorem full_iff gives the same
+equivalence if u−2 is at most a fixed multiple of
+floor(log₂(k+1)) eventually. Theorem near proves
+negligible bias for every polynomial predictor using
+these XORs under ordinary binary LWE at dimension u.
+
+[BridgeParity.lists, exact_record and minimal](../FormalProof4FHE/LWE/GSWOneCircularBridgeParityList.lean)
+give an exact list of the possible pair strings when
+the target XOR is one. Its length is 2^(u−2). Orient
+the references in the two chosen groups to zero and
+one. Each of the other references contributes a free
+bit. The list and the relative record determine each
+other. Any list determined by the record and testing
+this predicate by exact membership must be at least
+this long. Thus this enumeration alone does not
+extend the logarithmic condition to larger u.
+The two-group prediction guarantee under the original
+assumption is still open.
 
 ### Predicates of the short vertex hint
 

@@ -3451,6 +3451,8 @@ import FormalProof4FHE.LWE.GSWOneCircularAnchorHintCoordinates
 import FormalProof4FHE.LWE.GSWOneCircularAnchorHintSecurity
 import FormalProof4FHE.LWE.GSWOneCircularVertexQueryLaw
 import FormalProof4FHE.LWE.GSWOneCircularVertexQuerySecurity
+import FormalProof4FHE.LWE.GSWOneCircularBridgeParityList
+import FormalProof4FHE.LWE.GSWOneCircularBridgeParitySecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -25498,6 +25500,30 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.compiled
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.full_iff
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.VertexQuery.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.same_cut
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.relative
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.code
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.reference
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.restore
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.images
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.lists
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.exact_record
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.candidates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.minimal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.same
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.opposite
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.balanced
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.depends
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.readers
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.exact
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.groups
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.near
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.full_iff
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BridgeParity.placement
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
