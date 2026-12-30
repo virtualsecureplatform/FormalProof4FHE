@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Statistical security from sampled mask patterns](GSWOneCircular.md#statistical-security-from-sampled-mask-patterns)
+proves a statistical comparison at any noise law
+with the sampled pattern condition on control masks.
+
 [Adaptive threshold comparisons of bounded total dimension](GSWOneCircular.md#adaptive-threshold-comparisons-of-bounded-total-dimension)
 allows arbitrary real weights and unrestricted
 functions of the mask and earlier answers.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Statistical security from sampled mask patterns](#statistical-security-from-sampled-mask-patterns)
+uses actual mask positions and treats all public
+rows and all responses as part of the test input.
+
 [Adaptive threshold comparisons of bounded total dimension](#adaptive-threshold-comparisons-of-bounded-total-dimension)
 applies the Sauer–Shelah lemma and composes
 comparisons on one mask input.
@@ -22290,6 +22294,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Statistical security from sampled mask patterns
+
+[PlaneSample.family](../FormalProof4FHE/LWE/GSWOneCircularPlaneSampleSecurity.lean)
+proves reusable correctness and a statistical bound
+for the real and zero stored games with either fresh
+or IntervalCover.noise. Theorem secure allows any
+independent error law. No computational assumption is
+used. The observer must meet the following condition
+at every control column at level r and every bit
+position l at or above r. No public column is tested.
+
+Fix every mask bit except the n bits at this position
+across the n mask entries of the column. Vary these bits
+as any function of an n-bit input x. The rows of the
+resulting acceptance table are indexed by the entire
+response vector. Each row is a function of x. Allow any
+mixture of tables with entries in [0,1] satisfying
+WalshSample.Few at h with 2^−h negligible. The choice
+of mixture may depend on all frozen mask bits. Theorem
+simple allows WalshShatter.Count directly.
+
+Theorem selected simultaneously bounds all changes
+whose difference in phase has form 2^r a at each
+column satisfying the condition from r onward. A zero
+change costs nothing. Theorem statistical bounds the
+mean absolute conditional difference by twice the
+number of columns times the word width times 2^−h.
 
 ### Adaptive threshold comparisons of bounded total dimension
 
