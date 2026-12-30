@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Secret-independent error in modulus switching](#secret-independent-error-in-modulus-switching)
+proves an exact change of variables for a rounded
+LWE table under each fixed binary secret.
+
 [Polynomial noise growth on ordinary fresh inputs](#polynomial-noise-growth-on-ordinary-fresh-inputs)
 permits any fixed polynomial factor of noise
 expansion in the common-radius NAND experiment.
@@ -22250,6 +22254,31 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Secret-independent error in modulus switching
+
+[DigitRound.uniform](../FormalProof4FHE/LWE/GSWOneCircularDigitRoundRemainder.lean)
+works for q = u v. Before integer division by u,
+add a uniform low digit B to each mask entry and
+the column sum of these digits to its response.
+The translated mask decomposes into a uniform high
+word and an independent uniform low word C.
+
+Each secret bit selects C when one and B when zero.
+Swapping the two digits in the chosen positions is
+a permutation. Thus all selected digits are jointly
+uniform at every fixed binary secret. The high mask
+is independent of the selected digits. The identity
+allows fixed incoming errors and fixed response offsets.
+
+With an independent ticket a uniform on [0,2u] and
+the centering adjustment from jitter, the new error
+for zero incoming error is
+
+    ⌊(a + ∑ᵢ xᵢ) / u⌋ − ⌊d/2⌋ − 1
+
+for independent uniform xᵢ in [0,u). Theorem magnitude
+bounds its centered absolute value by ⌊d/2⌋ + 2.
 
 ### Polynomial noise growth on ordinary fresh inputs
 

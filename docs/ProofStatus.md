@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Secret-independent error in modulus switching](GSWOneCircular.md#secret-independent-error-in-modulus-switching)
+randomizes the rounding offsets so the fresh
+low digits are independent of the secret.
+
 [Polynomial noise growth on ordinary fresh inputs](GSWOneCircular.md#polynomial-noise-growth-on-ordinary-fresh-inputs)
 allows any fixed power of the auxiliary dimension
 as a multiplicative error increase per NAND.
