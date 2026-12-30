@@ -8134,6 +8134,8 @@ import FormalProof4FHE.HasteBoots.HayateSwitchCodeOrbit
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitView
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitWindow
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitIndex
+import FormalProof4FHE.HasteBoots.HayateSwitchDifRoots
+import FormalProof4FHE.HasteBoots.HayateSwitchDifNative
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitCollect
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitTransform
 import FormalProof4FHE.HasteBoots.HayateSwitchOrbitApply
