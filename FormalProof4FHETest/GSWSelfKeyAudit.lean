@@ -3620,6 +3620,7 @@ import FormalProof4FHE.LWE.GSWOneCircularGateGrowthSecurity
 import FormalProof4FHE.LWE.GSWOneCircularDigitRoundRemainder
 import FormalProof4FHE.LWE.GSWOneCircularRoundLawComparison
 import FormalProof4FHE.LWE.GSWOneCircularRoundGateTransfer
+import FormalProof4FHE.LWE.GSWOneCircularRoundSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27308,6 +27309,11 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.lift_word
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.prepare
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundGate.build
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.choose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.transfer
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.fresh
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RoundSecurity.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

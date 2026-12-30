@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full security with short gate input errors](#full-security-with-short-gate-input-errors)
+reduces the unrestricted comparison to ordinary
+NAND with independent errors bounded by ⌊d/2⌋ + 2.
+
 [Calling an ordinary gate at the smaller modulus](#calling-an-ordinary-gate-at-the-smaller-modulus)
 transfers average fresh NAND correctness through
 randomized rounding with fixed public coins.
@@ -22262,6 +22266,32 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full security with short gate input errors
+
+[RoundSecurity.family](../FormalProof4FHE/LWE/GSWOneCircularRoundSecurityFamily.lean)
+uses binary-secret LWE and the following sufficient
+condition. Write d = FreeSet.aux k, n = d choose 2
+and p = 2^w. For each 0 ≤ j ≤ ⌊w/9⌋ the gate works
+modulo v = 2^(w−j), with a uniform binary secret,
+n uniform independent masks and independent errors
+DigitRound.error d (2^j) v. Each error has centered
+magnitude at most ⌊d/2⌋ + 2. The two input positions
+encode independent uniform bits at weight v/2, and
+all other positions encode zero. The gate must return
+one ordinary row under the same secret for NAND at
+weight v/2, to error d^c for a fixed c, except with
+average probability at most 1/d⁶. The circuits have
+a common polynomial size bound in k.
+
+For an incoming radius m, choose j with d⁸ m ≤ 2^j
+and 2^j d^c ≤ d^(c+9) m. Theorem transfer bounds the
+extra failure from rounding by 1/d⁶. Theorem fresh
+uses GateGrowth with g = d^(c+9), so every required
+j fits the interval. The original fresh stored key,
+including the public rows, and reusable correctness
+are unchanged. A gate with this correctness is still
+needed to conclude security from binary LWE alone.
 
 ### Calling an ordinary gate at the smaller modulus
 
