@@ -3622,6 +3622,7 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundLawComparison
 import FormalProof4FHE.LWE.GSWOneCircularRoundGateTransfer
 import FormalProof4FHE.LWE.GSWOneCircularRoundSecurityFamily
 import FormalProof4FHE.LWE.GSWOneCircularRandomPhaseGate
+import FormalProof4FHE.LWE.GSWOneCircularRandomCircuitSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27333,6 +27334,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.fixed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.average
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomPhase.gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.selected
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.arguments
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.monotone
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.apply_to
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.combine
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.supported
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.tolerance
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.RandomCircuit.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

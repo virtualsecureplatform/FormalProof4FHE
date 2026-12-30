@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Full security from the encrypted high bit of a uniform row](GSWOneCircular.md#full-security-from-the-encrypted-high-bit-of-a-uniform-row)
+requires average error probability at most 1/d⁷
+for the public high-bit evaluation circuit.
+
 [One high digit of a uniform row](GSWOneCircular.md#one-high-digit-of-a-uniform-row)
 uses a single encrypted high-bit test, with a
 factor 24 on failure and a factor 3 on error.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full security from the encrypted high bit of a uniform row](#full-security-from-the-encrypted-high-bit-of-a-uniform-row)
+counts the three calls and derives the full stored
+comparison from an encrypted high bit of one uniform row.
+
 [One high digit of a uniform row](#one-high-digit-of-a-uniform-row)
 builds an encrypted NAND from three invocations
 of a high-digit operation on a uniform row.
@@ -22270,6 +22274,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full security from the encrypted high bit of a uniform row
+
+[RandomCircuit.family](../FormalProof4FHE/LWE/GSWOneCircularRandomCircuitSecurity.lean)
+uses binary-secret LWE. Write d = FreeSet.aux k,
+n = d choose 2 and w = width (FreeSet.index k).
+For each 0 ≤ j ≤ ⌊w/9⌋ work modulo v = 2^(w−j).
+The sufficient condition asks for a polynomial-size
+public circuit given one uniform mask and independent
+uniform response, a blank column, and n−2 ordinary
+zero encryptions. These use the same uniform binary
+secret s and independent DigitRound.error d (2^j) v
+samples. The output is one row whose phase under s
+is within d^c of v/4 times the high bit of the
+uniform row's phase, with average failure at most
+1/d⁷. The exponent c and the size polynomial must
+work for all the indicated levels.
+
+The circuit for NAND wires three such calls to two
+live positions and adds a common fixed offset. The
+size bound includes the sum of the live columns and
+the output arithmetic. The factors 24 on failure and
+3 on tolerance fit the hypotheses of RoundSecurity
+with exponent c+1. This gives reusable correctness
+and unrestricted stored real versus stored zero
+security for the original fresh key, including its
+public rows, conditional on constructing that circuit.
 
 ### One high digit of a uniform row
 
