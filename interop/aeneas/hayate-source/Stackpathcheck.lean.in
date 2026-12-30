@@ -1,0 +1,150 @@
+
+namespace RustMachine
+
+open Aeneas Aeneas.Std Result
+open Aeneas.Std (Array)
+open InputIndexedOracle (World Input)
+open NativeTranscript (utf8)
+open HayateRustChannel (Reader reads)
+open HayateRustCalls HayateRustRun HayateRustSource HayateRustEntry HayateRustAccepted
+open HayateRustOpening (rounds)
+open HayateRustFold (point)
+open HayateTypedInput (typed marker basis)
+open RustCommands (Op Live Move Execution ticks Within)
+open RustKernels
+open stream (CT data state ideal Block)
+open scoped Classical
+
+set_option maxHeartbeats 2400000
+set_option maxRecDepth 25000
+noncomputable section
+
+variable {S α : Type}
+
+open HayateRustTokens (Token Event Trace)
+
+
+open Aeneas.Std.alloc.vec (Vec)
+open NativeRootMessage (Digest)
+open WhirMultiProof (Cache)
+open HayateLeaves (Sextic)
+open HayateRustRounds (stepId)
+open NativeTranscript (challengeBytes requestInput)
+open NativeIndexRequest (ordered)
+open WhirNoPowQueries (noPowQueryInput noPowPositions)
+variable {p : S → Op S} {w : World} {id : Block} {codec : Codec α}
+  {cfg : wiring.Config} {bundle : Bundle α} {globals : String → V α} {c : C α}
+  {first last x y : State S}
+
+open HayateRustOrdinary (Coin Post Fetch Sample Ranked Front End Shape polySlot nonceSlot)
+open HayateRustLayout (Profile params Matches Measured)
+open HayateRustQueries (fromStep fromFinal)
+open HayateRustChain (Child Chain Many)
+open HayateRustRounds (roundList base)
+open HayateRustOpening (whir whirProof)
+open HayateFlow (Cursor drawn)
+open HayateTypedInput (prepare)
+open HayatePayload (ordinal prefixed)
+
+variable {model : M α} {z : State S} {v : V α} {i : Nat} {b : Bool}
+    {r : Local (Item α)} {prof : Profile} {a : C α} {name : String}
+    {addr out : Input} {n : Nat}
+namespace Native
+namespace StackRun
+namespace PathCheck
+open HayateRustUllbcHeap (Heap Datum Address)
+open HayateRustUllbcPathData (Tree Valid)
+open HayateRustUllbcPathPlan (Event TreePlan Pairs Layers Separate parents pair single)
+open HayateRustUllbcPathOrder (Small)
+open HayateRustUllbcPathKeys (small_zip)
+open HayateRustUllbcPathWalk (Walk Recorded Facts Copied)
+open HayateRustUllbcMerkleEntry (Layout method)
+open HayateRustUllbcMerkleQueries (Validated)
+open Tables (PathInput ProofFields merkleLayout merkle_valid merkle_args size_bound)
+open branches (Rows MerkleMultiProof keys entries entry)
+open Aeneas.Std (ControlFlow)
+open Aeneas.Std.ControlFlow
+variable {A G : Type} {system : System G} {host heap post : Heap}
+    {vals : List Datum} {q : Tree} {l : Layout}
+    {commit dg left right : Digest} {height limit layer level pos u₀ i₀ j₀ k₀ : Usize}
+    {ids : Slice Usize} {leaves : Slice Digest} {proof : MerkleMultiProof Digest}
+    {cur acc : Rows} {lev : U8} {ev : Event} {es more past : List Event}
+    {reader : Probe.Reader ParentInput Digest} {cache : Probe.Table ParentInput Digest}
+    {idx k j x y : Nat}
+variable {state u : G} {fuel depth gas : Nat} {p₀ p₁ p₂ p₃ : Address}
+    {vs : List (V α)} {raw : HayateRustUllbc.BasicBlock}
+variable {view : View} {fault : Option Error} {err : Error} {tail : List Event}
+    {proc : Probe.Query ParentInput Digest A} {result : A}
+variable {query : Probe.Query ParentInput Digest Bool}
+open HayateRustUllbcPathData (Row)
+variable {xs ys rest : List Row} {aux unused : List Digest} {e₀ : Row}
+    {parent nextRow idx₀ : Usize} {next : Rows} {g : Digest} {cost : Nat}
+theorem check (width : height.val < UScalarTy.Usize.numBits)
+    (checks : Validated (merkleLayout p₀ height p₁ ids p₂ leaves.val.length p₃))
+    (plan : Layers height.val commit 0 ((keys ids).zip leaves.val) proof.aux_hashes.val es) :
+    Computes (checkTree commit height ids leaves proof) es true := by
+  have shallow : height.val ≤ 32 := checks.shallow
+  have live : keys ids ≠ [] := checks.nonempty
+  have sized : (keys ids).length = leaves.val.length := checks.matched
+  have same : ids.val.length = leaves.val.length := by simpa only [keys,List.length_map] using sized
+  have lengths : ids.len = leaves.len := UScalar.eq_of_val_eq same
+  obtain ⟨limit,shift,bound⟩ := shifted width
+  have range : ∀ x ∈ keys ids, x < limit.val := by rw [bound]; exact checks.range
+  have valid := validate (i₀ := 0#usize) checks.sorted range (by simp)
+  obtain ⟨cur,start,rows⟩ := initial_rows same
+  obtain ⟨out,final,run⟩ := all_layers (proof := proof) (pos := 0#usize) (layer := 0#usize)
+    plan shallow (small_zip checks leaves.val) (by simp) rows (by simp) (by simp)
+  obtain ⟨one,read⟩ := read_root final
+  intro r f answers
+  have pass : ¬ height > 32#usize := not_lt.mpr shallow
+  have result := run answers
+  unfold layers at result
+  simp only [checkTree,branches.check_multi,core.slice.Slice.is_empty,bind_tc_ok]
+  split
+  · next bad => exact (pass bad).elim
+  split
+  · next bad => exact (live (by simpa [keys] using bad)).elim
+  split
+  · next bad => exact (bne_iff_ne.mp bad lengths).elim
+  simp only [shift,bind_tc_ok,valid,bne_self_eq_false,Bool.false_eq_true,↓reduceIte]
+  dsimp only [empty,branches.Row] at start
+  rw [start]
+  simp only [bind_tc_ok,result]
+  change Vec.index_usize out 0#usize = ok (0#usize,commit) at read
+  cases f <;> simp [outcome,one,read,branchHash,_root_.group.digestEq]
+/-- The release extraction uses a 64-bit usize. Only the shift
+    in the generated query validation needs a platform bound. -/
+def ReleaseWidth := UScalarTy.Usize.numBits = 64
+
+theorem replay (width : ReleaseWidth) (plan : TreePlan view.tree es) :
+    Computes view.query es true := by
+  have shallow : view.height.val ≤ 32 := plan.1.shallow
+  have bound : view.height.val < UScalarTy.Usize.numBits := by
+    rw [show UScalarTy.Usize.numBits = 64 from width]
+    omega
+  intro r f given
+  exact check (p₀ := view.commitment) (p₁ := view.indices) (p₂ := view.digests)
+    (p₃ := view.siblings) (leaves := view.leaves) (ids := view.ids)
+    (proof := ⟨view.proof.aux_hashes⟩) (commit := view.root) bound plan.1 plan.2 given
+
+theorem ask (width : ReleaseWidth) (plan : TreePlan view.tree (past ++ ev :: tail)) :
+    Probe.next view.query readParent (past.map (output (α := α))) = some (key ev) :=
+  next_key (replay width plan) (distinct plan)
+
+theorem result_true (width : ReleaseWidth) (given : view.matchesCall a)
+    (plan : TreePlan view.tree es) (last : V α) :
+    treeCode a (es.map output ++ [last]) = some (.flag true) := by
+  rw [treeCode,program given,List.dropLast_concat]
+  have done₀ := finish (α := α) (replay width plan) (distinct plan)
+  simp only [Option.bind_eq_bind,Option.bind_some,done₀]
+  rfl
+end PathCheck
+end StackRun
+end Native
+
+#print axioms Native.StackRun.PathCheck.check
+#print axioms Native.StackRun.PathCheck.replay
+#print axioms Native.StackRun.PathCheck.ask
+#print axioms Native.StackRun.PathCheck.result_true
+end
+end RustMachine
