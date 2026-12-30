@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Sharing subset sums across output columns](#sharing-subset-sums-across-output-columns)
+builds one shared circuit for the whole
+matrix and response.
+
 [A sharper count for true exterior bits](#a-sharper-count-for-true-exterior-bits)
 gives an exponential tail estimate for the
 number of available fixed inputs.
@@ -22538,6 +22542,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Sharing subset sums across output columns
+
+[SubsetBank.circuit and amortize](../FormalProof4FHE/LWE/GSWOneCircularSubsetBankCircuit.lean)
+split the input into p groups of l columns. In each of d+1 rows
+a group takes at most `2^l` additions for all subset sums, with
+five gates per bit in each addition. Each new output selects one
+sum per group and adds a fixed offset. For at least p*l output
+columns, `charge` bounds the gate count per column including all
+the shared tables. `direct` covers a shift alone for shorter tables.
 
 ### A sharper count for true exterior bits
 

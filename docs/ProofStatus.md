@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Sharing subset sums across output columns](GSWOneCircular.md#sharing-subset-sums-across-output-columns)
+bounds the common cost of preparing many
+random sums of the ordinary LWE samples.
+
 [A sharper count for true exterior bits](GSWOneCircular.md#a-sharper-count-for-true-exterior-bits)
 checks an exponential moment of the
 uniform binary secret.
