@@ -1551,7 +1551,7 @@ def check_lean(folder):
         "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored",
         "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
         "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
-        "CodePrimeDivide", "BuildDivider", "BuildProduct")]
+        "CodePrimeDivide", "BuildDivider", "BuildPrime")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -1935,7 +1935,24 @@ def check_lean(folder):
         "Build.window_eq", "Build.join_prior", "Build.divideWide_eq",
         "Build.wrapPlus_eq", "Build.top_eq", "Build.wrapTimes_eq",
         "Build.rem_eq", "Build.readDivisor_eq", "Build.build_eq",
-        "Build.rem_product", "Build.times_eq")]
+        "Build.rem_product", "Build.times_eq", "Build.run_eq",
+        "Build.Returns.use", "Build.Returns.start", "Build.Returns.after",
+        "Build.Returns.done", "Build.Power.test", "Build.Power.finish",
+        "Build.Power.odd", "Build.Power.accumulate", "Build.Power.skip",
+        "Build.Power.square", "Build.Power.repeat_eq", "Build.exp_eq",
+        "Build.word_eq", "Build.times_nat", "Build.exp_nat",
+        "Build.sub_one", "Build.Round.guard", "Build.Round.step",
+        "Build.Round.next", "Build.Round.no", "Build.Round.yes",
+        "Build.Round.chain", "Build.Round.entry", "Build.Round.unit",
+        "Build.Round.negative", "Build.Round.iterate", "Build.Round.one",
+        "Build.Round.neg", "Build.Round.result", "Build.Round.check_eq",
+        "Build.correct", "Build.initialized", "Build.pass",
+        "Build.Gate.trials", "Build.Gate.half", "Build.Gate.last",
+        "Build.Gate.factor", "Build.Gate.follow", "Build.Gate.base2",
+        "Build.Gate.base3", "Build.Gate.base5", "Build.Gate.base7",
+        "Build.Gate.base11", "Build.Gate.base13", "Build.Gate.base17",
+        "Build.Gate.base19", "Build.Gate.base23", "Build.Gate.base29",
+        "Build.Gate.base31", "Build.Gate.base37", "Build.Gate.check_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",
