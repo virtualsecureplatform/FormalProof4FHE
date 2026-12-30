@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A finite security theorem with short LWE words](#a-finite-security-theorem-with-short-lwe-words)
+combines correctness with the two explicit
+security bounds and their LWE gate costs.
+
 [Checking the joint error with integers](#checking-the-joint-error-with-integers)
 converts the statistical error to integer checks
 at the smaller modulus.
@@ -22462,6 +22466,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A finite security theorem with short LWE words
+
+[LiftWork.family](../FormalProof4FHE/LWE/GSWOneCircularLiftWorkSecurity.lean)
+combines `FiniteWork.Check` and `LiftBudget.Short` with four extra
+bits of statistical margin. For GSW budget b and LWE word width w,
+the required gate count is `bill w (2*b+3)` for the operational game
+and `bill w b` for the stored game. The resulting bounds are
+`ε + 2^(-z)` on bias and `2ε + 2^(-z)` on the stored gap. Reusable
+correctness does not depend on the LWE bound.
 
 ### Checking the joint error with integers
 

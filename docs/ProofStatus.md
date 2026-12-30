@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A finite security theorem with short LWE words](GSWOneCircular.md#a-finite-security-theorem-with-short-lwe-words)
+packages the short LWE reductions with the
+correctness certificate.
+
 [Checking the joint error with integers](GSWOneCircular.md#checking-the-joint-error-with-integers)
 reduces the new statistical costs to explicit
 inequalities on the parameters.
