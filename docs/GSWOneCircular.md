@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A concrete example at two to the power 128 gates](#a-concrete-example-at-two-to-the-power-128-gates)
+checks an explicit instance with a GSW gate budget of 2¹²⁸,
+a larger LWE work hypothesis and a storage lower bound.
+
 [Checking a finite GSW parameter set](#checking-a-finite-gsw-parameter-set)
 combines a numeric gate budget, operational correctness,
 and explicit statistical losses for the original fresh noise.
@@ -22394,6 +22398,26 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A concrete example at two to the power 128 gates
+
+[Gate128.family](../FormalProof4FHE/LWE/GSWOneCircularGate128Security.lean)
+supplies a finite example for the original public and control rows.
+At k = 741 the secret dimension is 449831145654464. The ordinary
+binary LWE hypothesis has dimension 8192 and 111405557086059534326659930305782383
+samples, with the same modulus 2^550564 and the same `fresh 741`
+sampler as the GSW key. The radius is 2^549822 with 550564 retries.
+
+For a bound ε on LWE advantage up to 2^227 gates, the single-challenge
+IND-CPA bias up to 2^128 gates is at most ε + 2^(-643). The real versus
+zero comparison costs 2ε + 2^(-643). Theorem `success` allows any
+target success cutoff, and `correct` is unconditional.
+
+This example is too large for deployment. Theorem `storage` proves the
+current sufficient gate condition requires over 2^167 bits in the fixed
+representation even for d = 1. For d = 8192, `least` and `storage_8192`
+give k ≥ 741 and over 2^184 bits. These bounds concern this proof method.
+The LWE premise requires independent justification.
 
 ### Checking a finite GSW parameter set
 

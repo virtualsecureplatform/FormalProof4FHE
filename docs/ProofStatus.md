@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A concrete example at two to the power 128 gates](GSWOneCircular.md#a-concrete-example-at-two-to-the-power-128-gates)
+specializes the two finite bounds to k = 741 and d = 8192.
+The key occupies over 2¹⁸⁴ bits in the native representation.
+
 [Checking a finite GSW parameter set](GSWOneCircular.md#checking-a-finite-gsw-parameter-set)
 packages correctness and both finite security bounds
 using a check on natural numbers and one LWE premise.

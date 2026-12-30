@@ -3651,6 +3651,7 @@ import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeCircuit
 import FormalProof4FHE.LWE.GSWOneCircularPublicChallengeSecurity
 import FormalProof4FHE.LWE.GSWOneCircularTwoStageSecurity
 import FormalProof4FHE.LWE.GSWOneCircularConcreteBudgetSecurity
+import FormalProof4FHE.LWE.GSWOneCircularGate128Security
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27721,6 +27722,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.indCPA
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ConcreteBudget.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.check
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.layout
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.sampler
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.correct
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.success
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.key_lower
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.storage
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.least
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.Gate128.storage_8192
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
