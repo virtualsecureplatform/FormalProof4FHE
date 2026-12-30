@@ -3631,6 +3631,7 @@ import FormalProof4FHE.LWE.GSWOneCircularRoundingTailSecurity
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalComparison
 import FormalProof4FHE.LWE.GSWOneCircularUniformMomentBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformMomentSecurity
+import FormalProof4FHE.LWE.GSWOneCircularQueryCharacterBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27446,6 +27447,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.sufficient
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.programs
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformMoment.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.real_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.norm_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.unit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.exponential
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.lift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.angle
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.centered
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.smooth
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.norm_digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.norm_factor
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.short
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.lower_digit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.retains
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.joins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.split
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.bounds
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.mass
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.large
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.size
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.QueryCharacter.weights
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[First harmonic bounds at a doubly logarithmic modulus](GSWOneCircular.md#first-harmonic-bounds-at-a-doubly-logarithmic-modulus)
+gives a polynomial lower bound on the first
+harmonic at modulus of order log log k.
+
 [Mean square approximation on a short uniform query](GSWOneCircular.md#mean-square-approximation-on-a-short-uniform-query)
 accepts a constant mean square error relative
 to the square of the requested weight.

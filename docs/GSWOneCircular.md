@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[First harmonic bounds at a doubly logarithmic modulus](#first-harmonic-bounds-at-a-doubly-logarithmic-modulus)
+bounds how much of the first harmonic remains
+after averaging the discarded digits.
+
 [Mean square approximation on a short uniform query](#mean-square-approximation-on-a-short-uniform-query)
 uses a constant relative mean square error for a
 single encrypted signed high bit at modulus of order √d.
@@ -22322,6 +22326,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### First harmonic bounds at a doubly logarithmic modulus
+
+[QueryCharacter.large](../FormalProof4FHE/LWE/GSWOneCircularQueryCharacterBound.lean)
+uses r = FreeSet.rounds k, d = FreeSet.aux k and
+p = 2^w. Take v to be a power of two with
+64r ≤ v ≤ 128r and put u = p/v. For the additive
+character ψ(x) = exp(2πix/p) and uniform digits
+t in [0,u), define
+
+    G = E[ψ(t)] · E[ψ(−t)]^d.
+
+Theorem large gives |G|² ≥ 1/(k+1) once r ≥ 16.
+The proof bounds one cosine using the angle of a
+discarded digit. It groups the factors into at most
+⌊log₂(k+1)⌋ blocks, each retaining at least half.
+Theorem weights verifies the centering, size and
+smoothness conditions of LevelUniform for the real
+part of bψ whenever |b| ≤ 1. These estimates concern
+the test weights. A circuit meeting a suitable
+correlation bound is still needed.
 
 ### Mean square approximation on a short uniform query
 
