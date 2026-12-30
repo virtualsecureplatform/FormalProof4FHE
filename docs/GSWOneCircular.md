@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Full stored security from one ordinary fresh NAND](#full-stored-security-from-one-ordinary-fresh-nand)
+derives the full security goal from average correctness
+of a single gate on fresh ciphertexts under binary LWE.
+
 [Repeated NAND evaluation for one product row](#repeated-nand-evaluation-for-one-product-row)
 builds the chosen product row with a common success
 event and polynomial cost for repeated halving.
@@ -22214,6 +22218,46 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Full stored security from one ordinary fresh NAND
+
+[OrdinaryNand.family](../FormalProof4FHE/LWE/GSWOneCircularOrdinaryNandSecurity.lean)
+assumes OuterLWE.Secure FreeSet.index FreeSet.aux.
+For the second hypothesis fix a polynomial and, at
+each sufficiently large k, one public circuit of
+this size. Take a fresh ordinary LWE table as in
+FreshNand.sample. Here d = FreeSet.aux k, n = d
+choose 2, p = 2^w and R = WideCenter.radius k.
+
+* Draw a uniform d-bit secret s, two independent
+  uniform bits and n independent uniform masks.
+* At two specified distinct columns encrypt the
+  two bits at weight p/2 with independent uniform
+  interval errors of radius 2R. Encrypt zero with
+  errors of radius R in the other columns.
+* The circuit sees just the table and returns one
+  mask and response. Under the same s its phase
+  must be within R of p/2 times NAND except with
+  probability at most 1/d⁶.
+
+Theorem randomized also permits an average over
+private coins. Neither the inputs nor their
+generation require a ciphertext of a key function.
+
+Theorem total bounds 36 n times the number of
+calls by d⁶ eventually. The price of rerolling
+ordinary helpers is negligible. The resulting
+product row meets OnePairPhase.Enough, which
+implies Operational.Reusable and ActiveSet.Full
+for the original stored IntervalCover.noise game.
+The conclusion covers arbitrary polynomial-size
+observers and the same-key public rows.
+
+This is a sufficient correctness condition. The
+existence of the public NAND with ordinary
+helpers only is open. Existing evaluations that
+need extra key-dependent rows do not by themselves
+meet the stated input condition.
 
 ### Repeated NAND evaluation for one product row
 

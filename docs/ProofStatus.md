@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Full stored security from one ordinary fresh NAND](GSWOneCircular.md#full-stored-security-from-one-ordinary-fresh-nand)
+reduces the whole unrestricted comparison to an
+average two-bit NAND under the same ordinary key.
+
 [Repeated NAND evaluation for one product row](GSWOneCircular.md#repeated-nand-evaluation-for-one-product-row)
 implements one product phase assuming a fresh
 NAND of sufficient average accuracy.

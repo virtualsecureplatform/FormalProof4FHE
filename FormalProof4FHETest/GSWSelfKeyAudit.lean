@@ -3608,6 +3608,7 @@ import FormalProof4FHE.LWE.GSWOneCircularFreshNandReuse
 import FormalProof4FHE.LWE.GSWOneCircularNandWiresSimulation
 import FormalProof4FHE.LWE.GSWOneCircularNandDecryptEvaluation
 import FormalProof4FHE.LWE.GSWOneCircularNandHalveProduct
+import FormalProof4FHE.LWE.GSWOneCircularOrdinaryNandSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -27175,6 +27176,12 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.size
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.estimate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NandHalve.result
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryNand.total
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryNand.enough
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryNand.small
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryNand.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryNand.fix_coins
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.OrdinaryNand.randomized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate
