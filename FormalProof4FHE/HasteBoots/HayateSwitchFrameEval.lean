@@ -142,7 +142,7 @@ def operand (globals bank : Bank X) : Operand → Cell X
 
 def expression (globals bank : Bank X) : Value → Cell X
   | .use op _ => operand globals bank op
-  | .ref .shared x _ => view globals bank x
+  | .ref .shared x _ | .rawShared x _ => view globals bank x
   | .ref _ x _ => address globals bank x
   | .binary op x y => .binary op (operand globals bank x) (operand globals bank y)
   | .cast (.scalar .u32 .usize) x => operand globals bank x
@@ -158,6 +158,8 @@ def expression (globals bank : Bank X) : Value → Cell X
   -- Lifetime-only casts of the two monomorphized draw closures.
   | .cast (.transmute 4618 20003) x | .cast (.transmute 13181 20102) x =>
     operand globals bank x
+  -- NonNull to raw pointer for the compiler-generated boxed singleton.
+  | .cast (.transmute 4882 4762) x => operand globals bank x
   | .cast (.unsize _ _ _) x => operand globals bank x
   | .repeatValue x _ n => .vector n (fun _ => operand globals bank x)
   | .discriminant x =>
