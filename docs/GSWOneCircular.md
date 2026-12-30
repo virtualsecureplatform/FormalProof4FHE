@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Bounding Walsh coefficients by products of smaller tests](#bounding-walsh-coefficients-by-products-of-smaller-tests)
+proves a second moment bound for local
+restrictions of arbitrary full-view tests.
+
 [Walsh signs for response translations](#walsh-signs-for-response-translations)
 identifies the effect of switching any set
 of bit positions on an antiperiodic test.
@@ -22558,6 +22562,17 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Bounding Walsh coefficients by products of smaller tests
+
+[WaveEnergy.Covers.estimate](../FormalProof4FHE/LWE/GSWOneCircularWaveEnergyBound.lean)
+bounds the average absolute mask coefficient of an observer if
+each chosen subcube agrees with one of r fixed tests. Each test
+must be bounded by one, and products of any two of its translates
+must have deviation at most ε. The bound is
+`r √(ε + 2⁻ᵈ)` for d selected mask bits. Walsh orthogonality
+accounts for the diagonal. The choice among the r tests may
+depend on the input, provided it holds across that subcube.
 
 ### Walsh signs for response translations
 

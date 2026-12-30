@@ -3695,6 +3695,7 @@ import FormalProof4FHE.LWE.GSWOneCircularKeyLinearSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLinearSwapReduction
 import FormalProof4FHE.LWE.GSWOneCircularLinearPublicSecurity
 import FormalProof4FHE.LWE.GSWOneCircularMaskWaveSymmetry
+import FormalProof4FHE.LWE.GSWOneCircularWaveEnergyBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28101,6 +28102,17 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskWave.Anti.changed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskWave.Anti.mean
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.MaskWave.Anti.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.square_mean
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.mean_product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.Bounded.cross_bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.corr_square
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.diagonal
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.energy
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.energy_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.expect_sum
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.Covers.mass_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.Covers.estimate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.WaveEnergy.insensitive
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
