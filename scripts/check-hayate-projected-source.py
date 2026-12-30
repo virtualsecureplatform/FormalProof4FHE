@@ -1632,7 +1632,15 @@ def check_lean(folder):
         "Plans.retained_path", "Plans.saved", "Plans.retained_hit",
         "Plans.temporary", "Plans.fetch_observed", "Plans.fetch_eq",
         "Plans.success_iff", "Plans.successful", "Domains.loaded",
-        "Domains.rootAt_eq")]
+        "Domains.rootAt_eq", "Plans.Tables.getOrInit_eq", "Plans.Tables.copy_eq",
+        "Plans.Tables.compare_eq", "Plans.Tables.test_eq", "Plans.Tables.recheck",
+        "Plans.Tables.proposal_eq", "Plans.Tables.commit_eq", "Plans.Tables.committed",
+        "Plans.Tables.stale", "Plans.Tables.read_eq", "Plans.Tables.opened",
+        "Plans.Tables.checked", "Plans.Tables.prepare_eq", "Plans.Tables.enter",
+        "Plans.Tables.lookup_first", "Plans.Tables.lookup_second", "Plans.Tables.get_response",
+        "Plans.Tables.returned", "Plans.Tables.hit", "Plans.Tables.second_return",
+        "Plans.Tables.retry", "Plans.Tables.stopped", "Plans.Tables.miss",
+        "Plans.Tables.get_eq", "Plans.Tables.get_iff", "Dif.tableView_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateGoldSix.Simd." + fn for fn in (
         "addition_eq", "subtraction_eq", "canon_value", "product_bound", "product_exact",
         "step_exact", "reduceTwo_value", "times_value", "reduceThree_value",

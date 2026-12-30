@@ -96,12 +96,17 @@ theorem sourceFields_eq : sourceFields = fields :=
 def loadTable (d : ℕ) : Option V :=
   (fetch {} d).map fun t => ok (table d t.root.val)
 
+def tableView (x : F) :=
+  Code.evaluate (Code.plain fun _ _ => none) Code.planRoot 1 [.pair (base x) .empty]
+
+theorem tableView_eq (x : F) : tableView x = some (base x) := rfl
+
 def toLookup (load : ℕ → Option V) : Ops
   | 560,[.word d] => load d
   | 561,[.data 0 f] => some (.present (f 0))
   | 562,[.data 1 f] => some (ok (f 0))
   | 500,[v] => some v
-  | 564,[.custom (.table _ x)] => some (base x)
+  | 564,[.custom (.table _ x)] => tableView x
   | _,_ => none
 
 def query (load : ℕ → Option V) (cap args : V) : Option V := do

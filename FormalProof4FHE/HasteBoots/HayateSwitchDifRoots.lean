@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.HayateSwitchTablesRead
 public import FormalProof4FHE.HasteBoots.WhirPlanRange
 public import FormalProof4FHE.HasteBoots.WhirVirtualNTT
 public import FormalProof4FHE.HasteBoots.NativeGoldTwiddleIndex
@@ -112,9 +113,9 @@ theorem stage_root (i : Fin 6) : generator (stage i).N.log2 = liveRoots i := by
 attribute [local irreducible] newTable
 
 def fetch (s : Cache) (d : ℕ) : Option PlanTable :=
-  match getTable d s with
-  | .success t _ => some t
-  | _ => none
+  (Plans.Tables.get true s d).map Prod.fst
+
+attribute [local irreducible] Plans.Tables.get
 
 theorem total (lo : 4 ≤ d) (hi : d ≤ 19) (s : Cache) :
     ∃ t u, getTable d s = .success t u := by
@@ -131,7 +132,8 @@ theorem fetched (lo : 4 ≤ d) (hi : d ≤ 19) (s : Cache) (h : ConcreteNTTGoldC
     ∃ t, fetch s d = some t ∧ newTable d = .created t ∧ t.root.val = root d := by
   obtain ⟨t,u,run⟩ := total lo hi s
   have built := (ConcreteNTTGoldCache.getTable_post _ _ _ h _ run).2
-  exact ⟨t,by rw [fetch,run],built,table_root lo hi built⟩
+  have hs := (Plans.Tables.get_iff true s d (by omega) t u).mpr run
+  exact ⟨t,by rw [fetch,hs]; rfl,built,table_root lo hi built⟩
 
 theorem independent (lo : 4 ≤ d) (hi : d ≤ 19)
     (m : ConcreteNTTGoldCacheRCU.Machine) (h : ConcreteNTTGoldCacheRCU.Reachable m) :
