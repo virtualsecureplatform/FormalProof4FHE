@@ -32,6 +32,14 @@ HELPERS = {
         "newClaims": 36,
         "batch": 38,
     },
+    "Tape": {
+        "bind": 30,
+        "pack": 67,
+        "fields": 21,
+        "absorb": 56,
+        "start": 16,
+        "words": 68,
+    },
 }
 LAYOUTS = {
     0: ("reduction::Setup", "stages tag"),
@@ -84,6 +92,17 @@ def check_signature(c, decl, accessor):
     require(path(c.types[89]) == "core::ops::range::RangeFrom" and
             [f["name"] for f in c.types[89]["kind"]["Struct"]] == ["start"],
             "check the range used to index the coefficient tail")
+    for i in (9, 18, 25, 30, 35, 36, 47, 119):
+        d = c.types[i]
+        require(path(d) == "core::option::Option" and
+                [(v["name"], len(v["fields"]), v["discriminant"]["Scalar"]["Signed"])
+                 for v in d["kind"]["Enum"]] ==
+                [("None", 0, ["Isize", "0"]), ("Some", 1, ["Isize", "1"])],
+                "review Option layout", i)
+    tape = c.types[20]
+    require(path(tape) == PREFIX + "reduction::Tape" and
+            [c.ty_name(f["ty"]) for f in tape["kind"]["Struct"]] ==
+            ["pcs::utils::hash::Digest512"], "review the tape digest")
     sig = decl["signature"]
     require(not sig["is_unsafe"] and c.resolve(sig["output"]) == {"Literal": "Bool"},
             "unexpected verifier result")
@@ -253,7 +272,10 @@ def check_lean(folder):
         "Linked.nextTerm_eq", "Linked.initialResidual_eq", "Linked.runChunk_eq",
         "Linked.assemble_eq", "Linked.flatWeighted", "Linked.batchDraw_eq",
         "Linked.engine_eq", "Linked.runs_iff", "Linked.request_iff",
-        "Linked.bytes_iff", "Linked.exact_cursor")]
+        "Linked.bytes_iff", "Linked.exact_cursor", "Code.mutate_eval",
+        "Transcript.bind_eq", "Transcript.pack_eq", "Transcript.fields_eq",
+        "Transcript.absorb_eq", "Transcript.start_eq", "Transcript.words_eq",
+        "Transcript.query_eq", "Linked.openTape_eq")]
     funcs.extend("FormalProof4FHE.HasteBoots.HayateSwitch.Wire.Replay.Rust.Release." + fn
                  for fn in ("returns_iff", "parsed", "decides", "binding", "extraction",
                             "replay_iff", "replay_exists"))

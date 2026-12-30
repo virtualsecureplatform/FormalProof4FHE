@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedWeights
+public import FormalProof4FHE.HasteBoots.HayateSwitchTapeWords
 
 @[expose] public section
 /-! Release execution of Claims::batch, including the state after the
@@ -100,9 +101,8 @@ theorem batch_eq (j : Fin 6) (ids : (P a j).Draws) (draw : DrawCoeffs a j ids)
     rfl
 
 def coeffDraw (c : Config a) (j : Fin 6) (ids : (P a j).Draws) : DrawCoeffs a j ids :=
-  fun n s =>
-    let u := s.feed c.api.hash [Wire.request 5 n]
-    (c.feed.get ((channel liveRoots a j).coeff ids).read u.state).map fun β => (β,u.ask)
+  fun n s => Transcript.query c.api.hash c.feed s 5 n
+    ((channel liveRoots a j).coeff ids).read
 
 def batchDraw (c : Config a) (s : Cursor) (b : Slot a) : Write a :=
   match b.field 2 with
@@ -115,7 +115,7 @@ theorem batchDraw_eq (c : Config a) (s : Cursor) (b : Slot a) :
   unfold batchDraw Model.batchDraw
   split
   · rename_i _ j ids eq
-    rw [eq,batch_eq,coeffDraw,request_mod,Option.map_map]
+    rw [eq,batch_eq,coeffDraw,Transcript.query_eq,request_mod,Option.map_map]
     rfl
   · split
     · rename_i _ bad _ j ids eq

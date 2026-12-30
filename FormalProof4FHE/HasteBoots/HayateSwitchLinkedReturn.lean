@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedLinear
+public import FormalProof4FHE.HasteBoots.HayateSwitchLinkedTape
 public import FormalProof4FHE.HasteBoots.HayateSwitchFrameEquivalence
 
 @[expose] public section
@@ -31,12 +31,12 @@ variable {api : Backend} {f : Feed} {rest : SetupTail}
 
 def engine (c : Config a) : Engine a where
   global := Code.sexticGlobal
-  read := linearRead c.api c.top
-  modify := linearWrite c
+  read := tapeRead c.api c.top
+  modify := tapeWrite c
 
 theorem engine_eq (c : Config a) : engine c = Model.engine c := by
   unfold engine
-  rw [linearRead_eq,linearWrite_eq]
+  rw [tapeRead_eq,tapeWrite_eq]
   rfl
 
 def runs (a : Setup) (api : Backend) (f : Feed) (rest : SetupTail) (arg : Rust.Public)
