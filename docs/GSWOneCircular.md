@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One gate cap in both security games](#one-gate-cap-in-both-security-games)
+transfers one ordinary bound with no increase
+in the gate cap.
+
 [Same gate cap after averaging all secret bits](#same-gate-cap-after-averaging-all-secret-bits)
 proves the block reduction with fewer columns
 and covers the exceptional exterior secrets.
@@ -22526,6 +22530,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One gate cap in both security games
+
+[EqualWork.family](../FormalProof4FHE/LWE/GSWOneCircularEqualWorkSecurity.lean)
+starts from ordinary binary LWE with t samples, a b-gate bound and
+advantage ε. Its integer checks suffice for b-gate GSW adversaries.
+The original two-stage game costs ε plus the statistical margin.
+The comparison of stored keys to encryptions of zero costs 2ε plus
+the same margin. Both statements use fresh controls with the same
+public rows as in the correctness theorem.
 
 ### Same gate cap after averaging all secret bits
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One gate cap in both security games](GSWOneCircular.md#one-gate-cap-in-both-security-games)
+combines the two reductions with pointwise
+reusable correctness.
+
 [Same gate cap after averaging all secret bits](GSWOneCircular.md#same-gate-cap-after-averaging-all-secret-bits)
 carries the same gate cap through all secret and
 simulator averages.
