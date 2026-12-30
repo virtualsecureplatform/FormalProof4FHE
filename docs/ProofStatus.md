@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Measuring comparison errors relative to validity](GSWOneCircular.md#measuring-comparison-errors-relative-to-validity)
+removes the inverse success probability from
+the compiler term in the stored gap bound.
+
 [Restoring shared aggregate coefficients](GSWOneCircular.md#restoring-shared-aggregate-coefficients)
 pays once per aggregate coefficient, including
 when all columns depend on every aggregate.

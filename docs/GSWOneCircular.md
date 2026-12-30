@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Measuring comparison errors relative to validity](#measuring-comparison-errors-relative-to-validity)
+charges compiler precision only on the
+valid part of a short-table distribution.
+
 [Restoring shared aggregate coefficients](#restoring-shared-aggregate-coefficients)
 permits a polynomial list of translations
 alongside the marked products.
@@ -21926,6 +21930,41 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Measuring comparison errors relative to validity
+
+[RelativeSeed.relative](../FormalProof4FHE/LWE/GSWOneCircularRelativeSeedDeviation.lean)
+uses the success probability of a valid short
+table under P. For z nonnegative with z times
+this probability at least one, write c for the
+compiler cost and G for the shuffled reader.
+Let d₁ and d₂ be the absolute differences on P
+and Q for G and a conjunction of two independent
+runs on the same input. The real versus ideal
+stored gap satisfies
+
+    gap² ≤ 2 c + 4 z (E_P[valid · maskError²]
+                      + d₂ + 2 d₁ + E_Q[idealError²]).
+
+In particular the compiler term has no factor z.
+The real side charges mask failure only on valid
+inputs. The ideal side uses the squared error.
+
+[RelativeSeed.ordinary_map](../FormalProof4FHE/LWE/GSWOneCircularRelativeSeedSecurity.lean)
+takes a polynomial transformation and an integer z.
+For each low residue permutation list of size m,
+require z m ≤ 2^(SeedMenu.bits k). Both weighted
+seed errors are at most (count k · 2^(−w))².
+With success probability at least 1/z it suffices
+that the ordinary table advantage times z be
+negligible for every polynomial reader, in addition
+to OuterLWE.Secure FreeSet.index FreeSet.aux.
+Theorem polynomial proves this rate under that
+same assumption for polynomially bounded z.
+For larger z the relative rate is an extra
+quantitative condition on ordinary binary LWE.
+No such rate or successful map is assumed by the
+unconditional finite bound.
 
 ### Restoring shared aggregate coefficients
 
