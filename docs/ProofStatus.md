@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Logarithmic prefixes under the original outer assumption](GSWOneCircular.md#logarithmic-prefixes-under-the-original-outer-assumption)
+removes logarithmically many ordinary secret
+coordinates with the exact factor 2^r.
+
 [A short additional label on the undisclosed suffix](GSWOneCircular.md#a-short-additional-label-on-the-undisclosed-suffix)
 allows selection of a polynomial list entry
 after the entire auxiliary secret is fixed.

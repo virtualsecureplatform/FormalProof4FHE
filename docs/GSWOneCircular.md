@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Logarithmic prefixes under the original outer assumption](#logarithmic-prefixes-under-the-original-outer-assumption)
+handles logarithmically many whole rows and an
+extra label under the dimension-d assumption.
+
 [A short additional label on the undisclosed suffix](#a-short-additional-label-on-the-undisclosed-suffix)
 allows a polynomial-range function of the full
 hint together with the disclosed prefix.
@@ -21970,6 +21974,34 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Logarithmic prefixes under the original outer assumption
+
+[ShorterLWE.exact_loss](../FormalProof4FHE/LWE/GSWOneCircularShorterLWESecurity.lean)
+projects ordinary binary LWE by discarding r mask
+rows and keeping all responses and samples. The
+projected real advantage is exactly 2^(−r) times
+the advantage in dimension n−r. No gates are added.
+
+[ShorterLWE.active and zero](../FormalProof4FHE/LWE/GSWOneCircularShorterLWEProjection.lean)
+condition on all the omitted secret positions.
+When all are zero, the smaller real law is exact.
+Otherwise one independent uniform mask row with
+coefficient one gives a uniform response vector.
+
+For any modulus index J and dimension D, theorem
+reduce transfers OuterLWE.Secure J D to dimension U
+when U ≤ D and 2^(D−U) is polynomially bounded.
+Theorem iff_aux applies this and BlockLWE.larger
+to show equivalence after deleting any fixed
+multiple of floor(log₂(k+1)) coordinates from d.
+
+Thus theorem labeled uses the original assumption
+at dimension d to cover the entire low word,
+r ≤ a floor(log₂(k+1)) additional rows of w d bits
+each, and a label of the whole hint with polynomial
+range. This does not justify a dimension change
+of d−w as in PrefixPrivacy.almost.
 
 ### A short additional label on the undisclosed suffix
 
