@@ -3541,6 +3541,8 @@ import FormalProof4FHE.LWE.GSWOneCircularSmudgedRowDensity
 import FormalProof4FHE.LWE.GSWOneCircularSmudgedRowError
 import FormalProof4FHE.LWE.GSWOneCircularRefreshTraceCalls
 import FormalProof4FHE.LWE.GSWOneCircularRefreshTraceSampler
+import FormalProof4FHE.LWE.GSWOneCircularAverageRefreshRisk
+import FormalProof4FHE.LWE.GSWOneCircularAverageRefreshSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26327,6 +26329,23 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.exposed
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.randomized
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.RefreshTrace.bound
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.draw_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.law
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.roll
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.exchange
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.distribute
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.integrate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.resample
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.per_call
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.add
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.into
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.budget
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.circuit
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.gates
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.AverageRefresh.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

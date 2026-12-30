@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Average refresh of one fresh uniform bit](GSWOneCircular.md#average-refresh-of-one-fresh-uniform-bit)
+requires refresh correctness on one fresh bit,
+averaged over its mask, noise, secret and helpers.
+
 [Dependence between successive refresh calls](GSWOneCircular.md#dependence-between-successive-refresh-calls)
 bounds failure on the actual sequence of calls
 using one unused public column per round.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Average refresh of one fresh uniform bit](#average-refresh-of-one-fresh-uniform-bit)
+reduces the full stored game to average bit
+refresh with ordinary zero samples.
+
 [Dependence between successive refresh calls](#dependence-between-successive-refresh-calls)
 tracks the visited inputs and verifies that each
 reserved random mask is still unused.
@@ -22026,6 +22030,43 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Average refresh of one fresh uniform bit
+
+[AverageRefresh.family](../FormalProof4FHE/LWE/GSWOneCircularAverageRefreshSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Write n = d choose 2 and t = ⌊w/3⌋. Reserve t
+columns, in addition to one live column. A public
+polynomial circuit ignores the reserved columns.
+It gets ordinary zero samples in the remaining
+helper columns. The live column encrypts an
+independent uniform bit at weight p/2, with a
+uniform mask and independent integer noise uniform
+in [−7p/32,7p/32]. The output is a row under the
+same key. The target phase is the same bit at p/2
+within WideCenter.radius k.
+
+Let ε be the probability of an incorrect output
+over the secret, helpers, bit, mask and noise.
+For any fixed natural z, a sufficient condition
+for Full and reusable correctness is
+
+    16 n t ε ≤ ExactFamily.limit z k + 1.
+
+[AverageRefresh.law and average](../FormalProof4FHE/LWE/GSWOneCircularAverageRefreshRisk.lean)
+translate one ordinary mask and the corresponding
+response while preserving the entire error vector.
+The law is invariant at each fixed secret. Applying
+the analogous translation to one public offset
+bounds the mean recoding error by 8t ε without
+assuming independent failures. A choice of the
+offsets attains this bound. Theorem gates checks
+the polynomial cost for every such choice.
+
+This criterion uses the original fresh GSW
+sampler and introduces no self-encrypted inputs
+to the refresh test. Constructing a circuit
+that meets the criterion remains open.
 
 ### Dependence between successive refresh calls
 
