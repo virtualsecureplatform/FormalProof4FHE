@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[One shifted mask word per key and challenge column](#one-shifted-mask-word-per-key-and-challenge-column)
+checks the sparse corrections for both GSW inputs
+and charges the shared circuit once.
+
 [Sharing a fixed addition across a whole word](#sharing-a-fixed-addition-across-a-whole-word)
 bounds the cost of a fixed offset by two gates
 per bit for the entire word.
@@ -22474,6 +22478,14 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### One shifted mask word per key and challenge column
+
+[SparseShift.compile](../FormalProof4FHE/LWE/GSWOneCircularSparseShiftCircuit.lean)
+proves that the key translation and the gadget offset each shift at
+most one mask position in any column. The rest of the mask bits use
+wiring or constants. Preparing the whole simulated view, with both
+candidate messages, costs at most `4*w*(m+2*c)` gates in total.
 
 ### Sharing a fixed addition across a whole word
 

@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[One shifted mask word per key and challenge column](GSWOneCircular.md#one-shifted-mask-word-per-key-and-challenge-column)
+uses the row structure of the correction to charge
+a single circuit for the entire table.
+
 [Sharing a fixed addition across a whole word](GSWOneCircular.md#sharing-a-fixed-addition-across-a-whole-word)
 counts additions once for every shifted word.
 

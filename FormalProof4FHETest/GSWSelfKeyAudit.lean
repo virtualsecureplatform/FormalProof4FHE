@@ -3673,6 +3673,7 @@ import FormalProof4FHE.LWE.GSWOneCircularLiftBudgetBound
 import FormalProof4FHE.LWE.GSWOneCircularLiftWorkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularLift128Security
 import FormalProof4FHE.LWE.GSWOneCircularShiftWordsCircuit
+import FormalProof4FHE.LWE.GSWOneCircularSparseShiftCircuit
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27920,6 +27921,15 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftWords.translated
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftWords.free
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.ShiftWords.table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.zero
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.single_row
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.key
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.cipher
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.key_wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.cipher_wire
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.prepare
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.SparseShift.compile
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square
