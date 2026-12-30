@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[A short cycle for each response digit](GSWOneCircular.md#a-short-cycle-for-each-response-digit)
+bounds a whole response change by testing
+cycles of length at least twice the block size.
+
 [A constant majority coefficient for one shift](GSWOneCircular.md#a-constant-majority-coefficient-for-one-shift)
 proves a stronger majority estimate for the
 character comparison.

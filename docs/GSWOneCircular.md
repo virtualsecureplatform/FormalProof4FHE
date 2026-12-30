@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[A short cycle for each response digit](#a-short-cycle-for-each-response-digit)
+compares response shifts with a factor linear
+in the number of digits at fixed cycle length.
+
 [A constant majority coefficient for one shift](#a-constant-majority-coefficient-for-one-shift)
 proves a constant decay per block with quadratic
 block length for degree d binary polynomials.
@@ -22170,6 +22174,39 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### A short cycle for each response digit
+
+[DigitWindow.shift](../FormalProof4FHE/LWE/GSWOneCircularDigitWindowComparison.lean)
+takes a uniform mask a and a response T(a)+z modulo
+2^w. Compare the same mask with the response shifted
+by any multiple of 2^l. Choose b ≤ l with 2m+1 ≤ 2^b.
+The absolute gap of the real test F satisfies
+
+    gap ≤ 2 w 2^(b+1) (35/36)^t
+
+under the following hypotheses. At each digit
+j from l through w−1 use t blocks of length 2m+1.
+For each v modulo 2^(b+1) and each Boolean input
+X on these blocks, permute masks so the change
+in T is −v 2^(j−b) times the Hamming weight of X.
+At each starting mask, v and fixed response, the
+permuted test must be the sign of a binary polynomial
+in X of degree d with (48d)² ≤ m+1.
+
+Average over shifts by multiples of 2^(j+1).
+Compare this average with its translate by 2^j.
+Use the cycle of step 2^(j−b) and length 2^(b+1).
+Only odd frequencies affect this difference.
+Each has sufficient order for MajorityPeak.uniform.
+The change of variables in theorem permute cancels
+the change of the response exactly, including wraps.
+
+Theorem twice identifies the midpoint with the
+average over shifts by multiples of 2^j. Summing
+over j gives the displayed estimate. The short
+cycle is internal to the comparison and does
+not require changing the ciphertext modulus.
 
 ### A constant majority coefficient for one shift
 
