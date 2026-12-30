@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Shifting subset sums of interval errors](GSWOneCircular.md#shifting-subset-sums-of-interval-errors)
+bounds the effect of moving a collision target for two
+different subsets of interval tickets.
+
 [A reusable example with a smaller ordinary LWE work bound](GSWOneCircular.md#a-reusable-example-with-a-smaller-ordinary-lwe-work-bound)
 specializes the finite work theorem to k = 645 and
 states the winning probability in the operational experiment.

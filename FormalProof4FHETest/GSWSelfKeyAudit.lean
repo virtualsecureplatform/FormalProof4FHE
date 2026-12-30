@@ -3658,6 +3658,8 @@ import FormalProof4FHE.LWE.GSWOneCircularThinBatchSecurity
 import FormalProof4FHE.LWE.GSWOneCircularSharedReadsSecurity
 import FormalProof4FHE.LWE.GSWOneCircularFiniteWorkSecurity
 import FormalProof4FHE.LWE.GSWOneCircularReusable128Security
+import FormalProof4FHE.LWE.GSWOneCircularTicketShiftBound
+import FormalProof4FHE.LWE.GSWOneCircularTicketShiftCollision
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -27789,6 +27791,26 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.stored
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.success
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.Reusable128.normalized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.hit_range
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.hit_symm
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.hit_at
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.hit_le
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.inject
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.contains
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.hit_value
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.step
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.shift_nat
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.shift
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.product
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.shift_table
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.inject_change
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.at_one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.at_two
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.left
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.shifted
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.TicketShift.collision
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

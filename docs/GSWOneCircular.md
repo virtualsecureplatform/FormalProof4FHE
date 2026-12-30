@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Shifting subset sums of interval errors](#shifting-subset-sums-of-interval-errors)
+bounds the change in collision probabilities after
+small selector-dependent translations of the errors.
+
 [A reusable example with a smaller ordinary LWE work bound](#a-reusable-example-with-a-smaller-ordinary-lwe-work-bound)
 checks the least index under the block condition at
 d = 8192 for a budget of 2^128 adversary gates.
@@ -22418,6 +22422,21 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Shifting subset sums of interval errors
+
+[TicketShift.shift](../FormalProof4FHE/LWE/GSWOneCircularTicketShiftBound.lean)
+bounds the change in a bounded test of a uniform interval ticket.
+Theorem `product` permits independent repetitions while keeping the
+same side information in every call.
+
+[TicketShift.collision](../FormalProof4FHE/LWE/GSWOneCircularTicketShiftCollision.lean)
+compares two distinct subsets of independent errors uniform on
+[−r,r], assuming 2r+1 ≤ q. Translating their sums by integers a and b
+changes the collision probability by at most |b−a|/(2r+1)² when
+|b−a| ≤ r. For a single differing coordinate the probability stays
+constant. With two or more, averaging over a second coordinate gives
+the extra factor 1/(2r+1).
 
 ### A reusable example with a smaller ordinary LWE work bound
 
