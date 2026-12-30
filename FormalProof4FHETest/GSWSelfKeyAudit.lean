@@ -3715,6 +3715,7 @@ import FormalProof4FHE.LWE.GSWOneCircularWideFormulaSecurity
 import FormalProof4FHE.LWE.GSWOneCircularStateScanSecurity
 import FormalProof4FHE.LWE.GSWOneCircularWaveSectionComparison
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveFormulaSecurity
+import FormalProof4FHE.LWE.GSWOneCircularExteriorGateSignalsBound
 import FormalProof4FHE.LWE.GSWOneCircularUniformSignalRow
 import FormalProof4FHE.LWE.GSWOneCircularWalshSampleBound
 import FormalProof4FHE.LWE.GSWOneCircularWalshShatterGrowth
@@ -28324,6 +28325,14 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveFormula.finite
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveFormula.secure
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.AdaptiveFormula.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.bit_eq
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.all_wires
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.side_outputs
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.compose
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.Occurs.reads
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.Occurs.pair
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.primitive
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.ExteriorGate.leaf
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.joins
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.split
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.UniformSignal.square

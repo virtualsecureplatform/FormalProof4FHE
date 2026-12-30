@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Arbitrary shared gates on exterior masks and responses](GSWOneCircular.md#arbitrary-shared-gates-on-exterior-masks-and-responses)
+tracks the remaining mask positions
+through a read-once expansion of the final stage.
+
 [A tradeoff between unrestricted rows and state size](GSWOneCircular.md#a-tradeoff-between-unrestricted-rows-and-state-size)
 derives an explicit row count for a
 chosen bit budget at the terminal computation.

@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Arbitrary shared gates on exterior masks and responses](#arbitrary-shared-gates-on-exterior-masks-and-responses)
+lifts a shared circuit on exterior inputs
+to the stored view with all responses retained.
+
 [A tradeoff between unrestricted rows and state size](#a-tradeoff-between-unrestricted-rows-and-state-size)
 allows arbitrary processing of exterior
 rows and a growing state on the remaining rows.
@@ -22638,6 +22642,16 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Arbitrary shared gates on exterior masks and responses
+
+[ExteriorGate.leaf](../FormalProof4FHE/LWE/GSWOneCircularExteriorGateSignalsBound.lean)
+translates a read-once formula on original inputs and outputs of
+an arbitrary exterior circuit to a mask formula on the remaining
+rows. For fixed exterior masks, the first circuit supplies
+arbitrary functions of the responses. The first circuit can
+share gates freely. `compose` accounts for the two circuit
+sizes in the original gate model.
 
 ### A tradeoff between unrestricted rows and state size
 
