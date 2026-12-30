@@ -504,7 +504,10 @@ def main():
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcForwardAdapters",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedServices",
                     "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedCalls",
-                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedSteps"])
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedSteps",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedVisible",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedDrops",
+                    "FormalProof4FHE.HasteBoots.HayateRustUllbcFixedFrame"])
     subprocess.run([ROOT / "scripts/in-container", "lake", "build", *targets], cwd=ROOT, check=True)
 
 
