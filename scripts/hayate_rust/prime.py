@@ -1,4 +1,4 @@
-"""Goldilocks forward transform in the locked concrete-ntt and pulp dependencies."""
+"""Goldilocks plan construction and forward transform in the locked concrete-ntt and pulp dependencies."""
 
 from copy import deepcopy
 import json
@@ -8,6 +8,16 @@ from .project import path, reachable, require
 
 
 GROUPS = {
+    "PrimeNew": {"primeNew": 881},
+    "PrimeInit": {"primeInit": 913, "rootTest": 928, "reverseIndex": 930, "bitReverse": 935, "rootRead": 885},
+    "PrimeRoot": {"findRoot": 934},
+    "PrimeDiv": {"divNew": 902, "divRem": 733, "getDivisor": 968},
+    "PrimeGate": {"isPrime": 903},
+    "PrimeExponent": {"expMod": 914, "mulMod": 936, "roundTest": 932},
+    "PrimeSearch": {"splitOrder": 973, "nonSquare": 974, "squareRoot": 975},
+    "PrimeWideMul": {"wrapWideMul": 804, "fullProduct": 805, "wideTimes": 833, "mulCarry": 863},
+    "PrimeWidePlus": {"wrapWidePlus": 834, "fullPlus": 864, "adc": 886},
+    "PrimeDivide": {"wideDivide": 931, "joinDigits": 966, "maximum": 967},
     "PrimeOps": {
         "avxPlus": 808, "avxMinus": 809, "avxXor": 865, "avxAnd": 876, "avxAndNot": 879,
         "avxSplat": 848, "avxRight": 877, "avxLeft": 878
@@ -165,17 +175,29 @@ def lower(c, f, notes=None):
                 assignment[1] = {"Use": [operand, "No"]}
                 if notes is not None:
                     notes.append(f"# {where} bit view {pair[0]} -> {pair[1]}")
-            if f.key == "fwdPlan" and "BinaryOp" in rhs:
+            if f.key in ("fwdPlan", "primeNew", "wrapWideMul", "mulCarry") and "BinaryOp" in rhs:
                 op, _, count = rhs["BinaryOp"]
-                if op == {"Shl": "Wrap"}:
+                if op in ({"Shl": "Wrap"}, {"Shr": "Wrap"}):
+                    if "Const" not in count:
+                        continue
                     shift = count["Const"]
                     tag, n = shift["kind"]["Literal"]["Scalar"]["Signed"]
-                    require(tag == "I32" and n in ("62", "63") and
+                    expected = {"fwdPlan": ("62", "63"), "primeNew": ("63",),
+                                "wrapWideMul": ("64",), "mulCarry": ("64",)}
+                    require(tag == "I32" and n in expected[f.key] and
                             c.resolve(shift["ty"]) == {"Literal": {"Int": "I32"}},
-                            "review modulus cutover", where)
+                            "review transform shift", where)
                     shift["kind"]["Literal"]["Scalar"] = {"Unsigned": ["U32", n]}
                     if notes is not None:
                         notes.append(f"# {where} nonnegative shift {n}i32")
+    if f.key == "divNew":
+        diagnostic = out.blocks[1]["terminator"]["kind"]["Assert"]["assert"]["check_kind"]
+        constant = diagnostic["DivisionByZero"]["Const"]
+        require(constant == out.blocks[4]["statements"][0]["kind"]["Assign"][1]["BinaryOp"][1]["Copy"]
+                and constant["kind"]["Global"]["id"] == 193, "division diagnostic")
+        diagnostic["DivisionByZero"] = {"Copy": constant}
+        if notes is not None:
+            notes.append("# divNew b1 diagnostic global 193 as copy")
     if f.key in VECTORIZE:
         require(pads == casts == 1, "expected one Pad and pointer cast", f.key)
     return out
@@ -288,3 +310,53 @@ def check_vectorize(c, helpers, resolve):
         require(helpers[vectorize].inputs[1] == helpers[target].inputs[0] and
                 helpers[vectorize].output == helpers[target].output == "()",
                 "vectorized receiver", body)
+
+
+def primitive(c, idx, target, ty, name, value_type):
+    """Fix the receiver as well as the type of the associated constant."""
+    d = c.mod["global_decls"][idx]
+    owner = d["item_meta"]["name"][-2]["Impl"]["Ty"]["skip_binder"]
+    fn, args = d["value"]["kind"]["Call"]
+    sig = c.functions[target]["signature"]
+    require(not args and fn["kind"] == {"Fun": {"Regular": target}} and
+            path(d) == path(c.functions[target]) == "core::num::impl::" + name and
+            rust_type(c, owner) == ty and not sig["inputs"] and
+            rust_type(c, d["ty"]) == rust_type(c, sig["output"]) == value_type,
+            "review primitive constant", idx)
+
+
+def plan_fields(c, i, label, fields):
+    decl = c.types[i]
+    require(path(decl) == label and
+            [(f["name"], rust_type(c, f["ty"])) for f in decl["kind"]["Struct"]] == fields,
+            "prime record fields", i)
+
+
+def check_constructor(c, defs, resolve):
+    """Fix the exact constructor, mutable captures, reverse iterator and layouts."""
+    box = "aligned_vec::ABox<[u64],aligned_vec::ConstAlign<128>>"
+    divider = "concrete_ntt::fastdiv::Div64"
+    big = "concrete_ntt::u256_impl::u256"
+    capture = "concrete_ntt::prime64::impl::try_new::closure"
+    plan_fields(c, 224, "concrete_ntt::prime64::Plan", [
+        ("root", "u64"), ("root_powers", box), ("root_powers_shoup", box), ("twid", box),
+        ("twid_shoup", box), ("inv_twid", box), ("inv_twid_shoup", box),
+        ("p", "u64"), ("p_div", divider), ("p_barrett", "u64"), ("big_q", "u64"),
+        ("n_inv_mod_p", "u64"), ("n_inv_mod_p_shoup", "u64"),
+        ("reverse_lsbs", "alloc::vec::Vec<usize,alloc::alloc::Global>")])
+    plan_fields(c, 233, divider, [("double_reciprocal", big), ("single_reciprocal", "u128"),
+                                  ("divisor", "u64")])
+    plan_fields(c, 239, big, [(f"x{i}", "u64") for i in range(4)])
+    plan_fields(c, 352, capture, [(None, "&mut core::option::Option<u64>"),
+                                  (None, "&" + divider), (None, "&usize")])
+    plan_fields(c, 356, capture + "#1", [(None, "&u32")])
+    call = c.functions[BODIES["primeNew"]]["body"]["Unstructured"]["body"][12]
+    kind = call["terminator"]["kind"]["Call"]["call"]["func"]["Regular"]["kind"]
+    require("Trait" in kind and resolve(c, kind) == BODIES["rootTest"] and
+            defs[BODIES["rootTest"]].inputs[0] == "&mut " + capture,
+            "review root callback")
+    initializer(c, 194, BODIES["maximum"], "concrete_ntt::u256_impl::impl::MAX", big)
+    primitive(c, 31, 305, "usize", "BITS", "u32")
+    primitive(c, 193, 965, "u128", "MAX", "u128")
+    primitive(c, 210, 996, "u64", "BITS", "u32")
+    primitive(c, 211, 997, "u64", "MAX", "u64")

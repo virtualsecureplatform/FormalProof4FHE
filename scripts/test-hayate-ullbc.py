@@ -22,6 +22,47 @@ def projection(p):
 
 
 class PrimeViews(unittest.TestCase):
+    def test_associated_constant_owner(self):
+        owner = {"skip_binder": {"Literal": {"UInt": "U64"}}}
+        name = [{"Ident": ["core", 0]}, {"Ident": ["num", 0]},
+                {"Impl": {"Ty": owner}}, {"Ident": ["BITS", 0]}]
+        ty = {"Literal": {"UInt": "U32"}}
+        d = {"item_meta": {"name": name}, "ty": ty,
+             "value": {"kind": {"Call": [{"kind": {"Fun": {"Regular": 0}}}, []]}}}
+        fn = {"item_meta": {"name": name}, "signature": {"inputs": [], "output": ty}}
+        c = SimpleNamespace(resolve=lambda t: t, mod={"global_decls": [d]}, functions=[fn])
+        prime.primitive(c, 0, 0, "u64", "BITS", "u32")
+        owner["skip_binder"] = ty
+        with self.assertRaisesRegex(ValueError, "primitive constant"):
+            prime.primitive(c, 0, 0, "u64", "BITS", "u32")
+
+    def test_plan_record_order(self):
+        fields = [{"name": n, "ty": {"Literal": {"UInt": "U64"}}} for n in ["x0", "x1"]]
+        decl = {"item_meta": {"name": [{"Ident": ["digits", 0]}]}, "kind": {"Struct": fields}}
+        c = SimpleNamespace(resolve=lambda t: t, types=[decl])
+        expected = [("x0", "u64"), ("x1", "u64")]
+        prime.plan_fields(c, 0, "digits", expected)
+        fields.reverse()
+        with self.assertRaisesRegex(ValueError, "record fields"):
+            prime.plan_fields(c, 0, "digits", expected)
+
+    def test_wide_shift_view(self):
+        count = {"kind": {"Literal": {"Scalar": {"Signed": ["I32", "64"]}}},
+                 "ty": {"Literal": {"Int": "I32"}}}
+        expr = {"BinaryOp": [{"Shr": "Wrap"}, {"Move": slot(1)}, {"Const": count}]}
+        step = {"kind": {"Assign": [slot(2), expr]}}
+        block = {"statements": [step], "terminator": {"kind": "Return"}}
+        f = SimpleNamespace(key="mulCarry", full_name="concrete_ntt::mul", blocks=[block])
+        c = SimpleNamespace(resolve=lambda t: t)
+        result = prime.lower(c, f)
+        self.assertEqual(result.blocks[0]["statements"][0]["kind"]["Assign"][1]["BinaryOp"]
+                         [2]["Const"]["kind"]["Literal"]["Scalar"], {"Unsigned": ["U32", "64"]})
+        self.assertIn("Signed", count["kind"]["Literal"]["Scalar"])
+        for amount in ("-1", "63", "128"):
+            count["kind"]["Literal"]["Scalar"]["Signed"][1] = amount
+            with self.assertRaisesRegex(ValueError, "transform shift"):
+                prime.lower(c, f)
+
     def test_fast_call_layout(self):
         ty = {"Adt": {"id": {"Adt": 0}}}
         variant = {"field_offsets": [0, 0], "uninhabited": False, "tagger": []}

@@ -650,7 +650,8 @@ def resolve_call(c, kind):
     dest = {(43, 318, 0): 445, (5, 103, 0): 251, (5, 3, 0): 28,
             (46, 121, 0): 172, (46, 118, 0): 169,
             (5, 363, 0): 519, (43, 377, 0): 536, (43, 380, 0): 542,
-            (43, 383, 0): 545, (43, 361, 0): 517}.get((trait, impl, method))
+            (43, 383, 0): 545, (43, 361, 0): 517,
+            (5, 530, 0): 928}.get((trait, impl, method))
     require(dest is not None, "review monomorphized dispatch", trait, impl, method)
     src = c.functions[dest]["src"]["TraitImpl"]
     require(src["impl_ref"]["id"] == impl and src["trait_ref"]["id"] == trait and
@@ -1183,8 +1184,8 @@ def check_root(c, setup, words, rust):
     return inventory
 
 
-def check_prime(c, native, rust):
-    """Check the concrete-ntt transform used after coefficient canonicalization."""
+def check_prime(c, native, setup, rust):
+    """Check both the concrete-ntt plan constructor and the forward transform."""
     check_build(c, VERIFY, includes=PRIME_PATHS)
     notes = []
     for name, i in prime.BODIES.items():
@@ -1193,6 +1194,10 @@ def check_prime(c, native, rust):
                                      "Scalar and AVX2 Goldilocks transforms.", prime.UNSAFE)
     prime.check_constants(c, defs)
     prime.check_vectorize(c, defs, resolve_call)
+    prime.check_constructor(c, defs, resolve_call)
+    check_closures(c, defs, [(918, 1, prime.BODIES["reverseIndex"])], set())
+    link_entry(setup, 258, defs[prime.BODIES["rootRead"]], rust)
+    link_entry(setup, 254, defs[prime.BODIES["primeNew"]], rust)
     link_entry(native, 546, defs[prime.BODIES["fwdPlan"]], rust)
     return inventory + "\n".join(notes) + "\n"
 
@@ -1543,7 +1548,10 @@ def check_lean(folder):
     modules = [base + name for name in (
         "CreateSecurity", "WideSpecial", "DotScalar", "PackedAccumulate", "PackedFinish",
         "MixedDot", "CheckedDot", "BaseSelect", "BaseList", "CoeffOps", "CoeffCast",
-        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored")]
+        "ShakeReturn", "WordsOps", "ReaderDecode", "PrimeForward", "PrimeStored",
+        "CodePrimeNew", "CodePrimeInit", "CodePrimeRoot", "CodePrimeDiv", "CodePrimeGate",
+        "CodePrimeExponent", "CodePrimeSearch", "CodePrimeWideMul", "CodePrimeWidePlus",
+        "CodePrimeDivide")]
     subprocess.run(["lake", "build", *modules], cwd=ROOT, check=True)
     funcs = [NAMESPACE + "." + fn for fn in (
         "checked_iff", "preflight_iff", "Model.start_eq", "Model.columns_iff",
@@ -2050,7 +2058,7 @@ def main():
         ntt = Path(folder) / "prime.ullbc"
         extract(args.rust.resolve(), ntt, args.target_dir.resolve(), includes=PRIME_PATHS)
         with_prime = projected_crate(ntt)
-        prime_calls = check_prime(with_prime, with_native, args.rust.resolve())
+        prime_calls = check_prime(with_prime, with_native, with_plans, args.rust.resolve())
         check_file(CALLS.with_name("projected-prime.txt"), prime_calls, args.write)
         for name, group in prime.GROUPS.items():
             check_file(SOURCE.with_name(f"HayateSwitchCode{name}.lean"),
@@ -2080,7 +2088,7 @@ def main():
           f"{len(FFT)} FFT bodies, {len(ALGEBRA)} algebra bodies, "
           f"{len(VECTORS)} SIMD bodies, {len(HASHES)} hash bodies, "
           f"{len(GOLD_BODIES)} Goldilocks bodies, {len(ROOT_BODIES)} plan setup bodies, "
-          f"{len(NATIVE_BODIES)} native FFT bodies, {len(prime.BODIES)} prime transforms, "
+          f"{len(NATIVE_BODIES)} native FFT bodies, {len(prime.BODIES)} prime64 and pulp bodies, "
           f"{len(COMPARE)} comparison bodies and "
           f"{len(READERS)} decoding bodies.")
 

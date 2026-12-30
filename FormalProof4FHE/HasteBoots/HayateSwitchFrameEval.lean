@@ -84,6 +84,10 @@ def binary : BinOp → Cell X → Cell X → Cell X
   -- The slice equality loop takes a shared element address and
   -- immediately reads it. Keep the slice bound on the thin view.
   | .offset,.vector n get,.word i => if i < n then get i else .empty
+  | .bitOr,.flag x,.flag y => .flag (x || y)
+  | .eq,.wide x,.wide y => .flag (decide (x = y))
+  | .div,.wide x,.wide y => if y = 0 then .empty else .wide (x / y)
+  | .rem,.wide x,.wide y => if y = 0 then .empty else .wide (x % y)
   | .bitOr,.wide x,.wide y => .wide (x ||| y)
   | .wrapShr,.wide x,.word y => .wide (x >>> (y % 128))
   | .wrapShl,.wide x,.word y => .wide ((x <<< (y % 128)) % 2^128)
@@ -177,7 +181,7 @@ def expression (globals bank : Bank X) : Value → Cell X
     | .wide n => .word (n % 2^64)
     | _ => .empty
   | .cast (.scalar .u128 .u128) x => operand globals bank x
-  | .cast (.scalar .u32 .usize) x => operand globals bank x
+  | .cast (.scalar .u32 .usize) x | .cast (.scalar .u32 .u64) x => operand globals bank x
   | .cast (.scalar .usize .u64) x | .cast (.scalar .u64 .usize) x => operand globals bank x
   | .cast (.scalar .usize .u8) x =>
     match operand globals bank x with
