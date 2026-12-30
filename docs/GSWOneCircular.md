@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[The distribution after randomized modulus switching](#the-distribution-after-randomized-modulus-switching)
+compares the whole rounded batch with independent
+new LWE samples under the same binary secret.
+
 [Secret-independent error in modulus switching](#secret-independent-error-in-modulus-switching)
 proves an exact change of variables for a rounded
 LWE table under each fixed binary secret.
@@ -22254,6 +22258,27 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### The distribution after randomized modulus switching
+
+[RoundLaw.compare](../FormalProof4FHE/LWE/GSWOneCircularRoundLawComparison.lean)
+uses q = u v and a fixed binary secret. Start with
+m uniform masks, messages lifted by multiplication
+by u, and an independent error vector with each
+centered magnitude at most B. The entries of this
+error vector can be dependent. The public map adds
+independent mask digits, their column sums, and
+centered interval offsets to the responses, then
+takes the high digits.
+
+For any test bounded by one in absolute value, the
+rounded expected score is at most the fresh score
+plus 2 m B / (2u + 1). Theorem clean gives equality
+at zero input error. Theorem independent identifies
+the fresh errors as independent draws of DigitRound.error
+and the masks as uniform at the smaller modulus. The
+only approximation shifts the response offsets by the
+incoming errors.
 
 ### Secret-independent error in modulus switching
 
