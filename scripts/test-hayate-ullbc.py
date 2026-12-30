@@ -251,6 +251,45 @@ class HashOperation(unittest.TestCase):
         return ir.hash_signature(self.c, dict(self.sig, inputs=args, output=out),
                                  "pcs::utils::hash::" + name)
 
+    def test_digest_helpers(self):
+        flag = {"Literal": "Bool"}
+        buf = {"Ref": [0, {"Array": self.array}, "Shared"]}
+        word = {"Literal": {"UInt": "U32"}}
+        le = {"Array": [self.byte, dict(literal("4"), ty=self.word)]}
+
+        def check(d, inputs, out):
+            name = ir.DIGEST_HELPERS[d][0]
+            fun = self.declaration(name, None)
+            sig = dict(self.sig, inputs=inputs, output=out)
+            fun.update(def_id=d, signature=sig)
+            self.c.functions = {d: fun}
+            self.c.callee = lambda _: name
+            fn = {"Regular": {"kind": {"Fun": {"Regular": d}}}}
+            inv = {"func": fn, "args": [{"Move": {"ty": t}} for t in inputs],
+                   "dest": {"ty": out}}
+
+            def validate():
+                ir.digest_call(self.c, inv, d)
+
+            validate()
+            inv["dest"]["ty"] = self.byte
+            self.assertRaisesRegex(ValueError, "helper operands", validate)
+            inv["dest"]["ty"] = out
+            inv["args"][0]["Move"]["ty"] = self.word
+            self.assertRaisesRegex(ValueError, "helper operands", validate)
+            sig["is_unsafe"] = True
+            self.assertRaisesRegex(ValueError, "helper ABI", validate)
+            sig["is_unsafe"] = False
+            sig["inputs"] = [self.word]
+            self.assertRaisesRegex(ValueError, "helper signature", validate)
+            fn["Regular"]["kind"]["Fun"]["Regular"] = d + 1
+            self.assertRaisesRegex(ValueError, "helper target", validate)
+
+        check(2937, [word], le)
+        check(2116, [buf, buf], flag)
+        self.array[1]["kind"]["Literal"]["Scalar"]["Unsigned"][1] = "32"
+        self.assertRaisesRegex(ValueError, "helper signature", check, 2116, [buf, buf], flag)
+
     def test_owner(self):
         self.assertEqual(self.verify("Hash::new", [], self.adt(12)), ("shake", "new", 12, 38))
         self.assertEqual(self.verify("Hash::new", [], self.adt(128)), ("blake", "new", 128, 285))

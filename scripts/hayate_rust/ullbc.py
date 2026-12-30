@@ -9,7 +9,7 @@ import json
 
 from . import dispatch, effects, mir
 from .foreign import rust_type, type_key
-from .project import local, path, reachable, require
+from .project import Function, local, path, reachable, require
 
 
 def single(obj):
@@ -407,6 +407,7 @@ def generate(modules, parts):
         lines.extend([f"  | _+{len(keys)} => exact v16.{proof}", ""])
     files["Ullbc"] = module(["Blocks", *files], lines)
     files["UllbcCoercions"] = modules.ullbc_coercions
+    files["UllbcDigestAdapters"] = modules.ullbc_digest_adapters
     return files
 
 
@@ -1145,3 +1146,77 @@ def fixed_serializers(c, modules, instances, calls):
                 if j == 9:
                     require(effects.adt(c, sig["inputs"][1]) == 616, *tag, "range type")
     require(seen == set(FIXED_VALUES), "missing fixed serializer")
+
+
+# The two local Digest512 adapters are part of the ULLBC proof. Their
+# array operations and the u32 conversion use standard library semantics.
+DIGEST_REF = "&" + TABLE_DIGEST
+DIGEST_ARRAY = "&[u8;64]"
+DIGEST_HELPERS = {
+    2937: ("core::num::impl::to_le_bytes", ["u32"], "[u8;4]"),
+    1486: (effects.HASH + "impl::as_ref", [DIGEST_REF], "&[u8]"),
+    1795: (effects.HASH + "impl::eq", [DIGEST_REF, DIGEST_REF], "bool"),
+    2116: ("core::array::equality::impl::eq", [DIGEST_ARRAY, DIGEST_ARRAY], "bool"),
+}
+
+
+def digest_call(c, inv, d):
+    name, inputs, output = DIGEST_HELPERS[d]
+    fun = c.functions[d]
+    require(path(fun) == c.callee(inv) == name and fun["def_id"] == d and
+            inv["func"]["Regular"]["kind"] == {"Fun": {"Regular": d}},
+            "digest helper target", d)
+    sig = fun["signature"]
+    require(sig["abi"] == "Rust" and sig["is_unsafe"] is False and sig["is_variadic"] is False,
+            "digest helper ABI", d)
+    require([rust_type(c, t) for t in sig["inputs"]] == inputs and
+            rust_type(c, sig["output"]) == output, "digest helper signature", d)
+    require(len(inv["args"]) == len(inputs) and
+            all("Move" in a and type_key(c, a["Move"]["ty"]) == type_key(c, t)
+                for a, t in zip(inv["args"], sig["inputs"])) and
+            type_key(c, inv["dest"]["ty"]) == type_key(c, sig["output"]),
+            "digest helper operands", d)
+
+
+def digest_adapter(c, d, key, temporaries):
+    fun = c.functions[d]
+    name, inputs, output = DIGEST_HELPERS[d]
+    code = fun["body"]["Unstructured"]
+    slots = code["locals"]
+    require(slots["arg_count"] == len(inputs) and
+            [rust_type(c, v["ty"]) for v in slots["locals"]] == [output, *inputs, *temporaries],
+            "digest adapter layout", d)
+    return Function(key, name, code["body"], slots["locals"], "", len(inputs))
+
+
+def digest_helpers(c, modules, instances, calls):
+    """Include both Digest512 adapter bodies and check their exact call sites."""
+    table_fields(c, 5, [(None, "[u8;64]")])
+    node = instances["internalNode"]
+    require(node["def_id"] == 2677 and path(node) == effects.HASH + "Hash::hash_internal_node",
+            "internal node declaration")
+    table_signature(c, node["signature"], ["u8", "u32", DIGEST_REF, DIGEST_REF], 5)
+    sites = {"internalNode": [(2, 2937), (11, 1486), (13, 1486)], "multiPath": [(87, 1795)]}
+    private = {d["def_id"] for d in instances.values()}
+    require(not private.intersection(DIGEST_HELPERS), "private digest helper")
+    seen = set()
+    for group in modules.values():
+        for f, _, _, selected, *_ in group:
+            if f.key not in sites:
+                continue
+            seen.add(f.key)
+            for j, d in sites[f.key]:
+                require(j not in selected and calls[f.key].get(j) == d, "digest site", f.key, j)
+                digest_call(c, f.blocks[j]["terminator"]["kind"]["Call"]["call"], d)
+    require(seen == sites.keys(), "missing digest helper site")
+
+    view = digest_adapter(c, 1486, "digestView", [DIGEST_ARRAY, DIGEST_ARRAY])
+    eq = digest_adapter(c, 1795, "digestEqual", [DIGEST_ARRAY, DIGEST_ARRAY])
+    digest_call(c, eq.blocks[0]["terminator"]["kind"]["Call"]["call"], 2116)
+    dst, op = view.blocks[0]["statements"][5]["kind"]["Assign"]
+    cast_spec, arg = op["UnaryOp"]
+    unsize(c, cast_spec["Cast"]["Unsize"], arg["Move"]["ty"], dst["ty"])
+    return module([], [
+        f"def {f.key} : Body :=\n  {body(c, f, c.functions[d])}"
+        for d, f in [(1486, view), (1795, eq)]
+    ])
