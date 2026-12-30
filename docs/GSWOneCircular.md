@@ -35,6 +35,10 @@ requires the bound for **every** degree on the original fresh family.
 describes the remaining comparison under `Hard dimension`.
 See the [game](#game) for the two distributions.
 
+[Recoding one encrypted bit at a smaller weight](#recoding-one-encrypted-bit-at-a-smaller-weight)
+shows that correctness of a single-bit encoding
+change is sufficient.
+
 [Correctness of a gate on independent encrypted bits](#correctness-of-a-gate-on-independent-encrypted-bits)
 makes one gate on two independent random messages
 a sufficient correctness target.
@@ -22006,6 +22010,33 @@ Neither supplies a bootstrapping key. `full_iff_hint` identifies the
 [additional comparison](../FormalProof4FHE/LWE/GSWOneCircularNativeHoldDelay.lean)
 necessary and sufficient for the unrestricted claim under
 `Hard dimension`. It leaves that comparison unproved.
+
+### Recoding one encrypted bit at a smaller weight
+
+[BitScale.single](../FormalProof4FHE/LWE/GSWOneCircularBitScaleSecurity.lean)
+uses OuterLWE.Secure FreeSet.index FreeSet.aux.
+Take an ordinary short batch, draw one independent
+uniform bit, and add 2^(w−1) times this bit to one
+response. A public circuit on the resulting batch
+should output one LWE row under the same key and
+modulus with phase close to
+
+    2^(w−⌊w/3⌋−1) times the same bit.
+
+Use the accuracy bound of PhaseBatch and the failure
+probability of SparsePhase. Theorem family permits
+any fixed set of input columns carrying the bit.
+Theorem randomized also permits public coins with
+this failure bound averaged over the coins.
+
+The input encodes the XOR of two independent bits.
+Its weight is half the modulus, so its mixed
+difference is zero. The smaller output weight gives
+exactly −H for the mixed difference. The XOR is
+uniform, and the mean errors coincide. This gives
+a sufficient correctness criterion for Full. The
+construction of a public recoding circuit remains
+open.
 
 ### Correctness of a gate on independent encrypted bits
 

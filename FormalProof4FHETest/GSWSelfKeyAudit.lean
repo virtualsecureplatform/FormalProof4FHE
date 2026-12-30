@@ -3532,6 +3532,7 @@ import FormalProof4FHE.LWE.GSWOneCircularSparsePhaseSecurity
 import FormalProof4FHE.LWE.GSWOneCircularBinaryGateAlgebra
 import FormalProof4FHE.LWE.GSWOneCircularBinaryGateDistribution
 import FormalProof4FHE.LWE.GSWOneCircularBinaryGateSecurity
+import FormalProof4FHE.LWE.GSWOneCircularBitScaleSecurity
 import FormalProof4FHE.LWE.GSWOneCircularOmitChallengeWires
 import FormalProof4FHE.LWE.GSWOneCircularExteriorSeedTransfer
 import FormalProof4FHE.LWE.GSWOneCircularAdaptiveSeedSplice
@@ -26229,6 +26230,16 @@ They do not claim an ordinary-LWE reduction for a same-key refresh tape.
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.from_and
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.family
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.BinaryGate.and_gate
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.twice
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.linear
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.target
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.average
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.sufficient
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.one
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.fixed
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.family
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.randomized
+#print axioms FormalProof4FHE.LWE.GSWOneCircular.BitScale.single
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Accurate.shift
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.Local.accurate
 #print axioms FormalProof4FHE.LWE.GSWOneCircular.NativeWord.batch_of_accurate

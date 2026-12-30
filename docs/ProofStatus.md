@@ -27,6 +27,10 @@ gives degree 15 for the interval law under the separate assumption
 reduces all degrees to a single public change on a genuine key.
 The all-degrees security statement remains open.
 
+[Recoding one encrypted bit at a smaller weight](GSWOneCircular.md#recoding-one-encrypted-bit-at-a-smaller-weight)
+specializes the gate condition to a single
+uniformly random bit with the same LWE secret.
+
 [Correctness of a gate on independent encrypted bits](GSWOneCircular.md#correctness-of-a-gate-on-independent-encrypted-bits)
 uses only ordinary samples in the input to a
 two-bit gate correctness condition.
